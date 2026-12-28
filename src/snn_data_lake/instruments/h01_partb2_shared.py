@@ -47,6 +47,7 @@ FOLDS = 5  # A12
 SWEEPS = 60  # hitting it reads REFUSED
 TOL = 3e-4  # largest change per sweep at convergence: beta, log gamma shapes, log R, link-weighted log A
 CHUNK = 2_000_000  # pairs per block of a positions pass
+HUB_SHARE = 0.01  # the most connected units, whose part of each gain is reported
 P_CAP = 0.9  # a planted pair's largest probability
 KERNEL = (21.219, 54.104, 2.832)  # RECORD-f4-h01.json: sigma, lambda, rho (planted worlds only)
 
@@ -299,7 +300,8 @@ def _moved(cur, prev, links):
 
 def rate(f, i, j, base, k_bin, m):
     h = f["a"][base // pb.F4_NR] * f["r"][base % pb.F4_NR] * f["k"][k_bin]
-    return f["out"][i].astype(float) * f["in"][j] * h * (1.0 + f["beta"] * m)
+    # a negative beta and an m no training pair had would give a rate below 0
+    return f["out"][i].astype(float) * f["in"][j] * h * np.maximum(1.0 + f["beta"] * m, 0.0)
 
 
 # ---- one unit: a graph and one pair partition ----------------------------------------------------
@@ -311,7 +313,15 @@ def pair_folds(n_pairs, seed):
     return rng.integers(0, FOLDS, n_pairs, dtype=np.uint8)
 
 
-def _fold(dom, y, train):
+def _hubs(dom, y):
+    """Pairs that touch one of the HUB_SHARE of units with the most links (reported, never a veto)."""
+    deg = np.bincount(dom.i[y], minlength=dom.n) + np.bincount(dom.j[y], minlength=dom.n)
+    hub = np.zeros(dom.n, bool)
+    hub[np.argsort(-deg, kind="stable")[: math.ceil(HUB_SHARE * dom.n)]] = True
+    return hub[dom.i] | hub[dom.j]
+
+
+def _fold(dom, y, train, hubs=None):
     """Both models on the training pairs. train = None reads the whole graph (betas only)."""
     seen = y if train is None else y & train
     s_mat = neighbours(dom, np.flatnonzero(seen))
@@ -332,13 +342,19 @@ def _fold(dom, y, train):
             if te is not None:
                 mu = rate(f, dom.i[te], dom.j[te], dom.base[te], kb[te], m[te])
                 gain = np.where(y[te], np.log(np.maximum(mu, 1e-12)), 0.0) - mu
-                ll[name + arm] = np.bincount(
-                    dom.block[dom.i[te]], weights=gain, minlength=t3.N_BLOCKS
-                )
+                ll[name + arm] = gain
+                if name + arm == "20":
+                    empty = y[te] & (
+                        mu == 0
+                    )  # links where no training pair of that stratum has one
     if te is not None:
-        out["gain1"] = ll["1b"] - ll["10"]
-        out["gain2"] = ll["2b"] - ll["20"]
-        out["gain_s"] = ll["20"] - ll["10"]
+        block = dom.block[dom.i[te]]
+        for name, hi, lo in (("gain1", "1b", "10"), ("gain2", "2b", "20"), ("gain_s", "20", "10")):
+            diff = ll[hi] - ll[lo]
+            out[name] = np.bincount(block, weights=diff, minlength=t3.N_BLOCKS)
+            if hubs is not None:
+                out[name + "_hubs"] = float(diff[hubs[te]].sum())
+        out["gain_s_empty"] = float((ll["20"] - ll["10"])[empty].sum())
     return out
 
 
@@ -347,7 +363,8 @@ def score_unit(dom, rows, seed):
     y = np.zeros(len(dom.key), bool)
     y[rows] = True
     fold = pair_folds(len(y), seed)
-    parts = [_fold(dom, y, fold != f) for f in range(FOLDS)]
+    hubs = _hubs(dom, y)
+    parts = [_fold(dom, y, fold != f, hubs) for f in range(FOLDS)]
     full = _fold(dom, y, None)
     u = {"seed": int(seed), "edges": int(y.sum())}
     for b in ("beta1", "beta2"):
@@ -357,6 +374,8 @@ def score_unit(dom, rows, seed):
         blocks = sum(p[g] for p in parts)
         u[g] = float(blocks.sum())
         u[g + "_blocks"] = [float(x) for x in blocks]
+        u[g + "_hubs"] = math.fsum(p[g + "_hubs"] for p in parts)
+    u["gain_s_empty"] = math.fsum(p["gain_s_empty"] for p in parts)
     return u
 
 
@@ -368,25 +387,30 @@ def kernel_of(lat):
     return (np.exp(-(lat**2) / (2 * sigma**2)) + rho * np.exp(-lat / lam)) / (1 + rho)
 
 
-def _offset_kernel(dom, strength, rng):
-    """The look-alike: each neuron's axon field sits off its cell body and has its own width, so neighbours in space
-    pick the same targets with NO partner rule. strength 1 = 30 um SD per tangential axis, 0.3 log-width SD."""
+def _offset_kernel(dom, strength, family, rng):
+    """The look-alikes, with NO partner rule. "axon": each neuron's axon field sits off its cell body and has its own
+    width, so neighbours in space pick the same targets. "both": the field its inputs land on is off centre too.
+    strength 1 = 30 um SD per tangential axis and field, 0.3 log-width SD."""
     off = rng.normal(0.0, 30.0 * strength, (dom.n, 2))
     sd = 0.3 * strength
     width = np.exp(rng.normal(0.0, sd, dom.n) - sd**2 / 2)
+    into = (
+        rng.normal(0.0, 30.0 * strength, (dom.n, 2)) if family == "both" else np.zeros((dom.n, 2))
+    )
     out = np.empty(len(dom.key), np.float32)
     for a in range(0, len(out), CHUNK):
         i, j = dom.i[a : a + CHUNK], dom.j[a : a + CHUNK]
         d = dom.xyz[j] - dom.xyz[i]
         nrm = dom.normal[i]
-        u = d[:, 1] * nrm[:, 0] - d[:, 0] * nrm[:, 1] - off[i, 0]
-        out[a : a + CHUNK] = kernel_of(np.hypot(u, d[:, 2] - off[i, 1]) / width[i])
+        u = d[:, 1] * nrm[:, 0] - d[:, 0] * nrm[:, 1] + into[j, 0] - off[i, 0]
+        v = d[:, 2] + into[j, 1] - off[i, 1]
+        out[a : a + CHUNK] = kernel_of(np.hypot(u, v) / width[i])
     return out
 
 
-def base_probability(dom, out_deg, in_deg, strength, rng):
+def base_probability(dom, out_deg, in_deg, strength, rng, family="axon"):
     """No partner rule: kernel x pathway amplitude x depth, with unit factors matched to the degree marginals."""
-    k = kernel_of(dom.lat_um) if strength == 0 else _offset_kernel(dom, strength, rng)
+    k = kernel_of(dom.lat_um) if strength == 0 else _offset_kernel(dom, strength, family, rng)
     rad = (dom.base % pb.F4_NR + 0.5) * pb.F4_RAD_BIN_UM
     h = (k * pb.cell_amplitude()[dom.base // pb.F4_NR] * np.exp(-rad / pb.F4_RSTAR_UM)).astype(
         np.float32
@@ -402,11 +426,13 @@ def _ratio(want, got):
     return np.where(got > 0, want / np.maximum(got, 1e-30), 0.0).astype(np.float32)
 
 
-def draw_world(dom, out_deg, in_deg, seed, beta=0.0, strength=0.0, sweeps=8, blocks=10):
+def draw_world(
+    dom, out_deg, in_deg, seed, beta=0.0, strength=0.0, family="axon", sweeps=8, blocks=10
+):
     """Rows of a planted graph (A9 stream 1). beta > 0: block Gibbs on p * (1 + beta m), the unit factors re-tuned
     each sweep so the expected degrees stay those of beta = 0 (else hubs run away)."""
     rng = np.random.default_rng(np.random.SeedSequence(seed).spawn(3)[1])
-    p = base_probability(dom, out_deg, in_deg, strength, rng)
+    p = base_probability(dom, out_deg, in_deg, strength, rng, family)
     y = rng.random(len(p), dtype=np.float32) < p
     if beta == 0:
         return np.flatnonzero(y)
@@ -439,13 +465,18 @@ class PlanRow(NamedTuple):
     strength: float  # of the look-alike
     n: int
     role: str  # "null_bar" | "null_check" | "offset_bar" | "offset_check" | "bonus" | "report"
+    family: str = "axon"  # which look-alike
 
 
+FAMILIES = ("axon", "both")
+STRENGTHS = (0.5, 1.0, 2.0, 3.0)
 PLAN = (
     PlanRow("N0_bar", 0.0, 0.0, 12, "null_bar"),
     PlanRow("N0_check", 0.0, 0.0, 8, "null_check"),
-    *(PlanRow(f"L{v:g}_bar", 0.0, v, 12, "offset_bar") for v in (0.5, 1.0, 2.0, 3.0)),
-    *(PlanRow(f"L{v:g}_check", 0.0, v, 4, "offset_check") for v in (0.5, 1.0, 2.0, 3.0)),
+    *(PlanRow(f"L{v:g}_bar", 0.0, v, 12, "offset_bar") for v in STRENGTHS),
+    *(PlanRow(f"L{v:g}_check", 0.0, v, 4, "offset_check") for v in STRENGTHS),
+    *(PlanRow(f"M{v:g}_bar", 0.0, v, 12, "offset_bar", "both") for v in STRENGTHS),
+    *(PlanRow(f"M{v:g}_check", 0.0, v, 4, "offset_check", "both") for v in STRENGTHS),
     PlanRow(
         "S0.1", 0.1, 0.0, 4, "report"
     ),  # near the detection limit: its pass rate is only reported
@@ -470,17 +501,21 @@ def upper_bound(x, cover=0.95, conf=0.95):
 
 
 def bars(units):
-    """The gain each question must clear, never below 0: {"null1", "null2", "offset": [{"strength", "gain_s", "gain2"}]}."""
+    """The gain each question must clear, never below 0: {"null1", "null2", "offset": {family: [{"strength",
+    "gain_s" (its weakest world), "gain2"}, ...]}}."""
 
     def bar(rows, key):
         return max(0.0, upper_bound([u[key] for u in rows]))
 
     null = [u for u in units if u["role"] == "null_bar"]
-    out = {"null1": bar(null, "gain1"), "null2": bar(null, "gain2"), "offset": []}
-    for v in sorted({u["strength"] for u in units if u["role"] == "offset_bar"}):
-        rung = [u for u in units if u["role"] == "offset_bar" and u["strength"] == v]
-        weakest = min(u["gain_s"] for u in rung)
-        out["offset"].append({"strength": v, "gain_s": weakest, "gain2": bar(rung, "gain2")})
+    out = {"null1": bar(null, "gain1"), "null2": bar(null, "gain2"), "offset": {}}
+    for fam in FAMILIES:
+        rungs = out["offset"][fam] = []
+        mine = [u for u in units if u["role"] == "offset_bar" and u["family"] == fam]
+        for v in sorted({u["strength"] for u in mine}):
+            rung = [u for u in mine if u["strength"] == v]
+            weakest = min(u["gain_s"] for u in rung)
+            rungs.append({"strength": v, "gain_s": weakest, "gain2": bar(rung, "gain2")})
     return out
 
 
@@ -496,16 +531,17 @@ def reading(units, b):
         return "REFUSED_NO_CONVERGENCE"
     if not _above(units, "gain1", b["null1"]):
         return "RED_NO_BONUS"
-    # the look-alike's strength is read from gain_s; its bar is the highest up to the first rung that is
-    # stronger than this graph in every one of its worlds
-    g, reach = math.fsum(u["gain_s"] for u in units) / len(units), []
-    for rung in b["offset"]:
-        reach.append(rung)
-        if rung["gain_s"] >= g:
-            break
-    else:
-        return "NOT_SEPARATED_LOCATION_TOO_STRONG"
-    if not _above(units, "gain2", max([b["null2"]] + [r["gain2"] for r in reach])):
+    # a look-alike's strength is read from gain_s; its bar is the highest up to the first rung that is stronger
+    # than this graph in every one of its worlds. Both families must be cleared.
+    g, need = math.fsum(u["gain_s"] for u in units) / len(units), [b["null2"]]
+    for rungs in b["offset"].values():
+        for rung in rungs:
+            need.append(rung["gain2"])
+            if rung["gain_s"] >= g:
+                break
+        else:
+            return "NOT_SEPARATED_LOCATION_TOO_STRONG"
+    if not _above(units, "gain2", max(need)):
         return "NOT_SEPARATED"
     return "PASS"
 
@@ -537,12 +573,16 @@ def planted_verdict(units):
 
 EVIDENCE = t3.REPO / "specs/022-unified-brain-arc/evidence/g4-partb2"
 H01_RECORD = EVIDENCE / "RECORD-b2-h01.json"
+H01_OPENED = (
+    EVIDENCE / "OPENED-b2-h01.json"
+)  # written before the links are used; ends any second try
 DESIGN = t3.REPO / "docs/handoff/g4-partb2-shared-partners-DESIGN-1228.md"
 IMPLEMENTATION = (
     "src/snn_data_lake/instruments/h01_partb2_shared.py",
     "src/snn_data_lake/instruments/h01_partb_tangential.py",
     "src/snn_data_lake/instruments/h01_distance_kernel.py",
     "src/snn_data_lake/infra/paired_statistic.py",
+    "src/snn_data_lake/reservoir/cortical_microcircuit.py",  # CONN_PROB: planted pathway amplitudes
 )
 
 
@@ -551,6 +591,7 @@ def identity():
     return {
         "impl_sha256": {f: pb._file_sha(f) for f in IMPLEMENTATION},
         "plan": [list(r) for r in PLAN],
+        "artifact_sha256": t3.pinned_artifact()[0],
         "planted_seeds": list(PLANTED_SEEDS or ()),
         "h01_seeds": list(H01_SEEDS or ()),
     }
@@ -560,8 +601,9 @@ def planted_jobs():
     n = sum(r.n for r in PLAN)
     if PLANTED_SEEDS is None:
         raise pb.ExposureRefused("the planted seeds are not claimed: no world is drawn")
-    if len(set(PLANTED_SEEDS)) != n or BLOCKED_SEEDS & set(PLANTED_SEEDS):
-        raise pb.ExposureRefused(f"the plan needs {n} distinct seeds, none of them spent")
+    taken = BLOCKED_SEEDS | set(H01_SEEDS or ())
+    if len(PLANTED_SEEDS) != n or len(set(PLANTED_SEEDS)) != n or taken & set(PLANTED_SEEDS):
+        raise pb.ExposureRefused(f"the plan needs {n} distinct seeds, none spent or kept for H01")
     seeds = iter(PLANTED_SEEDS)
     return [(r, next(seeds)) for r in PLAN for _ in range(r.n)]
 
@@ -579,12 +621,13 @@ def load_domain(path, pin=None):
 
 
 def run_world(dom, out_deg, in_deg, row, seed):
-    rows = draw_world(dom, out_deg, in_deg, seed, beta=row.beta, strength=row.strength)
+    rows = draw_world(dom, out_deg, in_deg, seed, row.beta, row.strength, row.family)
     return _unit(dom, rows, seed) | {
         "name": row.name,
         "beta": row.beta,
         "strength": row.strength,
         "role": row.role,
+        "family": row.family,
     }
 
 
@@ -657,8 +700,9 @@ def record_sha(record):
 def read_h01(path, planted, signed):
     """THE one H01 read. `signed` = {"A": who and when, "B": who and when, "design_sha256", "planted_sha256"}: the
     reviewers sign the design and the planted record, and the read refuses for any other pair of files."""
-    if H01_RECORD.exists():
-        raise pb.ExposureRefused(f"single use: a record already exists at {H01_RECORD}")
+    for f in (H01_OPENED, H01_RECORD):
+        if f.exists():
+            raise pb.ExposureRefused(f"single use: {f} already exists")
     if H01_SEEDS is None or len(set(H01_SEEDS)) != 8 or BLOCKED_SEEDS & set(H01_SEEDS):
         raise pb.ExposureRefused("the read needs eight claimed, unspent partition seeds")
     b = validate_planted(planted)
@@ -672,6 +716,7 @@ def read_h01(path, planted, signed):
         raise pb.ExposureRefused("reviewers A and B have not signed this design and planted record")
     z, sha = t3._verified(path, None)
     dom, _, _, _ = load_domain(path)
+    _write_once(H01_OPENED, {"signed": signed, "artifact_sha256": sha, "identity": identity()})
     rows = edge_rows(dom, z["pre_idx"], z["post_idx"])
     units = [_unit(dom, rows, s) for s in H01_SEEDS]
     out = {
@@ -680,12 +725,20 @@ def read_h01(path, planted, signed):
         "units": units,
         "signed": signed,
         "artifact_sha256": sha,
+        "hub_share": {g: _hub_share(units, g) for g in ("gain1", "gain2")},
         "links_in_domain": len(rows),
         "links_total": len(z["pre_idx"]),
         "identity": identity(),
     }
     _write_once(H01_RECORD, out)
     return out
+
+
+def _hub_share(units, key):
+    """Part of the gain that comes from pairs touching the most connected 1 %. Over half on a PASS: the claim must
+    say so (design section 6)."""
+    total = math.fsum(u[key] for u in units)
+    return math.fsum(u.get(key + "_hubs", 0.0) for u in units) / total if total else None
 
 
 def _selfcheck():

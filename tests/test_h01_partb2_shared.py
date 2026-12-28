@@ -124,10 +124,12 @@ def test_planted_bonus_is_seen_and_its_absence_is_not(dom, degrees, world):
     assert bonus["beta1"] > flat["beta1"] + 0.1 and bonus["beta2"] > flat["beta2"] + 0.1
     assert bonus["gain1"] > flat["gain1"] + 10
     assert bonus["gain1"] == pytest.approx(sum(bonus["gain1_blocks"]))
+    hubs = b2._hubs(dom, np.isin(np.arange(len(dom.key)), world))
+    assert 0 < hubs.mean() < 0.03 and "gain2_hubs" in bonus  # 1 % of units touch about 2 % of pairs
 
 
 def test_planted_worlds_keep_the_degrees(dom, degrees):
-    for kw in ({}, {"beta": 0.5}, {"strength": 2.0}):
+    for kw in ({}, {"beta": 0.5}, {"strength": 2.0}, {"strength": 2.0, "family": "both"}):
         rows = b2.draw_world(dom, *degrees, seed=10052, **kw)
         got = np.bincount(dom.i[rows], minlength=dom.n)
         assert np.corrcoef(got, degrees[0])[0, 1] > 0.7
@@ -144,7 +146,11 @@ def test_the_same_seed_gives_the_same_world(dom, degrees, world):
 def _u(name, role, strength, seed, gain1, beta1, gain_s, gain2, beta2, beta=0.0):
     keys = ("name", "role", "strength", "seed", "gain1", "beta1", "gain_s", "gain2", "beta2")
     vals = (name, role, strength, seed, gain1, beta1, gain_s, gain2, beta2)
-    return dict(zip(keys, vals, strict=True)) | {"beta": beta, "converged": True}
+    return dict(zip(keys, vals, strict=True)) | {
+        "beta": beta,
+        "converged": True,
+        "family": "both" if name.startswith("M") else "axon",
+    }
 
 
 def _plan_units(seeds, bonus_scale=1.0):
@@ -172,7 +178,7 @@ def _plan_units(seeds, bonus_scale=1.0):
 @pytest.fixture
 def claimed(monkeypatch):
     n = sum(r.n for r in b2.PLAN)
-    monkeypatch.setattr(b2, "PLANTED_SEEDS", tuple(range(10008, 10008 + n)))
+    monkeypatch.setattr(b2, "PLANTED_SEEDS", tuple(range(20000, 20000 + n)))
     monkeypatch.setattr(b2, "H01_SEEDS", tuple(range(10090, 10098)))
     return b2.PLANTED_SEEDS
 
@@ -233,6 +239,9 @@ def test_planted_record_is_tied_to_source_plan_and_seeds(claimed, monkeypatch):
         b2.validate_planted(rec | {"units": rec["units"][1:]})
     with pytest.raises(pb.ExposureRefused, match="does not hold"):
         b2.validate_planted(rec | {"units": _plan_units(claimed, bonus_scale=0.0)})
+    monkeypatch.setattr(b2, "PLANTED_SEEDS", (10090, *claimed[1:]))  # one of H01's own
+    with pytest.raises(pb.ExposureRefused, match="kept for H01"):
+        b2.planted_jobs()
     monkeypatch.setattr(b2, "PLANTED_SEEDS", tuple(range(10350, 10350 + len(claimed))))
     with pytest.raises(pb.ExposureRefused, match="spent"):
         b2.planted_jobs()
@@ -240,6 +249,7 @@ def test_planted_record_is_tied_to_source_plan_and_seeds(claimed, monkeypatch):
 
 def test_h01_read_stays_locked(claimed, monkeypatch, tmp_path):
     monkeypatch.setattr(b2, "H01_RECORD", tmp_path / "r.json")
+    monkeypatch.setattr(b2, "H01_OPENED", tmp_path / "o.json")
     monkeypatch.setattr(pb.t3, "_verified", lambda *a: pytest.fail("the file was opened"))
     design = tmp_path / "design.md"
     design.write_text("x")
@@ -261,9 +271,47 @@ def test_h01_read_stays_locked(claimed, monkeypatch, tmp_path):
     monkeypatch.setattr(b2, "H01_SEEDS", None)
     with pytest.raises(pb.ExposureRefused, match="partition seeds"):
         b2.read_h01("f", rec, ok)
-    b2.H01_RECORD.write_text("{}")
+    for f in (b2.H01_RECORD, b2.H01_OPENED):
+        f.write_text("{}")
+        with pytest.raises(pb.ExposureRefused, match="single use"):
+            b2.read_h01("f", rec, ok)
+        f.unlink()
+
+
+def test_a_read_that_dies_midway_is_spent(claimed, monkeypatch, tmp_path, dom, world):
+    monkeypatch.setattr(b2, "H01_RECORD", tmp_path / "r.json")
+    monkeypatch.setattr(b2, "H01_OPENED", tmp_path / "o.json")
+    monkeypatch.setattr(b2, "DESIGN", pb.t3.REPO / "README.md")
+    monkeypatch.setattr(b2, "validate_planted", lambda r: b2.bars(_plan_units(claimed)))
+    graph = {"pre_idx": dom.i[world], "post_idx": dom.j[world]}  # planted links, not H01's
+    monkeypatch.setattr(pb.t3, "_verified", lambda *a: (graph, "sha"))
+    monkeypatch.setattr(b2, "load_domain", lambda p: (dom, None, None, "sha"))
+
+    def die(*a):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(b2, "score_unit", die)
+    ok = {"A": "a", "B": "b", "planted_sha256": b2.record_sha({})}
+    ok["design_sha256"] = pb._file_sha("README.md")
+    with pytest.raises(KeyboardInterrupt):
+        b2.read_h01("f", {}, ok)
+    assert b2.H01_OPENED.exists() and not b2.H01_RECORD.exists()
     with pytest.raises(pb.ExposureRefused, match="single use"):
-        b2.read_h01("f", rec, ok)
+        b2.read_h01("f", {}, ok)
+
+
+def test_a_rate_is_never_negative(dom, world):
+    f = b2.fit_rate(dom.i, dom.j, dom.base, dom.lb, b2.N_LAT, world, dom.n) | {"beta": -0.5}
+    assert b2.rate(f, dom.i, dom.j, dom.base, dom.lb, np.full(len(dom.i), 9.0)).min() == 0.0
+
+
+def test_each_family_sets_its_own_bar(claimed):
+    """RED for one family alone: a gain that clears only the axon look-alike must not pass."""
+    plain = _plan_units(claimed)
+    raised = [u | ({"gain2": u["gain2"] + 200} if u["family"] == "both" else {}) for u in plain]
+    one = [_u("x", "", 0, 0, 400, 0.3, -1450, 100, 0.25)]
+    assert b2.reading(one, b2.bars(plain)) == "PASS"
+    assert b2.reading(one, b2.bars(raised)) == "NOT_SEPARATED"
 
 
 def test_records_are_written_once(tmp_path):
