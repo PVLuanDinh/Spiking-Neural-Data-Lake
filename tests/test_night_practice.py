@@ -433,3 +433,34 @@ def test_the_pieces_of_one_night_are_counted_together_and_the_first_fault_stays(
             assert brain._practice_fault == "first"
         finally:
             brain.close()
+
+
+def test_a_brain_that_cannot_count_what_it_writes_does_not_practise():
+    with home.throwaway_home():
+        brain = _made(sh.night_practice([ONE], SEED, **OLD))
+        try:
+            brain._append_budget = None  # as when the counter failed to start
+            _night(brain)
+            fault = brain.state()["night_practice"]["fault"]
+            assert "NIGHT_NOT_READY: nothing counts what a night writes" in fault
+            assert ONE not in brain.grower.ledger.problem_ids()
+        finally:
+            brain.close()
+
+
+def test_a_solved_problem_off_the_list_costs_no_listed_problem_in_three_boots():
+    with home.throwaway_home():
+        brain = _made(None)
+        ledger = brain.grower.ledger
+        ledger.values = sh.taught_values()
+        sh.mark(ledger)
+        ledger.open_problem("gs.old", 1, exam=True)
+        ledger.set_state("gs.old", "SOLVED")
+        for _ in range(3):
+            _close_for_restart(brain)
+            brain = _made(sh.night_practice([ONE], SEED, **OLD))
+            _night(brain)
+            assert "gs.old was solved" in brain.state()["night_practice"]["fault"]
+            assert ONE not in brain.grower.ledger.problem_ids()
+            assert not sh._rows(brain.grower.ledger, ONE, sh.START_KIND)
+        brain.close()
