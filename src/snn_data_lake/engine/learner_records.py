@@ -15,8 +15,10 @@ the code that builds it calls `built(name)`.
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.engine.learner_records
 """
 
+import base64
 import hashlib
 import json
+from array import array
 
 from snn_data_lake.engine.autonomous_loop import ACTIONS
 from snn_data_lake.faculties.affective_memory import AffectiveEpisodicStore
@@ -135,6 +137,73 @@ def table_of(rows):
 
 def digest(state):
     return hashlib.sha256(json.dumps(state, sort_keys=True).encode("ascii")).hexdigest()
+
+
+def pack_plan(plan):
+    """An encoded lesson plan (a list of epochs, each a list of lessons) as each different lesson
+    once plus the order. A plan of 1,600 epochs is 204,800 lessons of 128 kinds: 8.5 of the 9.2 MB
+    a solved problem took in every saved learner (Dec 28 2026). Only `interaction_learner.json`
+    holds this form; `unpack_plans` writes it out again before anything reads the learner."""
+    kinds, order = {}, []
+    for epoch in plan:
+        for lesson in epoch:
+            # repr tells 1, 1.0 and True apart
+            order.append(kinds.setdefault(repr(lesson), (len(kinds), lesson))[0])
+    code = "B" if len(kinds) <= 256 else "I"
+    return {
+        "__kind__": "plan",
+        "items": [lesson for _, lesson in kinds.values()],
+        "sizes": [len(epoch) for epoch in plan],
+        "order": base64.b64encode(array(code, order).tobytes()).decode("ascii"),
+    }
+
+
+def unpack_plan(value):
+    """The epochs `pack_plan` packed; ValueError on anything else."""
+    if set(value) != {"__kind__", "items", "sizes", "order"}:
+        raise ValueError("malformed checkpoint lesson plan")
+    kinds, sizes, order = value["items"], value["sizes"], value["order"]
+    if (
+        type(kinds) is not list
+        or type(order) is not str
+        or type(sizes) is not list
+        or any(type(n) is not int or n < 0 for n in sizes)
+    ):
+        raise ValueError("malformed checkpoint lesson plan")
+    picks = array("B" if len(kinds) <= 256 else "I")
+    picks.frombytes(base64.b64decode(order, validate=True))  # both refuse by ValueError
+    if len(picks) != sum(sizes) or any(i >= len(kinds) for i in set(picks)):
+        raise ValueError("malformed checkpoint lesson plan")
+    lessons = iter(picks)
+    return [[kinds[next(lessons)] for _ in range(n)] for n in sizes]
+
+
+def _plan_homes(carriers):
+    """The dict that holds each bound lesson plan of an encoded carrier map. A refused carrier is
+    kept as it was saved, so it can hold anything (or be None): what is no carrier is passed over."""
+
+    def fields(node):
+        found = node.get("items") if type(node) is dict and node.get("__kind__") == "dict" else None
+        return found if type(found) is dict else {}
+
+    for carrier in fields(carriers).values():
+        yield fields(fields(fields(carrier).get("factory")).get("engine_binding"))
+
+
+def pack_plans(carriers):
+    """Pack each bound lesson plan of an encoded carrier map, in place."""
+    for home in _plan_homes(carriers):
+        plan = home.get("schedule")
+        if type(plan) is list and all(type(epoch) is list for epoch in plan):
+            home["schedule"] = pack_plan(plan)
+
+
+def unpack_plans(carriers):
+    """Undo `pack_plans`, in place. A plan written out in full stays as it is."""
+    for home in _plan_homes(carriers):
+        plan = home.get("schedule")
+        if type(plan) is dict and plan.get("__kind__") == "plan":
+            home["schedule"] = unpack_plan(plan)
 
 
 class LearnerRecords:
