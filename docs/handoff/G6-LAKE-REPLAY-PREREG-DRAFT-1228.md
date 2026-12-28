@@ -1,4 +1,4 @@
-# Lake replay against ring replay: does a night bring back an old lesson? (DRAFT r3, 2026-12-28, for reviewers A and B; not frozen; practice run, its scores unread)
+# Lake replay against ring replay: does a night bring back an old lesson? (DRAFT, being reworked 2026-12-28; NOT to be frozen as it stands: see the last section)
 
 r2 folds reviewer B's three changes to r1 and reviewer A's line on an underpowered miss, puts in the practice's seed
 count, and names the judging code. r3 folds reviewer B's read of r2: a tighter excuse for a noisy miss, what the
@@ -150,3 +150,44 @@ is 64 lookups however large the lake is.
 
 A bout payload that carries the plan's ids and cursor, under a new profile name, so `_r2_run_bout` admits it and a
 redo in a fresh process reads the same episodes. Old payloads must decode unchanged.
+
+## Why this text can't be frozen, and the changed nights (written 2026-12-28 before any of them ran)
+
+Reviewer A's finding, B joint: C is the last lesson and a seed that doesn't learn it in full is refused, so `none` has
+C at 16 of 16 on every seed and `lake` can only lose. With C capped there, an SD of 2.976 over 8 seeds forces a mean
+loss of at least 1.5 lines. The count of 16 rested on a true loss of 0, which can't be. So both reviewers withdrew the
+freeze and ruled that the practice scores may be opened: the direction was already out, and these seeds never count.
+
+The scores, mean lines right over 12041-12048:
+
+| arm | D of 16 | B of 16 | C of 16 | S first of 8 | S corrected of 8 |
+|---|---|---|---|---|---|
+| none | 0.00 | 0.00 | 16.00 | 0.00 | 0.12 |
+| ring | 0.50 | 0.62 | 16.00 | 0.50 | 0.38 |
+| twin | 0.50 | 0.62 | 16.00 | 0.12 | 1.12 |
+| lake | 6.88 | 7.00 | 6.00 | 0.00 | 4.50 |
+| lake_uniform | 7.00 | 4.62 | 8.12 | 0.00 | 3.50 |
+
+So the night brings the old lesson back and costs the newest one 10 of its 16 lines. Each lesson ends near 40%.
+
+A reading, not tested: each bout trains 16 inputs hard, 256 deposits on them, and the next bout trains another 16 over
+them. That would be the same forgetting in small as one lesson taught after another.
+
+Three changed nights, each with the same 2,240 presentations. Bars, fixture, rivals and the judge stay.
+
+1. `mix`: 7 bouts as before, but each bout draws 8 inputs the ring still holds and 8 the ring has lost, these by the
+   task rule. Reason: the loss is on the newest lesson, so rehearse it for half the night.
+2. `fine`: 28 bouts of a quarter the length (32, 16, 32), each with its own 16 by the task rule. Reason: shorter
+   blocks mix the lessons more finely, if the reading above is right.
+3. `fine_mix`: 28 short bouts, each 8 held and 8 lost. Reason: both at once.
+
+The pick (reviewer B): among those whose mean gain on D is at least 4 against both rivals, the one with the smallest
+mean loss on C. If none reaches 4 on D, there is no counted read.
+
+Then the picked night runs ONCE on 12011-12018, which are used seeds. D and C are sized on the means and SDs measured
+there: C on 2 minus its loss, D on the measured gain with the bar of 4 counted in. The chance that the bad-nights rule
+fires comes from the same rows; above 20%, A and B see it before any claim. Above 24 seeds there is no counted read,
+nothing is retired, and the row stays open with the G6 thread as owner, review by 2027-02-28.
+
+Reported beside them, not a candidate: `wake`, all 56 current answers taught awake in one shuffled mixture for the same
+number of deposits (1,792) on a copy of the taught learner. It shows what this small learner can hold at all.

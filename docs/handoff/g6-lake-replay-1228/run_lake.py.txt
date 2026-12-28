@@ -3,6 +3,7 @@
   python run_lake.py --practice OUT               seeds 12041-12048, after reviewers A and B say yes
   python run_lake.py --counted OUT                the frozen read; refused until SEEDS is claimed and set
   python run_lake.py --judge OUT                  its verdict, by the text's rule
+  python run_lake.py --variants OUT               the three changed nights on the practice seeds
   python run_lake.py --size OUT                   the four SDs and the seed count; no mean, no sign
 Records are written whole; nothing else about the arms is printed. NORD_HOME must be a scratch home."""
 
@@ -78,15 +79,51 @@ def uniform(events, seed):
     return {**plan, "ids": random.Random(f"g6.lake_uniform:{seed}").sample(ids, DRAW)}
 
 
-def night(u, bout_seeds, events=None, draw=by_task):
+def held_and_lost(events, seed):
+    """Half the draw from inputs the 64-turn ring still holds, half by the task rule from those it lost."""
+    held = {e["source"] for e in events[-64:]}
+    latest = g.lake_night(events, seed, size=len(events))
+    source = {e["event_id"]: e["source"] for e in events}
+    recent = sorted(i for i in latest["ids"] if source[i] in held)
+    old = g.lake_night([e for e in events if e["source"] not in held], seed, size=DRAW // 2)
+    ids = random.Random(f"g6.lake_held:{seed}").sample(recent, DRAW // 2) + old["ids"]
+    return {**latest, "ids": ids}
+
+
+FINE = [(n, {**b, "presentations": b["presentations"] // 4}) for n, b in STAGES]
+VARIANTS = {"mix": (STAGES, BOUTS, held_and_lost), "fine": (FINE, 4 * BOUTS, by_task),
+            "fine_mix": (FINE, 4 * BOUTS, held_and_lost)}
+
+
+def variant_record(seed, names):
+    """The changed nights and `wake` on one seed, beside the arms of its own record."""
+    with throwaway_home():
+        u, events, lines, _ = build(seed)
+        out = {}
+        for name in names:
+            stages, bouts, draw = VARIANTS[name]
+            v, shown, plans = night(u, [seed * 100 + b for b in range(1, bouts + 1)], events, draw, stages)
+            out[name] = {**reads(v, lines), "presentations": shown, "plans": plans}
+        w, rng = copy.deepcopy(u), random.Random(f"g6.lake_wake:{seed}")
+        ids = g.lake_night(events, seed, size=len(events))["ids"]
+        by_id = {e["event_id"]: e for e in events}
+        for _ in range(sum(b["presentations"] for n, b in STAGES if n == "nrem") * BOUTS // len(ids)):
+            rng.shuffle(ids)
+            for i in ids:
+                w.learn_turn(by_id[i]["source"], None, feedback=by_id[i]["target"])
+        out["wake"] = {**reads(w, lines), "presentations": 0, "plans": []}
+        return {"seed": seed, "arms": out}
+
+
+def night(u, bout_seeds, events=None, draw=by_task, stages=STAGES):
     """One arm on its own copy. `events` None = the learner's own ring."""
     v, shown, plans = copy.deepcopy(u), 0, []
     for s in bout_seeds:
         if events is None:
-            rep = learner_bout(v, STAGES, s)
+            rep = learner_bout(v, stages, s)
         else:
             plans.append(draw(events, s))
-            rep = g.lake_bout(v, events, plans[-1], STAGES)
+            rep = g.lake_bout(v, events, plans[-1], stages)
         shown += rep.total_presentations()
     return v, shown, plans
 
@@ -291,6 +328,14 @@ def main(argv):
         return 0 if all(got.values()) else 1
     if len(argv) == 2 and argv[0] == "--judge":
         print(json.dumps(judge(argv[1]), indent=1))
+        return 0
+    if len(argv) == 2 and argv[0] == "--variants":
+        head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        out = pathlib.Path(argv[1])
+        out.mkdir(parents=True)
+        for seed in PRACTICE:
+            rec = {"commit": head, **variant_record(seed, VARIANTS)}
+            (out / f"{seed}.json").write_text(json.dumps(rec, indent=1) + "\n", encoding="utf-8")
         return 0
     if len(argv) == 2 and argv[0] in ("--practice", "--counted"):
         counted = argv[0] == "--counted"
