@@ -1729,6 +1729,7 @@ class Grower:
         scope=None,
         feed_law=None,
         growth_fix=None,
+        pick_sets=None,
         **loop,
     ):
         """One-grower T6b, the owner-binding line: pose `problem` on the Brain `owner` whose grower this is.
@@ -1895,6 +1896,7 @@ class Grower:
             # reviewer D2: the law's batch is pinned at the bind to this lifetime batch too
             **({} if feed_law is None else {"feed_law": feed_law, "lifetime_batch": batch}),
             **({} if growth_fix is None else {"growth_fix": growth_fix}),
+            **({} if pick_sets is None else {"pick_sets": pick_sets}),
         )
         loop.setdefault("resolve_problem", lambda pid: pid == problem.id)
         ledger.values = taught_values()  # after the owner binding: a refused binding sets nothing
