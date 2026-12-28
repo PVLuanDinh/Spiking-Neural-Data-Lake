@@ -575,3 +575,26 @@ def test_r_tie_order_draw_ranks_on_a_float64_score_and_float32_passes():
     pool = candidate_lifecycle.draw_and_score(model, 4, X, E, (E * E).sum(0), 0.0, 0)
     assert pool.score.dtype == torch.float64
     assert pool.passes.dtype == torch.bool
+
+
+def test_closed_mask_rule_silence_units_refuses_a_root_without_its_active_readers():
+    from snn_data_lake.growth.grown_cascade import SILENCING_SITES, Link
+    from snn_data_lake.growth.grown_code import GrownUnit
+
+    assert SILENCING_SITES["growth/candidate_lifecycle.py::silence_units"]
+    lk = Link(1, 1, 0.2, 1, 10.0, 10.0)
+    root = GrownUnit(1, (1.0,), 0.5, 4, 1, (0.0,))
+    reader = GrownUnit(2, (1.0,), 0.5, 4, 1, (0.0,), pre=(lk,), depth=1, chain=1)
+    grand = GrownUnit(
+        3, (1.0,), 0.5, 4, 1, (0.0,), pre=(Link(2, 1, 0.2, 1, 10.0, 10.0),), depth=2, chain=2
+    )
+    seg = (root, reader, grand)
+    with pytest.raises(ValueError, match=r"closed-mask rule: active units \[2\]"):
+        candidate_lifecycle.silence_units(seg, [1])
+    with pytest.raises(ValueError, match=r"active units \[3\]"):
+        candidate_lifecycle.silence_units(seg, [1, 2])
+    assert not any(u.active for u in candidate_lifecycle.silence_units(seg, [1, 2, 3]))
+    assert candidate_lifecycle.silence_units(seg, [3])[2].active is False  # a leaf may go alone
+    off = (root, reader.silenced(), grand)  # an inactive reader is no descendant
+    assert [u.active for u in candidate_lifecycle.silence_units(off, [1])] == [False, False, True]
+    assert all(u.active for u in seg)  # a copy: the caller's segment is never touched (never saved)

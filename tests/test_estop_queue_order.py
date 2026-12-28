@@ -285,9 +285,14 @@ def test_r12_chat_motion_typed_while_stopped_is_refused_after_the_clear(brain):
 #: holds. A new caller, or one moved to another thread, fails this until that is re-argued.
 _APPLY_OBSERVED_CALLERS = {
     ("snn_data_lake/engine/autonomous_loop.py", "AutonomousArm.step"),
+    # 2026-12-22 (PR 61, reviewer C): step's own recovery reflex moved into a helper, its `not
+    # stopped` guard with it. Only `step` calls it, synchronously, so it is on the same thread;
+    # _RECOVERY_CALLERS below pins that.
+    ("snn_data_lake/engine/autonomous_loop.py", "AutonomousArm._postural_recovery"),
     ("snn_data_lake/engine/live_brain.py", "LiveBrain.converse"),
     ("snn_data_lake/infra/cockpit.py", "Acts.pump"),
 }
+_RECOVERY_CALLERS = {("snn_data_lake/engine/autonomous_loop.py", "AutonomousArm.step")}
 
 
 def test_r14_apply_observed_callers_are_pinned():
@@ -295,7 +300,7 @@ def test_r14_apply_observed_callers_are_pinned():
     import pathlib
 
     src = pathlib.Path(__file__).resolve().parents[1] / "src"
-    found = set()
+    found, recovery = set(), set()
 
     def walk(node, scope, rel):
         for ch in ast.iter_child_nodes(node):
@@ -307,10 +312,13 @@ def test_r14_apply_observed_callers_are_pinned():
                 and ch.func.attr == "apply_observed"
             ):
                 found.add((rel, ".".join(scope)))
+            if isinstance(ch, ast.Attribute) and ch.attr == "_postural_recovery":
+                recovery.add((rel, ".".join(scope)))  # any reference, a thread target included
             walk(ch, inner, rel)
 
     for p in (src / "snn_data_lake").rglob("*.py"):
         walk(ast.parse(p.read_text(encoding="utf-8")), [], p.relative_to(src).as_posix())
+    assert recovery == _RECOVERY_CALLERS, sorted(recovery ^ _RECOVERY_CALLERS)
     assert found == _APPLY_OBSERVED_CALLERS, (
         f"apply_observed callers changed: {sorted(found ^ _APPLY_OBSERVED_CALLERS)} -- re-argue "
         "that Turns._respond_without_motion's swap is single-threaded before updating this pin"

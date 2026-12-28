@@ -611,11 +611,11 @@ def test_real_tree_scans_are_clean_against_their_debt_tables():
     # exemption); one creation-debt row stays (restore re-derives placement for old blobs),
     # so the sentence is still printed FALSE
     # 2026-12-15 (merge of main's PR 96 into hprime-local): the row-growth debt holds exactly
-    # PR 96's KernelLsmPool.install_grown (owner T117a), a library installer no restore calls on
-    # this branch; pinned so it can only shrink back to empty
+    # PR 96's KernelLsmPool.install_grown (owner T117a); 2026-12-16 replaced by the restart's
+    # one-pass KernelLsmPool.rebuild_joins (G11 design (c)); pinned so it can only shrink to empty
     assert G.KNOWN_UNGATED_CREATION_SITES
     assert set(G.KNOWN_UNGATED_ROW_GROWTH) <= {
-        "snn_data_lake/reservoir/recurrent_pool.py::KernelLsmPool.install_grown"
+        "snn_data_lake/reservoir/recurrent_pool.py::KernelLsmPool.rebuild_joins"
     }
     assert set(G.CANDIDATE_COMPUTATION) == {"snn_data_lake/growth/ng_snn.py::NGSNN.fit"}
     assert "is FALSE" in G.report()

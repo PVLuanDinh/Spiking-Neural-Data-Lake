@@ -1,0 +1,35 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________ test_c_a_malformed_or_too_wide_record_entry_is_refused_by_name ________
+
+session1 = PosixPath('/tmp/pytest-of-root/pytest-126/r2pj-s10')
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-126/test_c_a_malformed_or_too_wide0')
+
+    @pytest.mark.slow
+    @pytest.mark.pool
+    def test_c_a_malformed_or_too_wide_record_entry_is_refused_by_name(session1, tmp_path):
+        """D 2026-12-07: an entry proves a tail only if from <= to, to is at or before the record's arm
+        cursor (the record took those rows) and 0 < n_protos <= the record's count; else named."""
+        h = shutil.copytree(session1, tmp_path / "h")
+        k2 = _run(h, {"mode": "s2", "arm": 3})
+        tail = k2["session"]
+        b3 = _run(h, {"mode": "close_now", "tail_session": tail})
+        good = b3["rec_adopted"][0]
+        bad = [
+            dict(good, **{"from": good["to"], "to": good["from"]}),  # from > to
+            dict(good, to=[int(tail) + 7, 1]),  # past the record's cursor
+            dict(good, **{"from": ["a"]}),  # C L2: not an int, named rather than raising
+        ]
+        assert _run(h, {"mode": "plant_entries", "entries": bad})["ok"]
+        b4 = _run(h, {"mode": "restore", "tail_session": tail})
+        assert int(tail) in b4["adopted"], "the good entry still proves its tail"
+        assert "adopt proof failed" in b4["stale_line"], b4["stale_line"]
+>       assert b4["stale_line"].count("record entry") == 3, b4["stale_line"]
+E       AssertionError: stale_proto: 0 crashed-tail transitions excluded (0 unproven, 0 beyond the restored arm; permanent, adopt proof failed: record entry {'from': ['a'], 'n_protos': 7, 'to': [2, 11]} (malformed, past the record cursor or not held))
+E       assert 1 == 3
+E        +  where 1 = <built-in method count of str object at 0x5fa150a3c00>('record entry')
+E        +    where <built-in method count of str object at 0x5fa150a3c00> = "stale_proto: 0 crashed-tail transitions excluded (0 unproven, 0 beyond the restored arm; permanent, adopt proof failed: record entry {'from': ['a'], 'n_protos': 7, 'to': [2, 11]} (malformed, past the record cursor or not held))".count
+
+tests/test_r2_proto_journal.py:568: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_r2_proto_journal.py::test_c_a_malformed_or_too_wide_record_entry_is_refused_by_name

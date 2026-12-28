@@ -233,7 +233,7 @@ Decided: P. Losing: B's K. Applied on top of 9628d790 / 64ec3043.
    UNRESOLVED; under branch 3 the same fixture reads SEPARABLE with the label above. No other
    recorded reading used the stack-ON path.
 
-FORMS digest re-pinned (R-FORM): b38645c5f265775515e547d282bd58fa03570c2c37848738f569be708e0557ad.
+FORMS digest re-pinned (R-FORM): b38645c5f265775515e547d282bd58fa03570c2c37848738f569be708e0557ad. Later re-pins, each with its dated line in tests/test_stack_on_certificate.py: 2026-12-11 -> ca565629 (reader band ratchet in _deposit); 2026-12-21 -> 9288bb20 (G2 O-16: FORMS gains _post_ctx and _compose; A+B confirmed).
 Text fix (A+B 03:23Z): items 4 and 6 brought in line with the code (no code change).
 Checked: certificate + gate 10 groups 70 passed, 1 xfailed (H prep, strict), 0 failed. Full suite owed.
 

@@ -1,0 +1,3 @@
+/home/claude/venv/bin/python -m pytest tests/test_r2_flush_order.py -q --no-cov -p no:cacheprovider
+# GREEN after the flush-order fix, cloud
+5 passed (test_a x3 kill points, test_b, test_d)

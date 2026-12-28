@@ -1,0 +1,370 @@
+{
+ "12001": {
+  "live": {
+   "correct": 120,
+   "per_task": [
+    40,
+    40,
+    40
+   ],
+   "recorded_removals": 8,
+   "total": 120,
+   "work": 305280
+  },
+  "ll_neuter": {
+   "correct": 120,
+   "per_task": [
+    40,
+    40,
+    40
+   ],
+   "recorded_removals": 0,
+   "total": 120,
+   "work": 593280
+  },
+  "ll_random": {
+   "correct": 80,
+   "per_task": [
+    20,
+    40,
+    20
+   ],
+   "recorded_removals": 8,
+   "total": 120,
+   "work": 305280
+  },
+  "ll_sabotage": {
+   "correct": 120,
+   "per_task": [
+    40,
+    40,
+    40
+   ],
+   "recorded_removals": 0,
+   "total": 120,
+   "work": 305280
+  }
+ },
+ "12002": {
+  "live": {
+   "correct": 120,
+   "per_task": [
+    40,
+    40,
+    40
+   ],
+   "recorded_removals": 8,
+   "total": 120,
+   "work": 316800
+  },
+  "ll_neuter": {
+   "correct": 120,
+   "per_task": [
+    40,
+    40,
+    40
+   ],
+   "recorded_removals": 0,
+   "total": 120,
+   "work": 622080
+  },
+  "ll_random": {
+   "correct": 80,
+   "per_task": [
+    20,
+    20,
+    40
+   ],
+   "recorded_removals": 8,
+   "total": 120,
+   "work": 316800
+  },
+  "ll_sabotage": {
+   "correct": 120,
+   "per_task": [
+    40,
+    40,
+    40
+   ],
+   "recorded_removals": 0,
+   "total": 120,
+   "work": 316800
+  }
+ },
+ "12003": {
+  "live": {
+   "correct": 120,
+   "per_task": [
+    40,
+    40,
+    40
+   ],
+   "recorded_removals": 8,
+   "total": 120,
+   "work": 316800
+  },
+  "ll_neuter": {
+   "correct": 120,
+   "per_task": [
+    40,
+    40,
+    40
+   ],
+   "recorded_removals": 0,
+   "total": 120,
+   "work": 622080
+  },
+  "ll_random": {
+   "correct": 80,
+   "per_task": [
+    20,
+    20,
+    40
+   ],
+   "recorded_removals": 8,
+   "total": 120,
+   "work": 316800
+  },
+  "ll_sabotage": {
+   "correct": 120,
+   "per_task": [
+    40,
+    40,
+    40
+   ],
+   "recorded_removals": 0,
+   "total": 120,
+   "work": 316800
+  }
+ },
+ "12004": {
+  "live": {
+   "correct": 120,
+   "per_task": [
+    40,
+    40,
+    40
+   ],
+   "recorded_removals": 8,
+   "total": 120,
+   "work": 316800
+  },
+  "ll_neuter": {
+   "correct": 120,
+   "per_task": [
+    40,
+    40,
+    40
+   ],
+   "recorded_removals": 0,
+   "total": 120,
+   "work": 622080
+  },
+  "ll_random": {
+   "correct": 80,
+   "per_task": [
+    20,
+    20,
+    40
+   ],
+   "recorded_removals": 8,
+   "total": 120,
+   "work": 316800
+  },
+  "ll_sabotage": {
+   "correct": 120,
+   "per_task": [
+    40,
+    40,
+    40
+   ],
+   "recorded_removals": 0,
+   "total": 120,
+   "work": 316800
+  }
+ },
+ "12005": {
+  "live": {
+   "correct": 120,
+   "per_task": [
+    40,
+    40,
+    40
+   ],
+   "recorded_removals": 8,
+   "total": 120,
+   "work": 308160
+  },
+  "ll_neuter": {
+   "correct": 120,
+   "per_task": [
+    40,
+    40,
+    40
+   ],
+   "recorded_removals": 0,
+   "total": 120,
+   "work": 604800
+  },
+  "ll_random": {
+   "correct": 100,
+   "per_task": [
+    40,
+    40,
+    20
+   ],
+   "recorded_removals": 8,
+   "total": 120,
+   "work": 308160
+  },
+  "ll_sabotage": {
+   "correct": 120,
+   "per_task": [
+    40,
+    40,
+    40
+   ],
+   "recorded_removals": 0,
+   "total": 120,
+   "work": 308160
+  }
+ },
+ "12006": {
+  "live": {
+   "correct": 120,
+   "per_task": [
+    40,
+    40,
+    40
+   ],
+   "recorded_removals": 8,
+   "total": 120,
+   "work": 308160
+  },
+  "ll_neuter": {
+   "correct": 120,
+   "per_task": [
+    40,
+    40,
+    40
+   ],
+   "recorded_removals": 0,
+   "total": 120,
+   "work": 604800
+  },
+  "ll_random": {
+   "correct": 100,
+   "per_task": [
+    40,
+    40,
+    20
+   ],
+   "recorded_removals": 8,
+   "total": 120,
+   "work": 308160
+  },
+  "ll_sabotage": {
+   "correct": 120,
+   "per_task": [
+    40,
+    40,
+    40
+   ],
+   "recorded_removals": 0,
+   "total": 120,
+   "work": 308160
+  }
+ },
+ "12007": {
+  "live": {
+   "correct": 120,
+   "per_task": [
+    40,
+    40,
+    40
+   ],
+   "recorded_removals": 8,
+   "total": 120,
+   "work": 316800
+  },
+  "ll_neuter": {
+   "correct": 120,
+   "per_task": [
+    40,
+    40,
+    40
+   ],
+   "recorded_removals": 0,
+   "total": 120,
+   "work": 622080
+  },
+  "ll_random": {
+   "correct": 80,
+   "per_task": [
+    20,
+    40,
+    20
+   ],
+   "recorded_removals": 8,
+   "total": 120,
+   "work": 316800
+  },
+  "ll_sabotage": {
+   "correct": 120,
+   "per_task": [
+    40,
+    40,
+    40
+   ],
+   "recorded_removals": 0,
+   "total": 120,
+   "work": 316800
+  }
+ },
+ "12008": {
+  "live": {
+   "correct": 120,
+   "per_task": [
+    40,
+    40,
+    40
+   ],
+   "recorded_removals": 8,
+   "total": 120,
+   "work": 308160
+  },
+  "ll_neuter": {
+   "correct": 120,
+   "per_task": [
+    40,
+    40,
+    40
+   ],
+   "recorded_removals": 0,
+   "total": 120,
+   "work": 604800
+  },
+  "ll_random": {
+   "correct": 80,
+   "per_task": [
+    20,
+    40,
+    20
+   ],
+   "recorded_removals": 8,
+   "total": 120,
+   "work": 308160
+  },
+  "ll_sabotage": {
+   "correct": 120,
+   "per_task": [
+    40,
+    40,
+    40
+   ],
+   "recorded_removals": 0,
+   "total": 120,
+   "work": 308160
+  }
+ }
+}

@@ -1,0 +1,139 @@
+"""Toy read, grid-vote-DESIGN-1221.md section 7 (labelled toy, one pool seed; a report, chooses nothing).
+
+Pool make_reservoir(0), deep-copied per call; reservoir arm (a held set needs it); carry on, one fresh held set per
+sequence; binding {"schema": "toy", "n": 256}; vote=True.
+Toy W-A, a region the frame can see: A = recolour (v + 3 mod 10), B = identity, C = A on border cells (a neighbour
+place reads OUTSIDE), B on interior cells; 5 x 5 grids, colours from random.Random(100 * s + k) (k = 0, 1, 2 for A, B,
+C); 4 demos and 10 test grids a task; sequences s = 0..9, each A, B, C in that order.
+Toy W-B, a simple carried sequence: grid-reading's Toy A tasks (3 x 3, 5 demos, 20 test grids, colours from
+random.Random(t)), the recolour family t = 0..9 carried in order on one held set, then the left-neighbour family the
+same way; read on t = 1..9.
+Rows: scored (as built); vote (as built); held only (attribution: the same weights and vote over the bound held
+readers the task met, without its own reader; chooses nothing).
+Run from the repo root: PYTHONPATH=src NORD_ALLOW_GIL=1 python toy_read.py (after copying this file to .py).
+"""
+
+import copy
+import random
+import time
+
+import torch
+
+from snn_data_lake.engine.brain import make_reservoir
+from snn_data_lake.readout import grid_answer as ga
+
+torch.set_num_threads(1)
+BIND = {"schema": "toy", "n": 256}
+HELD = dict(BIND, features=ga.FEATURE_SCHEMA)  # the binding answer_grid_task reads held readers under
+
+
+def recolour(g):
+    return [[(v + 3) % 10 for v in row] for row in g]
+
+
+def identity(g):
+    return [row[:] for row in g]
+
+
+def left_neighbour(g):
+    return [[row[c - 1] if c > 0 else row[c] for c in range(len(row))] for row in g]
+
+
+def region(g):
+    """C: recolour on border cells (some neighbour place reads OUTSIDE), identity inside."""
+    h, w = len(g), len(g[0])
+    return [[(v + 3) % 10 if r in (0, h - 1) or c in (0, w - 1) else v for c, v in enumerate(row)]
+            for r, row in enumerate(g)]
+
+
+def task(rule, seed, side, n_demos, n_tests):
+    rnd = random.Random(seed)
+    grid = lambda: [[rnd.randrange(10) for _ in range(side)] for _ in range(side)]  # noqa: E731
+    demos = [(g, rule(g)) for g in (grid() for _ in range(n_demos))]
+    tests = [grid() for _ in range(n_tests)]
+    return demos, tests, [rule(g) for g in tests]
+
+
+def held_only(pool, demos, tests, results, met):
+    """The attribution row: the vote of the held readers the task met (`bound` before its own keep), no own reader;
+    the same weights, vote and check as built (`_vote_weights`, `_vote_grid`). None when the task met no held reader."""
+    if not met:
+        return None
+    checked = [(ga.check_grid(i), ga.check_grid(o)) for i, o in demos]
+    rule, cache = ga.size_rule(checked), {}
+    voters = [(f"held {i}", r) for i, r in met]
+    # merge onto 3be1d7fc: the vote's check is the weighted majority of the candidates' margin verdicts
+    weights, _, _, hits = ga._vote_weights(voters, ga._demo_rows(pool, checked, "reservoir", cache, rule))
+    short = sum(sum(w for w, h in zip(weights, cell) if h) <= 0.5 for cell in zip(*hits))
+    answers = [ga._vote_grid(voters, weights, pool, ga.check_grid(t), r["shape"], "reservoir", cache, rule)
+               for t, r in zip(tests, results)]
+    return answers, short == 0
+
+
+class Tally:
+    def __init__(self):
+        self.cells = self.n = self.exact = self.either = self.grids = self.solved = self.tasks = self.differs = 0
+        self.weight, self.hits = [], 0
+
+    def add(self, attempts, truth, differs=False):
+        self.cells += sum(a == b for x, y in zip(attempts[0], truth) for a, b in zip(x, y))
+        self.n += sum(len(row) for row in truth)
+        self.exact += attempts[0] == truth
+        self.either += truth in attempts[:2]
+        self.grids += 1
+        self.differs += differs
+
+    def line(self, label, row, extra=""):
+        if not self.grids:
+            return f"  {label:22s} {row:10s} (no held reader met)"
+        return (f"  {label:22s} {row:10s} cells {self.cells / self.n:.3f}  exact {self.exact:3d}/{self.grids}  "
+                f"either {self.either:3d}/{self.grids}  demos solved {self.solved:2d}/{self.tasks}"
+                f"  attempt 1 differs {self.differs:3d}/{self.grids}{extra}")
+
+
+def read(label, sequences, pool):
+    """sequences: lists of (demos, tests, truths, read?) answered in order on one held set each."""
+    rows = {k: Tally() for k in ("scored", "vote", "held only")}
+    width = ga._width(pool, "reservoir")
+    for seq in sequences:
+        held = ga.HeldSet()
+        for demos, tests, truths, counted in seq:
+            met = held.bound(HELD, width)[0]  # what the task meets, before its own keep
+            results, _ = ga.answer_grid_task(copy.deepcopy(pool), demos, tests, held=held, binding=BIND, vote=True)
+            if not counted:
+                continue
+            first = results[0]
+            alone = held_only(copy.deepcopy(pool), demos, tests, results, met)
+            rows["scored"].solved += first["demo_solved"]
+            rows["vote"].solved += first["vote"]["demo_solved"]
+            rows["scored"].hits += first["start"].startswith("selected")
+            scored_label = first["start"].replace("selected", "held") if first["start"].startswith("selected") else "own"
+            rows["vote"].weight.append(first["vote"]["readers"][scored_label]["weight"])
+            for k in ("scored", "vote"):
+                rows[k].tasks += 1
+            if alone is not None:
+                rows["held only"].tasks += 1
+                rows["held only"].solved += alone[1]
+            for j, (r, truth) in enumerate(zip(results, truths)):
+                rows["scored"].add(r["attempts"], truth)
+                rows["vote"].add(r["vote"]["attempts"], truth, r["vote"]["differs"][0])
+                if alone is not None:
+                    got = alone[0][j]["attempts"]
+                    rows["held only"].add(got, truth, got[0] != r["attempts"][0])
+    w = rows["vote"].weight
+    print(rows["scored"].line(label, "scored", f"  select hits {rows['scored'].hits}"))
+    print(rows["vote"].line(label, "vote", f"  scored reader's weight mean {sum(w) / len(w):.3f} min {min(w):.3f}"))
+    print(rows["held only"].line(label, "held only"))
+
+
+start = time.time()
+pool = make_reservoir(0)
+print("== Toy W-A (5x5; A recolour, B identity, C = A on border cells and B inside; 4 demos, 10 tests; 10 sequences)")
+seqs = [[(*task(rule, 100 * s + k, 5, 4, 10), True) for k, rule in enumerate((recolour, identity, region))]
+        for s in range(10)]
+for k, name in enumerate(("A recolour", "B identity", "C region")):  # each kind read in its place in the sequences
+    read(name, [[(d, t, tr, j == k) for j, (d, t, tr, _) in enumerate(seq)] for seq in seqs], pool)
+print("== Toy W-B (3x3, 5 demos, 20 tests; one family carried t = 0..9 on one held set; read on t = 1..9)")
+for name, rule in (("recolour family", recolour), ("left-neighbour family", left_neighbour)):
+    read(name, [[(*task(rule, t, 3, 5, 20), t > 0) for t in range(10)]], pool)
+print(f"(wall {time.time() - start:.0f} s)")

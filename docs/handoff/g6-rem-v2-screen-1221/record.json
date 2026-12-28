@@ -1,0 +1,1169 @@
+{
+ "aii_blob": "62e8621396962bfde17e7f45cbb7739692a50fab",
+ "counted": true,
+ "prereg": "docs/handoff/G6-REM-V2-PREREG-DRAFT-1221.md",
+ "records": [
+  {
+   "before": {
+    "A": 0.0,
+    "B_priv": 0.875,
+    "B_shared": 0.4375,
+    "C_priv": 1.0
+   },
+   "capped": [],
+   "epochs": {
+    "A": 1,
+    "B": 50,
+    "C": 1
+   },
+   "reds": {
+    "off_every_deposit_stubbed": true,
+    "on_deposits": true,
+    "plans_differ_only_in_rem": true,
+    "v1_twice_equal": true
+   },
+   "ring": {
+    "A": 0,
+    "B_overlap": 25,
+    "B_priv": 23,
+    "C": 16,
+    "other": 0
+   },
+   "seed": 50640,
+   "twin": {
+    "A": 0.0,
+    "B_priv": 0.9375,
+    "B_shared": 1.0,
+    "C_priv": 0.9375,
+    "deposit_calls": 1949,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064051,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064052,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064053,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064054,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064055,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064056,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064057,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {},
+    "stub_calls": 0,
+    "weights": "1a6eb9301f0f41a3"
+   },
+   "v1": {
+    "A": 0.0,
+    "B_priv": 0.9375,
+    "B_shared": 0.9375,
+    "C_priv": 0.9375,
+    "deposit_calls": 1941,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064001,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064002,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064003,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064004,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064005,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064006,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064007,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {},
+    "stub_calls": 0,
+    "weights": "bf017ffcbede2e83"
+   },
+   "v1_off": {
+    "A": 0.0,
+    "B_priv": 0.0,
+    "B_shared": 0.0,
+    "C_priv": 1.0,
+    "deposit_calls": 3091,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064001,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064002,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064003,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064004,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064005,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064006,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064007,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {},
+    "stub_calls": 3091,
+    "weights": "fec1fb926847f6d0"
+   },
+   "v2": {
+    "A": 0.1875,
+    "B_priv": 0.625,
+    "B_shared": 0.375,
+    "C_priv": 0.9375,
+    "deposit_calls": 2373,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064001,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064002,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064003,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064004,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064005,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064006,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064007,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {
+     "0": 448,
+     "1": 448,
+     "2": 448,
+     "3": 448,
+     "4": 448,
+     "5": 448,
+     "6": 448,
+     "7": 448,
+     "8": 448
+    },
+    "stub_calls": 0,
+    "weights": "1a60848e8d656b42"
+   },
+   "v2_off": {
+    "A": 0.375,
+    "B_priv": 0.0,
+    "B_shared": 0.0,
+    "C_priv": 0.0625,
+    "deposit_calls": 3451,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064001,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064002,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064003,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064004,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064005,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064006,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064007,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {
+     "0": 448,
+     "1": 448,
+     "2": 448,
+     "3": 448,
+     "4": 448,
+     "5": 448,
+     "6": 448,
+     "7": 448,
+     "8": 448
+    },
+    "stub_calls": 3451,
+    "weights": "8103d34a087f21fa"
+   }
+  },
+  {
+   "before": {
+    "A": 0.0,
+    "B_priv": 0.625,
+    "B_shared": 0.75,
+    "C_priv": 1.0
+   },
+   "capped": [],
+   "epochs": {
+    "A": 1,
+    "B": 48,
+    "C": 1
+   },
+   "reds": {
+    "off_every_deposit_stubbed": true,
+    "on_deposits": true,
+    "plans_differ_only_in_rem": true,
+    "v1_twice_equal": true
+   },
+   "ring": {
+    "A": 0,
+    "B_overlap": 23,
+    "B_priv": 25,
+    "C": 16,
+    "other": 0
+   },
+   "seed": 50641,
+   "twin": {
+    "A": 0.0,
+    "B_priv": 0.8125,
+    "B_shared": 0.9375,
+    "C_priv": 1.0,
+    "deposit_calls": 1961,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064151,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064152,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064153,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064154,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064155,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064156,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064157,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {},
+    "stub_calls": 0,
+    "weights": "e5ff22749dd9c657"
+   },
+   "v1": {
+    "A": 0.0,
+    "B_priv": 0.875,
+    "B_shared": 0.8125,
+    "C_priv": 1.0,
+    "deposit_calls": 1970,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064101,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064102,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064103,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064104,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064105,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064106,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064107,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {},
+    "stub_calls": 0,
+    "weights": "af0cff1f33573466"
+   },
+   "v1_off": {
+    "A": 0.0,
+    "B_priv": 0.0,
+    "B_shared": 0.0,
+    "C_priv": 1.0,
+    "deposit_calls": 3066,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064101,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064102,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064103,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064104,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064105,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064106,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064107,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {},
+    "stub_calls": 3066,
+    "weights": "5fcc95606a40cb43"
+   },
+   "v2": {
+    "A": 0.125,
+    "B_priv": 0.75,
+    "B_shared": 0.4375,
+    "C_priv": 1.0,
+    "deposit_calls": 2367,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064101,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064102,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064103,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064104,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064105,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064106,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064107,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {
+     "0": 448,
+     "1": 448,
+     "2": 448,
+     "3": 448,
+     "4": 448,
+     "5": 448,
+     "6": 448,
+     "7": 448,
+     "8": 448
+    },
+    "stub_calls": 0,
+    "weights": "b103c8d11735f9a9"
+   },
+   "v2_off": {
+    "A": 0.3125,
+    "B_priv": 0.0,
+    "B_shared": 0.0,
+    "C_priv": 0.375,
+    "deposit_calls": 3286,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064101,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064102,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064103,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064104,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064105,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064106,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064107,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {
+     "0": 448,
+     "1": 448,
+     "2": 448,
+     "3": 448,
+     "4": 448,
+     "5": 448,
+     "6": 448,
+     "7": 448,
+     "8": 448
+    },
+    "stub_calls": 3286,
+    "weights": "57f23860d9447fe3"
+   }
+  },
+  {
+   "before": {
+    "A": 0.0,
+    "B_priv": 0.4375,
+    "B_shared": 1.0,
+    "C_priv": 1.0
+   },
+   "capped": [],
+   "epochs": {
+    "A": 1,
+    "B": 42,
+    "C": 1
+   },
+   "reds": {
+    "off_every_deposit_stubbed": true,
+    "on_deposits": true,
+    "plans_differ_only_in_rem": true,
+    "v1_twice_equal": true
+   },
+   "ring": {
+    "A": 0,
+    "B_overlap": 25,
+    "B_priv": 23,
+    "C": 16,
+    "other": 0
+   },
+   "seed": 50642,
+   "twin": {
+    "A": 0.0,
+    "B_priv": 0.9375,
+    "B_shared": 0.9375,
+    "C_priv": 1.0,
+    "deposit_calls": 1972,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064251,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064252,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064253,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064254,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064255,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064256,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064257,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {},
+    "stub_calls": 0,
+    "weights": "05aaf23e8f6dba54"
+   },
+   "v1": {
+    "A": 0.0,
+    "B_priv": 0.9375,
+    "B_shared": 0.9375,
+    "C_priv": 1.0,
+    "deposit_calls": 1963,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064201,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064202,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064203,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064204,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064205,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064206,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064207,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {},
+    "stub_calls": 0,
+    "weights": "405dd2358b9e5d70"
+   },
+   "v1_off": {
+    "A": 0.0,
+    "B_priv": 0.0,
+    "B_shared": 0.0,
+    "C_priv": 1.0,
+    "deposit_calls": 3066,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064201,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064202,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064203,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064204,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064205,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064206,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064207,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {},
+    "stub_calls": 3066,
+    "weights": "8a0bb9bc8148109b"
+   },
+   "v2": {
+    "A": 0.0625,
+    "B_priv": 0.8125,
+    "B_shared": 0.75,
+    "C_priv": 1.0,
+    "deposit_calls": 2380,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064201,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064202,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064203,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064204,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064205,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064206,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064207,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {
+     "0": 448,
+     "1": 448,
+     "2": 448,
+     "3": 448,
+     "4": 448,
+     "5": 448,
+     "6": 448,
+     "7": 448,
+     "8": 448
+    },
+    "stub_calls": 0,
+    "weights": "2bd5fb41f754f281"
+   },
+   "v2_off": {
+    "A": 0.4375,
+    "B_priv": 0.0,
+    "B_shared": 0.0,
+    "C_priv": 0.625,
+    "deposit_calls": 3194,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064201,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064202,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064203,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064204,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064205,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064206,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064207,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {
+     "0": 448,
+     "1": 448,
+     "2": 448,
+     "3": 448,
+     "4": 448,
+     "5": 448,
+     "6": 448,
+     "7": 448,
+     "8": 448
+    },
+    "stub_calls": 3194,
+    "weights": "f5c992a10f2cb0a3"
+   }
+  },
+  {
+   "before": {
+    "A": 0.0,
+    "B_priv": 0.6875,
+    "B_shared": 0.9375,
+    "C_priv": 1.0
+   },
+   "capped": [],
+   "epochs": {
+    "A": 1,
+    "B": 44,
+    "C": 1
+   },
+   "reds": {
+    "off_every_deposit_stubbed": true,
+    "on_deposits": true,
+    "plans_differ_only_in_rem": true,
+    "v1_twice_equal": true
+   },
+   "ring": {
+    "A": 0,
+    "B_overlap": 24,
+    "B_priv": 24,
+    "C": 16,
+    "other": 0
+   },
+   "seed": 50643,
+   "twin": {
+    "A": 0.0,
+    "B_priv": 1.0,
+    "B_shared": 0.5,
+    "C_priv": 0.9375,
+    "deposit_calls": 1971,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064351,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064352,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064353,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064354,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064355,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064356,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064357,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {},
+    "stub_calls": 0,
+    "weights": "c5a7e5f0cded6326"
+   },
+   "v1": {
+    "A": 0.0,
+    "B_priv": 1.0,
+    "B_shared": 0.875,
+    "C_priv": 0.9375,
+    "deposit_calls": 1968,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064301,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064302,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064303,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064304,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064305,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064306,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064307,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {},
+    "stub_calls": 0,
+    "weights": "32fa1860a81c133c"
+   },
+   "v1_off": {
+    "A": 0.0,
+    "B_priv": 0.0,
+    "B_shared": 0.0,
+    "C_priv": 1.0,
+    "deposit_calls": 3068,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064301,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064302,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064303,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064304,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064305,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064306,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064307,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {},
+    "stub_calls": 3068,
+    "weights": "1478ac52235e21b4"
+   },
+   "v2": {
+    "A": 0.0625,
+    "B_priv": 0.75,
+    "B_shared": 0.5625,
+    "C_priv": 0.9375,
+    "deposit_calls": 2405,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064301,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064302,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064303,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064304,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064305,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064306,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064307,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {
+     "0": 448,
+     "1": 448,
+     "2": 448,
+     "3": 448,
+     "4": 448,
+     "5": 448,
+     "6": 448,
+     "7": 448,
+     "8": 448
+    },
+    "stub_calls": 0,
+    "weights": "f3b8305bd42bd05e"
+   },
+   "v2_off": {
+    "A": 0.5,
+    "B_priv": 0.0,
+    "B_shared": 0.0,
+    "C_priv": 0.375,
+    "deposit_calls": 3309,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064301,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064302,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064303,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064304,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064305,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064306,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064307,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {
+     "0": 448,
+     "1": 448,
+     "2": 448,
+     "3": 448,
+     "4": 448,
+     "5": 448,
+     "6": 448,
+     "7": 448,
+     "8": 448
+    },
+    "stub_calls": 3309,
+    "weights": "5b1d6d0f1d90257c"
+   }
+  },
+  {
+   "before": {
+    "A": 0.0,
+    "B_priv": 0.75,
+    "B_shared": 0.9375,
+    "C_priv": 1.0
+   },
+   "capped": [],
+   "epochs": {
+    "A": 1,
+    "B": 42,
+    "C": 1
+   },
+   "reds": {
+    "off_every_deposit_stubbed": true,
+    "on_deposits": true,
+    "plans_differ_only_in_rem": true,
+    "v1_twice_equal": true
+   },
+   "ring": {
+    "A": 0,
+    "B_overlap": 25,
+    "B_priv": 23,
+    "C": 16,
+    "other": 0
+   },
+   "seed": 50644,
+   "twin": {
+    "A": 0.0,
+    "B_priv": 0.875,
+    "B_shared": 0.9375,
+    "C_priv": 1.0,
+    "deposit_calls": 1982,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064451,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064452,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064453,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064454,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064455,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064456,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064457,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {},
+    "stub_calls": 0,
+    "weights": "0f6438c99b0d56a5"
+   },
+   "v1": {
+    "A": 0.0,
+    "B_priv": 1.0,
+    "B_shared": 0.9375,
+    "C_priv": 1.0,
+    "deposit_calls": 1971,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064401,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064402,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064403,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064404,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064405,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064406,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064407,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {},
+    "stub_calls": 0,
+    "weights": "c37ec7ddded024f0"
+   },
+   "v1_off": {
+    "A": 0.0,
+    "B_priv": 0.0,
+    "B_shared": 0.0,
+    "C_priv": 1.0,
+    "deposit_calls": 3066,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064401,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064402,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064403,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064404,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064405,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064406,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064407,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {},
+    "stub_calls": 3066,
+    "weights": "8793e4c7d89e6448"
+   },
+   "v2": {
+    "A": 0.0,
+    "B_priv": 0.75,
+    "B_shared": 0.75,
+    "C_priv": 1.0,
+    "deposit_calls": 2403,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064401,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064402,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064403,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064404,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064405,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064406,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064407,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {
+     "0": 448,
+     "1": 448,
+     "2": 448,
+     "3": 448,
+     "4": 448,
+     "5": 448,
+     "6": 448,
+     "7": 448,
+     "8": 448
+    },
+    "stub_calls": 0,
+    "weights": "ed5b0499628a383a"
+   },
+   "v2_off": {
+    "A": 0.4375,
+    "B_priv": 0.0,
+    "B_shared": 0.0,
+    "C_priv": 0.0625,
+    "deposit_calls": 3435,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064401,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064402,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064403,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064404,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064405,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064406,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064407,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {
+     "0": 448,
+     "1": 448,
+     "2": 448,
+     "3": 448,
+     "4": 448,
+     "5": 448,
+     "6": 448,
+     "7": 448,
+     "8": 448
+    },
+    "stub_calls": 3435,
+    "weights": "d54e94489782d0e8"
+   }
+  },
+  {
+   "before": {
+    "A": 0.0,
+    "B_priv": 0.625,
+    "B_shared": 0.875,
+    "C_priv": 1.0
+   },
+   "capped": [],
+   "epochs": {
+    "A": 1,
+    "B": 46,
+    "C": 1
+   },
+   "reds": {
+    "off_every_deposit_stubbed": true,
+    "on_deposits": true,
+    "plans_differ_only_in_rem": true,
+    "v1_twice_equal": true
+   },
+   "ring": {
+    "A": 0,
+    "B_overlap": 24,
+    "B_priv": 24,
+    "C": 16,
+    "other": 0
+   },
+   "seed": 50645,
+   "twin": {
+    "A": 0.0,
+    "B_priv": 0.9375,
+    "B_shared": 1.0,
+    "C_priv": 1.0,
+    "deposit_calls": 1956,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064551,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064552,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064553,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064554,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064555,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064556,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064557,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {},
+    "stub_calls": 0,
+    "weights": "b92d4e0b350e4d62"
+   },
+   "v1": {
+    "A": 0.0,
+    "B_priv": 0.75,
+    "B_shared": 1.0,
+    "C_priv": 1.0,
+    "deposit_calls": 1958,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064501,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064502,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064503,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064504,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064505,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064506,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064507,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {},
+    "stub_calls": 0,
+    "weights": "406ade9c3ec9e5df"
+   },
+   "v1_off": {
+    "A": 0.0,
+    "B_priv": 0.0,
+    "B_shared": 0.0,
+    "C_priv": 1.0,
+    "deposit_calls": 3059,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064501,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064502,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064503,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064504,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064505,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064506,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064507,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {},
+    "stub_calls": 3059,
+    "weights": "961652ee291447f7"
+   },
+   "v2": {
+    "A": 0.0,
+    "B_priv": 0.5625,
+    "B_shared": 0.8125,
+    "C_priv": 1.0,
+    "deposit_calls": 2385,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064501,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064502,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064503,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064504,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064505,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064506,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064507,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {
+     "0": 448,
+     "1": 448,
+     "2": 448,
+     "3": 448,
+     "4": 448,
+     "5": 448,
+     "6": 448,
+     "7": 448,
+     "8": 448
+    },
+    "stub_calls": 0,
+    "weights": "e04c431da4d30a5b"
+   },
+   "v2_off": {
+    "A": 0.4375,
+    "B_priv": 0.0,
+    "B_shared": 0.0,
+    "C_priv": 0.0625,
+    "deposit_calls": 3381,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064501,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064502,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064503,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064504,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064505,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064506,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064507,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {
+     "0": 448,
+     "1": 448,
+     "2": 448,
+     "3": 448,
+     "4": 448,
+     "5": 448,
+     "6": 448,
+     "7": 448,
+     "8": 448
+    },
+    "stub_calls": 3381,
+    "weights": "08da0b4f3e59b259"
+   }
+  },
+  {
+   "before": {
+    "A": 0.0,
+    "B_priv": 0.6875,
+    "B_shared": 0.9375,
+    "C_priv": 1.0
+   },
+   "capped": [],
+   "epochs": {
+    "A": 1,
+    "B": 48,
+    "C": 1
+   },
+   "reds": {
+    "off_every_deposit_stubbed": true,
+    "on_deposits": true,
+    "plans_differ_only_in_rem": true,
+    "v1_twice_equal": true
+   },
+   "ring": {
+    "A": 0,
+    "B_overlap": 23,
+    "B_priv": 25,
+    "C": 16,
+    "other": 0
+   },
+   "seed": 50646,
+   "twin": {
+    "A": 0.0,
+    "B_priv": 0.875,
+    "B_shared": 0.5625,
+    "C_priv": 1.0,
+    "deposit_calls": 1958,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064651,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064652,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064653,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064654,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064655,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064656,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064657,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {},
+    "stub_calls": 0,
+    "weights": "6e921bb1cbb57ff6"
+   },
+   "v1": {
+    "A": 0.0,
+    "B_priv": 0.8125,
+    "B_shared": 0.9375,
+    "C_priv": 1.0,
+    "deposit_calls": 1966,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064601,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064602,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064603,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064604,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064605,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064606,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064607,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {},
+    "stub_calls": 0,
+    "weights": "f4106e9ac03ba919"
+   },
+   "v1_off": {
+    "A": 0.0,
+    "B_priv": 0.0,
+    "B_shared": 0.0,
+    "C_priv": 1.0,
+    "deposit_calls": 3068,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064601,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064602,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064603,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064604,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064605,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064606,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064607,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {},
+    "stub_calls": 3068,
+    "weights": "8833160bc12ad28f"
+   },
+   "v2": {
+    "A": 0.0625,
+    "B_priv": 0.4375,
+    "B_shared": 0.9375,
+    "C_priv": 1.0,
+    "deposit_calls": 2399,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064601,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064602,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064603,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064604,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064605,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064606,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064607,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {
+     "0": 448,
+     "1": 448,
+     "2": 448,
+     "3": 448,
+     "4": 448,
+     "5": 448,
+     "6": 448,
+     "7": 448,
+     "8": 448
+    },
+    "stub_calls": 0,
+    "weights": "525f77fe8955ec6e"
+   },
+   "v2_off": {
+    "A": 0.4375,
+    "B_priv": 0.0,
+    "B_shared": 0.0,
+    "C_priv": 0.0625,
+    "deposit_calls": 3457,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064601,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064602,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064603,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064604,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064605,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064606,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064607,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {
+     "0": 448,
+     "1": 448,
+     "2": 448,
+     "3": 448,
+     "4": 448,
+     "5": 448,
+     "6": 448,
+     "7": 448,
+     "8": 448
+    },
+    "stub_calls": 3457,
+    "weights": "b1f959886d68999c"
+   }
+  },
+  {
+   "before": {
+    "A": 0.0,
+    "B_priv": 1.0,
+    "B_shared": 1.0,
+    "C_priv": 1.0
+   },
+   "capped": [],
+   "epochs": {
+    "A": 1,
+    "B": 1,
+    "C": 1
+   },
+   "reds": {
+    "off_every_deposit_stubbed": true,
+    "on_deposits": true,
+    "plans_differ_only_in_rem": true,
+    "v1_twice_equal": true
+   },
+   "ring": {
+    "A": 16,
+    "B_overlap": 16,
+    "B_priv": 16,
+    "C": 16,
+    "other": 0
+   },
+   "seed": 50647,
+   "twin": {
+    "A": 0.75,
+    "B_priv": 0.875,
+    "B_shared": 0.25,
+    "C_priv": 1.0,
+    "deposit_calls": 2628,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064751,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064752,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064753,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064754,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064755,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064756,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064757,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {},
+    "stub_calls": 0,
+    "weights": "381b022711864594"
+   },
+   "v1": {
+    "A": 0.4375,
+    "B_priv": 0.625,
+    "B_shared": 0.25,
+    "C_priv": 0.9375,
+    "deposit_calls": 2642,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064701,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064702,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064703,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064704,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064705,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064706,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064707,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {},
+    "stub_calls": 0,
+    "weights": "b5b1c2b960daccda"
+   },
+   "v1_off": {
+    "A": 0.0,
+    "B_priv": 0.4375,
+    "B_shared": 0.9375,
+    "C_priv": 0.375,
+    "deposit_calls": 2579,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064701,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064702,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064703,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064704,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064705,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064706,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v1\",\"seed\":5064707,\"stages\":[[\"nrem\",128,null],[\"rem\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {},
+    "stub_calls": 2579,
+    "weights": "eb73043db87295bf"
+   },
+   "v2": {
+    "A": 0.4375,
+    "B_priv": 0.25,
+    "B_shared": 0.25,
+    "C_priv": 1.0,
+    "deposit_calls": 2789,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064701,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064702,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064703,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064704,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064705,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064706,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064707,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {
+     "0": 448,
+     "1": 448,
+     "2": 448,
+     "3": 448,
+     "4": 448,
+     "5": 448,
+     "6": 448,
+     "7": 448,
+     "8": 448
+    },
+    "stub_calls": 0,
+    "weights": "4ab8210e8232b502"
+   },
+   "v2_off": {
+    "A": 0.0,
+    "B_priv": 0.25,
+    "B_shared": 0.0,
+    "C_priv": 0.125,
+    "deposit_calls": 3184,
+    "payloads": [
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064701,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064702,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064703,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064704,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064705,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064706,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}",
+     "{\"profile\":\"staged-bout.v2\",\"seed\":5064707,\"stages\":[[\"nrem\",128,null],[\"rem_v2\",64,null],[\"nrem\",128,null]]}"
+    ],
+    "relaxed": {
+     "0": 448,
+     "1": 448,
+     "2": 448,
+     "3": 448,
+     "4": 448,
+     "5": 448,
+     "6": 448,
+     "7": 448,
+     "8": 448
+    },
+    "stub_calls": 3184,
+    "weights": "1304d3093234235b"
+   }
+  }
+ ],
+ "verdicts": {
+  "L": "NOT ADOPTED (noise-limited)",
+  "L_lost_corrections": [
+   50640,
+   50641,
+   50642,
+   50643
+  ],
+  "L_outside_ring_gain_seeds": [],
+  "R": "NOT ADOPTED (noise-limited)",
+  "adopted": null,
+  "twin_A_differs": 1,
+  "twin_moves": {
+   "B_priv": 3,
+   "B_shared": 3,
+   "C_priv": 0
+  }
+ }
+}

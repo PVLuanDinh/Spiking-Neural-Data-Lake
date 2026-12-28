@@ -437,14 +437,14 @@ KNOWN_UNGATED_CREATION_SITES = {
 #: Shrink-only debt: functions that grow weight rows with no ticket -> (owner, what retires it).
 #: Empty since one-grower T3 (NGSNN.fit is the ONE named candidate-computation exemption below and
 #: the novelty control is the module self-check's harness, out of scope) until PR 96's install_grown
-#: (merged into hprime-local 2026-12-15; a library installer no restore calls there).
+#: (2026-12-15), replaced 2026-12-16 by the restart's one-pass rebuild (G11 design (c)).
 KNOWN_UNGATED_ROW_GROWTH = {
-    "snn_data_lake/reservoir/recurrent_pool.py::KernelLsmPool.install_grown": (
+    "snn_data_lake/reservoir/recurrent_pool.py::KernelLsmPool.rebuild_joins": (
         "T117a",
-        "library installer, no restore calls it (it installs joined units' encoder rows, one per join, "
-        "with no ticket); retired when T117a's fed-unit join takes an AdmissionTicket and a restart "
-        "classifies the joined units from that journal (added 2026-12-15, PR 96; reworded 2026-12-15, "
-        "reviewer fold: no restart calls it on this build)",
+        "a restart rebuilds the record's joined units in one pass (their encoder rows, one per "
+        "join, each row checked against its join seed; no ticket); retired when T117a's fed-unit "
+        "join takes an AdmissionTicket and a restart classifies the joined units from that journal "
+        "(2026-12-16, G11 design (c); replaces PR 96's install_grown row of 2026-12-15)",
     ),
 }
 
@@ -933,6 +933,7 @@ KNOWN_LABEL_READERS = {
     "snn_data_lake/growth/grower.py::admit_percept": "laminar depth only (position[4])",
     "snn_data_lake/growth/grower.py::restore_percept": "laminar depth only (position[4])",
     "snn_data_lake/growth/growth_loop.py::Ledger._birth_row": "copies the label into the birth row",
+    "snn_data_lake/instruments/g6_mask_binding.py::_birth_rows": "PR 116 (G6): copies G3 admission's label into the birth rows of G6's PLANTED mask-search population (planted_population, its only caller: tests and self-check); with a ledger it calls Ledger.record_units, i.e. Ledger._birth_row; reads no map site or region for a decision",
     "snn_data_lake/growth/grown_cascade.py::link_distance_um": "the declared distance law (2026-12-05, reviewer D); its one caller, check_wiring, calls it only after both ends pass the MEASURED placement-source check",
     "snn_data_lake/growth/wiring_prior.py::attach_probabilities": "taught grown-segment return wiring; NG-SNN percept units have input rows only and are never wired (design section 2)",
     "snn_data_lake/growth/wiring_prior.py::xy": "taught grown-segment return wiring (as above)",

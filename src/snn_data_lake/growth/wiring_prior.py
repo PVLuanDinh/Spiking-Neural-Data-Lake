@@ -89,10 +89,18 @@ def kernel_shape(record, cell=None):
     """f(d) on a numpy distance array (um): the record's kernel, 1 at d = 0; only relative values matter. With
     `cell` and a pooled record, the pathway's own widths (B2: the delivered kernel is the one that was read)."""
     rec = _check(record)
-    a, c = rec["a"], rec["c"]
     sg, lam = _widths(rec, cell)
+    return mixture_shape(rec["a"], rec["c"], sg, lam)
+
+
+def mixture_shape(a, c, sigma_um, lambda_um):
+    """The record kernel's form, 1 at d = 0: (a exp(-d^2 / 2 sigma^2) + c exp(-d / lambda)) / (a + c). The one
+    home of the formula: kernel_shape (Part B records) and G4 Part E's lateral-record reader both call it."""
     return lambda d: (
-        (a * np.exp(-(np.asarray(d) ** 2) / (2.0 * sg**2)) + c * np.exp(-np.asarray(d) / lam))
+        (
+            a * np.exp(-(np.asarray(d) ** 2) / (2.0 * sigma_um**2))
+            + c * np.exp(-np.asarray(d) / lambda_um)
+        )
         / (a + c)
     )
 

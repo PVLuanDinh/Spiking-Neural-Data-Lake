@@ -149,9 +149,13 @@ def test_allowlist_is_exact_and_pins_the_design_inventory():
     # LANDING BATCH PR 89 2026-12-15 (8cd2c52a): growth.feed_readout -> instruments.g5_readout_cells
     # (2 function-local PD_POOL_CONFIG reads, PR 31 lineage) joins: now 13 statements in 5 files
     # across 6 pairs reaching 4 instruments modules (disclosed; it retires with commit 8).
+    # COMBINED ENGINE LANDING 2026-12-21 (PR 116 merge 297af00df): substrate.learner_events ->
+    # instruments.sleep_mask_apply (the function-local __getattr__ re-export of check_applied_mask,
+    # Ruling 33/D21) joins: now 14 statements in 6 files across 7 pairs reaching 4 instruments
+    # modules (disclosed; it retires with commit 9).
     assert {k: len(v) for k, v in sites.items()} == allow, sorted(set(sites) ^ set(allow))
-    assert sum(allow.values()) == 13
-    assert len({k[0] for k in allow}) == 5
+    assert sum(allow.values()) == 14
+    assert len({k[0] for k in allow}) == 6
     assert len({k[1] for k in allow}) == 4
     assert import_manifest.direction_reds(sites, allow) == []
     # A NEW engine-to-instruments import reds: an allow-list with the entry trimmed must

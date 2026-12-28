@@ -8,7 +8,7 @@ text r1 confirmed by reviewers C+D at 35289508; result signed by C and D, each f
 (2026-12-05 19:55Z). Full account: docs/handoff/d2/D2-REPROBE-PREDATA-1205.md (PR 34). D2 has no code; nothing
 is built and nothing is deleted (P4d: the incumbent `_lsm_draw` stays).
 
-NULL-RECORD: d2-criticality-mask | units=256 | ticks=1632 | seeds=8 | mde=0.117 | retest=PENDING since 51f5e75af18e7e13e880f3ac683a732013475987
+NULL-RECORD: d2-criticality-mask | units=256 | ticks=1632 | seeds=8 | mde=0.117 | retest=REF:specs/022-unified-brain-arc/evidence/d2-criticality-mask-null-record.md#d2-criticality-mask
 
 - **Label:** not reached at 256 units, mask only, tuned weights, constant threshold. Never "cannot".
 - **Signed sentence (C+D):** "On 8 fresh seeds, none of 49 wirings per seed moved the pool's damage branching
@@ -35,3 +35,22 @@ NULL-RECORD: d2-criticality-mask | units=256 | ticks=1632 | seeds=8 | mde=0.117 
     every tuned mask: one spike delivers at most w 0.25, below the threshold of 1.0.
   - **The climb's winners fall on kick set B** (0.30-0.54, against 0.56-0.67 on A): the selection effect.
   - **C's sign-aligned candidate read low** (0.31-0.47), so the search remains a sample.
+
+## Closing record, 2026-12-28
+
+RETEST-RECORD: d2-criticality-mask | axis=units | units=2560 | result=null | of=specs/022-unified-brain-arc/evidence/d2-criticality-mask-null-record.md
+
+The null repeated at 2,560 units: on 8 fresh seeds (52892-52899) no wiring reached the band, and the largest upper bound was
+0.786, against a band that starts at 0.95. Both reds fired on every seed. As predicted. The mask had no code, so nothing is
+deleted. `docs/handoff/d3/RETEST-2560-RESULT-1228.md`.
+
+## Sample size (P1)
+
+Added 2026-12-28 for landing batch 19 (`sample_size_gate` R-NO-SECTION), after every read named here. DISCLOSED P1 OMISSION: this
+section was owed before the seeds ran. It records the sizing that was used and changes no count, line or reading.
+
+- One-shot: each of the two runs is a single fixed block of 8 seeds, each judged on its own bound and read once.
+- Measured SD: none was measured before the first run. Across its 8 seeds the largest upper bound per pool has SD 0.039. The re-test
+  took the same count of 8.
+- Effect: the band's lower edge, 0.95, against each pool's bootstrap upper bound (distance 0.117 at 256 units, 0.164 at 2,560).
+- Target: no power target was set. The label needs all 8 seeds below the band, a rule about each seed, not a test of a mean.

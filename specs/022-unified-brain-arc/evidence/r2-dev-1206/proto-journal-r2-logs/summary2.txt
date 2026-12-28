@@ -1,0 +1,6 @@
+m-own rc=1
+m-carry rc=1
+m-drop rc=1
+green-d rc=0
+m-trust rc=1
+ALLDONE

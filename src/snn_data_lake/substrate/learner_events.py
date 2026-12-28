@@ -151,6 +151,19 @@ KIND_SPECS = {
             "so no upcaster"
         ),
     },
+    # R2 F2 owed item (prototype journal r1, 2026-12-07): one write-ahead row per prototype the
+    # vision or audio learner recruits, appended BEFORE the prototype enters the learner (their
+    # inputs are not journaled, so only this row can show a recruit a kill lost). `store` is
+    # `vis` or `aud`, `unit` the new id, `n_protos` the count after it, `x` base64 float64.
+    "proto_recruit": {
+        "slots": _IDENTITY + ("store", "unit", "n_protos", "x", "provenance", "encoder"),
+        "encoders": frozenset({"growing_learner.v1 prototype"}),
+        "upcaster": "none",
+        "disposition": (
+            "read-as-is: proto_recruit rows are _T_EPISODE records (IMMORTAL); no legacy schema, "
+            "so no upcaster"
+        ),
+    },
     # POST-DATA 2026-10-13, owner2105/2106: one durable aggregate bout, never REM items.
     "sleep_bout": {
         "slots": _IDENTITY
@@ -178,6 +191,16 @@ _SHA256_HEX = re.compile(r"[0-9a-f]{64}")
 
 #: the sentinel for a slot that has no value yet (the reader treats an empty slot as `missing_slot`)
 NONE_SLOT = "none"
+
+
+def __getattr__(name):
+    """Ruling 33 / D21: `check_applied_mask` is G6's ONE check, re-exported (never copied), resolved on
+    first use so importing this stdlib-only module does not pull sleep_mask_apply's torch chain."""
+    if name == "check_applied_mask":
+        from snn_data_lake.instruments.sleep_mask_apply import check_applied_mask
+
+        return check_applied_mask
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def advance_prefix_digest(digest, event):

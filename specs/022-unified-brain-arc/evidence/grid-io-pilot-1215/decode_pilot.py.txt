@@ -1,0 +1,23 @@
+import numpy as np, random
+from snn_data_lake.engine.brain import make_reservoir
+pool=make_reservoir(0)
+rng=np.random.default_rng(1)
+R=random.Random(0)
+def onehot_centre(col):  # 64-wide: centre colour on 6 lines each (population code), rest zero
+    x=np.zeros(64); x[col*6:(col+1)*6]=1; return x
+P=rng.normal(0,1/np.sqrt(9),(64,99))
+def frame(cols):
+    f=np.zeros(99)
+    for k,col in enumerate(cols): f[k*11+col]=1
+    return f
+for name in ("proj","popcode"):
+    X=[];PH=[];Y=[]
+    for i in range(1500):
+        cols=[R.randrange(10) for _ in range(9)]; y=cols[4]
+        x=np.clip(np.maximum(P@frame(cols),0),0,1) if name=="proj" else onehot_centre(y)
+        PH.append(pool.percept(x)); X.append(x); Y.append(y)
+    Y=np.array(Y)
+    for fn,F in (("x",np.array(X)),("phi",np.array(PH))):
+        A=np.c_[F,np.ones(len(F))]; tr,te=slice(0,1000),slice(1000,None)
+        T=np.eye(10)[Y[tr]]; W=np.linalg.solve(A[tr].T@A[tr]+1e-2*np.eye(A.shape[1]),A[tr].T@T)
+        print(name,fn,"ridge acc",(np.argmax(A[te]@W,1)==Y[te]).mean())

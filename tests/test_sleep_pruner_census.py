@@ -487,7 +487,7 @@ def test_cli_refuses_an_out_in_the_live_home_before_any_brain_runs():
 
     target = os.path.join(LIVE_HOME, "g6_out_guard_probe.json")
     with pytest.raises(LiveHomeRefused):
-        spc._cli(["--arm", "12001", "live", "--out", target])
+        spc._cli(["--arm", "12001", "live", "--unpinned-dev", "--out", target])
     assert not os.path.exists(target)
 
 

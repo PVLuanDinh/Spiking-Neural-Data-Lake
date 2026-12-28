@@ -174,17 +174,27 @@ LIVE_ONLY_CENSUS = {
         "COMPOSITE_EVENT_FORM_DEV_ONLY",
         "test_g10_alpha_fill::test_r_event_form_live_refused_on_the_live_home_accepted_elsewhere",
     ),
+    "_g9_door silenced read": (
+        "SILENCED_READ_LIVE",
+        "test_g9_arms::test_a_silenced_read_on_the_live_home_refuses",
+    ),
     "composite fill unsolved part": (
         "PART_UNSOLVED",
         "test_g10_alpha_fill::test_r_part_unsolved_live_refused_on_the_live_home_recorded_elsewhere",
+    ),
+    # grid review folds (Dec 21, reviewer D item 3, E8): carry never keeps a grid reader on the
+    # live home; the lake red (rb30) reads the shared guard end to end
+    "answer_grid_task carry": (
+        "GRID_CARRY_LIVE",
+        "test_grid_held_rebind::test_rb29_carry_is_refused_on_the_live_home_and_nothing_is_kept",
     ),
 }
 
 
 def test_the_live_predicate_census_is_complete_and_every_red_exists():
-    """B condition 1: src reads `_g9_on_live_home` at exactly 9 call sites (the census's 11 lines
-    name the refusals those sites gate), every refusal text exists in src, and every covering red
-    exists as a test function."""
+    """B condition 1: src reads `_g9_on_live_home` at exactly 11 call sites (the census's 13 lines
+    name the refusals those sites gate; Dec 21 added the grid carry's and the silenced read's),
+    every refusal text exists in src, and every covering red exists as a test function."""
     import ast
     import importlib
     import pathlib
@@ -198,7 +208,8 @@ def test_the_live_predicate_census_is_complete_and_every_red_exists():
         and isinstance(n.func, ast.Attribute)
         and n.func.attr == "_g9_on_live_home"
     ]
-    assert len(calls) == 9, len(calls)
+    # 2026-12-22, landing batch 2: 9 + the grid carry (PR 108) + the SC-012b silenced read (PR 117)
+    assert len(calls) == 11, len(calls)
     for refusal, red in LIVE_ONLY_CENSUS.values():
         assert f"{refusal}:" in brain_src, refusal
         mod, fn = red.split("::")

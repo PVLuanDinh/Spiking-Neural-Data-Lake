@@ -1,0 +1,61 @@
+{
+  "seeds": [
+    15030,
+    15031,
+    15032,
+    15033,
+    15034,
+    15035,
+    15036,
+    15037
+  ],
+  "part": "P2",
+  "invalid_seeds": [],
+  "incomplete_seeds": [],
+  "halted": false,
+  "red_fires_on_no_seed": [],
+  "R2-c1": "not P2's verdict",
+  "R2-c2": "not P2's verdict",
+  "R2-c3": "PASS",
+  "R2-c4": "not P2's verdict",
+  "R2-c6": "PASS",
+  "R2-c7": "not P2's verdict",
+  "R2-c8": "PASS",
+  "FAILWRITE": "not P2's verdict",
+  "reds": {
+    "O_sleepskip": true,
+    "O_cursor": true,
+    "O_bout": true
+  },
+  "planted": {
+    "CTXREAD": true,
+    "SLEEPDIGEST": true,
+    "BOUTDIGEST": true,
+    "BOUTPROGRESS": true
+  },
+  "verdict": "PASS",
+  "codex14": {
+    "memory_unit_unreconstructible": "UNVERIFIED",
+    "named_in": [],
+    "ctxread_producer": "absent on main"
+  },
+  "scope": "same-code restarts at K0-K4 and the staged bout; the interaction learner and the sleep carriers that touch it; the #1037 latch (FAILWRITE); K1g (R2-c7), the grower's percept transitions on CPU after a clean session 1; R2-c5 is pytest; I arms at base e1b3ae3c compare only to their own twins; sleep replay is retired on main (owner1039); the CTXREAD off arm filters its event out of `hydrate`, so it shows the guard is the only refuser, not a reachable fault effect (A10)",
+  "reading": "dev, cloud platform",
+  "stamp": {
+    "tree": "a92ccd420ec71b9964fd54dfb4a791ee1b42b379",
+    "instrument_blob": "cc473d0a66b77116d3bb1125f98279d3690eba89",
+    "platform": "cloud",
+    "machine": "x86_64",
+    "system": "Linux-6.18.44-fc-v1300-x86_64-with-glibc2.39",
+    "python": "3.14.6",
+    "numpy": "2.5.5",
+    "blas": [
+      [
+        "openblas",
+        "0.3.34.237.2",
+        4
+      ]
+    ],
+    "cpu_count": 4
+  }
+}

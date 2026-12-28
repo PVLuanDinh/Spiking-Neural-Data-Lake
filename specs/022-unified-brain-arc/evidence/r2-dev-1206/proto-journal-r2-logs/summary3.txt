@@ -1,0 +1,4 @@
+m-drop rc=1
+m-zero rc=1
+green-drop rc=1
+ALLDONE

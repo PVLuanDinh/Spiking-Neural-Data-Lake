@@ -944,3 +944,13 @@ calls the caller-supplied `resolve_committed(sleep_id, mask_digest) -> bool`, an
 `REFUSED`. G6 supplies the one resolver; it is true iff a `sleep_mask_commit` row exists whose `sleep_id` AND `mask_digest`
 equal the record's (a prepared-only row, a rolled-back prepared mask, or a commit with a different digest is false). The
 gate takes no `phase` or `applied_mask_digest` field and no code change follows from this amendment.
+
+## DATED PRE-DATA AMENDMENT 2026-12-21 (m) -- IMPOSED erratum + count limit, settled by reviewers C + D (no data read)
+
+Additive; pointer only. 2.7's "certain once q > 7" and the cp3 #9 common allotment for IMPOSED are
+superseded by `evidence/g4-part-e/IMPOSED-CONSTRUCTION-AMENDMENT-DRAFT-1221.md` section 7 (C + D joint pick,
+found by G4 Part E): IMPOSED is allotted over its earlier column mates and is refused by M > N(k - 1)/2 (the
+count limit); a report-only IMPOSED-RANDOM control runs beside it; k = 8 stays primary, and k* (smallest
+divisor of N >= 8 with k* - 1 >= 2 x dbar, the 2 chosen) is a labelled secondary that never decides. No other
+arm's draw changes (byte-identity red). Every other clause of 2.7 stands.
+

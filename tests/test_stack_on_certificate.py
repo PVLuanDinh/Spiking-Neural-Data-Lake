@@ -175,6 +175,7 @@ FORMS = (
     "snn_data_lake.plasticity.homeostatic_plasticity_stack:_IntrinsicPlasticity.stabilize",
     "snn_data_lake.plasticity.homeostatic_plasticity_stack:HomeostaticPlasticityStack.pre_gain",
     "snn_data_lake.plasticity.homeostatic_plasticity_stack:HomeostaticPlasticityStack.stabilize",
+    "snn_data_lake.plasticity.homeostatic_plasticity_stack:HomeostaticPlasticityStack._post_ctx",
     "snn_data_lake.plasticity.homeostatic_scaling:HomeostaticNeuron.stabilize",
     "snn_data_lake.plasticity.plasticity_rule_stack:_BCMMetaGate.gate",
     "snn_data_lake.plasticity.plasticity_rule_stack:_EIBalance.apply",
@@ -182,6 +183,7 @@ FORMS = (
     "snn_data_lake.plasticity.plasticity_rule_stack:_BennaFusiConsolidation.relax",
     "snn_data_lake.plasticity.plasticity_rule_stack:PlasticityRuleStack.pre_gain",
     "snn_data_lake.plasticity.plasticity_rule_stack:PlasticityRuleStack.stabilize",
+    "snn_data_lake.plasticity.plasticity_rule_stack:PlasticityRuleStack._compose",
     "snn_data_lake.plasticity.benna_fusi:BennaFusiSynapse.deposit",
     "snn_data_lake.plasticity.benna_fusi:BennaFusiSynapse.diffuse",
     "snn_data_lake.plasticity.r_stdp:RSTDPNeuron.reward",
@@ -194,7 +196,14 @@ FORMS = (
 # READER_BAND_LIVE dormant). With the band unset the deposit is the derived form unchanged, so
 # section 2's derivation holds for every stack-ON read without a reader band; a read WITH a band
 # re-opens section 2 for that ratchet.
-FORMS_DIGEST = "ca56562944d6f25905a290d53a38416d9ef1872a3676ee5dee57ee5630cf69b0"
+# DATED 2026-12-21 (PR 125, G2 freeze battery red; A+B to re-open section 2 and confirm): re-pinned
+# ca565629 -> 9288bb20. Cause: G2's O-16 fold-6 one-composition refactor (09a68ecf9) moved the rule
+# bodies out of the pinned stabilize methods into HomeostaticPlasticityStack._post_ctx and
+# PlasticityRuleStack._compose; both are now in FORMS so the pin still covers the rule text. On the
+# live path the derivation is unchanged: stabilize = _post_ctx then E/I, Benna-Fusi, meta observe,
+# the same steps in the same order. learning_step (not in FORMS) now composes through _compose;
+# its parity with stabilize is pinned by tests/test_plasticity_one_composition.py.
+FORMS_DIGEST = "9288bb20597fcc17d5ff792a24f2f793eba261b22b8310f167518cb72d06501d"
 
 
 def _forms_digest():

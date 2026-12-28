@@ -768,6 +768,13 @@ _CENSUS_ADJUDICATED = (
         "no independent arithmetic, hidden error or forward-weight transport",
     ),
     (
+        "readout/grid_answer.py",
+        "GridReader.learn",
+        "delegated -- GA/GB grid reading (PR 108, 2026-12-21): forwards to readout/online_readout.py::"
+        "OnlineReadout.learn, the existing single-sample output-local delta rule, on the grid reader's "
+        "own ten outputs; no independent arithmetic, hidden error or forward-weight transport",
+    ),
+    (
         "readout/online_readout.py",
         "OnlineReadout.learn",
         "expressed -- L1c (2026-09-06): a single-sample output-layer delta / error-sign step on beta; "
@@ -1594,7 +1601,8 @@ def main():
     # ceiling 1.0 on every spied call, so the "two-writer" arm measured ONE
     # writer and DELETING the brake (coefficient 0.0) passed 8/8. A pinned
     # gauge can be a live signal -- the recorded lesson, relearned here.
-    # First crossing on this drive: step ~1251 (panel-measured).
+    # First crossing on this drive: after 1,202 warm steps (re-measured 2026-12-21 on fff0a021b;
+    # the panel's earlier figure was ~1251).
     _warm_n = 0
     while _orig_gate(0) >= 1.0:
         _sub.learning_step(0, list(_nrn_w.w), _act_d, _updw)

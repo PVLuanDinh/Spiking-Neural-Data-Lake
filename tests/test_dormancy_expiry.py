@@ -10,18 +10,32 @@ from snn_data_lake.gates import dormancy_gate as dg
 FEED_EXPIRED = "feed_readout (expiry T117a ticked; still open)"
 T117A_OPEN = "- [ ] T117a [G3] bind the reservoir join into the live grower\n"
 T117A_DONE = "- [X] T117a [G3] bind the reservoir join into the live grower\n"
+# composition_family's row is keyed to T147 (renewed 2026-12-21); every fixture keeps it open so the
+# feed_readout reds below see only their own row.
+T147_OPEN = "- [ ] T147 [G10] rung C composition reader\n"
+T147_DONE = "- [X] T147 [G10] rung C composition reader\n"
+COMP_EXPIRED = "composition_family (expiry T147 ticked; still open)"
 
 
 def _tasks(monkeypatch, tmp_path, text):
-    """A tasks.md holding exactly `text`, read through conclusion_protocol.TASKS_MD."""
+    """A tasks.md holding `text` plus an open T147 row (read via conclusion_protocol.TASKS_MD)."""
     tasks = tmp_path / "tasks.md"
-    tasks.write_text(text, encoding="utf-8")
+    tasks.write_text(text if "T147 " in text else text + T147_OPEN, encoding="utf-8")
     monkeypatch.setattr(cp, "TASKS_MD", tasks)
 
 
 def test_the_feed_readout_row_carries_the_t117a_expiry():
     assert dg.EXEMPT["feed_readout"][0] == "wire"
     assert dg.EXEMPT["feed_readout"][2] == "T117a"
+
+
+def test_the_composition_family_row_carries_the_t147_expiry():
+    assert dg.EXEMPT["composition_family"][2] == "T147"
+
+
+def test_composition_family_expires_unreachable_when_t147_ticks(monkeypatch, tmp_path):
+    _tasks(monkeypatch, tmp_path, T117A_OPEN + T147_DONE)
+    assert COMP_EXPIRED in dg.coverage()["expired"]
 
 
 def test_the_real_tree_has_no_expired_row():
@@ -92,14 +106,16 @@ def test_a_tasks_md_that_is_not_utf8_fails_closed(monkeypatch, tmp_path):
     tasks = tmp_path / "tasks.md"
     tasks.write_bytes(b"- [X] T117a \xff\xfe\n")
     monkeypatch.setattr(cp, "TASKS_MD", tasks)
-    (row,) = dg.coverage()["expired"]
-    assert row.startswith("feed_readout (expiry T117a: tasks.md unreadable:")
+    feed, comp = sorted(dg.coverage()["expired"], key=lambda r: not r.startswith("feed_readout"))
+    assert feed.startswith("feed_readout (expiry T117a: tasks.md unreadable:")
+    assert comp.startswith("composition_family (expiry T147: tasks.md unreadable:")
 
 
 def test_an_unreadable_tasks_md_fails_closed(monkeypatch, tmp_path):
     monkeypatch.setattr(cp, "TASKS_MD", tmp_path / "absent" / "tasks.md")
-    (row,) = dg.coverage()["expired"]
-    assert row.startswith("feed_readout (expiry T117a: tasks.md unreadable:")
+    feed, comp = sorted(dg.coverage()["expired"], key=lambda r: not r.startswith("feed_readout"))
+    assert feed.startswith("feed_readout (expiry T117a: tasks.md unreadable:")
+    assert comp.startswith("composition_family (expiry T147: tasks.md unreadable:")
 
 
 def test_the_self_check_plants_in_its_own_table_only():

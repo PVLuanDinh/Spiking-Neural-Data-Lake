@@ -1,5 +1,7 @@
 # DESIGN-E6 — save-on-solve and sleep-on-solve (gap-analysis 2.3 item 6; lane fcc-e6, PHASE 1)
 
+> **Gate 10 label (2026-12-06, A+B ruling):** pointer only; no certificate reading is recorded here. Finding: `specs/022-unified-brain-arc/evidence/gate10-certificate-chat-learner-POINTER-1206.md`.
+
 Base: `origin/main` `f93f94f9`. Phase 1 is this design plus a red test and its control; **no file
 under `src/` is edited this round.** Every claim below carries file:line evidence from this tree.
 Method note, stated honestly: Grep/Glob were not available in this session (Read/Edit only), so

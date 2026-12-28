@@ -147,7 +147,19 @@ def silence_units(consumer, unit_ids):
     if missing:
         raise KeyError(f"no grown unit(s) {missing} in the segment")
     silence = set(ids)
-    return tuple(u.silenced() if u.unit_id in silence else u for u in consumer)
+    out = tuple(u.silenced() if u.unit_id in silence else u for u in consumer)
+    # the closed-mask rule (reviewers C+D, 2026-12-05): no unit left active may read a silenced one, so a
+    # silenced set is always a unit plus all its active descendants (one link at a time, hence all of them)
+    open_ = sorted(
+        u.unit_id
+        for u in out
+        if u.active and any(lk.source in silence for lk in getattr(u, "pre", ()))
+    )
+    if open_:
+        raise ValueError(
+            f"closed-mask rule: active units {open_} read a silenced unit; silence them too"
+        )
+    return out
 
 
 def match_sources(targets, pool, norm_ratio=(0.5, 2.0), rate_tol=0.25):
