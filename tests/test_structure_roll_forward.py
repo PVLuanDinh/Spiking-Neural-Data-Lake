@@ -79,6 +79,57 @@ def test_rows_written_before_a_kill_are_applied_once_at_boot():
             third.close()
 
 
+def test_a_kill_during_the_repair_leaves_the_next_boot_the_same_repair(monkeypatch):
+    """Reviewer D: a kill between the row and the save, a second one part way through the repair.
+    The third boot's pool equals, byte for byte, the pool of a brain that was never killed."""
+    applied = []
+
+    class Killed(BaseException):
+        pass
+
+    with _private_brain() as (brain, _):
+        ledger, batch = _admitted(brain)
+        assert brain._flush_interaction_learner() and brain._flush_reservoir()
+        twin = copy.deepcopy(brain.reservoir)
+        _join(twin, ledger, batch, 940)
+        _join(twin, ledger, batch, 941)
+        rows = len(brain._g9_store.events())
+        real = type(twin).apply_join
+
+        def killed(self, record, **kw):
+            if len(applied) == 1:
+                raise Killed
+            applied.append(record["unit_id"])
+            return real(self, record, **kw)
+
+        with monkeypatch.context() as patched, pytest.raises(Killed):
+            patched.setattr(type(twin), "apply_join", killed)
+            _kill_and_boot(brain)
+        assert applied == [940]
+        third = _kill_and_boot(brain)
+        try:
+            assert third._r2_fault is None, third._r2_fault
+            assert len(third._g9_store.events()) == rows
+            assert third.reservoir.fingerprint() == twin.fingerprint()
+            assert third.reservoir._unit_ids == twin._unit_ids
+        finally:
+            third.close()
+
+
+def test_a_saved_home_without_structure_rows_boots_with_no_note_and_learning_open():
+    """Reviewer A: today's homes hold a reservoir record and no join or leave row."""
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        assert brain._flush_interaction_learner() and brain._flush_reservoir()
+        again = _kill_and_boot(brain)
+        try:
+            assert again._r2_fault is None and again.state()["reservoir_restore"] is None
+            assert again.reservoir.fingerprint() == brain.reservoir.fingerprint()
+        finally:
+            again.close()
+
+
 def test_a_home_with_no_reservoir_record_takes_its_rows_too():
     with _private_brain() as (brain, _):
         ledger, batch = _admitted(brain)
