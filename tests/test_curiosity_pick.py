@@ -11,6 +11,7 @@ from test_g3_shared_home import ONE, SEED, TWO, Stop, _exams, _stop
 from test_night_practice import OLD, _made, _night, _result
 from test_r2_replay_hydration import _close_for_restart
 
+from snn_data_lake.growth.growth_loop import held_problem
 from snn_data_lake.instruments import curiosity_pick as cp
 from snn_data_lake.instruments import shared_home as sh
 from snn_data_lake.readout import taught_problems as tp
@@ -387,6 +388,34 @@ def test_corrections_of_a_picked_problem_survive_a_crash(small):
             assert actor.held_digest() == digest and len(actor.saved_episodes()) == 26
             # by day, before any night narrows it again: judged on the same 26 texts
             assert [correct(turns) for turns in actor.saved_episodes()[6:8]] == ["correct"] * 2
+        finally:
+            brain.close()
+
+
+@pytest.mark.parametrize("saved", [False, True])
+def test_after_a_restart_a_night_without_the_picker_asks_the_taught_lessons_alone(small, saved):
+    """Reviewers C and D: the solved problem was read on all its lessons, so the next one ended
+    for good as "brain lost", or (`saved`) learning closed over a missed change that was none."""
+    plan = {"saved": True} if saved else {}
+    with home.throwaway_home():
+        brain = _made(None)
+        try:
+            _arrive(brain, TWO, 26)
+            sh.night_practice([TWO], SEED, picker=cp.Picker(grown=24), **plan, **OLD)(brain)
+            assert brain._g9_actors[TWO].reader.solved is not None
+            texts = {ep[0][0] for ep in brain._g9_actors[TWO].saved_episodes()}
+            record = brain.held_output_record(TWO)
+            assert len(texts) == len(record["items"]) == 26
+            vars(tp.GS_PROBLEMS[TWO]).pop("_items", None)  # a fresh process has not met the picker
+            _close_for_restart(brain)
+            brain = _made(sh.night_practice([TWO, THREE], SEED, **plan, **OLD))
+            assert brain.held_output_record(TWO) == record
+            held = held_problem(tp.GS_PROBLEMS[TWO], SEED, brain._g9_actors[TWO].first_round())
+            assert set(held.texts) == texts
+            _night(brain)
+            assert brain.state()["night_practice"] == {"fault": None} and brain._r2_fault is None
+            assert brain.grower.ledger.ledger(THREE).state == "SOLVED"
+            assert brain.held_output_record(TWO) == record
         finally:
             brain.close()
 

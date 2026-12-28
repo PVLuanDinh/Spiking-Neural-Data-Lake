@@ -13,7 +13,6 @@ import threading
 import time
 import traceback
 from pathlib import Path
-from types import SimpleNamespace
 
 from snn_data_lake.growth import set_steps
 from snn_data_lake.growth.grower import (
@@ -121,7 +120,7 @@ def lift_void(brain, said):
     another state; the row says so. P3 disposition, dated 2026-12-28: no caller; gone or in use by 2027-02-28.
     Returns the row."""
     from snn_data_lake.growth.growth_loop import held_items
-    from snn_data_lake.readout.taught_problems import Turn, growth_problem
+    from snn_data_lake.readout.taught_problems import growth_problem
 
     if not isinstance(said, str) or not said.strip():
         raise LedgerError("VOID_WORDS: only the owner's own words lift a void end")
@@ -139,12 +138,8 @@ def lift_void(brain, said):
         for pid in (p for p in ledger.problem_ids() if ledger.ledger(p).state == "SOLVED"):
             if pid not in had or pid not in brain._g9_actors:
                 raise LedgerError(f"VOID_UNCHECKED: nothing to compare {pid!r} with")
-            factory, problem = brain._g9_actors[pid].factory, growth_problem(pid)
-            bound = (factory.get("engine_binding") or {}).get("schedule")
-            if type(bound) is list:  # a picked problem was taught fewer: these
-                first = [[Turn(*turn) for turn in episode] for episode in bound[0]]
-                problem = SimpleNamespace(id=pid, teach_epochs=lambda *_, first=first: (first,))
-            now = held_items(brain, problem, factory["seed"])
+            seed = brain._g9_actors[pid].factory["seed"]
+            now = held_items(brain, growth_problem(pid), seed)
             if len(now) != len(had[pid]) or any(
                 was and not is_ for was, is_ in zip(had[pid], now, strict=True)
             ):
@@ -265,7 +260,10 @@ def pose(
     if problem_id in brain._g9_actors:  # after a restart: the factory as its units left it
         factory = copy.deepcopy(brain._g9_actors[problem_id].factory)
     if solved:
-        kw["held"] = {p: gl.held_problem(tp.GS_PROBLEMS[p], seed) for p in solved}
+        kw["held"] = {
+            p: gl.held_problem(tp.GS_PROBLEMS[p], seed, brain._g9_actors[p].first_round())
+            for p in solved
+        }
         kw["report"] = lambda: {  # None until this process has taken its first exam
             "exam_wrong": loop.learner.last_check and len(loop.learner.last_check["wrong"]),
             **({} if loop.step_report is None else {"step": loop.step_report}),

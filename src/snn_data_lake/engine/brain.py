@@ -5901,7 +5901,6 @@ class Brain:
         taught or journaled. A problem of several lines takes them with " / " between; one that combines
         solved problems takes its parts' lines, in the parts' order."""
         from snn_data_lake.readout.posed_problem import PosedRefused, is_compose
-        from snn_data_lake.readout.taught_problems import growth_problem
 
         actors = getattr(self, "_g9_actors", None) or {}
         message, refused = str(message), getattr(self, "_g9_refused", None) or {}
@@ -5938,7 +5937,7 @@ class Brain:
                 return f"I cannot read {pid}: I have not solved {unsolved[0]}.", route
             taught = {}
             for p in {pid, *read}:
-                (taught[p],) = growth_problem(p).teach_epochs(actors[p].factory["seed"], 1)
+                taught[p] = actors[p].first_round()
             lines = [line.strip() for line in text.split(" / ")]
             # every episode of a problem has as many lines, and a combined one's own cue never changes
             sizes = [len(taught[p][0]) for p in read]
@@ -8961,7 +8960,6 @@ class Brain:
         goes on counting such a problem as lost. Returns the `relearn` row."""
         from contextlib import nullcontext
         from functools import partial
-        from types import SimpleNamespace
 
         from snn_data_lake.growth.growth_loop import held_items, level_passed, practice_rest
         from snn_data_lake.readout import posed_problem as pp
@@ -9085,15 +9083,6 @@ class Brain:
 
         def saved_texts(actor):  # as the pose of a later problem reads them
             problem, seed = growth_problem(problem_id), actor.factory["seed"]
-            if (
-                type(schedule := (actor.factory.get("engine_binding") or {}).get("schedule"))
-                is list
-            ):
-                # as bound (F 18:02Z): a picked problem was taught fewer, and only its binding knows which
-                first = [
-                    [SimpleNamespace(text=t, role=r, label=y) for t, r, y in e] for e in schedule[0]
-                ]
-                problem = SimpleNamespace(id=problem_id, teach_epochs=lambda *_: (first,))
             with self._r2_lock if comp else nullcontext():  # a group's parts are the live ones
                 held = {**(self._g9_actors if comp else {}), problem_id: actor}
                 return held_items(stand, problem, seed, actors=held)
@@ -9491,7 +9480,7 @@ class Brain:
             PosedRefused,
             _need,
         )
-        from snn_data_lake.readout.taught_problems import growth_problem, growth_refusal
+        from snn_data_lake.readout.taught_problems import growth_refusal
 
         with self._r2_lock:
             _need(problem_id in (self._g9_actors or {}), "retire before actual posed owner binding")
@@ -9571,7 +9560,7 @@ class Brain:
                             return refuse(refusal[0], **refusal[1])
                         items += n
                         continue
-                    (epoch,) = growth_problem(pid).teach_epochs(live.factory["seed"], 1)
+                    epoch = live.first_round()
                     before = self._g9_held(live, epoch)
                     after = self._g9_held(copy_, epoch)
                     if not any(before):
@@ -9601,7 +9590,7 @@ class Brain:
                         return refuse(refusal[0], **refusal[1])
                     value["trial"] = {"judged": [problem_id], "items": n, "lost": 0}
                 else:
-                    (epoch,) = growth_problem(problem_id).teach_epochs(actor.factory["seed"], 1)
+                    epoch = actor.first_round()
 
                     def held(a):
                         return tuple(
@@ -9783,7 +9772,6 @@ class Brain:
 
         from snn_data_lake.growth.growth_loop import practice_rest
         from snn_data_lake.readout.saved_reads import SavedReadsMissed
-        from snn_data_lake.readout.taught_problems import growth_problem
 
         def now():
             held = self._g9_actors if registry is None else registry
@@ -9792,10 +9780,7 @@ class Brain:
         actors, stop = now(), None
         if self._practice_rest is not None:
             stop = partial(practice_rest, self) if self._g9_aside is None else self._g9_rest_inside
-        epochs = {
-            p: next(iter(growth_problem(p).teach_epochs(a.factory["seed"], 1)))
-            for p, a in actors.items()
-        }
+        epochs = {p: a.first_round() for p, a in actors.items()}
         bare = {p: [[[t.text, t.role, None] for t in ep] for ep in e] for p, e in epochs.items()}
         try:
             for rest in (stop, stop, None):
@@ -9917,7 +9902,6 @@ class Brain:
         admit's staged read): a registry in place of the live one. `items`: already read, by the
         limited check."""
         from snn_data_lake.readout.posed_problem import HELD_OUT_V, held_out_digest, platform_key
-        from snn_data_lake.readout.taught_problems import growth_problem
 
         registry = self._g9_actors if actors is None else actors
         actor = registry[problem_id]
@@ -9931,10 +9915,7 @@ class Brain:
         def bare(ep):
             return [[t.text, t.role, None] for t in ep]
 
-        if "lessons" in (actor.factory.get("composite") or {}):
-            epoch = actor.first_round()
-        else:
-            (epoch,) = growth_problem(problem_id).teach_epochs(actor.factory["seed"], 1)
+        epoch = actor.first_round()
         parts_list = None
         if actor.factory.get("composite") is not None:
             parts_list = list(self._g9_parts_say(problem_id, registry, len(epoch)))
@@ -10061,7 +10042,7 @@ class Brain:
         (same key: exact, no tolerance). Any loss refuses before the append. Returns (staged
         registry, the row's trial record)."""
         from snn_data_lake.readout.posed_problem import PosedRefused, compare_held_out, is_served
-        from snn_data_lake.readout.taught_problems import growth_problem, growth_refusal
+        from snn_data_lake.readout.taught_problems import growth_refusal
 
         actors = self._g9_actors
         solved = sorted(p for p, a in actors.items() if a.reader.solved is not None)
@@ -10103,7 +10084,7 @@ class Brain:
                     before, after = was[p][1], now_[p][1]
                     now = self.held_output_record(p, staged[0], now_[p][0])
                 else:
-                    (epoch,) = growth_problem(p).teach_epochs(live.factory["seed"], 1)
+                    epoch = live.first_round()
                     now = self.held_output_record(p, staged[0])
                     before = self._g9_held(live, epoch, records[p])
                     after = self._g9_held(copy_, epoch, now)

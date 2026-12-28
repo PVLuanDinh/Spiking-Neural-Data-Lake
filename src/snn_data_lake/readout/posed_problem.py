@@ -2674,6 +2674,19 @@ def is_pairs(factory):
     return type(comp) is dict and comp.get("form") == COMPOSITE_PAIRS
 
 
+def bound_round(factory):
+    """The first teach epoch a reader was bound with, as lessons (`Turn`s), or None where the program's list is
+    all there is. A problem that curiosity's picker chose was taught fewer texts than that list holds,
+    and in a new process only this knows which."""
+    from snn_data_lake.readout.taught_problems import Turn
+
+    schedule = (factory.get("engine_binding") or {}).get("schedule")
+    kept = (factory.get("composite") or {}).get("lessons")  # a group's own
+    if not kept and type(schedule) is not list:
+        return None
+    return [[Turn(*turn) for turn in ep] for ep in kept or schedule[0]]
+
+
 def _first_round(lessons):
     """Whether a pairs.v1 group's `lessons` (kept when its problem was picked with part of them, 2026-12-28)
     are what `PosedActor.first_round` reads: [[[text, "probe", label]], ...], no text twice."""
@@ -4415,15 +4428,12 @@ class PosedActor:
         return None
 
     def first_round(self):
-        """This problem's first teach epoch at the actor's seed, as lessons (`Turn`s), in teach order. Where a
-        schedule was bound, or a group kept its lessons, that one: a picked problem was taught fewer
-        texts, and after a restart only its own binding knows which."""
-        from snn_data_lake.readout.taught_problems import Turn, growth_problem
+        """This problem's first teach epoch at the actor's seed, as lessons (`Turn`s), in teach order: the one it
+        was bound with (`bound_round`), else the program's."""
+        from snn_data_lake.readout.taught_problems import growth_problem
 
-        bound = (self.factory.get("engine_binding") or {}).get("schedule")
-        kept = (self.factory.get("composite") or {}).get("lessons")
-        if type(bound) is list or kept:
-            return [[Turn(*turn) for turn in ep] for ep in kept or bound[0]]
+        if (bound := bound_round(self.factory)) is not None:
+            return bound
         (epoch,) = growth_problem(self.factory["problem_id"]).teach_epochs(self.factory["seed"], 1)
         return epoch
 
@@ -5014,9 +5024,9 @@ class PosedActor:
         conditions (freeze_set's function; also step 2d-i's admission assertion: a second bind's
         units must be silent on every solved problem's taught texts). A memory unit's spike depends on the
         turns before it, so it is stepped through every epoch this problem was taught, a begun one whole:
-        a problem with fillers draws new ones in each. No other order of turns is judged here. The
-        lessons are rebuilt from the seed: a pose with a schedule of its own is not seen (no pose
-        checks that)."""
+        a problem with fillers draws new ones in each. No other order of turns is judged here. A
+        memory unit's lessons are rebuilt from the seed: a pose with a schedule of its own is not seen (no
+        pose checks that)."""
         from snn_data_lake.growth.grown_code import latencies
         from snn_data_lake.growth.neuron_zoo import MemoryCells
         from snn_data_lake.readout import inseparable_problem as ip
@@ -5025,7 +5035,7 @@ class PosedActor:
         if not units:
             return []
         problem, seed = tp.growth_problem(self.factory["problem_id"]), self.factory["seed"]
-        (epoch,) = problem.teach_epochs(seed, 1)
+        epoch = self.first_round()
         tau, fired = self.reader.learner.tau, set()
         plain = [u for u in units if not u.cell]
         for text in dict.fromkeys(turn.text for episode in epoch for turn in episode):
@@ -5050,11 +5060,8 @@ class PosedActor:
         Ranks are computed once per distinct text."""
         from snn_data_lake.growth.grown_code import _drive
         from snn_data_lake.readout import inseparable_problem as ip
-        from snn_data_lake.readout import taught_problems as tp
 
-        (epoch,) = tp.growth_problem(self.factory["problem_id"]).teach_epochs(
-            self.factory["seed"], 1
-        )
+        epoch = self.first_round()
         texts = dict.fromkeys(turn.text for episode in epoch for turn in episode)
         tau = self.reader.learner.tau
         fired = set(self.fires_on_taught([u for u in units if u.cell]))

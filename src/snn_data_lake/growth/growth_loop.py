@@ -2483,7 +2483,7 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
     # `actors`: a posed trial's registry (the adapter's `held_items_of`); None = the committed one
     registry = owner._g9_actors if actors is None else actors
     actor = registry[problem.id]
-    from snn_data_lake.readout.posed_problem import pair_reads, stated_answers
+    from snn_data_lake.readout.posed_problem import bound_round, pair_reads, stated_answers
     from snn_data_lake.readout.taught_problems import BACK_PROBLEMS
 
     if problem.id in BACK_PROBLEMS:  # one bool per pair; a pair is read on the live reservoir only
@@ -2496,9 +2496,7 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
         said = iter(stated_answers(actor.factory, seed))
     elif comp:  # a group answers with its parts, which hear the same text
         parts = [registry[p] for p in _held_group_parts(actor)]
-    if comp and "lessons" in comp:  # picked with part of its problem's lessons: those
-        epoch = actor.first_round()
-    else:
+    if (epoch := bound_round(actor.factory)) is None:
         (epoch,) = problem.teach_epochs(seed, 1)
     snap = {}
     if getattr(owner, "_practice_rest", None) is None:
@@ -2587,13 +2585,15 @@ def _check_o4_scope(owner, problem_id, scope, *, served):
     _need(not solved, f"O4_SCOPE_REFUSED: declared ids already solved {solved}")
 
 
-def held_problem(problem, seed):
+def held_problem(problem, seed, epoch=None):
     """A solved problem as another posed problem holds it: `grower.Held` over the held read (cold,
     learning off) and its distinct taught texts, the silent check on. It needs no posed loop, so a
-    fresh process can hold a problem that an earlier one solved."""
+    fresh process can hold a problem that an earlier one solved. `epoch`: the actor's `first_round`, where
+    this process may hold more lessons of the problem than it was taught."""
     from snn_data_lake.growth.grower import Held
 
-    (epoch,) = problem.teach_epochs(seed, 1)
+    if epoch is None:
+        (epoch,) = problem.teach_epochs(seed, 1)
     texts = tuple(dict.fromkeys(turn.text for episode in epoch for turn in episode))
     return Held(lambda state: state.held_items_of(problem, seed), texts, True, (problem.id, seed))
 
