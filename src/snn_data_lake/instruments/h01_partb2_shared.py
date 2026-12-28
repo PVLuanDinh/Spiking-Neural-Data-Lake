@@ -344,9 +344,7 @@ def _fold(dom, y, train, hubs=None):
                 gain = np.where(y[te], np.log(np.maximum(mu, 1e-12)), 0.0) - mu
                 ll[name + arm] = gain
                 if name + arm == "20":
-                    empty = y[te] & (
-                        mu == 0
-                    )  # links where no training pair of that stratum has one
+                    empty = y[te] & (mu == 0)  # no training link in that distance-by-stratum cell
     if te is not None:
         block = dom.block[dom.i[te]]
         for name, hi, lo in (("gain1", "1b", "10"), ("gain2", "2b", "20"), ("gain_s", "20", "10")):
@@ -477,11 +475,9 @@ PLAN = (
     *(PlanRow(f"L{v:g}_check", 0.0, v, 4, "offset_check") for v in STRENGTHS),
     *(PlanRow(f"M{v:g}_bar", 0.0, v, 12, "offset_bar", "both") for v in STRENGTHS),
     *(PlanRow(f"M{v:g}_check", 0.0, v, 4, "offset_check", "both") for v in STRENGTHS),
-    PlanRow(
-        "S0.1", 0.1, 0.0, 4, "report"
-    ),  # near the detection limit: its pass rate is only reported
-    PlanRow("S0.15", 0.15, 0.0, 8, "bonus"),
-    PlanRow("S0.2", 0.2, 0.0, 4, "bonus"),
+    PlanRow("S0.1", 0.1, 0.0, 4, "report"),  # below the mde: these pass rates are only reported
+    PlanRow("S0.15", 0.15, 0.0, 4, "report"),
+    PlanRow("S0.2", 0.2, 0.0, 8, "bonus"),
     PlanRow("S0.2_L1", 0.2, 1.0, 4, "bonus"),
 )
 PLANTED_SEEDS = None  # the claimed block, one seed per world in PLAN order; None = no planted stage
@@ -573,9 +569,7 @@ def planted_verdict(units):
 
 EVIDENCE = t3.REPO / "specs/022-unified-brain-arc/evidence/g4-partb2"
 H01_RECORD = EVIDENCE / "RECORD-b2-h01.json"
-H01_OPENED = (
-    EVIDENCE / "OPENED-b2-h01.json"
-)  # written before the links are used; ends any second try
+H01_OPENED = EVIDENCE / "OPENED-b2-h01.json"  # written before the links are used: no second try
 DESIGN = t3.REPO / "docs/handoff/g4-partb2-shared-partners-DESIGN-1228.md"
 IMPLEMENTATION = (
     "src/snn_data_lake/instruments/h01_partb2_shared.py",
