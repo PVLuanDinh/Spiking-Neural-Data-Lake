@@ -871,6 +871,29 @@ The lifting amendment for R1.21, R1.22, the T117a line (section 6 item 1, R1.1, 
 retention endpoint (E-RET), the 2026-12-14 tie rule (presized twin = A5 / leg L2; cost leg C-COST) and decision 2 is
 `LIFTING-AMENDMENT-1214.md` in this folder. Until C and D confirm it, every line above stands as written.
 
+### R1.24 A8 is NOT TESTED on G9's signed growth source, dated 2026-12-28 (pre-data; confirmed by reviewers A and B, 2026-12-28)
+
+1. **Status.** A8 can't be read until G9's growth source gives units that a link can reach. It is held as R1.20 holds A7:
+   the campaign reports "wiring between grown units: not tested", never "makes no difference", and G-R9 (vii) stays not
+   tested.
+2. **Why.** A `column.v1` unit (S1's source) first fires at the last step of its window. Measured on fixture seed 9900: on
+   c1d all 135 windows are 4 and all 801 first spikes fall on the last step; on ii.twin all windows are 3 and all 270 do. An
+   arrival adds nothing in the step it lands, so no link acts inside another unit's window, and the imposed, random and
+   rule-drawn wirings give the same answers. M1 has not been measured.
+3. **What reopens it.** Before any A8 seed: the share of units with at least one taught text on which another unit fires at
+   least one step before the unit's own first spike, or before its window ends when it is silent
+   (`g9_wiring_freeze.reachable`). It is an upper bound: it takes any other unit as a possible source and leaves out the
+   link's delay, and a share above 0 doesn't show that the drawn links use it. So a share of 0 is enough to say "not run".
+   The smallest useful share, and the power check, are counted on the links each arm really draws that
+   can act, with their delays; the share is proposed from practice on spent seeds and signed by A and B.
+4. **When it is counted.** On one spent seed when M1 is registered, and again for each new growth source, `column.v2`
+   included.
+5. **The arms.** A8-imp, A8-rand and the drawn reference A8-rule are built and off (`g9_wiring_freeze.WIRING` is None).
+   A8-rule is drawn by our code from the measured distance rule, never grown; it decides nothing and never stands in for A0.
+   Owner: the thread that built them ("Build G9's wiring and freeze controls"). With no growth source with reachable units
+   planned by 2027-02-28, they are deleted, and the row still says "not tested". Attachment of units to the pool is a
+   different question, near A2, and would need its own row and name.
+
 ### R1.25 Arms A2, A6, A9 and A0-shuf as built, dated 2026-12-28 (pre-data; ruled by reviewers A, B, C and D the same day)
 
 Built in `src/snn_data_lake/instruments/g9_feed_controls.py` (PR 229). No counted seed has been read. A rehearsal on the
@@ -901,3 +924,27 @@ names it.
    of the limited score from the pilot. The SD is taken from the seeds and never replaced by a binomial: c1d's 48 taught
    texts fall into four cells, and an untaught reader tends to answer a whole cell alike, so these scores may move in
    steps of about 12. If delta or the seed count changes because of it, it goes to reviewers A and B before the freeze.
+
+### R1.26 Legs that can't be read leave the testing order, dated 2026-12-28 (pre-data; SIGNED by reviewers A and B at 0dcdbb710)
+
+1. **The rule (section 4.1b).** A leg declared NOT READ by a dated line written before any data, for a structural reason,
+   leaves the testing order before the freeze. The other legs keep their order and their full alpha. This never applies
+   after a seed is read, nor to a leg that failed or went VOID.
+2. **Out:**
+   - L5 (A0 > A2), by R1.25 (PR 229): the feed is tested by A0 > N0R instead.
+   - L6 (A0 > A4). On the signed pose the one return row listens for EXPLORE, which no problem teaches, so no answer reaches
+     a unit and A4 can't differ from A0 (measured on fixture seed 9900, c1d). No return row is added: on a one-turn problem a
+     return reaches only the next, unrelated lesson, and a judged read clears it first. L6 comes back with a problem where an
+     earlier answer matters to a later judged one.
+   - L7 (A0 against A8-imp), while A8 is held (R1.24).
+3. **Left:** L1, L2, L3, L4, L8, in that order, so K = 5 legs. L2 (need) is two contrasts that must both pass, A0 > N0 and
+   A0 > N0R, so p* is worked out from six: .8^(1/6) = .9635. The strictest leg (transport, at .0151982) then has the
+   multiplier 15.66 where nine contrasts gave 17.09. n0, the seed cap and the section 4.4 simulation are worked out again
+   from these before the freeze.
+4. **L1, L2 and L8 can't leave this way.** G9 can't freeze until transport is readable. The text door for that is built only
+   after G9's screen.
+5. **No credit for an unread part.** The claim sentence names each one and why, and never says "makes no difference".
+6. **The verdict.** Before the freeze the coordinator puts one question to Luan: may MET be claimed with the return path and
+   the wiring between grown units named as not tested? Until Luan says yes, a campaign in which every tested leg crosses
+   reads TESTED LEGS PASSED, which is not MET, and T117 stays open. If Luan says yes, it reads MET, and the sentence names
+   both untested parts in plain words.

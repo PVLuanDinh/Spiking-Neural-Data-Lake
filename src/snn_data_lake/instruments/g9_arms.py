@@ -93,20 +93,22 @@ GRADIENT_CLAIM = {
 
 #: The plan's arms (sections 2.1-2.3) this module does not build, and what each lacks on the posed path.
 UNBUILT = {
-    "A8-imp": "no imposed-column wiring arm",
-    "A8-rand": "no random-attachment wiring arm",
-    "A11": "no composed whole-engine freeze",
-    "A11-planted": "no planted-change twin (needs A11)",
-    "O3-sham": "per path (one per neuter arm and workspace row); no sham hooks",
+    "O3-sham": "the two workspaces' shams: neither workspace is on the posed path",
 }
 
 
 #: {arm id: the module whose `CONTROLS[arm id]` is its `Control`}
-_PATHS = "snn_data_lake.instruments.g9_path_arms"
-_FEEDS = "snn_data_lake.instruments.g9_feed_controls"
 CONTROL_MODULES = {
-    **dict.fromkeys(("A0a", "A0c", "A1", "A3a", "A3a-rand", "A3c", "A4", "A4-shuf"), _PATHS),
-    **dict.fromkeys(("A2", "A6", "A9", "A0-shuf"), _FEEDS),
+    arm_id: f"snn_data_lake.instruments.{module}"
+    for module, arm_ids in {
+        "g9_path_arms": ("A0a", "A0c", "A1", "A3a", "A3a-rand", "A3c", "A4", "A4-shuf"),
+        "g9_feed_controls": ("A2", "A6", "A9", "A0-shuf"),
+        "g9_wiring_freeze": ("A8-imp", "A8-rand", "A8-rule", "A11", "A11-planted"),
+        "g9_shams": [
+            f"{a}-{k}" for a in ("A1", "A2", "A3a", "A3c", "A4") for k in ("sham", "planted")
+        ],
+    }.items()
+    for arm_id in arm_ids
 }
 
 
