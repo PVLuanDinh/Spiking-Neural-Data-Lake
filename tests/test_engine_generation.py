@@ -754,7 +754,7 @@ def test_red_a_taught_refusal_not_rolled_back_voids_the_seed(root, monkeypatch):
     assert e.void["kind"] == grower.REFUSAL_KIND and e.void["rolled_back"] is False
 
 
-# ---- generations that grow (`SharedPose`, `grow_stream`): bookkeeping on eight texts, no claim ----
+# ---- generations that grow (`SharedPose`, `grow_stream`): bookkeeping on eight texts ----
 
 GROW = {"exam": "exam.v1", "source": "column.v1"}
 
