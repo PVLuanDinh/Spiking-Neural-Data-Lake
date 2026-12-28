@@ -1494,12 +1494,7 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "",
         "_clock.* _circadian.* _circadian_* _baseline _step",
     ),
-    (
-        "DATED",
-        RESTART_DUE,
-        "who was told what is learned again from the chat",
-        "_recursive_tom.* _tom_obj _false_beliefs",
-    ),
+    ("RECORD", "chat_beliefs", "", "_recursive_tom.* _tom_obj _false_beliefs"),
     (
         "SAVED",
         "time_cells.json and the coverage ledger",

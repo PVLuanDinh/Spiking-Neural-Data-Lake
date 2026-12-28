@@ -10,6 +10,12 @@ from snn_data_lake.engine.brain import PROTOTYPES_STATE, REFUSED_PREFIX, _record
 from snn_data_lake.substrate.home import load_state, named_states, save_state
 
 
+def _tell(brain):
+    """A chat in which the person saw the first move and not the second."""
+    brain._tom_update("I put the ball in the basket")
+    brain._tom_update("you moved the ball to the box while I was away")
+
+
 @pytest.fixture(scope="module")
 def lived(tmp_path_factory):
     pytest.importorskip("torch")
@@ -20,6 +26,7 @@ def lived(tmp_path_factory):
             brain.tick()
             if i == 20:
                 brain.brain.tick(dict(brain._safe_ctx(), distance=0.0))
+        _tell(brain)
         brain._flush_prototypes()
         yield brain, load_state(PROTOTYPES_STATE)
 
@@ -82,6 +89,11 @@ def test_a_record_names_what_it_is_bound_to(lived, name, key):
         ("criticality", lambda s: s.update(inhib_gain=1e6)),
         ("criticality", lambda s: s.update(seed=s["seed"] + 1)),
         ("climb", lambda s: s.update(FLY=0.1)),
+        ("chat_beliefs", lambda s: s.update(about=3)),
+        ("chat_beliefs", lambda s: s["told"]["content"].remove("box")),
+        ("chat_beliefs", lambda s: s["told"]["beliefs"].append(s["told"]["beliefs"][0])),
+        ("chat_beliefs", lambda s: s["told"]["beliefs"][0][0].extend(["a", "b", "c"])),
+        ("chat_beliefs", lambda s: s["told"]["world"].update(believes=1.5)),
     ],
 )
 def test_a_value_out_of_range_refuses_the_record(lived, name, spoil):
@@ -169,3 +181,21 @@ def test_the_night_s_value_replay_is_not_done_twice_by_a_restart(tmp_path, monke
     assert brain._flush_prototypes()
     again = make_brain(seed=7, persist=True)
     assert again.brain.arm.q == arm.q and again.buffer.buf == brain.buffer.buf
+
+
+def test_a_restart_keeps_what_the_brain_believes_about_the_person(tmp_path, monkeypatch):
+    monkeypatch.setenv("NORD_HOME", str(tmp_path))
+    brain = make_brain(seed=7, persist=True)
+    _tell(brain)
+    assert (
+        brain._false_beliefs == ["user", "user->brain"]
+        and brain._tom_live()["false_belief"] is True
+    )
+    assert brain._flush_prototypes()
+    again = make_brain(seed=7, persist=True)
+    assert again._tom_report() == brain._tom_report() and "'basket'" in again._tom_report()
+    assert again._tom_live() == brain._tom_live() and again._false_beliefs == brain._false_beliefs
+    for b in (brain, again):  # and both go on alike
+        b._tom_update("we put the ball on the shelf")
+    assert again._tom_live() == brain._tom_live() and again._false_beliefs == brain._false_beliefs
+    assert again._recursive_tom.state_dict() == brain._recursive_tom.state_dict()

@@ -110,6 +110,33 @@ class RecursiveToM:
         self._props = {}  # holder-path tuple -> {attitude: content} (the write-side record)
         self._content = set()  # content-label codebook the VSA cleanup searches over
 
+    # -- restart (specs/022 p4b 7.8) --
+    def state_dict(self):
+        """What was told and who saw it: every readout is computed from these on demand."""
+        return {
+            "world": dict(self.world),
+            "beliefs": [[list(path), dict(props)] for path, props in self._props.items()],
+            "content": sorted(self._content),
+        }
+
+    def load_state_dict(self, d):
+        """Restore `state_dict()`; False, with nothing changed, if it is not one."""
+        world, content, rows = d["world"], d["content"], d["beliefs"]
+        beliefs = {tuple(path): dict(props) for path, props in rows}
+        paths = [name for path in beliefs for name in path]
+        tables = (world, *beliefs.values())
+        said = [text for table in tables for text in (*table, *table.values())]
+        if not all(type(text) is str for text in (*paths, *said, *content)):
+            return False
+        if len(beliefs) != len(rows) or not all(
+            1 <= len(set(path)) == len(path) <= self.max_depth for path in beliefs
+        ):
+            return False
+        if not {text for table in tables for text in table.values()} <= set(content):
+            return False
+        self.world, self._props, self._content = dict(world), beliefs, set(content)
+        return True
+
     # -- role/filler spike codes (crc32-seeded via vsa_reasoning.hv -> deterministic across process) --
     @staticmethod
     def _role(attitude):
