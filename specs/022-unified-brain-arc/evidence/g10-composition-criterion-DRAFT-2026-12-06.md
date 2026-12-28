@@ -646,6 +646,17 @@ retire date 2027-01-31), lands via the test-selection battery.
 owed; gated by L11". The 3-generation slope is REPORTED BESIDE only (a new primary after the pilot-protocol freeze
 would change s5). The ladder file is on another thread's branch and is not edited here.
 
+### Dated line, 2026-12-28: T147's reader is the exam's own rows; rung C is closed; the (epsilon) line is closed (A 19:06Z, B 19:06Z)
+Nothing was run for this line, and no real row has been read.
+- **b1 and b2 are read from the rows of G10's exam** (amendment 5), by `picks_and_cost.py` beside `exam.py` in `pick-exam-1228`. The E5.10 routing record is no longer their source, although T147's own words name it. b1's truth is the plan's: which of the five sets solves the new problem.
+- **The forward transfer area of b2 is dropped.** The exam keeps no curve of accuracy against lessons; the report prints "not measured". A later wish for it needs a new text.
+- **The label "not compounding"** is printed for each new problem by itself, unless PICK spent fewer units in more than half of the pairs that both PICK and FRESH solved; with no such pair it says "not measured". Only the uncovered problem speaks about growing getting cheaper. The five earlier sets' units were paid for before, so "fewer" is about the new problem and not about the whole brain.
+- **T147 is ticked** when the reader's tests are green on made-up rows and it is on main with the exam's program. The tick then says that no real row was read yet. A row that grew although an old set solves the problem must show there as "grew", never as a right pick.
+- **Rung C is closed.** It was blocked on routing since 2026-12-06. `pairs_group` came after it and joins two old **answers**; rung C's unit was to join two old problems' **units**. That second idea was never tested.
+- **`composition_family` goes out with its tests in the commit that ticks T147**, with its name in `snn_data_lake/__init__.py`, its self-check entry and its row in `dormancy_gate`. `test_dormancy_expiry` gets another example, not fewer checks; the module count and the list in `test_grown_output_band` move with it. The evidence files stay. Main at 0b5926467 holds the module; the commit that removes it names the last one that does.
+- **The (epsilon) line** (the item form tested again once PR 46's code is adopted, back to A and B by 2026-12-31) **is closed as "not tested again", never as "refuted".**
+- **If tests can't run before 2027-01-31,** the task stays open, with the new date 2027-02-28, and then returns to A and B.
+
 ## Dated amendment 4 r8 (2026-12-24): the brain tries the neuron sets it already has, and grows only if they fail. PRE-DATA, text only
 
 For reviewers A and B. Nothing here is built, run, seeded or counted, and no arm is registered. Owner: thread "Build a larger G10
