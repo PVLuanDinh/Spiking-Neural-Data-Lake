@@ -7902,6 +7902,7 @@ class Brain:
             BRACKET_MARKS,
             PosedActor,
             _need,
+            granted_scopes,
             posed_source,
         )
 
@@ -7965,6 +7966,10 @@ class Brain:
                 self._g9_population.freeze(pid, value["frozen"])
                 staged._g9_carriers = self._g9_carrier_map(actors)
                 # the solve's actor-local half (its reader's stamp) is skipped below
+            if value["op"] == "grant":  # G10: the lists are the population's, not the reader's
+                people = self._g9_population
+                people.scopes = granted_scopes(people.scopes, value)
+                staged._g9_carriers = self._g9_carrier_map(actors)
             # shared-admit row (y) r1: apply refuses a shared admit while any actor is refused, so
             # such a row was written while its owner was live. Replaying it needs the owner's
             # factory, which the refused carrier holds: OWED (dated 2026-12-07); until it is built
@@ -8904,6 +8909,97 @@ class Brain:
             key += (pop.scopes, len(pop.scopes))
             once_for(self._g9_tripwired, key, partial(check, pid, actor))
 
+    def _g9_solved_sets(self, but=None):
+        """{solved problem: the ids of the units born for it and still here}. One that borrowed its set or
+        needed no units has none to offer. `but`: the problem the sets are for."""
+        return {
+            p: sorted(a.segment_ids())
+            for p, a in sorted(self._g9_actors.items())
+            if p != but and a.reader.solved is not None and a.segment_ids()
+        }
+
+    def _g9_set_offer(self, pid):
+        """The sets that may be given to `pid`: the home's one `set_offer` record, refused unless offered and
+        left out are together exactly the brain's own solved sets (g10-set-grant-DESIGN-1224.md 5.0)."""
+        from snn_data_lake.readout.posed_problem import SET_OFFER_KIND, _need, check_set_offer
+
+        _need(not self._g9_on_live_home(), "PICK_SETS_LIVE: never on the live home")
+        _need(self._g9_port_mode, "PICK_SETS_PORT: this Brain holds one problem at a time")
+        unlisted = sorted(
+            {
+                u.unit_id
+                for a in self._g9_actors.values()
+                for u, s in zip(a.units, a.population.unit_scopes(), strict=True)
+                if s is None
+            }
+        )
+        _need(not unlisted, f"PICK_SETS_UNLISTED: every problem hears units {unlisted}: no list")
+        rows = [r for r in self._g9_store.events() if r.get("kind") == SET_OFFER_KIND]
+        _need(rows, "SET_OFFER_MISSING: no record says which sets are offered")
+        _need(len(rows) == 1, "SET_OFFER_TWICE: one record for one start")
+        offered, left = check_set_offer(rows[0])
+        own = self._g9_solved_sets(but=pid)
+        _need(
+            {**offered, **left} == own,
+            f"SET_OFFER_DIFFERS: the record names {sorted([*offered, *left])}, the brain's own solved "
+            f"sets are {own}",
+        )
+        return offered
+
+    def _g9_grant_check(self, value):
+        """Every refusal of a gift (g10-set-grant-DESIGN-1224.md section 3 and 14.1), before anything moves."""
+        from snn_data_lake.readout.posed_problem import _need
+
+        pid, owner, ids = value["problem_id"], value["from"], value["unit_ids"]
+        _need(not self._g9_refused, "GRANT_ACTOR_REFUSED: a posed actor of this brain is refused")
+        actor, giver = self._g9_actors[pid], self._g9_actors.get(owner)
+        _need(actor.picks_sets(), f"GRANT_SETTING_OFF: {pid!r} was posed without pick_sets")
+        _need(
+            actor.reader.solved is None, f"SOLVED_SCOPE_FROZEN: {pid!r} is solved: it is given none"
+        )
+        _need(owner != pid, "GRANT_TO_ITSELF: a set is another problem's")
+        _need(
+            giver is not None and giver.reader.solved is not None,
+            f"GRANT_OWNER_UNSOLVED: {owner!r} is no solved problem of this brain",
+        )
+        for a in (actor, giver):
+            group = a.factory.get("composite")
+            _need(
+                group is None or "form" not in group,
+                f"GRANT_GROUP: {a.factory['problem_id']!r} is a group; no gift from or to one",
+            )
+            _need(
+                group is None,
+                f"GRANT_COMPOSITE: {a.factory['problem_id']!r} is a composite; no gift from or to one",
+            )
+        offered = self._g9_set_offer(pid)
+        _need(owner in offered, f"SET_NOT_OFFERED: the start record does not offer {owner!r}'s set")
+        _need(
+            ids == offered[owner],
+            f"GRANT_NOT_THE_SET: {ids} are not exactly {owner!r}'s units {offered[owner]}",
+        )
+        _need(not actor.segment_ids(), f"GRANT_OWN_UNITS: {pid!r} has units of its own")
+        people, pool = actor.population, self.reservoir
+        scopes = people.scopes
+        heard = {u for u, s in scopes.items() if pid in s}
+        lines = set(pool._unit_ids.values()) - set(pool.left_unit_ids())
+        twice = sorted((heard | lines).intersection(ids))
+        _need(not twice, f"HEARD_TWICE: {pid!r} hears units {twice} already")
+        _need(not heard, f"GRANT_SECOND_SET: {pid!r} was given units {sorted(heard)} before")
+        lost = sorted(
+            (u.unit_id, lk.source)
+            for u in people.units
+            if u.unit_id in ids
+            for lk in u.pre
+            if lk.source not in ids
+            and scopes.get(lk.source) is not None
+            and pid not in scopes[lk.source]
+        )
+        _need(
+            not lost,
+            f"GRANT_CASCADE: (unit, the unit it hears) {lost}: {pid!r} may not hear the second one",
+        )
+
     def _g9_apply_source(self, value, *, ticket=None):
         """Append is BEFORE constructor/pool/reader/producer/return/authority mutation."""
         return self._g9_door(value, ticket=ticket, mode="live")
@@ -9068,6 +9164,12 @@ class Brain:
             _need(
                 op in posed_problem.TRIAL_OPS, f"G9_TRIAL_OP: {op} is refused in a trial or bracket"
             )
+        if op == "grant":  # G10 set grant section 3
+            _need(not self._g9_on_live_home(), "GRANT_LIVE_HOME: no set is given on the live home")
+            _need(
+                mode != "live", "GRANT_OUTSIDE_TRIAL: a set is given in a trial and its commit only"
+            )
+            _need(self._g9_port_mode, "GRANT_PORT_OFF: this Brain holds one problem at a time")
         with self._r2_lock:
             if self._g9_port_mode and op == "bind":
                 _need(
@@ -9147,6 +9249,10 @@ class Brain:
                 and self._g9_actors[pid].population.scopes
             ):  # a2 read path (A 13:26Z): the structural scope tripwire on every posed read/teach
                 self._g9_scope_tripwire({pid: self._g9_actors[pid]})
+            if op == "grant":
+                self._g9_grant_check(value)
+            if op == "bind" and "pick_sets" in (value["factory"].get("engine_binding") or {}):
+                self._g9_set_offer(pid)
             if op == "teach":  # POSED-READER RULE stop (A+B 11:01Z item 1): the bind row's cap
                 capped = self._g9_actors[pid]
                 _need(  # a solved reader is frozen already (G9_SOLVED_FROZEN): the cap meets unsolved
@@ -9398,6 +9504,10 @@ class Brain:
                 else:
                     actor = self._g9_actors[pid]
                     answer = actor.apply(value, owner=self, event_id=eid)
+                    if op == "grant":  # nothing read before the gift is used after it
+                        self._g9_judged = {}
+                        if trial is not None:
+                            trial.pop("judged", None)
                     if op in ("teach", "read") and mode == "live" and "silenced" not in value:
                         # a silenced read's answer is no composite part's answer (D 2026-12-21)
                         self._g9_record_answer(eid, pid, answer)

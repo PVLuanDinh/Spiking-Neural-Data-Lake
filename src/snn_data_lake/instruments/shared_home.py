@@ -1,7 +1,7 @@
 """Several five-word problems in one brain (specs/022-unified-brain-arc/evidence/
 g3-five-word-shared-home-DESIGN-1223.md r3, signed by A and B). Throwaway homes only, off by default.
 Built so far: the ledger marker of amendment (p), the pose and the run of one problem. No seed is claimed
-here, and nothing here gives a problem another one's units (that is G10's build)."""
+here. `offer_sets` names the sets a problem posed with `pick_sets` may be given (G10's set grant)."""
 
 import contextlib
 import copy
@@ -71,8 +71,36 @@ def _solved(ledger, problem_id):
     return solved
 
 
+def offer_sets(brain, left_out=()):
+    """The `set_offer` record of a start (g10-set-grant-DESIGN-1224.md 5.0), written once, before any problem
+    is posed with `pick_sets`: every solved problem's own set, those of `left_out` not offered."""
+    from snn_data_lake.readout import posed_problem as pp
+
+    sets = brain._g9_solved_sets()
+    if set(left_out) - set(sets):
+        raise LedgerError(
+            f"SET_OFFER: {sorted(set(left_out) - set(sets))}: not a solved problem with a set of its own"
+        )
+    row = {
+        "kind": pp.SET_OFFER_KIND,
+        "v": 1,
+        "offered": {p: ids for p, ids in sets.items() if p not in left_out},
+        "left_out": {p: {"unit_ids": sets[p], "reason": pp.SET_LEFT_OUT} for p in left_out},
+    }
+    pp.check_set_offer(row)
+    brain.grower.ledger.record_event(row)
+
+
 def pose(
-    brain, problem_id, seed, exam="exam.v1", source="column.v1", quiet=None, floor=None, core=None
+    brain,
+    problem_id,
+    seed,
+    exam="exam.v1",
+    source="column.v1",
+    quiet=None,
+    floor=None,
+    core=None,
+    pick_sets=None,
 ):
     """One `gs.` problem posed on `brain` under `exam` (or "exam.v2", amendment (p) 11), beside every problem it has solved. Its new units
     reach this problem alone, and its batches are placed by its own count, not the whole brain's. The units
@@ -102,6 +130,8 @@ def pose(
     if core is not None:  # training/many_brains.py teaches the trials
         kw["growth_fix"]["core"] = core
     kw["scope"] = {"train": [problem_id], "served": []}
+    if pick_sets is not None:  # G10: it may be given one solved problem's units
+        kw["pick_sets"] = pick_sets
     kw["admission"] = gl.make_admission(
         site=(0.5 / 14, 1.5 / 4),
         centre_um=(0.0, 0.0),

@@ -971,6 +971,9 @@ RESERVOIR_READ_SITES = {
         "posed readers (the one posed check-and-effect body; _g9_apply_source delegates here): "
         "judged via posed_problem.pool_readers"
     ),
+    "engine/brain.py::Brain._g9_grant_check": (
+        "posed readers (set grant): reads which unit is a live line, no line's value; no held items"
+    ),
     "engine/brain.py::Brain._g9_port_join": (
         "posed readers (multi-problem port bind): hands the accessor to a staged PosedActor; judged "
         "via posed_problem.pool_readers"
