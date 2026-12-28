@@ -1233,13 +1233,16 @@ class EngineBinder:
 
     def _sit_exam(self, g, values):
         """EXAM sittings of generation g, one fresh copy each. Refuses a copy whose record does not fold to
-        `values`: the copy was taken after the decision was written."""
+        `values`: the copy was taken after the decision was written. A dead examinee is refused too: its row
+        reads abandoned at the cap."""
         rows = []
         for p in self._ids("exam", g):
             with self.engine.exam_copy(g) as copy:
                 if recorded(copy) != values:
                     raise BinderRefused(f"generation {g}: the exam copy holds a later decision")
-                row = self._sit("exam", g, p, copy, {FROM_RECORD: True, **values})
+                raw = {}
+                row = self._sit("exam", g, p, copy, {FROM_RECORD: True, **values}, raw=raw)
+                eg.examinee_result(raw["returncode"], raw["stderr"])
                 row.update(trained_under=dict(values), examined_under=dict(values))
                 self.engine._count_sitting(row)
                 rows.append(row)

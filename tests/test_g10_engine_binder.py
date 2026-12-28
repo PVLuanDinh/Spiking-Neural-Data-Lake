@@ -244,8 +244,18 @@ def test_red_a_dead_examinee_is_no_unsolved_e8_sitting(root, monkeypatch):
         dies = ["-c", "import sys; sys.stdin.readline(); sys.exit(7)"]
         argv = e.examinee_argv
         monkeypatch.setattr(e, "examinee_argv", lambda *a: [argv(*a)[0], *dies])
-        with pytest.raises(eg.EngineRefused):
+        with pytest.raises(eg.EngineRefused, match="examinee crashed"):
             sit()
+
+
+def test_red_a_dead_examinee_is_no_unsolved_exam_sitting(root, monkeypatch):
+    with _engine(root) as e:
+        b = _binder(e, root, lambda g: [], lambda g: [IDS[1]])
+        dies = ["-c", "import sys; sys.stdin.readline(); sys.exit(7)"]
+        argv = e.examinee_argv
+        monkeypatch.setattr(e, "examinee_argv", lambda *a: [argv(*a)[0], *dies])
+        with pytest.raises(eg.EngineRefused, match="examinee crashed"):
+            b.begin(INITIAL, 0)
 
 
 def test_run_arm_drives_generations_through_the_engine_binder(root):

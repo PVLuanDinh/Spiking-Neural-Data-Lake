@@ -932,7 +932,10 @@ def _e8_log(path, head):
     if not text.endswith("\n"):
         text = text[: text.rfind("\n") + 1]
         whole = path.with_name(path.name + ".new")  # whole or not at all: a stop here loses no row
-        whole.write_text(text, encoding="ascii", newline="\n")
+        with open(whole, "w", encoding="ascii", newline="\n") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
         os.replace(whole, path)
     lines = [json.loads(x) for x in text.splitlines()]
     if not lines:
@@ -949,14 +952,21 @@ def _e8_append(path, row):
         os.fsync(f.fileno())
 
 
+_E8_FULL = []  # the sittings that filled this process's memory: it sits no more (A, 2026-12-28)
+
+
 def e8_run(spec, key, open_sitting, log, *, main=None, at_cap=None):
     """E8's run half (N35.1, N35.7): sits every sitting of `key` that `log` has no row of, and returns
-    {"rows": e8_read's rows, "reruns": count}. `open_sitting(seed, world, problem)` is a context manager that
+    {"rows": e8_read's rows, "reruns": count, "memory": how many sittings ran out of memory, "cap" and
+    "source": what they ran under}. `open_sitting(seed, world, problem)` is a context manager that
     makes a fresh home ready and gives the sitting to call (`e8_sitter`). An error while it makes ready is the
     setup's: it is raised, and nothing is written. `log` is an append-only file of ONE runner at a time: a
     sitting's start is written before it, its row after it.
     - A sitting with a start and no row was lost with the machine: rerun once, counted; a second miss refuses.
-    - A sitting that raises is a fault: its row has `presentations` None and the run ends there, since the
+    - A MemoryError that Python raised in this process is such a miss too (N35.7's dated line, 2026-12-28): it is
+      logged and raised again, and only a NEW process goes on, alone on its machine. An examinee that died is not
+      one: that is a fault.
+    - A sitting that raises anything else is a fault: its row has `presentations` None and the run ends there, since the
       check reads REFUSED whatever follows. It is never rerun.
     - A reserve key runs only on N35.8's trigger. No real seed runs before E5 is shown (E2)."""
     check_spec(spec)
@@ -969,18 +979,24 @@ def e8_run(spec, key, open_sitting, log, *, main=None, at_cap=None):
             raise PilotRefused(
                 f"E8: {key}: the reserve re-check is not due (N35.8): {main} {at_cap}"
             )
+    if _E8_FULL:
+        raise PilotRefused(f"E8: {_E8_FULL} filled this process's memory; go on in a new one")
     seeds, layout, problems = e8_plan(spec, key)
     head = {"key": key, "seeds": seeds, "cap": e8_cap(spec), "source": source_digest()}
-    starts, rows = {}, {}
+    starts, rows, memory = {}, {}, 0
     for x in _e8_log(log, head):
         cell = tuple(x[k] for k in ("seed", "world", "problem"))
         if x["what"] == "start":
             starts[cell] = starts.get(cell, 0) + 1
+        elif x["what"] == "memory":
+            memory += 1
         else:
             rows[cell] = {k: v for k, v in x.items() if k != "what"}
 
     def out():
-        return {"rows": list(rows.values()), "reruns": sum(n - 1 for n in starts.values())}
+        reruns = sum(n - 1 for n in starts.values())
+        ran = {k: head[k] for k in ("cap", "source")}
+        return {"rows": list(rows.values()), "reruns": reruns, "memory": memory, **ran}
 
     for i, worlds in layout:
         for w in worlds:
@@ -998,6 +1014,10 @@ def e8_run(spec, key, open_sitting, log, *, main=None, at_cap=None):
                     starts[cell] = starts.get(cell, 0) + 1
                     try:
                         row = dict(sit(), **name)
+                    except MemoryError:
+                        _E8_FULL.append(cell)
+                        _e8_append(log, dict(name, what="memory"))
+                        raise
                     except Exception as exc:
                         fault = f"{type(exc).__name__}: {exc}".encode("ascii", "replace").decode()
                         row = dict(name, presentations=None, solved=False, fault=fault)
@@ -1031,7 +1051,10 @@ def e8_sitter(spec, make_binder):
 
 def _e8_lines(key, got, out):
     lines = [f"{key}: {out['status']}" + (f": {out['reason']}" if "reason" in out else "")]
-    lines.append(f"{key}: sittings {len(got['rows'])}, rerun after a machine stop {got['reruns']}")
+    lines.append(
+        f"{key}: sittings {len(got['rows'])}, rerun after a miss {got['reruns']}, of the misses out of "
+        f"memory {got['memory']}"
+    )
     if "observed" not in out:
         return lines
     lines.append(f"{key}: statistic {out['observed']:.4f}, null 0.95 quantile {out['q95']:.4f}")
@@ -1064,6 +1087,11 @@ def step_crossed(ctx):
         return [f"no E8 sittings for {', '.join(missing)}"], OWED
     if any(k in e8 for k in reserve) and not all(k in e8 for k in reserve):
         raise PilotRefused(f"E8: the reserve re-check runs every phase of {reserve}")
+    if any(got["cap"] != e8_cap(spec) for got in e8.values()):
+        caps = {k: got["cap"] for k, got in e8.items()}
+        raise PilotRefused(f"E8: sittings under caps {caps}, the read's is {e8_cap(spec)}")
+    if len({got["source"] for got in e8.values()}) > 1:
+        raise PilotRefused("E8: the keys' sittings ran on different code")
     lines, status = [f"presentation cap {e8_cap(spec)} (loose B / teach_ticks, rounded down)"], {}
     for key in (k for k in main + reserve if k in e8):
         seeds, layout, problems = e8_plan(spec, key)
@@ -1080,14 +1108,21 @@ def step_crossed(ctx):
                 f"E8: a reserve re-check without a VOID main check (N35.8): {status}"
             )
         lines.append(
-            "reserve re-check: E8's outcome on the reserve worlds only; the stop below stands (N35.8)"
+            f"reserve re-check, seeds {min(spec['reserve'])}-{max(spec['reserve'])}: "
+            f"{_e8_joint(status, reserve)} on the reserve worlds only; the stop below stands (N35.8)"
         )
+    lines.append(f"E8 on the main worlds: {_e8_joint(status, main)}")
+    if got - {"PASS", NOT_READABLE}:  # also beside a key that is NOT READABLE (B, 2026-12-28)
+        lines.append("STOP: no EXAM-based SD from this pilot is used (E6.3)")
     if NOT_READABLE in got:
         return lines, NOT_READABLE
-    if got != {"PASS"}:
-        lines.append("STOP: no EXAM-based SD from this pilot is used (E6.3)")
-        return lines, SUPPRESS
-    return lines, REPORT
+    return lines, REPORT if got == {"PASS"} else SUPPRESS
+
+
+def _e8_joint(status, keys):
+    """The keys' outcome together: PASS only if each passes, else the first in N35.7's order."""
+    order = ("REFUSED", NOT_READABLE, "FAIL", "VOID", "PASS")
+    return next(x for x in order if any(status[k] == x for k in keys))
 
 
 def step_liveness(ctx):
@@ -1100,7 +1135,7 @@ def step_liveness(ctx):
             f"BLOCKED, not run: {RATE} is frozen on the port stream (N40.6 item 4)",
             "rung 2: INCONCLUSIVE by design; the read goes on to rung 1's SD",
         ], REPORT
-    margin = ctx["margin"]
+    margin, each = ctx["margin"], {}
     if margin is None:
         return ["no A/A pair was read: no margin to read LIVENESS against (E6.5)"], OWED
     whole, moves = list(range(ctx["spec"]["G"] - 1)), {}
@@ -1112,10 +1147,13 @@ def step_liveness(ctx):
             ], OWED
         ends = (math.fsum(r["cost"][s] for r in reads) / len(reads) for s in ("before", "after"))
         moves[res["seed"]] = abs(next(ends) - next(ends))
+        each[res["seed"]] = [r["cost"]["after"] - r["cost"]["before"] for r in reads]
     live = [s for s, m in moves.items() if m > margin]
     ends = " against ".join(map(str, PILOT_RANGE))
     lines = [f"{RATE}, {ends} on FROZEN's state, A/A margin {margin:.4f}"]
-    lines += [f"seed {s}: KEEP cost moves by {m:.4f}" for s, m in moves.items()]
+    for s, m in moves.items():  # the signs too: the mean hides a better end that changes sides (B)
+        signed = ", ".join(f"{d:+.4f}" for d in each[s])
+        lines.append(f"seed {s}: KEEP cost moves by {m:.4f}; after less before, each: {signed}")
     verdict = "LIVE" if 2 * len(live) > len(moves) else "NOT LIVE"
     lines.append(f"{RATE}: {verdict} ({len(live)} of {len(moves)} seeds above the margin)")
     if verdict != "LIVE":

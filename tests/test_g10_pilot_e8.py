@@ -418,17 +418,26 @@ def test_step_e6_3_maps_each_outcome(monkeypatch):
 
     monkeypatch.setattr(gp, "e8_read", planted)
     monkeypatch.setattr(gp, "e8_plan", lambda spec, key: ([1], None, None))
-    rows = {"rows": [{"seed": 1}], "reruns": 0}
+    rows = {"rows": [{"seed": 1}], "reruns": 0, "memory": 0, "source": "s"}
+    rows["cap"] = gp.e8_cap(spec)
 
-    def step(**states):
+    def full(**states):
         said.update({f"cap4d:{k.replace('_', ':')}": v for k, v in states.items()})
         e8 = {f"cap4d:{k.replace('_', ':')}": rows for k in states}
-        return gp.step_crossed({"spec": spec, "e8": e8})[1]
+        return gp.step_crossed({"spec": spec, "e8": e8})
+
+    def step(**states):
+        return full(**states)[1]
 
     assert step(pre="PASS", post="PASS") == gp.REPORT
     for bad in ("FAIL", "VOID", "REFUSED"):
         assert step(pre="PASS", post=bad) == step(pre=bad, post="PASS") == gp.SUPPRESS
     assert step(pre=gp.NOT_READABLE, post="FAIL") == gp.NOT_READABLE
+    assert any(
+        "STOP" in x for x in full(pre=gp.NOT_READABLE, post="FAIL")[0]
+    )  # the FAIL keeps its stop
+    assert not any("STOP" in x for x in full(pre=gp.NOT_READABLE, post="PASS")[0])
+    assert "E8 on the main worlds: VOID" in full(pre="PASS", post="VOID")[0]
     assert step(pre="PASS") == gp.OWED
     assert step(pre="PASS", post="VOID", reserve_pre="PASS", reserve_post="PASS") == gp.SUPPRESS
     with pytest.raises(gp.PilotRefused, match="without a VOID main"):
@@ -471,3 +480,38 @@ def test_the_sitter_runs_at_the_start_rate_and_refuses_another_cap():
     with pytest.raises(gp.PilotRefused, match="cap 399"):
         with opens(1, 100, "p"):
             pass
+
+
+def test_red_sittings_under_another_cap_or_other_code_are_not_read(tmp_path):
+    spec = _spec()
+    got = _run(spec, "cap4r", _sit, tmp_path / "e8")
+    assert got["cap"] == gp.e8_cap(spec) and got["source"] == gp.source_digest()
+    with pytest.raises(gp.PilotRefused, match="under caps"):
+        gp.step_crossed({"spec": spec, "e8": {"cap4r": {**got, "cap": got["cap"] - 1}}})
+    two = {f"cap4d:{k}": {**got, "source": k} for k in ("pre", "post")}
+    with pytest.raises(gp.PilotRefused, match="different code"):
+        gp.step_crossed({"spec": _spec("cap4d"), "e8": two})
+
+
+def test_a_full_memory_is_a_miss_and_only_a_new_process_goes_on(tmp_path, monkeypatch):
+    spec, log = _spec(), tmp_path / "e8"
+    monkeypatch.setattr(gp, "_E8_FULL", [])
+
+    def full(*cell):
+        raise MemoryError
+
+    with pytest.raises(MemoryError):
+        _run(spec, "cap4r", full, log)
+    with pytest.raises(gp.PilotRefused, match="in a new one"):
+        _run(spec, "cap4r", _sit, log)
+    gp._E8_FULL.clear()  # a new process
+    got = _run(spec, "cap4r", _sit, log)
+    assert (got["reruns"], got["memory"]) == (1, 1) and all(r["presentations"] for r in got["rows"])
+    log = tmp_path / "twice"
+    with pytest.raises(MemoryError):
+        _run(spec, "cap4r", full, log)
+    gp._E8_FULL.clear()
+    with pytest.raises(_Stopped):  # one limit of two starts for both kinds of miss
+        _run(spec, "cap4r", _stop_at(0), log)
+    with pytest.raises(gp.PilotRefused, match="lost twice"):
+        _run(spec, "cap4r", _sit, log)
