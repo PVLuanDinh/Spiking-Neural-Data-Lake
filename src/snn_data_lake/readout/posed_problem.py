@@ -110,6 +110,11 @@ QUIET_OPS = ("rest",)
 #: own weights move, by its own lesson step); `correct_held` is a correction the trial refused, kept in the journal.
 #: P3 DISPOSITION (2026-12-28): no live caller (CORRECT_LIVE); expires 2027-02-28.
 CORRECT_OPS = ("correct", "correct_held")
+#: the rule step (docs/handoff/rule-correction-1228/DESIGN-1228.md): the teacher names a case by words, and every
+#: saved text of it gets the new answer in one row. Same expiry, same lock.
+RULE_OPS = ("correct_rule", "correct_rule_held")
+#: k of the plan row: a rule change rests on at least this many saved texts with the same old and new answer
+RULE_TEXTS = 3
 #: the most lessons on the corrected text, and the most passes over the other saved texts, in one correction
 CORRECT_LESSONS, CORRECT_PASSES = 1600, 50
 #: who may correct: "person:<name>" or "test:<name>". A looked-up page is no teacher until the web test has passed.
@@ -1246,6 +1251,7 @@ def posed_source(value):
             *CONSOLIDATE_OPS,
             *QUIET_OPS,
             *CORRECT_OPS,
+            *RULE_OPS,
         },
         "unknown typed posed operation",
     )
@@ -1825,6 +1831,43 @@ def posed_source(value):
                 and all(type(k) is int and k >= 0 for k in value["moved"])
                 and (value["moved"] or not value["fixed"]),
                 "correct_held row: why it was refused",
+            )
+    elif op in RULE_OPS:
+        own = {"lessons"} if op == "correct_rule" else {"missed", "moved"}
+        need(
+            set(value) == common | {"words", "texts", "old", "new", "teacher", "time", "case", "rest"} | own
+            and all(type(value[k]) is str and value[k] for k in ("old", "new", "teacher", "time"))
+            and type(value["words"]) is list
+            and value["words"]
+            and all(type(w) is str and w for w in value["words"])
+            and type(value["texts"]) is list
+            and len(value["texts"]) >= RULE_TEXTS
+            and all(type(k) is int and k >= 0 for k in value["texts"]),
+            "rule correction fields: words, saved texts by place, old, new, teacher, time",
+        )
+        correct_teacher(value["teacher"])
+        need(
+            all(
+                type(value[k]) is list
+                and len(value[k]) == 2
+                and all(type(n) is int and n >= 0 for n in value[k])
+                and value[k][0] <= value[k][1]
+                for k in ("case", "rest")
+            ),
+            "rule correction: never-taught texts of the case [now new, read], of the rest [changed, read]",
+        )
+        if op == "correct_rule":
+            need(
+                type(value["lessons"]) is int and value["lessons"] > 0,
+                "correct_rule row: the lessons it took, a whole number above 0",
+            )
+        else:
+            need(
+                all(
+                    type(value[k]) is list and all(type(n) is int and n >= 0 for n in value[k])
+                    for k in ("missed", "moved")
+                ),
+                "correct_rule_held row: the saved texts that were not fixed, and those that moved",
             )
     else:
         need(set(value) == common, "reset/solved fields")
@@ -3522,6 +3565,13 @@ class PosedActor:
         if value["op"] in CORRECT_OPS:
             self.correct_check(value["turns"], value["old"], value["new"])
             return
+        if value["op"] in RULE_OPS:
+            texts, old = self.rule_check(value["words"], value["new"])
+            _need(
+                [texts, old] == [value["texts"], value["old"]],
+                "CORRECT_OLD: the case is not answered now as the row says",
+            )
+            return
         if value["op"] not in {"teach", "read"}:
             return
         _need(
@@ -3904,6 +3954,8 @@ class PosedActor:
             return self._consolidate(value, event_id=event_id)
         if type(value) is dict and value.get("op") in CORRECT_OPS:
             return self._correct(value, event_id=event_id)
+        if type(value) is dict and value.get("op") in RULE_OPS:
+            return self._correct_rule(value, event_id=event_id)
         return self._effect(value, event_id=event_id)
 
     def consolidate_check(self):
@@ -3969,6 +4021,15 @@ class PosedActor:
 
     def correct_check(self, turns, old, new):
         """Which corrections may be tried, by name. Nothing moves."""
+        self._correctable()
+        _need(
+            turns in self.saved_episodes(), "CORRECT_NOT_SAVED: not a taught text of this problem"
+        )
+        _need(new in self.reader.labels and new != old, "CORRECT_LABEL: another known label")
+        _need(self.read_held(turns) == old, "CORRECT_OLD: the reader does not answer `old` now")
+
+    def _correctable(self):
+        """The problems whose answers a teacher may correct, by name."""
         from snn_data_lake.readout.taught_problems import growth_problem
 
         f = self.factory
@@ -3988,13 +4049,33 @@ class PosedActor:
             ),
             "CORRECT_READER: only event.v3/vrls160, or event.v1/raw taught by label_margin_v1",
         )
-        _need(
-            turns in self.saved_episodes(), "CORRECT_NOT_SAVED: not a taught text of this problem"
-        )
-        _need(new in self.reader.labels and new != old, "CORRECT_LABEL: another known label")
-        _need(self.read_held(turns) == old, "CORRECT_OLD: the reader does not answer `old` now")
 
-    def _correct_lessons(self, texts, new, event_id):
+    @staticmethod
+    def in_case(words, turns):
+        """Whether every one of `words` stands in this text, as a whole word."""
+        return set(words) <= {word for text, _, _ in turns for word in text.split()}
+
+    def rule_check(self, words, new):
+        """The saved texts (by place) that a rule correction gives the answer `new`, and the one answer they
+        have now. Refused by name otherwise; nothing moves."""
+        self._correctable()
+        _need(new in self.reader.labels, "CORRECT_LABEL: another known label")
+        now = {k: self.read_held(e) for k, e in enumerate(self.saved_episodes()) if self.in_case(words, e)}
+        texts = [k for k, answer in now.items() if answer != new]
+        _need(
+            len(texts) >= RULE_TEXTS,
+            f"RULE_FEW: {len(texts)} of {len(now)} saved texts with these words would change; a rule "
+            f"needs {RULE_TEXTS}",
+        )
+        olds = {now[k] for k in texts}
+        _need(len(olds) == 1, f"RULE_MIXED: these texts have more than one answer now: {sorted(olds)}")
+        return texts, olds.pop()
+
+    def _correct_lessons(self, turns, new, event_id):
+        """The lessons of a correction of one text."""
+        return self._correct_texts([turns], new, event_id)
+
+    def _correct_texts(self, texts, new, event_id):
         """The correction itself: lessons on the corrected texts until each reads `new`; if another saved answer
         moved, one pass over the other saved texts with the answers they had, and again. Only the reader learns.
         Returns the lessons taken; whether it worked is judged by the caller's own held reads."""
@@ -4042,12 +4123,33 @@ class PosedActor:
         _need(event_id != self.last_event_id, "duplicate actor event")
         self.validate_effect(value)
         if value["op"] == "correct":
-            used = self._correct_lessons([value["turns"]], value["new"], event_id)
+            used = self._correct_lessons(value["turns"], value["new"], event_id)
             _need(used == value["lessons"], "CORRECT_REPLAY: not the lessons the trial took")
             row = {k: copy.deepcopy(value[k]) for k in ("turns", "old", "new", "teacher", "time")}
             self.factory = {
                 **self.factory,
                 "corrections": [*self.factory.get("corrections", ()), row],
+            }
+        self.last_event_id = event_id
+        return None
+
+    def _correct_rule(self, value, *, event_id):
+        """`_correct` for a whole case: one row, and each of its texts is remembered as corrected."""
+        posed_source(value)
+        _need(event_id != self.last_event_id, "duplicate actor event")
+        self.validate_effect(value)
+        if value["op"] == "correct_rule":
+            saved = self.saved_episodes()
+            turns = [saved[k] for k in value["texts"]]
+            used = self._correct_texts(turns, value["new"], event_id)
+            _need(used == value["lessons"], "CORRECT_REPLAY: not the lessons the trial took")
+            row = {k: value[k] for k in ("old", "new", "teacher", "time")}
+            self.factory = {
+                **self.factory,
+                "corrections": [
+                    *self.factory.get("corrections", ()),
+                    *({"turns": t, **row} for t in turns),
+                ],
             }
         self.last_event_id = event_id
         return None
