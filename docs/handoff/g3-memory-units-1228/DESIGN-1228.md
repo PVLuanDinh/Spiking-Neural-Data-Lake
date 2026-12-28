@@ -1,4 +1,4 @@
-# G3: grown units with memory, test arms (design r5, 2026-12-28; r4 52a0d6172084 SIGNED by A 07:13Z and B 07:27Z)
+# G3: grown units with memory, test arms (design r5, SIGNED by A and B 09:30Z, 2026-12-28, with the changes they named, now in)
 
 Part 11 of UNBUILT-PARTS-1228.md. For reviewers A and B. Nothing in `src/` is written yet.
 r2 answers A's points of 06:58Z on r1 (8ea76e88aece): shuffled arm and its sentence (4.1, 5), the real cleared-state check
@@ -115,7 +115,7 @@ Three things to know before signing:
    class's defaults. Only the end of the episode clears them. They can't replace one word by a later one, and the living
    brain has no episode end. ALIF fades slowly (0.72 of its trace after 65 turns, 0.28 after 257). This stands beside any pass.
 
-## 5. Pass mark (a later counted run, 28 fresh seeds, not claimed)
+## 5. Pass mark (a later counted run, 28 fresh seeds, proposed below, not claimed)
 
 **Solved**, in every arm: at least 29 of the 32 held-out questions (split `future`) right, asked after the last attempt that was taught.
 Whether the first attempt passed is decided by the read of split `validation`, another set. Both are printed for each seed.
@@ -143,9 +143,27 @@ Then the run's program goes to A and B with its sha, after one whole run on one 
 kind started from the shared first 480 lessons and the same kind started from nothing must give the same units, weights and 32 answers,
 bit for bit. If they differ, every arm starts from nothing.
 
+**Seeds (the keeper's proposal of 09:31Z, not claimed):** 9681-9698, 9466-9472, 9516-9518, in this order; the reported arms use 9681-9688. The
+program refuses them until a file `CLAIMED` with the board's line stands beside it.
+- A run places its neurons with its own number alone. Placement adds the batch's number to the seed, each arm has one batch, and that is
+  batch 0 (printed on seed 9900 for the three kinds; every arm takes the same path). The problem's words, the pool, the feed and the reader use the run's own number too.
+- Other parts of any Brain (curiosity, sleep, replay, their learners) draw from the seed plus 1 to 13, as in every Brain of this project. So
+  9472 meets G5's 9473-9485 there and 9698 the 9700s. Nothing of this reaches a result: with those streams moved by five million, all rows
+  of a short f16 run on seed 9900 (32 lessons, growth in all three kinds) stay the same to the bit, and so do the f256 rows of the
+  first attempt, alif and alif cleared at the full 480 + 480 lessons. The counted run never ticks, sleeps or replays, as the short one: it only
+  teaches and reads (Brain's tick and sleep functions were watched: no call). The result names this overlap (the keeper's ask, 09:41Z).
+- Every branch was searched (495 refs, 15,772 text files) for these numbers, for ranges over them and for sums such as `9500 + s`. No run used
+  them. What names them: the web lookup test's early note (9680-9694; its owner confirms only 9680 was used), RIW's first plan (9610-9699, never started, replaced by 52010 on), G9's proposal 9456-9472 (dropped, never claimed), G3's spares
+  9516-9519 (never needed), one script's simulation number 9696 (no brain), a test's made-up values 9500-9599.
+
 **The program**: `run.py.txt` (one seed, one problem), `run.sh.txt` (all of them, 4 at a time), `read.py.txt` (once, at the end). It
-starts nothing new once 30 core-hours are used; a run cut short that way gives no verdict. A seed that the machine stopped runs again
-from nothing, and the rows it had must come out the same to the bit.
+starts nothing new once 26 core-hours are used, so that what still runs ends below 30; a run cut short that way gives no verdict. Every
+start writes what it runs on (commit, clean tree, shas, Python, NumPy, processor), and the reader refuses two different codes.
+Three endings (A and B, 09:30Z): a seed stopped from outside runs again from nothing, and the rows it had must come out the same to the
+bit; a seed that ended by the program's own error is not started again and goes to A and B with its log, without scores; rows that differ
+the second time go to A and B by name only, with the ENV files. No score is read before `DONE`.
+P3 says little where nothing had to grow: the result prints on how many f16 seeds a kind grew and, below 8, that it was hardly tested. It
+prints beside P1 how many f256 seeds passed their first attempt without a unit, and its first line names the kinds that pass.
 
 **Sample size (P1).** 28 seeds, up from 16 because the slow pool at 0.999 solves about half. If a kind truly solves 95% of
 seeds, P1's count passes with chance 0.998 (0.945 at 90%). P5 passes with chance 0.944 against a pool that solves 50% and 0.787

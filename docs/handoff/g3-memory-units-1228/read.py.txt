@@ -1,20 +1,23 @@
 """G3 memory units: reads the counted run's folder ONCE and applies the pass mark (DESIGN-1228.md r5, section 5).
 
-usage: python read.py OUT [--practice]
-Refuses (no verdict at all) while a seed, an arm or a held-out question is missing, or where a stopped run's rows differ
-from the rows of the run that replaced it. --practice prints the table for whatever seeds are there, and no verdict."""
+usage: python read.py.txt OUT [--practice]
+Refuses (no verdict, no scores) before DONE, while a seed, an arm or a held-out question is missing, where the starts did not all
+run the same clean code, or where a stopped run's rows differ from the rows of the run that replaced it. --practice prints the
+table of a folder that holds used seeds only, and no verdict."""
 
+import hashlib
 import json
 import sys
 from math import comb
 from pathlib import Path
 
-CLAIMED = ()  # the 28 seeds, as in run.py
+SEEDS = (*range(9681, 9699), *range(9466, 9473), *range(9516, 9519))  # as in run.py
 KINDS = {"alif": "lif", "autapse": "autapse.cut", "dendritic": "dendritic.cut"}
 REPORTED = ["static", *(f"{k}.{how}" for k in KINDS for how in ("shuffled", "random"))]
 F16, F256 = "i.S1C0.f16", "i.S1C0.f256"
 LINE, ALPHA = 29, 0.05 / 3
-FIRST = "Grown units with memory solve it; nothing here shows that growth picked them."
+FIRST = "Grown units with memory ({}) solve it; nothing here shows that growth picked them."
+GREW = 8  # fewer f16 seeds with grown units than this: P3 was hardly tested
 
 
 def sign(a, b):
@@ -24,8 +27,25 @@ def sign(a, b):
     return up, down, sum(comb(n, k) for k in range(up, n + 1)) / 2**n
 
 
+def same_code(out):
+    envs = [json.loads(p.read_text()) for p in sorted(out.glob("ENV.*.json"))]
+    assert envs, "REFUSED: no ENV file, nothing says what ran"
+    assert all(e["clean"] for e in envs), "REFUSED: a start from a tree that was not clean"
+    code = [{k: v for k, v in e.items() if k != "processor"} for e in envs]
+    assert all(c == code[0] for c in code), "REFUSED: two starts differ in more than the processor"
+    here = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    assert here == code[0]["read.py"], "REFUSED: this is not the reader of the run's commit"
+    print(f"commit {code[0]['commit']}, {len(envs)} starts, processors: {sorted({e['processor'] for e in envs})}")
+
+
 def load(out, practice):
     rows = {}
+    if practice:
+        held = [p.name for p in out.iterdir() if any(f"-{s}." in p.name for s in SEEDS)]
+        assert not held, "REFUSED: --practice never reads the counted run's folder"
+    else:
+        assert (out / "DONE").exists(), "REFUSED: the run is not done"
+        same_code(out)
     for path in sorted(out.glob("*.jsonl")):
         here = [json.loads(line) for line in path.read_text().splitlines()]
         for r in here:
@@ -33,11 +53,14 @@ def load(out, practice):
             assert key not in rows, f"REFUSED: {key} twice"
             rows[key] = r
     for path in sorted(out.glob("*.stopped.*")):  # a run the machine stopped, run again from nothing
-        for line in path.read_text().splitlines():
+        for line in path.read_text().splitlines(keepends=True):
+            if not line.endswith("\n"):
+                print(f"skipped a half line at the end of {path.name}")
+                continue
             r = json.loads(line)
             same = {**rows.get((r["pid"], r["seed"], r["arm"]), {}), "cpu": 0} == {**r, "cpu": 0}
             assert same, f"REFUSED: {path.name}: {r['arm']} came out differently the second time"
-    seeds = sorted({s for _, s, _ in rows}) if practice else list(CLAIMED)
+    seeds = sorted({s for _, s, _ in rows}) if practice else list(SEEDS)
     assert practice or (len(seeds) == 28 and {s for _, s, _ in rows} == set(seeds)), "REFUSED: the 28 claimed seeds"
     return rows, seeds
 
@@ -80,18 +103,26 @@ def main():
     if practice:
         print("PRACTICE on used seeds: no verdict.")
     else:
-        print(FIRST if any(all(m.values()) for m, _, _ in marks.values()) else "No kind of grown unit with memory passes.")
+        good = [kind for kind, (m, _, _) in marks.items() if all(m.values())]
+        print(FIRST.format(", ".join(good)) if good else "No kind of grown unit with memory passes.")
     for (pid, arm), v in table.items():
         only = "  reported only" if arm in REPORTED else ""
         print(f"{pid:12s} {arm:20s} mean {mean[pid, arm]:.3f}  solved {sum(solved[pid, arm])} of {len(v)}  {v}{only}")
+    gone = {}
     for pid in (F256, F16):
         passed = [s for s in have[pid] if rows[pid, s, "first"]["first"]]
+        gone[pid] = len(passed)
         print(f"{pid}: first attempt passed (split validation) on {len(passed)} of {len(have[pid])}: {passed}")
     print(f"core-hours: {sum(r['cpu'] for r in rows.values()) / 3600:.1f}")
     if practice:
         return
     for kind, (m, p2, p5) in marks.items():
         print(f"{kind}: {'PASS' if all(m.values()) else 'FAIL'} {m} against {KINDS[kind]} {p2}, against the slow pool {p5}")
+        print(f"  P1's count of {sum(solved[F256, kind])} holds {gone[F256]} seeds that passed their first attempt, without a unit")
+        grew = len(have[F16]) - gone[F16]
+        print(f"  {kind} grew at f16 on {grew} of {len(have[F16])} seeds")
+        if grew < GREW:
+            print("  no harm seen at 16 fillers, because growth was hardly started there: P3 was hardly tested")
         if not m["P5"] and all(v for k, v in m.items() if k != "P5"):
             beaten = sum(solved[F256, "slow"]) >= sum(solved[F256, kind])
             print(f"  {kind}: " + ("growth has no job here yet" if beaten else "not shown to beat a slower pool"))

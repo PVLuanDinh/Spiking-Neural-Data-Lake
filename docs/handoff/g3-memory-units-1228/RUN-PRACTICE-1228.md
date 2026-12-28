@@ -3,6 +3,7 @@
 Exploratory, used seed 9900, never evidence. Rows: `run-practice-f256-9900.jsonl`, `run-practice-f16-9900.jsonl`. No seeds are claimed.
 The f256 rows come from run.py 26ba7af22409. The version here (a2033627751e) differs in one point: `--check` skips the second start when a seed
 passes its first attempt (it stopped there on f16, which was then run again from nothing).
+Later versions add the 28 seeds, their guard and the exit codes; the f16 rows with them are the same to the bit.
 
 **B's equality check holds.** Autapse started from the shared first 480 lessons, with its source named only after the copy, and autapse
 started from nothing give the same nine units, the same learned state (weights, inverse, running means) and the same 32 answers and
@@ -27,8 +28,9 @@ seed those pairs are one arm each.
 
 **Cost, measured.** One f256 seed takes 1,863 CPU seconds for the needed arms and 1,365 for the reported seven; one f16 seed 36 when it
 passes at once. That is 14.5 + 3.0 + about 1 = about 18.5 core-hours. At most two processes ran at once here; four at once may be slower, so
-the figure asked for stays "about 25, stop at 30". The queue starts nothing new once 30 are used.
+the figure asked for stays "about 25, stop at 30". The queue starts nothing new once 26 are used.
 
 **The queue and the reader** (`run.sh.txt`, `read.py.txt`) were tried on made-up rows: a stopped seed runs again and is compared, a missing seed, a
-missing arm or a changed second run is refused, the stop at 30 works, and P5's two sentences come out as section 5 says.
+missing arm or a changed second run is refused, the stop at 26 works, an error of the program is not started again, a half line is skipped and
+said, two different codes are refused, and P5's two sentences come out as section 5 says.
 If no kind passes, the first line says so instead of the fixed sentence.

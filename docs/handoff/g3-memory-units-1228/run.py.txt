@@ -12,10 +12,13 @@ pool and the cleared arm are scratch PosedActors, as `four_refits` makes them, t
 
 import argparse
 import copy
+import errno
 import hashlib
 import json
 import os
+import sys
 import time
+import traceback
 from pathlib import Path
 
 for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
@@ -31,7 +34,10 @@ from snn_data_lake.readout import posed_problem as pp
 from snn_data_lake.readout import taught_problems as tp
 from snn_data_lake.substrate import home
 
-CLAIMED = ()  # the 28 seeds, written here by the commit that claims them
+SEEDS = (*range(9681, 9699), *range(9466, 9473), *range(9516, 9519))  # 28, in this order
+CLAIM = Path(__file__).with_name(
+    "CLAIMED"
+)  # holds the board's line; without it only spent seeds run
 SPENT = (9900, 9901)
 KINDS = {"alif": "lif", "autapse": "autapse.cut", "dendritic": "dendritic.cut"}
 REPORTED = ("static", *(f"{k}.{how}" for k in KINDS for how in ("shuffled", "random")))
@@ -197,6 +203,20 @@ def cleared(actor, owner, problem, seed, lessons):
         nz.MemoryCells.step = step
 
 
+def stopped(exc):
+    """75 when `exc` comes from full memory or a full disk (the machine's fault, not the program's), 130 for Ctrl-C, else 1."""
+    if isinstance(exc, KeyboardInterrupt):
+        return 130
+    while exc is not None:
+        if isinstance(exc, MemoryError) or getattr(exc, "errno", None) in (
+            errno.ENOSPC,
+            errno.ENOMEM,
+        ):
+            return 75
+        exc = exc.__cause__ or exc.__context__
+    return 1
+
+
 def main():
     args = argparse.ArgumentParser()
     args.add_argument("problem", choices=("i.S1C0.f16", "i.S1C0.f256"))
@@ -206,7 +226,9 @@ def main():
     args.add_argument("--check", action="store_true")
     args = args.parse_args()
     pid, seed = args.problem, args.seed
-    assert seed in SPENT or seed in CLAIMED, "a spent seed, or one of the claimed"
+    assert seed in SPENT or (seed in SEEDS and CLAIM.exists()), (
+        "a spent seed, or one of the 28 once claimed"
+    )
     assert not args.check or seed in SPENT, "the checks are for spent seeds"
     done = args.out / f"{pid}-{seed}.jsonl"
     part = done.with_suffix(".part")
@@ -270,7 +292,19 @@ def main():
                                 return ok
                             _, status = os.waitpid(n, 0)
                             here.back()
-                            assert status == 0, f"arm {arm} ended with status {status}"
+                            if (
+                                status
+                            ):  # 128 + the signal that ended the copy, or the copy's own code
+                                print(
+                                    f"arm {arm} ended with status {status}",
+                                    file=sys.stderr,
+                                    flush=True,
+                                )
+                                os._exit(
+                                    128 + os.WTERMSIG(status)
+                                    if os.WIFSIGNALED(status)
+                                    else os.WEXITSTATUS(status)
+                                )
                         loop.stop = "the copies did it"
                 return ok
 
@@ -334,13 +368,10 @@ def main():
 
     try:
         passed = run("memory.alif.v1", fork=True)
-    except BaseException:
-        if child:
-            import traceback
-
-            traceback.print_exc()
-            os._exit(1)
-        raise
+    except BaseException as exc:
+        traceback.print_exc()
+        sys.stderr.flush()
+        os._exit(stopped(exc))
     if child:
         os._exit(0)
     if args.check and not passed:  # a seed that passed grows nothing: no second start to compare
