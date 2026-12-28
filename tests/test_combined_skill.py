@@ -13,6 +13,7 @@ from snn_data_lake.growth.pairs_group import PAIRS_UNITS
 from snn_data_lake.instruments import combined_skill as cs
 from snn_data_lake.instruments import curiosity_pick as cp
 from snn_data_lake.instruments import shared_home as sh
+from snn_data_lake.readout import posed_problem as pp
 from snn_data_lake.readout import taught_problems as tp
 from snn_data_lake.substrate import home
 
@@ -100,6 +101,9 @@ def test_a_night_builds_the_skill_from_two_old_ones_and_the_next_night_goes_on(r
     assert brain.grower._solve_snapshots()[NEW] == (True,) * 8
     assert [brain.held_output_record(p) for p in (ONE, TWO)] == before
     assert AFTER not in brain.grower.ledger.problem_ids()  # one problem a night
+    sh.offer_sets(brain)  # a group has no set to give (reviewer D), and need not be left out
+    (offer,) = cp._rows(brain.grower.ledger, pp.SET_OFFER_KIND)
+    assert sorted(offer["offered"]) == [ONE, TWO] and offer["left_out"] == {}
     _night(brain)
     assert brain.state()["night_practice"] == {"fault": None}
     assert brain.grower.ledger.ledger(AFTER).state == "SOLVED"

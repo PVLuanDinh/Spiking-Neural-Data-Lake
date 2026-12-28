@@ -988,6 +988,8 @@ def night_practice(
 
     if piece is not None and settings.get("core") is not None:
         raise ValueError("practice in pieces is taught by the engine alone, not by `core`")
+    if relearn and settings.get("saved"):  # the last full read's row holds the reader it had before
+        raise ValueError("RELEARN_SAVED: `saved` would take a relearned reader for a missed change")
     return night if piece is None else Pieces(night, piece)
 
 

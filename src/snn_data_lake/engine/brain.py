@@ -10179,11 +10179,15 @@ class Brain:
 
     def _g9_solved_sets(self, but=None):
         """{solved problem: the ids of the units born for it and still here}. One that borrowed its set or
-        needed no units has none to offer. `but`: the problem the sets are for."""
+        needed no units has none to offer, and a group's units hear answers, so they are no set (a gift of them
+        is refused). `but`: the problem the sets are for."""
         return {
             p: sorted(a.segment_ids())
             for p, a in sorted(self._g9_actors.items())
-            if p != but and a.reader.solved is not None and a.segment_ids()
+            if p != but
+            and a.reader.solved is not None
+            and "composite" not in a.factory
+            and a.segment_ids()
         }
 
     def _g9_set_offer(self, pid):
