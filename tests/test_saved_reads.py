@@ -4,6 +4,7 @@ Text: specs/022-unified-brain-arc/evidence/g11-cost/SAVED-CHECK-DESIGN-1228.md. 
 whether the full check itself moves, so a case that changes nothing cannot pass for a catch.
 Hand-placed units and throwaway homes only."""
 
+import random
 from dataclasses import replace
 
 import numpy as np
@@ -148,6 +149,37 @@ def test_a_new_attribute_counts_without_being_named(kept):
             assert saved.last["touched"] == len(texts)
     finally:
         del actor.population.something_new
+
+
+def _with_default(x=1):
+    return x
+
+
+class _Dict(dict):
+    pass
+
+
+class _Array(np.ndarray):
+    pass
+
+
+class _Random(random.Random):
+    pass
+
+
+class _Float(float):
+    pass
+
+
+@pytest.mark.parametrize(
+    "thing",
+    [_Dict(), np.zeros(2).view(_Array), _Random(0), _Float(1.0), lambda: 1, _with_default],
+    ids=["dict", "array", "random", "float", "lambda", "function with a default"],
+)
+def test_what_could_hide_a_value_is_refused_not_marked(thing):
+    """F, 2026-12-28: a subclass with an attribute of its own had the mark of one without it."""
+    with pytest.raises(TypeError, match="cannot see into|of its own"):
+        g.content(thing)
 
 
 def test_a_kept_answer_that_is_not_what_a_read_gives_is_loud(kept):

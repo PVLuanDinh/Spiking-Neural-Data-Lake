@@ -331,6 +331,23 @@ PER_UNIT = ("targets", "birth_rows", "attachments")
 SLACK = 1e-9  # relative: a drive this close under a threshold counts as firing
 
 
+#: a subclass of one of these can hold more than its value: `content` refuses it
+VALUES = (
+    int,
+    float,
+    complex,
+    str,
+    bytes,
+    list,
+    tuple,
+    dict,
+    set,
+    frozenset,
+    np.ndarray,
+    random.Random,
+)
+
+
 def content(x, h=None, inside=()):
     """sha256 of everything `x` holds: exact float bits, array bytes, types and attribute names. An object it
     cannot see into raises TypeError, which a check answers with a full read."""
@@ -340,13 +357,13 @@ def content(x, h=None, inside=()):
     h.update(f"<{t.__module__}.{t.__qualname__}:".encode())
     if x is None or t in (bool, int, float, complex, str, bytes):
         h.update(repr(x).encode())
-    elif isinstance(x, (np.ndarray, np.generic)):
+    elif t is np.ndarray or isinstance(x, np.generic):
         if x.dtype.hasobject:
             raise TypeError(f"content: {t} of objects")
         h.update(f"{x.dtype.str}{x.shape}".encode())
         h.update(np.ascontiguousarray(x).tobytes())
     elif t is types.FunctionType:
-        if x.__closure__ or x.__name__ == "<lambda>":
+        if x.__closure__ or x.__defaults__ or x.__kwdefaults__ or x.__name__ == "<lambda>":
             raise TypeError(f"content: {x} holds values of its own")
         h.update(f"{x.__module__}.{x.__qualname__}".encode())
     elif t is types.ModuleType:
@@ -360,16 +377,16 @@ def content(x, h=None, inside=()):
         else:
             for v in x:
                 content(v, h, (*inside, x))
-    elif isinstance(x, dict):
+    elif t is dict:
         h.update(str(len(x)).encode())
         for k, v in x.items():
             content(k, h, (*inside, x))
             content(v, h, (*inside, x))
     elif t in (set, frozenset):
         h.update("".join(sorted(content(v) for v in x)).encode())
-    elif isinstance(x, random.Random):
+    elif t is random.Random:
         content(x.getstate(), h)
-    elif isinstance(x, (types.MethodType, type)) or callable(x):
+    elif isinstance(x, (types.MethodType, type, *VALUES)) or callable(x):
         raise TypeError(f"content: cannot see into {x!r}")
     else:
         slots = [getattr(c, "__slots__", ()) for c in t.__mro__]
