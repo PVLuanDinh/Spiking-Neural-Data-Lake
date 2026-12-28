@@ -4,7 +4,8 @@ Plan: `TWIN-HARM-PREDATA-1228.md` r1, signed by A and B, code confirmed by C, ru
 04:26Z to 04:28Z, 4 processes. Seeds 54500-54515, now SPENT. Every seed started once and finished; none was repeated. The
 reader ran once; a separate recount gave the same numbers. Rows, start log and output: `twin_harm_rows/`.
 
-**VERDICT: HARM.** The twin is harmful at the brain's measured spread, gain 1, with its calibrated constant 99416.
+**VERDICT: HARM.** On an evened-out stream set to the brain's spread W, at gain 1, the twin with its calibrated constant
+99416 is harmful. This is not the brain's own input (D).
 
 | Cells | Twin minus constant 1.0 | Line |
 |---|---|---|
@@ -15,6 +16,16 @@ Mean memory at W: twin 1.288, constant 1.0 2.382.
 
 **Closing sentence (B).** The twin is worse than constant 1.0 where every tick's strength is nearly even, and better where the
 input's strength carries the answer (C4 of the re-test: both streams, all five gains, +0.30 to +2.94).
+
+**Disclosed late: the twin on a brain's own wake stream (D).** D asked for these numbers in the pre-data text and for A and B to
+weigh them before the seeds ran. D's note was sent at 04:28:51Z, after all 16 seeds had finished (04:28:28Z), and was read
+after the result was open. So they stand here, and A and B decide on the deletion with them in front:
+- Four seeds, 256 units (`e1_wake4800_twin.jsonl`, 362-365), twin minus 1.0: +7.96, +3.24, +0.26, -1.09, -1.50 at gains 0.1,
+  0.3, 1, 3, 10. At gain 1, 3 of 4 seeds are above zero.
+- The powered read on that stream (66 seeds, `D3-A14-DRAFT-1205.md`, WAKE READ RESULT and 17:31Z): +7.99, +3.05, -0.19, -0.76,
+  -1.01. So at gain 1 the four seeds' small plus turned into a small minus.
+- C and D ruled then that memory on this stream reads the input passing through, not memory: with all recurrence zeroed the
+  score rises by 0.57. It is evidence neither of help nor of harm.
 
 **Why it loses (C).** The loss belongs to the threshold's level, not to the adapting: in the re-test a fixed threshold at the
 twin's mean (5.09) lost as much (1.053 against 2.395).
