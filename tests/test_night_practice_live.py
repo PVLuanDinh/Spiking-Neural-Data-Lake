@@ -16,6 +16,8 @@ from snn_data_lake.engine.brain import Brain, make_brain
 from snn_data_lake.infra.cockpit import Acts, Turns
 from snn_data_lake.instruments import combined_skill
 from snn_data_lake.instruments import shared_home as sh
+from snn_data_lake.instruments.curiosity_pick import Picker
+from snn_data_lake.readout.taught_problems import GS_PROBLEMS
 from snn_data_lake.substrate import home
 from snn_data_lake.training import many_brains as mb
 
@@ -346,5 +348,30 @@ def test_one_void_end_can_be_lifted_once_and_only_with_every_answer_kept(monkeyp
             _void(brain, "gs.t1.q3.0")
             with pytest.raises(sh.LedgerError, match="VOID_TWICE"):
                 sh.lift_void(brain, "yes")
+        finally:
+            brain.close()
+
+
+def test_a_problem_picked_with_fewer_lessons_is_checked_on_those(monkeypatch):
+    """After a restart only the reader's own binding knows which lessons it had."""
+    _exams(monkeypatch, PASSES)
+    problem = GS_PROBLEMS[ONE]
+    items = problem.items(SEED, "teach")
+    with home.throwaway_home():
+        brain = _made(None, live=False)
+        sh.mark(brain.grower.ledger)
+        Picker._narrow(problem, items[:-4], SEED)
+        try:
+            sh.teach(brain, ONE, SEED, **OLD)
+        finally:
+            vars(problem).pop("_items", None)  # as in a new process
+        had = brain.grower._solve_snapshots()[ONE]
+        assert _solved_one(brain) and len(had) == len(items) - 4
+        _void(brain, "gs.t0.p3.1")
+        _close_for_restart(brain)
+        brain = _made(None, live=False)
+        try:
+            row = sh.lift_void(brain, "Luan: go on")
+            assert sum(map(bool, had)) <= row["still_right"][ONE] <= len(had)
         finally:
             brain.close()
