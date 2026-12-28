@@ -1,15 +1,15 @@
 """G2(ii) word order on the posed path with the online ridge reader event.v3/vrls160. One job = SEED ARM OUT; one JSON
-row per cell. A copy of ../g2ii-order-code-1222/g2ii.py.txt with another reader and bind, and without the onetick arm.
+row per cell. A copy of ../g2ii-order-code-1222/g2ii.py.txt with another reader and bind, and without the onetick
+and shared arms.
 
 G2's own attempt loop (`taught_campaign.attempt`: its epochs, splits, shuffled labels, `solved` and the ten-in-a-row
 rule) runs unchanged; only the reader differs, through the adapter `Posed` below. Arms:
   main      vrls160 actor per problem, both in ONE brain: first problem to 10 solved reads in a row, then the second,
-            then the first problem is asked again (first = ii.twin on even seeds, ii.xor on odd ones)
+            then the first problem is asked again (first = ii.twin on even seeds, ii.xor on odd ones). The re-ask's
+            plant: the second problem's actor is asked the first problem's questions
   ordrem    vrls160, each text's words sorted before the door, so all four texts are one text; full budget
   shuf      vrls160, G2's shuffled labels (each epoch re-dealt, never the true deal); full budget
   presized  G2's presized nonlinear control (taught_campaign, H 64), no brain
-  shared    the re-ask's plant: ONE vrls160 actor taught the first problem, then the second (half the budget each), then
-            asked the first
 """
 
 import gc
@@ -146,15 +146,6 @@ def run(seed, arm):
         home.require_isolated_home()
         brain = make_brain(seed=seed, persist=True)
         try:
-            if arm == "shared":
-                first = order[0]
-                bind(brain, first, seed)
-                reader = Posed(brain, first)
-                for p in order:
-                    out = tc.attempt(tp.PROBLEMS[p], reader, seed, tc.EPOCHS // 2, stop_when_stable=True)
-                    rows.append(cell(seed, arm, p, out, reader))
-                rows[-1]["reask"] = {"problem": first, "held": held(reader, first, seed)}
-                return rows
             for p in order:
                 bind(brain, p, seed)
                 reader = Posed(brain, p, sort_words=arm == "ordrem")
@@ -163,14 +154,17 @@ def run(seed, arm):
                                  shuffled=arm == "shuf")
                 rows.append(cell(seed, arm, p, out, reader))
                 if arm == "main" and p == order[0]:
-                    before = reader.actor.held_output([reader._turns(e) for e in tp.PROBLEMS[p].episodes(seed, "future")])
+                    before = reader.actor.held_output(
+                        [reader._turns(e) for e in tp.PROBLEMS[p].episodes(seed, "future")]
+                    )
             if arm == "main":
                 first = Posed(brain, order[0])
                 after = first.actor.held_output(
                     [first._turns(e) for e in tp.PROBLEMS[order[0]].episodes(seed, "future")]
                 )
                 rows[-1]["reask"] = {"problem": order[0], "held": held(first, order[0], seed),
-                                     "drives_identical": before == after}
+                                     "drives_identical": before == after,
+                                     "plant": held(Posed(brain, order[1]), order[0], seed)}
         finally:
             brain.close()
             del brain

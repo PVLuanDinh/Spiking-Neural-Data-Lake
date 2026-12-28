@@ -15,8 +15,8 @@ job() {
   echo "$1 $2 exit $?" >> "$OUT/done.txt"
 }
 export -f job
-for arm in ordrem shuf main shared presized; do
+for arm in ordrem shuf main presized; do
   for ((s = FIRST; s < FIRST + N; s++)); do echo "$s $arm"; done
 done | xargs -P 4 -L 1 bash -c 'job "$0" "$1"'
 cat "$OUT"/rows-*.jsonl > "$OUT/rows.jsonl"
-echo "$(ls "$OUT"/rows-*.jsonl | wc -l) of $((5 * N)) jobs left rows"
+echo "$(ls "$OUT"/rows-*.jsonl | wc -l) of $((4 * N)) jobs left rows"
