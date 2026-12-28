@@ -25,6 +25,9 @@ def lifted(monkeypatch):
     """The lock with a passing verdict filled in."""
     monkeypatch.setattr(sc, "VERDICT", PASS)
     monkeypatch.setattr(sc, "BOARD_LINE", 999)
+    monkeypatch.setattr(sc, "perception", lambda: {"tier": "eprop-snn", "assets": {"a": "x"}})
+    for name, value in sc.MATH.items():
+        monkeypatch.setenv(name, value)
     monkeypatch.setattr(growth_confirm, "code_identity", lambda: CODE)
 
 
@@ -132,7 +135,7 @@ def _whole_run(right, cpu_s):
     return run_seed
 
 
-AGAIN = ["--seed", "9900", "--epochs", "1", "--again", "container lost", "--out"]
+AGAIN = ["--seed", "9900", "--epochs", "1", "--again", "signal 9", "--out"]
 
 
 def test_a_seed_stopped_from_outside_is_repeated_whole_and_the_stop_is_kept(tmp_path, monkeypatch):
@@ -142,7 +145,7 @@ def test_a_seed_stopped_from_outside_is_repeated_whole_and_the_stop_is_kept(tmp_
     path = tmp_path / "c1d-9900.jsonl"
     assert [r["void"] for r in sc.load(path)] == [None] * 4
     head = json.loads(path.read_text().splitlines()[0])
-    assert head["again"] == "container lost" and head["start"] == 2
+    assert head["again"] == "signal 9" and head["start"] == 2
     (part,) = (tmp_path / "parts").iterdir()
     assert part.name == "c1d-9900.1.jsonl" and len(part.read_text().splitlines()) == 2
     sc.compare(path)
@@ -163,14 +166,15 @@ def test_a_seed_that_failed_by_its_own_error_is_never_repeated(tmp_path, monkeyp
     with pytest.raises(sc.ScreenRefused, match="^FAILED: RuntimeError: planted"):
         sc.main([*AGAIN, str(tmp_path)])
     assert [bool(r["void"]) for r in sc.load(tmp_path / "c1d-9900.jsonl")] == [False] + [True] * 3
-    with pytest.raises(SystemExit):  # the reasons are a closed list
-        sc.main(["--seed", "9900", "--again", "looked wrong", "--out", str(tmp_path)])
+    for reason in ("looked wrong", "signal 6", "signal 11", "killed"):  # a closed list, no crash
+        with pytest.raises(SystemExit):
+            sc.main(["--seed", "9900", "--again", reason, "--out", str(tmp_path)])
 
 
 def test_the_reading_takes_two_containers_but_not_two_builds(lifted):
     rows = _rows({"N0": 0, "N0R": 0, "A0": 8, "A5": 8})
     for row in rows:
-        row["code"] = {**CODE, "machine": str(row["seed"])}
+        row["code"] = {**CODE, "machine": str(row["seed"]), "processor": str(row["seed"])}
     assert sc.reading(rows)["reading"] == "GO"
     rows[0]["code"] = {**CODE, "machine": "x"}  # one arm of a seed on another machine
     with pytest.raises(sc.ScreenRefused, match="^ROWS"):
@@ -180,8 +184,24 @@ def test_the_reading_takes_two_containers_but_not_two_builds(lifted):
         sc.reading(rows)
 
 
-def test_a_rows_code_names_the_native_build():
-    assert len(sc.code_named()["native"]) == 64
+def test_a_rows_code_names_the_build_the_processor_and_the_perception_tier():
+    named = sc.code_named()
+    assert len(named["native"]) == 64 and named["processor"]
+    assert named["perception"]["tier"] and len(named["perception"]["assets"]) == 4
+    assert set(named["math"]) == set(sc.MATH)
+
+
+def test_a_claimed_seed_needs_one_thread_and_the_perception_files(lifted, monkeypatch):
+    whole = {"tier": "eprop-snn", "assets": {"a": "x", "b": "y"}}
+    monkeypatch.setattr(sc, "perception", lambda: whole)
+    sc.check_run(CLAIMED[0], "gc.m1", sc.EPOCHS)
+    monkeypatch.setenv("OPENBLAS_NUM_THREADS", "4")
+    with pytest.raises(sc.ScreenRefused, match="^MATH"):
+        sc.check_run(CLAIMED[0], "gc.m1", sc.EPOCHS)
+    monkeypatch.setenv("OPENBLAS_NUM_THREADS", "1")
+    monkeypatch.setattr(sc, "perception", lambda: {**whole, "assets": {"a": "x", "b": None}})
+    with pytest.raises(sc.ScreenRefused, match="^PERCEPTION"):
+        sc.check_run(CLAIMED[0], "gc.m1", sc.EPOCHS)
 
 
 def test_a_failure_in_a5_keeps_the_three_finished_arms(tmp_path, monkeypatch):

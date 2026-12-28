@@ -28,6 +28,7 @@ import glob
 import hashlib
 import json
 import os
+import platform
 import sys
 
 from snn_data_lake.instruments.g9_arms import G9Arm, G9ArmRefused
@@ -62,8 +63,24 @@ SHORT = (
 )
 
 
-#: a run stopped by one of these says nothing about the seed (reviewer C, 2026-12-28)
-OUTSIDE = ("container lost", "killed", "time limit", "out of memory", "disk full")
+#: a run stopped by one of these says nothing about the seed (reviewers C and D, 2026-12-28). A crash
+#: (signal 6 or 11) is not one of them
+OUTSIDE = (
+    "signal 1",
+    "signal 2",
+    "signal 9",
+    "signal 15",
+    "out of memory",
+    "disk full",
+    "container lost",
+)
+#: set before Python starts, for a claimed seed: one thread and one kernel set, on any cloud processor
+MATH = {
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "OPENBLAS_CORETYPE": "Haswell",
+}
 CLOCKS = ("cost", "cpu_s", "code")  # what may differ between a cut run and its repeat
 
 
@@ -106,6 +123,9 @@ def check_run(seed, problem_id, epochs):
     _need(problem_id == PROBLEM, f"PROBLEM: {problem_id!r}")
     _need(epochs == EPOCHS, f"EPOCHS: a claimed seed runs {EPOCHS}")
     _need(code_identity()["clean"], "CODE: a claimed seed runs on committed code only")
+    _need({k: os.environ.get(k) for k in MATH} == MATH, f"MATH: a claimed seed runs under {MATH}")
+    lacks = [k for k, sha in perception()["assets"].items() if sha is None]
+    _need(not lacks, f"PERCEPTION: {lacks} missing from models/")
 
 
 def pose_for(problem_id, seed, epochs):
@@ -216,13 +236,42 @@ def void_first_attempts(rows):
     return rows
 
 
+def perception():
+    """The perception tier and files a brain boots with here, as the brain itself names them."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home():
+        brain = make_brain(seed=REHEARSAL_SEED, persist=True)
+        try:
+            return {k: brain._perception_boot[k] for k in ("tier", "real", "audio", "assets")}
+        finally:
+            brain.close()
+
+
+def _processor():
+    try:
+        with open("/proc/cpuinfo", encoding="utf-8") as f:
+            return next(x.split(":", 1)[1].strip() for x in f if x.startswith("model name"))
+    except (OSError, StopIteration):
+        return platform.processor()
+
+
 def code_named():
-    """The code of a row: `growth_confirm.code_identity` and the native build's own bytes."""
+    """The code of a row: `growth_confirm.code_identity`, the native build's own bytes, and what else
+    could move a number: the processor, the math library's settings and the perception files."""
     from snn_data_lake import _native
     from snn_data_lake.instruments.growth_confirm import code_identity
 
     with open(_native.__file__, "rb") as f:
-        return {**code_identity(), "native": hashlib.sha256(f.read()).hexdigest()}
+        native = hashlib.sha256(f.read()).hexdigest()
+    return {
+        **code_identity(),
+        "native": native,
+        "processor": _processor(),
+        "math": {k: os.environ.get(k) for k in MATH},
+        "perception": perception(),
+    }
 
 
 def run_seed(seed, problem_id, epochs, keep):
@@ -310,7 +359,8 @@ def reading(rows):
         f"ROWS: want one row for each arm {ARMS} on each of the {SEEDS_WANTED} claimed seeds",
     )
     # containers may differ between seeds, never within one (C, 2026-12-28); the code never
-    one = {json.dumps([r["problem"], {**r["code"], "machine": None}], sort_keys=True) for r in rows}
+    own = {"machine": None, "processor": None}
+    one = {json.dumps([r["problem"], {**r["code"], **own}], sort_keys=True) for r in rows}
     _need(
         len(one) == 1
         and len({(r["seed"], r["code"].get("machine")) for r in rows}) == len(seeds)

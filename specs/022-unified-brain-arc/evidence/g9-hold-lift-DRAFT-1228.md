@@ -24,19 +24,26 @@ Named in the same commit, as the signed text asks:
   in `g9_screen.SEEDS` and in `g9_recut_run.SEEDS`. No brain has been built on any of them.
 - **The one folder:** `/mnt/project-files/g9/screen-1228`. A claimed seed that names another folder is refused (`OUT`).
 
-**Where it runs: proposed, the cloud.** One A0 arm at the full 25 epochs took 500 s of teaching on one core there (seed 9901, c1d).
-At that rate the 32 arms are about 5 core-hours, plus the reads. C ruled the cloud fine from the code side on 2026-12-28, on the
+**Where it runs: proposed, the cloud.** Cost, an estimate: about 500 s an arm, taken from c1d (one A0 arm, 25 epochs, seed 9901), not
+measured on M1. At that rate the 32 arms are about 5 core-hours, plus the reads. C ruled the cloud fine from the code side on 2026-12-28, on the
 conditions below. A and B are asked to confirm the move. If it goes to the PC, only the folder changes.
 
 - One commit, one Python, one native build for all 32 arms, all named in every row; a seed's four arms in one container. The reading
   refuses anything else. Two seeds may come from two containers.
-- **Stopped from outside is a closed list:** container lost, killed, time limit, out of memory, disk full. Such a seed is repeated whole
+- Every row also names the processor, the math settings and the perception tier with its four files' hashes. The settings and the files must
+  be the same for all 32 arms. A claimed seed is refused (`MATH`) unless one thread and one kernel set are fixed before Python starts:
+  `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_CORETYPE=Haswell`. It is refused (`PERCEPTION`) if one of the four
+  files is missing from `models/`: the two `.pt` files are not in the repository, so each new container needs them copied in first.
+- **Stopped from outside is a closed list:** signal 1, 2, 9 or 15, out of memory, disk full, container lost. A crash (signal 6 or 11) is
+  not on it. The driver can't see the signal that ended it, so whoever starts a seed logs its exit status beside it. Such a seed is repeated whole
   (`--again REASON`). The cut file is kept in `parts/`, the new file names the reason and the start's number, and the reading refuses if a
   whole row of the cut run differs from the repeat in anything but clocks and code record.
 - **Any other error** is written into the seed's file, and that seed is never repeated. Its missing arms are VOID, so S5 sends the
   screen back to C and D.
-- **OPEN: C asks for M1's time on a spent seed first. Not measured.** S2 keeps M1 unseen by G9 until the screen and the driver refuses M1 on
-  every seed but the claimed eight, so C and D say first whether, and how, a time-only run is allowed.
+- **M1's time is not measured before the screen** (C and D, 2026-12-28): S2 keeps M1 unseen by G9 until then. The first claimed seed's
+  rows hold the real seconds. An arm's time limit is at least three times the estimate (1,500 s; a seed's four arms 6,000 s). If the
+  first seed's four arms take longer than that, pause once that seed is complete and report only the seconds, nothing about the outcome.
+  Once the growth confirmation's verdict is agreed, its own M1 seconds may replace the estimate.
 
 ## 2. The blanks, and who fills them
 
