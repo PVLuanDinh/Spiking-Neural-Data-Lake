@@ -171,7 +171,7 @@ class GrowthStop:
         }
 
     def load_state_dict(self, d):
-        """Check a record and keep it for the next `feed_and_decide`. ValueError if it is malformed."""
+        """Check a record and keep it for the next `feed_and_decide`; True. ValueError if malformed."""
 
         def count(x):
             return type(x) is int and x >= 0
@@ -196,6 +196,7 @@ class GrowthStop:
         if not good:
             raise ValueError("REFUSED: a malformed growth-stop record")
         self._saved = {region: dict(rec) for region, rec in d.items()}
+        return True
 
     def resume(self, region, rows):
         """Go on from a restored record: the rows up to the last one the gate had judged fill its

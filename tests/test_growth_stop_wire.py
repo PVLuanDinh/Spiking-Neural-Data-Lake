@@ -261,6 +261,9 @@ def test_the_brain_saves_the_gate_and_gives_it_back(tmp_path, monkeypatch):
     again = make_brain(seed=7, persist=True)
     assert again._growth_stop is None  # built when a refit asks, and the record waits until then
     assert again._growth_gate_verdict(rows[-36:]) is False
+    assert again._prototypes_restore_note is None and not again._prototypes_carried.get(
+        "growth_stop"
+    )
     now = again._growth_stop.state_dict()
     assert now["cortex"]["lp"] == was["cortex"]["lp"] and now["cortex"]["tick"] == 800
     assert [d[1:] for d in now["cortex"]["decisions"]] == [
