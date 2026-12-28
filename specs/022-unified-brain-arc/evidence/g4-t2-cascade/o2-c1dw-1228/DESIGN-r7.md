@@ -1,7 +1,7 @@
-# G4 T2 positive control, r7: earned credit on the wide problem (DRAFT for reviewers A and B, 2026-12-28)
+# G4 T2 positive control, r7: earned credit on the wide problem (2026-12-28)
 
-Status: built behind a switch that is off by default. Practice runs only, on spent or exposed seeds. No counted run,
-no new seed. Builds on DESIGN-PCX-1214.md (section 7 stays in force except where section 4 below changes it), on the
+Status: signed by A and B, built behind a switch that is off by default. Counted run done 2026-12-28 (`RUN-10410.md`).
+Sections 1 to 6 were written before it. Builds on DESIGN-PCX-1214.md (section 7 stays in force except where section 4 below changes it), on the
 O2 arm (PR 127) and on `o2-power-1221/DESIGN-r2.md` (PR 143).
 
 ## 1. Question
@@ -149,6 +149,7 @@ Every version since Dec 5, all on development or exposed seeds:
 | r5 | Dec 15 | label-blind tie-break | CORRECT 2 of 8: REFUSED |
 | r6 | Dec 18 | earned credit, on c1d | PORT 0 of 4 |
 | r7 | Dec 28 | this text | practice SEPARATES (section 11) |
+| r7, counted | Dec 28 | nothing | 10410-10417: SEPARATES, t = 4.36 (`RUN-10410.md`) |
 
 ## 11. The practice reading (2026-12-28, 03:23Z-05:28Z, code 6fbb0fd9f, NOT COUNTED)
 All 56 rows in `practice-r7/`, the reading in `practice-r7-reading.json`.
