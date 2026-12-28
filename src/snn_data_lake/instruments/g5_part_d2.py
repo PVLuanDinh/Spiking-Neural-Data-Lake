@@ -39,6 +39,7 @@ import sys
 # T131 order codes (PR 93), taught by label_margin_v1 + band. ticks4 is RELEASED (second attempt, 50460-50467,
 # SEEDS.md line 163); ticks2 is NOT RELEASED (50452-50459, line 162) and stays dev only.
 ORDER_CODES = ("event.v2/ticks2", "event.v2/ticks4")
+VRLS_CODE = "event.v3/vrls160"  # the ridge reader: arm RSTDP_D, no teach rule, no band
 D2_READER = "event.v2/ticks4"
 
 PD_P2_SEEDS = tuple(range(11464, 11472))  # D.5 as narrowed by D2-PD-P2; HELD until the lead's go
@@ -476,13 +477,21 @@ def shuffle_schedule_labels(schedule, seed):
 
 
 def _pose_part(
-    brain, problem_id, seed, *, units=135, epochs=1, shuffle_labels=False, reader_code=None
+    brain,
+    problem_id,
+    seed,
+    *,
+    units=135,
+    epochs=1,
+    shuffle_labels=False,
+    reader_code=None,
+    attempts=8,
 ):
     """Grow `problem_id` through G3's own taught path (Grower.pose_taught -> GrowthLoop ->
     CanonicalGrowthAdapter) on `brain` -> the loop's final state. Shared by grow_dev and composite_dev.
     `shuffle_labels`: teach the shuffled-label control's schedule (release check (c)). `reader_code`: the
     part's posed reader marker (None = the incumbent R; "event.v1/raw" = T131's E.S1, PR 93, dormant on the
-    live home)."""
+    live home). `attempts`: how many attempts of `epochs` the schedule holds."""
     from snn_data_lake.growth import growth_loop as gl
     from snn_data_lake.readout import taught_problems as tp
 
@@ -492,7 +501,7 @@ def _pose_part(
         "problem_id": problem_id,
         "labels": labels,
         "seed": seed,
-        "arm": "RSTDP_BRAIN",
+        "arm": "RSTDP_D" if reader_code == VRLS_CODE else "RSTDP_BRAIN",
         "population_origin": "born",
         "units": [],
         "birth_rows": [],
@@ -523,10 +532,14 @@ def _pose_part(
         )
     ret = [{"source": lab, "sign": 1, "weight": 0.2, "delay": 0} for lab in labels]
     projections = {str(i): {"feed": [0.0] * 256, "return": ret} for i in range(units)}
-    schedule = tuple(tuple(tuple(e) for e in ep) for ep in problem.teach_epochs(seed, 8 * epochs))
+    schedule = tuple(
+        tuple(tuple(e) for e in ep) for ep in problem.teach_epochs(seed, attempts * epochs)
+    )
     if shuffle_labels:
         shuffle = (
-            shuffle_schedule_labels_t131 if reader_code in ORDER_CODES else shuffle_schedule_labels
+            shuffle_schedule_labels_t131
+            if reader_code in (*ORDER_CODES, VRLS_CODE)
+            else shuffle_schedule_labels
         )
         schedule = shuffle(schedule, seed)
     brain.grower.pose_taught(
@@ -990,9 +1003,11 @@ def _part_held(brain, seed, problem_id):
             if not cap:  # review fold: a read without drives fails closed, never a shorter median
                 raise D2Refused(f"seed {seed}: {problem_id} held read left no drive capture")
             drives = cap[-1]
-            best = max(range(len(drives)), key=lambda k: drives[k])
-            if part.reader.learner.responses[best] != answers[-1]:
+            learner = part.reader.learner
+            if learner.responses[learner._pick(drives)] != answers[-1]:
                 raise D2Refused(f"seed {seed}: {problem_id} captured drives do not give the answer")
+            if part.reader.code == VRLS_CODE:  # an untaught label is never picked
+                drives = [d for d, c in zip(drives, learner._vrls["taught"], strict=True) if c]
             top = sorted(drives)
             margins.append(top[-1] - top[-2])
     return answers, labels, margins
@@ -1025,25 +1040,33 @@ def shuffle_schedule_labels_t131(schedule, seed):
 
 def shuffled_twin_accuracy(seed, problem_id, *, units=135, epochs=1, reader_code=None):
     """Release check (c): the same part grown on its own throwaway Brain from the shuffled-label schedule,
-    read on the TRUE future labels -> (accuracy, share of answers outside the task's labels)."""
+    read on the TRUE future labels -> (accuracy, share of answers outside the task's labels).
+    vrls160: one attempt only. The loop stops a twin once it is right on the true labels, so with more
+    attempts a lucky twin is kept and the pooled chance level rises from 0.50 to about 0.57."""
     import gc
 
     from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.growth.growth_loop import LedgerError
     from snn_data_lake.substrate import home
 
     with home.throwaway_home():
         home.require_isolated_home()
         brain = make_brain(seed=seed, persist=True)
         try:
-            _pose_part(
-                brain,
-                problem_id,
-                seed,
-                units=units,
-                epochs=epochs,
-                shuffle_labels=True,
-                reader_code=reader_code,
-            )
+            try:
+                _pose_part(
+                    brain,
+                    problem_id,
+                    seed,
+                    units=units,
+                    epochs=epochs,
+                    shuffle_labels=True,
+                    reader_code=reader_code,
+                    attempts=1 if reader_code == VRLS_CODE else 8,
+                )
+            except LedgerError as exc:  # the one attempt was not right: the loop asks for a second
+                if reader_code != VRLS_CODE or "pre-frozen teaching schedule" not in str(exc):
+                    raise
             answers, labels, _m = _part_held(brain, seed, problem_id)
         finally:
             brain.close()
