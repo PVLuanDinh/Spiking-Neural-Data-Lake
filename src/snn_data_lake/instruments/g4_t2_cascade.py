@@ -35,6 +35,8 @@ reads this module. No Brain, no lake, no H01 file.
 
 import json
 import math
+import random
+import statistics
 import sys
 import zlib
 from dataclasses import replace
@@ -54,13 +56,12 @@ from snn_data_lake.growth.grown_cascade import (
     keep_scores,
     link_distance_um,
 )
-from snn_data_lake.growth.grown_code import GrownUnit
+from snn_data_lake.growth.grown_code import GrownUnit, _psp
 from snn_data_lake.growth.placement import place_labeled
 from snn_data_lake.infra.paired_statistic import contrast
 from snn_data_lake.instruments.g4_part_d import (
     BATCH,
     CENTRE_UM,
-    DECOY_STREAM,
     G4_BLOCK,
     PAIRS,
     PROBLEM,
@@ -69,11 +70,11 @@ from snn_data_lake.instruments.g4_part_d import (
     SEPARATES,
     SITE,
     SeedRefused,
-    _is_problem,
     density,
     planted_world,
     shuffle_positions,
 )
+from snn_data_lake.readout.interaction_learning import text_features
 
 #: T2's positive-control seeds (g4-wiring-prior.md 3.3); a reading on them needs the written go
 POSITIVE_CONTROL_SEEDS = tuple(range(10410, 10418))
@@ -160,25 +161,39 @@ class Sources:
     INCAPABLE's pair; id i >= 2 = the (i - 2)-th decoy of the arm's seed that c16_embed can express; an
     inexpressible draw is skipped label-free, as g4_part_d.random_expressible skips it)."""
 
-    def __init__(self, arm, pair):
+    def __init__(self, arm, pair, problem=PROBLEM):
         from snn_data_lake.instruments import delayed_cue as dc
         from snn_data_lake.instruments import growth_campaign as gc
 
         self.arm, self.gc = arm, gc
-        self.units = {u.unit_id: u for u in gc.c16_units(arm, pair, PROBLEM)}
-        self._dc, self._read, self._next_id, self._stream = dc, 0, 2, []
+        witness = problem if problem == PROBLEM else problem.split(".")[0]  # c1dw.t64 -> c1dw
+        self.units = {u.unit_id: u for u in gc.c16_units(arm, pair, witness)}
+        self._dc, self._next_id, self._rng = dc, 2, random.Random(arm.seed)
+        # r7: c16_embed's own numbers as arrays, only to skip draws it would clearly refuse (c1dw.t64: 90 %)
+        texts, tau = sorted(set(arm.texts)), arm.learner.tau
+        ranks = [arm.learner.encode(text_features(t, arm.learner.n_in)) for t in texts]
+        steps = range(1, int(arm.learner.t_post) + 1)
+        self._phis = [dc.code(t) for t in texts]
+        self._psp = np.array([[[_psp(t - r, tau) for r in rk] for t in steps] for rk in ranks])
+
+    def _refused(self, w):
+        """True only when the draw's firing and silent texts overlap by more than 1e-9: c16_embed refuses it."""
+        w = np.array(w)
+        drive, peak = np.array(self._phis) @ w, (self._psp @ w).max(1)
+        gap = drive - np.median(drive)
+        if (np.abs(gap) < 1e-9).any():  # too close to call: left to the exact path
+            return False
+        return peak[gap > 0].min() < peak[gap < 0].max() - 1e-9
 
     def get(self, uid):
+        dc = self._dc
         while uid not in self.units:
-            if self._read == len(self._stream):
-                # decoy_units is prefix-stable (one seeded stream, unit by unit): a longer draw repeats the
-                # shorter one's units first, so the stream grows in chunks and is read in order
-                n = max(256, 2 * len(self._stream))
-                if n > DECOY_STREAM * 4096:
-                    raise self.gc.C16Refused(f"decoy stream exhausted before id {uid}")
-                self._stream = self._dc.decoy_units(sorted(set(self.arm.texts)), n, self.arm.seed)
-            u = self._stream[self._read]
-            self._read += 1
+            # dc.decoy_units' stream and rule, one unit at a time (pinned to it by a test)
+            w = [self._rng.gauss(0.0, 1.0) for _ in range(dc.N_IN)]
+            if self._refused(w):
+                continue
+            theta = statistics.median(dc.dot(w, phi) for phi in self._phis)
+            u = dc.ThresholdUnit(w, theta)
             try:
                 self.units[self._next_id] = self.gc.c16_embed(self.arm, self._next_id, u.w, u.fires)
             except self.gc.C16Refused:
@@ -299,6 +314,13 @@ O2_CAP_EPOCHS = 8
 #: under-derived; a null swept over (a, b) and m up to 32 is owed before any counted row (design section 15)
 O2_MIN_ITEMS = None
 
+#: r7 (DESIGN-r7, 2026-12-28): the wide problem, posed only under an O2 readout. c1dw.t64 is certified CAPACITY
+#: exactly (g10-large-item-kind-DESIGN-1221.md section 10), so an arm with no ADOPTED unit cannot solve it and
+#: teaching one is skipped: a unit gets its windows (one epoch each), and only an adoption buys an attempt.
+WIDE = "c1dw.t64"
+#: power design r2 section 12.3: the floor is W = 64 distinct items, the cap one epoch
+WIDE_O2 = {"o2_cap_epochs": 1, "o2_min_items": 64}
+
 
 class O2Refused(ValueError):
     """The O2 arm met a learner or a setting it must not run on (R-SEL-3, unfrozen values)."""
@@ -312,7 +334,7 @@ class O2Gate:
 
     mode "o2": the real trace. "o2_sham" (counted; lens B section 12 (c) as re-folded by lens A fold 1): the
     unchanged error vector of the turn teaching item i paired with each unit's spike on item pi(i), pi a
-    fixed per-seed rotation of the sorted item set (breaks only the true spike-error link; keeps the
+    fixed per-seed permutation of the sorted item set (r7; a rotation before) (breaks only the true spike-error link; keeps the
     finite-item chance correlation). "o2_permsham" (uncounted, lens A): the target of item pi(i), pred and
     spikes unchanged. The shams buffer an epoch's n taught turns (each item once) and trace at its end.
 
@@ -342,7 +364,11 @@ class O2Gate:
         self.theta, self.cap_epochs, self.min_items = theta, cap_epochs, min_items
         self.n_labels = len(learner.responses)
         self.n_turns = turns_per_epoch
-        self.lag = 1 + zlib.crc32(f"g4t2/o2lag:{seed}".encode()) % (turns_per_epoch - 1)
+        #: r7 (2026-12-28): the shams' pi is a seeded PERMUTATION of the sorted items. r6's rotation was no
+        #: sham: sorted texts sit in (p, q) blocks, so 55 % of rotations on c1d and 60 % on c1dw.t64 carry a
+        #: cell unit's spikes onto one other whole cell (purity >= 0.9), and it earned (DESIGN-r7 section 3)
+        self.pi = list(range(turns_per_epoch))
+        random.Random(f"g4t2/o2pi:{seed}").shuffle(self.pi)
         self.ebar = [0.0] * self.n_labels
         self.seen = 0  # taught turns since the last (re)start of the warm-up
         self.turns = 0  # every taught turn: the gate's clock (epoch = turns // n_turns)
@@ -393,8 +419,6 @@ class O2Gate:
 
     def _teach(self, turns, label):
         """Reader.teach's own path (learn_turn -> interact): the same stimulus, code and pre-deposit pred."""
-        from snn_data_lake.readout.interaction_learning import text_features
-
         learner = self.reader.unit
         text = self.reader.text(turns)
         code = learner.encode(text_features(text, learner.n_in))
@@ -415,7 +439,7 @@ class O2Gate:
         if len(by_item) != self.n_turns:
             raise O2Refused("O2 sham: an epoch must teach each item once")
         keys = sorted(by_item)
-        pi = {k: keys[(j + self.lag) % self.n_turns] for j, k in enumerate(keys)}
+        pi = {k: keys[j] for k, j in zip(keys, self.pi, strict=True)}
         for item, sp, tg, pr in turns:
             other = by_item[pi[item]]
             if self.mode == "o2_sham":
@@ -452,8 +476,10 @@ class O2Gate:
         self.seen += 1
         self.turns += 1
 
-    def review(self):
-        """At an attempt's end (section 10 (a)): a unit whose window closed (W spiking turns, or the epoch
+    def review(self, retry=False):
+        """`retry` (r7): an unearned closed window is followed by another, up to O2_WINDOWS in all, whether
+        or not this review adopted a unit (P_MAX already pays for O2_WINDOWS windows).
+        At an attempt's end (section 10 (a)): a unit whose window closed (W spiking turns, or the epoch
         cap counted from its first traced turn) is ADOPTED on its crossed labels if it spiked on at least
         O2_MIN_ITEMS distinct items, else extended (only if this review adopted a unit, up to O2_WINDOWS)
         or PRUNED. Returns this review's record."""
@@ -482,7 +508,7 @@ class O2Gate:
             u = self.units[uid]
             if u["state"] != "probation":
                 continue
-            if adopted and u["window"] < O2_WINDOWS:
+            if (adopted or retry) and u["window"] < O2_WINDOWS:
                 u["window"] += 1
                 u.update(  # the new window is judged on its own spikes and items
                     r=[0.0] * self.n_labels,
@@ -511,6 +537,10 @@ class O2Gate:
         self.reviews.append(rec)
         return rec
 
+    def prune(self, unit_id):
+        """r7: a unit still on probation after every window it could have had (it never spiked)."""
+        self.units[unit_id]["state"] = "pruned"
+
     def summary(self):
         units = self.units.values()
         by_label = [0] * self.n_labels
@@ -524,7 +554,6 @@ class O2Gate:
             "theta": self.theta,
             "cap_epochs": self.cap_epochs,
             "min_items": self.min_items,
-            "lag": self.lag,
             "warm": O2_WARM,
             "admitted": len(self.units),
             "adopted": sum(u["state"] == "adopted" for u in units),
@@ -550,12 +579,13 @@ def run_cell(
     o2_theta=None,
     o2_cap_epochs=None,
     o2_min_items=None,
+    problem=PROBLEM,
 ):
     """One PC-X cell on one seed (see the module doc). Returns a JSON-ready row. `log(t, row)` is called
     after each admission (progress only). `readout` (r6, SELECTIVE-GROWN-READOUT r2): None = today's bytes;
     "o2" / "o2_sham" / "o2_permsham" = the O2Gate arm, a per-call parameter (never an env var or a flag).
     `o2_theta` / `o2_cap_epochs` / `o2_min_items` default to the frozen O2_* values (fixtures may pass
-    their own)."""
+    their own). `problem` = WIDE (r7) needs an O2 readout and takes WIDE_O2 and the wide schedule."""
     from snn_data_lake.instruments import growth_campaign as gc
     from snn_data_lake.instruments.g4_part_d import draw_afferents
     from snn_data_lake.readout import taught_problems as tp
@@ -567,10 +597,16 @@ def run_cell(
         raise ValueError(f"unknown link rule {LINK_RULE!r}")
     if readout not in READOUTS:
         raise O2Refused(f"unknown readout {readout!r}")
+    if problem not in (PROBLEM, WIDE) or (problem == WIDE and readout is None):
+        raise O2Refused(f"problem {problem!r} with readout {readout!r}")
+    if problem == WIDE:
+        o2_cap_epochs = WIDE_O2["o2_cap_epochs"] if o2_cap_epochs is None else o2_cap_epochs
+        o2_min_items = WIDE_O2["o2_min_items"] if o2_min_items is None else o2_min_items
+    posed = tp.resolve(problem)
     learner = tp.canonical_incumbent(seed)
     learner.stack = None
-    arm = gc.ArmLearner(learner, tp.PROBLEMS[PROBLEM], seed, allowed_block=G4_BLOCK)
-    world = planted_world(record, seed=seed)
+    arm = gc.ArmLearner(learner, posed, seed, allowed_block=G4_BLOCK)
+    world = planted_world(record, seed=seed, problem=problem)
     labels = world["units"]
     if cell in ("POS-SHUFFLED", "INCAPABLE-SHUFFLED"):
         labels = shuffle_positions(labels, seed)
@@ -580,7 +616,7 @@ def run_cell(
         unit_ids=list(range(first, first + budget)),
         region="cortex",
         site=SITE,
-        problem_id=PROBLEM,
+        problem_id=problem,
         batch_id=2,
         seed=seed ^ zlib.crc32(b"g4d/grown"),
         centre_um=CENTRE_UM,
@@ -589,9 +625,9 @@ def run_cell(
     )
     planted_ids = {lab["unit_id"] for lab in labels}
     require_admissible(  # G7 admission, as g4_part_d.reach_u gates the same draw
-        grown_labels, resolve_problem=_is_problem, known_unit=planted_ids.__contains__
+        grown_labels, resolve_problem=problem.__eq__, known_unit=planted_ids.__contains__
     )
-    sources = Sources(arm, "INCAPABLE" if cell.startswith("INCAPABLE") else "WITNESS")
+    sources = Sources(arm, "INCAPABLE" if cell.startswith("INCAPABLE") else "WITNESS", problem)
     if world["witness"] != (0, 1) or set(sources.units) != {0, 1}:  # PORT forces ids 0 and 1
         raise ValueError("the witness pair must be unit ids 0 and 1")
     by_label = {lab["unit_id"]: lab for lab in labels}
@@ -599,7 +635,7 @@ def run_cell(
     pool, planted, grown = list(labels), {}, []
     gate = None
     if readout is not None:
-        per_epoch = len(next(iter(tp.PROBLEMS[PROBLEM].teach_epochs(seed, 1))))
+        per_epoch = len(next(iter(posed.teach_epochs(seed, 1))))
         gate = O2Gate(
             arm.reader,
             first,
@@ -617,6 +653,7 @@ def run_cell(
         "budget": budget,
         "n_sheet": first,
         "link_rule": LINK_RULE,
+        **({"problem": problem} if problem != PROBLEM else {}),  # absent = c1d, today's row
     }
     drawn_witness, kept_witness, stats = [], [], {"tied": 0}
     attempts = [0, 0]  # O2 rows: attempts run, attempts run with no admission (a unit on probation)
@@ -680,12 +717,15 @@ def run_cell(
             solved = arm.attempt(epochs)
         else:
             gate.admit(g["unit_id"])
-            solved = _o2_attempts(arm, gate, epochs, attempts, budget)
+            if problem == WIDE:
+                solved = _wide_attempt(arm, gate, g["unit_id"], epochs, attempts)
+            else:
+                solved = _o2_attempts(arm, gate, epochs, attempts, budget)
         if log is not None:
             log(t, {"seed": seed, "cell": cell, "t": t + 1, "solved": solved, "u_reach": reach})
         if solved:
             return done(u=t + 1, censored=False, future_solved=arm.future_solved(), state="SOLVED")
-        if gate is not None and attempts[0] >= budget * O2_WINDOWS:
+        if gate is not None and problem != WIDE and attempts[0] >= budget * O2_WINDOWS:
             return done(u=t + 1, censored=True, state="CENSORED")
     return done(u=budget + BATCH, censored=True, state="CENSORED")
 
@@ -707,6 +747,28 @@ def _o2_attempts(arm, gate, epochs, attempts, budget):
         if solved or not gate.probation() or attempts[0] >= budget * O2_WINDOWS:
             return solved
         attempts[1] += 1
+
+
+def _wide_attempt(arm, gate, uid, epochs, attempts):
+    """One admission on WIDE (r7): the new unit's windows, one taught epoch and one review each (one more epoch
+    when the warm-up is running), its outputs masked; then, only if it was adopted, one attempt of `epochs`.
+    Every epoch teaches each item once and every window opens at an epoch's start, so a window holds 64
+    distinct items when the unit fires on 64 or more. attempts = [attempts bought by an adoption, probation
+    epochs]. Returns whether the attempt solved."""
+    _o2_mask(arm, gate)
+    for _ in range(O2_WINDOWS + (gate.seen < O2_WARM)):
+        arm.attempt(1)
+        attempts[1] += 1
+        gate.review(retry=True)
+        if not gate.probation():
+            break
+    else:
+        gate.prune(uid)
+    if gate.units[uid]["state"] != "adopted":
+        return False
+    _o2_mask(arm, gate)
+    attempts[0] += 1
+    return arm.attempt(epochs)
 
 
 def keep_holds(rows):
