@@ -335,12 +335,19 @@ def _pump_cockpit(b, turns, acts):
 def _stops_while(b, turns, acts, busy):
     """While `busy(seconds)` says that slow teaching still runs on its own thread, this thread looks for a
     stop every 20 ms: one from the arm queue, or one typed as chat. Nothing else of the brain is touched, so
-    other arm commands and every reply wait until the teaching is done; a typed stop then gets its reply."""
+    other arm commands and every reply wait until the teaching is done; a typed stop then gets its reply.
+    An error in one look is printed once and never ends the looking: the caller would go on beside the teaching."""
+    told = False
     while busy(0.02):
-        if not b.brain.arm.arm.stopped and turns.has_stop(b):
-            acts.submit("EMERGENCY_STOP")  # the queue's own rules then hold for it
-        if acts.has_estop():
-            acts.pump(b, budget=1)
+        try:
+            _estop_before_respond(b, acts)  # first: reading typed text may be what fails
+            if not b.brain.arm.arm.stopped and turns.has_stop(b):
+                acts.submit("EMERGENCY_STOP")  # the queue's own rules then hold for it
+                acts.pump(b, budget=1)
+        except Exception as e:
+            if not told:
+                print(f"[learn-daemon] stop err: {type(e).__name__}: {e}", flush=True)
+            told = True
 
 
 def _estop_before_respond(b, acts):

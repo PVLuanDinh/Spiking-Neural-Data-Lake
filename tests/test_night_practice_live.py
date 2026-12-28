@@ -123,6 +123,29 @@ def test_a_stop_is_served_while_a_piece_runs_and_all_else_waits():
             brain.close()
 
 
+def test_an_error_while_looking_for_a_stop_does_not_end_the_looking(monkeypatch, capsys):
+    acts, busy, looks = Acts(), [True], []
+    turns = Turns(acts)
+    arm = SimpleNamespace(stopped=False)
+    brain = SimpleNamespace(brain=SimpleNamespace(arm=SimpleNamespace(arm=arm)))
+
+    def broken(b):
+        looks.append(1)
+        if len(looks) == 3:
+            acts.submit("EMERGENCY_STOP")
+        raise ValueError("x")
+
+    def pump(b, budget):
+        acts._next()
+        arm.stopped, busy[0] = True, False
+
+    monkeypatch.setattr(turns, "has_stop", broken)
+    monkeypatch.setattr(acts, "pump", pump)
+    learn_daemon._stops_while(brain, turns, acts, lambda seconds: busy[0])
+    assert arm.stopped and len(looks) == 3
+    assert capsys.readouterr().out.count("stop err: ValueError: x") == 1
+
+
 def test_the_next_tick_and_closing_wait_for_the_piece():
     with home.throwaway_home():
         practice = Holds()
@@ -249,6 +272,7 @@ def test_one_void_end_can_be_lifted_once_and_only_with_every_answer_kept(monkeyp
             with pytest.raises(sh.LedgerError, match="VOID_NONE"):
                 sh.lift_void(brain, "yes")
             _void(brain, third)
+            _void(brain, "gs.t2.p3.0")
             with pytest.raises(sh.LedgerError, match="VOID_WORDS"):
                 sh.lift_void(brain, " ")
             with monkeypatch.context() as m:
@@ -265,6 +289,8 @@ def test_one_void_end_can_be_lifted_once_and_only_with_every_answer_kept(monkeyp
             assert sh.void_row(ledger)["problem_id"] == third
             row = sh.lift_void(brain, "Luan: go on")
             assert row["problem_id"] == third and row["still_right"][ONE] > 0
+            assert [pid for pid, _ in row["voids"]] == [third, "gs.t2.p3.0"]
+            assert row["counts_for_a_claim"] is False
             assert sh.void_row(ledger) is None
             sh.teach(brain, TWO, SEED, **OLD)  # the home teaches again
             assert ledger.ledger(TWO).state == "SOLVED"

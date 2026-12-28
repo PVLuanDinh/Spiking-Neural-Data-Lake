@@ -90,15 +90,20 @@ def _solved(ledger, problem_id):
     return solved
 
 
-def void_row(ledger):
-    """The first void end that stands against this home: none was lifted after it. Else None."""
-    found = None
+def _void_rows(ledger):
+    """Every void end that stands against this home: none was lifted after it."""
+    found = []
     for row in ledger.rows():
         if row.get("kind") == VOID_LIFTED:
-            found = None
+            found = []
         elif row.get("reason") == CORE_VOID:
-            found = found or row
+            found.append(row)
     return found
+
+
+def void_row(ledger):
+    """The first of `_void_rows`, else None."""
+    return next(iter(_void_rows(ledger)), None)
 
 
 def lift_void(brain, said):
@@ -106,7 +111,8 @@ def lift_void(brain, said):
     `said`: the owner's words that allow it; they stand in the row. Allowed once in a home's life, in a new
     process (the fault closed the old one's learning), and only if the brain, as its journal rebuilt it, still
     has every answer right that it had right when it solved each problem. Problems already ended void stay
-    ended. P3 disposition, dated 2026-12-28: no caller; gone or in use by 2027-02-28. Returns the row."""
+    ended. The home may practise again, but never counts for a measured claim (reviewer F, 2026-12-28): what
+    the faulty core taught earlier can answer right from another state; the row says so. P3 disposition, dated 2026-12-28: no caller; gone or in use by 2027-02-28. Returns the row."""
     from snn_data_lake.growth.growth_loop import held_items
     from snn_data_lake.readout.taught_problems import growth_problem
 
@@ -114,8 +120,8 @@ def lift_void(brain, said):
         raise LedgerError("VOID_WORDS: only the owner's own words lift a void end")
     ledger = brain.grower.ledger
     with brain._r2_lock:
-        void = void_row(ledger)
-        if void is None:
+        voids = _void_rows(ledger)
+        if not voids:
             raise LedgerError("VOID_NONE: no void end stands against this home")
         if any(r.get("kind") == VOID_LIFTED for r in ledger.events()):
             raise LedgerError("VOID_TWICE: one was lifted here before; this home stays void")
@@ -135,8 +141,9 @@ def lift_void(brain, said):
             checked[pid] = sum(map(bool, now))
         row = {
             "kind": VOID_LIFTED,
-            "problem_id": void["problem_id"],
-            "refusal": void.get("refusal"),
+            "problem_id": voids[0]["problem_id"],
+            "voids": [[v["problem_id"], v.get("refusal")] for v in voids],
+            "counts_for_a_claim": False,
             "said": said,
             "still_right": checked,
         }
