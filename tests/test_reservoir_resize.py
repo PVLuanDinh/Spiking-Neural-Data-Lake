@@ -283,12 +283,13 @@ def test_the_one_pass_rebuild_equals_the_row_by_row_replay(grow):
     assert one.plan_leave(257) == ref.plan_leave(257)
 
 
-def _with_leaves():
-    """Six joins with leaves between and after; a leaver had taken entries of an earlier one."""
+def _with_leaves(joins=6):
+    """`joins` joins with leaves between and after them; a leaver had taken entries of an earlier
+    one. With seven, the last structure row is a join."""
     from snn_data_lake.engine.brain import make_reservoir
 
     pool = _fed(make_reservoir(0, 257), 3)
-    for j in range(6):
+    for j in range(joins):
         row = pool.draw_join(1 if j % 2 == 0 else -1, 9100 + j, list(np.zeros(64) + 0.01 * j))
         pool.apply_join(dict(row, unit_id=900 + j))
         for unit in {2: (257, 259), 4: (258,), 5: (262,)}.get(j, ()):
@@ -297,7 +298,8 @@ def _with_leaves():
     return pool
 
 
-def test_one_pass_places_the_leaves_as_the_row_by_row_replay_does(monkeypatch):
+@pytest.mark.parametrize("joins", [6, 7])
+def test_one_pass_places_the_leaves_as_the_row_by_row_replay_does(monkeypatch, joins):
     from snn_data_lake.engine.brain import (
         _replay_record_joins,
         make_reservoir,
@@ -306,7 +308,7 @@ def test_one_pass_places_the_leaves_as_the_row_by_row_replay_does(monkeypatch):
     )
     from snn_data_lake.reservoir.recurrent_pool import KernelLsmPool
 
-    live = _with_leaves()
+    live = _with_leaves(joins)
     rec = _roundtrip(reservoir_carrier(live, 0, 12))
     ref = make_reservoir(0, 257)
     _replay_record_joins(ref, rec["joins"], rec["leaves"], one_pass=False)
