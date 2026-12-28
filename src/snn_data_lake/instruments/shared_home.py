@@ -1,7 +1,7 @@
 """Several five-word problems in one brain (specs/022-unified-brain-arc/evidence/
 g3-five-word-shared-home-DESIGN-1223.md r3, signed by A and B). Throwaway homes only, off by default.
 Built so far: the ledger marker of amendment (p), the pose and the run of one problem. No seed is claimed
-here, and nothing here gives a problem another one's units (that is G10's build)."""
+here. `offer_sets` names the sets a problem posed with `pick_sets` may be given (G10's set grant)."""
 
 import contextlib
 import copy
@@ -14,6 +14,7 @@ import time
 import traceback
 from pathlib import Path
 
+from snn_data_lake.growth import set_steps
 from snn_data_lake.growth.grower import (
     COMMIT_KIND,
     TRIAL_KIND,
@@ -32,6 +33,7 @@ from snn_data_lake.growth.growth_loop import (
 )
 from snn_data_lake.instruments import growth_confirm as gc
 from snn_data_lake.instruments.growth_confirm import BUDGET_KIND, K_MAX
+from snn_data_lake.readout.posed_problem import PICK_EVERY_SET, PICK_SETS
 
 #: amendment (p) 9: one row for each start of a problem's teaching, and the two ends it adds
 START_KIND = "shared_start"
@@ -46,6 +48,7 @@ CORE_MISMATCH = ("G9_CORE_MISMATCH", "G9_TRIAL_MISMATCH", "G9_CORE_LIVE", "G9_CO
 CRASHED_TWICE = "crashed twice"
 NO_PROGRESS = "no progress after two starts"
 SAVE_EVERY = 4  # attempts: each save holds every problem's whole state, and none is removed
+HELD_ENDED = "held, could not be finished"  # G10, 5.2: A and B end a held run by this name
 NIGHT_TICKS = 12  # a night's ticks, the fewest seen (12 to 14)
 STARTS_WITHOUT_ATTEMPT = 3  # in pieces: then practice stops by name (reviewer B, 2026-12-28)
 SILENT_STOPS = 5  # stops that are no crash, then a hold until A and B have seen them
@@ -152,6 +155,54 @@ def lift_void(brain, said):
     return row
 
 
+def offer_sets(brain, left_out=()):
+    """The `set_offer` record of a start (g10-set-grant-DESIGN-1224.md 5.0), written once, before any problem
+    is posed with `pick_sets`: every solved problem's own set, those of `left_out` not offered. One start
+    serves one new problem: once that one has units of its own, no later problem can be posed on this
+    record, and there is no second."""
+    from snn_data_lake.readout import posed_problem as pp
+    from snn_data_lake.substrate.home import assert_not_live_home
+
+    ledger = brain.grower.ledger
+    assert_not_live_home(os.path.dirname(os.path.realpath(ledger._store._bin.path)))
+    if any(r.get("kind") == pp.SET_OFFER_KIND for r in ledger.events()):
+        raise LedgerError("SET_OFFER_TWICE: this home has its one offer record")
+    sets = brain._g9_solved_sets()
+    if set(left_out) - set(sets):
+        raise LedgerError(
+            f"SET_OFFER: {sorted(set(left_out) - set(sets))}: not a solved problem with a set of its own"
+        )
+    row = {
+        "kind": pp.SET_OFFER_KIND,
+        "v": 1,
+        "offered": {p: ids for p, ids in sets.items() if p not in left_out},
+        "left_out": {p: {"unit_ids": sets[p], "reason": pp.SET_LEFT_OUT} for p in left_out},
+    }
+    pp.check_set_offer(row)
+    ledger.record_event(row)
+
+
+def mark_report_only(brain):
+    """This home is for a report-only arm of G10's exam (5.5): a problem may be given more than one set
+    here, and no judged read takes it. Never undone."""
+    from snn_data_lake.readout.posed_problem import REPORT_ONLY_KIND
+    from snn_data_lake.substrate.home import assert_not_live_home
+
+    ledger = brain.grower.ledger
+    assert_not_live_home(os.path.dirname(os.path.realpath(ledger._store._bin.path)))
+    ledger.record_event({"kind": REPORT_ONLY_KIND, "v": 1})
+
+
+def require_judged(brain):
+    """What a judged read of G10's exam asks first: this brain never carried the report-only setting."""
+    from snn_data_lake.readout.posed_problem import REPORT_ONLY_KIND
+
+    if any(r.get("kind") == REPORT_ONLY_KIND for r in brain.grower.ledger.events()) or any(
+        a.picks_every_set() for a in brain._g9_actors.values()
+    ):
+        raise LedgerError("REPORT_ONLY_HOME: no judged read on a brain that may hold many sets")
+
+
 def pose(
     brain,
     problem_id,
@@ -161,6 +212,8 @@ def pose(
     quiet=None,
     floor=None,
     core=None,
+    pick_sets=None,
+    rank=None,
     keep_trial=False,
 ):
     """One `gs.` problem posed on `brain` under `exam` (or "exam.v2", amendment (p) 11), beside every problem it has solved. Its new units
@@ -193,6 +246,8 @@ def pose(
     if core is not None:  # training/many_brains.py teaches the trials
         kw["growth_fix"]["core"] = core
     kw["scope"] = {"train": [problem_id], "served": []}
+    if pick_sets is not None:  # G10: it tries the solved problems' sets before it may grow
+        kw["pick_sets"] = pick_sets
     kw["admission"] = gl.make_admission(
         site=(0.5 / 14, 1.5 / 4),
         centre_um=(0.0, 0.0),
@@ -205,11 +260,15 @@ def pose(
     if solved:
         kw["held"] = {p: gl.held_problem(tp.GS_PROBLEMS[p], seed) for p in solved}
         kw["report"] = lambda: {  # None until this process has taken its first exam
-            "exam_wrong": loop.learner.last_check and len(loop.learner.last_check["wrong"])
+            "exam_wrong": loop.learner.last_check and len(loop.learner.last_check["wrong"]),
+            **({} if loop.step_report is None else {"step": loop.step_report}),
         }
     if keep_trial:
         kw["keep_trial"] = True
     loop = grower.pose_taught(brain, problem, factory=factory, **kw)
+    if pick_sets is not None:  # `rank`: how the offered sets are put in order
+        code, rule = gc.code_identity()["commit"], rank or {"rule": "refits"}
+        loop.steps = lambda posed: set_steps.run(posed, grower, rule, code)
     return loop
 
 
@@ -364,7 +423,20 @@ def _loaded():
 
 
 def _start(
-    brain, problem_id, seed, seen, exam, source, quiet, floor, core=None, piece=None, saved=False
+    brain,
+    problem_id,
+    seed,
+    seen,
+    exam,
+    source,
+    quiet,
+    floor,
+    core=None,
+    *,
+    pick_sets=None,
+    rank=None,
+    piece=None,
+    saved=False,
 ):
     """Amendment (p) 9 points 4 to 6: write this start's row, or refuse it before anything is written.
     `_end`'s answer."""
@@ -387,6 +459,10 @@ def _start(
         raise LedgerError(f"SHARED_FLOOR: {problem_id!r} began with {earlier[0].get('floor')}")
     if earlier and earlier[0].get("core") != core:
         raise LedgerError(f"SHARED_CORE: {problem_id!r} began with {earlier[0].get('core')}")
+    if earlier and earlier[0].get("pick_sets") != pick_sets:
+        raise LedgerError(f"SHARED_SETS: {problem_id!r} began with {earlier[0].get('pick_sets')}")
+    if earlier and earlier[0].get("rank") != rank:
+        raise LedgerError(f"SHARED_RANK: {problem_id!r} began with {earlier[0].get('rank')}")
     check = _machine_check(brain, problem_id, seed)
     if earlier and earlier[0]["check"] != check:
         raise LedgerError(f"SHARED_MACHINE: this machine does not answer as {problem_id!r}'s first")
@@ -399,6 +475,7 @@ def _start(
         "quiet": quiet,
         "floor": floor,
         **({} if core is None else {"core": core}),
+        **({} if pick_sets is None else {"pick_sets": pick_sets, "rank": rank}),
         **({"saved": "touched.v2"} if saved else {}),
         "code": code,
         "machine": [machine, _boot_id()],
@@ -423,7 +500,9 @@ def _start(
     if earlier:
         was_paused = len(earlier) in paused  # an ordered stop is not judged
         row["last_reached"] = None if was_paused else _reached(brain, problem_id, len(earlier))
-        end = _end([r["last_reached"] for r in (*earlier[1:], row)], crashes)
+        # G10, 5.2: stops from outside never count against a problem that tries sets
+        reached = [] if pick_sets else [r["last_reached"] for r in (*earlier[1:], row)]
+        end = _end(reached, crashes)
         if len(earlier) in faults:
             row["cause"] = faults[len(earlier)]
         elif was_paused:
@@ -487,6 +566,7 @@ def outcome(brain, problem_id):
     again = [r["taught_again"] for r in starts if "taught_again" in r]
     paused = [r["attempts"] for r in _rows(ledger, problem_id, PAUSE_KIND) if r["in_trial"]]
     crashes = sum(r["cause"] == CRASH for r in _rows(ledger, problem_id, FAULT_KIND))
+    picks = any(r.get("pick_sets") for r in _rows(ledger, problem_id, START_KIND))
     ends = [r.get("reason") for r in ledger._problem_rows(problem_id) if r["op"] == "state"]
     if rec.state == "SOLVED":
         result = "passed"
@@ -494,7 +574,7 @@ def outcome(brain, problem_id):
         result = CRASHED_TWICE
     elif not ledger.run_ended(problem_id):
         result = "not ended"
-    elif ends[-1] in (FLOOR_UNDONE, FLOOR_STOPPED, CORE_VOID):
+    elif ends[-1] in (FLOOR_UNDONE, FLOOR_STOPPED, CORE_VOID, HELD_ENDED):
         result = ends[-1]
     elif lost:  # its allowance was not all used to learn
         result = f"not solved, {sum(map(len, lost))} of its units lost to stops"
@@ -508,11 +588,39 @@ def outcome(brain, problem_id):
             r["problem_id"] == problem_id and r["unit_id"] in held for r in ledger.units()
         ),
         "batches_lost": len(lost),
+        **(set_steps.summary(ledger, problem_id) if picks else {}),
         # more than five in one trial, so with no attempt between, are for A and B to see; no end
         **({"pauses_in_one_trial": max(map(paused.count, paused))} if paused else {}),
         **({"lessons": _point(brain, problem_id)[1], "taught_again": sum(again)} if again else {}),
         **_exam_counts(ledger, problem_id),
     }
+
+
+def _ended(ledger, problem_id, seed, reason, **why):
+    """The end row `reason` of a problem that no run is ending itself. Its ledger record."""
+    from snn_data_lake.readout.taught_problems import GS_PROBLEMS
+
+    before = ledger.values
+    ledger.values = taught_values()  # as pose_taught sets it: no pose may have run yet
+    try:
+        n_codes = GS_PROBLEMS[problem_id].n_teach_codes(seed)
+        ledger.open_problem(problem_id, n_codes, exam=True)
+        ledger.set_state(problem_id, "UNSOLVED", reason=reason, **why)
+    finally:
+        ledger.values = before
+    return ledger.ledger(problem_id)
+
+
+def end_held(brain, problem_id):
+    """G10, 5.2: a run held after five stops that reviewers A and B find can't go on is ended by name. A
+    run that they let go on (`seen`) can still be ended this way later."""
+    ledger = brain.grower.ledger
+    starts = _rows(ledger, problem_id, START_KIND)
+    crashes = sum(r["cause"] == CRASH for r in _rows(ledger, problem_id, FAULT_KIND))
+    over = problem_id in ledger.problem_ids() and ledger.run_ended(problem_id)
+    if over or len(starts) - crashes < SILENT_STOPS or not starts[0].get("pick_sets"):
+        raise LedgerError(f"HELD_NOT: {problem_id!r} is no held run of a problem that tries sets")
+    return _ended(ledger, problem_id, starts[0]["seed"], HELD_ENDED)
 
 
 def teach(
@@ -525,6 +633,8 @@ def teach(
     quiet=None,
     floor=None,
     core=None,
+    pick_sets=None,
+    rank=None,
     piece=None,
     saved=False,
 ):
@@ -534,9 +644,10 @@ def teach(
     `exam`: "exam.v1" or "exam.v2"; `source`: where its new units come from; `quiet`: "quiet.v1" ends an
     attempt after a whole epoch that taught it nothing (amendment (p) 13), None never; `floor`: "floor99.v1" makes the first growth 99
     units (amendment (p) 14), None nine; `core`: "many_brains.v1" lets the training core teach the trials (WIRING-NOTE-r2),
-    "many_brains.v2" the live attempts too (STEP-2-r2),
-    None never. All five stay the same at every start of one problem. `saved`: old problems are read by the
-    limited check (row G11, readout/saved_reads.py), which changes what is read and no answer."""
+    "many_brains.v2" the live attempts too (STEP-2-r2), None never. `pick_sets`: "one_set.v1" tries the
+    solved problems' sets before growth (G10's set grant, growth/set_steps.py), None not. `rank`: how those
+    sets are put in order, None by refits. All seven stay the same at every start of one problem.
+    `saved`: old problems are read by the limited check (row G11, readout/saved_reads.py), which changes what is read and no answer."""
     # `piece`: how many lessons a tick of a night in pieces teaches, for the start row; None: not in pieces.
     # in pieces only the time spent practising counts, not the ticks and days between
     clock = time.monotonic if piece is None else time.thread_time
@@ -547,7 +658,19 @@ def teach(
         (quiet, (None, *GROWTH_FIXES["quiet"])),
         (floor, (None, *GROWTH_FIXES["floor"])),
         (core, (None, *GROWTH_FIXES["core"])),
+        (pick_sets, (None, PICK_SETS, PICK_EVERY_SET)),
     )
+    if pick_sets is not None and (exam != "exam.v2" or core is not None):
+        raise LedgerError(f"SHARED_SETTING: {pick_sets!r} needs exam.v2 and no training core")
+    if pick_sets is not None and (piece is not None or saved):  # neither was built for a gift
+        raise LedgerError(
+            f"SHARED_SETTING: {pick_sets!r} runs without pieces and the limited check"
+        )
+    if pick_sets is None and rank is not None:
+        raise LedgerError("SHARED_SETTING: `rank` orders sets, and no `pick_sets` was asked")
+    if pick_sets is not None:
+        rank = rank or {"rule": "refits"}
+        set_steps.check_rule(rank, problem_id)
     if floor is not None and (exam != "exam.v2" or source not in FLOOR_SOURCES):
         raise LedgerError(f"SHARED_SETTING: {floor!r} needs exam.v2 and one of {FLOOR_SOURCES}")
     if core is not None and (exam != "exam.v2" or quiet is not None):
@@ -556,7 +679,6 @@ def teach(
         if name not in known:  # before anything is written: a wrong name must not end the problem
             raise LedgerError(f"SHARED_SETTING: {name!r} is not one of {known}")
     from snn_data_lake.growth.batch_reconciler import reconcile_batches
-    from snn_data_lake.readout import taught_problems as tp
     from snn_data_lake.readout.posed_problem import PosedRefused
     from snn_data_lake.readout.saved_reads import SavedReadsMissed
 
@@ -573,7 +695,7 @@ def teach(
             bool(states)
             and "refusal" not in states[-1]
             and states[-1].get("reason")
-            not in (CRASHED_TWICE, NO_PROGRESS, FLOOR_UNDONE, FLOOR_STOPPED)
+            not in (CRASHED_TWICE, NO_PROGRESS, FLOOR_UNDONE, FLOOR_STOPPED, HELD_ENDED)
             and ledger.ledger(problem_id).budgets_drawn < K_MAX
             and ledger.shared_draw_used_up(problem_id)
         )
@@ -582,20 +704,16 @@ def teach(
         return problem_id in ledger.problem_ids() and ledger.ledger(problem_id).state == "SOLVED"
 
     def ended(reason, **why):
-        before = ledger.values
-        ledger.values = taught_values()  # as pose_taught sets it: no pose may have run yet
-        try:
-            n_codes = tp.GS_PROBLEMS[problem_id].n_teach_codes(seed)
-            ledger.open_problem(problem_id, n_codes, exam=True)
-            ledger.set_state(problem_id, "UNSOLVED", reason=reason, **why)
-        finally:
-            ledger.values = before
-        return ledger.ledger(problem_id)
+        return _ended(ledger, problem_id, seed, reason, **why)
 
     def notes():
         """For one attempt: write down each lesson reached, trials included. The brain never reads it.
         Every fourth attempt also saves the brain, so that a restart repeats only what came after."""
-        if ledger.ledger(problem_id).attempts % SAVE_EVERY == 0:
+        made = ledger.ledger(problem_id).attempts
+        # one save before the first set is tried: a thrown-away attempt leaves nothing to save
+        if made % SAVE_EVERY == 0 and not (
+            made == SAVE_EVERY and _rows(ledger, problem_id, set_steps.TRY_KIND)
+        ):
             _save(brain)
         rows = _point(brain, problem_id)[0]
         start = len(_rows(ledger, problem_id, START_KIND))
@@ -633,6 +751,8 @@ def teach(
     # A+B 2026-12-27: a void end voids its home, with or without the core, until it is lifted
     if (void := void_row(ledger)) is not None:
         return ended(CORE_VOID, refusal=void["refusal"])
+    if pick_sets is not None and rank["rule"] == "given":  # also before anything is written
+        set_steps.check_rule(rank, problem_id, brain._g9_set_offer(problem_id))
     if saved and brain._g9_saved is None:  # refused before anything is written
         brain.saved_reads_on()
     if not saved and brain._g9_saved is not None:
@@ -640,7 +760,9 @@ def teach(
     brain.saved_reads_settle(start={"source": _loaded(), "core": core})
     if piece is not None:
         _pieces_too_small(ledger, problem_id, _point(brain, problem_id)[1], piece)
-    end = _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core, piece, saved)
+    settings = {"exam": exam, "source": source, "quiet": quiet, "floor": floor, "core": core}
+    settings |= {"pick_sets": pick_sets, "rank": rank}
+    end = _start(brain, problem_id, seed, seen, **settings, piece=piece, saved=saved)
     if end is not None and not solved():
         return ended(end)
     posed = keep = False
@@ -648,7 +770,7 @@ def teach(
         reconcile_batches(ledger, problem_id)
         keep = _trial_goes_on(ledger, problem_id)
         practice_rest(brain, long=True)
-        loop = pose(brain, problem_id, seed, exam, source, quiet, floor, core, keep)
+        loop = pose(brain, problem_id, seed, **settings, keep_trial=keep)
         practice_rest(brain, long=True)
         loop.learner.lesson_notes, posed = notes, True
         while rec is None or next_draw():

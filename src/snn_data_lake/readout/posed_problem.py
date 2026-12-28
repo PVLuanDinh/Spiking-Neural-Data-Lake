@@ -309,7 +309,7 @@ POOL_RETIRED = (
 
 #: posed trial fork (design r1, A+B 2026-12-06): the ops a trial runs and a bracket re-executes;
 #: an op inside a bracket carries `bracket` = the open mark's event id (membership by TAG)
-TRIAL_OPS = ("teach", "read", "admit", "rest")
+TRIAL_OPS = ("teach", "read", "admit", "rest", "grant")
 #: the three bracket marks; written only by the door's trial commit and the boot's abandon
 BRACKET_MARKS = ("trial_commit_open", "trial_commit_close", "trial_commit_abandoned")
 #: the close carries the grower's `taught_commit` row body field for field (R-CLOSE-BODY)
@@ -407,6 +407,7 @@ class BracketScan:
 
     def __init__(self):
         self._current, self._opened, self._ended, self._closed = None, {}, set(), {}
+        self._grants = []  # (event id, bracket, value) of every gift row (G10 set grant)
 
     def step(self, event):
         if event.get("kind") != "posed_problem":
@@ -437,6 +438,8 @@ class BracketScan:
                 value["bracket"] == self._current,
                 f"BRACKET_TAG: {eid} is tagged {value['bracket']} outside that bracket's open span",
             )
+            if op == "grant":
+                self._grants.append((eid, value["bracket"], value))
         else:
             _need(
                 self._current is None,
@@ -447,6 +450,16 @@ class BracketScan:
     def result(self):
         skip = set(self._opened) - set(self._closed)
         return skip, {b: p for b, p in self._opened.items() if b not in self._ended}, self._closed
+
+    def grants_to(self, cursor):
+        """The gifts of closed brackets up to the checkpoint's `cursor`, in journal order."""
+        from snn_data_lake.readout.interaction_learning import _event_order
+
+        return [
+            value
+            for eid, bracket, value in self._grants
+            if bracket in self._closed and cursor is not None and _event_order(eid) <= cursor
+        ]
 
 
 def bracket_scan(events):
@@ -1295,6 +1308,7 @@ def posed_source(value):
             *TRACE_OPS,
             *CONSOLIDATE_OPS,
             *QUIET_OPS,
+            "grant",
             *CORRECT_OPS,
             *RULE_OPS,
         },
@@ -1707,6 +1721,20 @@ def posed_source(value):
             )
         else:
             need(set(value) == fields, "admission fields")
+    elif op == "grant":  # G10 set grant (g10-set-grant-DESIGN-1224.md section 3)
+        ids = value.get("unit_ids")
+        need(
+            set(value) == common | {"from", "unit_ids", "v"}
+            and type(value["from"]) is str
+            and value["from"]
+            and type(ids) is list
+            and ids
+            and all(type(u) is int and u >= 0 for u in ids)
+            and ids == sorted(set(ids))
+            and type(value["v"]) is int
+            and value["v"] == 1,
+            "grant fields: from, the set's sorted unit ids, v 1",
+        )
     elif op == "retire":
         # one-grower T6c piece B (2026-12-05): the unit is named by its ID, never by position.
         # `trial` (retire guard, C+D 2026-12-05 20:56Z): the judged read of a solved owner
@@ -2210,10 +2238,11 @@ def check_engine_binding(config):
             # F5 lift: a non-zero table's law block (recomputed at bind: feed_readout.check_feed_law)
             {"schedule", "projections"}
             <= set(config)
-            <= {"schedule", "projections", "scope", "feed_law", "growth_fix"}
+            <= {"schedule", "projections", "scope", "feed_law", "growth_fix", "pick_sets"}
             and type(config.get("scope", {})) is dict
             and type(config.get("growth_fix", {})) is dict  # checked: growth_loop.check_growth_fix
             and type(config.get("feed_law", {})) is dict
+            and config.get("pick_sets", PICK_SETS) in (PICK_SETS, PICK_EVERY_SET)
         ),
         "complete engine binding carrier",
     )
@@ -2788,8 +2817,49 @@ def _composite_lines(x, tau, window, role, exact):
 
 
 # ---- unit-source part 2: a2 OWNER-SCOPED output path (DESIGN g3-unit-output-path r1 sec 11) -------
-#: the grant row kind: reserved; every grant is refused until S2 builds the op (11.1.3)
-GRANT_KIND = "unit_scope_grant"
+#: G10 set grant (g10-set-grant-DESIGN-1224.md): the bind setting under which a reader may be given one
+#: solved problem's units, and the start record that names the sets it may be given
+PICK_SETS = "one_set.v1"
+#: 5.5's report-only value: this reader may be given every offered set, and units of its own beside them.
+#: Only on a home that holds a REPORT_ONLY_KIND record; no judged read takes such a brain
+PICK_EVERY_SET = "report_only_many.v1"
+REPORT_ONLY_KIND = "report_only_home"
+SET_OFFER_KIND = "set_offer"
+#: the one reason for which a solved problem's set is left out of the offer (section 5.0)
+SET_LEFT_OUT = "a held-out answer was wrong, so this kind was posed again"
+
+
+def check_set_offer(row):
+    """({problem: its unit ids} offered, the same for those left out) of a `set_offer` record. It names
+    problems and units only: no text and no answer."""
+
+    def units(ids):
+        return (
+            type(ids) is list
+            and bool(ids)
+            and all(type(u) is int for u in ids)
+            and ids == sorted(set(ids))
+        )
+
+    offered, left = row.get("offered"), row.get("left_out")
+    _need(
+        set(row) == {"kind", "v", "offered", "left_out"}
+        and row["v"] == 1
+        and type(offered) is dict
+        and type(left) is dict
+        and not set(offered) & set(left)
+        and all(units(ids) for ids in offered.values())
+        and all(
+            type(r) is dict
+            and set(r) == {"unit_ids", "reason"}
+            and units(r["unit_ids"])
+            and r["reason"] == SET_LEFT_OUT
+            for r in left.values()
+        ),
+        f"SET_OFFER_FIELDS: {row!r}: problems with their unit ids, a left-out one with the reason "
+        f"{SET_LEFT_OUT!r}",
+    )
+    return offered, {p: r["unit_ids"] for p, r in left.items()}
 
 
 def scope_of(birth_row):
@@ -2799,20 +2869,33 @@ def scope_of(birth_row):
     return None if scope is None else tuple(scope)
 
 
+def granted_scopes(scopes, grant):
+    """The lists after one `grant`: its reader on the list of each named unit. A NEW dict with new lists
+    (`once_for` looks again only at a new object); `scopes` is left as it was."""
+    pid, ids = grant["problem_id"], grant["unit_ids"]
+    _need(
+        all(scopes.get(u) is not None and pid not in scopes[u] for u in ids),
+        f"HEARD_TWICE: {pid!r} hears one of units {ids} already",
+    )
+    return {**scopes, **{u: tuple(sorted((*scopes[u], pid))) for u in ids}}
+
+
 def replay_scopes(births, grants):
-    """11.1.1: every unit's scope rebuilt from birth rows plus grant rows in journal order. No grant
-    can exist before S2 builds the op, so any grant row is refused; nothing else can widen a scope."""
+    """11.1.1: every unit's scope rebuilt from birth rows plus grant rows in journal order; nothing else
+    can widen a scope."""
+    scopes = {b["unit_id"]: scope_of(b) for b in births}
     for g in grants:
-        refuse_grant(g, solved=False)
-    return {b["unit_id"]: scope_of(b) for b in births}
+        scopes = granted_scopes(scopes, g)
+    return scopes
 
 
-def refuse_grant(grant, *, solved):
-    """11.1.3 / R-GRANT-RESERVED: a grant to a solved reader is refused by name; every other grant is
-    refused until S2 builds the judged, one-way grant op."""
-    if solved:
-        raise PosedRefused(f"SOLVED_SCOPE_FROZEN: {grant!r} names a solved reader")
-    raise PosedRefused(f"{GRANT_KIND} refused: the grant op is S2's and not built ({grant!r})")
+def check_scopes(population, births, grants):
+    """Section 6 of the set grant: the lists a checkpoint holds are, unit by unit, those of the birth rows
+    and the gifts up to it. A list widened, narrowed or lost would change what every reader hears."""
+    record = replay_scopes(births, grants)
+    ids = sorted(u.unit_id for u in population.units)
+    bad = [u for u in ids if population.scopes.get(u) != record.get(u)]
+    _need(not bad, f"SCOPES_DIFFER: the lists of units {bad} are not those of the record")
 
 
 def scoped_feed(feed, scopes, actor):
@@ -2932,6 +3015,20 @@ class GrownPopulation:
             f"OUT_OF_TRIAL_DEPOSIT: unit(s) {moved} serve a solved problem; outside a trial they "
             "keep their weights",
         )
+
+    def heard_lists(self, problem_id):
+        """The lists as `problem_id`'s held digest takes them: without the OTHER readers a gift added, for
+        no answer of this one moves by a gift to them."""
+        born = {} if self.learned is None else dict(self.learned.factory["birth_rows"])
+        given = {
+            u: set(s) - set(born[u]["scope"])
+            for u, s in self.scopes.items()
+            if (born.get(u) or {}).get("scope") is not None
+        }
+        return {
+            u: [p for p in s if p == problem_id or p not in given.get(u, ())]
+            for u, s in self.scopes.items()
+        }
 
     def unit_scopes(self):
         """Per unit in `units` order: its scope tuple or None (a1)."""
@@ -3511,6 +3608,24 @@ class PosedActor:
         """This actor's own units (its factory segment; bookkeeping under the port)."""
         return [r["unit_id"] for r in self.factory["units"]]
 
+    def picks_sets(self):
+        """Posed with the setting under which it may be given a solved problem's units (G10)."""
+        return "pick_sets" in (self.factory.get("engine_binding") or {})
+
+    def picks_every_set(self):
+        """Posed with the report-only setting (5.5): more than one set, and units of its own beside them."""
+        binding = self.factory.get("engine_binding") or {}
+        return binding.get("pick_sets") == PICK_EVERY_SET
+
+    def open_rows(self):
+        """The return mask of this actor's lessons: every row; with `pick_sets` only the rows of units
+        whose list is this problem alone (g10-set-grant-DESIGN-1224.md section 4). The training core
+        takes no partial mask, so with the setting the engine teaches: equal results, slower."""
+        rows, mine = () if self.port is None else self.port.rows, (self.factory["problem_id"],)
+        if not self.picks_sets():
+            return [True] * len(rows)
+        return [self.population.scopes.get(r["target"]) == mine for r in rows]
+
     def segment_units(self):
         ids = set(self.segment_ids())
         return tuple(u for u in self.units if u.unit_id in ids)
@@ -3823,6 +3938,11 @@ class PosedActor:
             and len(value["return_mask"]) == (0 if self.port is None else len(self.port.rows)),
             "complete actual readout and return circuit masks",
         )
+        if value["op"] == "teach" and self.picks_sets():
+            _need(
+                not any(m and not o for m, o in zip(value["return_mask"], self.open_rows())),
+                "GRANT_FOREIGN_ROW: this reader's lessons open return rows of its own units only",
+            )
         _need(
             set(value.get("silenced", ())) <= set(self.segment_ids()),
             "G9_SILENCED_OUTSIDE_SEGMENT: a silenced read names only this actor's own units",
@@ -4562,6 +4682,12 @@ class PosedActor:
             self.teaches += value["lessons"]
             self.last_event_id = event_id
             return None
+        if value["op"] == "grant":  # G10 set grant: the lists change, no unit and no weight
+            self.validate_effect(value)
+            self.population.scopes = granted_scopes(self.population.scopes, value)
+            self.busy = self.teaches  # an epoch that was quiet without the set says nothing now
+            self.last_event_id = event_id
+            return None
         if value["op"] == "reset":  # the episode boundary
             # a fresh fork per posed episode, never the live pool (F32)
             self.reader.drive._pool = reservoir_fork(self.reader.reservoir_of())
@@ -4872,7 +4998,8 @@ class PosedActor:
         if self._path() is not None:  # a G9 path arm: the read's changed path
             parts.append(self.factory["path"])
         if not old:  # by unit: a retired unit's number may stay in both, a rebuilt brain lacks it
-            pulse, scopes = self.population.equal_pulse, self.population.scopes
+            pulse = self.population.equal_pulse
+            scopes = self.population.heard_lists(self.factory["problem_id"])
             parts.append(
                 [[u.unit_id, u.unit_id in pulse, scopes.get(u.unit_id)] for u in self.units]
             )

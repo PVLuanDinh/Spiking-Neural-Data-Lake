@@ -213,7 +213,8 @@ def test_what_can_not_simply_be_repeated_is_refused_by_name(one, monkeypatch):
     from snn_data_lake.substrate import learner_events
 
     scan, n = learner_events.scan_learner_events, len(_ops(PID))
-    for op, name in (("correct", "CORRECTED"), ("consolidate", "INSTALLED"), (None, "OPEN")):
+    named = {"correct": "CORRECTED", "consolidate": "INSTALLED", "grant": "SETS", None: "OPEN"}
+    for op, name in named.items():
 
         def other(kinds, op=op):
             events, *rest = scan(kinds)
