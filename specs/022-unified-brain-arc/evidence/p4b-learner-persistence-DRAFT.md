@@ -673,8 +673,9 @@ written. Luan is told that beforehand (reviewers A and B). Nothing of 7.3 is lef
 problem again. Measured on a full-size home with two solved problems (`connect-parts-1227/full-night`): 20.7 MB a save, about 10 MB a problem.
 
 **Step 1, built.** 8.5 MB of each solved problem was its lesson plan: 204,800 lessons of 128 kinds. The file now holds each different lesson
-once plus the order (`_pack_plans`, `_unpack_plan`). Same home: 3.05 MB a save, the carriers read back equal, and they open in 0.17 s instead of
-1.8 s; a save takes about 0.2 s longer. Only the file changes: no digest, snapshot or live state sees this form. Older files open as
+once plus the order (`pack_plans`, `unpack_plans` in `engine/learner_records.py`, not in `interaction_learning.py`: a change there makes the
+served capacity table stale). Same home: 3.05 MB a save, the carriers read back equal; a save takes about 0.2 s longer and a start
+opens it in about the time it took before (3 s against 2 s on a busy machine). Only the file changes: no digest, snapshot or live state sees this form. Older files open as
 before. Code older than this refuses a file written by it, and leaves it as it was.
 Before the live brain first runs this, its lake is backed up, and going back means that backup (reviewer B).
 `state()["learner_saved_bytes"]` counts what these saves have written since the start.

@@ -8,12 +8,13 @@ import json
 
 import pytest
 
-from snn_data_lake.readout.interaction_learning import (
-    _encode_state,
-    _merge_state,
-    _pack_plan,
-    _pack_plans,
+from snn_data_lake.engine.learner_records import (
+    pack_plan,
+    pack_plans,
+    unpack_plan,
+    unpack_plans,
 )
+from snn_data_lake.readout.interaction_learning import _encode_state, _merge_state
 
 
 def _lesson(i, label="GOAL"):
@@ -38,14 +39,9 @@ def _plan(kinds, epochs):
     ],
 )
 def test_a_packed_plan_comes_back_as_it_was(plan):
-    packed = json.loads(json.dumps(_pack_plan(_encode_state(plan)), sort_keys=True))
-    back = _merge_state(None, packed)
+    packed = json.loads(json.dumps(pack_plan(_encode_state(plan)), sort_keys=True))
+    back = _merge_state(None, unpack_plan(packed))
     assert back == plan and repr(back) == repr(plan)  # repr: 1, 1.0 and True are equal
-
-
-def test_a_plan_written_out_in_full_still_opens():
-    plan = _plan(5, 3)
-    assert _merge_state(None, json.loads(json.dumps(_encode_state(plan)))) == plan
 
 
 @pytest.mark.parametrize(
@@ -63,9 +59,9 @@ def test_a_plan_written_out_in_full_still_opens():
     ],
 )
 def test_a_damaged_packed_plan_is_refused(change):
-    packed = {**_pack_plan(_encode_state(_plan(5, 3))), **change}
+    packed = {**pack_plan(_encode_state(_plan(5, 3))), **change}
     with pytest.raises(ValueError):
-        _merge_state(None, packed)
+        unpack_plan(packed)
 
 
 def test_a_carrier_that_holds_no_plan_is_left_alone():
@@ -86,19 +82,26 @@ def test_a_carrier_that_holds_no_plan_is_left_alone():
     }
     encoded = _encode_state(carriers)
     before = copy.deepcopy(encoded)
-    _pack_plans(encoded)
+    pack_plans(encoded)
+    unpack_plans(encoded)
     assert encoded == before
     encoded = _encode_state({"p": bound(_plan(5, 3)), **carriers})
-    _pack_plans(encoded)
-    assert encoded != before
-    assert _merge_state(None, encoded) == {"p": bound(_plan(5, 3)), **carriers}
+    full = copy.deepcopy(encoded)
+    unpack_plans(encoded)  # a plan written out in full stays as it is
+    assert encoded == full
+    pack_plans(encoded)
+    assert encoded != full
+    unpack_plans(encoded)
+    assert encoded == full
+    for nothing in (None, [], {}, {"items": None}):  # the loader refuses these by its own rules
+        unpack_plans(nothing)
 
 
 @pytest.mark.pool
 def test_a_restart_gets_the_plan_back_and_an_old_file_still_opens(monkeypatch):
     from test_g3_growth_fix import _brain, _grown, _teach
 
-    from snn_data_lake.readout import interaction_learning as il
+    from snn_data_lake.engine import learner_records
     from snn_data_lake.substrate import home
 
     def saved():
@@ -118,7 +121,7 @@ def test_a_restart_gets_the_plan_back_and_an_old_file_still_opens(monkeypatch):
         _teach(b)
         before, plan = look(b), b._g9_actors["c1d"].factory["engine_binding"]["schedule"]
         with monkeypatch.context() as older:
-            older.setattr(il, "_pack_plans", lambda carriers: None)
+            older.setattr(learner_records, "pack_plans", lambda carriers: None)
             assert b._flush_interaction_learner()
         full, written = saved()
         assert written == _encode_state(plan)
@@ -128,7 +131,7 @@ def test_a_restart_gets_the_plan_back_and_an_old_file_still_opens(monkeypatch):
         assert b.state()["learner_saved_bytes"] == sum(sizes)
         assert b._flush_interaction_learner()  # nothing new: nothing written, nothing counted
         assert b.state()["learner_saved_bytes"] == sum(sizes) and sizes[1] < sizes[0]
-        assert written == _pack_plan(_encode_state(plan)) and look(b) == before
+        assert written == pack_plan(_encode_state(plan)) and look(b) == before
         b.close()
         for rec in (packed, full):
             home.save_state("interaction_learner.json", rec)
