@@ -292,6 +292,13 @@ A good design is stopped about as often as with one problem a seed, a bad one is
     - The repeat runs now on batch 14's reviewed head, 4f9157675 (PR 215), `src/` tree e96954284f89. An early comparison with a89c647af found six loaded files that differ, so term 2 applies: 9000, 9015, 9030 with its second problem, 9048; of the ten 9063 (first), 9078 (second, since none needed a second try) and 9968 (cheapest).
     - **It counts only if the landed `src/` tree has that same hash,** with the same Python, packages and native module. If only files differ that the runs never load, term 1 applies. If a loaded file differs, term 2 is owed again on the landed code. Until then the ten-seed result stays held.
     - Any difference in the repeat stops everything and goes to A and B. No bar, seed or split changes.
+  - **Dated line, 2026-12-28 02:50Z, while the repeat runs and before any of its results is read (B 02:38Z, A 02:38Z with one change). It replaces "only if the landed `src/` tree has that same hash".** Batches 13 to 15 may land together. Then main holds 4f9157675 as an ancestor and batch 15 on top, which changes files these runs load.
+    - The repeat settles term 2 for the commit 4f9157675, once that commit is an ancestor of main. The text names the commit, never just "on main".
+    - Then one brain runs again on main's new head: **9030 with its second problem** (A), since only a second problem uses the parts that commit beside a solved one. If it would cost over 2 core-hours, A and B hear it first.
+    - **"Equal" means every recorded number:** attempts, units, wrong answers, answers to the kept questions, and the weights. Only the code's identity, times and memory may differ.
+    - All equal: the result is no longer held, and it says "repeated for seven brains on 4f9157675 and for one on main". Not equal: it stands for 4f9157675 only, and A and B decide.
+    - The whole round of 5.7 stays on 4f9157675. The exam itself later runs on one head of main, named in its text.
+    - If batch 14 lands alone, the lines above hold as they were and this one falls away.
   3. Until then the result is called "held" and quoted only as "on a89c647af, not yet on main". "Go on" starts nothing, no new seed is asked of the owner from it and nothing is built on it. The exam's amendment may be drafted meanwhile.
   4. If the 13 core-hours stop the run, only the core-hours, the seeds done and the number of tries are looked at, no answers and no table, until the owner has said yes or no to more. A no reads as "not complete", never as a shorter test.
   5. Outputs and homes go to the shared folder before anyone reads them. Then A and B recount, and the owner hears after.
