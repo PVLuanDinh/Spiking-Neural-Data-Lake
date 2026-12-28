@@ -10,7 +10,7 @@ Growth tests take their seeds from 9000-9999. After the next test about 97 to 12
 
 **832000-879999, for growth tests only. A run may use every 64th number as its seed (832000, 832064, and so on): 750 seeds, 648 of them clean (section 4).** That is about six tests of 100 seeds. The 63 numbers after a seed belong to that seed. Each test claims its own listed seeds later, with its own signed plan.
 
-Growth tests are test brains only, **never a living brain**: the stop at batch 64 would stop a living brain from growing. G10's exam, which is a growth test too, may take 101 of the clean seeds once its thread's text names them. That leaves 547.
+Growth tests are test brains only, **never a living brain**: the stop at batch 64 would stop a living brain from growing. **G10's exam is a user of this block too** (`g10-exam-seeds-DRAFT-1228.md` r2, PR 92). Its share is the last 101 of the 648 clean seeds, 872640 to 879936 as the check script lists them. G3's tests take from the front: 547 seeds, 832064 to 872576. Neither takes from the other's share without a dated line here. G10's exam opens its seeds in order and gives unopened ones back.
 
 **Each plan lists its seeds from the clean list. Before its claim it shows, from the budget the ledger really opens and by the count it uses, that no brain can need 64 batches.** Today it is 15 per problem.
 
