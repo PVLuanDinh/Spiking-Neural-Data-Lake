@@ -35,15 +35,19 @@ def _state(ledger, problem_id):
 
 
 def _posed(brain):
-    """The posed journal without what names a process: each source and its bracket's number."""
-    names, out = {}, []
-    for e in home.load_episodes(kinds=("posed_problem",), all_kinds=True):
-        value = json.loads(e["source"])
-        if value["op"] == "trial_commit_open":
-            names[e["event_id"]] = len(names)
-        if "bracket" in value:
-            value["bracket"] = names[value["bracket"]]
-        out.append(value)
+    """The posed journal as (op, problem, what it says), no process or unit named: percept
+    neurons take numbers from the same count, and `_result` compares the units themselves."""
+    out = []
+    for e in home.load_episodes(all_kinds=True):
+        if e.get("kind") == "posed_problem":
+            value = json.loads(e["source"])
+            says = value if value["op"] in ("teach", "read", "rest") else {}
+            says = {k: v for k, v in says.items() if k != "bracket"}
+            out.append((value["op"], value["problem_id"], "bracket" in value, says))
+            if value["op"] == "admit":
+                out.append([len(value["units"]), len(value["birth_rows"])])
+            if value["op"] == "trial_commit_open":
+                out.append(value["n_ops"])
     return out
 
 
