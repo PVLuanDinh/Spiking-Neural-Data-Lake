@@ -492,15 +492,13 @@ def test_19_a_pose_is_refused_when_one_unit_has_no_list(brain):
     assert _all(brain) == before
 
 
-def test_20_a_problem_that_borrowed_its_set_or_has_no_units_is_not_offered(brain, monkeypatch):
+def test_20_a_problem_that_borrowed_its_set_or_has_no_units_is_not_offered(brain):
     _posed(brain)
     _give(brain)
     actor = brain._g9_actors[TWO]
     brain._g9_apply_source({"op": "solved", "problem_id": TWO})
     assert actor.reader.solved is not None and not actor.segment_ids()
     assert sorted(brain._g9_solved_sets()) == [ONE, THREE]
-    with pytest.raises(sh.LedgerError, match="not a solved problem with a set of its own"):
-        sh.offer_sets(brain, left_out=[TWO])
 
 
 def test_the_live_home_takes_no_pose_with_the_setting(brain, monkeypatch):
@@ -516,6 +514,8 @@ def test_the_live_home_takes_no_pose_with_the_setting(brain, monkeypatch):
 
 
 def test_a_home_takes_one_offer(brain):
+    with pytest.raises(sh.LedgerError, match="not a solved problem with a set of its own"):
+        sh.offer_sets(brain, left_out=[TWO])
     sh.offer_sets(brain)
     before = list(brain.grower.ledger.events())
     with pytest.raises(sh.LedgerError, match="SET_OFFER_TWICE"):
@@ -743,7 +743,10 @@ def test_9_after_a_crash_the_next_process_goes_on_teaching_like_one_that_did_not
         for lesson in _lessons(b):
             b._g9_trial_apply(lesson)
         b._g9_trial_commit(_body())
-        held = {p: a.held_digest() for p, a in b._g9_actors.items()}
+        actors = b._g9_actors
+        held = [actors[p].held_digest() for p in (ONE, THREE)]
+        # TWO's own digest holds the ids of its last lessons, and a new process counts from its own
+        held.append(pp.reader_weights_digest(actors[TWO].reader.learner.neurons))
         return held, b._g9_population.state(), _heard(b), _answers(b, TWO)
 
     with _crashed(brain) as again:
