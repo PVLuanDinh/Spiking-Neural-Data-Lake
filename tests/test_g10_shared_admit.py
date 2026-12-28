@@ -473,6 +473,9 @@ def test_a_judge_reads_both_copies_once_and_the_next_one_in_the_trial_only_the_s
             seen.clear()
             _trial_admit(monkeypatch, brain, uid)
             assert len(seen) == passes * items
+        assert "ii.xor" in brain._g9_trial["judged"] and not brain._g9_judged
+        brain._g9_trial_discard()  # the records go with the trial
+        assert brain._g9_trial is None and not brain._g9_judged
 
 
 def test_a_live_admit_always_reads_the_live_actor_again(monkeypatch):
@@ -485,6 +488,7 @@ def test_a_live_admit_always_reads_the_live_actor_again(monkeypatch):
             value, ticket = _value_and_ticket(brain, "ii.twin", _unit(uid))
             brain._g9_apply_source(value, ticket=ticket)
             assert len(seen) == 2 * items
+            assert not brain._g9_judged
 
 
 def test_a_solved_actor_that_moved_between_two_admits_of_one_trial_is_refused(monkeypatch):

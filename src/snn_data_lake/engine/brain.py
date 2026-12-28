@@ -8522,7 +8522,8 @@ class Brain:
                 raise PosedRefused(f"shared admit: no registered held texts for solved {p}")
         # within one trial or one bracket, an actor the last judge staged was read then and is not read
         # again: had it moved since, the staged read below would differ from that record and refuse
-        kept = self.__dict__.pop("_g9_judged", {})
+        # (the records live in the trial or beside the bracket, and go with it)
+        kept = self._g9_judged if self._g9_trial is None else self._g9_trial.get("judged", {})
         records = {
             p: kept[p][1] if p in kept and kept[p][0] is actors[p] else self.held_output_record(p)
             for p in solved
@@ -8565,7 +8566,9 @@ class Brain:
                 "exact, no tolerance)"
             )
         self._g9_scope_tripwire(staged[0])
-        if self._g9_trial is not None or self._g9_bracket is not None:  # not from one live admit on
+        if self._g9_trial is not None:
+            self._g9_trial["judged"] = reread
+        elif self._g9_bracket is not None:  # a live admit keeps nothing for the next
             self._g9_judged = reread
         trial = {"judged": solved, "items": items, "lost": 0, "held_out": "unchanged"}
         return staged, trial
@@ -9662,7 +9665,7 @@ class Brain:
                 raise
             finally:
                 self._g9_bracket, self._g9_bracket_ids = None, []
-                self.__dict__.pop("_g9_judged", None)
+                self._g9_judged = {}
 
     def _g9_write_abandoned(self):
         """The unclosed brackets' terminators, once per open id, by a boot holding the home write
@@ -10074,6 +10077,7 @@ class Brain:
         # bracket is open only its own appends pass the common writer (ruling 5D)
         self._g9_trial = None
         self._g9_bracket = None
+        self._g9_judged = {}  # within a bracket: {solved problem: (its staged actor, its record)}
         self._g9_bracket_own = False
         self._g9_bracket_ids = []
         self._g9_bracket_skip = set()
