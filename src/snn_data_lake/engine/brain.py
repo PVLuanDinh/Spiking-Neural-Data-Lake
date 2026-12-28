@@ -8462,7 +8462,7 @@ class Brain:
             before = self.held_output_record(problem_id)
             unseen = actor.never_taught()
             was = [actor.read_held(ep) for ep in unseen]
-            lessons = copies[problem_id]._correct_lessons(turns, new, actor.last_event_id)
+            lessons = copies[problem_id]._correct_lessons([turns], new, actor.last_event_id)
             after = self.held_output_record(problem_id, staged)
             at = actor.saved_episodes().index(turns)
             pairs = zip(before["items"], after["items"], strict=True)

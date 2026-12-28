@@ -3994,20 +3994,21 @@ class PosedActor:
         _need(new in self.reader.labels and new != old, "CORRECT_LABEL: another known label")
         _need(self.read_held(turns) == old, "CORRECT_OLD: the reader does not answer `old` now")
 
-    def _correct_lessons(self, turns, new, event_id):
-        """The correction itself: lessons on the corrected text until it reads `new`; if another saved answer
+    def _correct_lessons(self, texts, new, event_id):
+        """The correction itself: lessons on the corrected texts until each reads `new`; if another saved answer
         moved, one pass over the other saved texts with the answers they had, and again. Only the reader learns.
         Returns the lessons taken; whether it worked is judged by the caller's own held reads."""
         learner, tau = self.reader.learner, self.reader.learner.tau
         saved = self.saved_episodes()
-        at = saved.index(turns)
+        at = [saved.index(turns) for turns in texts]
         # each text as a held read has it: a reset fork of THE reservoir, no arrivals (`freeze_set`)
         x = [
             self._turn_features(reservoir_fork(self.reader.reservoir_of()), ep, tau, {})[0]
             for ep in saved
         ]
         want = [learner.respond(v) for v in x]
-        want[at] = new
+        for k in at:
+            want[k] = new
         mask = [True] * len(learner.neurons)
 
         def lesson(k):
@@ -4019,15 +4020,17 @@ class PosedActor:
 
         used = own = 0
         for _ in range(CORRECT_PASSES):
-            while learner.respond(x[at]) != new:
-                if own == CORRECT_LESSONS:
-                    return used
-                lesson(at)
-                own, used = own + 1, used + 1
+            while any(learner.respond(x[k]) != new for k in at):
+                for k in at:
+                    if learner.respond(x[k]) != new:
+                        if own == CORRECT_LESSONS * len(at):
+                            return used
+                        lesson(k)
+                        own, used = own + 1, used + 1
             if all(learner.respond(v) == w for v, w in zip(x, want, strict=True)):
                 break
             for k in range(len(saved)):
-                if k != at:
+                if k not in at:
                     lesson(k)
                     used += 1
         return used
@@ -4039,7 +4042,7 @@ class PosedActor:
         _need(event_id != self.last_event_id, "duplicate actor event")
         self.validate_effect(value)
         if value["op"] == "correct":
-            used = self._correct_lessons(value["turns"], value["new"], event_id)
+            used = self._correct_lessons([value["turns"]], value["new"], event_id)
             _need(used == value["lessons"], "CORRECT_REPLAY: not the lessons the trial took")
             row = {k: copy.deepcopy(value[k]) for k in ("turns", "old", "new", "teacher", "time")}
             self.factory = {

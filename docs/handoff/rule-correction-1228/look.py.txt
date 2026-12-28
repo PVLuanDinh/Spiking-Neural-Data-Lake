@@ -1,0 +1,92 @@
+"""Practice look at the rule step (never evidence). usage: python -P look.py.txt raw|vrls160 SEED | grown SEED
+
+A solved c1d (32 saved texts, spent seeds). A case = two words, one of P and one of Q: 8 of the 32 saved texts. For each
+of the 4 cases, from the same solved state, the lessons of a correction give those 8 texts the other answer. Then every
+saved text and every never-taught text (future and validation) is read, those in the case apart from the others.
+`one` = the same with ONE text of the case corrected: what the never-taught texts of the case do then.
+"""
+
+import json
+import runpy
+import sys
+import time
+
+FLIP = {"GREET": "GOAL", "GOAL": "GREET"}
+
+
+def taught(brain, code, seed):
+    from snn_data_lake.readout import taught_problems as tp
+
+    driver = runpy.run_path("docs/handoff/readout-encoding/posed-reader-benchmark-1225/driver.py.txt")
+    driver["ARMS"]["event.v3/vrls160"] = ("event.v3/vrls160", "RSTDP_D", False)
+    brain.bind_part_d_reader(driver["factory"]("c1d", code, seed, list(brain.brain._ixn.responses)))
+    actor = brain._g9_actors["c1d"]
+    masks = {
+        "neuron_mask": [True] * len(actor.reader.learner.neurons),
+        "return_mask": [True] * len(actor.port.rows),
+        "return_neutered": False,
+    }
+    for epoch in tp.PROBLEMS["c1d"].teach_epochs(seed, 50):
+        for ep in epoch:
+            brain.learn_part_d_episode("c1d", ep, **masks)
+    brain._g9_apply_source({"op": "solved", "problem_id": "c1d"})
+
+
+def main(arm, seed):
+    from snn_data_lake.engine import brain as eb
+    from snn_data_lake.instruments import growth_confirm as gc
+    from snn_data_lake.readout import taught_problems as tp
+    from snn_data_lake.substrate import home
+
+    if seed not in (gc.EXPOSED if arm == "grown" else range(261300, 261316)):
+        raise SystemExit(f"REFUSED: {seed}")
+    P, began = tp.PROBLEMS["c1d"], time.process_time()
+    with home.throwaway_home():
+        brain = gc.make(seed) if arm == "grown" else eb.make_brain(seed=seed, persist=True)
+        try:
+            if arm == "grown":
+                gc.open_first(brain, seed, ("c1d",))
+                gc.teach(brain, "c1d", seed, "learned", gc.EPOCHS)
+            else:
+                taught(brain, {"raw": "event.v1/raw"}.get(arm, "event.v3/vrls160"), seed)
+            actor = brain._g9_actors["c1d"]
+            out = {"arm": arm, "seed": seed, "units": len(actor.units), "cpu_s": round(time.process_time() - began)}
+            out["solved"], out["rows"] = actor.reader.solved is not None, []
+            if out["solved"]:
+                saved = actor.saved_episodes()
+                unseen = {ep[-1].text for split in ("future", "validation") for ep in P.episodes(seed, split)}
+                unseen = [[[t, "probe", None]] for t in sorted(unseen - {ep[-1][0] for ep in saved})]
+                first, first_unseen = [[actor.read_held(e) for e in eps] for eps in (saved, unseen)]
+                start, f = actor.snapshot(), tp.COMBO_FAMILIES["c1d"]
+                for way in ("case", "one"):
+                    for words in ((p, q) for p in f["P"] for q in f["Q"]):
+
+                        def covered(ep, words=words):
+                            return set(words) <= set(ep[-1][0].split())
+
+                        actor.rollback(start)
+                        texts = [k for k, ep in enumerate(saved) if covered(ep)]
+                        old = first[texts[0]]
+                        ks = [k for k in texts if first[k] == old][: None if way == "case" else 1]
+                        t = time.process_time()
+                        n = actor._correct_lessons([saved[k] for k in ks], FLIP[old], actor.last_event_id)
+                        t = round(time.process_time() - t, 1)
+                        now, now_unseen = [[actor.read_held(e) for e in eps] for eps in (saved, unseen)]
+                        inside = [k for k, ep in enumerate(unseen) if covered(ep)]
+                        outside = [k for k in range(len(unseen)) if k not in inside]
+                        out["rows"].append({
+                            "way": way, "words": words, "old": old, "texts": len(ks), "lessons": n, "cpu_s": t,
+                            "fixed": sum(now[k] == FLIP[old] for k in ks),
+                            "moved": sum(now[k] != first[k] for k in range(len(saved)) if k not in ks),
+                            "new_kind": [sum(now_unseen[k] == FLIP[old] for k in inside), len(inside)],
+                            "new_kind_before": sum(first_unseen[k] == FLIP[old] for k in inside),
+                            "new_other_changed": [sum(now_unseen[k] != first_unseen[k] for k in outside), len(outside)],
+                        })
+                actor.rollback(start)
+        finally:
+            brain.close()
+    print(json.dumps(out))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], int(sys.argv[2]))
