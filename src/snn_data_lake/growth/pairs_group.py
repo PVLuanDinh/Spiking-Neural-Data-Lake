@@ -25,7 +25,7 @@ answers come from web records: such a part must be ready (`web_records.ready`).
 
 Design: specs/022-unified-brain-arc/evidence/pairs-group-born-DESIGN-1227.md.
 
-NOT WIRED: nothing calls `grow_pairs`, and it refuses the living brain. Its checks need a whole brain, so
+OFF: its one caller is night practice's `combine` (instruments/combined_skill.py), and it refuses the living brain. Its checks need a whole brain, so
 they are tests/test_pairs_group.py.
 """
 

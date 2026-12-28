@@ -1,7 +1,7 @@
 """The brain grows the group that hears two answers: born whole, paid for, then joined.
 
 Design: specs/022-unified-brain-arc/evidence/pairs-group-born-DESIGN-1227.md. Scratch homes only,
-and nothing calls `grow_pairs`.
+and only night practice's `combine` calls `grow_pairs`, off by default.
 """
 
 import copy

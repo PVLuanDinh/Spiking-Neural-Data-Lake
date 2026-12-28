@@ -275,6 +275,13 @@ EXEMPT = {
         "is itself never reached from a live root. Consumers: tests/test_curiosity_pick.py and run_selfchecks. Goes by "
         "2027-02-28 unless a list run uses it.",
     ),
+    "combined_skill": (
+        "wire",
+        "Combined skills by night: when the answers of exactly one pair of solved problems explain a new problem's lessons, "
+        "the brain gets the group that hears them (growth/pairs_group.py). Off by default, throwaway homes only; its one "
+        "caller, shared_home.night_practice, is itself never reached from a live root. Consumers: "
+        "tests/test_combined_skill.py and run_selfchecks. Goes by 2027-02-28 unless a list run uses it.",
+    ),
     "problem_overlap": (
         "permanent",
         "The guard across problems (overlap-guard-PLAN-1228.md, row P5b): teaches one problem beside solved ones that share "
