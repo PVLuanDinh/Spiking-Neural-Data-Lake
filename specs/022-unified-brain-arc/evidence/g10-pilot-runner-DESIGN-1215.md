@@ -288,6 +288,9 @@ comparison, and the examinee's peak memory are kept. E6.8 prints the seed-to-see
 5. The runner's peak memory is the process's so far, so it never falls from one arm to the next.
 6. Any exception in an E8 sitting is a fault, running out of memory included.
 
-**Open after reviewer E (2026-12-28).** Readings 2, 3 and 6 need a dated yes from A and B; on 6: one MemoryError
-ends the whole check. Older than this slice: an arm's own EXAM sitting (`_sit_exam`) on `cap4r` still takes a dead
-examinee's row as unsolved at the cap; owed before any `cap4r` pilot seed.
+**Answers of A and B, joint (2026-12-28, 17:49Z and 17:52Z).** Readings 2, 3 and 6: yes. In the code: each
+generation's difference is printed with its sign (2); a FAIL keeps its stop beside a key that is NOT READABLE (3); a
+`MemoryError` that Python raised is a miss like a machine stop, rerun once in a new process, counted by itself (6,
+N35.7's dated line). A dead examinee is a fault in an E8 sitting and in an arm's own EXAM sitting.
+
+**Owed before any E8 seed (F):** one practice sitting on a fresh home with a served `cap4d` id.
