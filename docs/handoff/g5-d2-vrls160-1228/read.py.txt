@@ -79,4 +79,6 @@ if __name__ == "__main__":
         if "--count" in sys.argv:
             print(sum(map(d2.cq_seed_read, records)))
         else:
-            print(json.dumps(d2.read_cq_counted(records, d2._file_sha()), indent=1, sort_keys=True, default=str))
+            res = d2.read_cq_counted(records, d2._file_sha())
+            res["parts_grown"] = {r["seed"]: r["and"].get("parts") for r in records}  # 9 units = one attempt
+            print(json.dumps(res, indent=1, sort_keys=True, default=str))

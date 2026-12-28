@@ -1065,7 +1065,7 @@ def shuffled_twin_accuracy(seed, problem_id, *, units=135, epochs=1, reader_code
                     attempts=1 if reader_code == VRLS_CODE else 8,
                 )
             except LedgerError as exc:  # the one attempt was not right: the loop asks for a second
-                if reader_code != VRLS_CODE or "pre-frozen teaching schedule" not in str(exc):
+                if reader_code != VRLS_CODE or "attempt would redraw" not in str(exc):
                     raise
             answers, labels, _m = _part_held(brain, seed, problem_id)
         finally:
