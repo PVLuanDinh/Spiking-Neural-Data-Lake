@@ -206,6 +206,7 @@ LABEL_READS = {
     "growth/set_steps.py": {"check_real": OPEN},
     "readout/posed_problem.py": {
         "PosedActor.newest_label": "the rule itself",
+        "pair_reads": "a problem read in pairs is never corrected (CORRECT_KIND)",
         "relearn_check": "a corrected problem is refused first (RELEARN_CORRECTED)",
     },
     "instruments/engine_generation.py": {

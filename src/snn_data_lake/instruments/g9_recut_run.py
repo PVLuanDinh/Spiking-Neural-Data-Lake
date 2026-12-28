@@ -353,14 +353,16 @@ def n0_void(row):
     return None
 
 
-def signal_void(seed, signals, order=()):
+def signal_void(seed, signals, order=(), arm_id=None):
     """Sign-off text Q5: the return path is off, so on any non-fixture seed one read or teach that a
     return signal reached voids the row, sleep ticks and fresh reads included. The reason, or None.
-    A problem that needs the return (`BACK_PROBLEMS`, alone in its home) is the one exception."""
+    A problem that needs the return (`BACK_PROBLEMS`, alone in its home) is the one exception, and A4,
+    whose return is off, is none there: its signal is a leak, on a fixture seed too."""
     from snn_data_lake.instruments.growth_campaign import RED_SEEDS
     from snn_data_lake.readout.taught_problems import BACK_PROBLEMS
 
-    if signals and seed not in RED_SEEDS and not set(order) & set(BACK_PROBLEMS):
+    back = bool(set(order) & set(BACK_PROBLEMS))
+    if signals and (arm_id == "A4" if back else seed not in RED_SEEDS):
         return f"G9_RETURN_SIGNAL: {signals} reads or teaches had a return signal"
     return None
 
@@ -462,8 +464,9 @@ def run_row(order, arm, *, seed=0, timeout=1200, twins=()):
     if getattr(arm, "id", None) in ("N0", "N0R") and fresh["void"] is None:
         fresh["void"] = n0_void(fresh)
     fresh["return_signals"] += signals[0]
-    fresh["void"] = fresh["void"] or signal_void(seed, fresh["return_signals"], order)
-    fresh["void"] = fresh["void"] or pair_leak(getattr(arm, "id", None), fresh["reads"])
+    arm_id, signals = getattr(arm, "id", None), fresh["return_signals"]
+    fresh["void"] = fresh["void"] or signal_void(seed, signals, order, arm_id)
+    fresh["void"] = fresh["void"] or pair_leak(arm_id, fresh["reads"])
     return {
         "seed": seed,
         "arm": getattr(arm, "id", None),

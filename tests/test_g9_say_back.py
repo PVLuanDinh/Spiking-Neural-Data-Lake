@@ -1,6 +1,6 @@
 """`say.back` (G9 A4 and A4-shuf): a second text that only the brain's own last answer can answer.
 
-Design: /mnt/project-files/g9/return-problem-1228/DESIGN-1228-r2.md. Throwaway homes and G3's
+Design: /mnt/project-files/g9/return-problem-1228/DESIGN-1228-r3.md. Throwaway homes and G3's
 spent fixture seed 9900 only; no campaign seed is read.
 """
 
@@ -126,6 +126,11 @@ def test_a_control_past_half_voids_the_row_and_only_this_problem_may_have_return
     assert rr.pair_leak("A0", reads(8)) is None and rr.pair_leak("A4", None) is None
     assert rr.pair_leak("A4", [{"problem": "c1d", "right": 8, "n": 8}]) is None
     assert rr.signal_void(9080, 3, (PID,)) is None
+    assert rr.signal_void(9080, 3, (PID,), "A4-shuf") is None
+    for seed in (SEED, 9080):  # A4's return is off: one signal is a leak, on a fixture seed too
+        assert rr.signal_void(seed, 1, (PID,), "A4").startswith("G9_RETURN_SIGNAL")
+        assert rr.signal_void(seed, 0, (PID,), "A4") is None
+    assert rr.signal_void(SEED, 3, ("c1d",), "A4") is None
     assert rr.signal_void(9080, 3, ("c1d",)).startswith("G9_RETURN_SIGNAL")
 
 
@@ -298,14 +303,30 @@ def _lesson(brain, episode):
 
 
 @pytest.mark.pool  # boots a second brain on the same home
-def test_a_restart_inside_a_pair_goes_on_as_if_there_was_none(two_attempts):
+def test_a_restart_inside_a_pair_goes_on_as_if_there_was_none(monkeypatch):
     from snn_data_lake.engine.brain import make_brain
 
+    class Stop(Exception):
+        """The run ends after its second attempt with the problem open: a solved one takes no lesson."""
+
+    real, done = gl.CanonicalGrowthAdapter.attempt, []
+
+    def attempt(self, epochs):
+        real(self, epochs)
+        done.append(epochs)
+        if len(done) % 2 == 0:
+            raise Stop
+        return False
+
+    monkeypatch.setattr(gl.CanonicalGrowthAdapter, "attempt", attempt)
     first, second = PROBLEM.pair(ITEMS[0])
     ends = []
     for restart in (False, True):
         with home.throwaway_home(), _owner() as brain:
-            _grown(brain, "A0")
+            with pytest.raises(Stop):
+                G9Arm("A0", pose=_pose, sleep_ticks=3).teach(brain, PID)
+            actor = brain._g9_actors[PID]
+            assert len(actor.units) == 9 and actor.reader.solved is None
             _lesson(brain, first)
             waiting = copy.deepcopy(brain._g9_actors[PID].port.pending)
             assert waiting
@@ -316,7 +337,10 @@ def test_a_restart_inside_a_pair_goes_on_as_if_there_was_none(two_attempts):
                 actor = brain._g9_actors[PID]
                 assert actor.port.pending == waiting
                 _lesson(brain, second)
-                ends.append((actor.held_digest(), actor.port.pending, pp.pair_reads(actor)))
+                learned = actor.reader.learner.weights()
+                # no digest here: it holds the event ids, and those name the session
+                sent = list(actor.port.weights), list(actor.port.pending)
+                ends.append((learned, sent, pp.pair_reads(actor)))
             finally:
                 if restart:
                     brain.close()

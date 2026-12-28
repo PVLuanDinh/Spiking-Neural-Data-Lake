@@ -423,7 +423,7 @@ def label_aii(u, v):
     return LABELS[u]
 
 
-# ---- say.back (G9 A4, docs: DESIGN-1228-r2.md, A+B 2026-12-28): the second text asks for the first answer ----------
+# ---- say.back (G9 A4, docs: DESIGN-1228-r3.md, A+B 2026-12-28): the second text asks for the first answer ----------
 TEXTS_BACK = {
     0: "same word now say",
     1: "other way now say",
@@ -913,7 +913,7 @@ GS_PROBLEMS = {
 #: the registry, posed with a memory source only (growth_loop.MEMORY_GROWTH_PROBLEMS). At 256 fillers the
 #: plain pool has lost the cue. P3 DISPOSITION: no live caller; expires 2027-02-28 unless a counted run keeps it.
 MEMORY_PROBLEMS = {"i.S1C0.f256": Problem("i.S1C0.f256", "if", cell="S1C0", delay_turns=256)}
-#: G9's return arms (A4, A4-shuf; /mnt/project-files/g9/return-problem-1228/DESIGN-1228-r2.md, A+B 2026-12-28):
+#: G9's return arms (A4, A4-shuf; /mnt/project-files/g9/return-problem-1228/DESIGN-1228-r3.md, A+B 2026-12-28):
 #: a CLOSED list beside the registry, for a throwaway home that holds nothing else. It is built so that
 #: growth can find it. P3 DISPOSITION: no live caller; owner: the G10 problem set thread; expires
 #: 2027-02-28 unless a counted run keeps it.
