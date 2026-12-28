@@ -81,6 +81,10 @@ class EventCodeLearner(SpikingInteractionLearner):
             for i, t in enumerate(code)
         ):
             raise ZeroSpikePercept("EVENT_CODE: only joined lines fired and none of them is taught")
+        return self.teach_answer(stimulus)
+
+    def teach_answer(self, stimulus):
+        """The answer a teach starts from and leaves, on any percept a teach may take."""
         return super().respond(stimulus)
 
     def _label_drives(self, code):
