@@ -12,10 +12,13 @@ pool and the cleared arm are scratch PosedActors, as `four_refits` makes them, t
 
 import argparse
 import copy
+import errno
 import hashlib
 import json
 import os
+import sys
 import time
+import traceback
 from pathlib import Path
 
 for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
@@ -200,6 +203,18 @@ def cleared(actor, owner, problem, seed, lessons):
         nz.MemoryCells.step = step
 
 
+def stopped(exc):
+    """75 when `exc` comes from full memory or a full disk (the machine's fault, not the program's), else 1."""
+    while exc is not None:
+        if isinstance(exc, MemoryError) or getattr(exc, "errno", None) in (
+            errno.ENOSPC,
+            errno.ENOMEM,
+        ):
+            return 75
+        exc = exc.__cause__ or exc.__context__
+    return 1
+
+
 def main():
     args = argparse.ArgumentParser()
     args.add_argument("problem", choices=("i.S1C0.f16", "i.S1C0.f256"))
@@ -275,7 +290,19 @@ def main():
                                 return ok
                             _, status = os.waitpid(n, 0)
                             here.back()
-                            assert status == 0, f"arm {arm} ended with status {status}"
+                            if (
+                                status
+                            ):  # 128 + the signal that ended the copy, or the copy's own code
+                                print(
+                                    f"arm {arm} ended with status {status}",
+                                    file=sys.stderr,
+                                    flush=True,
+                                )
+                                os._exit(
+                                    128 + os.WTERMSIG(status)
+                                    if os.WIFSIGNALED(status)
+                                    else os.WEXITSTATUS(status)
+                                )
                         loop.stop = "the copies did it"
                 return ok
 
@@ -339,13 +366,10 @@ def main():
 
     try:
         passed = run("memory.alif.v1", fork=True)
-    except BaseException:
-        if child:
-            import traceback
-
-            traceback.print_exc()
-            os._exit(1)
-        raise
+    except BaseException as exc:
+        traceback.print_exc()
+        sys.stderr.flush()
+        os._exit(stopped(exc))
     if child:
         os._exit(0)
     if args.check and not passed:  # a seed that passed grows nothing: no second start to compare

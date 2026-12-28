@@ -1,4 +1,4 @@
-# G3: grown units with memory, test arms (design r5, 2026-12-28; r4 52a0d6172084 SIGNED by A 07:13Z and B 07:27Z)
+# G3: grown units with memory, test arms (design r5, SIGNED by A and B 09:30Z, 2026-12-28, with the changes they named, now in)
 
 Part 11 of UNBUILT-PARTS-1228.md. For reviewers A and B. Nothing in `src/` is written yet.
 r2 answers A's points of 06:58Z on r1 (8ea76e88aece): shuffled arm and its sentence (4.1, 5), the real cleared-state check
@@ -151,12 +151,17 @@ program refuses them until a file `CLAIMED` with the board's line stands beside 
   9472 meets G5's 9473-9485 there and 9698 the 9700s. Nothing of this reaches a result: with those streams moved by five million, all rows
   of a short f16 run on seed 9900 (32 lessons, growth in all three kinds) stay the same to the bit.
 - Every branch was searched (495 refs, 15,772 text files) for these numbers, for ranges over them and for sums such as `9500 + s`. No run used
-  them. What names them: RIW's first plan (9610-9699, never started, replaced by 52010 on), G9's proposal 9456-9472 (dropped, never claimed), G3's spares
+  them. What names them: the web lookup test's early note (9680-9694; its owner confirms only 9680 was used), RIW's first plan (9610-9699, never started, replaced by 52010 on), G9's proposal 9456-9472 (dropped, never claimed), G3's spares
   9516-9519 (never needed), one script's simulation number 9696 (no brain), a test's made-up values 9500-9599.
 
 **The program**: `run.py.txt` (one seed, one problem), `run.sh.txt` (all of them, 4 at a time), `read.py.txt` (once, at the end). It
-starts nothing new once 30 core-hours are used; a run cut short that way gives no verdict. A seed that the machine stopped runs again
-from nothing, and the rows it had must come out the same to the bit.
+starts nothing new once 26 core-hours are used, so that what still runs ends below 30; a run cut short that way gives no verdict. Every
+start writes what it runs on (commit, clean tree, shas, Python, NumPy, processor), and the reader refuses two different codes.
+Three endings (A and B, 09:30Z): a seed stopped from outside runs again from nothing, and the rows it had must come out the same to the
+bit; a seed that ended by the program's own error is not started again and goes to A and B with its log, without scores; rows that differ
+the second time go to A and B by name only, with the ENV files. No score is read before `DONE`.
+P3 says little where nothing had to grow: the result prints on how many f16 seeds a kind grew and, below 8, that it was hardly tested. It
+prints beside P1 how many f256 seeds passed their first attempt without a unit, and its first line names the kinds that pass.
 
 **Sample size (P1).** 28 seeds, up from 16 because the slow pool at 0.999 solves about half. If a kind truly solves 95% of
 seeds, P1's count passes with chance 0.998 (0.945 at 90%). P5 passes with chance 0.944 against a pool that solves 50% and 0.787

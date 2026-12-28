@@ -1,20 +1,64 @@
 #!/bin/bash
-# The counted run, 4 processes, resumable: bash run.sh OUT. From a clean checkout of the signed commit, PYTHONPATH and
-# PY set, run.py beside this file, OUT outside the tree. Start it again after a stop: whole files are kept.
+# The counted run, 4 processes, resumable. From the root of a clean checkout of the claim commit, PY = its python:
+#   bash docs/handoff/g3-memory-units-1228/run.sh.txt OUT      (OUT outside the tree; the same line again after a stop)
+# A seed stopped from outside (signal 1, 2, 9, 15, full memory or disk, a lost machine) runs again from nothing. A seed that
+# ended by an error of the program gets a file .failed and is not started again: it goes to A and B with its log.
 set -u
-OUT=$1; HERE=$(cd "$(dirname "$0")" && pwd); mkdir -p "$OUT"; export OUT HERE
-[ -s "$HERE/CLAIMED" ] || { echo "REFUSED: no file CLAIMED with the board's line beside run.py"; exit 1; }
-SEEDS=$("$PY" -c "import re,sys; print(*eval(re.search(r'^SEEDS = (.*\))', open(sys.argv[1]).read(), re.M)[1]))" "$HERE/run.py")
+HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(git -C "$HERE" rev-parse --show-toplevel); mkdir -p "$1"; OUT=$(cd "$1" && pwd)
+[ -s "$HERE/CLAIMED" ] || { echo "REFUSED: no file CLAIMED with the board's line beside run.py.txt"; exit 1; }
+[ -z "$(git -C "$ROOT" status --porcelain)" ] || { echo "REFUSED: the tree is not clean"; exit 1; }
+case "$OUT/" in "$ROOT"/*) echo "REFUSED: OUT lies in the tree"; exit 1;; esac
+export HERE OUT PY PYTHONPATH="$ROOT/src" SNDL_LIVE_HOME_GUARD=1 NORD_HOME; NORD_HOME=$(mktemp -d)
+cd "$ROOT" && "$PY" - > "$OUT/ENV.$(date +%s%N).json" <<'P' || exit 1
+import hashlib, json, os, platform, subprocess
+from pathlib import Path
+import numpy
+def git(*a): return subprocess.check_output(["git", *a], text=True).strip()
+env = {"commit": git("rev-parse", "HEAD"), "clean": not git("status", "--porcelain"), "src": git("rev-parse", "HEAD:src")}
+env |= {n: hashlib.sha256((Path(os.environ["HERE"]) / f"{n}.txt").read_bytes()).hexdigest() for n in ("run.py", "run.sh", "read.py")}
+env |= {"python": platform.python_version(), "numpy": numpy.__version__}
+cpu = [l.split(":", 1)[1].strip() for l in open("/proc/cpuinfo") if l.startswith("model name")]
+print(json.dumps(env | {"processor": f"{platform.machine()} {cpu[0] if cpu else ''}"}))
+P
+SEEDS=$("$PY" -c "import re,sys; print(*eval(re.search(r'^SEEDS = (.*\))', open(sys.argv[1]).read(), re.M)[1]))" "$HERE/run.py.txt")
 [ "$(echo $SEEDS | wc -w)" = 28 ] || { echo "REFUSED: 28 seeds"; exit 1; }
 one() {
   f="$OUT/$1-$2"; [ -e "$f.jsonl" ] && exit 0
-  spent=$(cat "$OUT"/*.jsonl "$OUT"/*.part "$OUT"/*.stopped.* 2>/dev/null | "$PY" -c "import json,sys; print(int(sum(json.loads(l)['cpu'] for l in sys.stdin)))")
-  [ "$spent" -lt 108000 ] || { echo "STOP: 30 core-hours are used"; exit 255; }
-  [ -e "$f.part" ] && mv "$f.part" "$f.stopped.$(date +%s)"  # the machine stopped it: again from nothing
-  "$PY" "$HERE/run.py" "$1" "$2" "$OUT" $3 > "$f.log" 2>&1 || echo "FAILED $1 $2: $f.log"
+  [ -e "$f.failed" ] && { echo "NOT STARTED: $1 $2 failed before, see $f.failed"; exit 0; }
+  spent=$("$PY" - "$1-$2.part" <<'P'
+import json, os, sys
+from pathlib import Path
+def used():
+    total = 0
+    for p in Path(os.environ["OUT"]).iterdir():
+        if p.name.endswith((".jsonl", ".part")) or ".stopped." in p.name:
+            for line in p.read_text().splitlines(keepends=True):
+                if line.endswith("\n"):
+                    total += json.loads(line)["cpu"]
+                elif p.name == sys.argv[1]:  # said once, by the seed's next start
+                    print(f"skipped a half line at the end of {p.name}", file=sys.stderr)
+    return int(total)
+for again in range(20):
+    try:
+        print(used())
+        break
+    except FileNotFoundError:  # another seed's file was just renamed: count again
+        continue
+else:
+    sys.exit("the hours could not be counted")
+P
+) || exit 255
+  [ "$spent" -lt 93600 ] || { echo "STOP: 26 core-hours are used, nothing new starts"; exit 255; }
+  now=$(date +%s%N); [ -e "$f.part" ] && mv "$f.part" "$f.stopped.$now"
+  "$PY" "$HERE/run.py.txt" "$1" "$2" "$OUT" ${3:-} > "$f.$now.log" 2>&1; end=$?
+  case $end in
+    0) ;;
+    75|129|130|137|143) echo "STOPPED from outside ($end): $1 $2, start this script again";;
+    *) echo "exit $end, log $f.$now.log" > "$f.failed"; echo "FAILED: $1 $2, to A and B with its log, no scores";;
+  esac
 }
 export -f one
 n=0
 for s in $SEEDS; do n=$((n+1)); [ $n -le 8 ] && r=" --reported" || r=; echo "i.S1C0.f256 $s$r"; done > "$OUT/jobs.txt"
 for s in $SEEDS; do echo "i.S1C0.f16 $s"; done >> "$OUT/jobs.txt"
-xargs -P 4 -L 1 bash -c 'one "$0" "$1" "${2:-}"' < "$OUT/jobs.txt" && [ "$(ls "$OUT"/*.jsonl | wc -l)" = 56 ] && touch "$OUT/DONE" && echo DONE
+xargs -P 4 -L 1 bash -c 'one "$0" "$1" "${2:-}"' < "$OUT/jobs.txt" && [ "$(ls "$OUT"/*.jsonl 2>/dev/null | wc -l)" = 56 ] && touch "$OUT/DONE" && echo DONE
