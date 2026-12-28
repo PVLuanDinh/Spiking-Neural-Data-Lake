@@ -158,9 +158,9 @@ def test_the_rule_for_one_brain():
     assert ad.judge({"why": "lost"}) == ["lost"] and ad.judge(result() | {"groups": {"why": "neither"}}) == ["neither"]
 
 
-@pytest.mark.parametrize(("lost", "says"), [(4, "16 of 20 brains show it: SHOWN"), (5, "15 of 20 brains show it: NOT SHOWN")])
-def test_the_verdict_counts_a_lost_brain_as_not_shown(tmp_path, capsys, lost, says):
-    seeds = list(range(9000, 9020))
+@pytest.mark.parametrize(("unusable", "says"), [(0, "16 of 20 brains show it: SHOWN"), (1, "15 of 20 brains show it: NOT SHOWN")])
+def test_the_verdict_counts_a_lost_brain_as_not_shown(tmp_path, capsys, unusable, says):
+    seeds, lost = list(range(9000, 9020)), 4
     for k, s in enumerate(seeds):
         for folder in (tmp_path / "p" / f"2-{s}", tmp_path / "root" / str(s)):
             os.makedirs(folder)
@@ -168,7 +168,10 @@ def test_the_verdict_counts_a_lost_brain_as_not_shown(tmp_path, capsys, lost, sa
             (tmp_path / "p" / f"2-{s}" / "recipes.json").write_text(json.dumps({"said": {}}))
             found = {"pair": ["E1", "E2"], "lessons": 48 if k % 2 else 52, "rival_a": {"lessons": 72}}
             (tmp_path / "p" / f"2-{s}" / "search.json").write_text(json.dumps(found))
-            for name, x in result().items():
+            r = result()
+            if s == 9019 and unusable:  # one brain more is not shown, for an unusable twin alone
+                r["groups"] |= {"twin": None, "neither": ["B"]}
+            for name, x in r.items():
                 (tmp_path / "root" / str(s) / f"{name}.json").write_text(json.dumps(x))
     settings = tmp_path / "settings.json"
     settings.write_text(json.dumps({"brains": seeds}))
@@ -181,6 +184,7 @@ def test_the_verdict_counts_a_lost_brain_as_not_shown(tmp_path, capsys, lost, sa
     (tmp_path / "root" / "9019" / "twin_B.json.again").touch()
     ad.main(read)
     said = capsys.readouterr().out
+    assert f"neither yes nor no: {unusable}\n" in said
     assert said.count("empty home: twin_B") == 1 and "growth crashed" in said and "E1 was not solved" in said
     assert said.strip().endswith(says) and "part 2 lost it" in said and "in 8 of 20 brains" in said
     os.remove(tmp_path / "root" / "9019" / "fresh_48.json")

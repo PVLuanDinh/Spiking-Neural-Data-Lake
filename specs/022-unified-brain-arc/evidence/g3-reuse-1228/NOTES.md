@@ -72,3 +72,6 @@ Brain 9030 once more, on 0c1c04a97cf7 instead of our 294fe16d: all four steps gi
 
 ## 2026-12-28, 15:10Z: Luan's yes
 On the card about the 20 brains Luan chose "Yes, with the follow-up" (15:09Z): this addition has its about 23 core-hours in advance. The timing of the 14:00Z note stays: it starts, or is dropped, only after the contest's freeze or the seven days.
+
+## 2026-12-28, 15:15Z: a line for section 3 of ADDITION-r2.md, by A and B (both 14:08Z, before any of the 20 brains existed)
+A brain in which a shuffled twin has a saved answer that is neither yes nor no counts as **not shown**. The report names it, apart from brains whose twin came too close, and gives the number of brains that failed for this reason alone. The twin is not grown again for it. The signed text itself stays as it is. addition.py prints that number now (new sha, F reads the four lines).

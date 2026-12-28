@@ -122,10 +122,11 @@ def show(part2s, root, seeds, verdict=False):
         away += [f"{s} {x}" for x, r in brains[s].items() if r is None]
     if away:
         raise SystemExit(f"not read: {len(away)} steps are missing, the first is {away[0]}")
-    shown, named, used = 0, 0, set()
+    shown, named, unusable, used = 0, 0, 0, set()
     for s, r in brains.items():
         failed = judge(r)
         shown += not failed
+        unusable += len(failed) == 1 and r.get("groups", {}).get("twin", 0) is None
         print(s, "SHOWS IT" if not failed else "not shown: " + "; ".join(failed))
         if "why" in r:
             continue
@@ -144,6 +145,7 @@ def show(part2s, root, seeds, verdict=False):
         print(f"   the counting program with no history needed {found['rival_a']['lessons']} lessons")
     hours = sum(r[x]["cost"]["cpu_s"] for r in brains.values() if "why" not in r for x in STEPS) / 3600
     print(f"the search had named the pair by {nm.LESSONS} lessons in {named} of {len(brains)} brains")
+    print(f"not shown only because a twin gave an answer that is neither yes nor no: {unusable}")
     print(f"{hours:.1f} core-hours; programs and code {sorted(used)}")
     print(f"{shown} of {len(brains)} brains show it: " + (("SHOWN" if shown >= GO else "NOT SHOWN") if verdict else "no verdict"))
 
