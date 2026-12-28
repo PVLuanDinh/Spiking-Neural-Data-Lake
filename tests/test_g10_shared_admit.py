@@ -101,7 +101,7 @@ def _plant(monkeypatch, rule):
     through it) is never planted here."""
     from snn_data_lake.engine.brain import Brain
 
-    def fake(actor, epoch):
+    def fake(actor, epoch, record=None):
         return tuple(bool(rule(actor, k)) for k in range(len(epoch)))
 
     monkeypatch.setattr(Brain, "_g9_held", staticmethod(fake))
@@ -420,6 +420,103 @@ def test_admit_inside_a_trial_then_discard_leaves_the_live_state_byte_unchanged(
         brain._g9_trial_discard()
         assert _pop(brain) == pop and _carriers(brain) == carriers and len(_sources()) == n
         assert brain.held_output_record("ii.xor") == rec
+
+
+# ---- 16. (2026-12-28) one judge reads each solved actor's texts once, not four times ------------
+
+
+def _reads(monkeypatch, brain, pid):
+    """The number of `pid`'s held texts, and a list that grows by one for each held read of it."""
+    from snn_data_lake.readout.taught_problems import growth_problem
+
+    real, seen = PosedActor.read_held, []
+
+    def counted(self, turns, **kw):
+        if self.factory["problem_id"] == pid:
+            seen.append(self)
+        return real(self, turns, **kw)
+
+    monkeypatch.setattr(PosedActor, "read_held", counted)
+    (epoch,) = growth_problem(pid).teach_epochs(brain._g9_actors[pid].factory["seed"], 1)
+    return len(epoch), seen
+
+
+def _trial_admit(monkeypatch, brain, uid):
+    """One more unit admitted into the open trial, its value built on the trial's own actors."""
+    with monkeypatch.context() as m:
+        m.setattr(brain, "_g9_actors", brain._g9_trial["actors"])
+        value, ticket = _value_and_ticket(brain, "ii.twin", _unit(uid))
+    brain._g9_trial_apply(value, ticket=ticket)
+
+
+def _held_from_answers(monkeypatch):
+    """PLANTED: every item counts as right (the fixture holds none), but a record must be given: the
+    judge takes the right and the wrong from the reads it compares, not from reads of its own."""
+    from snn_data_lake.engine.brain import Brain
+
+    def fake(actor, epoch, record=None):
+        assert len(record["items"]) == len(epoch)
+        return (True,) * len(epoch)
+
+    monkeypatch.setattr(Brain, "_g9_held", staticmethod(fake))
+
+
+def test_a_judge_reads_both_copies_once_and_the_next_one_in_the_trial_only_the_staged_one(
+    monkeypatch,
+):
+    with _port_brain() as (brain, _):
+        _two(brain)
+        _held_from_answers(monkeypatch)
+        items, seen = _reads(monkeypatch, brain, "ii.xor")
+        brain._g9_trial_open("ii.twin", admissions=3)
+        for uid, passes in ((12, 2), (13, 1), (14, 1)):
+            seen.clear()
+            _trial_admit(monkeypatch, brain, uid)
+            assert len(seen) == passes * items
+
+
+def test_a_live_admit_always_reads_the_live_actor_again(monkeypatch):
+    with _port_brain() as (brain, _):
+        _two(brain)
+        _held_from_answers(monkeypatch)
+        items, seen = _reads(monkeypatch, brain, "ii.xor")
+        for uid in (12, 13):
+            seen.clear()
+            value, ticket = _value_and_ticket(brain, "ii.twin", _unit(uid))
+            brain._g9_apply_source(value, ticket=ticket)
+            assert len(seen) == 2 * items
+
+
+def test_a_solved_actor_that_moved_between_two_admits_of_one_trial_is_refused(monkeypatch):
+    with _port_brain() as (brain, _):
+        _two(brain)
+        _held_from_answers(monkeypatch)
+        brain._g9_trial_open("ii.twin", admissions=2)
+        _trial_admit(monkeypatch, brain, 12)
+        for neuron in brain._g9_trial["actors"]["ii.xor"].reader.learner.neurons:  # PLANTED
+            neuron.w = [w + 0.01 for w in neuron.w]
+        with pytest.raises(PosedRefused, match="shared admit: held_out moved"):
+            _trial_admit(monkeypatch, brain, 13)
+
+
+def test_a_cold_read_on_a_shared_population_moves_nothing_and_answers_as_with_the_whole_port_saved(
+    monkeypatch,
+):
+    from snn_data_lake.growth.grown_code import GrownReturnPort
+
+    with _port_brain() as (brain, _):
+        _, a, b = _two(brain)
+        _live_true(monkeypatch)
+        value, ticket = _value_and_ticket(brain, "ii.twin", _unit(12))
+        brain._g9_apply_source(value, ticket=ticket)
+        pop, carriers = _pop(brain), _carriers(brain)
+        new = {p: brain.held_output_record(p) for p in ("ii.xor", "ii.twin")}
+        assert _pop(brain) == pop and _carriers(brain) == carriers
+        with monkeypatch.context() as m:  # the whole port saved and put back, as before
+            m.setattr(GrownReturnPort, "episode_state", GrownReturnPort.state_dict)
+            m.setattr(GrownReturnPort, "load_episode_state", GrownReturnPort.load_state_dict)
+            assert {p: brain.held_output_record(p) for p in new} == new
+        assert _pop(brain) == pop and _carriers(brain) == carriers
 
 
 # ---- 15. ticket exactly once -------------------------------------------------------------------

@@ -8295,10 +8295,14 @@ class Brain:
                 self._g9_retire_pass = self._g9_retire_staged = None
 
     @staticmethod
-    def _g9_held(actor, epoch):
-        return tuple(
-            actor.read_held([[t.text, t.role, None] for t in ep]) == ep[-1].label for ep in epoch
-        )
+    def _g9_held(actor, epoch, record=None):
+        """Per item, whether the held read is right; from `record`, the `held_output_record` on these
+        same texts, without reading them again."""
+        if record is not None:
+            answers = [answer for answer, _ in record["items"]]
+        else:
+            answers = [actor.read_held([[t.text, t.role, None] for t in ep]) for ep in epoch]
+        return tuple(a == ep[-1].label for a, ep in zip(answers, epoch, strict=True))
 
     def _g9_solved_composites_of(self, problem_id):
         """Alpha route piece 2: the SOLVED composite actors that name `problem_id` as a part."""
@@ -8516,8 +8520,15 @@ class Brain:
         for p in solved:
             if growth_refusal(p) is not None:
                 raise PosedRefused(f"shared admit: no registered held texts for solved {p}")
-        records = {p: self.held_output_record(p) for p in solved}
+        # within one trial or one bracket, an actor the last judge staged was read then and is not read
+        # again: had it moved since, the staged read below would differ from that record and refuse
+        kept = self.__dict__.pop("_g9_judged", {})
+        records = {
+            p: kept[p][1] if p in kept and kept[p][0] is actors[p] else self.held_output_record(p)
+            for p in solved
+        }
         staged = self._g9_population_admit(actors, value, born)
+        reread = {}
         items, lost, moved, drive_only = 0, {}, [], []
         for p in solved:
             live, copy_ = actors[p], staged[0][p]
@@ -8525,15 +8536,17 @@ class Brain:
                 before = self._g9_composite_probe(p, {})
                 after = self._g9_composite_probe(p, staged[0])
                 gone = [i for i, (b, a) in enumerate(zip(before, after, strict=True)) if b != a]
+                now = self.held_output_record(p, staged[0])
             else:
                 (epoch,) = growth_problem(p).teach_epochs(live.factory["seed"], 1)
-                before = self._g9_held(live, epoch)
-                after = self._g9_held(copy_, epoch)
+                now = self.held_output_record(p, staged[0])
+                before = self._g9_held(live, epoch, records[p])
+                after = self._g9_held(copy_, epoch, now)
                 if not any(before):
                     raise PosedRefused(f"shared admit: held read holds no item ({p})")
                 gone = [i for i, (b, a) in enumerate(zip(before, after, strict=True)) if b > a]
             items += len(before)
-            now = self.held_output_record(p, staged[0])
+            reread[p] = (copy_, now)
             if gone:
                 lost[p] = gone
             elif not compare_held_out(records[p], now, ()):
@@ -8552,6 +8565,8 @@ class Brain:
                 "exact, no tolerance)"
             )
         self._g9_scope_tripwire(staged[0])
+        if self._g9_trial is not None or self._g9_bracket is not None:  # not from one live admit on
+            self._g9_judged = reread
         trial = {"judged": solved, "items": items, "lost": 0, "held_out": "unchanged"}
         return staged, trial
 
@@ -9647,6 +9662,7 @@ class Brain:
                 raise
             finally:
                 self._g9_bracket, self._g9_bracket_ids = None, []
+                self.__dict__.pop("_g9_judged", None)
 
     def _g9_write_abandoned(self):
         """The unclosed brackets' terminators, once per open id, by a boot holding the home write

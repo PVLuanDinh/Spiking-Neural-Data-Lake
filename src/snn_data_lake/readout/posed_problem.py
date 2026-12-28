@@ -3799,7 +3799,11 @@ class PosedActor:
             # H: taught episodes carry return arrivals by design; a judged read is cold. It runs on
             # the port with pending, pre and post empty, and the port (weights, eligibility, clock,
             # last event) and the actor clock are restored after, so it neither sees nor leaves carry.
-            cold = (copy.deepcopy(self.port.state_dict()), self.clock)
+            # Shared population: the episode half is all a read can move (`snapshot` rests on it too).
+            port = (
+                self.port.episode_state() if self.shared else copy.deepcopy(self.port.state_dict())
+            )
+            cold = (port, self.clock)
             self.port.pending.clear()
             # merge with port step 2d-i: pre/post are SparseRows; clear() = every row None, same length
             self.port.pre.clear()
@@ -3814,7 +3818,9 @@ class PosedActor:
             if units is not None:  # only a silenced read swaps; a teach's unit updates stand
                 self.units = units
             if cold is not None:
-                self.port.load_state_dict(cold[0])
+                (self.port.load_episode_state if self.shared else self.port.load_state_dict)(
+                    cold[0]
+                )
                 self.clock = cold[1]
 
     def _pose(self, value, *, event_id):
