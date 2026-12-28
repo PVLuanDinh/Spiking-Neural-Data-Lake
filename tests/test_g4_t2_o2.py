@@ -5,6 +5,7 @@ test_g4_t2_cascade), never the registered 10410-10417, the r6 dev block 10592-10
 fixture block 10580-10583.
 """
 
+import concurrent.futures
 import json
 import pathlib
 import random
@@ -444,6 +445,12 @@ def test_r7_a_solve_in_probation_counts_only_through_an_adoption(monkeypatch):
     assert first_solve([True] * 9 + [False] * 40, {}) is None
 
 
+def test_r7_a_cell_solved_before_any_adoption_is_void(monkeypatch):
+    monkeypatch.setattr(x, "_wide_attempt", lambda *a: True)
+    r = x.run_cell(10581, "PORT", x.planted_record(), readout="o2", budget=1, problem=x.WIDE)
+    assert (r["state"], r["u"], r["censored"]) == ("VOID", None, None)
+
+
 def _wide_rows():
     rows = []
     for s in range(8):
@@ -480,6 +487,10 @@ def test_r7_the_reading_and_each_of_its_reds():
 
 def test_r7_the_runner_resumes_and_refuses_other_code_and_registered_seeds(tmp_path, monkeypatch):
     rows_dir = tmp_path / "rows"
+    # threads, so the patched wide_row is seen: a spawned or forkserver worker would run the real cells
+    monkeypatch.setattr(
+        concurrent.futures, "ProcessPoolExecutor", concurrent.futures.ThreadPoolExecutor
+    )
     monkeypatch.setattr(
         x,
         "wide_row",
