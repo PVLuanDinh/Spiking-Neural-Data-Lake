@@ -1,5 +1,5 @@
 # distinct-from: instruments/g9_arms.py -- that builds the arms' teach and sleep; these arms are A0 with one path of the posed read changed
-"""G9's path arms A1, A4, A4-shuf, A0c, A3c, A0a, A3a, each a `g9_arms.Control`: A0's pose with `factory["path"]`
+"""G9's path arms A1, A4, A4-shuf, A0c, A3c, A0a, A3a, A3a-rand, each a `g9_arms.Control`: A0's pose with `factory["path"]`
 added (what each path does: `readout/posed_path.py`), and a check after the teaching that refuses by name
 when the switch did not take. No arm is posed by default, and the brain refuses a path on the live home.
 """
@@ -7,6 +7,7 @@ when the switch did not take. No arm is posed by default, and the brain refuses 
 import collections
 import copy
 import functools
+import random
 import types
 
 from snn_data_lake.instruments.g9_arms import Control, G9ArmRefused
@@ -43,6 +44,12 @@ def percept_units(brain, arm_id, most):
         "lam": float(model.lam),
         "v_th": float(model.v_th),
     }
+
+
+def random_units(seed, w):
+    """A3a-rand's weight rows: each unit's own weights, shuffled over the inputs."""
+    rng = random.Random(f"g9.units:{seed}")
+    return [rng.sample(row, len(row)) for row in w]
 
 
 def _kept(pairs, label):
@@ -103,6 +110,8 @@ def _posed(arm_id, brain, problem, kw):
             path = {"hook": "weights", "change": "random", "seed": seed, "units": len(w)}
     else:
         path = {"hook": "drive", "change": "rates", **percept_units(brain, arm_id, posed_path.N_IN)}
+        if arm_id == "A3a-rand":
+            path["w"] = random_units(seed, path["w"])
         if arm_id == "A3a":
             reads = shuffled_reads(*read_lists(problem, seed, schedule), seed)
             path = {**path, "change": "rates_shuffled", "seed": seed, "reads": reads}
@@ -174,13 +183,47 @@ def _check_weights(brain, pid, kw, actor):
     return {"units": units, "row_norm": norm}
 
 
-def _check_drive(brain, pid, kw, actor):
-    """The units' rates tell texts apart, and under A3a the drive is mostly another text's."""
+def _mean_rate(path, kw):
+    """The units' firing rate, over the units and one epoch's texts."""
+    texts = [e[-1][0] for e in kw["teach_schedule"][0]]
+    return sum(posed_path.rates(path, t).sum() for t in texts) / len(texts) / len(path["w"])
+
+
+def _check_rates(brain, actor, kw):
+    """The reader's lines are exactly the pool's under the units' rates, and the rates are what the
+    percept grower's own model gives for those units."""
+    import numpy as np
+    import torch
+
+    path, model = actor.factory["path"], brain.neuro._model
+    w, b = (torch.tensor(path[k], dtype=torch.float64, device=model.device) for k in ("w", "b"))
+
+    def driven(factory, read, pool, feed, phi, text, lesson):
+        x = posed_path.rates(path, path["reads"][text] if "reads" in path else text)
+        return pool.percept_fed(x, feed).tolist()
+
+    for text in {e[-1][0] for e in kw["teach_schedule"][0]}:
+        own = model._rates(torch.from_numpy(posed_path.code(text))[None], w, b)[0].cpu().numpy()
+        _refuse(
+            np.allclose(posed_path.rates(path, text)[: len(own)], own),
+            f"G9_RATES_WRONG: not the percept model's own rates for {text!r}",
+        )
+    told = copy.copy(actor)
+    told._path = lambda: types.SimpleNamespace(pool_read=driven)
+    _refuse(
+        _lines(actor, kw) == _lines(told, kw),
+        "G9_DRIVE_WRONG: the reader's lines are not the pool's under the units' rates",
+    )
+
+
+def _check_drive(brain, pid, kw, actor, blind_is_scored=False):
+    """The units' rates tell texts apart and are what drives the pool (`_check_rates`), and under A3a
+    the drive is mostly another text's. Random units that answer every text alike are a result, not a fault (`blind_is_scored`)."""
     factory, path = actor.factory, actor.factory["path"]
     texts = sorted({e[-1][0] for e in kw["teach_schedule"][0]})
     seen = {t: tuple(posed_path.rates(path, t)) for t in texts}
     _refuse(
-        len(set(seen.values())) > 1,
+        blind_is_scored or len(set(seen.values())) > 1,
         "G9_RATES_BLIND: the percept units answer every taught text the same, so nothing is carried",
     )
     plain = copy.copy(actor)
@@ -190,7 +233,9 @@ def _check_drive(brain, pid, kw, actor):
         "G9_DRIVE_UNCHANGED: the reader gets the same lines as with the text's own code",
     )
     row = {"units": len(path["w"]), "texts": len(texts), "distinct": len(set(seen.values()))}
+    row["mean_rate"] = _mean_rate(path, kw)
     if path["change"] == "rates":
+        _check_rates(brain, actor, kw)
         return row
     label = {e[-1][0]: e[-1][2] for epoch in kw["teach_schedule"] for e in epoch}
     lessons = [(e[-1][0], n) for n, e in enumerate(e for ep in kw["teach_schedule"] for e in ep)]
@@ -199,7 +244,20 @@ def _check_drive(brain, pid, kw, actor):
     _refuse(
         abs(same - chance) <= CHANCE_SLACK, f"G9_A3A_LABELS: {same:.2f} kept, chance {chance:.2f}"
     )
+    _check_rates(brain, actor, kw)
     return {**row, "kept_label": same, "chance": chance}
+
+
+def _check_random_drive(brain, pid, kw, actor):
+    """A3a-rand's units are the brain's with shuffled weights (teaching never ticks the grower)."""
+    own = percept_units(brain, "A3a-rand", posed_path.N_IN)
+    bound = actor.factory["path"]["w"]
+    _refuse(
+        bound != own["w"] and bound == random_units(actor.factory["seed"], own["w"]),
+        "G9_A3A_RAND_NOT_SHUFFLED: the bound units are not the brain's with shuffled weights",
+    )
+    row = _check_drive(brain, pid, kw, actor, blind_is_scored=True)
+    return {**row, "own_mean_rate": _mean_rate({**actor.factory["path"], **own}, kw)}
 
 
 def _control(arm_id, check):
@@ -227,6 +285,7 @@ CONTROLS = {
         "A3c": _check_weights,
         "A0a": _check_drive,
         "A3a": _check_drive,
+        "A3a-rand": _check_random_drive,
     }.items()
 }
 

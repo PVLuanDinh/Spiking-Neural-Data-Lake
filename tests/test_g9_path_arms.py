@@ -88,6 +88,7 @@ def _factory(**path):
     "path",
     [
         None,
+        {"hook": ["reservoir"], "change": "removed"},
         {"hook": "reservoir"},
         {"hook": "reservoir", "change": "off"},
         {"hook": "return", "change": "removed"},
@@ -352,7 +353,7 @@ def _checked(brain, arm_id, kw):
 
 def test_a_brain_with_no_percept_units_refuses_every_transport_arm():
     with home.throwaway_home(), _owner() as brain:
-        for arm_id in ("A0c", "A3c", "A0a", "A3a"):
+        for arm_id in ("A0c", "A3c", "A0a", "A3a", "A3a-rand"):
             with pytest.raises(G9ArmRefused, match=f"^G9_{arm_id}_NO_UNITS"):
                 G9Arm(arm_id, pose=_c1d_pose, sleep_ticks=3)._pose(brain, PROBLEMS[C1D])
 
@@ -460,7 +461,7 @@ def test_a_transported_problem_leaves_an_older_problem_alone():
         assert _held(brain, PID) == before
 
 
-@pytest.mark.parametrize("arm_id", ["A1", "A4", "A4-shuf", "A0c", "A3c", "A0a", "A3a"])
+@pytest.mark.parametrize("arm_id", ["A1", "A4", "A4-shuf", "A0c", "A3c", "A0a", "A3a", "A3a-rand"])
 def test_every_arm_teaches_grows_and_passes_its_own_check(arm_id, monkeypatch):
     _two_attempts(monkeypatch)
     with home.throwaway_home(), _owner() as brain:
@@ -515,3 +516,44 @@ def test_an_arm_whose_switch_does_nothing_refuses(monkeypatch, arm_id, name, doe
         _percept_units(brain)
         with pytest.raises(G9ArmRefused, match=f"^{refusal}"):
             G9Arm(arm_id, pose=_c1d_pose, sleep_ticks=3).teach(brain, C1D)
+
+
+@pytest.mark.parametrize("arm_id", ["A0a", "A3a", "A3a-rand"])
+def test_a_drive_at_the_wrong_scale_refuses(monkeypatch, arm_id):
+    with home.throwaway_home(), _owner() as brain:
+        _percept_units(brain)
+        kw = _bound(brain, arm_id)
+        _checked(brain, arm_id, kw)
+        for name, refusal in (("rates", "G9_RATES_WRONG"), ("_input", "G9_DRIVE_WRONG")):
+            real = getattr(path_of, name)
+            with monkeypatch.context() as m:
+                m.setattr(path_of, name, lambda *a, real=real: 3 * real(*a))
+                with pytest.raises(G9ArmRefused, match=f"^{refusal}"):
+                    _checked(brain, arm_id, kw)
+
+
+def test_the_random_units_are_the_brains_with_their_weights_shuffled():
+    paths, heard, rows = {}, {}, {}
+    for arm_id in ("A0a", "A3a-rand"):
+        with home.throwaway_home(), _owner() as brain:
+            _percept_units(brain)
+            kw = _bound(brain, arm_id)
+            rows[arm_id] = _checked(brain, arm_id, kw)
+            paths[arm_id], heard[arm_id] = kw["factory"]["path"], _held(brain)
+            if arm_id == "A3a-rand":  # planted: the brain's own units under the control's name
+                actor = brain._g9_actors[C1D]
+                actor.factory["path"] = kw["factory"]["path"] = paths["A0a"]
+                with pytest.raises(G9ArmRefused, match="^G9_A3A_RAND_NOT_SHUFFLED"):
+                    _checked(brain, arm_id, kw)
+    own, drawn = (np.array(paths[a].pop("w")) for a in ("A0a", "A3a-rand"))
+    assert paths["A0a"] == paths["A3a-rand"]  # the same biases and constants
+    assert np.array_equal(np.sort(own, axis=1), np.sort(drawn, axis=1))
+    assert rows["A3a-rand"]["own_mean_rate"] == rows["A0a"]["mean_rate"] > 0
+    assert not np.allclose(own, drawn) and heard["A0a"] != heard["A3a-rand"]
+
+
+def test_random_units_that_never_fire_are_scored_and_not_refused():
+    with home.throwaway_home(), _owner() as brain:
+        _percept_units(brain).v_th = 1e9
+        row = _checked(brain, "A3a-rand", _bound(brain, "A3a-rand"))
+        assert row["distinct"] == 1 and row["mean_rate"] == 0.0

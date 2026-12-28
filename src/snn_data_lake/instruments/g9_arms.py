@@ -101,7 +101,7 @@ UNBUILT = {
 CONTROL_MODULES = {
     arm_id: f"snn_data_lake.instruments.{module}"
     for module, arm_ids in {
-        "g9_path_arms": ("A0a", "A0c", "A1", "A3a", "A3c", "A4", "A4-shuf"),
+        "g9_path_arms": ("A0a", "A0c", "A1", "A3a", "A3a-rand", "A3c", "A4", "A4-shuf"),
         "g9_feed_controls": ("A2", "A6", "A9", "A0-shuf"),
         "g9_wiring_freeze": ("A8-imp", "A8-rand", "A8-rule", "A11", "A11-planted"),
         "g9_shams": [
