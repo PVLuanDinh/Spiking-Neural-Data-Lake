@@ -2322,11 +2322,19 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
     # `actors`: a posed trial's registry (the adapter's `held_items_of`); None = the committed one
     actor = (owner._g9_actors if actors is None else actors)[problem.id]
     (epoch,) = problem.teach_epochs(seed, 1)
-    return tuple(
-        actor.read_held([[turn.text, turn.role, None] for turn in episode], pool=pool, **kw)
-        == episode[-1].label
-        for episode in epoch
-    )
+    right = []
+    for episode in epoch:
+        turns = [[turn.text, turn.role, None] for turn in episode]
+        right.append(actor.read_held(turns, pool=pool, **kw) == episode[-1].label)
+        rest(owner)
+    return tuple(right)
+
+
+def rest(owner):
+    """Night practice in pieces (`shared_home.Pieces`) may stop here for a tick. Else nothing."""
+    stop = getattr(owner, "_practice_rest", None)
+    if stop is not None:
+        stop()
 
 
 def _pose_batch(ledger, problem_id, named):
@@ -2779,9 +2787,9 @@ class CanonicalGrowthAdapter:
         binding, _ = self._require_engine()
         binding["owner"]._g9_trial_probe(self.problem.id)
 
-    def trial_open(self):
+    def trial_open(self, carried=0):
         """Idempotent, as the arm fork: one trial from the first admit or attempt after a commit or
-        a discard until the next."""
+        a discard until the next. `carried`: how many units already spent it takes up again."""
         if self._trial_open_here():
             self._require_engine()  # a dropped trial raises here, never reopens silently
             return
@@ -2789,9 +2797,23 @@ class CanonicalGrowthAdapter:
         owner, first = binding["owner"], 1
         if "floor" in self.growth_fix():  # (p) 14 point 5: until the first growth is spent
             spent = owner.grower.ledger.ledger(self.problem.id).spend_units
-            first = 1 if spent else FLOOR_UNITS // SHARED_BATCH
+            first = 1 if spent > carried else FLOOR_UNITS // SHARED_BATCH
         owner._g9_trial_open(self.problem.id, first)
         self._trial = owner._g9_trial
+
+    def trial_take_up(self, batches):
+        """Practice in pieces, after a restart: the unfinished trial's batches go into a new trial as
+        they were born. `batches`: their birth rows, one list for each, oldest first."""
+        from snn_data_lake.gates.unit_label_gate import require_admissible
+        from snn_data_lake.growth.grown_cascade import unit_from_birth_row
+
+        self.trial_open(sum(map(len, batches)))
+        for rows in batches:
+            ticket = require_admissible(
+                rows, resolve_problem=lambda p: p == self.problem.id, known_unit=lambda uid: False
+            )
+            self.admit([unit_from_birth_row(r) for r in rows], rows, ticket)
+            rest(self._engine_binding["owner"])
 
     def trial_fault(self):
         """None, or (side, why) as the door names it. A trial the door already dropped is a
@@ -3465,7 +3487,8 @@ class CanonicalGrowthAdapter:
         from snn_data_lake.readout import taught_problems as tp
 
         binding, _ = self._require_engine()
-        with binding["owner"]._r2_lock:
+        owner = binding["owner"]
+        with owner._r2_lock:
             _, actor = self._require_engine()
             check = self.growth_fix()["check"]
             items, wrong = tp.exam_items(self.problem, self.seed, check), []
@@ -3482,6 +3505,7 @@ class CanonicalGrowthAdapter:
                     label = self.problem.label(self.seed, item)
                     if answer != label:
                         wrong.append([text, answer, label])
+                    rest(owner)
             finally:
                 ids[:] = kept
         rule = {"rule": check} if check == "exam.v2" else {}
