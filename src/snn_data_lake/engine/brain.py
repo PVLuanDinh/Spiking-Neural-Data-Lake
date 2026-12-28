@@ -5615,11 +5615,31 @@ class Brain:
             )
         return None
 
+    @staticmethod
+    def _untaught(pid, lines, epoch):
+        """Why these lines are not of the form `pid` was taught in, or None: each word must stand where it
+        was taught, in its line."""
+        lines = [line.split() for line in lines]
+        taught = [[turn.text.split() for turn in episode] for episode in epoch]
+        known = {word for episode in taught for line in episode for word in line}
+        new = [word for line in lines for word in line if word not in known]
+        if new:
+            return f"I was never taught these words in {pid}: {' '.join(new)}."
+        for words, *seen in zip(lines, *taught, strict=True):
+            same = [line for line in seen if len(line) == len(words)]
+            if not same:
+                return f"I was never taught a line of {len(words)} words in {pid}."
+            moved = [w for w, *place in zip(words, *same, strict=True) if w not in place]
+            if moved:
+                return f"I was never taught these at that place in {pid}: {' '.join(moved)}."
+        return None
+
     def _posed_answer(self, message):
         """(reply, route) for a line "<problem id>: <text>" that names a posed reader of this brain, else None:
         row P11b's settled default, every other line stays on the learned route. A held read: nothing is
-        taught or journaled."""
-        from snn_data_lake.readout.posed_problem import PosedRefused
+        taught or journaled. A problem of several lines takes them with " / " between; one that combines
+        solved problems takes its parts' lines, in the parts' order."""
+        from snn_data_lake.readout.posed_problem import PosedRefused, is_compose
         from snn_data_lake.readout.taught_problems import growth_problem
 
         actors = getattr(self, "_g9_actors", None) or {}
@@ -5642,25 +5662,36 @@ class Brain:
                 return f"I have not solved {pid} yet.", route
             if self._r2_fault is not None or self._g9_trial is not None:
                 return f"I cannot read {pid} right now: my learning is stopped or mid-trial.", route
-            if "composite" in actor.factory:
-                return f"{pid} combines other answers; I cannot answer it from one line yet.", route
-            (epoch,) = growth_problem(pid).teach_epochs(actor.factory["seed"], 1)
-            if any(len(episode) > 1 for episode in epoch):
-                return f"{pid} needs more than one line; I cannot answer it here yet.", route
-            lines = [turn.text.split() for (turn,) in epoch]
-            taught = {word for line in lines for word in line}
-            words = text.split()
-            new = [word for word in words if word not in taught]
-            if new:
-                return f"I was never taught these words in {pid}: {' '.join(new)}.", route
-            same = [line for line in lines if len(line) == len(words)]
-            if not same:
-                return f"I was never taught a line of {len(words)} words in {pid}.", route
-            moved = [w for w, *place in zip(words, *same) if w not in place]
-            if moved:
-                return f"I was never taught these at that place in {pid}: {' '.join(moved)}.", route
+            factory = actor.factory
+            combined = is_compose(pid)
+            if "composite" in factory and not combined:
+                return f"{pid} combines other answers; I cannot answer it from its text yet.", route
+            read = [pid] if not combined else factory["composite"]["parts"]
+            lost = [p for p in read if p not in actors]
+            if lost:
+                return f"I cannot read {pid}: what I learned of {lost[0]} is not here.", route
+            taught = {}
+            for p in {pid, *read}:
+                (taught[p],) = growth_problem(p).teach_epochs(actors[p].factory["seed"], 1)
+            lines = [line.strip() for line in text.split(" / ")]
+            # every episode of a problem has as many lines, and a combined one's own cue never changes
+            sizes = [len(taught[p][0]) for p in read]
+            if len(lines) != sum(sizes):
+                return f"{pid} takes {sum(sizes)} lines (' / ' stands between two).", route
+            episodes = []
+            for p, size in zip(read, sizes, strict=True):
+                mine, lines = lines[:size], lines[size:]
+                why = self._untaught(p, mine, taught[p])
+                if why is not None:
+                    return why, route
+                turns = zip(mine, taught[p][0], strict=True)
+                episodes.append([[line, turn.role, None] for line, turn in turns])
             try:
-                return f"{pid}: {actor.read_held([[text, 'probe', None]])}.", route
+                if not combined:
+                    return f"{pid}: {actor.read_held(episodes[0])}.", route
+                heard = [actors[p].read_held(e) for p, e in zip(read, episodes, strict=True)]
+                cue = [[turn.text, turn.role, None] for turn in taught[pid][0]]
+                return f"{pid}: {actor.read_held(cue, parts=heard)}.", route
             except PosedRefused as exc:
                 return f"I cannot read {pid}: {exc}", route
 
