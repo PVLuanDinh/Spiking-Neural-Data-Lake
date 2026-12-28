@@ -494,6 +494,7 @@ def night_practice(
     A problem already started goes first, also when a new list leaves it out: `teach` leaves it as it is if
     it is over. Raises, and so stops practice, when the brain can't learn or a problem ended "brain lost".
     Throwaway homes only: `mark` and the pose refuse the live one."""
+    from snn_data_lake.readout.taught_problems import GS_PROBLEMS
 
     def night(brain):
         if not brain._g9_port_mode:
@@ -502,6 +503,12 @@ def night_practice(
             if getattr(brain, name, None):  # `teach` would end a listed problem for good
                 raise RuntimeError(f"NIGHT_NOT_READY: {name} is set, no problem was opened")
         ledger = brain.grower.ledger
+        for row in ledger.rows():  # each would end, or crash on, every listed problem from here on
+            pid = row.get("problem_id")
+            if row.get("state") == "SOLVED" and pid not in GS_PROBLEMS:
+                raise RuntimeError(f"NIGHT_NOT_READY: {pid} was solved, but is not on the list")
+            if row.get("reason") == CORE_VOID:
+                raise RuntimeError(f"NIGHT_NOT_READY: {pid} ended void, so this home is void")
         if ledger.flat_rule() is None:
             mark(ledger)
         started = [r["problem_id"] for r in ledger.events() if r.get("kind") == START_KIND]
@@ -510,8 +517,8 @@ def night_practice(
             teach(brain, pid, seed, exam=exam, source=source, floor=floor, **settings)
             if len(_rows(ledger, pid, START_KIND)) > before:
                 ends = [r.get("reason") for r in ledger._problem_rows(pid) if r["op"] == "state"]
-                if ends[-1:] == [BRAIN_LOST]:
-                    raise RuntimeError(f"{pid} ended: {BRAIN_LOST}")
+                if ends and ends[-1] in (BRAIN_LOST, CORE_VOID):
+                    raise RuntimeError(f"{pid} ended: {ends[-1]}")
                 return
 
     return night

@@ -408,10 +408,12 @@ class AppendBudget:
         src = "its own recent rate" if seeded == 0 else f"a window {seeded}/{len(recent)} seeded"
         return self._p95_of(recent) * FLOOD_FACTOR, src
 
-    def drop_tick(self) -> None:
-        """Forget the bytes since the last `end_tick`: work that is no tick's own (night practice)."""
+    def drop_tick(self) -> dict[int, int]:
+        """Forget the bytes since the last `end_tick`, and return them by tag: work that is no tick's own
+        (night practice)."""
         with self._lock:
-            self._tick_bytes = {}
+            taken, self._tick_bytes = self._tick_bytes, {}
+        return taken
 
     def end_tick(self) -> list[str]:
         """Close the tick; return violations (empty = green).

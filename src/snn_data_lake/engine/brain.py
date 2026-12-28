@@ -1009,6 +1009,7 @@ class Brain:
         # expires 2027-02-28. Adopted = Luan's yes to live taught growth, with a worker so the tick returns
         # fast; declined or lapsed = this argument and that function are removed.
         self._night_practice, self._practice_fault = night_practice, None
+        self._practice_bytes = 0  # what this night's practice wrote (`_practice_wrote`)
         self._practising = (
             False  # written under `_r2_lock`; chat reads no posed reader while it is up
         )
@@ -5054,6 +5055,7 @@ class Brain:
                 pass
         # last, on a finished tick: practice saves the brain, and a restart must not enter this night again
         if night_begins and self._night_practice is not None and self._practice_fault is None:
+            self._practice_bytes = 0
             with self._r2_lock:  # waits for a chat line that is being read
                 self._practising = True
             try:
@@ -5062,8 +5064,7 @@ class Brain:
                 self._practice_fault = f"{type(exc).__name__}: {exc}"
             finally:
                 self._practising = False
-            if self._append_budget is not None:  # a night's lessons are no flood of the next tick
-                self._append_budget.drop_tick()
+            self._practice_wrote()
         return "asleep" if asleep else "awake"
 
     # distinct-from: faculties/forward_model.py -- dynamics state, not telemetry.
@@ -5614,6 +5615,22 @@ class Brain:
                 f"learned route: clarify ({learned})",
             )
         return None
+
+    #: what one night of practice may write to the lake: a full-size problem solved at the eighth attempt wrote
+    #: at most 64 MB (measured 2026-12-28, seed 9900), so this leaves room for about 130 attempts
+    PRACTICE_NIGHT_BYTES = 2**30
+
+    def _practice_wrote(self):
+        """Call after each piece of practice: its bytes are no flood of the next tick, so they are taken out
+        of the tick's count and held against the night's own limit. Over it, practice stops by name."""
+        if self._append_budget is None:
+            return
+        self._practice_bytes += sum(self._append_budget.drop_tick().values())
+        if self._practice_bytes > self.PRACTICE_NIGHT_BYTES and self._practice_fault is None:
+            self._practice_fault = (
+                f"PRACTICE_BYTES: {self._practice_bytes} B in one night, over the limit of "
+                f"{self.PRACTICE_NIGHT_BYTES} B"
+            )
 
     def _posed_answer(self, message):
         """(reply, route) for a line "<problem id>: <text>" that names a posed reader of this brain, else None:
