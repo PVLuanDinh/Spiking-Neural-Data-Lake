@@ -161,6 +161,8 @@ def test_a_long_life_loses_nothing_unnamed(tmp_path):
 def test_a_spoiled_record_or_learner_is_refused_whole_and_named(lived, tmp_path):
     import shutil
 
+    from snn_data_lake.engine.brain import ARM_IDS
+
     home = tmp_path / "spoiled"
     empty = tmp_path / "empty"
     empty.mkdir()
@@ -178,7 +180,7 @@ def test_a_spoiled_record_or_learner_is_refused_whole_and_named(lived, tmp_path)
     assert got["nan"] == [["policy"], True], got["nan"]
     assert got["reward head"][0] == ["jepa"], got["reward head"]
     assert "flush fault: ['jepa']" in got["reward head"][1], got["reward head"]
-    assert sorted(got["gains"]) == ["arm", "arm_gains", "q"], got["gains"]
+    assert sorted(got["gains"]) == ["arm", *sorted(ARM_IDS)], got["gains"]
     assert got["held"] == [3, 0], got["held"]  # three faulty flushes in a row, then a clean one
     assert got["empty"] == [False, True] and got["only"] == ["policy"], (got["empty"], got["only"])
 
@@ -214,8 +216,10 @@ def test_the_census_has_a_reachable_red_of_every_kind():
     assert gaps({"brain._salience_calib.w": "2"}) == {"unreturned": ["brain._salience_calib.w"]}
     assert gaps({"brain._episode_window": "2", "brain._skills_state": "2"}) == {}
     # a dated line, before and after its date
-    assert gaps({"brain._nov_base": "2"}) == {}
-    assert gaps({"brain._nov_base": "2"}, today="2027-02-01") == {"overdue": ["brain._nov_base"]}
+    assert gaps({"brain._growth_stop._fed": "2"}) == {}
+    assert gaps({"brain._growth_stop._fed": "2"}, today="2027-02-01") == {
+        "overdue": ["brain._growth_stop._fed"]
+    }
 
 
 def test_the_rulings_name_every_record_and_no_field_twice():

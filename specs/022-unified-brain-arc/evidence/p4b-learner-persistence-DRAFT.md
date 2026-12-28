@@ -625,3 +625,23 @@ Owner of each: this thread. Date to decide: 2027-01-31. A dated line is a debt, 
 - A restart that is chosen waits for every record of 7.2. It does not wait for the dated lines. A crash or a reboot does not wait.
 - **Waiting does not save what a brain already running has learned in these stores.** Its code cannot write them, so its next restart
   loses them whatever is built. The wait protects what is learned afterwards. Luan is told both halves.
+
+### 7.6 Dated note, 2026-12-28: the stores of 7.3 that are now saved
+
+Built on batch 15's head 3f7104b2b, with the same mechanism as 7.2 (one record per learner, refused whole). Not reviewed yet.
+
+| record | what it holds | refused when it comes from |
+|---|---|---|
+| `baselines` | the running averages of the first table's third row, with the reliability averages | another perception encoder |
+| `curiosity` | progress averages per arm unit | another set of arm units |
+| `day_buffer` | the day's experience waiting for the night | another set of arm units |
+| `crossmodal` | sound-to-sight pairs | another vision or audio encoder |
+| `links` | `_reentrant._use` and `_assoc` | nothing: they are keyed by content |
+| `interoception`, `agency`, `surprise_progress`, `criticality`, `climb` | one faculty each | `criticality`: another size or seed; `climb`: another body |
+
+One change in how a tick runs: the first waking tick used to overwrite the surprise average with its own surprise. It now does so
+only when the average is still 0, so a restored average is blended, not replaced. A brain that was not restarted runs as before.
+
+Still not saved, same owner and date (2027-01-31): `_growth_stop` (its refit rows come back from the saved trajectory, its record of learning
+progress at each refit does not; the growth owner is asked) and the chat beliefs (`_recursive_tom`, `_tom_obj`, `_false_beliefs`).
+`NORD_TIME_CELLS_RESTORE` is unchanged.
