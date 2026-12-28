@@ -9,7 +9,7 @@ import pytest
 import test_module_home_isolation
 
 from snn_data_lake.engine.brain import make_brain
-from snn_data_lake.instruments import g9_arms, growth_confirm
+from snn_data_lake.instruments import g9_arms, g9_pilot, growth_confirm
 from snn_data_lake.instruments import g9_screen as sc
 from snn_data_lake.substrate import home
 
@@ -49,7 +49,7 @@ def test_the_screens_seeds_are_eight_of_g9s_own_and_registered_for_the_driver():
     for seed in sc.SEEDS:
         check_spacing(seed, G9_BLOCK)
         assert SEEDS[seed].startswith("G9's screen")
-    assert set(SEEDS) == {0, 9900, 672000, *sc.SEEDS}
+    assert set(SEEDS) == {0, 9900, 672000, *sc.SEEDS, *g9_pilot.SEEDS}
 
 
 @pytest.mark.parametrize(

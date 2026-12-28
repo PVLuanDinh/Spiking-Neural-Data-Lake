@@ -418,7 +418,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-24 (G3 shared brain on batch 8): measured by import on the merged tree: 410.
     # 2026-12-24 (landing batch 10 on batch 9): measured by import on the merged tree: 411.
     # 2026-12-27 (training core judge): + instruments.training_core_check, measured by import: 412.
-    assert len(S._MOVED) == 412 and "claustrum" not in S._MOVED
+    # 2026-12-28 (G9 pilot driver, on batch 14): + instruments.g9_pilot, measured by import: 413.
+    assert len(S._MOVED) == 413 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

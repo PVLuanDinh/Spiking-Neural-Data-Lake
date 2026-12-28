@@ -53,6 +53,11 @@ SEEDS = {
         (672064, 672192, 672256, 672320, 672448, 672512, 672576, 672640),
         "G9's screen (sign-off text r9, S5 and S9): exposed once, uncounted, only through g9_screen",
     ),
+    **dict.fromkeys(
+        (672704, 672768, 672832, 672896, 673024, 673088, 673152, 673216, 673280)
+        + (673344, 673408, 673472, 673536, 673600, 673664, 673728, 673792),
+        "G9's pilot (sign-off text r9, S7 and S9): spends no alpha, only through g9_pilot",
+    ),
 }
 ROW_PREFIX = "G9 ERET "
 MODULE = "snn_data_lake.instruments.g9_recut_run"
