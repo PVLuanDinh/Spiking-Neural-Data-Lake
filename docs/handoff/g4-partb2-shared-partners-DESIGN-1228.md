@@ -173,7 +173,10 @@ tissue and no second look is possible. No look, spending or futility rule applie
 Planted stage: 104 worlds, one seed each. H01: 8 partition seeds. 112 in all.
 
 - H01 partitions: 10358-10365 (this row's registered range).
-- Planted: 10366-10399 (34, the rest of that range) and 70 more, to be named by the keeper of the seed board.
+- Planted, in plan order: 10366-10399 (34, the rest of that range), then 261612-261681 (70). 261682-261686 are spare.
+- Free check, 2026-12-28: the keeper checked the seed board, main, PR 245 and the PC's folder names. This row searched the
+  text files at the tip of all 480 branches, single numbers and written spans: 10358-10399 is named as seeds only for Part
+  B2, and 261612-261686 is not named at all. Older commits were not searched. Nothing is claimed until A and B sign.
 - Development used 10060-10098 only. 10350-10357 stay spent.
 
 Measured cost: 150 to 250 core-seconds a world, so about 5.5 core-hours for the planted stage (about 1.5 hours on a
