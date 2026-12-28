@@ -676,10 +676,14 @@ problem again. Measured on a full-size home with two solved problems (`connect-p
 once plus the order (`_pack_plans`, `_unpack_plan`). Same home: 3.05 MB a save, the carriers read back equal, and they open in 0.17 s instead of
 1.8 s; a save takes about 0.2 s longer. Only the file changes: no digest, snapshot or live state sees this form. Older files open as
 before. Code older than this refuses a file written by it, and leaves it as it was.
+Before the live brain first runs this, its lake is backed up, and going back means that backup (reviewer B).
+`state()["learner_saved_bytes"]` counts what these saves have written since the start.
 
-**Step 2, a proposal, not built.** A solved problem is written once more and then only referred to.
+**Step 2, an accepted design, NOT BUILT (A and B, 2026-12-28).** At 1.2 MB a problem the need is not there yet. It is built when one of these is
+measured: a night over 200 MB, learner saves over 1 GB in one real day, or a save that holds the tick too long. The daily figure is
+looked at once, at the live brain's own sleep rhythm, before practice is switched on there. Owner: the engine thread, review by 2027-02-28.
 - Rule: an entry of the carrier map (a problem, or the shared population) of 100 kB or more whose bytes equal those in the last durable save is
-  written to a record of its own, `posed_part.<name>`. From then on the main record holds `{name, sha256}` in its place. When the entry changes,
+  written to a record of its own, `posed_part.<name>.<sha256>`. From then on the main record holds `{name, sha256}` in its place. When the entry changes,
   the main record holds it in full again, until it is unchanged for one save.
 - A kill loses nothing: the part is written first, the main record second, and a part is written only while the durable main record holds that
   entry in full. So no write ever replaces a part that the durable main record refers to.
@@ -689,4 +693,14 @@ before. Code older than this refuses a file written by it, and leaves it as it w
   1.2 MB a save while it is taught.
 - What still changes every night is the lake position, its digest, the rewiring count and the sleep notes. Not saving them when nothing else
   changed would only make the next start read more rows again, so they are still saved. A save with equal bytes is already not written.
-- Not reached by this: each save still builds every entry in memory (about 0.5 s a solved problem).
+- Not reached by this, each with the same owner and date: every save still builds every entry in memory (about 0.5 s a solved problem), and the
+  shared population (0.26 MB a solved problem, A's figure) goes out in full whenever any problem is taught.
+
+What the text and the build must hold before step 2 lands (A and B):
+- The sha256 is part of the part's name, so an older copy of the main record finds its own part or says that it is missing. A
+  consolidation drops the parts that the kept main record does not refer to, never one that it does.
+- The part is read back and its sha256 compared before the main record drops the full copy.
+- One function joins the parts, and every reader of the raw record (`replay_hydration.py` too) uses it or refuses.
+- A brain closed by one bad part names that part, and there is a named way back.
+- The test: teach, solve, quiet save, change, quiet save. The lake is cut after every record in it, and each cut opens with the same digests or is
+  refused as damaged. The same after a consolidation. Code with step 1 only refuses such a file and leaves it alone.

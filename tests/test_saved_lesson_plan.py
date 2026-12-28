@@ -124,6 +124,10 @@ def test_a_restart_gets_the_plan_back_and_an_old_file_still_opens(monkeypatch):
         assert written == _encode_state(plan)
         assert b._flush_interaction_learner()
         packed, written = saved()
+        sizes = [len(json.dumps(rec, sort_keys=True)) for rec in (full, packed)]
+        assert b.state()["learner_saved_bytes"] == sum(sizes)
+        assert b._flush_interaction_learner()  # nothing new: nothing written, nothing counted
+        assert b.state()["learner_saved_bytes"] == sum(sizes) and sizes[1] < sizes[0]
         assert written == _pack_plan(_encode_state(plan)) and look(b) == before
         b.close()
         for rec in (packed, full):
