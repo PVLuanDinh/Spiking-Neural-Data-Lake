@@ -3,12 +3,17 @@
 import copy
 import json
 import os
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import addition as ad
 import pytest
 
 nm, pr, ru = ad.nm, ad.pr, ad.ru
 SEED = 9048
+START = f"import sys; sys.path[:0] = {sys.path!r}; import addition as ad; run = ad.ru.Run({SEED}, sys.argv[2]); "
+START += f"[ad.set_to({SEED}, sys.argv[1], run) for _ in range(300)]"
 
 
 @pytest.fixture(autouse=True)
@@ -38,6 +43,14 @@ def test_a_and_b_become_the_brains_own_two_problems(part2, tmp_path):
     assert all(ru.TRUTH(i) == (one(i) & two(i)) for i in pr.TEXTS)
     with pytest.raises(SystemExit, match="refused"):
         ad.set_to(9015, part2, run)
+
+
+def test_steps_that_start_together_do_not_share_a_file(part2, tmp_path):
+    run = ru.Run(SEED, tmp_path / "root")
+    with ThreadPoolExecutor(3) as pool:
+        starts = [pool.submit(subprocess.run, [sys.executable, "-c", START, str(part2), str(tmp_path / "root")]) for _ in range(3)]
+    assert [s.result().returncode for s in starts] == [0, 0, 0]
+    assert set(run.read("grow")["problems"]) == {"A", "B"}
 
 
 def test_a_stopped_growth_starts_from_an_empty_home_once(tmp_path):

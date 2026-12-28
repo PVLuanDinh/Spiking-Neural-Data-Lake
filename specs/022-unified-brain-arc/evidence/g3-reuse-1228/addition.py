@@ -45,7 +45,10 @@ def set_to(seed, part2, run):
         raise SystemExit(f"refused: {part2} grew {sorted(grown)}, brain {seed} has {ids}")
     ru.PLAN, ru.TRUTH = plan, pr.rule(2, plan)
     ru.OLD = {name: (pid, step) for name, pid, step in zip("AB", ids, plan["q2"], strict=True)}
-    run.write("grow", {"solved": True, "problems": {n: grown[pid] for n, (pid, _) in ru.OLD.items()}})
+    mine = f"{run.path('grow')}.{os.getpid()}"  # the steps of one brain may start together
+    with open(mine, "w", encoding="utf-8") as f:
+        json.dump({"solved": True, "problems": {n: grown[pid] for n, (pid, _) in ru.OLD.items()}}, f)
+    os.replace(mine, run.path("grow"))
 
 
 def empty_again(run, step):
