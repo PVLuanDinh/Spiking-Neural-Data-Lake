@@ -229,6 +229,66 @@ def test_two_values_never_have_one_mark(make):
     assert g.content(make(1)) == g.content(make(1)) != g.content(make(2))
 
 
+def test_a_read_that_hears_the_return_port_is_never_kept(kept, monkeypatch):
+    """The return weights are in no mark. If a held read ever hears them, all is read (A)."""
+    actor, texts, _, saved = kept
+    reads, read = [], type(actor).held_output
+
+    def warm(a, episodes):
+        reads.append(len(episodes))
+        out = read(a, episodes)
+        a.last_held_afferents = "arrivals"
+        return out
+
+    monkeypatch.setattr(type(actor), "held_output", warm)
+    for _ in range(2):
+        reads.clear()
+        saved.check({PID: actor}, {PID: texts})
+        assert reads[-1] == len(texts)
+
+
+def _left_out(actor):
+    """(object, name) of all the mark leaves out for good, without what it marks apart."""
+    apart = {"population", "reader", "port", "factory", "_learned"}
+    apart |= {"units", "_units", "feed", "scopes", "equal_pulse"}
+    for thing in (actor, actor.reader, actor.port, actor.population):
+        kind = type(thing)
+        for name in sorted(g.NOT_IN_MARK[f"{kind.__module__}.{kind.__qualname__}"] - apart):
+            if name in vars(thing):
+                yield vars(thing), name
+    for name in g.PER_UNIT:
+        if name in actor.port.factory:
+            yield actor.port.factory, name
+
+
+def test_what_only_teaching_reads_moves_no_answer(kept, monkeypatch):
+    actor, texts, before, _ = kept
+    bound = dict(actor.factory.get("engine_binding") or {})
+    for name in g.TEACH_ONLY:
+        monkeypatch.setitem(actor.factory, "engine_binding", {**bound, name: "another"})
+        assert actor.held_output(texts) == before, name
+
+
+def test_what_the_mark_leaves_out_moves_no_answer(kept):
+    """If a read ever starts to use one of these names, this fails and the name has to go (A)."""
+    actor, texts, before, _ = kept
+    tried = []
+    for held, name in _left_out(actor):
+        was = held[name]
+        for other in (None, not was, 7):
+            held[name] = other
+            try:
+                assert actor.held_output(texts) == before, name
+            except AssertionError:
+                raise
+            except Exception:  # refused aloud, which the read made at every check would meet too
+                pass
+            finally:
+                held[name] = was
+        tried.append(name)
+    assert {"learned", "frozen_by", "_out_band", "probe", "drive", "birth_rows"} <= set(tried)
+
+
 def test_a_kept_answer_that_is_not_what_a_read_gives_is_loud(kept):
     actor, texts, _, saved = kept
     saved.always = len(texts)

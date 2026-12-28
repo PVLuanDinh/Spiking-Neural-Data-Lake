@@ -337,9 +337,11 @@ NOT_IN_MARK = {
 }
 #: keys of the bind factory's `engine_binding` that only teaching reads (25,600 lessons on a real brain)
 TEACH_ONLY = ("schedule", "projections")
-#: the return port's lists with one entry per unit or link: every read checks them whole, so the read made at
-#: every check does. The rest of its record counts (a source only some answers use is missed by one read)
-PER_UNIT = ("targets", "birth_rows", "attachments")
+#: the return port's lists with one entry per unit or link. Every read checks the first three whole, so the
+#: read made at every check does; the last is a record that no read uses. The rest of the port's record counts
+#: (a source only some answers use is missed by one read). The port's weights and rows are not in the mark
+#: because a held read starts from an empty return context; `check` makes sure of that at each real read
+PER_UNIT = ("targets", "birth_rows", "attachments", "wiring_refused")
 SLACK = 1e-9  # relative: a drive this close under a threshold counts as firing
 
 
@@ -514,6 +516,11 @@ class SavedReads:
             items = {} if old is None else old["items"]
             todo = sorted(set(np.flatnonzero(touched).tolist()) | due.get(pid, set()))
             got = actors[pid].held_output([episodes[pid][k] for k in todo]) if todo else []
+            if todo and not _read_cold(
+                actors[pid]
+            ):  # the return weights were heard, and no mark has them
+                own, todo = None, list(range(len(keys)))
+                got = actors[pid].held_output(episodes[pid])
             fresh = dict(zip(todo, got, strict=True))
             for k in due.get(pid, ()):
                 if not touched[k] and items[keys[k]] != fresh[k]:
@@ -569,6 +576,14 @@ class SavedReads:
         for pid, k in chosen:
             due.setdefault(pid, set()).add(k)
         return due
+
+
+def _read_cold(actor):
+    """Was the actor's last held read taken with no return arrivals at any unit?"""
+    from snn_data_lake.readout.posed_problem import afferent_digest
+
+    empty = {} if actor.port is None else {u.unit_id: [] for u in actor.population.units}
+    return actor.last_held_afferents == afferent_digest(empty)
 
 
 def add_units(population, count, scope):
