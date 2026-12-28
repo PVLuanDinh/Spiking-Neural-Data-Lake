@@ -19,7 +19,7 @@ import wg_longwake_read as lr  # noqa: E402
 
 ORDER = tuple(range(50500, 50562))  # board SEEDS.md L189, 62 fresh, disjoint from CI1 741000-743999
 # amendment 1 (B 1, C fold 1): full sha256 of the PC's framesA_f32.npy, sent apart from the file
-FRAMES_SHA = None
+FRAMES_SHA = "184259b6652141e5e3be6937d6e751a3eee62bc56813d7277f06f35488976218"
 PINNED = {  # runner hashes at the freeze commit; train_frames is checked for one value across rows
     "recurrent_pool": "4e7089a0065c", "d2_sweep": "76fbcb355ece", "e1_run": "5ef8c05c1b73",
     "wg_measure": "71c6e8000749", "wg_curve": "fbedea125684", "wg_wide": "d7f4109b9305",

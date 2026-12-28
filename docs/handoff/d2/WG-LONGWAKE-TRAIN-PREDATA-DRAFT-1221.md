@@ -171,7 +171,7 @@ the re-run rule. The frames, seeds, arms, blocks, probes, reds, lines, runner (8
    rows whose frames are not that file. Section 3 said the frames never leave the machine; this replaces that sentence.
    SHD is a public dataset, and the file holds no labels, no speakers and nothing from the lake. It goes to the
    project's shared folder, not to GitHub.
-   **PC file sha256: OWED BY THE KEEPER. Until it is here and in the reader, no seed can run.**
+   **PC file sha256 (from the keeper):** `184259b6652141e5e3be6937d6e751a3eee62bc56813d7277f06f35488976218`
 2. **Builds.** NATIVE_SHA becomes 79ecb06ffe48..., one Linux cp314t `_native` built with maturin from this branch's
    `native/` at fecff0f9 (in a temporary copy, `requires-python` lowered from 3.15 to 3.14; no Rust source changed).
    Every container uses that one file. It replaces the PC's cp315t build 1f304aabf4cc, which never ran a seed. On the
