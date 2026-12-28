@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 from test_g3_shared_home import ONE, SEED, TWO, _exams, _small
-from test_night_practice import OLD, PASSES, _made, _night, _result, _solved_one
+from test_night_practice import OLD, PASSES, _made, _result, _solved_one
 from test_r2_replay_hydration import _close_for_restart
 
 from snn_data_lake.engine.brain import Brain
@@ -118,8 +118,10 @@ def test_one_problem_a_night_also_in_pieces(monkeypatch):
     with home.throwaway_home():
         brain = _made(_pieces(100_000))
         try:
-            _night(brain)
-            assert _solved_one(brain) and TWO not in brain.grower.ledger.problem_ids()
+            _live(brain, lambda: brain._asleep)
+            while brain._asleep and not _solved(brain):  # the long rests end a piece of any size
+                brain.tick()
+            assert _solved(brain) == [ONE] and brain._asleep
             while brain._asleep:
                 brain.tick()
             assert TWO not in brain.grower.ledger.problem_ids()
@@ -297,7 +299,7 @@ def test_three_starts_without_an_attempt_stop_practice_until_the_pieces_are_larg
     with home.throwaway_home():
         brain = _made(None)
         _solve_one_first(brain)
-        for _ in range(sh.STARTS_WITHOUT_ATTEMPT + 1):
+        for _ in range(sh.STARTS_WITHOUT_ATTEMPT):
             until_in_a_trial(brain, 5, 3)
             brain.close()
             brain = _made(None)
@@ -306,8 +308,9 @@ def test_three_starts_without_an_attempt_stop_practice_until_the_pieces_are_larg
             brain.tick()
         assert brain._practice_fault.startswith("LedgerError: PIECES_TOO_SMALL")
         out = sh.outcome(brain, TWO)
-        assert out["batches_lost"] == 0 and out["taught_again"] >= 3 * sh.STARTS_WITHOUT_ATTEMPT
-        assert out["pauses_in_one_trial"] == sh.STARTS_WITHOUT_ATTEMPT + 1
+        assert out["batches_lost"] == 0 and out["pauses_in_one_trial"] == sh.STARTS_WITHOUT_ATTEMPT
+        # each start counts what the one before it lost; the refused one writes no row
+        assert out["taught_again"] >= 3 * (sh.STARTS_WITHOUT_ATTEMPT - 1)
         brain.close()
         brain = _made(_pieces(50))
         try:
