@@ -3,8 +3,9 @@
 # PY set, run.py beside this file, OUT outside the tree. Start it again after a stop: whole files are kept.
 set -u
 OUT=$1; HERE=$(cd "$(dirname "$0")" && pwd); mkdir -p "$OUT"; export OUT HERE
-SEEDS=$(sed -n '/^CLAIMED = (/,/)/p' "$HERE/run.py" | sed 's/#.*//' | grep -oE '[0-9]+' | tr '\n' ' ')
-[ "$(echo $SEEDS | wc -w)" = 28 ] || { echo "REFUSED: 28 claimed seeds"; exit 1; }
+[ -s "$HERE/CLAIMED" ] || { echo "REFUSED: no file CLAIMED with the board's line beside run.py"; exit 1; }
+SEEDS=$("$PY" -c "import re,sys; print(*eval(re.search(r'^SEEDS = (.*\))', open(sys.argv[1]).read(), re.M)[1]))" "$HERE/run.py")
+[ "$(echo $SEEDS | wc -w)" = 28 ] || { echo "REFUSED: 28 seeds"; exit 1; }
 one() {
   f="$OUT/$1-$2"; [ -e "$f.jsonl" ] && exit 0
   spent=$(cat "$OUT"/*.jsonl "$OUT"/*.part "$OUT"/*.stopped.* 2>/dev/null | "$PY" -c "import json,sys; print(int(sum(json.loads(l)['cpu'] for l in sys.stdin)))")

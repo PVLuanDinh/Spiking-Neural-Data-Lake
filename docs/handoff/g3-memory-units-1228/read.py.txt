@@ -9,7 +9,7 @@ import sys
 from math import comb
 from pathlib import Path
 
-CLAIMED = ()  # the 28 seeds, as in run.py
+SEEDS = (*range(9681, 9699), *range(9466, 9473), *range(9516, 9519))  # as in run.py
 KINDS = {"alif": "lif", "autapse": "autapse.cut", "dendritic": "dendritic.cut"}
 REPORTED = ["static", *(f"{k}.{how}" for k in KINDS for how in ("shuffled", "random"))]
 F16, F256 = "i.S1C0.f16", "i.S1C0.f256"
@@ -37,7 +37,7 @@ def load(out, practice):
             r = json.loads(line)
             same = {**rows.get((r["pid"], r["seed"], r["arm"]), {}), "cpu": 0} == {**r, "cpu": 0}
             assert same, f"REFUSED: {path.name}: {r['arm']} came out differently the second time"
-    seeds = sorted({s for _, s, _ in rows}) if practice else list(CLAIMED)
+    seeds = sorted({s for _, s, _ in rows}) if practice else list(SEEDS)
     assert practice or (len(seeds) == 28 and {s for _, s, _ in rows} == set(seeds)), "REFUSED: the 28 claimed seeds"
     return rows, seeds
 

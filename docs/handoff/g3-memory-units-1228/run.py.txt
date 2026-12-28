@@ -31,7 +31,10 @@ from snn_data_lake.readout import posed_problem as pp
 from snn_data_lake.readout import taught_problems as tp
 from snn_data_lake.substrate import home
 
-CLAIMED = ()  # the 28 seeds, written here by the commit that claims them
+SEEDS = (*range(9681, 9699), *range(9466, 9473), *range(9516, 9519))  # 28, in this order
+CLAIM = Path(__file__).with_name(
+    "CLAIMED"
+)  # holds the board's line; without it only spent seeds run
 SPENT = (9900, 9901)
 KINDS = {"alif": "lif", "autapse": "autapse.cut", "dendritic": "dendritic.cut"}
 REPORTED = ("static", *(f"{k}.{how}" for k in KINDS for how in ("shuffled", "random")))
@@ -206,7 +209,9 @@ def main():
     args.add_argument("--check", action="store_true")
     args = args.parse_args()
     pid, seed = args.problem, args.seed
-    assert seed in SPENT or seed in CLAIMED, "a spent seed, or one of the claimed"
+    assert seed in SPENT or (seed in SEEDS and CLAIM.exists()), (
+        "a spent seed, or one of the 28 once claimed"
+    )
     assert not args.check or seed in SPENT, "the checks are for spent seeds"
     done = args.out / f"{pid}-{seed}.jsonl"
     part = done.with_suffix(".part")
