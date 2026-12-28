@@ -111,6 +111,79 @@ def test_a_run_that_broke_off_is_never_run_again(tmp_path, monkeypatch):
     assert [r["void"][:11] for r in sc.load(tmp_path / "c1d-9900.jsonl")] == ["G9_ARM_LOST"] * 4
 
 
+def _cut(folder, monkeypatch, error, rows=1):
+    """A seed's run that broke off with `error` after `rows` arms."""
+
+    def broken(seed, problem_id, epochs, keep):
+        for arm in sc.ARMS[:rows]:
+            keep({"seed": seed, "arm": arm, "void": None, "read": {"right": 40, "cpu_s": 1.0}})
+        raise error
+
+    monkeypatch.setattr(sc, "run_seed", broken)
+    with pytest.raises(type(error)):
+        sc.main(["--seed", "9900", "--epochs", "1", "--out", str(folder)])
+
+
+def _whole_run(right, cpu_s):
+    def run_seed(seed, problem_id, epochs, keep):
+        for arm in sc.ARMS:
+            keep({"seed": seed, "arm": arm, "void": None, "read": {"right": right, "cpu_s": cpu_s}})
+
+    return run_seed
+
+
+AGAIN = ["--seed", "9900", "--epochs", "1", "--again", "container lost", "--out"]
+
+
+def test_a_seed_stopped_from_outside_is_repeated_whole_and_the_stop_is_kept(tmp_path, monkeypatch):
+    _cut(tmp_path, monkeypatch, MemoryError())
+    monkeypatch.setattr(sc, "run_seed", _whole_run(40, 2.0))  # only the clock differs
+    assert sc.main([*AGAIN, str(tmp_path)]) == 0
+    path = tmp_path / "c1d-9900.jsonl"
+    assert [r["void"] for r in sc.load(path)] == [None] * 4
+    head = json.loads(path.read_text().splitlines()[0])
+    assert head["again"] == "container lost" and head["start"] == 2
+    (part,) = (tmp_path / "parts").iterdir()
+    assert part.name == "c1d-9900.1.jsonl" and len(part.read_text().splitlines()) == 2
+    sc.compare(path)
+    with pytest.raises(sc.ScreenRefused, match="^DONE"):  # it finished: never again
+        sc.main([*AGAIN, str(tmp_path)])
+
+
+def test_a_repeat_that_gives_another_row_is_refused(tmp_path, monkeypatch):
+    _cut(tmp_path, monkeypatch, MemoryError())
+    monkeypatch.setattr(sc, "run_seed", _whole_run(41, 1.0))
+    sc.main([*AGAIN, str(tmp_path)])
+    with pytest.raises(sc.ScreenRefused, match="^REPEAT: .* N0"):
+        sc.compare(tmp_path / "c1d-9900.jsonl")
+
+
+def test_a_seed_that_failed_by_its_own_error_is_never_repeated(tmp_path, monkeypatch):
+    _cut(tmp_path, monkeypatch, RuntimeError("planted"))
+    with pytest.raises(sc.ScreenRefused, match="^FAILED: RuntimeError: planted"):
+        sc.main([*AGAIN, str(tmp_path)])
+    assert [bool(r["void"]) for r in sc.load(tmp_path / "c1d-9900.jsonl")] == [False] + [True] * 3
+    with pytest.raises(SystemExit):  # the reasons are a closed list
+        sc.main(["--seed", "9900", "--again", "looked wrong", "--out", str(tmp_path)])
+
+
+def test_the_reading_takes_two_containers_but_not_two_builds(lifted):
+    rows = _rows({"N0": 0, "N0R": 0, "A0": 8, "A5": 8})
+    for row in rows:
+        row["code"] = {**CODE, "machine": str(row["seed"])}
+    assert sc.reading(rows)["reading"] == "GO"
+    rows[0]["code"] = {**CODE, "machine": "x"}  # one arm of a seed on another machine
+    with pytest.raises(sc.ScreenRefused, match="^ROWS"):
+        sc.reading(rows)
+    rows[0]["code"] = {**rows[1]["code"], "native": "other"}
+    with pytest.raises(sc.ScreenRefused, match="^ROWS"):
+        sc.reading(rows)
+
+
+def test_a_rows_code_names_the_native_build():
+    assert len(sc.code_named()["native"]) == 64
+
+
 def test_a_failure_in_a5_keeps_the_three_finished_arms(tmp_path, monkeypatch):
     first = {"N0": [1], "N0R": [1], "A0": [1]}
 
@@ -132,7 +205,8 @@ def test_a_failure_in_a5_keeps_the_three_finished_arms(tmp_path, monkeypatch):
     monkeypatch.setattr(sc, "run_arm", run_arm)
     assert voids(tmp_path / "a") == [None, None, None, "G9_ARM_LOST"]
     path = tmp_path / "a" / "c1d-9900.jsonl"
-    path.write_text(path.read_text()[:-5])  # power lost in the middle of A0's row
+    whole = path.read_text()
+    path.write_text(whole[: whole.index('{"failed"')][:-5])  # power lost in the middle of A0's row
     assert [bool(r["void"]) for r in sc.load(path)] == [False, False, True, True]
     first["N0"] = [2]
     assert voids(tmp_path / "b") == ["G9_FIRST_ATTEMPT_DIFFERS"] * 3 + ["G9_ARM_LOST"]

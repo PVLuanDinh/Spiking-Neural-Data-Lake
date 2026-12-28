@@ -25,8 +25,18 @@ Named in the same commit, as the signed text asks:
 - **The one folder:** `/mnt/project-files/g9/screen-1228`. A claimed seed that names another folder is refused (`OUT`).
 
 **Where it runs: proposed, the cloud.** One A0 arm at the full 25 epochs took 500 s of teaching on one core there (seed 9901, c1d).
-At that rate the 32 arms are about 5 core-hours, plus the reads. M1's time is not measured there. All 8 seeds run on one machine and
-one Python, because the reading asks for one code version. If C and D want the PC, only the folder changes.
+At that rate the 32 arms are about 5 core-hours, plus the reads. C ruled the cloud fine from the code side on 2026-12-28, on the
+conditions below. A and B are asked to confirm the move. If it goes to the PC, only the folder changes.
+
+- One commit, one Python, one native build for all 32 arms, all named in every row; a seed's four arms in one container. The reading
+  refuses anything else. Two seeds may come from two containers.
+- **Stopped from outside is a closed list:** container lost, killed, time limit, out of memory, disk full. Such a seed is repeated whole
+  (`--again REASON`). The cut file is kept in `parts/`, the new file names the reason and the start's number, and the reading refuses if a
+  whole row of the cut run differs from the repeat in anything but clocks and code record.
+- **Any other error** is written into the seed's file, and that seed is never repeated. Its missing arms are VOID, so S5 sends the
+  screen back to C and D.
+- **OPEN: C asks for M1's time on a spent seed first. Not measured.** S2 keeps M1 unseen by G9 until the screen and the driver refuses M1 on
+  every seed but the claimed eight, so C and D say first whether, and how, a time-only run is allowed.
 
 ## 2. The blanks, and who fills them
 
@@ -42,7 +52,7 @@ one Python, because the reading asks for one code version. If C and D want the P
 
 ## 3. S2's check before any dev seed: done once, to repeat on the landed tree
 
-Exposed fixture seed 9901, c1d, through the screen's own poses, at PR 221's bb9b51e30 (2026-12-28). A check that the arms run, not a score.
+Exposed fixture seed 9901, c1d, through the screen's own poses (a scratch script named 9901 as the rehearsal seed, so it took no block), at PR 221's bb9b51e30 (2026-12-28). A check that the arms run, not a score.
 
 | Arm | Epochs per attempt | Attempts | Teaches | Units | Check passed at attempts |
 |---|---|---|---|---|---|

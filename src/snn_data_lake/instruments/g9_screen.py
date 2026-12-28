@@ -14,13 +14,18 @@ no unit, so an answer that differs is a fault and voids their rows.
 LOCKED while `VERDICT` or `BOARD_LINE` is blank. `hold` refuses every seed but the exposed fixture seed until the growth
 confirmation has passed and its stop rule does not apply. Filling them in is a dated commit that C
 and D review, never an argument or an environment variable. A claimed seed writes to the one folder
-`OUT`: "a seed is read once" holds per folder.
+`OUT`: "a seed is read once" holds per folder. A seed stopped from outside (`OUTSIDE`, a closed list) is
+repeated whole with `--again`; its cut file is kept in `parts/` and must equal the repeat, clocks aside.
+A seed that failed by its own error is never repeated.
 
 Bare invocation is the self-check. `--seed 9900 --epochs 1 --out DIR` is a rehearsal on c1d.
 """
 
 import argparse
 import contextlib
+import errno
+import glob
+import hashlib
 import json
 import os
 import sys
@@ -55,6 +60,11 @@ SHORT = (
     "G9_A5_GREW",
     "G9_BLOCK_BATCH:",  # a brain that ran past its seed's own numbers midway
 )
+
+
+#: a run stopped by one of these says nothing about the seed (reviewer C, 2026-12-28)
+OUTSIDE = ("container lost", "killed", "time limit", "out of memory", "disk full")
+CLOCKS = ("cost", "cpu_s", "code")  # what may differ between a cut run and its repeat
 
 
 class ScreenRefused(ValueError):
@@ -206,13 +216,22 @@ def void_first_attempts(rows):
     return rows
 
 
+def code_named():
+    """The code of a row: `growth_confirm.code_identity` and the native build's own bytes."""
+    from snn_data_lake import _native
+    from snn_data_lake.instruments.growth_confirm import code_identity
+
+    with open(_native.__file__, "rb") as f:
+        return {**code_identity(), "native": hashlib.sha256(f.read()).hexdigest()}
+
+
 def run_seed(seed, problem_id, epochs, keep):
     """All four arms of one seed; `keep(row)` saves each as it finishes. A5 needs A0's size, so it is
     void when A0's run fell short."""
     from snn_data_lake.instruments.growth_confirm import _same_code, code_identity
 
     check_run(seed, problem_id, epochs)
-    code, rows = code_identity(), []
+    code, named, rows = code_identity(), code_named(), []
     for arm_id in ARMS:
         size = None
         if arm_id == "A5":
@@ -223,7 +242,7 @@ def run_seed(seed, problem_id, epochs, keep):
             size = len(a0["taught"]["unit_ids"])
         rows.append(run_arm(seed, problem_id, arm_id, epochs, size))
         _same_code(code)
-        rows[-1]["code"] = code
+        rows[-1]["code"] = named
         keep(rows[-1])
 
 
@@ -231,9 +250,48 @@ def load(path):
     """One seed's four rows from its file. An arm the driver never finished is a VOID row, by name."""
     with open(path, encoding="utf-8") as f:
         head, *lines = f.read().split("\n")
-    rows = {r["arm"]: r for r in map(json.loads, lines[:-1])}  # the last piece is empty or cut off
-    lost = {**json.loads(head), "void": "G9_ARM_LOST: the driver stopped before this arm's row"}
+    done = [json.loads(line) for line in lines[:-1]]  # the last piece is empty or cut off
+    rows = {r["arm"]: r for r in done if "arm" in r}
+    why = next((r["failed"] for r in done if "failed" in r), "the driver stopped before its row")
+    lost = {**json.loads(head), "void": f"G9_ARM_LOST: {why}"}
     return void_first_attempts([rows.get(a, {**lost, "arm": a}) for a in ARMS])
+
+
+def set_aside(path):
+    """Move a cut seed's file to `parts/` before its repeat, and return the number of the new start."""
+    _need(os.path.exists(path), f"AGAIN: {path} was never started")
+    rows = load(path)
+    with open(path, encoding="utf-8") as f:
+        failed = [json.loads(x)["failed"] for x in f.read().split("\n")[1:-1] if '"failed": ' in x]
+    _need(not failed, f"FAILED: {''.join(failed)}; a seed's own error is never repeated")
+    _need(
+        any(str(r["void"]).startswith("G9_ARM_LOST") for r in rows),
+        f"DONE: {path} is whole; a seed is read once",
+    )
+    stem = os.path.basename(path).removesuffix(".jsonl")
+    parts = os.path.join(os.path.dirname(path), "parts")
+    os.makedirs(parts, exist_ok=True)
+    start = len(glob.glob(os.path.join(parts, f"{stem}.*.jsonl"))) + 1
+    os.rename(path, os.path.join(parts, f"{stem}.{start}.jsonl"))
+    return start + 1
+
+
+def _timeless(value):
+    if isinstance(value, dict):
+        return {k: _timeless(v) for k, v in value.items() if k not in CLOCKS}
+    return [_timeless(v) for v in value] if isinstance(value, list) else value
+
+
+def compare(path):
+    """Every whole row of a seed's cut runs equals the finished file's, clocks aside."""
+    folder, name = os.path.split(path)
+    now = {r["arm"]: _timeless(r) for r in load(path)}
+    stem = name.removesuffix(".jsonl")
+    for part in sorted(glob.glob(os.path.join(folder, "parts", f"{stem}.*.jsonl"))):
+        for row in load(part):
+            if not str(row["void"]).startswith("G9_ARM_LOST"):
+                same = _timeless(row) == now[row["arm"]]
+                _need(same, f"REPEAT: {part} and {name} differ on {row['arm']}")
 
 
 def _reached(row):
@@ -251,9 +309,11 @@ def reading(rows):
         and tuple(seeds) == tuple(sorted(SEEDS)),
         f"ROWS: want one row for each arm {ARMS} on each of the {SEEDS_WANTED} claimed seeds",
     )
-    one = {(r["problem"], json.dumps(r["code"], sort_keys=True)) for r in rows}
+    # containers may differ between seeds, never within one (C, 2026-12-28); the code never
+    one = {json.dumps([r["problem"], {**r["code"], "machine": None}], sort_keys=True) for r in rows}
     _need(
         len(one) == 1
+        and len({(r["seed"], r["code"].get("machine")) for r in rows}) == len(seeds)
         and rows[0]["problem"] == PROBLEM
         and rows[0]["code"]["clean"]
         and all(r["epochs"] == EPOCHS and not r["rehearsal"] for r in rows),
@@ -312,17 +372,18 @@ def self_check():
 
 
 def main(argv=None):
-    from snn_data_lake.instruments.growth_confirm import code_identity
-
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--seed", type=int)
     ap.add_argument("--epochs", type=int, default=EPOCHS, help="for a rehearsal only")
     ap.add_argument("--out", help="folder for the seed's file; an existing file is never replaced")
+    ap.add_argument("--again", choices=OUTSIDE, help="repeat a seed stopped from outside, by what")
     ap.add_argument("--read", metavar="DIR", help="print the reading of the claimed seeds' files")
     args = ap.parse_args(argv)
     if args.read is not None:
         paths = [os.path.join(args.read, f"{PROBLEM}-{s}.jsonl") for s in SEEDS]
         _need(all(map(os.path.exists, paths)), "ROWS: a claimed seed has no file")
+        for path in paths:
+            compare(path)
         print(json.dumps(reading([row for p in paths for row in load(p)])))
         return 0
     if args.seed is None:
@@ -336,11 +397,13 @@ def main(argv=None):
         f"OUT: a claimed seed's file goes to {OUT}",
     )
     path = os.path.join(args.out, f"{problem_id}-{args.seed}.jsonl")
+    start = 1 if args.again is None else set_aside(path)
     _need(not os.path.exists(path), f"DONE: {path} exists; a seed is read once")
 
     head = {"seed": args.seed, "problem": problem_id, "epochs": args.epochs}
-    head.update(rehearsal=args.seed == REHEARSAL_SEED, code=code_identity())
-    with open(path, "x", encoding="utf-8") as f:  # a run that broke off is not rerun; see `load`
+    head.update(rehearsal=args.seed == REHEARSAL_SEED, code=code_named())
+    head.update(start=start, again=args.again)
+    with open(path, "x", encoding="utf-8") as f:  # a run that broke off: see `set_aside`
 
         def keep(row):
             f.write(json.dumps(row) + "\n")
@@ -350,7 +413,12 @@ def main(argv=None):
                 print(json.dumps({k: row[k] for k in ("seed", "arm", "void")}), flush=True)
 
         keep(head)
-        run_seed(args.seed, problem_id, args.epochs, keep)
+        try:
+            run_seed(args.seed, problem_id, args.epochs, keep)
+        except Exception as e:
+            if not isinstance(e, MemoryError) and getattr(e, "errno", None) != errno.ENOSPC:
+                keep({"failed": f"{type(e).__name__}: {e}"})
+            raise
     return 0
 
 
