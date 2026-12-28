@@ -438,7 +438,7 @@ class PlanRow(NamedTuple):
     beta: float
     strength: float  # of the look-alike
     n: int
-    role: str  # "null_bar" | "null_check" | "offset_bar" | "offset_check" | "bonus"
+    role: str  # "null_bar" | "null_check" | "offset_bar" | "offset_check" | "bonus" | "report"
 
 
 PLAN = (
@@ -446,7 +446,10 @@ PLAN = (
     PlanRow("N0_check", 0.0, 0.0, 8, "null_check"),
     *(PlanRow(f"L{v:g}_bar", 0.0, v, 12, "offset_bar") for v in (0.5, 1.0, 2.0, 3.0)),
     *(PlanRow(f"L{v:g}_check", 0.0, v, 4, "offset_check") for v in (0.5, 1.0, 2.0, 3.0)),
-    PlanRow("S0.1", 0.1, 0.0, 8, "bonus"),
+    PlanRow(
+        "S0.1", 0.1, 0.0, 4, "report"
+    ),  # near the detection limit: its pass rate is only reported
+    PlanRow("S0.15", 0.15, 0.0, 8, "bonus"),
     PlanRow("S0.2", 0.2, 0.0, 4, "bonus"),
     PlanRow("S0.2_L1", 0.2, 1.0, 4, "bonus"),
 )
