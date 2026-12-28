@@ -1,6 +1,7 @@
-# The one 2,560-unit re-test for D3's two threshold rules and D2's mask: pre-data text, 2026-12-28 (d1, DRAFT)
+# The one 2,560-unit re-test for D3's two threshold rules and D2's mask: pre-data text, 2026-12-28 (d2)
 
-Not frozen. No seed is named or run. It needs: C and D (code), A and B (plan), and the board's seeds.
+No seed has run. C and D confirmed d1 (f1419dda2) with C's two folds; A's three changes are in this text; B's answer is
+needed before the first seed.
 
 ## 1. Why
 
@@ -22,7 +23,7 @@ changes only these things:
 | Changed | From | To | Why |
 |---|---|---|---|
 | born size | 256 | 2,560, by `make_reservoir(seed, 2560)` | the re-test axis |
-| ticks (D3 parts) | 600 | 6,000 | the readout has 2,561 features; 600 ticks give 300 training rows (wg_wide.py's reason) |
+| ticks (D3 parts) | 600 | 6,000 | 3,000 training rows for 2,561 features is the old ratio of 300 for 257, so the endpoint stays the same |
 | readout solve | one per channel and delay | one per delay | speed; a red pins it to `e1_run.capacity` within 1e-9 at 256 units |
 | D2 saturation cap | 0.6 x 256 | 0.6 x 2,560 | same share |
 | D2 climb moves | 8 entries | 80 entries | same share of the mask |
@@ -35,7 +36,8 @@ measured. TUNED is still the adopted setting, so the weight scale is not a quest
   its own mean threshold held fixed, constant 1.0.
 - **Part D2** (mask): 49 candidate wirings, 2 reds and the climb per seed.
 
-**Seeds asked:** 32 fresh for C4 and AMP together, and 8 fresh for D2 (the counts of the twin's null and of D2's). One look
+**Seeds (board SEEDS.md line 261):** 52860-52891 for C4 and AMP together, 52892-52899 for D2 (the counts of the twin's null
+and of D2's). All 470 remote branches were searched for 52860-52900: the only match is 52884 as a count in two G4 data files. One look
 each, no stopping early.
 
 ## 3. Decision rules
@@ -44,12 +46,14 @@ each, no stopping early.
 - VOID if the per-tick rule does not beat constant 1.0 (95% lower bound at or below 0; it did by +0.76 and +0.52 at 256
   units), or if either rule's mean memory at a gain is above 95% of the most the score can reach;
 - PASS if the 95% interval's lower bound is above 0 (one-sided 0.025, C4's own level);
-- NULL if not PASS and the detectable effect (power 0.8, from the seeds' own spread) is at most 0.10;
+- NULL if not PASS and the detectable effect is at most 0.10 (one-sided 0.025, PASS's own level, power 0.8, from the seeds'
+  own spread; the 256-unit record used 0.05, so this is stricter);
 - INCONCLUSIVE otherwise.
 
 The rule: any VOID gives VOID. PASS on both streams gives NULL NOT REPEATED. PASS on one stream only gives SPLIT: it
-returns to the reviewers and nothing is deleted, although the method's family needs C4 on both. Else NULL on at least one
-stream gives NULL REPEATED. Else INCONCLUSIVE.
+returns to the reviewers and nothing is deleted, although the method's family needs C4 on both. NULL beside
+INCONCLUSIVE is SPLIT too. NULL on both gives NULL REPEATED only if both upper bounds are also below +0.10; if not, the label
+is NULL, UPPER BOUND OPEN, with no deletion. INCONCLUSIVE on both gives INCONCLUSIVE.
 
 **AMP.** Twin minus its own fixed threshold, at spread W only: NULL REPEATED if the 95% upper bound is below +0.10; NULL
 NOT REPEATED if the lower bound is above +0.10; else INCONCLUSIVE. VOID first, if the twin does not beat its
@@ -65,7 +69,7 @@ NOT REPEATED. All 8 seeds below the band gives NULL REPEATED. Anything else is I
 |---|---|---|
 | NULL REPEATED | the rule is deleted in its own commit with the closing record; list below | record closed; there is no code to delete |
 | NULL NOT REPEATED | the code stays; C4's other family members, or the twin's reopening condition, get their own pre-data text. Nothing ships from this read | returns to C and D; nothing is built from this read |
-| SPLIT, INCONCLUSIVE, VOID | returns to the reviewers; no deletion | the same |
+| SPLIT, NULL UPPER BOUND OPEN, INCONCLUSIVE, VOID | returns to the reviewers; no deletion | the same |
 
 **Deletion list (D).** If only one rule goes, only its classes and tests go; the module, the hook and the dormancy row stay
 for the other. If both go: `reservoir/d3_per_tick.py`; its line in `snn_data_lake/__init__.py`, its dormancy row and its
@@ -73,7 +77,8 @@ self-check tier; the hook in `recurrent_pool.py` (`_set_thr`, `_thr_rule_on`, th
 pool's step and in the forward twin's); the two `getattr` reads in `engine/brain.py` (lines 216-217);
 `tests/test_d3_adaptive_threshold.py` and `tests/test_d3_ext_threshold.py`; the module count in `test_g8_move_gate.py`. The
 restore refusal in `brain.py` (line 625) stays: a saved record that names either rule must still be refused. After that
-`e1_run.py`, `e1_ampctl.py` and `retest2560.py` no longer run; the closing record names the last commit where they do.
+`e1_run.py`, `e1_ampctl.py` and `retest2560.py` no longer run; the closing record names the last commit where they do, and keeps the
+twin's reopening condition (it won 8 of 8 at 256 units where the input's strength carries the answer) (A).
 
 **Predictions, written before this text by the records:** all three nulls repeat (D for the twin; C and D for the mask). For
 the per-tick rule this thread expects the same.
@@ -85,10 +90,10 @@ the per-tick rule this thread expects the same.
 - The runner refuses a seed that is not written in it, an existing or unfinished output file, and code imported from another
   checkout. It fires the capacity parity red on every arm kind, the damage-trace parity red on each D2 seed's first mask, and
   D2's two instrument reds on every seed.
-- The reader refuses a `.part`, a missing, extra or duplicate cell (the exact list of cells and wirings), and rows written by code other than its own checkout's
+- The reader refuses a `.part`, a missing, extra or duplicate cell (the exact list of cells and wirings), a value that is not finite, and rows written by code other than its own checkout's
   (the src tree, the native build, the runners' and readers' hashes, Python and numpy); the runner refuses an unclean src. Its selfcheck reaches every label of every rule from planted cells.
 - A seed stopped from outside (kill, lost container, time limit, no memory, full disk) starts again from the beginning and is
-  listed. A red or any other error is not repeated and goes to the reviewers.
+  listed. The native build used is kept beside the results, since the reader needs its hash to match. A red or any other error is not repeated and goes to the reviewers.
 
 ## 6. Seen before the freeze
 

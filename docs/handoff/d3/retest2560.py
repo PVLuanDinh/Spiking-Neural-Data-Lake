@@ -34,8 +34,8 @@ from snn_data_lake.reservoir.d3_per_tick import per_tick_pool  # noqa: E402
 
 N = 2560
 TICKS = 6000  # train half 3,000 rows > 2,561 readout features (E1's 600 would give 300)
-D3_SEEDS = ()  # empty until the board lines are written here, in the freeze commit
-D2_SEEDS = ()
+D3_SEEDS = tuple(range(52860, 52892))  # board SEEDS.md line 261
+D2_SEEDS = tuple(range(52892, 52900))
 D3_STREAMS = ("rank1", "multi")
 LEVELS = (0.0, 0.05, 0.15, 0.30, amp.WAKE_W)
 CLIMB_MOVES = 80  # the same share of the mask's entries as 8 at 256 units

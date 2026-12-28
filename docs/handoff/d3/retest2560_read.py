@@ -36,7 +36,7 @@ def mde(x):
 
 def read_c4(mc, seeds):
     """mc[(stream, gain, arm, seed)] -> label per stream, then the rule's label."""
-    labels = []
+    labels, tops = [], []
     for st in rt.D3_STREAMS:
         arm = {a: np.array([[mc[(st, g, a, s)] for g in rt.e1.GAINS] for s in seeds])
                for a in ("adapt", "broken", "const")}
@@ -51,15 +51,16 @@ def read_c4(mc, seeds):
         else:
             lab = "NULL" if mde(x) <= DELTA else "INCONCLUSIVE"
         labels.append(lab)
-        print(f"C4 {st}: per-tick minus twin {m:+.3f} [{lo:+.3f}, {hi:+.3f}] mde {mde(x):.3f} | control "
+        tops.append(hi)
+        print(f"C4 {st}: per-tick minus twin {m:+.3f} [{lo:+.3f}, {hi:+.3f}] mde (one-sided .025, power .8) {mde(x):.3f} | control "
               f"per-tick minus const {ctrl[0]:+.3f} [{ctrl[1]:+.3f}, {ctrl[2]:+.3f}] | top share {top:.2f}: {lab}")
     if "VOID" in labels:
         return "VOID"
     if labels == ["PASS", "PASS"]:
         return "NULL NOT REPEATED"
-    if "PASS" in labels:
-        return "SPLIT"  # won on one stream only: back to the reviewers, no deletion (D 4)
-    return "NULL REPEATED" if "NULL" in labels else "INCONCLUSIVE"
+    if labels == ["NULL", "NULL"]:  # deletion also needs both upper bounds below the bar (A 2)
+        return "NULL REPEATED" if max(tops) < BAR else "NULL, UPPER BOUND OPEN"
+    return "INCONCLUSIVE" if labels == ["INCONCLUSIVE"] * 2 else "SPLIT"  # mixed: no deletion (D 4, A 1)
 
 
 def read_amp(mc, seeds):
@@ -119,8 +120,9 @@ def load(out, part, seeds):
         r = [json.loads(x) for x in (Path(out) / f"{part}-{s}.jsonl").read_text().splitlines()]
         srcs.add(json.dumps([r[0]["source"], r[0]["n"], r[0]["ticks"]], sort_keys=True))
         keys = [tuple(str(x.get(k)) for k in ("part", "stream", "gain", "level", "arm", "mask", "kicks")) for x in r]
-        if len(set(keys)) != len(keys) or not complete(part, r[1:]) or any(x["seed"] != s for x in r):
-            raise SystemExit(f"REFUSED: seed {s} has duplicate, missing or foreign rows")
+        if len(set(keys)) != len(keys) or not complete(part, r[1:]) or any(x["seed"] != s for x in r) or not all(
+                np.isfinite(v) for x in r[1:] for v in x.values() if isinstance(v, float)):
+            raise SystemExit(f"REFUSED: seed {s} has duplicate, missing, foreign or non-finite rows")
         rows[s] = r[1:]
     if srcs != {json.dumps([rt.source(), rt.N, rt.TICKS], sort_keys=True)}:
         raise SystemExit("REFUSED: rows come from other code than this checkout's")
@@ -140,13 +142,14 @@ def main(out):
 
 def selfcheck():
     """Each verdict is reachable from planted cells, and only from those."""
-    g, seeds = np.random.default_rng(0), range(32)
+    seeds = range(32)  # planted seeds alternate at mean +- sd, so every label is exact, not drawn
 
-    def c4(eff, sd, ctrl=0.5, base=1.0, other=None):
+    def c4(eff, sd, ctrl=0.5, base=1.0, other=None, sd2=None):
         x = defaultdict(float)
         for st in rt.D3_STREAMS:
             for s in seeds:
-                e = (other if other is not None and st == "multi" else eff) + sd * g.standard_normal()
+                last = st == "multi"
+                e = (other if last and other is not None else eff) + (sd2 if last and sd2 else sd) * (-1) ** s
                 for gain in rt.e1.GAINS:
                     x[(st, gain, "broken", s)] = base
                     x[(st, gain, "adapt", s)] = base + e
@@ -157,7 +160,7 @@ def selfcheck():
         x = {}
         for v in rt.LEVELS:
             for s in seeds:
-                x[(v, "broken", s)] = 1.0 + (ctrl if v == 0.30 else eff) + sd * g.standard_normal()
+                x[(v, "broken", s)] = 1.0 + (ctrl if v == 0.30 else eff) + sd * (-1) ** s
                 x[(v, "tmatch", s)] = x[(v, "const", s)] = 1.0
         return read_amp(x, seeds)
 
@@ -168,8 +171,9 @@ def selfcheck():
             return [{"mask": m, "kicks": k, "sigma": s, "ub": u, "pairs": 100} for m, k, s, u in base]
         return read_d2({s: seed_rows() for s in range(8)})
 
-    want = ["SPLIT", "NULL NOT REPEATED", "NULL REPEATED", "INCONCLUSIVE", "VOID", "VOID"]
-    got = [c4(0.2, 0.05, other=-0.05), c4(0.2, 0.05), c4(-0.05, 0.05), c4(0.0, 1.0), c4(0.2, 0.05, ctrl=0.0), c4(0.2, 0.05, base=4.9)]
+    want = ["SPLIT", "SPLIT", "NULL, UPPER BOUND OPEN", "NULL NOT REPEATED", "NULL REPEATED", "INCONCLUSIVE", "VOID", "VOID"]
+    got = [c4(0.2, 0.05, other=-0.05), c4(-0.05, 0.05, sd2=1.0), c4(0.055, 0.17),
+           c4(0.2, 0.05), c4(-0.05, 0.05), c4(0.0, 1.0), c4(0.2, 0.05, ctrl=0.0), c4(0.2, 0.05, base=4.9)]
     want += ["NULL REPEATED", "NULL NOT REPEATED", "INCONCLUSIVE", "VOID"]
     got += [am(0.0, 0.05), am(0.3, 0.05), am(0.1, 0.1), am(0.0, 0.05, ctrl=0.0)]
     want += ["NULL REPEATED", "NULL NOT REPEATED", "INCONCLUSIVE", "VOID"]
