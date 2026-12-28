@@ -1103,6 +1103,11 @@ The number claimed is fixed from the practice's rate per try, before the exam's 
 - **A growth that was restarted** has too low a time; it is marked, and its figure is not used without a word.
 - **It runs** on main after PRs 206 and 209 have landed, `src/` is compared, and A, B and D have read text and program.
 
+**Dated line, 2026-12-28 02:25Z, before the whole round starts. A departure from "on main, never a local merge", agreed by A (02:22Z) and B (02:23Z).** The owner wrote at 02:19Z "Run as much as you can on the cloud, everything" and at 02:20Z "never wait on anything, run as many sessions as you can for the build".
+- The whole round runs on batch 14's reviewed head 4f9157675, right after the repeat of section 11 of the practice plan, and only if all seven brains are equal in exams, units, answers and weights. The old rule was there so that the cost comes from code that lands; this head is that candidate, and the run gives a cost and no result.
+- Limit: 20 core-hours, less whatever the repeat takes above 5.8. Nothing else runs on its machine; if something does, it is named beside the figure.
+- The figure is always quoted as "measured on 4f9157675". If a loaded file changes before landing, A and B say whether it still holds. The round is not run again for that.
+
 ### 5.8 Two cuts that change no verdict (A's proposal, B's conditions, 2026-12-27 01:23Z; replaces the same points of 4.3, 4.4 and 5.2)
 **1. A step ends at its second failure.** Passing takes 3 of 4, so nothing after two failures can pass it.
 - Only steps 1 to 5. Step 0 and growth's own levels run all four, because growth's loop runs them.
