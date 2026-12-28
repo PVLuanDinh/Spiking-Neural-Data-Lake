@@ -28,3 +28,13 @@ What it does not show:
 **Cost:** 17.1 core-hours, 3.5 of them in the stopped first start: 3.4 a brain without the never-learned brains at 64 and 128, about 4.9 with them (those two are an estimate). Twenty brains: about 70 or about 100 core-hours. More unused problems, as A asked for a counted test, come on top.
 
 Correction to the first note: the first problem's rows were compared for all four seeds, the second's for 9923 and 9953. All are equal.
+
+**2026-12-28 12:25Z, A (11:50Z) and B (11:49Z) recounted from the raw rows and agree: 4 of 4, none void.** Their limits, to be said with the result:
+1. **A program without any history learns this problem too.** The counting program from zero (`rival_a` of practice.py, told the four words) has one answer left after 80, 52, 68 and 80 lessons on the same lesson orders, 0 of 224 wrong. The search over old answers names the pair after 12 to 16. That is the honest gain in lessons (A).
+2. **A table does as well as the neurons, and sooner:** the search's own table of the two old answers is right on all 224 texts from 12 to 16 lessons on, the group needs 8 to 48. Shown is that grown neurons can carry reuse, not that they do it better (B).
+3. **The never-learned brain can hardly win:** today's growth solved 0 of 30 problems of this size in G10's stage 1, and the hand-placed neurons that hear all four words (not a grown brain) miss the bar with 304 lessons. So it is compared with a way of growing known not to do it; 64 or 128 lessons would most likely show the same (A, B).
+4. **Switching off tests A's and B's own readers, not the group:** in all 28 readings with neurons off, the group errs exactly as a plain "both" over the two answers it was handed (A).
+5. **4 of 4 says little about the rate:** a true rate of one half gives it 1 time in 16; at 95% only "above 47%" (B).
+6. 9923 first meets the bar at 16 lessons, misses it at 32 and holds it from 48 (B).
+
+No test of its own is asked for. A and B: the 20-brain test of old answers comes first. A short addition on its seeds, written before its verdict is read, would cost about 23 core-hours instead of 70 to 100.
