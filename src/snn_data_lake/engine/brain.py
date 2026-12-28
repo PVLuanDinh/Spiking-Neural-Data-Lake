@@ -5793,6 +5793,18 @@ class Brain:
         pending = None
         if human:
             pending, self._route_pending = self._route_pending, None
+            # a person's correction (docs/handoff/rule-correction-1228) ends here, before anything that can read
+            # its words as an arm command, or learn from them as talk
+            from snn_data_lake.readout import corrections
+
+            told = corrections.chat(self, message)
+            if told is not None:
+                return {
+                    "reply": told,
+                    "route": "correction",
+                    "somatic_recall": None,
+                    **self.state(),
+                }
         learned = self._learned_route(message, human)
         # SECOND-ORDER ACCESS: read whether the current content reliably reached global availability
         # through the spiking second-order monitor, and cache its hold. Consumes the workspace's
@@ -5843,11 +5855,6 @@ class Brain:
 
         low = str(message).lower()
         named = None if is_command else self._posed_answer(message)
-        if human and not is_command:  # a person's correction (docs/handoff/rule-correction-1228)
-            from snn_data_lake.readout import corrections
-
-            told = corrections.chat(self, message)
-            named = named if told is None else (told, "correction")
         if named is not None:  # a posed problem the line names (row P11b)
             core, route = named
         elif not is_command and low.split(None, 1)[0:1] in (
@@ -8468,12 +8475,16 @@ class Brain:
                 value |= {"op": "correct_held", "fixed": fixed, "moved": moved}
             return self._correct_apply(value)
 
+    def corrections_off(self):
+        """CORRECT_LIVE: on the live home nothing is corrected, and no line that waits is touched."""
+        return self._g9_on_live_home()
+
     def _correct_copy(self, problem_id, teacher):
         """What every correction asks first. Returns the actor, and a call that copies it for the trial."""
         from snn_data_lake.readout.posed_problem import _need, correct_teacher
 
         _need(
-            not self._g9_on_live_home(),
+            not self.corrections_off(),
             "CORRECT_LIVE: a correction has no live caller yet (dormant; the first live use is Luan's)",
         )
         correct_teacher(teacher)

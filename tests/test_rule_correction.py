@@ -285,6 +285,50 @@ def test_a_stop_while_a_waiting_rule_is_taken_back_leaves_no_rule_behind(awake, 
         assert not list(corrections.folder().glob("*.json")) and _answers(brain, PID) == before
 
 
+def test_a_later_line_waits_behind_a_rule_and_counts_last(awake, monkeypatch):
+    brain, before, new = awake, _answers(awake, PID), _new(awake)
+    one = _case(brain)[0]
+    text = brain._g9_actors[PID].saved_episodes()[one][-1][0]
+    rule = corrections.say(f"correct {PID}: every {' '.join(RULE)} = {new}")
+    later = corrections.say(f"correct {PID}: {text} = {before[one]}")
+    assert corrections.step(brain) == {} and rule.exists() and later.exists()
+    monkeypatch.setattr(brain, "_asleep", True)
+    told = corrections.step(brain)
+    assert list(told) == [rule.name, later.name] and all(
+        c.startswith("done") for c in told.values()
+    )
+    now = _answers(brain, PID)
+    assert now[one] == before[one] and all(now[k] == new for k in _case(brain)[1:])
+    # put the fixture back
+    monkeypatch.setattr(pp, "RULE_REST", 1.0)
+    for k in _case(brain)[1:]:
+        turns = brain._g9_actors[PID].saved_episodes()[k]
+        assert brain.correct_posed(PID, turns, before[k], **WHO)["op"] == "correct"
+
+
+def test_on_the_live_home_no_waiting_file_is_touched(awake, monkeypatch):
+    corrections.say(f"correct {PID}: every awl bun = GOAL")
+    corrections.say(f"correct {PID}: undo")
+    (corrections.folder() / "1-bad.json").write_text("{half", encoding="utf-8")
+    names = sorted(p.name for p in corrections.folder().iterdir())
+    monkeypatch.setattr(type(awake), "_g9_on_live_home", lambda self: True)
+    assert corrections.step(awake) == {}
+    assert sorted(p.name for p in corrections.folder().iterdir()) == names
+    (corrections.folder() / "told.jsonl").write_text('{"cut', encoding="utf-8")
+    shown = corrections.show()
+    assert shown[0] == "broken: 1-bad.json" and shown[-1].startswith("broken row: ")
+
+
+def test_a_correction_never_reaches_the_arm(awake, monkeypatch):
+    called = []
+    monkeypatch.setattr(type(awake.brain), "chat", lambda self, m, **k: called.append(m) or "")
+    monkeypatch.setattr(awake, "_route_pending", {"a": "question"})
+    for words in ("open the gripper", "stop", "home"):
+        out = awake.respond(f"correct {PID}: {words} = GOAL", human=True)
+        assert out["route"] == "correction" and "CORRECT_NOT_SAVED" in out["reply"]
+    assert called == [] and awake._route_pending is None
+
+
 def test_a_line_taken_twice_after_a_crash_changes_nothing_more(awake):
     brain, old = awake, _answers(awake, PID)[0]
     text = brain._g9_actors[PID].saved_episodes()[0][-1][0]

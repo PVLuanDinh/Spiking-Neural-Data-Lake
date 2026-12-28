@@ -36,8 +36,8 @@ from snn_data_lake.substrate import home as _home
 LINE = re.compile(r"[Cc]orrect (\S+): (?:(every )?(.+) = (\S+)|undo)")
 #: who said it and how: the row names both
 TEACHERS = ("person:owner by chat", "person:owner by command")
-#: refusals that pass by themselves, or by the owner's yes: the line waits
-LATER = ("G9_TRIAL_OPEN", "CORRECT_LIVE")
+#: refusals that pass by themselves: the line waits
+LATER = ("G9_TRIAL_OPEN",)
 
 
 def folder():
@@ -121,7 +121,7 @@ def step(brain):
     from snn_data_lake.readout.posed_problem import PosedRefused
 
     told, rules = {}, {}  # rules: the rules still waiting, by problem
-    if brain._r2_fault is not None or brain._practising:
+    if brain.corrections_off() or brain._r2_fault is not None or brain._practising:
         return told
 
     def settle(path, held, came):
@@ -154,13 +154,16 @@ def step(brain):
         lines.append((path, held, said))
         if "words" in said:
             waiting.append(lines[-1])
+    waits = set()  # problems with a line that waits: a later line about one waits too, so the newest counts last
     for path, held, said in lines:
-        if "words" in said and not brain._asleep:
+        if said["problem"] in waits or ("words" in said and not brain._asleep):
+            waits.add(said["problem"])
             continue
         try:
             came = _try(brain, said, held["at"], held["teacher"])
         except PosedRefused as exc:
             if str(exc).startswith(LATER):
+                waits.add(said["problem"])
                 continue
             came = f"not changed: {exc}"
         except Exception as exc:  # set aside: it would stop every later line, each cycle again
@@ -196,15 +199,20 @@ def chat(brain, message):
 
 
 def show():
-    """What waits and what came of the last ten lines."""
-    lines = [
-        f"waits: {json.loads(path.read_text(encoding='utf-8'))['line']}"
-        for path in sorted(folder().glob("*.json"))
-    ]
+    """What waits and what came of the last ten lines. A file or a row that can't be read is named as such."""
+    lines = []
+    for path in sorted(folder().glob("*.json")):
+        try:
+            lines.append(f"waits: {_read(path)[0]['line']}")
+        except (ValueError, TypeError, KeyError):
+            lines.append(f"broken: {path.name}")
     told = folder() / "told.jsonl"
-    if told.exists():
-        for row in map(json.loads, told.read_text(encoding="utf-8").splitlines()[-10:]):
+    for text in told.read_text(encoding="utf-8").splitlines()[-10:] if told.exists() else ():
+        try:
+            row = json.loads(text)
             lines.append(f"{row['at']} {row['line']} -> {row['came']}")
+        except (ValueError, TypeError, KeyError):
+            lines.append(f"broken row: {text[:80]}")
     return lines or ["nothing was said"]
 
 
