@@ -190,17 +190,30 @@ cannot change the rounding.
   problems at once, 23 after a change of units, every one held against full reads: **0 differences**. Outside the
   full reads of rule (f): 17,664 answers in full, 1,737 s; limited 76 s. Only the first check read everything
   ("nothing kept"). All others found nothing touched and read the 8 of rule (e); each row names its reason (shadow2.log).
-- **What rule (f) costs** (C's problem that stays unsolved, small texts, seed 9900: 64 commits, 135 units, 206 checks): 19 full reads,
-  not 64. The first commit after a start, 15 with new units, and 3 at the ends of its runs. The other 48 commits held
-  lessons only and were limited; the return port moved at none of them. At 25 problems, at up to 50 minutes a full read
-  (estimate), that is about 16 hours for one such problem, against 53. A solved problem of 8 attempts takes 2 to 3.
+- **What rule (f) costs** (C's problem that stays unsolved, small texts, seed 9900: 64 commits, 135 units, about 205 checks). The
+  hours are for 25 problems at up to 50 minutes a full read (an estimate):
+
+  | | full reads at commits and ends | full reads elsewhere | in all | hours |
+  |---|---|---|---|---|
+  | side by side over (`beside` 0) | 19 | 0 | 19 | 16 |
+  | as a new process starts (`beside` 25) | 45 | 78 | 123 | 103 |
+  | the full check | | | 205 | 171 |
+
+  The 19: the first commit after a start, 15 with new units, 3 at the ends of its runs. The other 48 commits held lessons
+  only; the return port moved at none of them. A solved problem of 8 attempts takes 2 to 3 once side by side is over.
+- **OPEN for A and B: side by side starts at 25 again in every new process.** The practice problem of the shadow run had 23 checks after a
+  change of units, so a process that teaches one such problem never leaves it and saves nothing. Proposal: the
+  `saved_full_read` row carries what is left of the 25, and the next process on that home, with the same code, goes on from there.
+  Not built.
 - **Tests of rule (f)**: a commit after a return weight moved by one ulp is full, the same commit with nothing moved reads only
   the items of (e); a batch that came and was refused makes the next commit full; an old problem that reads otherwise after a stop behind a
   limited commit is found at the next start, and is let through when the ledger's row is taken away.
 - **Named limits of (f)**: the port's rows carry the ids of their events, which differ between a trial and the lake, so
   the port is marked from the committed brain right after the commit, whose state digest was checked against the trial's. An old answer
   that is corrected between a stop and the next start reads as moved there: loud, and only in a home stopped
-  behind a limited commit. A start on another machine than the last full read's is refused by name (`SAVED_READS_KEY`).
+  behind a limited commit. A void end (`CORE_VOID`) is written without the last read: it voids the home. A start with the
+  check off settles too if the home was taught with it (C); a night in pieces on such a home then has one full read without stops.
+  A start on another machine than the last full read's is refused by name (`SAVED_READS_KEY`).
 - **"Eleventh admission"**: no such code exists in the engine. The wording stands only in the threads of A and B and is
   replaced by this text.
 - **Joined with batches 16 to 20** (275da228d): a corrected answer counts as right (`newest_label`), with a test. Night practice

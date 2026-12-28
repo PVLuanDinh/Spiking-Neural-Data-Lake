@@ -8979,13 +8979,15 @@ class Brain:
     def saved_reads_settle(self):
         """Before a problem starts and before its end is written: if commits stand after the last full
         read, everything is read now. A new process has nothing kept to hold it against, so it is held
-        against the ledger's row; an answer that moved before the stop is found there (A+B 2026-12-28)."""
+        against the ledger's row; an answer that moved before the stop is found there (A+B 2026-12-28).
+        Also with the check off, where the home was taught with it before (C 2026-12-28)."""
         from snn_data_lake.readout.posed_problem import _need, platform_key
-        from snn_data_lake.readout.saved_reads import SavedReadsMissed
+        from snn_data_lake.readout.saved_reads import SavedReads, SavedReadsMissed
 
-        if self._g9_saved is None:
-            return
         rows = [r for r in self.grower.ledger.events() if r.get("kind") == "saved_full_read"]
+        off = self._g9_saved is None
+        if off and not rows:
+            return
         last = rows[-1] if rows else {"key": platform_key(), "commits": {}, "held": {}}
         if last["commits"] == self._g9_saved_commits():
             return
@@ -8997,14 +8999,22 @@ class Brain:
             for p, a in self._g9_actors.items()
             if a.reader.solved is not None and "composite" not in a.factory
         )
+        if off:
+            self._g9_saved = SavedReads()
         fresh = not self._g9_saved.kept
-        self._g9_saved_outputs(self._g9_actors, solved, full=True)
-        moved = [p for p, d in last["held"].items() if self._g9_saved_digests.get(p) != d]
-        if fresh and moved:
-            exc = SavedReadsMissed(dict.fromkeys(moved, "not the answers of the last full read"))
-            self._g9_saved_miss(exc)
-            raise exc
-        self.saved_reads_committed()
+        try:
+            self._g9_saved_outputs(self._g9_actors, solved, full=True)
+            moved = [p for p, d in last["held"].items() if self._g9_saved_digests.get(p) != d]
+            if fresh and moved:
+                exc = SavedReadsMissed(
+                    dict.fromkeys(moved, "not the answers of the last full read")
+                )
+                self._g9_saved_miss(exc)
+                raise exc
+            self.saved_reads_committed()
+        finally:
+            if off:
+                self._g9_saved = None
 
     def held_output_record(self, problem_id, actors=None, items=None):
         """SRC DIGEST ROW (A+B 2026-12-07 07:49Z): the held_out.v1 record of one actor: its held

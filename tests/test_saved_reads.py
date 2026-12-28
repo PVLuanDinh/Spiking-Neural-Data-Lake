@@ -593,10 +593,13 @@ def test_a_commit_is_read_in_full_when_anything_but_a_lesson_happened(placed):
         pop.units, pop.feed, pop.scopes, pop.equal_pulse, port.factory = held
 
 
-@pytest.mark.parametrize("compared", [True, False])
-def test_an_answer_that_moved_before_a_stop_is_found_at_the_next_start(monkeypatch, compared):
+@pytest.mark.parametrize("compared, saved", [(True, True), (True, False), (False, True)])
+def test_an_answer_that_moved_before_a_stop_is_found_at_the_next_start(
+    monkeypatch, compared, saved
+):
     """B 2026-12-28. PLANTED: the stop, right after a commit that was not read in full, and a
-    new process that reads one old problem otherwise. Without the row that is the new `before`."""
+    new process that reads one old problem otherwise. Without the row that is the new `before`.
+    C: also when the next start turns the check off."""
     _small(monkeypatch)
     with home.throwaway_home():
         brain = growth_confirm.make(9900)
@@ -627,7 +630,7 @@ def test_an_answer_that_moved_before_a_stop_is_found_at_the_next_start(monkeypat
             monkeypatch.setattr(PosedActor, "held_output", moved)
             if compared:
                 with pytest.raises(sr.SavedReadsMissed):
-                    shared_home.teach(brain, TWO, 9900, saved=True)
+                    shared_home.teach(brain, TWO, 9900, saved=saved)
                 assert ONE in json.loads(brain._g9_saved_report().read_text())
             else:
                 brain.saved_reads_on()
