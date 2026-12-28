@@ -595,3 +595,14 @@ were added. The other drivers and both grid pins are unchanged, and so is the `i
 the grid path. The hold stands. The A+B read owed in section 28 covers this too. Merged build (cloud): gate on seed 5,
 L0 103 of 103, L1 PASS at epoch 11 (`arc-a0a1-dev-1222/gate-seed5-main-549f93111.jsonl`); the same four test groups as
 section 28 pass (move gate 414). No A-read was made.
+
+## 33. Dated note 2026-12-28: gate-driver re-pin at main 0b5926467 (landing batches 11 to 15)
+
+Two drivers moved. `taught_problems.py` to 93b07d84f21b7b86c2760047269aa3815d7df31b: spare exam texts for the
+`gs` problems. `test_g0b_route_consumption.py` to c7cd247d41e0c48d6555707bb2598dae58544ff5: a fixture that
+frees each test's brain, no assertion changed. The other three drivers and both grid pins are unchanged, and so is the
+`i.S0C0` episode hash. No file under `reservoir/` moved. `engine/brain.py` gained night practice (off by default)
+and a chat answer for posed problems, and its lifelong learner no longer prunes; none of these is in the grid path. The
+hold stands. The A+B read owed in section 28 covers this too. Merged build (cloud): gate on seed 5, L0 103 of 103, L1
+PASS at epoch 11 (`arc-a0a1-dev-1222/gate-seed5-main-0b5926467.jsonl`); the same four test groups as section 28 pass
+(move gate 416). No A-read was made.
