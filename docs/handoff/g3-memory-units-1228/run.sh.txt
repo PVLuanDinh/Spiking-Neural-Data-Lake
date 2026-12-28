@@ -8,6 +8,7 @@ HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(git -C "$HERE" rev-parse --show-topl
 [ -s "$HERE/CLAIMED" ] || { echo "REFUSED: no file CLAIMED with the board's line beside run.py.txt"; exit 1; }
 [ -z "$(git -C "$ROOT" status --porcelain)" ] || { echo "REFUSED: the tree is not clean"; exit 1; }
 case "$OUT/" in "$ROOT"/*) echo "REFUSED: OUT lies in the tree"; exit 1;; esac
+exec 9> "$OUT/LOCK"; flock -n 9 || { echo "REFUSED: a start, or a leftover of one, still works"; exit 1; }  # every child holds it
 export HERE OUT PY PYTHONPATH="$ROOT/src" SNDL_LIVE_HOME_GUARD=1 NORD_HOME; NORD_HOME=$(mktemp -d)
 cd "$ROOT" && "$PY" - > "$OUT/ENV.$(date +%s%N).json" <<'P' || exit 1
 import hashlib, json, os, platform, subprocess

@@ -149,7 +149,9 @@ program refuses them until a file `CLAIMED` with the board's line stands beside 
   batch 0 (printed on seed 9900 for the three kinds; every arm takes the same path). The problem's words, the pool, the feed and the reader use the run's own number too.
 - Other parts of any Brain (curiosity, sleep, replay, their learners) draw from the seed plus 1 to 13, as in every Brain of this project. So
   9472 meets G5's 9473-9485 there and 9698 the 9700s. Nothing of this reaches a result: with those streams moved by five million, all rows
-  of a short f16 run on seed 9900 (32 lessons, growth in all three kinds) stay the same to the bit.
+  of a short f16 run on seed 9900 (32 lessons, growth in all three kinds) stay the same to the bit, and so do the f256 rows of the
+  first attempt, alif and alif cleared at the full 480 + 480 lessons. The counted run never ticks, sleeps or replays, as the short one: it only
+  teaches and reads (Brain's tick and sleep functions were watched: no call). The result names this overlap (the keeper's ask, 09:41Z).
 - Every branch was searched (495 refs, 15,772 text files) for these numbers, for ranges over them and for sums such as `9500 + s`. No run used
   them. What names them: the web lookup test's early note (9680-9694; its owner confirms only 9680 was used), RIW's first plan (9610-9699, never started, replaced by 52010 on), G9's proposal 9456-9472 (dropped, never claimed), G3's spares
   9516-9519 (never needed), one script's simulation number 9696 (no brain), a test's made-up values 9500-9599.

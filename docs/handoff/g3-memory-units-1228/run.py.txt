@@ -204,7 +204,9 @@ def cleared(actor, owner, problem, seed, lessons):
 
 
 def stopped(exc):
-    """75 when `exc` comes from full memory or a full disk (the machine's fault, not the program's), else 1."""
+    """75 when `exc` comes from full memory or a full disk (the machine's fault, not the program's), 130 for Ctrl-C, else 1."""
+    if isinstance(exc, KeyboardInterrupt):
+        return 130
     while exc is not None:
         if isinstance(exc, MemoryError) or getattr(exc, "errno", None) in (
             errno.ENOSPC,
