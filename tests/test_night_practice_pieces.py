@@ -136,11 +136,15 @@ def test_a_solved_problem_is_read_between_pieces_and_an_open_trial_does_not_noti
                     seen += 1
                     digest = brain._g9_trial["open_digest"]
                     assert brain._g9_actors[ONE].read_held([[text, "probe", None]]) == want
+                    assert brain._posed_answer(f"{ONE}: {text}")[0] == f"{ONE}: {want}."
                     trial = brain._g9_trial
                     now = {p: brain._g9_actors[p] for p in trial["slice"]}
                     assert brain._g9_slice_digest(now, brain._g9_population) == digest
                     assert brain.respond("hello there")["reply"]
             assert seen > 10
+            brain._g9_trial_open(ONE)  # someone else's trial: chat stays away, as before
+            assert "mid-trial" in brain._posed_answer(f"{ONE}: {text}")[0]
+            brain._g9_trial_discard()
             assert not [r for r in brain.grower.ledger.events() if r.get("kind") == sh.TRIAL_KIND]
         finally:
             brain.close()
