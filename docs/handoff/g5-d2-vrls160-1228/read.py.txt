@@ -83,4 +83,5 @@ if __name__ == "__main__":
         else:
             res = d2.read_cq_counted(records, d2._file_sha())
             res["parts_grown"] = {r["seed"]: r["and"].get("parts") for r in records}  # 9 units = one attempt
+            res["errors"] = {f"{r['seed']} {k}": r[k][e] for r in records for k in ("and", "null") for e in ("error", "refused", "void") if e in r[k]}
             print(json.dumps(res, indent=1, sort_keys=True, default=str))

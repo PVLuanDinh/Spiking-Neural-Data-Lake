@@ -7,11 +7,11 @@ from snn_data_lake.instruments import g5_part_d2 as d2
 
 
 def outside(exc):
-    """Full memory or disk, also inside an exception group or as the cause of another error (reviewer F)."""
+    """Full memory or disk, also inside an exception group or behind another error (reviewers E and F)."""
     if exc is None:
         return False
     inner = exc.exceptions if isinstance(exc, BaseExceptionGroup) else ()
-    return isinstance(exc, (MemoryError, OSError)) or any(map(outside, (*inner, exc.__cause__)))
+    return isinstance(exc, (MemoryError, OSError)) or any(map(outside, (*inner, exc.__cause__, exc.__context__)))
 
 
 seed, pid, epochs, out = int(sys.argv[1]), sys.argv[2], int(sys.argv[3]), sys.argv[4]
