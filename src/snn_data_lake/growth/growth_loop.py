@@ -3447,6 +3447,8 @@ class CanonicalGrowthAdapter:
                     if note is not None:
                         note(taught)
                 offset = 0
+            if trial:  # ruling 4D as amended: the lessons edited no solved problem's saved state
+                owner._g9_trial_check_states()
             if exam:
                 self.last_check = self.exam()
                 if by is not None:

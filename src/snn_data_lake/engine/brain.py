@@ -9284,22 +9284,27 @@ class Brain:
 
         return reservoir_fork(self._reservoir_of()).fingerprint()
 
-    def _g9_chat_digest(self):
-        """sha256 of the chat learner's whole snapshot, compared in memory only: a trial takes it twice
-        for every taught text. A posed carrier is a saved state already (plain JSON), so it goes in as
-        the digest of its own text, and its bound schedule and projections as a digest taken once for
-        each object: nothing edits them after the bind (`PosedActor._factory_copy`). `marshal` 2 writes
-        plain values bit for bit, without references, about seven times faster than text; every solved
-        problem is read here for every lesson. What it refuses goes in as text."""
+    @staticmethod
+    def _g9_sha(tree):
+        """sha256 of a tree of plain values. `marshal` 2 writes them bit for bit, without references,
+        about seven times faster than text; what it refuses goes in as text. Stricter than text: the
+        order of a dict counts too."""
+        try:
+            blob = marshal.dumps(tree, 2)
+        except ValueError:
+            blob = json.dumps(tree, sort_keys=True, default=repr).encode()
+        return hashlib.sha256(blob).hexdigest()
 
-        def sha(tree):
-            try:
-                blob = marshal.dumps(tree, 2)
-            except ValueError:
-                blob = json.dumps(tree, sort_keys=True, default=repr).encode()
-            return hashlib.sha256(blob).hexdigest()
-
+    def _g9_chat_digest(self, states=True):
+        """sha256 of the chat learner's whole snapshot, compared in memory only. A posed carrier is a
+        saved state already (plain JSON), so it goes in as its own digest, and its bound schedule and
+        projections as a digest taken once for each object: nothing edits them after the bind
+        (`PosedActor._factory_copy`). Without `states` the carriers stay out: a trial takes that one
+        twice for every lesson, and `_g9_trial_check_states` answers for them."""
         ixn = copy.copy(self.brain._ixn)  # the live learner's attributes are never swapped
+        if not states:
+            ixn._g9_carriers = {}
+            return self._g9_sha(ixn._snapshot())
         fixed, now, carriers = self.__dict__.setdefault("_g9_fixed_digests", {}), {}, {}
         for pid, carrier in (ixn._g9_carriers or {}).items():
             bound = (carrier.get("factory") or {}).get("engine_binding")
@@ -9310,13 +9315,48 @@ class Brain:
                     if type(part) not in (list, tuple, dict):
                         continue
                     # holds the object, so its id is not given out again
-                    now[id(part)] = fixed.get(id(part)) or (part, sha(part))
+                    now[id(part)] = fixed.get(id(part)) or (part, self._g9_sha(part))
                     slim[name] = now[id(part)][1]
                 carrier = {**carrier, "factory": {**carrier["factory"], "engine_binding": slim}}
-            carriers[pid] = sha(carrier)
+            carriers[pid] = self._g9_sha(carrier)
         self._g9_fixed_digests = now
         ixn._g9_carriers = carriers
-        return sha(ixn._snapshot())
+        return self._g9_sha(ixn._snapshot())
+
+    def _g9_chat_reference(self):
+        """A trial's reference for the chat learner's saved states: the objects themselves, held so that
+        none can be given out again, the digest of each one's whole contents, and the kinds of op after
+        which they were read."""
+        held = dict(self.brain._ixn._g9_carriers or {})
+        return {"held": held, "was": {p: self._g9_sha(s) for p, s in held.items()}, "ops": set()}
+
+    def _g9_chat_replaced(self, held):
+        """Whether the chat learner holds other saved states than these objects. A chat lesson, a publish
+        and a rollback put a new map there; nothing edits a saved state in place."""
+        now = self.brain._ixn._g9_carriers or {}
+        return list(now) != list(held) or any(now[p] is not state for p, state in held.items())
+
+    def _g9_trial_void(self, why):
+        from snn_data_lake.readout.posed_problem import PosedRefused
+
+        self._g9_trial = None
+        exc = PosedRefused(f"G9_TRIAL_VOID: {why}")
+        self._r2_close("g9_trial_chat", exc)
+        raise exc
+
+    def _g9_trial_check_states(self):
+        """Ruling 4D as amended (A+B 2026-12-28): the contents of the saved states the open trial holds
+        are as they were. Read before an attempt's exam and before a commit or a discard, so no row
+        rests on a trial that edited one; `_g9_trial_apply` says when else."""
+        from snn_data_lake.readout.posed_problem import _need
+
+        with self._r2_lock:
+            trial = self._g9_trial
+            _need(trial is not None, "G9_NO_TRIAL: no posed trial is open")
+            _need("chat" in trial, "G9_NO_REFERENCE: this trial never read the saved states")
+            chat = trial["chat"]
+            if any(self._g9_sha(s) != chat["was"][p] for p, s in chat["held"].items()):
+                self._g9_trial_void("a trial op edited a saved problem in the chat learner")
 
     def _g9_trial_open(self, problem_id, admissions=1):
         """trial_open (fork r1 3.1): deep-copy the slice into the trial registry, record the
@@ -9355,6 +9395,7 @@ class Brain:
                 "pool": self._g9_pool_structure(),
                 "keys": tuple(sorted(self._g9_actors)),
                 "refused": json.dumps(sorted(self._g9_refused), default=repr),
+                "chat": self._g9_chat_reference(),
             }
 
     def _g9_trial_probe(self, problem_id):
@@ -9364,25 +9405,33 @@ class Brain:
 
     def _g9_trial_apply(self, value, *, ticket=None):
         """The trial door (fork r1 3.2): the live door's checks and effect, on the trial registry
-        only. It can write nothing else: no append, no publish, no cursor, no committed actor."""
-        from snn_data_lake.readout.posed_problem import PosedRefused, _need
+        only. It can write nothing else: no append, no publish, no cursor, no committed actor.
+        Ruling 4D as amended: around every op the chat learner and WHICH saved states it holds; their
+        contents after the first op of a kind and every admission (an op that edits one does so because
+        they share an object), and before a chat lesson's new ones are taken as the reference."""
+        from snn_data_lake.readout.posed_problem import _need
 
         with self._r2_lock:
             trial = self._g9_trial
             _need(trial is not None, "G9_NO_TRIAL: no posed trial is open")
+            _need("chat" in trial, "G9_NO_REFERENCE: this trial never read the saved states")
+            if self._g9_chat_replaced(trial["chat"]["held"]):
+                self._g9_trial_check_states()
+                trial["chat"] = {**self._g9_chat_reference(), "ops": trial["chat"]["ops"]}
+            held, read = trial["chat"]["held"], trial["chat"]["ops"]
             saved = (self._g9_actors, self._g9_population)
-            chat = self._g9_chat_digest()
+            chat = self._g9_chat_digest(states=False)
             self._g9_actors, self._g9_population = trial["actors"], trial["population"]
             try:
                 answer = self._g9_door(value, ticket=ticket, mode="trial")
             finally:
                 trial["actors"], trial["population"] = self._g9_actors, self._g9_population
                 self._g9_actors, self._g9_population = saved
-            if self._g9_chat_digest() != chat:  # ruling 4D: R-NO-CHAT, checked per op
-                self._g9_trial = None
-                exc = PosedRefused("G9_TRIAL_VOID: a trial op moved the chat learner")
-                self._r2_close("g9_trial_chat", exc)
-                raise exc
+            if self._g9_chat_digest(states=False) != chat or self._g9_chat_replaced(held):
+                self._g9_trial_void("a trial op moved the chat learner")
+            if value["op"] == "admit" or value["op"] not in read:
+                read.add(value["op"])
+                self._g9_trial_check_states()
             return answer
 
     def _g9_trial_core(self, values):
@@ -9468,6 +9517,7 @@ class Brain:
             try:
                 for source, _ in trial["ops"][first:]:
                     self._g9_trial_apply(json.loads(source))
+                self._g9_trial_check_states()
                 _need(
                     self._g9_slice_digest(again["actors"], again["population"])
                     == self._g9_slice_digest(trial["actors"], trial["population"]),
@@ -9615,9 +9665,11 @@ class Brain:
             "population": population,
             "admissions": 0,
             "ops": [],
+            "chat": self._g9_chat_reference(),
         }
         try:
             answers = [self._g9_trial_apply(value) for value in values]
+            self._g9_trial_check_states()
         finally:
             self._g9_trial = None
         ids = [f"trial:{k}" for k in range(len(values))]
@@ -9655,10 +9707,9 @@ class Brain:
 
     def _g9_trial_discard(self):
         """trial_discard (fork r1 3.5): the trial registry is dropped; nothing was journaled."""
-        from snn_data_lake.readout.posed_problem import _need
 
         with self._r2_lock:
-            _need(self._g9_trial is not None, "G9_NO_TRIAL: no posed trial is open")
+            self._g9_trial_check_states()
             self._g9_trial = None
 
     def _g9_mark_append(self, value, *, cursor=True):
@@ -9694,6 +9745,7 @@ class Brain:
             trial = self._g9_trial
             _need(trial is not None, "G9_NO_TRIAL: no posed trial is open")
             _need(self._r2_fault is None, "common all-learning latch is closed")
+            self._g9_trial_check_states()
             fault = self._g9_trial_fault()  # before the open append, under the lock
             if fault is not None:
                 self._g9_trial = None
