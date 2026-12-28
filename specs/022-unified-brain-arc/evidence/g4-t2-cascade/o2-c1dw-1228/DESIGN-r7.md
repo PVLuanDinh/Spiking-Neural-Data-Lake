@@ -148,4 +148,35 @@ Every version since Dec 5, all on development or exposed seeds:
 | r4 | Dec 15 | K = 2, keep the best link | CORRECT 1 of 8: REFUSED |
 | r5 | Dec 15 | label-blind tie-break | CORRECT 2 of 8: REFUSED |
 | r6 | Dec 18 | earned credit, on c1d | PORT 0 of 4 |
-| r7 | Dec 28 | this text | practice in section 9 |
+| r7 | Dec 28 | this text | practice SEPARATES (section 11) |
+
+## 11. The practice reading (2026-12-28, 03:23Z-05:28Z, code 6fbb0fd9f, NOT COUNTED)
+All 56 rows in `practice-r7/`, the reading in `practice-r7-reading.json`.
+
+**SEPARATES. Both rules of section 9 hold.** Units until the solve (65 = not solved in 64):
+
+| Seed | CORRECT | POS-SHUFFLED | Difference |
+|---|---|---|---|
+| 10500 | 65 | 65 | 0 |
+| 10501 | 12 | 65 | 53 |
+| 10502 | 50 | 65 | 15 |
+| 10503 | 2 | 14 | 12 |
+| 10504 | 8 | 65 | 57 |
+| 10505 | 23 | 65 | 42 |
+| 10506 | 41 | 43 | 2 |
+| 10507 | 14 | 65 | 51 |
+
+- Contrast: t = 3.40 against the bar of 1.895, 7 degrees of freedom.
+- PORT: solved at unit 1 on 8 of 8, held-out texts right on 8 of 8.
+- INCAPABLE and INCAPABLE-SHUFFLED: unsolved on 8 of 8 each, although INCAPABLE kept a look-alike unit on 2 seeds.
+- Sham: 0 adoptions on 8 of 8, 0 solves, a witness kept on 7 of 8. Purity of those windows was 0.50 to 0.59, against 1.00
+  for the same units in CORRECT.
+- FROZEN: unsolved on 8 of 8, and no cell solved before an adoption.
+- A's rule: CORRECT solved on 7 of 8 (10580-10583 at units 10, 8, 9, 32, and 10501-10503). 10500 drew no witness. The row
+  of 10581 is the same at the new code, apart from the new purity field and the time.
+
+**Power (A).** Resampling these 8 pairs 20,000 times and reading with the frozen rules: SEPARATES in 98.3 %, from the
+learner's own solve units on both arms (`power_runs.py.txt`). The wiring draw gives the same figure, because every
+first witness drawn was kept, credited and solved at its own unit, in all 9 solved rows. So the assumption behind the
+sample size held here. Both figures rest on 8 pairs, and the same seeds also fed the figure before section 7
+(98.8 %, from 32 seeds). S stays 8.
