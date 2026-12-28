@@ -111,9 +111,11 @@ def lift_void(brain, said):
     `said`: the owner's words that allow it; they stand in the row. Allowed once in a home's life, in a new
     process (the fault closed the old one's learning), and only if the brain, as its journal rebuilt it, still
     has every answer right that it had right when it solved each problem: the taught texts of the first epoch,
-    not the exam's, and answers, not weights. Problems already ended void stay
-    ended. The home may practise again, but never counts for a measured claim (reviewer F, 2026-12-28): what
-    the faulty core taught earlier can answer right from another state; the row says so. P3 disposition, dated 2026-12-28: no caller; gone or in use by 2027-02-28. Returns the row."""
+    not the exam's, and answers, not weights. A combined skill has no such record yet, so a home that holds one
+    is refused by name. Problems already ended void stay ended. The home may practise again, but never counts
+    for a measured claim (reviewer F, 2026-12-28): what the faulty core taught earlier can answer right from
+    another state; the row says so. P3 disposition, dated 2026-12-28: no caller; gone or in use by 2027-02-28.
+    Returns the row."""
     from snn_data_lake.growth.growth_loop import held_items
     from snn_data_lake.readout.taught_problems import growth_problem
 
@@ -800,8 +802,9 @@ def night_practice(
             pid = row.get("problem_id")
             if row.get("state") == "SOLVED" and pid not in GS_PROBLEMS:
                 raise RuntimeError(f"NIGHT_NOT_READY: {pid} was solved, but is not on the list")
-            if row.get("reason") == CORE_VOID:
-                raise RuntimeError(f"NIGHT_NOT_READY: {pid} ended void, so this home is void")
+        if (void := void_row(ledger)) is not None:
+            pid = void["problem_id"]
+            raise RuntimeError(f"NIGHT_NOT_READY: {pid} ended void, so this home is void")
         if ledger.flat_rule() is None:
             mark(ledger)
         begun = (START_KIND, combined_skill.BUILD_KIND)
@@ -821,7 +824,8 @@ def night_practice(
 
         for pid in in_turn():
             before = len(_rows(ledger, pid, START_KIND))
-            if combine and not before and combined_skill.combine(brain, pid, seed):
+            fresh = not before and not ledger.run_ended(pid)  # a void end may stand without a start
+            if combine and fresh and combined_skill.combine(brain, pid, seed):
                 return
             teach(brain, pid, seed, exam=exam, source=source, floor=floor, piece=piece, **settings)
             if len(_rows(ledger, pid, START_KIND)) > before:
