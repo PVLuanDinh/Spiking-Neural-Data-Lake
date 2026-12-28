@@ -674,3 +674,24 @@ The owner chose "Switch it off (recommended)" on a card with two options (the ot
 - **The instrument:** `P-LL` stays in the census, so on this code its live arm removes nothing and it reads INERT,
   not as a new result. Section L's records stay readable at their own head and pin. The test that compares a real
   brain with the attempt's sweep now turns the prune on for itself.
+
+## O. Amendment M's dev check moves to the cloud (DATED PRE-DATA AMENDMENT, 2026-12-28; NOT IN FORCE until reviewers A and B both confirm; none of the 24 runs has started)
+
+Why: the owner asked on 2026-12-28 to "Run as much as you can on the cloud". Section M(e) allows one freeze only
+(`freeze-3.json`, the PC's native build), and a cloud run refuses under it. So the move needs this amendment.
+
+- **What changes:** the machine and its freeze. `freeze-4-cloud.json` has the same pin and the same instrument digest
+  as `freeze-3.json`; `build_fp` and `pyd_sha256` are the cloud container's Linux build. Head 59ded8b82,
+  `run_ey_dev.py.txt`, seeds 12001-12008, the arms, 900 ticks and one job at a time are unchanged.
+  `OMP_NUM_THREADS=2`, as in the counted read.
+- **What replaces what:** this is the ONE dev check. The PC run is withdrawn before it starts, so there are never two
+  results to choose between. `freeze-3.json` stays in the record, unused.
+- **What the platforms share and do not (measured first, on spent seeds 12011, 12013, 12016, 12018, live arm only, no
+  difference between arms looked at):** P-DP, P-LL, P-LAKE and P-SR removals, the P-LL level and scores, nights and
+  night ticks are equal to the PC's records. P-EY is not: its refit scores differ on nearly every refit and its
+  removals on all four seeds. The cloud equals itself on a repeat (12011, 12013; one thread or the default).
+- **What the result may be used for:** the SD, the seed count and `twin_loses` are read on cloud numbers, paired
+  within one machine. They plan a P-EY read made in the cloud. They do not plan one made on the PC; if the reserve
+  ever opens (section M(f)), it is read in the cloud under this platform or needs a new dev check.
+- **Unchanged:** every closing rule of section M, the expected end (INCONCLUSIVE), what nobody works out, the shut
+  reserve, and that no error is rerun.
