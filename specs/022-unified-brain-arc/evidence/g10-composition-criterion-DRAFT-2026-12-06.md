@@ -1121,6 +1121,24 @@ The number claimed is fixed from the practice's rate per try, before the exam's 
 - **This is the last change of code for the round** (B). Whatever gets faster later is said beside the figure and not measured again.
 - **The four are equal (15:48Z), so the new round counts and the old run is closed** at 8.8 core-hours. Every field of the four result rows is the same but time and memory; so are all weights and all grown units. The one difference is a new field of the reader, `given`, that is empty (no joined units) and that the old code doesn't have. The new times are 860, 909, 1,607 and 1,876 s: 1.5 core-hours in place of 8.0. The new run was paused for 8 minutes while the weights were compared.
 
+**RESULT of step b, 2026-12-28 17:52Z: whole.** Measured on de0901e34, not yet on main, without the ranking and the set grant (PRs 267, 269), with the limited check of saved answers off (PR 258). One start gives a cost and no rate.
+- **By hand (B):** the first problem repeats the grown check: 99 units, nothing wrong. The early end changed no answer.
+- **Six problems grown, all passed, nothing wrong on held-out texts:** 0.24, 0.25, 0.45, 0.52, 0.90 and, for the sixth kind, 0.72 core-hours. The fifth took 16 attempts and 117 units, the others 8 and 99. No restart. Memory grew to 4.1 GB.
+- **Sets read:** the covered problem's right set had 0 wrong in all four attempts, the other four at best 24 to 56 of 288. On the sixth kind the neighbour set had at best 23 wrong, the other four 48 to 53. No unit from before heard the sixth's pair.
+- **Used:** 3.7 core-hours (13,264 s). In all 91.9 of the 120 allowed.
+- **A start with its arms, before 5.8's cuts:** 7.8 core-hours if the first set tried is right, 12.1 at most with this start's tries and growth.
+- **The whole exam with 5.8's cuts:**
+
+| solved per try | seeds | growing the starts | all the rest | core-hours in all |
+|---|---|---|---|---|
+| .7 | 101 | 332 | 218 | 550 |
+| .8 | 89 | 261 | 218 | 479 |
+| .9 | 85 | 223 | 218 | 441 |
+
+  Reading PICK's sets twice on the first 20 starts only, not on all 84, saves 21 core-hours. It is already in these figures.
+- **What the figures rest on:** one start, one machine, one run at a time. The seeds of a start that never gets five sets are in; restarts and the ranking as built are not.
+- **Beside the figure.** On the machine: the paused old process with 2 GB of memory until 15:48Z, an 8-minute pause for the weight comparison, and from 17:33Z small file reads, git and code writing with a linter. No test and no other run.
+
 ### 5.8 Two cuts that change no verdict (A's proposal, B's conditions, 2026-12-27 01:23Z; replaces the same points of 4.3, 4.4 and 5.2)
 **1. A step ends at its second failure.** Passing takes 3 of 4, so nothing after two failures can pass it.
 - Only steps 1 to 5. Step 0 and growth's own levels run all four, because growth's loop runs them.
