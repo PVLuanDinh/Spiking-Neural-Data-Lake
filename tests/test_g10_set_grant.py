@@ -733,6 +733,31 @@ def test_9_a_healthy_brain_boots_with_a_gift_after_and_before_its_checkpoint(bra
             third.close()
 
 
+def test_9_after_a_crash_the_next_process_goes_on_teaching_like_one_that_did_not_crash(brain):
+    """The gift is only in the journal, not in a checkpoint, when the first process dies."""
+    _posed(brain)
+    _give(brain)
+
+    def go_on(b):
+        b._g9_trial_open(TWO)
+        for lesson in _lessons(b):
+            b._g9_trial_apply(lesson)
+        b._g9_trial_commit(_body())
+        held = {p: a.held_digest() for p, a in b._g9_actors.items()}
+        return held, b._g9_population.state(), _heard(b), _answers(b, TWO)
+
+    with _crashed(brain) as again:
+        after = go_on(again)
+        lists = again._g9_population.scopes
+        _close_for_restart(again)
+        third = gc.make(SEED)
+        try:
+            _healthy(third, lists)
+        finally:
+            third.close()
+    assert go_on(brain) == after
+
+
 def test_9_a_healthy_brain_boots_after_a_unit_was_removed(brain, monkeypatch):
     unit = _ids(brain, ONE)[0]
     monkeypatch.setattr(brain, "_g9_held", lambda actor, epoch, record=None: (True,) * len(epoch))
