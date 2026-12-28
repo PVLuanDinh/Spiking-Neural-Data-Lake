@@ -884,12 +884,12 @@ retention endpoint (E-RET), the 2026-12-14 tie rule (presized twin = A5 / leg L2
    least one step before the unit's own first spike, or before its window ends when it is silent
    (`g9_wiring_freeze.reachable`). It is an upper bound: it takes any other unit as a possible source and leaves out the
    link's delay, and a share above 0 doesn't show that the drawn links use it. So a share of 0 is enough to say "not run".
-   The smallest useful share, and the power check, are counted on the links each arm really draws, with their delays; the
-   share is proposed from practice on spent seeds and signed by A and B.
+   The smallest useful share, and the power check, are counted on the links each arm really draws that
+   can act, with their delays; the share is proposed from practice on spent seeds and signed by A and B.
 4. **When it is counted.** On one spent seed when M1 is registered, and again for each new growth source, `column.v2`
    included.
 5. **The arms.** A8-imp, A8-rand and the drawn reference A8-rule are built and off (`g9_wiring_freeze.WIRING` is None).
    A8-rule is drawn by our code from the measured distance rule, never grown; it decides nothing and never stands in for A0.
    Owner: the thread that built them ("Build G9's wiring and freeze controls"). With no growth source with reachable units
-   planned by 2027-02-28, they are deleted, and the row still says "not tested". Attachment of units to the pool is a different question, near A2, and would need
-   its own row and name.
+   planned by 2027-02-28, they are deleted, and the row still says "not tested". Attachment of units to the pool is a
+   different question, near A2, and would need its own row and name.

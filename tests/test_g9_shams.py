@@ -1,4 +1,4 @@
-"""G9's O3 shams: the hooks of A1, A2, A3c, A3a and A4 passing the signal unchanged, and their planted twins.
+"""G9's O3 shams: five paths' own hooks passing the signal unchanged, and their planted twins.
 
 Throwaway homes and G3's spent fixture seed 9900 only; no campaign seed is read.
 """
