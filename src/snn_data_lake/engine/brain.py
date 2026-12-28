@@ -1000,8 +1000,18 @@ class Brain:
         input_map=None,
         grower_kwargs=None,
         class_vocab=None,
+        night_practice=None,
     ):
         self._seed = int(seed)
+        # Called with this brain at the end of each night's first tick; None = no practice. The caller hands
+        # it in (instruments/shared_home.py::night_practice), so the engine imports no instrument. P3
+        # DISPOSITION, dated 2026-12-27: no live caller; owner = thread "Connect all built engine parts";
+        # expires 2027-02-28. Adopted = Luan's yes to live taught growth, with a worker so the tick returns
+        # fast; declined or lapsed = this argument and that function are removed.
+        self._night_practice, self._practice_fault = night_practice, None
+        self._practising = (
+            False  # written under `_r2_lock`; chat reads no posed reader while it is up
+        )
         # G10 prereg 2b (DRAFT): the settings a HARNESS handed this boot, or None. Never saved, never
         # written by the brain itself; set once, by adopt_harness_settings, on a throwaway home only.
         # Read by adopt and by posed_reader_lr (G3 N37.0: stamps a new posed bind's reader_lr).
@@ -5017,7 +5027,8 @@ class Brain:
         self.clock.step(light)
         self._baseline = self.clock.baseline()
         asleep = self.clock.consolidation_gate()
-        if asleep and not self._was_asleep:
+        night_begins = asleep and not self._was_asleep
+        if night_begins:
             self._enter_sleep()
         elif (not asleep) and self._was_asleep:
             self._enter_wake()
@@ -5041,6 +5052,18 @@ class Brain:
                     self._append_flood_last = v[:200]
             except Exception:  # noqa: BLE001 - accounting must never leave the tick
                 pass
+        # last, on a finished tick: practice saves the brain, and a restart must not enter this night again
+        if night_begins and self._night_practice is not None and self._practice_fault is None:
+            with self._r2_lock:  # waits for a chat line that is being read
+                self._practising = True
+            try:
+                self._night_practice(self)
+            except Exception as exc:  # shown in state(); no more practice in this process
+                self._practice_fault = f"{type(exc).__name__}: {exc}"
+            finally:
+                self._practising = False
+            if self._append_budget is not None:  # a night's lessons are no flood of the next tick
+                self._append_budget.drop_tick()
         return "asleep" if asleep else "awake"
 
     # distinct-from: faculties/forward_model.py -- dynamics state, not telemetry.
@@ -5494,6 +5517,8 @@ class Brain:
         }
         if self._harness_settings is not None:  # G10 prereg 2b: absent unless a harness set it
             out["harness_settings"] = dict(self._harness_settings)
+        if self._night_practice is not None:
+            out["night_practice"] = {"fault": self._practice_fault}
         return out
 
     _BENEVOLENCE_CUES = (
@@ -5590,6 +5615,55 @@ class Brain:
             )
         return None
 
+    def _posed_answer(self, message):
+        """(reply, route) for a line "<problem id>: <text>" that names a posed reader of this brain, else None:
+        row P11b's settled default, every other line stays on the learned route. A held read: nothing is
+        taught or journaled."""
+        from snn_data_lake.readout.posed_problem import PosedRefused
+        from snn_data_lake.readout.taught_problems import growth_problem
+
+        actors = getattr(self, "_g9_actors", None) or {}
+        message, refused = str(message), getattr(self, "_g9_refused", None) or {}
+        pid = max(
+            (p for p in {*actors, *refused} if message.startswith(f"{p}:")), key=len, default=None
+        )
+        if pid is None:
+            return None
+        route, text = f"posed reader ({pid})", message[len(pid) + 1 :].strip()
+        if self._g9_on_live_home():
+            return f"I cannot read {pid}: CHAT_POSED_LIVE: the first live use is Luan's.", route
+        if pid not in actors:
+            return f"I cannot read {pid}: what I learned of it could not be restored.", route
+        with self._r2_lock:
+            if self._practising:
+                return f"I am practising now; ask me about {pid} again later.", route
+            actor = actors[pid]
+            if actor.reader.solved is None:
+                return f"I have not solved {pid} yet.", route
+            if self._r2_fault is not None or self._g9_trial is not None:
+                return f"I cannot read {pid} right now: my learning is stopped or mid-trial.", route
+            if "composite" in actor.factory:
+                return f"{pid} combines other answers; I cannot answer it from one line yet.", route
+            (epoch,) = growth_problem(pid).teach_epochs(actor.factory["seed"], 1)
+            if any(len(episode) > 1 for episode in epoch):
+                return f"{pid} needs more than one line; I cannot answer it here yet.", route
+            lines = [turn.text.split() for (turn,) in epoch]
+            taught = {word for line in lines for word in line}
+            words = text.split()
+            new = [word for word in words if word not in taught]
+            if new:
+                return f"I was never taught these words in {pid}: {' '.join(new)}.", route
+            same = [line for line in lines if len(line) == len(words)]
+            if not same:
+                return f"I was never taught a line of {len(words)} words in {pid}.", route
+            moved = [w for w, *place in zip(words, *same) if w not in place]
+            if moved:
+                return f"I was never taught these at that place in {pid}: {' '.join(moved)}.", route
+            try:
+                return f"{pid}: {actor.read_held([[text, 'probe', None]])}.", route
+            except PosedRefused as exc:
+                return f"I cannot read {pid}: {exc}", route
+
     def respond(self, message, *, human=False):
         """Reply as the whole brain, SPEAKING FROM THE SELF-MODEL (no fixed status template).
 
@@ -5659,7 +5733,14 @@ class Brain:
         )  # consult the nightly-learned reasoning faculty (read-only)
 
         low = str(message).lower()
-        if not is_command and low.split(None, 1)[0:1] in (["imagine"], ["picture"], ["visualize"]):
+        named = None if is_command else self._posed_answer(message)
+        if named is not None:  # a posed problem the line names (row P11b)
+            core, route = named
+        elif not is_command and low.split(None, 1)[0:1] in (
+            ["imagine"],
+            ["picture"],
+            ["visualize"],
+        ):
             cue = message.split(None, 1)[1].strip() if len(message.split(None, 1)) > 1 else message
             perc = self.imagine(cue)  # generative model DOWNWARD -> synthesized percept
             core = (
