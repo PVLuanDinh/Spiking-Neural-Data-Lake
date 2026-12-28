@@ -280,6 +280,20 @@ def test_two_held_recipes_need_their_own_number_and_all_four_pairs_of_answers():
     assert cp.beyond_luck(both, [a, a], grown=99, combined=8) is None
 
 
+def test_a_brain_without_a_picker_is_taught_all_lessons_after_one_with_a_picker(small):
+    """Both in one process: the short list sits on the problem itself."""
+    for practice, n in ((_nightly(grown=24), 26), (sh.night_practice([TWO], SEED, **OLD), ALL)):
+        with home.throwaway_home():
+            brain = _made(practice)
+            try:
+                _arrive(brain, TWO, 26)
+                _night(brain)
+                (opened,) = [r for r in brain.grower.ledger._problem_rows(TWO) if r["op"] == "open"]
+                assert opened["n_codes"] == len(tp.GS_PROBLEMS[TWO].items(SEED, "teach")) == n
+            finally:
+                brain.close()
+
+
 def test_narrowed_lessons_pass_on_what_else_the_problem_is_asked(small, monkeypatch):
     """PR 227 gives `_items` a third argument, and the exam's reads always pass it."""
     asked, real = [], tp.Problem._items

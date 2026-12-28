@@ -685,6 +685,9 @@ def night_practice(
         started = [r["problem_id"] for r in ledger.events() if r.get("kind") == START_KIND]
         if picker is not None:  # a picked one may have been stopped before its first start
             started += picker.hold(brain, problems, seed)
+        else:  # another brain's picker in this process may have left them with few lessons
+            for pid in {*started, *problems} & GS_PROBLEMS.keys():
+                vars(GS_PROBLEMS[pid]).pop("_items", None)
 
         def in_turn():
             yield from dict.fromkeys(started)
