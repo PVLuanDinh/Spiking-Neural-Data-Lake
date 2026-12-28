@@ -23,6 +23,8 @@ SHA = {
     "models/nmnist_pack.npz": "9863a50ead6190ae94673c9687284b834a3e2de8aea2cb0c2c8d60faf06d385d",
     "models/shd_pack.npz": "295eef1755e2993ab5a77dcfb8f7f8cf3624181b50772d1fe4ca1bfc66e87c3a",
 }
+if os.environ.get("OMP_NUM_THREADS") != "2":
+    raise SystemExit("OMP_NUM_THREADS is not 2: refused")
 for env, rel in engine._PERCEPTION_ASSETS:
     got = engine._asset_sha(engine._model_asset(env, rel))
     if got != SHA[rel]:

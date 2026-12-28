@@ -675,7 +675,7 @@ The owner chose "Switch it off (recommended)" on a card with two options (the ot
   not as a new result. Section L's records stay readable at their own head and pin. The test that compares a real
   brain with the attempt's sweep now turns the prune on for itself.
 
-## O. Amendment M's dev check moves to the cloud (DATED PRE-DATA AMENDMENT, 2026-12-28; NOT IN FORCE until reviewers A and B both confirm this text; none of the 24 runs has started)
+## O. Amendment M's dev check moves to the cloud (DATED PRE-DATA AMENDMENT, 2026-12-28; IN FORCE: reviewers A and B both confirmed r1, 7151e0f65, at 02:33Z)
 
 Why: the owner asked on 2026-12-28 to "Run as much as you can on the cloud". Section M(e) allows one freeze only
 (`freeze-3.json`, the PC's native build), and a cloud run refuses under it. So the move needs this amendment.
@@ -694,13 +694,18 @@ Why: the owner asked on 2026-12-28 to "Run as much as you can on the cloud". Sec
   midway, nothing is finished elsewhere: stop, and go to A and B.
 - **One result (reviewers A and B).** This is the ONE dev check. Before the first run, the coordinator passes on the
   keeper's word that the PC never started it and has taken it off its list; the time of that word is written here.
-  If the PC did start it, this section is void.
+  If the PC did start it, this section is void. THE WORD, checked 2026-12-28 02:32Z: no sign that it ever started
+  (none of its output files outside the counted run's folder and one old test folder, no command in the keeper's
+  history), and it is off the PC's list for good.
+- **The cloud repeats itself with the files in place (reviewer A):** 12013, live arm, run again in the working container
+  before the first of the 24: the record is byte-identical.
 - **How close the two machines are, with the files in place** (live arm only, spent seeds 12011, 12013, 12016, 12018;
   no difference between arms looked at). P-DP, P-LL, P-LAKE and P-SR removals, the P-LL level and scores, nights
   and night ticks equal the PC's records on all four. P-EY's refit scores are equal on 12011 and 12018. On 12013
   and 12016 most refits differ (19 and 18 of 22), by up to 15 and 25 points on one refit, and the pooled score by
-  -3.2 and +2.9 points. P-EY units cut, cloud and PC, seed by seed: 36 and 36, 9 and 9, 11 and 7, 1 and 1. If the SD we get is about that size, the choice of machine moves the score as much as
-  pruning might, and that is said beside the count (reviewer B). It changes no rule.
+  -3.2 and +2.9 points. P-EY units cut, cloud and PC, seed by seed: 36 and 36, 9 and 9, 11 and 7,
+  1 and 1. If the SD we get is about that size, the choice of machine moves the score as much as pruning might, and
+  that is said beside the count (reviewer B). It changes no rule.
 - **What the result may be used for:** it plans a P-EY read made in the cloud, on the same recorded facts, or a new dev
   check. It opens nothing for the PC. The owed row names the platform and says "harm not measured, on either
   machine": the live brain runs on the PC.
