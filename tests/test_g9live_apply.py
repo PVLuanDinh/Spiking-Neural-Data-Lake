@@ -217,12 +217,17 @@ LIVE_ONLY_CENSUS = {
         "FEED_COLUMN_LIVE",
         "test_g3_f5_feed_law::test_f5_the_boot_scan_reads_door_admitted_columns_not_only_binding_tables",
     ),
+    # dated 2026-12-28 (G5 correction rule, item step): no live caller yet
+    "correct_posed entry": (
+        "CORRECT_LIVE",
+        "test_g5_correction::test_what_is_refused_by_name_before_anything_is_written",
+    ),
 }
 
 
 def test_the_live_predicate_census_is_complete_and_every_red_exists():
-    """B condition 1: src reads `_g9_on_live_home` at exactly 18 call sites in engine/brain.py (the
-    census's 20 lines name the refusals those sites gate), every refusal text exists in src, and
+    """B condition 1: src reads `_g9_on_live_home` at exactly 19 call sites in engine/brain.py (the
+    census's 21 lines name the refusals those sites gate), every refusal text exists in src, and
     every covering red exists as a test function. (growth_loop.py's two reads are pinned in
     test_only_tests_can_switch_the_live_predicate_off.)"""
     import ast
@@ -247,7 +252,8 @@ def test_the_live_predicate_census_is_complete_and_every_red_exists():
     # _g9_refuse_live_feed_columns (FEED_COLUMN_LIVE at boot); each is a census line above with
     # its red. PR 117 also moves this count (to 10): whichever lands second re-measures.
     # 2026-12-22, landing batch 4: both, measured on the merged tree: 14 + PR 102's four = 18.
-    assert len(calls) == 18, len(calls)
+    # 2026-12-28, G5 correction rule: + correct_posed (CORRECT_LIVE) = 19.
+    assert len(calls) == 19, len(calls)
     for refusal, red in LIVE_ONLY_CENSUS.values():
         assert f"{refusal}:" in brain_src, refusal
         mod, fn = red.split("::")
