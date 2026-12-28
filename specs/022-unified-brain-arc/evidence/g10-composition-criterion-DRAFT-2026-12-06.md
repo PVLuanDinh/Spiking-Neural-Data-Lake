@@ -1119,6 +1119,7 @@ The number claimed is fixed from the practice's rate per try, before the exam's 
 - **The equality covers four problems.** The fifth, the sets that are read and the growth for the sixth kind have no old rows beside them. The check of the early end, both ways, stays as signed.
 - **The figure is quoted as** "measured on de0901e34, not yet on main, without the ranking and the set grant (PRs 267, 269), with the limited check of saved answers off (PR 258)". If a loaded file changes before landing, A and B say whether it still holds.
 - **This is the last change of code for the round** (B). Whatever gets faster later is said beside the figure and not measured again.
+- **The four are equal (15:48Z), so the new round counts and the old run is closed** at 8.8 core-hours. Every field of the four result rows is the same but time and memory; so are all weights and all grown units. The one difference is a new field of the reader, `given`, that is empty (no joined units) and that the old code doesn't have. The new times are 860, 909, 1,607 and 1,876 s: 1.5 core-hours in place of 8.0. The new run was paused for 8 minutes while the weights were compared.
 
 ### 5.8 Two cuts that change no verdict (A's proposal, B's conditions, 2026-12-27 01:23Z; replaces the same points of 4.3, 4.4 and 5.2)
 **1. A step ends at its second failure.** Passing takes 3 of 4, so nothing after two failures can pass it.
