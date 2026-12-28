@@ -50,7 +50,7 @@ A pass can't exclude a small leak (A2): a model that answers by itself 5 times i
 **Test 2, "Is SNDL worth having?" (plain notes).** The same model answers the same sentences with SNDL, and with a plain file of notes in place of SNDL.
 - **The notes get:** the whole card, the hint which places matter (SNDL's programs are told that too), every lesson SNDL was taught, in its order and in the card's words. The model studies them once a home and writes its own summary, and has the summary and all lessons in view at each question. The last "Answer:" counts. If there is none, it gets a second try with everything in view again.
 - **Every prompt must arrive whole (B4).** The window is set by hand to at least prompt plus working, the cache is off where it hides tokens, and on every call the tokens sent are compared with the tokens read. A shortfall makes the home VOID. A VOID home is run again before there is a verdict.
-- 96 questions a home. An unclear answer counts as wrong on both sides. An error of the ears counts against SNDL.
+- 96 questions a home. An unclear answer counts as wrong on both sides. So does an answer of SNDL's that isn't on the card (B, Dec 28). An error of the ears counts against SNDL.
 - **SNDL takes a home** with at most 2 wrong AND the notes at least 9 more (A4). The notes take it by the same line turned round. These are round 1's lines in the signed contest plan.
 
 | Of 20 homes | Verdict |
