@@ -162,7 +162,7 @@ def test_the_settings_are_the_ones_g3_and_g10_use(monkeypatch):
             sh.night_practice([ONE], SEED)(brain)
         finally:
             brain.close()
-    settings = {"exam": "exam.v2", "source": "column.v2", "floor": "floor99.v1"}
+    settings = {"exam": "exam.v2", "source": "column.v2", "floor": "floor99.v1", "piece": None}
     assert seen == [(ONE, SEED, settings)]
 
 

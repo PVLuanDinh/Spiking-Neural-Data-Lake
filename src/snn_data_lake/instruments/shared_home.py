@@ -12,7 +12,12 @@ import threading
 import time
 import traceback
 
-from snn_data_lake.growth.grower import TRIAL_KIND, AdmissionRefused, taught_values
+from snn_data_lake.growth.grower import (
+    COMMIT_KIND,
+    TRIAL_KIND,
+    AdmissionRefused,
+    taught_values,
+)
 from snn_data_lake.growth.growth_loop import (
     EXAMS,
     FLOOR_SOURCES,
@@ -252,6 +257,25 @@ def _attempts(ledger, problem_id):
     """0 also for a problem that is not opened: its first start may end before the pose."""
     known = problem_id in ledger.problem_ids()
     return ledger.ledger(problem_id).attempts if known else 0
+
+
+def _trial_goes_on(ledger, problem_id):
+    """In pieces a stop leaves a trial at a known lesson, so the next start takes its units up again:
+    only if all were born in starts in pieces and no error came after a birth, in this start or later."""
+    pieces = born = broken = False
+    for row in ledger.rows():
+        if row.get("problem_id") != problem_id:
+            continue
+        kind = row.get("kind")
+        if kind == START_KIND:
+            pieces = "pieces" in row
+        elif kind == "unit":
+            born, broken = True, broken or not pieces
+        elif kind == FAULT_KIND:
+            broken = broken or born
+        elif kind in (COMMIT_KIND, TRIAL_KIND):
+            born = broken = False
+    return born and not broken
 
 
 def _pieces_too_small(ledger, problem_id, taught, piece):
@@ -521,14 +545,10 @@ def teach(
     end = _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core, piece)
     if end is not None and not solved():
         return ended(end)
-    posed = False
+    posed = keep = False
     try:
         reconcile_batches(ledger, problem_id)
-        # a start in pieces that raised no error stopped at a known lesson: its trial is taken up again
-        *_, last = [None, *_rows(ledger, problem_id, START_KIND)[:-1]]
-        faulted = {r["start"] for r in _rows(ledger, problem_id, FAULT_KIND)}
-        n = len(_rows(ledger, problem_id, START_KIND)) - 1
-        keep = bool(last and last.get("pieces")) and n not in faulted
+        keep = _trial_goes_on(ledger, problem_id)
         practice_rest(brain, long=True)
         loop = pose(brain, problem_id, seed, exam, source, quiet, floor, core, keep)
         practice_rest(brain, long=True)
@@ -548,6 +568,8 @@ def teach(
             cause = None
         if cause:
             return ended(CORE_VOID, refusal=f"{problem_id}: {cause}")
+        # `keep`: its trial was refused as it was taken up, after the pose
+        posed = posed or (keep and problem_id in brain.grower.problems)
         return ended(REFUSED if posed else BRAIN_LOST, refusal=f"{type(exc).__name__}: {exc}")
     except Paused as pause:
         start = len(_rows(ledger, problem_id, START_KIND))
