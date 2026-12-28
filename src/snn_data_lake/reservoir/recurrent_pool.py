@@ -2360,9 +2360,9 @@ class KernelLsmPool(LsmPool):
         enc = []
         count = {1: int(np.count_nonzero(self.w > 0)), -1: int(np.count_nonzero(self.w < 0))}
         joined, unit_ids, applied = {}, {}, []
-        pending, left, last = list(leaves), set(), rows[-1]
+        pending, left = list(leaves), set()
         for j, row in enumerate(rows):
-            n = n0 + j
+            n, last = n0 + j, row
             if row["n"] != n or type(row["n"]) is not int:
                 raise ValueError(f"REFUSED: join row {j} makes unit {row['n']}, this pool's is {n}")
             sign = _dale(row["sign"])
