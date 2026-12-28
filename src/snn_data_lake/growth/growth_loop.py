@@ -3112,17 +3112,20 @@ class CanonicalGrowthAdapter:
         )
 
     def held_items_many(self, held, full):
-        """`held_items_of` for all of `held` [(problem id, seed)] in one limited check, or None where that
-        check is off or an actor's own seed is another (they are then read one by one, in full)."""
+        """`held_items_of` for `held` [(problem id, seed)] in one limited check. Left out, and then read
+        one by one in full: a problem made of others, and one whose actor's own seed is another. {}
+        where that check is off."""
         binding, _ = self._require_engine()
         owner = binding["owner"]
         actors = {**owner._g9_actors, **self._registry(owner)}
-        if owner._g9_saved is None or any(
-            "composite" in actors[p].factory or actors[p].factory["seed"] != seed
+        plain = [
+            p
             for p, seed in held
-        ):
-            return None
-        read = owner._g9_saved_outputs(actors, [p for p, _ in held], full=full)
+            if "composite" not in actors[p].factory and actors[p].factory["seed"] == seed
+        ]
+        if owner._g9_saved is None or not plain:
+            return {}
+        read = owner._g9_saved_outputs(actors, plain, full=full)
         return {p: right for p, (_, right) in read.items()}
 
     def saved_reads(self, committed):

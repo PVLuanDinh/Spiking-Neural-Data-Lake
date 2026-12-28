@@ -8967,8 +8967,7 @@ class Brain:
         decision 2, signed text SAVED-CHECK-DESIGN-1228.md). Session only; never on the live home, and
         refused on a home where it once missed a change, until A and B have seen that home's report.
         (P3, dated 2026-12-28: off by default; owner = thread "Make saved-answer checks affordable at
-        scale"; expires 2027-02-28, by then on for practice or replaced by the version that looks at
-        what was added.)"""
+        scale"; expires 2027-02-28, by then on for practice or gone.)"""
         from snn_data_lake.readout.posed_problem import _need
         from snn_data_lake.readout.saved_reads import SavedReads
 
@@ -8987,24 +8986,39 @@ class Brain:
     def _g9_saved_outputs(self, registry, pids, *, full=False):
         """{problem: (its held_out.v1 items, one bool per item: right)} of plain solved actors, through the
         limited check. When it finds that it missed a change: the learning latches close, the report
-        goes beside the lake (no row), and this brain is back on full reads."""
+        goes beside the lake (no row), and this brain is back on full reads. `registry` None: the
+        committed one. In practice in pieces it stops after each text; if anything a read uses moved
+        in one it starts again, the third time without a stop."""
+        from functools import partial
+
+        from snn_data_lake.growth.growth_loop import practice_rest
         from snn_data_lake.readout.saved_reads import SavedReadsMissed
         from snn_data_lake.readout.taught_problems import growth_problem
 
-        actors = {p: registry[p] for p in pids}
+        def now():
+            held = self._g9_actors if registry is None else registry
+            return {p: held[p] for p in pids}
+
+        actors, stop = now(), None
+        if self._practice_rest is not None:
+            stop = partial(practice_rest, self) if self._g9_aside is None else self._g9_rest_inside
         epochs = {
             p: next(iter(growth_problem(p).teach_epochs(a.factory["seed"], 1)))
             for p, a in actors.items()
         }
         bare = {p: [[[t.text, t.role, None] for t in ep] for ep in e] for p, e in epochs.items()}
         try:
-            out = self._g9_saved.check(actors, bare, full=full)
+            for rest in (stop, stop, None):
+                actors = now()
+                out = self._g9_saved.check(actors, bare, full=full, rest=rest)
+                if out is not None and all(a is actors[p] for p, a in now().items()):
+                    break
         except SavedReadsMissed as exc:
             self._g9_saved_miss(exc)
             raise
         if full and self._g9_saved.last["full"]:
             self._g9_saved_digests = {
-                p: self.held_output_record(p, registry, items)["digest"] for p, items in out.items()
+                p: self.held_output_record(p, actors, items)["digest"] for p, items in out.items()
             }
         return {
             p: (
@@ -9086,7 +9100,7 @@ class Brain:
         self._g9_saved = saved
         fresh = not saved.kept and same and not seen
         try:
-            self._g9_saved_outputs(self._g9_actors, solved, full=True)
+            self._g9_saved_outputs(None, solved, full=True)
             moved = [p for p, d in last["held"].items() if self._g9_saved_digests.get(p) != d]
             if fresh and moved:
                 exc = SavedReadsMissed(

@@ -13,14 +13,16 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from test_g3_shared_home import ONE, TWO, Stop, _exams, _restarted, _run_all, _small
+from test_g3_shared_home import ONE, SEED, TWO, Stop, _exams, _restarted, _run_all, _small
 from test_g9_posed_actor import _bind
 from test_g10_shared_admit import _carriers, _counts, _pop, _trial_admit, _value_and_ticket
 from test_g10_shared_admit import _unit as _new_unit
 from test_multi_problem_port_2b import _port_brain, _sources
 from test_multi_problem_port_2di import _two
+from test_night_practice import OLD, PASSES, _made, _result
 from test_r2_replay_hydration import _private_brain
 
+from snn_data_lake.growth import growth_loop
 from snn_data_lake.growth.grower import REFUSAL_KIND
 from snn_data_lake.growth.growth_loop import LedgerError, held_items
 from snn_data_lake.instruments import g11_cost as g
@@ -150,7 +152,8 @@ def test_nothing_moved_reads_one_item_and_a_unit_for_another_problem_too(kept, m
     saved.check({PID: actor}, {PID: texts})
     g.add_units(actor.population, 1, ("another",))
     saved.check({PID: actor}, {PID: texts})
-    assert reads == [1, 1] and saved.last["touched"] == 0
+    # after the birth that one is read twice: on the units it hears, and on all
+    assert reads == [1, 1, 1] and saved.last["touched"] == 0
 
 
 def test_a_new_attribute_counts_without_being_named(kept):
@@ -544,10 +547,163 @@ def test_a_corrected_answer_counts_as_right_in_both_checks(monkeypatch):
             brain.close()
 
 
-def test_practice_in_pieces_refuses_the_limited_check():
-    """Its judge stops after each text; the limited check has no stop inside."""
-    with pytest.raises(ValueError, match="`saved` has no stops"):
-        shared_home.night_practice([ONE], 9900, piece=5, saved=True)
+# ---- the part that looks only at what was added ------------------------------------------------
+
+
+def _staged(pop):
+    """The population as every admission stages it: new objects that hold the same."""
+    return type(pop).from_state(pop.state())
+
+
+def test_only_a_unit_that_is_new_or_moved_is_copied(kept):
+    actor, *_ = kept
+    pop, last = actor.population, {}
+    first = sr._Units(pop, last)
+    other = _staged(pop)
+    again = sr._Units(other, last)
+    assert all(a is b for a, b in zip(first.held, again.held, strict=True))
+    assert again.moved_from(first) == ([], [])
+    other.feed[7][2] += 1.0  # in place
+    other.units = (*other.units, replace(other.units[0], unit_id=99))
+    other.feed = [[*row, row[0]] for row in other.feed]
+    now = sr._Units(other, last)
+    assert now.moved_from(first) == ([2, 4], [2])
+    assert [a is b for a, b in zip(first.held, now.held, strict=False)] == [True, True, False, True]
+    assert sr._Units(pop, last).moved_from(first) == ([], [])  # back: equal, if not the same
+
+
+@pytest.mark.parametrize("name", CHANGES)
+def test_a_read_on_the_units_a_problem_hears_is_the_read_on_all(kept, name):
+    actor, texts, *_ = kept
+    CHANGES[name][0](actor.population)
+    g.add_units(actor.population, 5, ("another",))
+    whole, before = actor.held_output(texts), sr.content(actor.reader)
+    own = sr.on_own_units(actor)
+    assert {u.unit_id for u in own.units} == {
+        u.unit_id for u in actor.units if PID in (actor.population.scopes.get(u.unit_id) or (PID,))
+    }
+    assert own.held_output(texts) == whole
+    assert sr.content(actor.reader) == before and actor.held_output(texts) == whole
+
+
+def test_a_full_check_reads_every_text_on_its_own_units_and_a_few_on_all(kept, monkeypatch):
+    actor, texts, before, saved = kept
+    g.add_units(actor.population, 5, ("another",))
+    reads, read = [], type(actor).held_output
+
+    def count(a, episodes):
+        reads.append((len(a.units), len(episodes)))
+        return read(a, episodes)
+
+    monkeypatch.setattr(type(actor), "held_output", count)
+    assert saved.check({PID: actor}, {PID: texts}, full=True) == {PID: before}
+    assert sum(n for units, n in reads if units == 4) == len(texts)
+    assert sum(n for units, n in reads if units == 9) == 1
+
+
+def test_a_unit_that_is_heard_and_left_out_is_loud(kept, monkeypatch):
+    """PLANTED: the copy leaves a heard unit out. The reads on all units find it."""
+    actor, texts, _, saved = kept
+    real = sr.on_own_units
+
+    def deaf(a):
+        own = real(a)
+        for row in own.population.feed:
+            row[0] = 0.0
+        return own
+
+    monkeypatch.setattr(sr, "on_own_units", deaf)
+    saved.always = len(texts)
+    with pytest.raises(sr.SavedReadsMissed):
+        saved.check({PID: actor}, {PID: texts}, full=True)
+
+
+def test_a_check_with_stops_keeps_nothing_when_something_moved_in_one(kept):
+    actor, texts, before, saved = kept
+    stops = []
+    out = saved.check({PID: actor}, {PID: texts}, full=True, rest=lambda: stops.append(1))
+    assert out == {PID: before} and len(stops) == len(texts)
+    was = dict(saved.kept)
+
+    def move():
+        if len(stops) == len(texts) + 2:
+            _feed(actor.population, 0, lambda v: v - 5.0)
+        stops.append(1)
+
+    assert saved.check({PID: actor}, {PID: texts}, full=True, rest=move) is None
+    assert saved.kept == was and not saved.passed
+    assert saved.check({PID: actor}, {PID: texts}) == {PID: actor.held_output(texts)}
+
+
+def test_what_moves_at_every_stop_is_read_without_a_stop_in_the_end(monkeypatch):
+    with _port_brain() as (brain, _):
+        _two(brain)
+        brain.saved_reads_on()
+        stops = []
+
+        def rest(long=False):
+            stops.append(1)
+            neuron = brain._g9_actors[PID].reader.learner.neurons[0]
+            neuron.w = [w + 1e-9 for w in neuron.w]
+
+        brain._practice_rest = rest
+        out = brain._g9_saved_outputs(None, [PID], full=True)
+        brain._practice_rest = None
+        (epoch,) = PROBLEMS[PID].teach_epochs(brain._g9_actors[PID].factory["seed"], 1)
+        texts = [[[t.text, t.role, None] for t in ep] for ep in epoch]
+        assert out[PID][0] == brain._g9_actors[PID].held_output(texts)
+        assert len(stops) == 2 * len(texts)
+
+
+def test_practice_in_pieces_ends_the_same_with_the_limited_check(monkeypatch):
+    """Two problems taught at night, seven lessons a tick; every check stops after each text."""
+    _small(monkeypatch)
+    _exams(monkeypatch, PASSES)
+    ends = []
+    for saved in (False, True):
+        with home.throwaway_home():
+            night = shared_home.night_practice([ONE, TWO], SEED, piece=7, saved=saved, **OLD)
+            brain = _made(night)
+            inside, real = [], sr.SavedReads.check
+
+            def check(self, *a, _real=real, _inside=inside, **k):
+                _inside.append(k.get("rest") is not None)
+                return _real(self, *a, **k)
+
+            try:
+                with monkeypatch.context() as m:
+                    m.setattr(sr.SavedReads, "check", check)
+                    for _ in range(6000):
+                        ledger = brain.grower.ledger
+                        done = [p for p in (ONE, TWO) if p in ledger.problem_ids()]
+                        done = [p for p in done if ledger.ledger(p).state == "SOLVED"]
+                        if len(done) == 2 and not night.running:
+                            break
+                        brain.tick()
+                        assert brain._practice_fault is None
+                assert len(done) == 2 and bool(inside) is saved and all(inside)
+                ends.append([_result(brain, p) for p in (ONE, TWO)])
+            finally:
+                brain.close()
+    assert ends[0] == ends[1]
+
+
+def test_beside_a_group_the_plain_problems_stay_limited(monkeypatch):
+    """A problem made of others is read in full, on its own; it no longer sends the rest there."""
+    owner = SimpleNamespace(_g9_saved=object(), _g9_actors={}, _practice_rest=None)
+    for pid, more in ((ONE, {}), (TWO, {}), ("group", {"composite": {}})):
+        owner._g9_actors[pid] = SimpleNamespace(factory={"seed": 1, **more})
+    asked = []
+    owner._g9_saved_outputs = lambda actors, pids, full: (
+        asked.append((pids, full)) or {p: ([], (True,)) for p in pids}
+    )
+    adapter = SimpleNamespace(
+        _require_engine=lambda: ({"owner": owner}, None), _registry=lambda o: {}
+    )
+    many = growth_loop.CanonicalGrowthAdapter.held_items_many
+    held = [(ONE, 1), ("group", 1), (TWO, 1)]
+    assert many(adapter, held, True) == {ONE: (True,), TWO: (True,)}
+    assert asked == [([ONE, TWO], True)]
 
 
 def test_the_live_home_refuses_the_limited_check(monkeypatch):
