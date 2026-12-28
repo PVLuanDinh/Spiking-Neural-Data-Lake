@@ -1,13 +1,16 @@
 """Lake replay against ring replay (G6-LAKE-REPLAY-PREREG-DRAFT-1228.md). Run from the repo root as
   python run_lake.py --reds                       the reds on seed 12031; prints pass or fail, no score
   python run_lake.py --practice OUT               seeds 12041-12048, after reviewers A and B say yes
-Records are written whole; nothing about the arms is printed. NORD_HOME must be a scratch home."""
+  python run_lake.py --size OUT                   the four SDs and the seed count; no mean, no sign
+Records are written whole; nothing else about the arms is printed. NORD_HOME must be a scratch home."""
 
+import collections
 import copy
 import hashlib
 import json
 import pathlib
 import random
+import statistics
 import subprocess
 import sys
 
@@ -22,7 +25,7 @@ WORDS = (
     "thunder basket velvet harbor pepper marble feather engine blanket coffee desert violin hammer island "
     "rocket meadow button"
 ).split()
-PASSES, BOUTS = 8, 7
+PASSES, BOUTS, DRAW = 8, 7, 16
 STAGES = [(n, {"presentations": p, "structural_candidates": None})
           for n, p in (("nrem", 128), ("rem", 64), ("nrem", 128))]
 PHASES = (("D", 0), ("S", 3), ("B", 1), ("S", 2), ("C", 4))  # (set, index of its label)
@@ -60,14 +63,25 @@ def right(u, lines, li):
     return sum(u.respond(text_features(x, u.n_in)) == u.responses[li] for x in lines)
 
 
-def night(u, bout_seeds, events=None):
+def by_task(events, seed):
+    return g.lake_night(events, seed, size=DRAW)
+
+
+def uniform(events, seed):
+    """`by_task`'s pool without the task rule."""
+    plan = g.lake_night(events, seed, size=len(events))
+    ids = sorted(plan["ids"])
+    return {**plan, "ids": random.Random(f"g6.lake_uniform:{seed}").sample(ids, DRAW)}
+
+
+def night(u, bout_seeds, events=None, draw=by_task):
     """One arm on its own copy. `events` None = the learner's own ring."""
     v, shown, plans = copy.deepcopy(u), 0, []
     for s in bout_seeds:
         if events is None:
             rep = learner_bout(v, STAGES, s)
         else:
-            plans.append(g.lake_night(events, s))
+            plans.append(draw(events, s))
             rep = g.lake_bout(v, events, plans[-1], STAGES)
         shown += rep.total_presentations()
     return v, shown, plans
@@ -98,13 +112,14 @@ def seed_record(seed):
         base = seed * 100
         own = [base + b for b in range(1, BOUTS + 1)]
         arms = {}
-        for name, seeds, ev in (("twin", [s + 50 for s in own], None), ("ring", own, None),
-                                ("lake", own, events)):
-            v, shown, plans = night(u, seeds, ev)
+        for name, seeds, ev, draw in (("twin", [s + 50 for s in own], None, None),
+                                      ("ring", own, None, None), ("lake", own, events, by_task),
+                                      ("lake_uniform", own, events, uniform)):
+            v, shown, plans = night(u, seeds, ev, draw)
             arms[name] = {**reads(v, lines), "presentations": shown, "plans": plans}
         arms["none"] = {**reads(u, lines), "presentations": 0, "plans": []}
         rec["arms"] = arms
-        if len({arms[a]["presentations"] for a in ("twin", "ring", "lake")}) != 1:
+        if len({arms[a]["presentations"] for a in arms if a != "none"}) != 1:
             rec["broken"].append("the nights show different totals")
         return rec
 
@@ -119,6 +134,11 @@ def reds():
         one, two = night(u, seeds, events), night(u, seeds, events)
         out["the lake arm repeats exactly"] = (
             one[0].weights() == two[0].weights() and one[1:] == two[1:])
+        labels = {e["event_id"]: e["target"] for e in events}
+        out["a bout draws 16 inputs, 4 per label, and bouts differ"] = all(
+            sorted(collections.Counter(labels[i] for i in p["ids"]).values()) == [4] * 4
+            for p in one[2]
+        ) and len({tuple(sorted(p["ids"])) for p in one[2]}) > 1
         first = next(e for e in events if e["target"] == u.responses[3])
         plan = {**g.lake_night(events, 1), "ids": [first["event_id"]]}
         try:
@@ -127,6 +147,32 @@ def reds():
         except g.MaskRefused:
             out["a corrected answer is refused"] = True
         return out
+
+
+def seeds_needed(sd, edge):
+    """Smallest n with power 0.8 at one-sided 0.05 for a true mean `edge` lines from the bar (noncentral t)."""
+    from scipy import stats
+
+    for n in range(2, 1000):
+        crit = stats.t.ppf(0.95, n - 1)
+        if stats.nct.sf(crit, n - 1, edge * n**0.5 / max(sd, 1.0)) >= 0.8:
+            return n
+    return None
+
+
+def size(out):
+    recs = [json.loads((pathlib.Path(out) / f"{s}.json").read_text(encoding="utf-8")) for s in PRACTICE]
+    broken = {r["seed"]: r["broken"] for r in recs if r["broken"]}
+    if broken:
+        return {"broken": broken}
+    rows = {}
+    for task, edge in (("D", 4), ("C", 2)):
+        for rival in ("ring", "none"):
+            sd = statistics.stdev(r["arms"]["lake"][task] - r["arms"][rival][task] for r in recs)
+            rows[f"{task} lake against {rival}"] = {"sd": round(sd, 3), "seeds": seeds_needed(sd, edge)}
+    counts = [r["seeds"] for r in rows.values()]
+    n = None if None in counts else max(8, *counts)
+    return {"broken": {}, "rows": rows, "n": n, "within_cap": n is not None and n <= 24}
 
 
 def main(argv):
@@ -144,6 +190,9 @@ def main(argv):
             rec = {"commit": head, **seed_record(seed)}
             (out / f"{seed}.json").write_text(json.dumps(rec, indent=1) + "\n", encoding="utf-8")
             print(seed, "written", rec["broken"] or "")
+        return 0
+    if len(argv) == 2 and argv[0] == "--size":
+        print(json.dumps(size(argv[1]), indent=1))
         return 0
     raise SystemExit(__doc__)
 

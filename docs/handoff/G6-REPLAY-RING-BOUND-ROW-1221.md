@@ -74,6 +74,10 @@ Reviewer A routed this never-forget finding to the sleep owner, which is this th
   also means B's newer answer on those inputs is lost.
 - Uses its own claimed dev seeds.
 
+- DATED CHANGE 2026-12-28 (reviewer A; B's answer pending), before any night is read: for the lake replay read, "do
+  not fall by more than one code (1/16) on any seed" becomes "the one-sided 95% bound on the newest task's mean
+  loss is under 2 of 16", because one noisy seed should not decide. The number of seeds losing 2 or more is reported.
+
 ## When the bound bites
 
 Only once staged sleep runs live. The live sleep tick's consolidator, value replay and structural step do not
