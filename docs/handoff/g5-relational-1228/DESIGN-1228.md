@@ -1,4 +1,4 @@
-# G5: the two relational readings (design r0, 2026-12-28)
+# G5: the two relational readings (design r1, 2026-12-28)
 
 For reviewers A and B. Built and switched off in `src/snn_data_lake/readout/relational_readings.py`, on batch 18 (598583180).
 No fresh seed is used or asked for. The build order called both parts "not found"; that is only half right (section 1).
@@ -39,10 +39,13 @@ The +1 is one pseudo-count of "the reader was right", chosen in October and stil
 
 | case | the reading | its control | plain reader |
 |---|---|---|---|
-| layer, answer carried by L5/L6 units: must solve (>= 0.90) | 1.00 on all 8 | 0.82 to 0.97 | 0.98 to 1.00 |
-| layer, answer carried by L2/L3 units: must fail (<= 0.50; chance 0.25) | 0.13 to 0.35 | 0.68 to 0.97 | 0.98 to 1.00 |
+| layer, answer carried by L5/L6 units: must solve (>= 0.90) | 0.95 to 0.99 | 0.62 to 0.88 | 0.96 to 0.99 |
+| layer, answer carried by L2/L3 units: must fail (<= 0.50; chance 0.25) | 0.20 to 0.33 | 0.51 to 0.91 | 0.95 to 0.99 |
 | coupling, every answer now looks like another one: must solve (>= 0.90) | 1.00 on all 8 | 0.00 | held 0.00, still learning 1.00 |
 | coupling, two answers now look like one, told apart by a line the held reader ignores: must fail (<= 0.75; chance 0.50) | 0.42 to 0.59 | 0.42 to 0.62 | held 0.41 to 0.57, still learning 0.97 to 1.00 |
+
+The shuffle keeps 3 to 6 of the 12 real deep units, so its score is well above chance by construction. The planted case is noisy enough
+that the layer reading still beats it by section 5's line 1 (mean gap 0.20, lower limit 0.14), and a test holds that.
 
 The planted cases show the readings can work and can fail. They say nothing about the brain. In both coupling cases a reader that
 simply goes on learning also solves the problem: the coupling's only possible advantage is that it leaves the saved weights alone.
@@ -88,12 +91,13 @@ brain with 9 grown units has none at all in about 19% of cases.
 - L-a. G4's layer x sign prior beats its matched twin, or G9's task half credits it. Today: inconclusive (PR 162, not claimed).
 - L-b. Grown units on the taught path are wired by a rule that uses the layer, and those wires change what the units do. Today:
   no. Links between column units change nothing on c1d and ii.twin (PR 235).
-- L-c. At least 4 deep +1 units on every practice brain.
+- L-c. At least 4 deep +1 units on every practice brain. In a counted run a fresh brain with fewer stays in, with its score; with none, the
+  reading cannot answer and scores 0. Leaving a brain out after it has grown would be a selection.
 
 **Coupling.**
 - C-a. A taught problem with three or more answers is registered. Today: none.
 - C-b. On used seeds, with a pool change that really happens in a brain (units join, leave or are pruned), the coupled reading beats
-  the held reader by 0.05 or more on average. Today: no.
+  the held reader by 0.05 or more on average, with a one-sided 95% lower limit above 0, on at least 8 seeds. Today: no.
 
 If a gate is not met, the reading is NOT READ. That is neither a pass nor a failure.
 
@@ -103,7 +107,7 @@ One fresh seed is one brain; every arm of a seed sees the same texts and the sam
 All limits are one-sided 95% t limits over seeds. A reading passes only if **every** line holds, so no correction for several tests is owed.
 
 **Layer reading passes when**
-1. LAYER minus SHUFFLED (each seed: mean of 20 shuffles, within groups of equal numbers of wires): mean >= 0.05 and lower limit > 0;
+1. LAYER minus SHUFFLED (each seed: mean of 20 shuffles, within groups of equal numbers of wires; how many real deep units each shuffle kept is reported): mean >= 0.05 and lower limit > 0;
 2. LAYER minus all grown units: lower limit > -0.05 (a reading that throws away the answer is no gain);
 3. both planted layer cases still hold on the frozen code.
 
@@ -116,10 +120,11 @@ All limits are one-sided 95% t limits over seeds. A reading passes only if **eve
 5. no saved answer is lost: every taught text the held reader answered right after the change is still answered right, on every seed;
 6. both planted coupling cases still hold on the frozen code.
 
-- **effect of interest:** 0.05 of the held-out texts.
-- **n:** the smallest n with (1.645 + 0.842) x SD / sqrt(n) <= 0.05, from the practice SD of line 1, at least 16 and at most 40. More
-  than 40 needed: the run is refused, not shrunk. Power 0.80 for line 1 only.
-- **SD today:** 0.03 to 0.22 for coupled minus held (the last from the full swap, which would need 117 seeds). None for the layer reading.
+- **effect of interest:** a true gain of 0.10 of the held-out texts. The bar on the observed mean stays 0.05.
+- **n:** the smallest n with (1.645 + 0.842) x SD / sqrt(n) <= 0.10, from the practice SD of line 1, at least 16 and at most 40. More
+  than 40 needed: the run is refused, not shrunk. That gives power 0.80 for line 1 alone (0.05 is then the weaker of its two
+  conditions). Every other line can only lower the power of the whole test, and the frozen plan must say by how much.
+- **SD today:** 0.03 to 0.22 for coupled minus held (the last from the full swap, which would need 30 seeds). None for the layer reading.
 - **stopping:** fixed n, read once.
 - **seeds:** none claimed. The block is asked for when the gates are met.
 
@@ -135,8 +140,11 @@ A miss deletes that reading and its tests (P8). It does not delete the plan's re
   frozen as its own text first.
 - `g5_part_d_cells.py` is not changed.
 
-## 7. Questions for A and B
+## 7. Reviewers' answers
 
-1. Do you sign the gates (section 4) and the pass marks (section 5)?
-2. The coupling failed in October and helps nowhere in practice now. I recommend keeping it off until 2027-02-28, because the order was to
-   build both, and deleting it then unless C-b is met. Or should it be deleted now, with this file as the record?
+- B, 2026-12-28 06:23Z, on r0: signs the gates with the lower limit in C-b and the short-brain rule in L-c, and the pass marks once n is
+  sized for a true gain of 0.10 and the planted layer case passes line 1 itself. All four are in r1; by B's words the signature then
+  holds.
+- Keep or delete: B says neither. Both stay on this branch, out of every landing batch, and a reading whose gate is still shut on
+  2027-02-28 is closed with the pull request. The author agrees: landing would give main only idle lines.
+- A: pending.

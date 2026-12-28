@@ -3,6 +3,7 @@
 Fixture RNG seeds only."""
 
 import ast
+import statistics
 from pathlib import Path
 
 import pytest
@@ -24,6 +25,13 @@ def test_the_layer_reading_solves_the_deep_case_and_fails_the_upper_one(seed):
     assert layer >= 0.9 and every >= 0.9
     layer, shuffled, every = rr.layer_case(seed, UPPER)
     assert layer <= 0.5 and every >= 0.9 and shuffled > layer
+
+
+def test_the_planted_deep_case_passes_the_counted_line_against_the_shuffle():
+    """Design section 5, layer line 1: mean gap >= 0.05, one-sided 95% lower limit > 0 (7 df)."""
+    gaps = [a - b for a, b, _ in (rr.layer_case(s, DEEP) for s in SEEDS)]
+    mean, sd = statistics.mean(gaps), statistics.stdev(gaps)
+    assert mean >= 0.05 and mean - 1.895 * sd / len(gaps) ** 0.5 > 0
 
 
 @pytest.mark.parametrize("seed", SEEDS)
@@ -110,6 +118,13 @@ def test_refusals():
         rr.CoupledReading(rr.LABELS4, 4, "perm")
     with pytest.raises(AdaptorError, match="unknown label"):
         rr.CoupledReading(rr.LABELS4, 2).learn([0.0, 0.0], "z")
+    held = rr.CoupledReading(rr.LABELS4, 2)
+    held.learn([1.0, 0.0], "a")
+    held.hold()
+    before = held.state()["beta_sha"]
+    with pytest.raises(AdaptorError, match="not finite"):
+        held.learn([float("nan"), 0.0], "b")
+    assert held.counts.sum() == 0 and held.state()["beta_sha"] == before
 
 
 def test_nothing_in_src_builds_either_reading():

@@ -1303,8 +1303,7 @@ EXEMPT = {
         "wire",
         "specs/022 T113 (G5), 2026-12-28: the relational readings by layer and by coupled answers, off "
         "(docs/handoff/g5-relational-1228/DESIGN-1228.md). Each waits for its own entry gate and counted test; "
-        "deleted by 2027-02-28 if its gate is not met by then, or at T113's tick if still unwired",
-        "T113",
+        "deleted by 2027-02-28 if its gate is not met by then",
     ),
     "g5_part_d2": (
         "permanent",

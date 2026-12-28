@@ -28,7 +28,7 @@ P3 DISPOSITION (2026-12-28): off. Nothing in src/ builds either one; they expire
 import random
 
 from snn_data_lake.growth.placement import labels_by
-from snn_data_lake.readout.g5_part_d_adaptors import AdaptorError, DeltaAdaptor
+from snn_data_lake.readout.g5_part_d_adaptors import AdaptorError, DeltaAdaptor, _digest
 
 GRADIENT_CLAIM = {
     "LayerReading.learn": (
@@ -111,7 +111,10 @@ class CoupledReading(DeltaAdaptor):
 
     def _scores(self, x):
         s = self._torch.as_tensor(x, dtype=self._torch.float32).reshape(-1)
-        return (s @ self.beta).double()
+        scores = (s @ self.beta).double()
+        if not bool(self._torch.isfinite(scores).all()):
+            raise AdaptorError("a score is not finite: refused, never counted")
+        return scores
 
     def coupling(self):
         rows = self.counts.sum(dim=1)
@@ -139,6 +142,9 @@ class CoupledReading(DeltaAdaptor):
             "adaptor": "coupled",
             "mode": self.mode,
             "held": self.held,
+            "beta_sha": _digest(
+                self.beta.reshape(-1).tolist()
+            ),  # shows that a held reader stayed still
             "counts": self.counts.tolist(),
         }
 
@@ -147,6 +153,7 @@ class CoupledReading(DeltaAdaptor):
 # The planted cases (fixture RNG only): each reading has one it must solve and one it must fail
 # --------------------------------------------------------------------------------------------------
 LABELS4 = ("a", "b", "c", "d")
+LAYER_P, LAYER_ROWS, LAYER_TAUGHT = 0.9, 600, 400  # noisy enough for the shuffled control to lose
 
 
 def score(reader, rows):
@@ -161,15 +168,16 @@ def planted_records():
     ]
 
 
-def planted_rows(seed, lines, n=240, width=48):
-    """`lines` carry which of four answers is right (one group of lines per answer); every other line is noise."""
+def planted_rows(seed, lines, n=240, width=48, p=0.95):
+    """`lines` carry which of four answers is right (one group of lines per answer, on with chance
+    `p` for the right answer and 1 - `p` for the others); every other line is noise."""
     g = random.Random(f"g5.relational:{seed}")
     out = []
     for _ in range(n):
         y = g.randrange(4)
         x = [float(g.random() < 0.5) for _ in range(width)]
         for k, line in enumerate(lines):
-            x[line] = float(g.random() < (0.95 if k % 4 == y else 0.05))
+            x[line] = float(g.random() < (p if k % 4 == y else 1.0 - p))
         out.append((x, LABELS4[y]))
     return out
 
@@ -178,16 +186,16 @@ def layer_case(seed, lines):
     """-> held-out share right for (the layer reading, its shuffled control, all units), when `lines` carry the
     answer."""
     records = planted_records()
-    rows = planted_rows(seed, lines)
+    rows = planted_rows(seed, lines, n=LAYER_ROWS, p=LAYER_P)
     readers = (
         LayerReading(LABELS4, records),
         LayerReading(LABELS4, shuffled_layers(records, seed)),
         DeltaAdaptor(LABELS4, len(records)),
     )
     for r in readers:
-        for x, y in rows[:180]:
+        for x, y in rows[:LAYER_TAUGHT]:
             r.learn(x, y)
-    return tuple(score(r, rows[180:]) for r in readers)
+    return tuple(score(r, rows[LAYER_TAUGHT:]) for r in readers)
 
 
 def coupling_case(seed, merge):
