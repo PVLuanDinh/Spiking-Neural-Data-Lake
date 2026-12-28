@@ -223,7 +223,7 @@ def test_a_stop_between_two_pieces_loses_nothing(monkeypatch, plain, place, kill
             started = name != "_machine_check"
             assert out["restarts"] == (["stopped" if kill else "paused"] if started else [])
             if place not in ("an exam", "a re-read of the solved problem"):  # those may be either
-                early = ("a lesson of the first attempt", "the machine check", *list(PLACES)[-2:])
+                early = list(PLACES)[-3:]  # every attempt of a later problem stands in a trial
                 one = place not in early and not kill
                 assert out.get("pauses_in_one_trial") == (1 if one else None)
         finally:
