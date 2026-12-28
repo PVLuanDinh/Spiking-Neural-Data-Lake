@@ -45,8 +45,10 @@ Seed 261404 lost one answer. The mean, 0.936, is a little below practice (0.965)
 ## What it does not say
 - Nothing about other problems, larger pools, other readers or a live home. **The mask stays off everywhere.** A pass meets row 3 of
   docs/handoff/G5-LEAK-MASK-OWED-1224.md only; rows 1 and 2, and the owner's own yes, stand between it and any home.
-- The code is batch 14's (`src/` tree e96954284f89, commit 4f9157675), not on main. When it lands, one line here says whether
-  `src/` is the same. If a file this row loads differs, A and B decide what is needed.
+- The run used batch 14's code (`src/` tree e96954284f89, commit 4f9157675). Batches 13 to 15 reached main together on 2026-12-28 as
+  0b5926467, whose `src/` differs in 13 files. The row loads some of them (engine/brain.py, substrate/home.py). So its scripts ran
+  again on 0b5926467 with the fixture seed and the 8 used practice seeds: **all 27 rows are the same, byte for byte.** No block
+  seed was drawn again. Whether that is enough for the changed files is A's and B's to say.
 - Earlier use of the seeds was searched for in main, this branch, the lanes' text files, the memory folders and all 486 branch heads.
   The PC's other lanes, binary files and run outputs were not searched.
 
