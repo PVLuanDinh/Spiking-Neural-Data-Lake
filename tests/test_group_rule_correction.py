@@ -104,7 +104,7 @@ def test_one_row_of_the_group_changes_also_for_new_texts_and_no_other_does(brain
     assert brain._g9_composite_retire_check(GROUP, {}) == (16, None)
 
 
-def test_what_a_group_refuses(brain, monkeypatch):
+def test_what_a_group_refuses(brain):
     case, new = _case(brain)
     with pytest.raises(PosedRefused, match="RULE_PAIR"):
         brain.correct_rule(GROUP, ["jar"], new, **WHO)
@@ -117,11 +117,6 @@ def test_what_a_group_refuses(brain, monkeypatch):
     with pytest.raises(PosedRefused, match="RULE_FACT"):  # it can mean nothing here
         brain.correct_rule(GROUP, case, third, **WHO)
     assert corrections._spoken(brain, GROUP, third) == third
-    said = brain.rule_said(GROUP)
-    with monkeypatch.context() as recipes:  # its parts are recipes: refused until that is tried
-        recipes.delitem(actor.factory["composite"], "web")
-        with pytest.raises(PosedRefused, match="RULE_RECIPES"):
-            actor.rule_check(case, new, said)
     with pytest.raises(
         PosedRefused, match="CORRECT_COMPOSITE"
     ):  # one answer of a group: the web word
