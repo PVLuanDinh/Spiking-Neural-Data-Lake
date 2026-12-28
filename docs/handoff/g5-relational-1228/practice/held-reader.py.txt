@@ -1,0 +1,46 @@
+"""PRACTICE (fixture seeds, never evidence): a held four-answer reader (two word bits on c1d's texts) after part of the pool's lines change. Lessons after the change: n."""
+import sys, json, random, copy, torch
+torch.set_num_threads(1)
+from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.instruments import g5_part_d_cells as pc
+from snn_data_lake.readout.relational_readings import *
+def prob(name,lab): return tp.Problem(name,"combo",family="m1x6",labelling=lab)
+def main(seed,change,frac):
+    pa,pb=prob("x.p",tp.label_gc_easy),prob("x.q",lambda p,q,*r: tp.label_gc_easy(q,p,*r))
+    def both(a,b):
+        out=[]
+        for ea,eb in zip(a,b,strict=True):
+            assert [t.text for t in ea]==[t.text for t in eb]
+            out.append((ea,f"{ea[-1].label}+{eb[-1].label}"))
+        return out
+    T=[x for a,b in zip(pa.teach_epochs(seed,30),pb.teach_epochs(seed,30)) for x in both(a,b)]
+    H=both(pa.episodes(seed,"future"),pb.episodes(seed,"future"))
+    d=pc._Drive(seed,"carry",pa); c={}
+    def f(ep):
+        k=tuple(t.text for t in ep)
+        if k not in c: c[k]=d.walk(ep)[-1].x
+        return c[k]
+    T=[(f(e),y) for e,y in T]; H=[(f(e),y) for e,y in H]
+    labs=sorted({y for _,y in T}); n=len(T[0][0])
+    base=CoupledReading(labs,n)
+    for x,y in T: base.learn(x,y)
+    base.counts.zero_()
+    g=random.Random(f"chg:{seed}"); idx=g.sample(range(n),int(frac*n)); perm=idx[:]; g.shuffle(perm)
+    def ch(x):
+        x2=list(x)
+        for a,b in zip(idx,perm): x2[a]= x[b] if change=="swap" else 0.0
+        return x2
+    full,marg,on=CoupledReading(labs,n),CoupledReading(labs,n,"marg"),CoupledReading(labs,n)
+    for r in (full,marg,on): r.beta=base.beta.clone()
+    full.hold(); marg.hold()
+    H2=[(ch(x),y) for x,y in H]
+    plain=lambda r,rows: sum(labs[int(r._scores(x).argmax())]==y for x,y in rows)/len(rows)
+    out={"seed":seed,"change":change,"frac":frac,"distinct_teach":len({tuple(x) for x,_ in T}),"held":len(H),"before":round(plain(base,H),3),"after":round(plain(base,H2),3)}
+    for i,(x,y) in enumerate(T[:64],1):
+        x=ch(x)
+        for r in (full,marg,on): r.learn(x,y)
+        if i in (8,24,64): out[f"n{i}"]=[round(v,3) for v in (score(full,H2),score(marg,H2),plain(on,H2))]
+    print(json.dumps(out),flush=True)
+for s in range(int(sys.argv[1]),int(sys.argv[2])):
+    for chg in ("swap","silent"):
+        for fr in (0.25,0.5,1.0) if chg=="swap" else (0.25,0.5): main(s,chg,fr)

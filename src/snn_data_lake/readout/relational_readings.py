@@ -7,19 +7,20 @@ history and the pass marks: docs/handoff/g5-relational-1228/DESIGN-1228.md. In s
   * by layer (Part C) was never built. Today a grown unit's layer is drawn independently of its weights, so on a
     brain grown today this reading equals a random subset of the same size: it is NOT READ until layer carries function.
   * coupling (Part B) was built on 2026-10-04 on the category stream, missed its counted test and was deleted
-    (e9c8aab7f). `CoupledReading` brings back the same coupling matrix for one other place only: a taught problem
-    with three or more answers. The old result stands for the old place.
+    (e9c8aab7f). `CoupledReading` brings back the same coupling matrix for one other place only: a SOLVED reader
+    whose weights no longer move, on a taught problem with three or more answers. The old result stands for the old
+    place, and practice says the same of any reader that is still learning (design section 3).
 
 Both reuse `DeltaAdaptor` (OnlineReadout("delta")'s own rule); neither adds a learning rule.
 
     LayerReading    learns and answers from the L5/L6 sign +1 units' lines only. `shuffled_layers` is its control:
                     the same number of +1 units, their layer names shuffled.
-    CoupledReading  C[i, j] counts lessons on which the reader answered i and the teacher said j, counted BEFORE the
-                    reader learns from that lesson. K = (C + I) / (row sums + 1); the answer is
+    CoupledReading  the plain reader until `hold()`; from then on its weights stay and C[i, j] counts the lessons on
+                    which it answered i and the teacher said j. K = (C + I) / (row sums + 1); the answer is
                     argmax_j sum_i softmax(scores)_i K[i, j]. No counts: K = I, the plain reader's answer.
                     mode "marg" keeps only the counts' totals (a diagonal K): the control that is not the method.
 
-P3 DISPOSITION (2026-12-28): off. Nothing in src/ builds either one; they expire 2027-02-28 (design section 7).
+P3 DISPOSITION (2026-12-28): off. Nothing in src/ builds either one; they expire 2027-02-28 (design section 6).
 
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.readout.relational_readings
 """
@@ -37,8 +38,8 @@ GRADIENT_CLAIM = {
     ),
     "CoupledReading.learn": (
         "LOCAL",
-        "Counts (own answer, teacher's answer), then delegates to DeltaAdaptor.learn unless the reader is held; the "
-        "counts are outcome tallies, not an error signal.",
+        "Delegates to DeltaAdaptor.learn until the reader is held; then only counts (own answer, teacher's answer), an "
+        "outcome tally and not an error signal.",
     ),
 }
 
@@ -91,8 +92,8 @@ class LayerReading(DeltaAdaptor):
 
 
 class CoupledReading(DeltaAdaptor):
-    """The delta reader with its answers coupled by its own confusions. `hold()` stops the reader's own learning
-    (a solved reader's weights do not move); the counts still learn."""
+    """The delta reader; once held (solved, its weights no longer move) its answers are coupled by the confusions
+    that later lessons show."""
 
     def __init__(self, labels, n_in, mode="full", mu=None):
         if mode not in MODES:
@@ -102,6 +103,7 @@ class CoupledReading(DeltaAdaptor):
         super().__init__(labels, n_in, mu=mu)
         self.mode = mode
         self.held = False
+        self._ready = True  # online, also while held: there is nothing to settle
         self.counts = self._torch.zeros(self.m, self.m, dtype=self._torch.float64)
 
     def hold(self):
@@ -122,8 +124,10 @@ class CoupledReading(DeltaAdaptor):
     def learn(self, x, label):
         self._check(x)
         self._check_label(label)
+        if not self.held:
+            return super().learn(x, label)
         self.counts[int(self._scores(x).argmax()), self.labels.index(label)] += 1.0
-        return 0.0 if self.held else super().learn(x, label)
+        return 0.0
 
     def _answer(self, x):
         q = self._torch.softmax(self._scores(x), dim=0)
@@ -202,7 +206,6 @@ def coupling_case(seed, merge):
         for x, y in clean[:120]:
             r.learn(x, y)
     for r in readers[:3]:
-        r.counts.zero_()
         r.hold()
     after = {"a": "b", "b": "b", "c": "c", "d": "d"} if merge else dict(zip("dabc", "abcd"))
     pool = {}

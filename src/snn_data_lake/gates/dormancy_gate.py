@@ -1299,6 +1299,13 @@ EXEMPT = {
         "sleep/circadian_clock.py + Brain.tick after the deciding test (C13), or the input is deleted "
         "on its null and this harness with it",
     ),
+    "relational_readings": (
+        "wire",
+        "specs/022 T113 (G5), 2026-12-28: the relational readings by layer and by coupled answers, off "
+        "(docs/handoff/g5-relational-1228/DESIGN-1228.md). Each waits for its own entry gate and counted test; "
+        "deleted by 2027-02-28 if its gate is not met by then, or at T113's tick if still unwired",
+        "T113",
+    ),
     "g5_part_d2": (
         "permanent",
         "specs/022 T113 (G5) Part D D2 step 1 (dated 2026-12-14, g5-d2-DESIGN-DRAFT-1214.md): a governed "
