@@ -1,0 +1,1268 @@
+{
+ "answers": {
+  "1": {
+   "facts": [
+    "no",
+    null
+   ],
+   "said": null
+  },
+  "2": {
+   "facts": [
+    "no",
+    "yes"
+   ],
+   "said": "yes"
+  },
+  "3": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "4": {
+   "facts": [
+    "no",
+    null
+   ],
+   "said": null
+  },
+  "5": {
+   "facts": [
+    "no",
+    "no"
+   ],
+   "said": "no"
+  },
+  "6": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "7": {
+   "facts": [
+    "no",
+    "yes"
+   ],
+   "said": "yes"
+  },
+  "8": {
+   "facts": [
+    "no",
+    "yes"
+   ],
+   "said": "yes"
+  },
+  "9": {
+   "facts": [
+    "no",
+    "yes"
+   ],
+   "said": "yes"
+  },
+  "10": {
+   "facts": [
+    null,
+    "no"
+   ],
+   "said": null
+  },
+  "11": {
+   "facts": [
+    null,
+    "no"
+   ],
+   "said": null
+  },
+  "12": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "13": {
+   "facts": [
+    "yes",
+    null
+   ],
+   "said": null
+  },
+  "14": {
+   "facts": [
+    "no",
+    "no"
+   ],
+   "said": "no"
+  },
+  "15": {
+   "facts": [
+    null,
+    "no"
+   ],
+   "said": null
+  },
+  "16": {
+   "facts": [
+    null,
+    "yes"
+   ],
+   "said": null
+  },
+  "17": {
+   "facts": [
+    "no",
+    null
+   ],
+   "said": null
+  },
+  "18": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "19": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "20": {
+   "facts": [
+    null,
+    "no"
+   ],
+   "said": null
+  },
+  "21": {
+   "facts": [
+    "no",
+    "no"
+   ],
+   "said": "no"
+  },
+  "22": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "23": {
+   "facts": [
+    null,
+    "no"
+   ],
+   "said": null
+  },
+  "24": {
+   "facts": [
+    null,
+    "yes"
+   ],
+   "said": null
+  },
+  "25": {
+   "facts": [
+    "no",
+    "no"
+   ],
+   "said": "no"
+  },
+  "26": {
+   "facts": [
+    null,
+    "no"
+   ],
+   "said": null
+  },
+  "27": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "28": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "29": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "30": {
+   "facts": [
+    "no",
+    "yes"
+   ],
+   "said": "yes"
+  },
+  "31": {
+   "facts": [
+    null,
+    "no"
+   ],
+   "said": null
+  },
+  "32": {
+   "facts": [
+    null,
+    "no"
+   ],
+   "said": null
+  },
+  "33": {
+   "facts": [
+    null,
+    "yes"
+   ],
+   "said": null
+  },
+  "34": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "35": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "36": {
+   "facts": [
+    "no",
+    "yes"
+   ],
+   "said": "yes"
+  },
+  "37": {
+   "facts": [
+    null,
+    "yes"
+   ],
+   "said": null
+  },
+  "38": {
+   "facts": [
+    "yes",
+    null
+   ],
+   "said": null
+  },
+  "39": {
+   "facts": [
+    null,
+    "no"
+   ],
+   "said": null
+  },
+  "40": {
+   "facts": [
+    "no",
+    "no"
+   ],
+   "said": "no"
+  },
+  "41": {
+   "facts": [
+    null,
+    "no"
+   ],
+   "said": null
+  },
+  "42": {
+   "facts": [
+    null,
+    "no"
+   ],
+   "said": null
+  },
+  "43": {
+   "facts": [
+    null,
+    "no"
+   ],
+   "said": null
+  },
+  "44": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "45": {
+   "facts": [
+    "no",
+    "no"
+   ],
+   "said": "no"
+  },
+  "46": {
+   "facts": [
+    "no",
+    "no"
+   ],
+   "said": "no"
+  },
+  "47": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "48": {
+   "facts": [
+    "no",
+    "yes"
+   ],
+   "said": "yes"
+  },
+  "49": {
+   "facts": [
+    "yes",
+    null
+   ],
+   "said": null
+  },
+  "50": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "51": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "52": {
+   "facts": [
+    "no",
+    "no"
+   ],
+   "said": "no"
+  },
+  "53": {
+   "facts": [
+    "no",
+    "no"
+   ],
+   "said": "no"
+  },
+  "54": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "55": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "56": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "57": {
+   "facts": [
+    "no",
+    "yes"
+   ],
+   "said": "yes"
+  },
+  "58": {
+   "facts": [
+    null,
+    "no"
+   ],
+   "said": null
+  },
+  "59": {
+   "facts": [
+    "no",
+    "yes"
+   ],
+   "said": "yes"
+  },
+  "60": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "61": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "62": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "63": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "64": {
+   "facts": [
+    "no",
+    "yes"
+   ],
+   "said": "yes"
+  },
+  "65": {
+   "facts": [
+    "yes",
+    null
+   ],
+   "said": null
+  },
+  "66": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "67": {
+   "facts": [
+    null,
+    "no"
+   ],
+   "said": null
+  },
+  "68": {
+   "facts": [
+    null,
+    "no"
+   ],
+   "said": null
+  },
+  "69": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "70": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "71": {
+   "facts": [
+    "yes",
+    null
+   ],
+   "said": null
+  },
+  "72": {
+   "facts": [
+    "yes",
+    null
+   ],
+   "said": null
+  },
+  "73": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "74": {
+   "facts": [
+    "no",
+    "yes"
+   ],
+   "said": "yes"
+  },
+  "75": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "76": {
+   "facts": [
+    null,
+    "no"
+   ],
+   "said": null
+  },
+  "77": {
+   "facts": [
+    "yes",
+    null
+   ],
+   "said": null
+  },
+  "78": {
+   "facts": [
+    "no",
+    null
+   ],
+   "said": null
+  },
+  "79": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "80": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "81": {
+   "facts": [
+    "no",
+    "no"
+   ],
+   "said": "no"
+  },
+  "82": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "83": {
+   "facts": [
+    "no",
+    "yes"
+   ],
+   "said": "yes"
+  },
+  "84": {
+   "facts": [
+    null,
+    "no"
+   ],
+   "said": null
+  },
+  "85": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "86": {
+   "facts": [
+    null,
+    "no"
+   ],
+   "said": null
+  },
+  "87": {
+   "facts": [
+    "no",
+    null
+   ],
+   "said": null
+  },
+  "88": {
+   "facts": [
+    "yes",
+    null
+   ],
+   "said": null
+  },
+  "89": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "90": {
+   "facts": [
+    "yes",
+    null
+   ],
+   "said": null
+  },
+  "91": {
+   "facts": [
+    "no",
+    "no"
+   ],
+   "said": "no"
+  },
+  "92": {
+   "facts": [
+    "yes",
+    null
+   ],
+   "said": null
+  },
+  "93": {
+   "facts": [
+    "no",
+    "no"
+   ],
+   "said": "no"
+  },
+  "94": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "95": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "96": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "97": {
+   "facts": [
+    "no",
+    "yes"
+   ],
+   "said": "yes"
+  },
+  "98": {
+   "facts": [
+    null,
+    "yes"
+   ],
+   "said": null
+  },
+  "99": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "100": {
+   "facts": [
+    "no",
+    "yes"
+   ],
+   "said": "yes"
+  },
+  "101": {
+   "facts": [
+    "no",
+    "no"
+   ],
+   "said": "no"
+  },
+  "102": {
+   "facts": [
+    "yes",
+    null
+   ],
+   "said": null
+  },
+  "103": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "104": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "105": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "106": {
+   "facts": [
+    "no",
+    "yes"
+   ],
+   "said": "yes"
+  },
+  "107": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "108": {
+   "facts": [
+    null,
+    "yes"
+   ],
+   "said": null
+  },
+  "109": {
+   "facts": [
+    null,
+    "yes"
+   ],
+   "said": null
+  },
+  "110": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "111": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "112": {
+   "facts": [
+    "no",
+    "no"
+   ],
+   "said": "no"
+  },
+  "113": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "114": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "115": {
+   "facts": [
+    "no",
+    "yes"
+   ],
+   "said": "yes"
+  },
+  "116": {
+   "facts": [
+    "no",
+    null
+   ],
+   "said": null
+  },
+  "117": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "118": {
+   "facts": [
+    "no",
+    "no"
+   ],
+   "said": "no"
+  },
+  "119": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "120": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "121": {
+   "facts": [
+    null,
+    "no"
+   ],
+   "said": null
+  },
+  "122": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "123": {
+   "facts": [
+    null,
+    "no"
+   ],
+   "said": null
+  },
+  "124": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "125": {
+   "facts": [
+    null,
+    "yes"
+   ],
+   "said": null
+  },
+  "126": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "127": {
+   "facts": [
+    "no",
+    "no"
+   ],
+   "said": "no"
+  },
+  "128": {
+   "facts": [
+    "no",
+    null
+   ],
+   "said": null
+  },
+  "129": {
+   "facts": [
+    "no",
+    "no"
+   ],
+   "said": "no"
+  },
+  "130": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "131": {
+   "facts": [
+    "no",
+    "no"
+   ],
+   "said": "no"
+  },
+  "132": {
+   "facts": [
+    null,
+    "no"
+   ],
+   "said": null
+  },
+  "133": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "134": {
+   "facts": [
+    null,
+    "yes"
+   ],
+   "said": null
+  },
+  "135": {
+   "facts": [
+    "no",
+    null
+   ],
+   "said": null
+  },
+  "136": {
+   "facts": [
+    null,
+    "no"
+   ],
+   "said": null
+  },
+  "137": {
+   "facts": [
+    "no",
+    "yes"
+   ],
+   "said": "yes"
+  },
+  "138": {
+   "facts": [
+    "no",
+    "no"
+   ],
+   "said": "no"
+  },
+  "139": {
+   "facts": [
+    "no",
+    null
+   ],
+   "said": null
+  },
+  "140": {
+   "facts": [
+    "yes",
+    null
+   ],
+   "said": null
+  },
+  "141": {
+   "facts": [
+    "no",
+    null
+   ],
+   "said": null
+  },
+  "142": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "143": {
+   "facts": [
+    null,
+    "yes"
+   ],
+   "said": null
+  },
+  "144": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "145": {
+   "facts": [
+    "no",
+    "no"
+   ],
+   "said": "no"
+  },
+  "146": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "147": {
+   "facts": [
+    "no",
+    null
+   ],
+   "said": null
+  },
+  "148": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "149": {
+   "facts": [
+    null,
+    "yes"
+   ],
+   "said": null
+  },
+  "150": {
+   "facts": [
+    "no",
+    "no"
+   ],
+   "said": "no"
+  },
+  "151": {
+   "facts": [
+    null,
+    "no"
+   ],
+   "said": null
+  },
+  "152": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "153": {
+   "facts": [
+    "no",
+    "no"
+   ],
+   "said": "no"
+  },
+  "154": {
+   "facts": [
+    "yes",
+    null
+   ],
+   "said": null
+  },
+  "155": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "156": {
+   "facts": [
+    null,
+    "no"
+   ],
+   "said": null
+  },
+  "157": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "158": {
+   "facts": [
+    null,
+    "yes"
+   ],
+   "said": null
+  },
+  "159": {
+   "facts": [
+    "no",
+    "yes"
+   ],
+   "said": "yes"
+  },
+  "160": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "161": {
+   "facts": [
+    "no",
+    "yes"
+   ],
+   "said": "yes"
+  },
+  "162": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "163": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "164": {
+   "facts": [
+    "no",
+    "yes"
+   ],
+   "said": "yes"
+  },
+  "165": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "166": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "167": {
+   "facts": [
+    "yes",
+    "yes"
+   ],
+   "said": "no"
+  },
+  "168": {
+   "facts": [
+    "yes",
+    null
+   ],
+   "said": null
+  },
+  "169": {
+   "facts": [
+    "yes",
+    null
+   ],
+   "said": null
+  },
+  "170": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "171": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "172": {
+   "facts": [
+    "yes",
+    null
+   ],
+   "said": null
+  },
+  "173": {
+   "facts": [
+    null,
+    "yes"
+   ],
+   "said": null
+  },
+  "174": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "175": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "176": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "177": {
+   "facts": [
+    "yes",
+    "no"
+   ],
+   "said": "yes"
+  },
+  "178": {
+   "facts": [
+    "yes",
+    null
+   ],
+   "said": null
+  },
+  "179": {
+   "facts": [
+    "no",
+    "yes"
+   ],
+   "said": "yes"
+  },
+  "180": {
+   "facts": [
+    null,
+    "yes"
+   ],
+   "said": null
+  }
+ },
+ "pages": 380,
+ "tripwire": {},
+ "cpu_s": 44,
+ "starts": 1
+}

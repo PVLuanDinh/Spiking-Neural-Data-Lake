@@ -1,0 +1,12 @@
+{
+ "seed": 9680,
+ "place": 9680,
+ "practice": false,
+ "questions": "b228a3aa9cfba608ad23982f4f986e02d8fa8391493a244f9ff187a2a1c02ed8",
+ "lessons": "129e3d554d628d0f9322201db4b3ed80df95ae0684e5d99ac1235afe1a0e9962",
+ "pages": "5498e78c87f4ca3db2008cd3b08a7ae5074993ea6d697cd52d279b63cf081c08",
+ "reader": "14bdc3f68cdb5221c54d158a32ac96041ecebc9164fed66e39bc47764bb65b9e",
+ "web_test.py": "f872fcef00d618e977a150a7d3616a61d0297dd6d7b212a4c5aa6e6e465d5074",
+ "pages.py": "6ffcb272016b849e6242f32a48252d2668d7bab633d0c08149b6fa280b20737a",
+ "engine": "4e71eabe32f59b61de2cb47bb9ac40a8da64e3f9"
+}
