@@ -724,6 +724,7 @@ def test_which_errors_are_a_crash(brain, monkeypatch, error, cause):
         m.setattr(sh, "pose", lambda *a: (_ for _ in ()).throw(error))
         sh.teach(brain, ONE, SEED)
     assert raised.value is error
+    error.__traceback__ = None  # the error outlives the test: its frames would keep the brain
     brain = _restarted(brain)
     try:
         with monkeypatch.context() as m:
