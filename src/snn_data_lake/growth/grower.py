@@ -1769,6 +1769,7 @@ class Grower:
             FLAT_SHARED_RULE,
             MEMORY_GROWTH_PROBLEMS,
             SEED_BLOCK,
+            BackGrowthAdapter,
             CanonicalGrowthAdapter,
             ConfirmGrowthAdapter,
             ExamGrowthAdapter,
@@ -1786,6 +1787,7 @@ class Grower:
         if problem.id in self.problems:
             raise AdmissionRefused(f"problem {problem.id!r} is already held by the grower")
         from snn_data_lake.readout.taught_problems import (
+            BACK_PROBLEMS,
             EXAM_PROBLEMS,
             GS_FIT_EPOCHS,
             GS_PROBLEMS,
@@ -1890,6 +1892,8 @@ class Grower:
             if problem.id in EXAM_PROBLEMS
             else MemoryGrowthAdapter  # G3 memory units: its own closed list
             if problem.id in MEMORY_GROWTH_PROBLEMS
+            else BackGrowthAdapter  # G9's return arms: its own closed list
+            if problem.id in BACK_PROBLEMS
             else CanonicalGrowthAdapter
         )
         adapter = kind.for_brain(

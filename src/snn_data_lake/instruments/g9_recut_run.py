@@ -183,16 +183,68 @@ def among_taught(problem, seed, names, drives, labels):
     }
 
 
+def pairs_row(brain, problem_id, silenced=None):
+    """`eret_read` for a problem read in pairs (`BACK_PROBLEMS`): `right` counts the pairs with both answers
+    right. Beside it the first answers right, the second ones right for each second text, and the
+    second texts read cold, one answer each. The pair reads write no event."""
+    from snn_data_lake.readout import taught_problems as tp
+    from snn_data_lake.readout.posed_problem import pair_reads
+
+    actor, spent = brain._g9_actors[problem_id], []
+
+    def read():
+        cpu0 = time.process_time()
+        rows = pair_reads(actor, tuple(silenced or ()))
+        spent.append(time.process_time() - cpu0)
+        return rows, [actor.read_held([[t, "probe", None]]) for t in tp.TEXTS_BACK.values()]
+
+    rows, cold = learning_off(lambda: learning_digest(brain), read)
+    second = {
+        text: sum(r["said"][1] == r["truth"][1] for r in rows if r["item"][1] == flip)
+        for flip, text in tp.TEXTS_BACK.items()
+    }
+    return {
+        "problem": problem_id,
+        "split": "validation",
+        "kind": "pairs, all taught",
+        "right": sum(r["right"] for r in rows),
+        "n": len(rows),
+        "answers": [list(r["said"]) for r in rows],
+        "turned": [r["turned"] for r in rows],
+        "first_right": len({r["item"][0] for r in rows if r["said"][0] == r["truth"][0]}),
+        "second_right": second,
+        "second_cold": cold,
+        "taught_score": None,
+        "cpu_s": spent[0],
+        **({"silenced": len(silenced)} if silenced else {}),
+    }
+
+
+def pair_leak(arm_id, reads):
+    """A4 and A4-shuf can't get more than 4 of `say.back`'s 8 pairs right: a brain that does heard its
+    answer some other way, and the instrument is broken (A and B, 2026-12-28). The reason, or None."""
+    from snn_data_lake.readout.taught_problems import BACK_PROBLEMS
+
+    for r in reads or () if arm_id in ("A4", "A4-shuf") else ():
+        if r["problem"] in BACK_PROBLEMS and 2 * r["right"] > r["n"]:
+            return (
+                f"G9_PAIR_LEAK: {arm_id}: {r['right']} of {r['n']} pairs right, at most half can be"
+            )
+    return None
+
+
 def eret_read(brain, problem_id, seed, silenced=None):
     """The one learning-OFF read of `problem_id` through the brain's posed read path. Each read
     journals a durable `posed_problem` read event in the scratch home; it moves no weight. With
     `silenced` (unit ids) those grown units are silenced for this read alone (SC-012b)."""
     from snn_data_lake.readout import taught_problems as tp
 
-    problem = tp.PROBLEMS[problem_id]
+    problem = tp.resolve(problem_id)
     actor = brain._g9_actors[problem_id]
     if actor.reader.seed != seed:  # the read's items (a combo's held-out set) follow the seed
         raise G9RunRefused(f"G9_SEED_MISMATCH: taught on {actor.reader.seed}, read on {seed}")
+    if problem.kind == "back":
+        return pairs_row(brain, problem_id, silenced)
     split, kind = eret_split(problem, seed)
 
     picks = []
@@ -301,12 +353,16 @@ def n0_void(row):
     return None
 
 
-def signal_void(seed, signals):
+def signal_void(seed, signals, order=(), arm_id=None):
     """Sign-off text Q5: the return path is off, so on any non-fixture seed one read or teach that a
-    return signal reached voids the row, sleep ticks and fresh reads included. The reason, or None."""
+    return signal reached voids the row, sleep ticks and fresh reads included. The reason, or None.
+    A problem that needs the return (`BACK_PROBLEMS`, alone in its home) is the one exception, and A4,
+    whose return is off, is none there: its signal is a leak, on a fixture seed too."""
     from snn_data_lake.instruments.growth_campaign import RED_SEEDS
+    from snn_data_lake.readout.taught_problems import BACK_PROBLEMS
 
-    if signals and seed not in RED_SEEDS:
+    back = bool(set(order) & set(BACK_PROBLEMS))
+    if signals and (arm_id == "A4" if back else seed not in RED_SEEDS):
         return f"G9_RETURN_SIGNAL: {signals} reads or teaches had a return signal"
     return None
 
@@ -408,7 +464,9 @@ def run_row(order, arm, *, seed=0, timeout=1200, twins=()):
     if getattr(arm, "id", None) in ("N0", "N0R") and fresh["void"] is None:
         fresh["void"] = n0_void(fresh)
     fresh["return_signals"] += signals[0]
-    fresh["void"] = fresh["void"] or signal_void(seed, fresh["return_signals"])
+    arm_id, signals = getattr(arm, "id", None), fresh["return_signals"]
+    fresh["void"] = fresh["void"] or signal_void(seed, signals, order, arm_id)
+    fresh["void"] = fresh["void"] or pair_leak(arm_id, fresh["reads"])
     return {
         "seed": seed,
         "arm": getattr(arm, "id", None),

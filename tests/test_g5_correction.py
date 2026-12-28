@@ -207,6 +207,7 @@ LABEL_READS = {
     "readout/posed_problem.py": {
         "PosedActor.newest_label": "the rule itself",
         "relearn_reads": "a corrected problem is judged at its solve row, before any correction",
+        "pair_reads": "a problem read in pairs is never corrected (CORRECT_KIND)",
     },
     "instruments/engine_generation.py": {
         "examinee_session.teach": OWN,

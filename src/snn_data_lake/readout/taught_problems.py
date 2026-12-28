@@ -402,10 +402,10 @@ def solo_home(history, pid, marked=()):
     refusal, or None."""
     if str(pid).startswith(f"{GS}."):
         return _gs_home(history, pid, marked)
-    solo = (f"{C1DW}.", f"{GF}.", f"{GS}.")
+    solo = (f"{C1DW}.", f"{GF}.", f"{GS}.", "say.")
     for old in history:
         if old != pid and (str(old).startswith(solo) or str(pid).startswith(solo)):
-            return f"SOLO_HOME: {pid!r} and {old!r}: a c1dw, gf or gs id never shares a home with another problem"
+            return f"SOLO_HOME: {pid!r} and {old!r}: a c1dw, gf, gs or say id never shares a home with another problem"
     return None
 
 
@@ -421,6 +421,13 @@ TEXTS_AII = {  # u = "cup precedes ram", v = "cod precedes emu" -- (ii)'s constr
 def label_aii(u, v):
     """A_ii is labelled separably: GREET iff "ram" precedes "cup" (u == 0)."""
     return LABELS[u]
+
+
+# ---- say.back (G9 A4, docs: DESIGN-1228-r4.md, A+B 2026-12-28): the second text asks for the first answer ----------
+TEXTS_BACK = {
+    0: "same word now say",
+    1: "other way now say",
+}  # 0: the first answer again, 1: the other one
 
 
 # ---- U and U_S (2.15.6) ---------------------------------------------------------------------------------
@@ -659,6 +666,8 @@ class Problem:
             return ITEMS_I
         if self.kind == "stated":
             return self.lessons
+        if self.kind == "back":  # the 8 pairs: (first text, 0 = say it again, 1 = say the other)
+            return [(uv, flip) for uv in im.UV for flip in TEXTS_BACK]
         if self.id == HX_ID:  # sec 12 B-3: teach and validation -> demos, future -> held-out
             demos, held_out, _ = hx_split(seed)
             return held_out if split == "future" else demos
@@ -683,6 +692,16 @@ class Problem:
             return (Turn(CQ_CUE, "probe", label),)  # constant: Q's text never carries its label
         texts = TEXTS_AII if self.kind == "aii" else im.TEXTS
         return (Turn(texts[item], "probe", label),)
+
+    def pair(self, item):
+        """kind "back" only: the pair's two single-turn episodes, each posed alone, with their right answers."""
+        uv, flip = item
+        first = label_aii(*uv)
+        second = LABELS[LABELS.index(first) ^ flip]
+        return (
+            (Turn(TEXTS_AII[uv], "probe", first),),
+            (Turn(TEXTS_BACK[flip], "probe", second),),
+        )
 
     def label(self, seed, item, pass_k=0, split="teach", read_index=0):
         if self.kind == "gen":
@@ -740,6 +759,8 @@ class Problem:
             order = rng.sample(items, len(items))
             if us_teach is not None:
                 yield [self._episode(it, LABELS[us_teach.getrandbits(1)]) for it in order]
+            elif self.kind == "back":  # first text, then second, never apart
+                yield [episode for it in order for episode in self.pair(it)]
             elif self.kind == "if":
                 yield self._if_stream(seed, f"teach:{k}", order, [k] * len(order))
             else:
@@ -761,6 +782,10 @@ class Problem:
     def _episodes(self, seed, split, read_index, purpose=None):
         if split not in SPLIT_OFFSETS:
             raise ValueError(f"split {split!r}: teaching goes through teach_epochs")
+        if (
+            self.kind == "back"
+        ):  # one text alone has no right answer: posed_problem.pair_reads judges it
+            raise ValueError(f"{self.id} is read in pairs, never as single episodes")
         if self.kind != "combo" and split == "future_d":
             raise ValueError(f"{self.id} has no future_d split")
         rng = random.Random(seed + SPLIT_OFFSETS[split])
@@ -796,6 +821,8 @@ class Problem:
 
     # ---- budget fields (2.7, 2.15.6) -----------------------------------------------------------------
     def n_teach_codes(self, seed=8000):
+        if self.kind == "back":  # distinct texts, not lessons: each stands in several pairs
+            return len(TEXTS_AII) + len(TEXTS_BACK)
         return len(self.items(seed, "teach"))
 
     def n_union_codes(self):
@@ -886,6 +913,11 @@ GS_PROBLEMS = {
 #: the registry, posed with a memory source only (growth_loop.MEMORY_GROWTH_PROBLEMS). At 256 fillers the
 #: plain pool has lost the cue. P3 DISPOSITION: no live caller; expires 2027-02-28 unless a counted run keeps it.
 MEMORY_PROBLEMS = {"i.S1C0.f256": Problem("i.S1C0.f256", "if", cell="S1C0", delay_turns=256)}
+#: G9's return arms (A4, A4-shuf; /mnt/project-files/g9/return-problem-1228/DESIGN-1228-r4.md, A+B 2026-12-28):
+#: a CLOSED list beside the registry, for a throwaway home that holds nothing else. It is built so that
+#: growth can find it. P3 DISPOSITION: no live caller; owner: the G10 problem set thread; expires
+#: 2027-02-28 unless a counted run keeps it.
+BACK_PROBLEMS = {"say.back": Problem("say.back", "back")}
 #: the ids posed for growth beside the registered ones, under exam.v1 only
 EXAM_PROBLEMS = {**GF_PROBLEMS, **GS_PROBLEMS}
 
@@ -898,6 +930,8 @@ def resolve(pid):
         return EXAM_PROBLEMS[pid]
     if pid in MEMORY_PROBLEMS:
         return MEMORY_PROBLEMS[pid]
+    if pid in BACK_PROBLEMS:
+        return BACK_PROBLEMS[pid]
     return DEV_PROBLEMS[pid]
 
 
@@ -927,7 +961,7 @@ def growth_refusal(pid):
     answer the membership tests)."""
     if type(pid) is not str:
         return f"a problem id is a plain str, got {type(pid).__name__}"
-    if pid in PROBLEMS or pid in EXAM_PROBLEMS or pid in MEMORY_PROBLEMS:
+    if any(pid in ids for ids in (PROBLEMS, EXAM_PROBLEMS, MEMORY_PROBLEMS, BACK_PROBLEMS)):
         return None
     if not pg.is_generated(pid):
         return f"{pid!r} is neither registered nor generated"
@@ -958,7 +992,7 @@ def growth_problem(pid):
     why = growth_refusal(pid)
     if why is not None:
         raise KeyError(why)
-    listed = pid in PROBLEMS or pid in EXAM_PROBLEMS or pid in MEMORY_PROBLEMS
+    listed = any(pid in ids for ids in (PROBLEMS, EXAM_PROBLEMS, MEMORY_PROBLEMS, BACK_PROBLEMS))
     return resolve(pid) if listed else pg.problem(pid)
 
 
@@ -973,7 +1007,7 @@ def is_growth_problem(problem):
         return False
     if PROBLEMS.get(problem.id) is problem or EXAM_PROBLEMS.get(problem.id) is problem:
         return True
-    if MEMORY_PROBLEMS.get(problem.id) is problem:
+    if any(ids.get(problem.id) is problem for ids in (MEMORY_PROBLEMS, BACK_PROBLEMS)):
         return True
     if problem.id in PROBLEMS:  # a registered id on any other object: a custom factory
         return False
