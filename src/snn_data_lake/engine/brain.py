@@ -2448,6 +2448,7 @@ class Brain:
                     return facade.lp(region)
 
             self._growth_stop = GrowthStop(lp_reader=_LPRoute())
+            self._record_ready("growth_stop")
         from snn_data_lake.growth.growth_stop import feed_and_decide
 
         verdict, refused = feed_and_decide(self._growth_stop, trajectory)
