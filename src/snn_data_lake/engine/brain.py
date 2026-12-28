@@ -9699,10 +9699,11 @@ class Brain:
                 raise exc
             return answer
 
-    def _g9_trial_core(self, values):
+    def _g9_trial_core(self, values, repeat=True):
         """WIRING-NOTE-r2 step 1 (A+B 2026-12-27): the training core teaches these lessons, the open
         trial's next ones, in place of the trial door. None, or why the engine must teach them; then
-        nothing has changed. The commit teaches them again, a discard through `_g9_trial_recheck`."""
+        nothing has changed. The commit teaches them again, a discard through `_g9_trial_recheck`.
+        Without `repeat` (v3, STEP-3) the commit is the core's too, unless the band was met with units."""
         from snn_data_lake.readout.posed_problem import PosedRefused, _need, posed_source
         from snn_data_lake.training import many_brains
 
@@ -9710,7 +9711,7 @@ class Brain:
             trial = self._g9_trial
             _need(trial is not None and values, "G9_NO_TRIAL: no posed trial is open")
             pid, first = trial["problem_id"], len(trial["ops"])
-            if self._rewirer is not None:
+            if self._rewirer is not None and self._g9_core_of(pid) != "many_brains.v3":
                 return "SLEPT: this brain has slept"
             if "core" in trial:
                 return "AGAIN: the core taught in this trial already"
@@ -9759,6 +9760,8 @@ class Brain:
             finally:
                 self._g9_actors, self._g9_population = saved
             trial["core"] = (first, *start)
+            if not (repeat or actor.reader.learner._g9_reader_clipped and actor.units):
+                trial["core_commits"] = (lessons, done)
             trial["ops"] += [(sources[x], None) for x in lessons]
             return None
 
@@ -9793,6 +9796,12 @@ class Brain:
             finally:
                 self._g9_trial = trial
 
+    def _g9_core_of(self, pid):
+        """The pose setting `core` of a problem. v3 also teaches a brain that has slept: a night's own
+        learning rewires the chat learner alone, which no posed lesson reads or writes."""
+        binding = self._g9_actors[pid].factory.get("engine_binding") or {}
+        return (binding.get("growth_fix") or {}).get("core")
+
     def _g9_live_core(self, values, repeat):
         """STEP-2-r2 (A+B 2026-12-27): the training core teaches one whole live attempt. None and
         whether the engine repeated it (`repeat`, or the band met with units), or why the engine
@@ -9808,7 +9817,7 @@ class Brain:
             _need(values, "no lesson")
             pid = values[0]["problem_id"]
             actor = self._g9_actors[pid]
-            if self._rewirer is not None:
+            if self._rewirer is not None and self._g9_core_of(pid) != "many_brains.v3":
                 return "SLEPT: this brain has slept", False
             if any("composite" in a.factory for a in self._g9_actors.values()):
                 return "COMPOSITE: a composite is bound", False
@@ -9893,6 +9902,34 @@ class Brain:
             finally:
                 self._g9_attempt_open = False
             return None, repeat
+
+    def _g9_core_exam(self, actor, texts, whole):
+        """STEP-3 (draft): the training core answers an exam's texts. The engine reads the last one
+        again, or all of them (`whole`). ({text: answer}, None), or (None, why the engine must read).
+        Another answer than the engine's, or an error of the core, closes the latch (G9_CORE_EXAM); so
+        does the engine's own refusal of a text the core answered, for the two then disagree."""
+        from snn_data_lake.growth.growth_loop import MACHINE_ERRNO
+        from snn_data_lake.readout.posed_problem import PosedRefused, _need
+        from snn_data_lake.training import many_brains
+
+        with self._r2_lock:
+            try:
+                said = many_brains.answers(actor, texts)
+                for text in texts if whole else texts[-1:]:
+                    _need(
+                        actor.read_held([[text, "probe", None]]) == said[text],
+                        f"the engine answers {text!r} otherwise than the core",
+                    )
+            except many_brains.CoreRefused as exc:
+                return None, str(exc)
+            except BaseException as exc:
+                full = isinstance(exc, OSError) and exc.errno in MACHINE_ERRNO
+                if full or isinstance(exc, MemoryError) or not isinstance(exc, Exception):
+                    raise
+                fault = PosedRefused(f"G9_CORE_EXAM: {type(exc).__name__}: {exc}")
+                self._r2_close("g9_core_exam", fault)
+                raise fault from exc
+            return said, None
 
     def _g9_core_answers(self, actor, lessons, done):
         """STEP-2-r2 section 3: what the reader answers after each lesson. The core's deposits once
@@ -10025,6 +10062,17 @@ class Brain:
             close = {"op": "trial_commit_close", "problem_id": pid, "bracket": "?"}
             close |= {"n_ops": len(ops), "commit": commit}
             posed_source(close)  # a deterministic refusal precedes any append
+            by_core, first = trial.get("core_commits"), len(ops)
+            if by_core is not None and len(ops) != trial["core"][0] + len(by_core[0]):
+                by_core = None  # the engine taught on after the core: the whole commit is its own
+            if by_core is not None:  # STEP-3: checked by the engine's `interact` before any row
+                first, actors, _ = trial["core"]
+                try:
+                    self._g9_core_answers(actors[pid], *by_core)
+                except Exception as exc:
+                    self._g9_trial, fault = None, self._g9_core_fault(exc)
+                    self._r2_close("g9_trial_commit", fault)
+                    raise fault from (None if fault is exc else exc)
             staged_slice, staged_population = self._g9_copy_slice(trial["slice"])
             committed = (self._g9_actors, self._g9_population)
             staged = {**self._g9_actors, **staged_slice}
@@ -10039,9 +10087,16 @@ class Brain:
             try:
                 self._g9_actors, self._g9_population = staged, staged_population
                 owed = iter(tickets)  # one for each admission, in the trial's order
-                for source, ids in ops:
+                for source, ids in ops[:first]:
                     value = {**json.loads(source), "bracket": opened}
                     self._g9_door(value, ticket=next(owed) if ids else None, mode="bracket")
+                if by_core is not None:
+                    self._g9_core_bracket(pid, opened, ops[first:], *by_core)
+                    _need(
+                        self._g9_actors[pid].reader.learner._g9_reader_clipped
+                        == trial["actors"][pid].reader.learner._g9_reader_clipped,
+                        "G9_TRIAL_MISMATCH: another clip count than the trial's",
+                    )
                 slice_now = {p: self._g9_actors[p] for p in trial["slice"]}
                 real = list(self._g9_bracket_ids)
                 _need(
@@ -10064,6 +10119,44 @@ class Brain:
                 raise
             finally:
                 self._g9_bracket, self._g9_bracket_ids = None, []
+
+    def _g9_core_bracket(self, pid, opened, ops, lessons, done):
+        """STEP-3: the core's lessons in the open bracket. The rows are the door's own, tagged; then
+        the core's answer goes into the staged actor under their ids. The commit compares the slice."""
+        from snn_data_lake.readout.posed_problem import _need, posed_source
+        from snn_data_lake.training import many_brains
+
+        tagged, eids = {}, []
+        for source, _ in ops:
+            if source not in tagged:
+                tagged[source] = posed_source({**json.loads(source), "bracket": opened})
+            self._g9_bracket_own = True
+            try:
+                eid = self._append_learner_event(
+                    "posed_problem",
+                    {"source": tagged[source], "target": pid, "provenance": "posed"},
+                )
+            finally:
+                self._g9_bracket_own = False
+            _need(type(eid) is str, "common writer refused before effect")
+            eids.append(eid)
+        try:
+            many_brains.install(self._g9_actors[pid], lessons, eids, done)
+        except Exception as exc:
+            fault = self._g9_core_fault(exc)
+            raise fault from (None if fault is exc else exc)
+        self._g9_bracket_ids += eids
+
+    @staticmethod
+    def _g9_core_fault(exc):
+        """The core's error under its own name (void); a full machine keeps its own."""
+        from snn_data_lake.growth.growth_loop import MACHINE_ERRNO
+        from snn_data_lake.readout.posed_problem import PosedRefused
+
+        full = isinstance(exc, OSError) and exc.errno in MACHINE_ERRNO
+        if full or isinstance(exc, MemoryError):
+            return exc
+        return PosedRefused(f"G9_CORE_MISMATCH: {type(exc).__name__}: {exc}")
 
     def _g9_write_abandoned(self):
         """The unclosed brackets' terminators, once per open id, by a boot holding the home write
