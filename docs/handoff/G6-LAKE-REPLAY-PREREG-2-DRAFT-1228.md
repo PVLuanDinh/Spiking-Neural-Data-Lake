@@ -1,4 +1,4 @@
-# Lake replay, second and last text: the same question at a load the learner can hold (DRAFT r0, 2026-12-28, for reviewers A and B; no night run)
+# Lake replay, second and last text: the same question at a load the learner can hold (DRAFT r1, 2026-12-28, for reviewers A and B; no night run)
 
 Before it: docs/handoff/G6-LAKE-REPLAY-PREREG-DRAFT-1228.md, which ended with no counted read because its 56 answers
 were about four times what the learner holds. If this text also has no counted read, the row is parked. There is no
@@ -49,13 +49,16 @@ Lines decide. The margins are reported beside them and decide nothing. The bars 
   first text's, with these bars.
 
 There are two candidates, `lake` against `ring` and `none`, and `lake_flat` against `ring_flat` and `none`. Each is judged
-at one-sided 0.025. If both pass, `lake_flat` is adopted, because it is the simpler night. Every arm also reports how many
+at one-sided 0.025. If only one goes on after the practice, it was the other that was dropped, on seeds that never count,
+so the one left is judged and sized at 0.05. If both pass, `lake_flat` is adopted, because it is the simpler night. Every arm also reports how many
 of the 14 current answers are right, which shows a night that only moves the loss from D to C.
 
 ## Steps and sample size
 
-1. Practice on 12041-12048, all arms, scores open. If neither candidate gains 1.5 D lines on average against both
-   rivals, or both lose 0.75 C lines or more on average, there is no counted read and the row is parked. The practice
+1. Practice on 12041-12048, all arms, scores open. A candidate goes on only if it gains at least 1.5 D
+   lines on average against both of its rivals AND loses under 0.75 C lines on average against both. If none does, there
+   is no counted read and the row is parked. The awake mixture's share is reported per seed beside the losses, and no
+   seed is left out for it. The practice
    may not change the night, the draw or the bars.
 2. The candidates that are left run once on 12011-12018. n comes from the means AND SDs measured there, at power 0.8: C
    on 0.75 minus its measured loss, D on the measured gain with the bar of 1.5 counted in. No true loss of 0 is assumed.
