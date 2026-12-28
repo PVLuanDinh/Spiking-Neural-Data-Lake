@@ -1,0 +1,51 @@
+# Result of read 1b: long wake on the SHD train split, 812,000 ticks, 2026-12-28 (with A, B, C and D)
+
+Plan: `WG-LONGWAKE-TRAIN-PREDATA-DRAFT-1221.md`, frozen 2026-12-21, amendment 1 (section 10), signed by A, B, C and D. Run and
+read at commit 4f32f6dd9. Seeds 50500-50561 (board line 189), now SPENT. Luan's yes to the cost: 2026-12-28 08:40Z.
+
+## Labels, from the frozen reader (run once, `wg_longwake_train_run/read.out`)
+
+- **N 256: W1 USABLE AT 256 ON THIS RECORDED STREAM.**
+- **N 2,048: W1 USABLE AT 2048 ON THIS RECORDED STREAM.**
+
+W1 is weight scale 0.8125, against TUNED's 0.25. Differences are medians over 62 paired seeds, W1 minus TUNED.
+
+| Line | Limit | N 256 | N 2,048 |
+|---|---|---|---|
+| drift of the firing rate, block 1 to 14 | 0.02 | -0.0000 (TUNED 0.0003) | -0.0000 (TUNED 0.0002) |
+| trend over the 14 blocks | 0.02 | -0.0000 (TUNED 0.0005) | -0.0000 (TUNED 0.0005) |
+| saturated share, block 14 | 0.05 | +0.0000 | +0.0000 |
+| runaway after blocks 1, 7 and 14 | more than 5% of seeds | 0, 0, 0 of 62 | 0, 0, 0 of 62 |
+
+Distinct inputs after the front end: 754,122 of 812,000 ticks (VOID line: a tenth). Largest block-to-block change of the input
+mean: 0.0139 (median over seeds). No line failed, so the file's order needs no comment (section 7, fold 3).
+
+**From a separate count of the rows (report only).** Mean firing rate: TUNED 0.142 at both sizes, W1 0.158 at both. The worst
+single seed moved by 0.0011 (W1) and 0.0012 (TUNED) from block 1 to block 14, and by at most 0.0033 between any two blocks. The largest
+saturated share in any block of any seed was 0.004.
+
+## What it says, by section 5
+
+**Proposed sentence:** "Weight scale 0.8125 is as stable as TUNED at 256 and 2,048 units over 812,000 ticks of recorded SHD train
+audio through CI1's projection front end, under light drive."
+
+- It clears owed line 1b.
+- It does not clear line 1 (posed-problem read), line 5 (widening adopted first) or line 6 (re-opened rows and the params_crc
+  migration). It says nothing about heavy drive, about the live front end or about memory. TUNED stays; changing it is Luan's own yes.
+- The frames are the SHD train split, used as unlabelled drive only. This read trains and scores nothing on them. No CI1 run reads
+  anything this read produces, and no CI1 choice is made or revised from it. A CI1 amendment drafted after today discloses that
+  1b's train-split block statistics were seen.
+
+## How it ran
+
+- Eight cloud containers, 08:47Z to about 11:20Z, up to 3 processes each. 62 seeds, 62 starts. **Repeated seeds: none.** Cut: none.
+  Failed: none. `compare` passed before the reader ran.
+- 45.5 core-hours; 38 to 49 minutes per seed. Peak 3.9 GB per process as the system counts it, which includes the mapped frames
+  file (2.3 GB). The plan estimated 70-80 minutes and 1.5 GB.
+- Every container: Python 3.14.6 free-threaded, numpy 2.5.5, one native build (79ecb06ffe48). Two processor kinds: 38 seeds on a Xeon
+  at 2.30 GHz, 24 at 2.10 GHz. Both arms of a seed always shared one process.
+- Every container's fixture rows equalled the reference before its first seed.
+- **One setup fault, before any seed.** In the containers of shards 1 and 3 the first `setup.sh` stopped in the fixture step: "Intel
+  oneMKL FATAL ERROR: Cannot load .../torch/lib/libtorch_cpu.so". Nothing was changed; the next run passed with the fixture rows equal
+  to the reference. The cause was not found. It did not come back in those 16 seeds.
+- Frames: the PC keeper's file, sha256 184259b66521... for the float32 file, rebuilt in every container and checked before use.
