@@ -611,6 +611,8 @@ def night_practice(
     def night(brain):
         if not brain._g9_port_mode:
             raise RuntimeError("NIGHT_NOT_READY: no multi_problem_port, no problem was opened")
+        if brain._append_budget is None:
+            raise RuntimeError("NIGHT_NOT_READY: nothing counts what a night writes, so no limit")
         for name in ("_r2_fault", "_g9_refused", "_g9_unabandoned", "_g9_bracket", "_g9_trial"):
             if getattr(brain, name, None):  # `teach` would end a listed problem for good
                 raise RuntimeError(f"NIGHT_NOT_READY: {name} is set, no problem was opened")
