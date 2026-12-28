@@ -411,6 +411,11 @@ def first_met(curve_):
     return good
 
 
+def twin_sizes(r):
+    """{old problem: (its units in use, its twin's)}. A batch lost to a stop shows here (reviewers E and F)."""
+    return {n: (r["grow"]["problems"][n]["units_in_use"], r[f"twin_{n}"]["units_in_use"]) for n in "AB"}
+
+
 def judge(r):
     """[what failed] by section 4 of DESIGN-r2.md; empty: this brain reuses what it learned. `r`: {step: result}."""
     if not r["grow"]["solved"]:
@@ -438,6 +443,9 @@ def judge(r):
     dead = [n for n, (on, off) in own.items() if off - on < MARGIN]
     if dead:
         out.append(f"void: switching off their own units does not break {dead}: {own}")
+    sizes = twin_sizes(r)
+    if any(partner != twin for partner, twin in sizes.values()):
+        out.append(f"void: a twin has not its partner's number of units: {sizes}")
     if not r["in_brain"]["old_answers_kept"]:
         out.append("A, B, C or D changed its answers")
     if not r["in_brain"]["beside_answers_the_same"] or r["in_brain"]["wrong"] != ours:
@@ -462,7 +470,8 @@ def show(root):
     for seed, r in results.items():
         failed = judge(r)
         yes += not failed
-        print(f"{seed}: {'REUSE' if not failed else 'NOT SHOWN: ' + '; '.join(failed)}")
+        void = any(line.startswith("void") for line in failed)
+        print(f"{seed}: {'REUSE' if not failed else ('VOID: ' if void else 'NOT SHOWN: ') + '; '.join(failed)}")
         if r["grow"]["solved"]:
             both = r["same_teaching"]  # straight under the verdict, whichever way it falls (A)
             end = "meets the bar too: the history moved the lessons, it saved none" if meets(both["wrong"]) else "misses the bar"
@@ -470,8 +479,11 @@ def show(root):
             print("   always the commoner answer:", pr.commoner(TRUTH, Run(seed, root).order, *pr.dealt(seed)[1:]))
             curves = r["groups"] | r["twin_groups"]
             bars = {k: first_met(curves[k]) for k in ("reuse", "other", "twin")}
-            bars["never learned (48, 64 and 128 only)"] = next((n for n in FRESH if meets(r[f"fresh_{n}"]["wrong"])), None)
+            good = [meets(r[f"fresh_{n}"]["wrong"]) for n in FRESH]
+            bars["never learned (48, 64 and 128 only)"] = next((n for k, n in enumerate(FRESH) if all(good[k:])), None)
             print("   lessons to the bar:", bars)
+            print("   (the never-learned brain's growth stops on a pass of the 128 exam texts it is judged on: its advantage)")
+            print("   units of A and B and of their twins:", twin_sizes(r))
         for s, x in r.items():
             kept = {k: v for k, v in x.items() if k not in HIDDEN or (s, k) == ("in_brain", "quiet")}
             print(f"   {s}: {kept}; {x['cost']['cpu_s'] / 3600:.2f} core-hours")

@@ -80,7 +80,9 @@ def test_the_sets_switched_off_have_one_size_and_the_draws_are_whole_batches():
 def results():
     at = lambda wrong: {str(n): wrong for n in ru.CURVE}  # noqa: E731
     return {
-        "grow": {"solved": True},
+        "grow": {"solved": True, "problems": {n: {"units_in_use": 99} for n in "AB"}},
+        "twin_A": {"units_in_use": 99},
+        "twin_B": {"units_in_use": 99},
         "answers": {
             "search": {"end": "one pair", "pair": ["A", "B"], "lessons": 36},
             "own_wrong_of_224_on_and_off": {n: [0, 100] for n in "ABCD"},
@@ -110,6 +112,8 @@ def test_a_brain_reuses_only_when_every_line_holds():
         (("groups", "other", "48"), [12, 8, 4, 16], "other history"),
         (("in_brain", "quiet", "used"), [12, 8, 0, 20], "switching off"),
         (("answers", "own_wrong_of_224_on_and_off", "C"), [0, 19], "void: switching"),
+        (("twin_B", "units_in_use"), 90, "void: a twin"),
+        (("grow", "problems", "A", "units_in_use"), 90, "void: a twin"),
         (("in_brain", "old_answers_kept"), False, "changed its answers"),
         (("in_brain", "beside_answers_the_same"), False, "void"),
     ):
