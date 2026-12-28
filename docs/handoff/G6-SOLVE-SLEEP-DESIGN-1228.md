@@ -105,6 +105,12 @@ accepted by A and B after their own recount.
   parts than planned is a fault, listed by seed and arm; that seed isn't read until its cause is named.
 - "Oracle beats clock" = `decide_c`'s own contrast (C11) on the 8 seeds.
 
+**Step 3's result (2026-12-28, practice, 12201-12208, code 5bea5b5d9; records in `g6-solve-sleep-1228/oracle-clock/`).** 16 runs,
+no fault; nights, parts, presentations and sleep ticks are equal in both arms on every seed, and the oracle moved 9 nights in
+each. Pooled right answers: clock 55.6%, oracle 54.3%, so there was room. Oracle minus clock: mean -1.2 points, t -0.76, 3 seeds
+up, 4 down, 1 even; 95% interval -5.0 to +2.6 points. The oracle does not beat the clock. The short night is one possible reason.
+What follows for (c) and for the live input is A's and B's ruling.
+
 ## 5. Dated lines (2026-12-28, ruled by A and B before any read)
 - **Q1, the live input.** It may LAND switched off, as its own last commit. It is switched on only after (c)'s deciding test
   AND Luan's yes. It is reverted if (c) ends REFUSED, or on 2027-02-28 without a pass. Owner: the thread "Let solved problems
