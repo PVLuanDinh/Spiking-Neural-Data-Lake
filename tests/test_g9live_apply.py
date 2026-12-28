@@ -266,7 +266,7 @@ def test_the_live_predicate_census_is_complete_and_every_red_exists():
     # 2026-12-22, landing batch 4: both, measured on the merged tree: 14 + PR 102's four = 18.
     # RE-PIN dated 2026-12-27 (needs A+B to sign): 18 + `_posed_answer` = 19.
     # RE-PIN dated 2026-12-28 (needs A+B to sign): 19 + `change_reservoir` = 20.
-    # RE-PIN dated 2026-12-28 (needs A+B to sign): 20 + `_g9_door` grant + `_g9_set_offer` = 22.
+    # RE-PIN dated 2026-12-28 (A+B signed 12:54Z): 20 + `_g9_door` grant + `_g9_set_offer` = 22.
     assert len(calls) == 22, len(calls)
     for refusal, red in LIVE_ONLY_CENSUS.values():
         assert f"{refusal}:" in brain_src, refusal

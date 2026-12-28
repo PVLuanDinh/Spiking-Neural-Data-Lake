@@ -543,8 +543,10 @@ def test_the_live_home_takes_no_pose_with_the_setting(brain, monkeypatch):
     with pytest.raises(pp.PosedRefused, match="engine binding"):
         pp.check_engine_binding({**config, "pick_sets": "another"})
     monkeypatch.setattr(brain, "_g9_on_live_home", lambda: True)
-    with pytest.raises(pp.PosedRefused, match="LIVE"):
+    with pytest.raises(pp.PosedRefused, match="LIVE"):  # today READER_CODE_LIVE comes first
         brain.bind_part_d_reader(factory)
+    with pytest.raises(pp.PosedRefused, match="PICK_SETS_LIVE"):
+        brain._g9_set_offer(TWO)
 
 
 def test_21_a_pose_after_a_restart_checks_the_record_again(brain):
