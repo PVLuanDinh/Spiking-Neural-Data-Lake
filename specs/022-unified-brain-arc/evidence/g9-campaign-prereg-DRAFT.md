@@ -870,3 +870,34 @@ lines; whether it changes their answers is NOT YET MEASURED, since no learner so
 The lifting amendment for R1.21, R1.22, the T117a line (section 6 item 1, R1.1, R1.6), joins-off pilots, the
 retention endpoint (E-RET), the 2026-12-14 tie rule (presized twin = A5 / leg L2; cost leg C-COST) and decision 2 is
 `LIFTING-AMENDMENT-1214.md` in this folder. Until C and D confirm it, every line above stands as written.
+
+### R1.25 Arms A2, A6, A9 and A0-shuf as built, dated 2026-12-28 (pre-data; ruled by reviewers A, B, C and D the same day)
+
+Built in `src/snn_data_lake/instruments/g9_feed_controls.py` (PR 229). No counted seed has been read. A rehearsal on the
+exposed fixture seed 9900 (c1d, one epoch per attempt) prompted point 4. Every line above stands except where a point here
+names it.
+
+1. **A2 is report-only, and N0R takes its place in G-R9 (ii)** (section 3.1, "A0 > A2"). A2's units are random ones that
+   each fire on as many taught texts as A0's unit at the same ordinal, on A0's own feed columns, so their drive norms are
+   equal unit by unit. `g3-growth-loop.md` (d3) makes the zero feed the deciding cut. A0 > N0R is the same test as in
+   G-R9 (i): it is counted once, and no leg or alpha is added. A2 needs no damage check. In section 4.1b leg L5
+   (A0 > A2) leaves the testing order; the other legs keep their order and their alpha, and K is one lower (7 where 4.1b
+   says 8, by this point alone).
+2. **A2 and A6 take one number from A0's search**: the firing count per unit, and the words per batch. A tie with A0 names
+   this as a possible reason. If A0 keeps every word in more than half of its batches (`every_word_batches`), a missing
+   A0 > A6 is INCONCLUSIVE for "the search matters".
+3. **A0-shuf permutes the reader's weights only**, each label neuron separately, over the input lines that a taught text
+   uses, by one named draw per seed. The grown units' input weights are fixed at birth, so the reader is the only trained
+   projection. A9 and A0-shuf are read from A0's own saved brain and are never taught.
+4. **A9 and A0-shuf are decided on answers limited to the labels of the taught texts** (`taught_score`). In the rehearsal
+   A0 answered 48 of 48 and A9 none, because an untrained reader answers with labels the problem never teaches; limited to
+   the two taught labels A9 had 28.
+   - Only the pick of the answer is limited. No weight, spike or lesson changes.
+   - A tied or silent read counts as a guess, 1 over the number of taught labels.
+   - The unlimited score is reported. A0 and every taught arm keep the full label set.
+   - For the damage check every neuter arm's limited score is reported too. If the two scales give different damage
+     verdicts, it goes to reviewers A and B before anything is called.
+5. **Owed before the freeze**: the power check of every line that uses A9 or A0-shuf, again, on spent seeds, with the SDs
+   of the limited score from the pilot. The SD is taken from the seeds and never replaced by a binomial: c1d's 48 taught
+   texts fall into four cells, and an untaught reader tends to answer a whole cell alike, so these scores may move in
+   steps of about 12. If delta or the seed count changes because of it, it goes to reviewers A and B before the freeze.

@@ -218,6 +218,13 @@ EXEMPT = {
         "grower's posed loop and sleep through Brain.tick, for g9_recut_run.run_row in scratch homes only. A governed "
         "measurement instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g9_arms.py and run_selfchecks.",
     ),
+    "g9_feed_controls": (
+        "permanent",
+        "G9's feed and source controls (g9-campaign-prereg-DRAFT.md 2.1, 2.2): A2 and A6 pose A0 on a matched random growth "
+        "source, A9 and A0-shuf re-read A0's saved brain with other reader weights, through g9_arms' Control hook in scratch "
+        "homes only. A governed measurement instrument, not a mechanism, never reached from a live root. Consumers: "
+        "tests/test_g9_feed_controls.py and run_selfchecks.",
+    ),
     "g9_screen": (
         "permanent",
         "G9's screen driver (g9-first-counted-run-SIGNOFF-DRAFT-1223.md S5): four arms per seed through g9_recut_run.run_row "
