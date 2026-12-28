@@ -422,8 +422,9 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-28 (landing batch 15 on batch 14): measured by import on the merged tree: 413.
     # 2026-12-28 (guard across problems on batch 15): instruments/problem_overlap.py makes 414.
     # 2026-12-28 (G9 path arms): + readout.posed_path, instruments.g9_path_arms.
-    # 2026-12-28 (landing batch 18): measured by import on the merged tree: 416.
-    assert len(S._MOVED) == 416 and "claustrum" not in S._MOVED
+    # 2026-12-28 (G9 feed controls on batch 15): + g9_feed_controls.
+    # 2026-12-28 (landing batch 18): measured by import on the merged tree: 417.
+    assert len(S._MOVED) == 417 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2
