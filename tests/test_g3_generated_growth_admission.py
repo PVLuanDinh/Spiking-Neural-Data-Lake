@@ -126,7 +126,9 @@ def test_the_sites_read_the_resolver():
 
     assert not pp.is_compose(_served())
     brain = (root / "engine" / "brain.py").read_text(encoding="utf-8")
-    assert brain.count("PROBLEMS[") == 3  # composite probe + composite held parts stay registered
+    # composite held parts of a compose Q stay registered; the composite probe reads the resolver
+    # (its parts may be problems of the shared home, 2026-12-27)
+    assert brain.count("PROBLEMS[") == 1
     assert "lambda p: growth_refusal(p) is None" in brain
     eg = (root / "instruments" / "engine_generation.py").read_text(encoding="utf-8")
     assert "tp.PROBLEMS[" not in eg

@@ -1763,7 +1763,9 @@ class Grower:
             raise AdmissionRefused(f"problem {problem.id!r} is already held by the grower")
         from snn_data_lake.readout.taught_problems import (
             EXAM_PROBLEMS,
+            GS,
             GS_FIT_EPOCHS,
+            GS_NEW,
             GS_PROBLEMS,
             solo_home,
         )
@@ -1772,7 +1774,16 @@ class Grower:
             *ledger.problem_ids(),
             *self.problems,
         ]  # c1dw r1 fold 2; the percept grower is no problem
-        why = solo_home([pid for pid in held if pid != "percept"], problem.id)
+        marked = [  # a group in the shared home's last block, with its mark
+            pid
+            for pid in ledger.problem_ids()
+            if pid.startswith(f"{GS}.{GS_NEW}.")
+            and ledger.ledger(pid).state == "SOLVED"
+            and (actor := (owner._g9_actors or {}).get(pid)) is not None
+            and "composite" in actor.factory
+            and actor.reader.solved is not None
+        ]
+        why = solo_home([pid for pid in held if pid != "percept"], problem.id, marked)
         if why is not None:
             raise AdmissionRefused(why)
         self._refuse_live_home()

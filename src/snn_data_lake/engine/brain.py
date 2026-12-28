@@ -8167,7 +8167,9 @@ class Brain:
         the one population. Every check comes before any write: no actor refused (a refused
         actor's segment is in the population but its reader is not here to judge silence), every
         solved problem has its freeze row, every new unit silent on every solved problem's taught
-        texts (held-read conditions, freeze_set's function; refusals counted). Then the append
+        texts (held-read conditions, freeze_set's function; refusals counted; a scoped unit: on the
+        problems in its scope, and no held_out.v1 record of a solved problem or of a composite
+        that had a lesson may move). Then the append
         (new ids above every held id), every view grown, guard 2 over the population prefix, and
         each unsolved actor mid-episode at the bind recorded. The caller holds a snapshot that
         covers the population (P3). INVARIANT (A, 22:57Z): any check that asks which problems are
@@ -8179,6 +8181,7 @@ class Brain:
         from snn_data_lake.readout.posed_problem import (
             PosedActor,
             _need,
+            compare_held_out,
             population_prefix_holds,
             units_from_rows,
         )
@@ -8192,8 +8195,21 @@ class Brain:
             (only,) = actors.values()
             shared = only.population
         _need(all(a.population is shared for a in actors.values()), "one population per Brain")
-        new_units = units_from_rows(factory["units"], len(self.brain._ixn.responses))
+        units = units_from_rows(factory["units"], len(self.brain._ixn.responses))
+        # a scoped unit's silence is judged only on the actors in its scope, as `admit` does; the
+        # others are protected by the exact held_out records and the scope tripwire after the append
+        # (a unit placed by hand has no birth row and no scope)
+        rows = {} if replay else {u.unit_id: born.get(u.unit_id, {}) for u in units}
+        scope = {i: posed_problem.scope_of(row) for i, row in rows.items()}
+        scoped = any(s is not None for s in scope.values())
+        keeps = [  # a group that had lessons too, though nobody has marked it solved yet
+            p
+            for p, a in sorted(actors.items())
+            if a.reader.solved is not None or "composite" in a.factory and a.teaches
+        ]
+        records = {p: self.held_output_record(p) for p in keeps} if scoped else {}
         for pid, a in sorted(actors.items()) if not replay else ():
+            new_units = [u for u in units if scope[u.unit_id] is None or pid in scope[u.unit_id]]
             # G10 step 3 (A+B 06:12Z MEDIUM): a composite's held read (compose_held_read) takes the
             # whole population's feed, so a joining unit is judged on every composite's cue texts,
             # solved or not. Its arrivals there are exactly empty: delivered packets carry keyed
@@ -8271,6 +8287,19 @@ class Brain:
         if mid:
             shared.mid_episode_binds.append([factory["problem_id"], mid])
         self._g9_population = shared
+        if scoped:
+            self._g9_scope_tripwire({**actors, factory["problem_id"]: staged})
+            moved = [
+                p
+                for p in records
+                if not compare_held_out(records[p], self.held_output_record(p), ())
+            ]
+            _need(not moved, f"multi-problem port: the joining moved the answers of {moved}")
+            self._g9_port_counts["last_scoped_join_session_only"] = {
+                "problem_id": factory["problem_id"],
+                "records_compared": keeps,
+                "tripwire_only": sorted(set(actors) - set(keeps)),
+            }
         return staged
 
     def posed_port_report(self):
@@ -8825,7 +8854,7 @@ class Brain:
         item is the only pairing). Any other composite: part i's own first teach epoch at its seed, at
         the same index modulo its length (alpha route, unchanged)."""
         from snn_data_lake.readout.posed_problem import _need, is_compose
-        from snn_data_lake.readout.taught_problems import PROBLEMS, part_episode
+        from snn_data_lake.readout.taught_problems import PROBLEMS, growth_problem, part_episode
 
         parts = registry[problem_id].factory["composite"]["parts"]
         if is_compose(problem_id):
@@ -8841,9 +8870,26 @@ class Brain:
             )
             return [[part_episode(p, x) for p, x in row] for row in rows]
         part_eps = [
-            next(iter(PROBLEMS[p].teach_epochs(registry[p].factory["seed"], 1))) for p in parts
+            next(iter(growth_problem(p).teach_epochs(registry[p].factory["seed"], 1)))
+            for p in parts
         ]
         return [[pe[i % len(pe)] for pe in part_eps] for i in range(n)]
+
+    def _g9_parts_say(self, problem_id, registry, n):
+        """What the two parts of a composite say on each of the n episodes of its first teach epoch: each
+        part's held read of its paired episode (`_g9_part_episodes`). A web group's parts are questions, and
+        there the lesson itself states the two facts."""
+        from snn_data_lake.readout.posed_problem import stated_answers
+
+        factory = registry[problem_id].factory
+        if "web" in factory["composite"]:
+            yield from stated_answers(factory, factory["seed"])
+            return
+        for episodes in self._g9_part_episodes(problem_id, registry, n):
+            yield [
+                registry[p].read_held([[t.text, t.role, None] for t in episode])
+                for p, episode in zip(factory["composite"]["parts"], episodes, strict=True)
+            ]
 
     def _g9_composite_retire_check(self, cid, copies):
         """Ruling F (A+B fold 2026-12-06 21:46Z, R-PART-CHANGE), the one judge of a SOLVED composite
@@ -8873,28 +8919,18 @@ class Brain:
 
     def _g9_composite_probe(self, problem_id, copies):
         """R-PART-CHANGE's composite held check: the composite's cold held answers on a fixed probe set
-        (each episode of its first teach epoch at its seed, each part read on its paired episode,
-        `_g9_part_episodes`), with `copies` (staged part actors) in place of the live ones. Answers,
+        (each episode of its first teach epoch at its seed, with what its parts say there,
+        `_g9_parts_say`), with `copies` (staged part actors) in place of the live ones. Answers,
         not correctness: any change counts. No event, no journal row."""
-        from snn_data_lake.readout.taught_problems import PROBLEMS
+        from snn_data_lake.readout.taught_problems import growth_problem
 
         actors = {**self._g9_actors, **copies}
         q = actors[problem_id]
-        parts = q.factory["composite"]["parts"]
-        (q_epoch,) = PROBLEMS[problem_id].teach_epochs(q.factory["seed"], 1)
-        paired = self._g9_part_episodes(problem_id, actors, len(q_epoch))
-
-        def bare(ep):
-            return [[t.text, t.role, None] for t in ep]
-
+        (q_epoch,) = growth_problem(problem_id).teach_epochs(q.factory["seed"], 1)
+        said = self._g9_parts_say(problem_id, actors, len(q_epoch))
         return tuple(
-            q.read_held(
-                bare(ep),
-                parts=[
-                    actors[p].read_held(bare(pe)) for p, pe in zip(parts, paired[i], strict=True)
-                ],
-            )
-            for i, ep in enumerate(q_epoch)
+            q.read_held([[t.text, t.role, None] for t in ep], parts=parts)
+            for ep, parts in zip(q_epoch, said, strict=True)
         )
 
     def saved_reads_on(self):
@@ -9057,17 +9093,9 @@ class Brain:
             return [[t.text, t.role, None] for t in ep]
 
         (epoch,) = growth_problem(problem_id).teach_epochs(actor.factory["seed"], 1)
-        comp = actor.factory.get("composite")
         parts_list = None
-        if comp is not None:
-            paired = self._g9_part_episodes(problem_id, registry, len(epoch))
-            parts_list = [
-                [
-                    registry[p].read_held(bare(pe))
-                    for p, pe in zip(comp["parts"], paired[i], strict=True)
-                ]
-                for i in range(len(epoch))
-            ]
+        if actor.factory.get("composite") is not None:
+            parts_list = list(self._g9_parts_say(problem_id, registry, len(epoch)))
         record = {
             "v": HELD_OUT_V,
             "key": platform_key(),
@@ -10048,11 +10076,19 @@ class Brain:
                 "G9_NO_TRIAL: a trial opens on a bound, unrefused problem",
             )
             pids = self._g9_slice_pids(problem_id)
+            loose = {
+                c
+                for p in pids
+                for c in self._g9_solved_composites_of(p)
+                if not {c, *self._g9_actors[c].factory["composite"]["parts"]} <= set(pids)
+            }
             _need(
-                not any(self._g9_solved_composites_of(p) for p in pids),
-                "COMPOSITE_PART_TRIAL: a trial touching a part of a solved composite waits for "
-                "composite support on the trial path (alpha route owed line (b))",
+                not loose,
+                f"COMPOSITE_PART_TRIAL: solved composite {sorted(loose)} is not in the trial with "
+                "all its parts, so its answers couldn't be judged there",
             )
+            moved = self._g9_marked_groups_moved(pids, {})
+            _need(moved is None, moved)  # broken before the trial: no try is spent on it
             actors, population = self._g9_copy_slice(pids)
             committed = {p: self._g9_actors[p] for p in pids}
             self._g9_trial = {
@@ -10438,7 +10474,19 @@ class Brain:
                     )
                 # VOID detects a committed move only on a span with no slice-touching append
                 return ("committed", "the committed slice moved with no journaled slice effect")
-            return None
+            moved = self._g9_marked_groups_moved(trial["slice"], trial["actors"])
+            return moved and ("trial", moved)  # growth ends the problem "refused" with this name
+
+    def _g9_marked_groups_moved(self, pids, copies):
+        """Alpha route line (b): None when each solved composite among `pids` answers as before with
+        `copies` in place of the live actors, else what moved."""
+        for p in pids:
+            actor = self._g9_actors[p]
+            if "composite" in actor.factory and actor.reader.solved is not None:
+                _, refusal = self._g9_composite_retire_check(p, copies)
+                if refusal is not None:
+                    return f"SOLVED_GROUP_MOVED: composite {p}: {refusal[0]} {refusal[1]}"
+        return None
 
     def _g9_trial_discard(self):
         """trial_discard (fork r1 3.5): the trial registry is dropped; nothing was journaled."""
@@ -10700,28 +10748,40 @@ class Brain:
         """Alpha route piece 2 fold (A+B 2026-12-06 21:46Z): a composite is marked solved only when
         EVERY part is solved at that moment; its solve row records each part's solved status and held
         digest and the composite probe's answers (its retention baseline, compared as ruling F).
-        Posing and teaching a composite with unsolved parts stays allowed; only the mark is refused."""
-        from snn_data_lake.readout.posed_problem import _need
+        Posing and teaching a composite with unsolved parts stays allowed; only the mark is refused.
+        The parts of a web group are questions: there `web_records.ready` stands for solved, and the row
+        keeps each part's line and the page reader's sha256."""
+        from snn_data_lake.readout.posed_problem import WEB_LINE_READY, _need, stated_lessons
+        from snn_data_lake.sensorimotor import web_records
 
         actor = (self._g9_actors or {}).get(value.get("problem_id"))
         comp = None if actor is None else actor.factory.get("composite")
         if comp is None or value.get("op") != "solved" or actor.reader.solved is not None:
             return value
-        unsolved = [p for p in comp["parts"] if self._g9_actors[p].reader.solved is None]
+        recipes, lines = comp["parts"], comp["web"]["lines"] if "web" in comp else []
+        if lines:
+            recipes, unsolved = [], [line for line in lines if not web_records.ready(line)]
+        else:
+            unsolved = [p for p in recipes if self._g9_actors[p].reader.solved is None]
         _need(not unsolved, f"COMPOSITE_PARTS_UNSOLVED: {unsolved} not solved; the mark waits")
         solved = {
             "parts": {
-                p: {"solved": True, "digest": self._g9_actors[p].held_digest()}
-                for p in comp["parts"]
+                p: {"solved": True, "digest": self._g9_actors[p].held_digest()} for p in recipes
+            }
+            | {
+                p: {"ready": WEB_LINE_READY, "line": line, "reader": web_records.READER}
+                for p, line in zip(comp["parts"], lines, strict=False)
             },
             "probe": list(self._g9_composite_probe(value["problem_id"], {})),
         }
+        if lines:
+            solved["lessons"] = stated_lessons(actor.factory)
         if actor.shared:  # SRC DIGEST ROW one-way door: a port Brain's row carries held_out.v1
             from snn_data_lake.readout.posed_problem import HELD_OUT_V, platform_key
 
             solved["digest_v"], solved["held_out_key"] = HELD_OUT_V, platform_key()
             solved["held_out_records"] = {}
-            for p in comp["parts"]:
+            for p in recipes:
                 rec = self.held_output_record(p)
                 solved["parts"][p]["held_out"] = rec["digest"]
                 solved["held_out_records"][rec["digest"]] = {
@@ -10891,6 +10951,10 @@ class Brain:
             "delivered" not in value and "part_reads" not in value and "part_solved" not in value,
             "COMPOSITE_PART_MISSING: the door fills delivered, part_reads and part_solved",
         )
+        live_home = self._g9_on_live_home()
+        if "web" in comp:
+            return self._g9_web_lesson(value, comp, live_home)
+        _need("part_said" not in value, "WEB_LESSON: only a web group is told what its parts say")
         on_demand = "part_turns" in value
         _need(
             on_demand != ("part_events" in value),
@@ -10900,7 +10964,6 @@ class Brain:
             not any(self._g9_actors[q].factory.get("composite") for q in comp["parts"]),
             "COMPOSITE_PART_COMPOSITE: one level only (r1 scope); nesting is refused",
         )
-        live_home = self._g9_on_live_home()
         value = dict(value)
         if on_demand:
             turns = value.pop("part_turns")
@@ -10957,6 +11020,46 @@ class Brain:
         ]
         return value
 
+    def _g9_web_lesson(self, value, comp, live_home):
+        """A lesson for a web group gives its two facts beside its sentence (`part_said`), and the door hands
+        them to the group as its parts' answers. The row keeps them, so a restart reads nothing. No looked-up
+        fact gets in: the text may not name anything that has a row under the web tag."""
+        from snn_data_lake.readout.posed_problem import _need, said_facts, web_labels
+        from snn_data_lake.sensorimotor import web_records
+        from snn_data_lake.substrate import home as _home
+
+        _need(
+            value["op"] == "teach"
+            and said_facts(value.get("part_said"))
+            and not {"part_turns", "part_events"} & set(value),
+            "WEB_LESSON: a web group is taught by lessons that state its two facts, yes or no, and "
+            "asked by its held read",
+        )
+        ready = [web_records.ready(line) for line in comp["web"]["lines"]]
+        _need(
+            all(ready) or not live_home,
+            f"PART_UNSOLVED: {comp['web']['lines']}, ready: {ready}; the live home teaches a "
+            "composite on solved parts only",
+        )
+        path = self._g9_store._bin.path
+        count = _home._log(path).tag_count(_home._T_WEB[0])
+        if self.__dict__.get("_g9_web_names", (None, None))[0] != count:  # read again only then
+            self._g9_web_names = (count, web_records.names(path))
+        text = web_records.words(" ".join(turn[0] for turn in value["turns"]))
+        named = sorted(name for name in self._g9_web_names[1] if web_records.words(name) in text)
+        _need(not named, f"WEB_FACT_IN_LESSON: {named} was looked up or asked about")
+        delivered = zip(
+            comp["parts"],
+            web_labels({"composite": comp}, value["part_said"]),
+            comp["offsets"],
+            strict=True,
+        )
+        return {
+            **value,
+            "part_solved": ready,
+            "delivered": [[f"{part}:{label}", at] for part, label, at in delivered],
+        }
+
     def compose_held_read(self, problem_id, part_turns, turns):
         """Alpha route r1 section 4: a solved composite's held read = the parts' cold held reads
         (learning off) delivered to the composite's cold held read. No event, no journal row."""
@@ -10988,6 +11091,7 @@ class Brain:
         shifted_label=None,
         part_events=None,
         part_turns=None,
+        part_said=None,
     ):
         value = {
             "op": "teach",
@@ -11002,6 +11106,8 @@ class Brain:
             value["part_events"] = list(part_events)
         if part_turns is not None:  # owed line (a): parts read on demand by the door
             value["part_turns"] = [[[t.text, t.role, t.label] for t in ep] for ep in part_turns]
+        if part_said is not None:  # a web group: the two facts that the lesson states
+            value["part_said"] = list(part_said)
         from snn_data_lake.readout import posed_problem
 
         actor = (self._g9_actors or {}).get(problem_id)
@@ -11066,6 +11172,8 @@ class Brain:
             "admit_refused_bound_only_session_only": 0,  # gate 10: refused warm, silent cold
             # G10 step 3 (A+B 06:12Z): {composite: refusals} at join or admission (the pressure)
             "composite_refused_not_silent_session_only": {},
+            # a joining with scoped units: whose records were compared, who had the tripwire only
+            "last_scoped_join_session_only": None,
         }
         self._g9_refused_logged = set()  # refused actors whose refusal a checkpoint recorded
         self._g9_recovered = []  # problem ids back in service at this boot after a refusal

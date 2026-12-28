@@ -184,6 +184,7 @@ CORE = [
     "growth.batch_reconciler",  # G3: real throwaway-lake restart refusal controls.
     "growth.goal_handle",  # G9LIVE: six kinds land once, problem/unit refused by name.
     "growth.feed_law",  # G3 F5 join law (PR 102); NO __main__ -- import smoke only; tests/test_g3_f5_feed_law.py pins it
+    "growth.pairs_group",  # NO __main__ -- import smoke only; tests/test_pairs_group.py pins it (it needs a brain)
     "growth.feed_readout",  # G3: paired-U null/degenerate reds and fixture control.
     "growth.grown_feed",  # G3 P5: C17 sign/dtype reds, C15 random arm norm-matched + seeded + scale-safe, unseeded refused
     "instruments.memory_diagnostic",  # G1 causal contract synthetic reds
@@ -486,6 +487,10 @@ CORE = [
     "infra.brain_bundle",
     "sensorimotor.web_ingest",
     "sensorimotor.web_records",  # looked-up facts: two agreeing sources settle, a forged answer refused, never a fact; no network
+    "sensorimotor.web_lookup",  # the signed source table's readers on made-up pages; no network
+    "sensorimotor.web_inbox",  # the brain's side of a lookup: off by default, a forged answer refused; no network
+    "sensorimotor.web_fetch",  # one question fetched and answered on made-up pages, off by default; no network
+    "sensorimotor.web_think",  # two web facts give one marked answer, a stand-in for the neurons; no network
     "substrate.lake_working_memory",
     "substrate.chat_memory",
     "substrate.signal_calibrator",
