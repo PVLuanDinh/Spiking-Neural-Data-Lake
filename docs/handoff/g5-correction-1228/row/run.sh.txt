@@ -4,7 +4,7 @@ set -u
 STATUS=$(git status --porcelain | wc -l)  # first, before anything is written
 if [ "$STATUS" != 0 ]; then echo "REFUSED: tree not clean ($STATUS status lines); no job run" >&2; exit 2; fi
 OUT=$1; D=docs/handoff/g5-correction-1228/row
-VRLS=""; GROWN=""  # the block, single use: filled at the freeze
+VRLS=$(seq 261417 261436); GROWN=$(seq 9473 9492)  # the block, single use
 if [ -z "$VRLS" ] || [ -z "$GROWN" ]; then echo "REFUSED: the block is not claimed" >&2; exit 2; fi
 if [ -e "$OUT" ]; then echo "REFUSED: $OUT exists" >&2; exit 2; fi
 case "$(realpath -m "$OUT")" in "$(git rev-parse --show-toplevel)"*) echo "REFUSED: OUT inside the worktree" >&2; exit 2;; esac

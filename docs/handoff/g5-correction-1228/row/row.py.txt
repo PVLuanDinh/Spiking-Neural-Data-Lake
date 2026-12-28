@@ -13,7 +13,7 @@ import runpy
 import sys
 
 DEV = {"vrls160": range(261300, 261316), "grown": range(9900, 9908)}
-BLOCK = {"vrls160": (), "grown": ()}  # filled at the freeze; empty, every block seed is refused
+BLOCK = {"vrls160": range(261417, 261437), "grown": range(9473, 9493)}  # single use
 WHO = {"teacher": "test:row", "time": "2026-12-28T00:00:00Z"}
 FLIP = {"GREET": "GOAL", "GOAL": "GREET"}
 SAME = 50

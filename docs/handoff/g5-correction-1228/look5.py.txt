@@ -1,0 +1,32 @@
+"""Look 5 (used seeds 9900-9907): the grown cell of row/row.py.txt once more, with `settle`.
+
+The rule-step thread's finding: after a correction's own lessons, passes over all saved texts until one teaches nothing.
+usage: python -P look5.py.txt SEED"""
+
+import runpy
+import sys
+
+from snn_data_lake.readout import posed_problem as pp
+
+plain = pp.PosedActor._correct_lessons
+
+
+def settled(self, turns, new, event_id):
+    used = plain(self, turns, new, event_id)
+    learner, saved = self.reader.learner, self.saved_episodes()
+    pool = self.reader.reservoir_of
+    x = [self._turn_features(pp.reservoir_fork(pool()), ep, learner.tau, {})[0] for ep in saved]
+    want = [learner.respond(v) for v in x]
+    for _ in range(pp.CORRECT_PASSES):
+        taught = 0
+        for v, ep, w in zip(x, saved, want, strict=True):
+            value = {"turns": ep, "neuron_mask": [True] * len(learner.neurons)}
+            taught += self._reader_label_1a(value, event_id, v, learner.respond(v), w)
+        used += taught
+        if not taught:
+            break
+    return used
+
+
+pp.PosedActor._correct_lessons = settled
+runpy.run_path("docs/handoff/g5-correction-1228/row/row.py.txt")["main"]("grown", int(sys.argv[1]), "--dev")

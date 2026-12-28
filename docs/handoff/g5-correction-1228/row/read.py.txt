@@ -1,15 +1,20 @@
 """Reads the counted correction block once (ROW-PLAN-1228.md). usage: python -P read.py.txt OUT | --selftest
 
-BLOCK, PINS and SRC_TREE are filled at the freeze; until then every read is VOID."""
+Order: VOID, NOT MET, MET, one verdict for each cell."""
 
 import json
 import pathlib
 import sys
 import tempfile
 
-BLOCK, PINS, SRC_TREE = {"vrls160": (), "grown": ()}, {}, None
+BLOCK = {"vrls160": range(261417, 261437), "grown": range(9473, 9493)}
+PINS = {
+    "docs/handoff/g5-correction-1228/row/row.py.txt": "fc8d61467c20f64f36f88c0a49ec68ed374e40ce",
+    "docs/handoff/g5-correction-1228/row/run.sh.txt": "30b715052b5a1fe09100132fdd41b0202dd5ea3e",
+}
+SRC_TREE = "a77599d136704cb514a177acbbee198171f0ec48"
 SEEDS_PASS, ONE, PILE = 18, 29, 7  # of 20 seeds, of 32 single corrections, of 8 in a row
-SPREAD_ONE, SPREAD_PILE = 0.20, 0.40  # never-taught answers changed: mean share per correction, and after eight
+SPREAD_ONE, SPREAD_PILE = 0.10, 0.35  # never-taught answers changed: mean share per correction, and after eight
 WAYS = [("one", list(range(32))), ("same", list(range(32))), ("pile", list(range(0, 32, 4)))]
 UNITS = {"vrls160": lambda n: n == 0, "grown": lambda n: n > 0}
 
@@ -126,8 +131,8 @@ def selftest():
     for kw in ({"bad_one": 4}, {"bad_pile": 2}, {"solved": False, "rows": []}, {"wrong": 1, "rows": []}):
         assert (run(some(2, **kw)), run(some(3, **kw))) == (met, first), kw
     assert run(some(20, bad_one=3, bad_pile=1)) == met
-    assert run(some(20, spread=(3, 0))) == run(some(20, spread=(0, 5))) == first
-    assert run(some(20, spread=(2, 4))) == met
+    assert run(some(20, spread=(2, 0))) == run(some(20, spread=(0, 5))) == first
+    assert run(some(20, spread=(1, 4))) == met
     assert (
         run(some(1, units=9)) == run(some(1, flag="--dev")) == run(some(1, saved=31)) == run(some(1, rows=[])) == "VOID"
     )

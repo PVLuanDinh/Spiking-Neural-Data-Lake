@@ -45,3 +45,8 @@ Rows: rows/looks12.jsonl and rows/look3.jsonl (one line a run; `sum.py.txt` prin
 
 ## Sample size (P1)
 No claim. The looks only size a counted test on fresh seeds.
+
+## Looks 4 and 5: a problem that grew units (used seeds 9900-9907)
+c1d on raw, taught and grown by the engine's own loop (9 units, once 18). Look 4: 32 of 32 and 8 of 8 clean on all 8 seeds, nothing
+refused. Look 5 added settling passes: also clean, fewer never-taught changes for one correction, the same after eight. Numbers and the
+counted row: ROW-PLAN-1228.md. "Never taught" there counts 12 texts a seed (`never_taught()`); look 3 above counted 20.
