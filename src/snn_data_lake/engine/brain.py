@@ -7811,7 +7811,8 @@ class Brain:
         actor's segment is in the population but its reader is not here to judge silence), every
         solved problem has its freeze row, every new unit silent on every solved problem's taught
         texts (held-read conditions, freeze_set's function; refusals counted; a scoped unit: on the
-        problems in its scope, and no solved problem's held_out.v1 record may move). Then the append
+        problems in its scope, and no held_out.v1 record of a solved problem or of a composite
+        that had a lesson may move). Then the append
         (new ids above every held id), every view grown, guard 2 over the population prefix, and
         each unsolved actor mid-episode at the bind recorded. The caller holds a snapshot that
         covers the population (P3). INVARIANT (A, 22:57Z): any check that asks which problems are
@@ -7844,8 +7845,12 @@ class Brain:
         rows = {} if replay else {u.unit_id: born.get(u.unit_id, {}) for u in units}
         scope = {i: posed_problem.scope_of(row) for i, row in rows.items()}
         scoped = any(s is not None for s in scope.values())
-        solved = sorted(p for p, a in actors.items() if a.reader.solved is not None)
-        records = {p: self.held_output_record(p) for p in solved} if scoped else {}
+        keeps = [  # a group that had lessons too, though nobody has marked it solved yet
+            p
+            for p, a in sorted(actors.items())
+            if a.reader.solved is not None or "composite" in a.factory and a.teaches
+        ]
+        records = {p: self.held_output_record(p) for p in keeps} if scoped else {}
         for pid, a in sorted(actors.items()) if not replay else ():
             new_units = [u for u in units if scope[u.unit_id] is None or pid in scope[u.unit_id]]
             # G10 step 3 (A+B 06:12Z MEDIUM): a composite's held read (compose_held_read) takes the
@@ -7932,7 +7937,12 @@ class Brain:
                 for p in records
                 if not compare_held_out(records[p], self.held_output_record(p), ())
             ]
-            _need(not moved, f"multi-problem port: the joining moved the answers of solved {moved}")
+            _need(not moved, f"multi-problem port: the joining moved the answers of {moved}")
+            self._g9_port_counts["last_scoped_join_session_only"] = {
+                "problem_id": factory["problem_id"],
+                "records_compared": keeps,
+                "tripwire_only": sorted(set(actors) - set(keeps)),
+            }
         return staged
 
     def posed_port_report(self):
@@ -9353,7 +9363,8 @@ class Brain:
                 if "composite" in committed[p].factory and committed[p].reader.solved is not None:
                     _, refusal = self._g9_composite_retire_check(p, trial["actors"])
                     if refusal is not None:
-                        return ("trial", f"solved composite {p}: {refusal[0]} {refusal[1]}")
+                        why = f"SOLVED_GROUP_MOVED: composite {p}: {refusal[0]} {refusal[1]}"
+                        return ("trial", why)  # growth ends the problem "refused" with this name
             return None
 
     def _g9_trial_discard(self):
@@ -9848,6 +9859,8 @@ class Brain:
             "admit_refused_bound_only_session_only": 0,  # gate 10: refused warm, silent cold
             # G10 step 3 (A+B 06:12Z): {composite: refusals} at join or admission (the pressure)
             "composite_refused_not_silent_session_only": {},
+            # a joining with scoped units: whose records were compared, who had the tripwire only
+            "last_scoped_join_session_only": None,
         }
         self._g9_refused_logged = set()  # refused actors whose refusal a checkpoint recorded
         self._g9_recovered = []  # problem ids back in service at this boot after a refusal

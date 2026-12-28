@@ -453,12 +453,12 @@ def test_on_a_shared_population_one_group_joins_and_no_solved_problem_answers_di
     assert [brain.held_output_record(p) for p in solved] == before
 
 
-def lessons(brain, problem, rule):
-    """16 texts, 12 times, by the brain's own door. The two parts say what the lesson says they do,
+def lessons(brain, problem, rule, rounds=12):
+    """16 texts, 12 times or `rounds`, by the brain's own door. The parts say what the lesson says,
     and the digest that a lesson's row keeps of each part is left out (it re-reads its texts)."""
     actor, parts = brain._g9_actors[problem], [brain._g9_actors[p] for p in PARTS]
     brain.held_output_record = lambda part: {"digest": "0" * 16}
-    for _, (text, pair) in itertools.product(range(12), texts()[0]):
+    for _, (text, pair) in itertools.product(range(rounds), texts()[0]):
         for part, said in zip(parts, pair, strict=True):
             part.read_held = lambda turns, said=said: LABELS[said]
         brain.learn_part_d_episode(
@@ -487,6 +487,12 @@ def test_two_groups_on_the_same_parts_learn_two_rules_and_neither_moves_the_othe
     second = grow_pairs(brain, start(brain, SECOND), 9915)
     born = [r for r in births(brain).values() if r["problem_id"] == SECOND]
     assert {tuple(r["scope"]) for r in born} == {(SECOND,)} and len(born) == PAIRS_UNITS
+    receipt = brain.posed_port_report()["last_scoped_join_session_only"]
+    assert receipt == {
+        "problem_id": SECOND,
+        "records_compared": sorted(held),
+        "tripwire_only": [],
+    }
     assert [brain.held_output_record(p) for p in held] == before
 
     lessons(brain, SECOND, SECOND_RULE)
@@ -501,6 +507,24 @@ def test_two_groups_on_the_same_parts_learn_two_rules_and_neither_moves_the_othe
         assert wrong_by(again._g9_actors[SECOND], SECOND_RULE) <= 1
     finally:
         again.close()
+
+
+def test_a_taught_group_that_nobody_marked_is_protected_too(shared, monkeypatch):
+    brain, read, seen = shared, shared.held_output_record, []
+    grow(brain, GROUP)
+    lessons(brain, GROUP, FIRST_RULE, rounds=1)
+
+    def moved(problem):
+        record = read(problem)
+        seen.append(problem)
+        if problem == GROUP and seen.count(GROUP) == 2:  # its read after the joining
+            record["items"][0][0] = "another answer"
+        return record
+
+    with monkeypatch.context() as m:
+        m.setattr(brain, "held_output_record", moved)
+        refused(brain, rf"moved the answers of \['{GROUP}'\]", problem=SECOND)
+    assert seen.count(GROUP) == 2
 
 
 def test_a_second_group_whose_neurons_could_reach_another_problem_is_refused(shared, monkeypatch):
@@ -647,12 +671,29 @@ def test_a_trial_that_changes_a_marked_group_is_dropped_before_anything_is_writt
     read = part.read_held
     part.read_held = lambda turns, **kw: LABELS[LABELS.index(read(turns, **kw)) ^ 1]
     kind, why = brain._g9_trial_fault()
-    assert kind == "trial" and GROUP in why and "composite held items changed" in why
+    assert kind == "trial" and why.startswith(f"SOLVED_GROUP_MOVED: composite {GROUP}: ")
     lake_before = lake(brain)
     with pytest.raises(PosedRefused, match="G9_TRIAL_DISCARDED"):
         brain._g9_trial_commit({"state": "none"})
     assert lake(brain) == lake_before and brain._g9_trial is None and brain._r2_fault is None
     assert group_state(brain) == before and len(brain.grower.ledger.events()) == rows
+
+
+def test_a_problem_that_disturbs_a_marked_group_ends_refused_and_grows_nothing(marked):
+    brain, check = marked, marked._g9_composite_retire_check
+    before, born = group_state(brain), births(brain)
+    brain._g9_composite_retire_check = lambda cid, copies: (
+        (1, ("composite held items changed", {"composite": cid})) if copies else check(cid, copies)
+    )
+    try:
+        small.sh.teach(brain, AFTER, small.SEED)
+    finally:
+        del brain._g9_composite_retire_check
+    assert births(brain) == born and group_state(brain) == before
+    assert small.sh.outcome(brain, AFTER)["result"] == "refused"
+    (row,) = [r for r in brain.grower.ledger.events() if r.get("kind") == "taught_trial_refused"]
+    assert row["reason"].startswith(f"trial fork: SOLVED_GROUP_MOVED: composite {GROUP}: ")
+    assert row["problem_id"] == AFTER and row["unit_ids"] == []
 
 
 def test_a_part_that_is_no_problem_is_refused_at_the_bind():
