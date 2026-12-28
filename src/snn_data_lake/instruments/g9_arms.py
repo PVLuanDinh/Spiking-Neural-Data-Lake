@@ -107,7 +107,9 @@ UNBUILT = {
 
 #: {arm id: the module whose `CONTROLS[arm id]` is its `Control`}
 _PATHS = "snn_data_lake.instruments.g9_path_arms"
-CONTROL_MODULES = dict.fromkeys(("A0a", "A0c", "A1", "A3a", "A3c", "A4", "A4-shuf"), _PATHS)
+CONTROL_MODULES = dict.fromkeys(
+    ("A0a", "A0c", "A1", "A3a", "A3a-rand", "A3c", "A4", "A4-shuf"), _PATHS
+)
 
 
 class G9ArmRefused(ValueError):

@@ -1,5 +1,5 @@
 # distinct-from: instruments/g9_arms.py -- that builds the arms' teach and sleep; these arms are A0 with one path of the posed read changed
-"""G9's path arms A1, A4, A4-shuf, A0c, A3c, A0a, A3a, each a `g9_arms.Control`: A0's pose with `factory["path"]`
+"""G9's path arms A1, A4, A4-shuf, A0c, A3c, A0a, A3a, A3a-rand, each a `g9_arms.Control`: A0's pose with `factory["path"]`
 added (what each path does: `readout/posed_path.py`), and a check after the teaching that refuses by name
 when the switch did not take. No arm is posed by default, and the brain refuses a path on the live home.
 """
@@ -43,6 +43,16 @@ def percept_units(brain, arm_id, most):
         "lam": float(model.lam),
         "v_th": float(model.v_th),
     }
+
+
+def random_units(seed, w):
+    """A3a-rand's weight rows: one random direction per row of `w`, at that row's own norm."""
+    import numpy as np
+
+    stream = np.random.default_rng(np.random.SeedSequence([seed, 0x47394152]))
+    rows = stream.standard_normal((len(w), posed_path.N_IN))
+    norms = np.linalg.norm(np.array(w), axis=1) / np.linalg.norm(rows, axis=1)
+    return (rows * norms[:, None]).tolist()
 
 
 def _kept(pairs, label):
@@ -103,6 +113,8 @@ def _posed(arm_id, brain, problem, kw):
             path = {"hook": "weights", "change": "random", "seed": seed, "units": len(w)}
     else:
         path = {"hook": "drive", "change": "rates", **percept_units(brain, arm_id, posed_path.N_IN)}
+        if arm_id == "A3a-rand":
+            path["w"] = random_units(seed, path["w"])
         if arm_id == "A3a":
             reads = shuffled_reads(*read_lists(problem, seed, schedule), seed)
             path = {**path, "change": "rates_shuffled", "seed": seed, "reads": reads}
@@ -202,6 +214,18 @@ def _check_drive(brain, pid, kw, actor):
     return {**row, "kept_label": same, "chance": chance}
 
 
+def _check_random_drive(brain, pid, kw, actor):
+    """A3a-rand's units are the seed's draw, at their own norms, and none of them is the brain's."""
+    import numpy as np
+
+    path = actor.factory["path"]
+    drawn = random_units(actor.factory["seed"], path["w"])  # norms are the bound rows' own
+    _refuse(
+        np.allclose(drawn, path["w"]), "G9_A3A_RAND_NOT_RANDOM: the bound units are not the draw"
+    )
+    return _check_drive(brain, pid, kw, actor)
+
+
 def _control(arm_id, check):
     def checked(brain, pid, kw):
         actor = brain._g9_actors[pid]
@@ -227,6 +251,7 @@ CONTROLS = {
         "A3c": _check_weights,
         "A0a": _check_drive,
         "A3a": _check_drive,
+        "A3a-rand": _check_random_drive,
     }.items()
 }
 

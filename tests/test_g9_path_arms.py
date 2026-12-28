@@ -352,7 +352,7 @@ def _checked(brain, arm_id, kw):
 
 def test_a_brain_with_no_percept_units_refuses_every_transport_arm():
     with home.throwaway_home(), _owner() as brain:
-        for arm_id in ("A0c", "A3c", "A0a", "A3a"):
+        for arm_id in ("A0c", "A3c", "A0a", "A3a", "A3a-rand"):
             with pytest.raises(G9ArmRefused, match=f"^G9_{arm_id}_NO_UNITS"):
                 G9Arm(arm_id, pose=_c1d_pose, sleep_ticks=3)._pose(brain, PROBLEMS[C1D])
 
@@ -460,7 +460,7 @@ def test_a_transported_problem_leaves_an_older_problem_alone():
         assert _held(brain, PID) == before
 
 
-@pytest.mark.parametrize("arm_id", ["A1", "A4", "A4-shuf", "A0c", "A3c", "A0a", "A3a"])
+@pytest.mark.parametrize("arm_id", ["A1", "A4", "A4-shuf", "A0c", "A3c", "A0a", "A3a", "A3a-rand"])
 def test_every_arm_teaches_grows_and_passes_its_own_check(arm_id, monkeypatch):
     _two_attempts(monkeypatch)
     with home.throwaway_home(), _owner() as brain:
@@ -515,3 +515,22 @@ def test_an_arm_whose_switch_does_nothing_refuses(monkeypatch, arm_id, name, doe
         _percept_units(brain)
         with pytest.raises(G9ArmRefused, match=f"^{refusal}"):
             G9Arm(arm_id, pose=_c1d_pose, sleep_ticks=3).teach(brain, C1D)
+
+
+def test_the_random_units_differ_from_the_brains_only_in_direction():
+    paths, heard = {}, {}
+    for arm_id in ("A0a", "A3a-rand"):
+        with home.throwaway_home(), _owner() as brain:
+            _percept_units(brain)
+            kw = _bound(brain, arm_id)
+            _checked(brain, arm_id, kw)
+            paths[arm_id], heard[arm_id] = kw["factory"]["path"], _held(brain)
+            if arm_id == "A3a-rand":  # planted: the brain's own units under the control's name
+                actor = brain._g9_actors[C1D]
+                actor.factory["path"] = kw["factory"]["path"] = paths["A0a"]
+                with pytest.raises(G9ArmRefused, match="^G9_A3A_RAND_NOT_RANDOM"):
+                    _checked(brain, arm_id, kw)
+    own, drawn = (np.array(paths[a].pop("w")) for a in ("A0a", "A3a-rand"))
+    assert paths["A0a"] == paths["A3a-rand"]  # the same biases and constants
+    assert np.allclose(np.linalg.norm(own, axis=1), np.linalg.norm(drawn, axis=1))
+    assert not np.allclose(own, drawn) and heard["A0a"] != heard["A3a-rand"]
