@@ -11315,21 +11315,23 @@ class Brain:
                     "sleep_observations": self._r2_observations(),
                     "prefix_digest": self._r2_prefix_digest,
                 }
-                if save_state("interaction_learner.json", requested):
-                    blob = load_named_state("interaction_learner.json")  # from the lake's index
-                    self._learner_saved_bytes += len(blob or b"")
-                    return True
-                durable = load_state("interaction_learner.json")
-                encode = lambda value: json.dumps(
-                    value, sort_keys=True, separators=(",", ":"), allow_nan=False
-                )
-                if encode(durable) == encode(requested):
-                    return True  # actual unchanged-blob dedup, not a swallowed failed write
-                raise OSError("R2 checkpoint False without exact durable requested payload")
+                wrote = save_state("interaction_learner.json", requested)
+                if not wrote:
+                    durable = load_state("interaction_learner.json")
+                    encode = lambda value: json.dumps(
+                        value, sort_keys=True, separators=(",", ":"), allow_nan=False
+                    )
+                    # equal: actual unchanged-blob dedup, not a swallowed failed write
+                    if encode(durable) != encode(requested):
+                        raise OSError("R2 checkpoint False without exact durable requested payload")
             except Exception as exc:
                 self._r2_close("checkpoint", exc)
                 self._report_ixn_refusal("R2 checkpoint latched until restart", exc)
                 return False
+            if wrote:  # counted outside the try: a count never closes learning
+                blob = load_named_state("interaction_learner.json")  # from the lake's index
+                self._learner_saved_bytes += len(blob or b"")
+            return True
 
     def _note_sleep_fault(self, site, exc):
         # distinct-from: goal_handle.py -- word overlap only ("note"/"sleep"/"fault"); likewise
