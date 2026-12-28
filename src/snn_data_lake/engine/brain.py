@@ -9080,6 +9080,7 @@ class Brain:
         from snn_data_lake.readout.saved_reads import SavedReads, SavedReadsMissed
 
         rows, off = self._g9_saved_rows(), self._g9_saved is None
+        _need(not (whole and off), "SAVED_READS_OFF: the whole last read needs the check on")
         if off and not rows:
             return
         last = rows[-1] if rows else {"key": platform_key(), "commits": {}, "held": {}}
