@@ -518,6 +518,20 @@ def test_an_arm_whose_switch_does_nothing_refuses(monkeypatch, arm_id, name, doe
             G9Arm(arm_id, pose=_c1d_pose, sleep_ticks=3).teach(brain, C1D)
 
 
+@pytest.mark.parametrize("arm_id", ["A0a", "A3a", "A3a-rand"])
+def test_a_drive_at_the_wrong_scale_refuses(monkeypatch, arm_id):
+    with home.throwaway_home(), _owner() as brain:
+        _percept_units(brain)
+        kw = _bound(brain, arm_id)
+        _checked(brain, arm_id, kw)
+        for name, refusal in (("rates", "G9_RATES_WRONG"), ("_input", "G9_DRIVE_WRONG")):
+            real = getattr(path_of, name)
+            with monkeypatch.context() as m:
+                m.setattr(path_of, name, lambda *a, real=real: 3 * real(*a))
+                with pytest.raises(G9ArmRefused, match=f"^{refusal}"):
+                    _checked(brain, arm_id, kw)
+
+
 def test_the_random_units_are_the_brains_with_their_weights_shuffled():
     paths, heard, rows = {}, {}, {}
     for arm_id in ("A0a", "A3a-rand"):
@@ -538,10 +552,8 @@ def test_the_random_units_are_the_brains_with_their_weights_shuffled():
     assert not np.allclose(own, drawn) and heard["A0a"] != heard["A3a-rand"]
 
 
-def test_random_units_that_never_fire_are_scored_and_not_refused(monkeypatch):
-    real = gp.percept_units
-    monkeypatch.setattr(gp, "percept_units", lambda *a: {**real(*a), "v_th": 1e9})
+def test_random_units_that_never_fire_are_scored_and_not_refused():
     with home.throwaway_home(), _owner() as brain:
-        _percept_units(brain)
+        _percept_units(brain).v_th = 1e9
         row = _checked(brain, "A3a-rand", _bound(brain, "A3a-rand"))
         assert row["distinct"] == 1 and row["mean_rate"] == 0.0

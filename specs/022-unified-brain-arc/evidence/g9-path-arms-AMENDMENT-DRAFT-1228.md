@@ -46,13 +46,16 @@ Code: `readout/posed_path.py` (the changed signal), `instruments/g9_path_arms.py
 6. **A1's reader sees the units directly.** With the reservoir gone, line j is 1 when unit j fired, and one
    line is always 1, because the event reader refuses a read in which nothing fired. That line carries
    nothing about the text. A1 loses the pool and also the 256-line format; A2 is its control.
-7. **A4-shuf, A4's control.** Each lesson sends a random one of the last 32 answers (one epoch), and
-   each answer is sent once. The first 32 lessons send nothing, and the last 32 answers are never sent.
+7. **A4-shuf, A4's control.** Each lesson sends a random one of 32 stored answers (one epoch's worth)
+   and stores its own in that place, so each answer is sent once. It arrives 32 lessons late on average,
+   and some arrive much later. The first 32 lessons send nothing, and the 32 answers in the store at the
+   end are never sent. (Wording corrected after reviewer E's reading; the code did not change.)
 
 ## What each arm refuses
 
 Every arm checks its own switch after the teaching and refuses the row by name when it did not take:
 `G9_A1_RESERVOIR`, `G9_A4_RETURNED`, `G9_A4-shuf_UNSENT`, `G9_WEIGHTS_NOT_CARRIED`, `G9_DRIVE_UNCHANGED`,
+`G9_RATES_WRONG` and `G9_DRIVE_WRONG` (the pool is not driven by exactly the units' own rates),
 `G9_RATES_BLIND` (the units answer every text the same), `G9_A3A_LABELS`,
 `G9_A3A_RAND_NOT_SHUFFLED`. The live home refuses any
 changed path at bind, at replay and at carrier restore (`G9_PATH_LIVE`).

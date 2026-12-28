@@ -189,9 +189,36 @@ def _mean_rate(path, kw):
     return sum(posed_path.rates(path, t).sum() for t in texts) / len(texts) / len(path["w"])
 
 
+def _check_rates(brain, actor, kw):
+    """The reader's lines are exactly the pool's under the units' rates, and the rates are what the
+    percept grower's own model gives for those units."""
+    import numpy as np
+    import torch
+
+    path, model = actor.factory["path"], brain.neuro._model
+    w, b = (torch.tensor(path[k], dtype=torch.float64, device=model.device) for k in ("w", "b"))
+
+    def driven(factory, read, pool, feed, phi, text, lesson):
+        x = posed_path.rates(path, path["reads"][text] if "reads" in path else text)
+        return pool.percept_fed(x, feed).tolist()
+
+    for text in {e[-1][0] for e in kw["teach_schedule"][0]}:
+        own = model._rates(torch.from_numpy(posed_path.code(text))[None], w, b)[0].cpu().numpy()
+        _refuse(
+            np.allclose(posed_path.rates(path, text)[: len(own)], own),
+            f"G9_RATES_WRONG: not the percept model's own rates for {text!r}",
+        )
+    told = copy.copy(actor)
+    told._path = lambda: types.SimpleNamespace(pool_read=driven)
+    _refuse(
+        _lines(actor, kw) == _lines(told, kw),
+        "G9_DRIVE_WRONG: the reader's lines are not the pool's under the units' rates",
+    )
+
+
 def _check_drive(brain, pid, kw, actor, blind_is_scored=False):
-    """The units' rates tell texts apart, and under A3a the drive is mostly another text's. Random
-    units that answer every text alike are a result, not a fault (`blind_is_scored`)."""
+    """The units' rates tell texts apart and are what drives the pool (`_check_rates`), and under A3a
+    the drive is mostly another text's. Random units that answer every text alike are a result, not a fault (`blind_is_scored`)."""
     factory, path = actor.factory, actor.factory["path"]
     texts = sorted({e[-1][0] for e in kw["teach_schedule"][0]})
     seen = {t: tuple(posed_path.rates(path, t)) for t in texts}
@@ -208,6 +235,7 @@ def _check_drive(brain, pid, kw, actor, blind_is_scored=False):
     row = {"units": len(path["w"]), "texts": len(texts), "distinct": len(set(seen.values()))}
     row["mean_rate"] = _mean_rate(path, kw)
     if path["change"] == "rates":
+        _check_rates(brain, actor, kw)
         return row
     label = {e[-1][0]: e[-1][2] for epoch in kw["teach_schedule"] for e in epoch}
     lessons = [(e[-1][0], n) for n, e in enumerate(e for ep in kw["teach_schedule"] for e in ep)]
@@ -216,6 +244,7 @@ def _check_drive(brain, pid, kw, actor, blind_is_scored=False):
     _refuse(
         abs(same - chance) <= CHANCE_SLACK, f"G9_A3A_LABELS: {same:.2f} kept, chance {chance:.2f}"
     )
+    _check_rates(brain, actor, kw)
     return {**row, "kept_label": same, "chance": chance}
 
 

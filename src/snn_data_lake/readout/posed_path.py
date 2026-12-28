@@ -13,8 +13,9 @@ every live bind) calls none of them. The brain refuses a path on the live home (
                             every read before the first birth. It says nothing about the text.
   return     the answer's way back to the grown units.
              off            A4: nothing is sent and no return weight learns, as `return_neutered`.
-             shuffled       A4-shuf, A4's control: at each lesson a random one of the last `block`
-                            answers is sent instead, and each answer is sent once. The first `block`
+             shuffled       A4-shuf, A4's control: each lesson sends a random one of `block` stored
+                            answers and stores its own in that place, so each answer is sent once, on
+                            average `block` lessons late and sometimes much later. The first `block`
                             lessons only fill the store and send nothing.
   weights    the text's way into the pool: rows 0..L-1 of the encoder, on the posed problem's own fork
              (never THE reservoir), each at the encoder's mean row norm (`transported_encoder`).
