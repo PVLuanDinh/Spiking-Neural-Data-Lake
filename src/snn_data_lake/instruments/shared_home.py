@@ -44,7 +44,8 @@ SILENT_STOPS = 5  # stops that are no crash, then a hold until A and B have seen
 
 
 class Paused(BaseException):
-    """The brain closes between two pieces of practice. No error: `teach` writes PAUSE_KIND."""
+    """The brain closes between two pieces of practice. No error: `teach` writes PAUSE_KIND.
+    Its argument: whether a trial was open (on its way up the exception may drop it)."""
 
 
 def _raised_in_core(exc):
@@ -542,11 +543,11 @@ def teach(
         if cause:
             return ended(CORE_VOID, refusal=f"{problem_id}: {cause}")
         return ended(REFUSED if posed else BRAIN_LOST, refusal=f"{type(exc).__name__}: {exc}")
-    except Paused:
+    except Paused as pause:
         start = len(_rows(ledger, problem_id, START_KIND))
         row = {"kind": PAUSE_KIND, "problem_id": problem_id, "start": start}
         row["attempts"] = ledger.ledger(problem_id).attempts if posed else None
-        ledger.record_event({**row, "in_trial": brain._g9_trial is not None})
+        ledger.record_event({**row, "in_trial": pause.args[0]})
         raise
     except Exception as exc:
         full = isinstance(exc, OSError) and exc.errno in MACHINE_ERRNO
@@ -582,7 +583,7 @@ class Pieces:
     def __call__(self, brain):
         """One piece. Raises what the practice raised."""
         if not self.running:
-            self._turn = threading.Condition(brain._r2_lock)
+            self._brain, self._turn = brain, threading.Condition(brain._r2_lock)
             self._thread = threading.Thread(target=self._run, args=(brain,), daemon=True)
             self.running = True
             self._thread.start()
@@ -598,7 +599,7 @@ class Pieces:
     def _wait(self):
         while not self._go:
             if self._closing:
-                raise Paused
+                raise Paused(self._brain._g9_trial is not None)
             self._turn.wait()
         self._left = self.size
 
