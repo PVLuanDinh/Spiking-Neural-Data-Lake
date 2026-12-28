@@ -50,3 +50,26 @@ No claim. The looks only size a counted test on fresh seeds.
 c1d on raw, taught and grown by the engine's own loop (9 units, once 18). Look 4: 32 of 32 and 8 of 8 clean on all 8 seeds, nothing
 refused. Look 5 added settling passes: also clean, fewer never-taught changes for one correction, the same after eight. Numbers and the
 counted row: ROW-PLAN-1228.md. "Never taught" there counts 12 texts a seed (`never_taught()`); look 3 above counted 20.
+
+## Look 6: all 32 texts corrected, one after the other (used seeds, practice, no bar)
+`look6.py.txt`, 8 seeds x 2 orders of the texts for each reader, 1,024 corrections. `sum6.py.txt rows/look6.jsonl` prints the table.
+
+| In a row | vrls160: never-taught changed, mean of 12 (fwd / rev) | own lessons, median | grown: never-taught changed | own lessons |
+|---|---|---|---|---|
+| 1 | 0.8 / 1.0 | 54 / 55 | 0.9 / 0.8 | 2 / 2.5 |
+| 8 | 3.0 / 2.0 | 63.5 / 66 | 3.2 / 2.4 | 5 / 2.5 |
+| 16 | 4.6 / 4.9 | 86.5 / 94 | 6.5 / 5.9 | 6 / 2 |
+| 24 | 5.5 / 5.6 | 118 / 129.5 | 9.4 / 9.2 | 4 / 2.5 |
+| 32 | 8.4 / 6.9 | 163 / 172 | 11.1 / 11.6 | 2 / 2 |
+
+- **It refuses rarely.** 4 of 1,024 were refused: grown seed 9901 (17th and 28th in one order, 27th in the other) and vrls160 seed 261304
+  (32nd). Each time the stop was 50 passes over the other texts, never the 1,600 lessons on the text (most used: 412).
+- **A refusal harms nothing,** and the next correction works. This is the first time the refusing branch ran without a planted fault.
+- **No saved answer moved** in any step, refused or not.
+- **Never-taught answers keep changing,** in both orders. At 32 every saved answer is the opposite of what was taught first, so nearly 12 of
+  12 changed (grown) is what the corrected rule asks for. vrls160 follows less: 7 to 8 of 12. In between, no count says which
+  changes are right.
+- **The cost:** on vrls160 the lessons on the text itself triple from the first to the last. On grown they stay small.
+
+What this leaves for live use: a caller must show a refusal to the teacher, and should tell them that untaught answers move. The
+rule step (PR 257) is the way to say what those answers should be.
