@@ -172,11 +172,17 @@ def test_c3_ey_sabotage_matches_the_count_and_never_empties():
     m.fit(xtr, ytr)
     L = int(m.n_units)
     assert L >= 2
-    run = spc.ArmRun(seed=0, arm="ey_sabotage", ticks=0)
-    sab = spc._ey_sabotage(run, [1, L + 3])
-    assert sab(m, xtr, ytr) == 1 and int(m.n_units) == L - 1 and len(m.last_keep) == L - 1
+    rec = spc.Recorder()
+    sab = spc._ey_sabotage([[20, 1], [40, L + 3]], rec)
+    rec.refit_tick = 20
+    spare = list(range(1, L))  # every unit but the first is protected
+    first = m.W[0].clone()
+    assert sab(m, xtr, ytr, protect=spare) == 1 and m.last_keep == spare and m.pruned
+    assert not any(torch.equal(first, w) for w in m.W)
+    rec.refit_tick = 30  # a refit the live arm cut nothing at
+    assert sab(m, xtr, ytr) == 0 and m.last_keep is None and int(m.n_units) == L - 1
+    rec.refit_tick = 40
     assert sab(m, xtr, ytr) == L - 2 and int(m.n_units) == 1  # capped: one unit always survives
-    assert run.sabotage_shortfall == (L + 3) - (L - 2)
     assert isinstance(m.W, torch.Tensor)
 
 

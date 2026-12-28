@@ -2088,6 +2088,48 @@ section 13) 2 of 315 in-between exams passed a reader that was still wrong, abou
 
 Agreed, (p) 10: reviewer A and reviewer B, 2026-12-25, with their points put in above.
 
+**(p) 11, 2026-12-26: a second exam, `exam.v2`.** (p) 10 point 7 named this as the first option if stage 1 of G10's
+practice showed too many wrong passes: 3 of its 3 passes had wrong held-out answers. The rule is
+`g10-grown-set-practice-PLAN-1224.md` section 10.3, signed by A and B on 2026-12-26; this line says how the engine keeps it.
+
+1. **A setting of its own,** for `gs.` problems only. `exam.v1` stays the default and is unchanged, and so is the frozen
+   growth confirmation. A problem keeps the exam it began with: a start under the other one is refused.
+2. **Four attempts at every level of units,** none left out. A problem passes with three of the four, and the fourth, whose
+   reader the brain keeps, must be one of them. The level with no units is a level like any other. The held-out score is
+   read on that fourth, kept reader. (p) 10 point 3 stays as it is: a problem that passes with a wrong held-out answer is
+   still counted, and removed only under that exception.
+3. **288 texts for an earlier problem:** its 128 and all 160 texts of the 40 word groups that are in no part of it and in no
+   part of the new problem. The new problem keeps its 128.
+4. **On the record,** a right attempt that did not decide is written as "not solved" with an empty list of wrong answers.
+   Where (p) 2, (p) 7 and (p) 9 say four failed exams, read: four recorded attempts at this level without a solve. Budget,
+   lesson limit and order of lessons stay: 135 units, 64 attempts. Where (p) names `exam.v1`, read the exam the problem
+   began with.
+5. **A result gives,** for every attempt, the units spent before it and the wrong answers apart: on the 128, on those of the
+   160 that an earlier problem of this brain was taught, and on the rest.
+6. **The fifth attempt** of 10.3 point 4 is for a new problem on a set that exists already, never for growth. The rule is in
+   the code (`level_passed(..., fifth=True)`); the step that uses it comes with G10's build.
+
+Signed, (p) 11: reviewer A and reviewer B, 2026-12-26, on ccd242645, with their edits put in above (points 2 and 4, and
+`level_passed` refusing any other fifth attempt).
+
+**(p) 12, 2026-12-26: a second unit source, `column.v2`.** The rule is `g10-listening-rule-DRAFT-1226.md` section 2 (r3).
+It stands beside (p) 8, whose `column.v1` stays the default; the growth confirmation runs `column.v1`, so its result does
+not carry over.
+
+1. **Candidates:** every non-empty set of word places once, small sets first; on a tie the first wins. More than eight words
+   are refused. Batch, score, nine units, the inhibitory last one and the random stream's key are `column.v1`'s.
+2. **It reads** the taught texts and their labels, nothing else: no exam text, no wrong answer, no held-out text.
+3. **Twin:** `column.shuffled.v2`, the same search on labels shuffled once per seed. `column.random.v1` serves both.
+4. **A problem keeps its source:** a start with another one is refused.
+5. **Limits** as in that text's section 5: it chooses the same set again and again, and it is not for long texts. Neither is
+   solved here. Owed: a rule for a second set, or a stop; owner G10's thread, due 2027-01-31 and before any live use of
+   `column.v2`. It is no discovery in general, and no result is quoted as better than `column.v1`, unless both rules ran on
+   the same fresh seeds under `exam.v2`.
+6. **A result names its source and its exam.** (p) 8's sentence is for `column.v1` and `column.v2`, never for a shuffled or
+   random one.
+
+Signed, (p) 12: reviewer A and reviewer B, 2026-12-26, on 38d939b43, with their edits put in above (points 5 and 6).
+
 ## Dated fault row 2026-12-23: carried return signals slow teaching (opened on reviewer A's ruling; nothing built)
 
 - **Fault.** `GrownReturnPort.prune_pending` drops a carried return signal only once its later effect is exactly

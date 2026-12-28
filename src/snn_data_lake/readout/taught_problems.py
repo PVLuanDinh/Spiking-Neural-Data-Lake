@@ -364,6 +364,24 @@ def gs_deal(seed):
     return deal, redraws
 
 
+def gs_spare(seed, slot):
+    """The word groups in no part of an earlier problem's slot and in no part of the new problem's: 40,
+    so 160 texts more for exam.v2 (amendment (p) 11). The new problem has none."""
+    slots, _ = gs_deal(seed)
+    if slot == GS_NEW:
+        return ()
+    used = {g for s in (slot, GS_NEW) for part in slots[s].values() for g in part}
+    return tuple(g for g in GS_COMBOS if g not in used)
+
+
+def exam_items(problem, seed, check):
+    """The texts one exam reads: the validation split and, under exam.v2, the spare ones after it."""
+    items = tuple(problem.items(seed, "validation"))
+    if check != "exam.v2":
+        return items
+    return items + combo_items(gs_spare(seed, problem.id.split(".")[1]))
+
+
 def _gs_home(history, pid):
     """A gs id shares a home with gs ids only: one new problem, and one problem for each taught block."""
     if pid in history:  # it lives here already: a restart poses it again

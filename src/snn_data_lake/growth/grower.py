@@ -1763,7 +1763,7 @@ class Grower:
         if (
             fit is None and ledger.flat_rule() == FLAT_SHARED_RULE
         ):  # amendment (p) 3, before the binding
-            raise AdmissionRefused(f"SHARED_NO_EXAM: {problem.id!r} is posed only with exam.v1 (p)")
+            raise AdmissionRefused(f"SHARED_NO_EXAM: {problem.id!r} is posed only with an exam (p)")
         if fit is not None and loop.get("held") and problem.id not in GS_PROBLEMS:
             raise AdmissionRefused("EXAM_HELD: exam.v1 is posed without held=")
         if problem.id in GS_PROBLEMS and scope != {"train": [problem.id], "served": []}:
