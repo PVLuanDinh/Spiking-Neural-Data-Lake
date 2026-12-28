@@ -70,6 +70,7 @@ Every other arm the plan names refuses `G9_ARM_UNBUILT` with what it lacks (`UNB
 """
 
 import contextlib
+import copy
 import dataclasses
 import importlib
 import os
@@ -257,8 +258,8 @@ class G9Arm:
 
     def _controlled(self, brain, problem, base):
         """A0's checked pose with the control's own change, and no other."""
-        kw = self.control.pose(brain, problem, dict(base))
-        moved = {k for k in {*base, *kw} if k not in base or k not in kw or kw[k] is not base[k]}
+        kw = self.control.pose(brain, problem, copy.deepcopy(base))  # an edit in place shows too
+        moved = {k for k in {*base, *kw} if k not in base or k not in kw or kw[k] != base[k]}
         if moved - self.control.changes:
             undeclared = sorted(moved - self.control.changes)
             raise G9ArmRefused(f"G9_CONTROL_CHANGED: {self.id} also changed {undeclared}")
