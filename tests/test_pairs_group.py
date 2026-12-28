@@ -721,6 +721,22 @@ def test_a_group_that_lost_an_answer_before_the_trial_stops_growth_before_a_try(
     assert f"SOLVED_GROUP_MOVED: composite {GROUP}: " in why
 
 
+def test_no_group_is_born_beside_one_that_lost_an_answer(marked):
+    brain, born = marked, births(marked)
+
+    def mark():  # read again each time: a held read rolls the factory back to a copy
+        return brain._g9_actors[GROUP].factory["composite_solved"]
+
+    whole = mark()["probe"]
+    mark()["probe"] = (LABELS[whole[0] == LABELS[0]], *whole[1:])
+    with pytest.raises(PosedRefused, match=f"^SOLVED_GROUP_MOVED: composite {GROUP}: "):
+        grow_shared(brain, SECOND)
+    assert births(brain) == born and SECOND not in brain._g9_actors
+    mark()["probe"] = whole  # mended: the same call goes through
+    grow_shared(brain, SECOND)
+    assert len(births(brain)) == len(born) + PAIRS_UNITS and SECOND in brain._g9_actors
+
+
 def test_the_grower_reads_a_group_as_it_answers_with_its_parts(marked):
     (epoch,) = growth_problem(GROUP).teach_epochs(small.SEED, 1)
     bare = [[[t.text, t.role, None] for t in ep] for ep in epoch]

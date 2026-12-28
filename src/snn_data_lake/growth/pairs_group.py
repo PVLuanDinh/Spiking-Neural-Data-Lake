@@ -16,6 +16,9 @@ stopped after its spend row is finished by the next call, with the same units, u
 the shared population in between: then the units' ids are too low to join. That call, and one that was stopped
 before its spend row (`batch_reconciler`), is refused by name, and the problem stays closed for good.
 
+Beside a solved group that lost an answer no group is born: the look that a trial takes when it opens comes
+first here too. Once the old group is mended the same call goes through.
+
 A part that is a recipe must be solved. The parts of a web group (`composite.web`) are questions, and their
 answers come from web records: such a part must be ready (`web_records.ready`).
 
@@ -139,6 +142,8 @@ def grow_pairs(brain, start, seed):
         )
         ledger = Ledger._over_owner_store(brain._g9_store, None)
         _need(problem in ledger.problem_ids(), f"PAIRS_CLOSED: {problem} isn't open on the ledger")
+        moved = brain._g9_marked_groups_moved(sorted(actors), {})
+        _need(moved is None, moved)  # an old group is broken: mend it first, then call again
 
         born = [r for r in ledger.units() if r["problem_id"] == problem]
         if born:
