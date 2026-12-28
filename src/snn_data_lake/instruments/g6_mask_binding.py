@@ -76,6 +76,9 @@ GRADIENT_CLAIM = {
 
 KINDS = ("unit", "feed", "readout", "return")
 FINAL_KIND = "g6_final_judgment"  # the durable once-only consumption row (A4 (b))
+RESOLVE_KIND = "g6_saved_resolve"  # (d)'s once-only read of `future_d` (A5)
+RESOLVE_ARMS = ("fresh", "twin")  # a new process on the saved network; the process that saved it
+FUTURE_D_SPENT = frozenset(range(9900, 9908))  # A5's dated line, 2026-12-23
 
 
 class MaskRefused(ValueError):
@@ -882,6 +885,92 @@ def save_winner(ledger, factory, domain, prepared, *, store, crash_at=None):
         ledger, net, prepared, verdict_rows(prepared), store=store, crash_at=crash_at
     )
     return commit, net
+
+
+def _rows_of(ledger, kind, seed, prepared):
+    return [
+        r
+        for r in ledger.events()
+        if r.get("kind") == kind
+        and r.get("seed") == seed
+        and all(r.get(k) == prepared[k] for k in ("sleep_id", "tick", "mask_digest"))
+    ]
+
+
+def resolve_saved(ledger, net, prepared, reader, problem, seed, *, arm="fresh"):
+    """(d)'s re-solve (2.6 red, A5): does the network SAVED under `prepared` still solve its problem on
+    `future_d`, the set nothing has read, with no regrowth and no new teaching? `net` is the restored
+    `MaskedNetwork`; `reader` routes on its population, learning OFF. Refused before the set is opened: a
+    spent seed; a mask (b) did not judge on this seed; no commit row; a network that is not the committed
+    one (its complete state against the commit's `state_digest`, so a save that lost a carrier refuses); an
+    arm already read. The `open` row lands BEFORE the read, so a crash leaves the read used. `twin` is the
+    control: the process that saved the network reads the same set. Returns the result row. The planted
+    population only, today: the posed actors' own save path is P4 wiring, not built."""
+    _need(arm in RESOLVE_ARMS, f"unknown arm {arm!r}")
+    _need(seed not in FUTURE_D_SPENT, f"future_d on seed {seed} is spent (A5, 2026-12-23)")
+    judged = [r for r in _rows_of(ledger, FINAL_KIND, seed, prepared) if r["stage"] == "result"]
+    _need(judged, f"mask {prepared['mask_digest']} was never judged by (b) on seed {seed}")
+    commits = [
+        r
+        for r in ledger.events()
+        if r.get("kind") == "sleep_mask_commit"
+        and (r["sleep_id"], r["mask_digest"]) == (prepared["sleep_id"], prepared["mask_digest"])
+    ]
+    _need(commits, f"mask {prepared['mask_digest']} has no commit row: it was never saved")
+    saved = sma.state_digest(net.state())
+    _need(
+        net.applied == prepared["mask_digest"] and saved == commits[-1]["state_digest"],
+        "the restored network is not the committed one",
+    )
+    if any(r["arm"] == arm for r in _rows_of(ledger, RESOLVE_KIND, seed, prepared)):
+        raise jms.SelectionLeak(f"future_d for seed {seed} arm {arm} already read")
+    base = {
+        "kind": RESOLVE_KIND,
+        "seed": seed,
+        "arm": arm,
+        "problem_id": problem.id,
+        **{k: prepared[k] for k in ("sleep_id", "tick", "mask_digest")},
+    }
+    ledger.record_event({**base, "stage": "open"})
+    fac, reads = net.factory, []
+    before = reader.snapshot(fac)
+    try:
+        for episode in problem.construction_episodes(seed, "future_d", purpose="g6d_resolve"):
+            seen = []
+            for turn in episode:
+                seen.append(tp.Turn(turn.text, turn.role, None))  # the reader never sees a label
+                answer = reader.route(fac, tuple(seen))
+                if turn.role == "probe":
+                    reads.append((answer, turn.label))
+    finally:
+        reader.restore(fac, before)
+    _need(sma.state_digest(net.state()) == saved, "the read changed the saved network")
+    row = {
+        **base,
+        "stage": "result",
+        "solved": tp.solved(problem, seed, "future_d", reads),
+        "answers": [a for a, _ in reads],
+    }
+    ledger.record_event(row)
+    return row
+
+
+def decide_d(ledger, seed, prepared):
+    """(d) on one seed, from the lake: PASS only if the fresh process solved it AND gave the twin's own
+    answers; a missing arm (a crash, or never run) is REFUSED, never a pass."""
+    got = {
+        r["arm"]: r
+        for r in _rows_of(ledger, RESOLVE_KIND, seed, prepared)
+        if r["stage"] == "result"
+    }
+    missing = [a for a in RESOLVE_ARMS if a not in got]
+    if missing:
+        return "REFUSED", f"no result for {missing}"
+    if got["fresh"]["answers"] != got["twin"]["answers"]:
+        return "FAIL", "the fresh process answers differently from the process that saved it"
+    if not got["fresh"]["solved"]:
+        return "FAIL", "the saved network does not solve its problem on future_d"
+    return "PASS", ""
 
 
 # ================================================================================================

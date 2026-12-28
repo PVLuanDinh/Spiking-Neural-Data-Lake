@@ -104,7 +104,10 @@ def test_only_known_sources_reach_the_raw_partition_or_declare_a_purpose():
         "instruments/g6_mask_binding.py",  # the planted population's fixture
         "instruments/g9_recut_run.py",  # split sizes and disjointness
     }
-    assert found["declared"] == {"readout/taught_problems.py"}
+    assert found["declared"] == {
+        "readout/taught_problems.py",
+        "instruments/g6_mask_binding.py",  # G6(d)'s one re-solve: `resolve_saved`
+    }
 
 
 def test_future_d_not_reachable_through_any_learner_path():

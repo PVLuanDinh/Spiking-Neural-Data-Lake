@@ -145,3 +145,16 @@ taught-trial retire.
   recurrent step is sparse (228 of 552 pairs are non-zero at the end of the dev runs).
   TRIGGERED 2026-12-26: the counted read left P-DP `INCONCLUSIVE` with 0 of 8 readable seeds (5 needed). More seeds
   at this cue do not help, because recall is at its ceiling once the pruner acts; the new task sets its own count.
+
+## Built 2026-12-28 (branch claude/g6-next-1228, stacked on PR 200; no G6 deciding seed read)
+
+- **The declared-purpose guard on `future_d`** (owed since 2026-12-23): `Problem.construction_episodes(..., purpose=)`
+  needs `construction_check` or `g6d_resolve`; the check sits in `_items`, so the private routes meet it too. The raw
+  partition functions cannot ask why, so a test lists who calls them. It is its own commit and must not enter the
+  growth confirmation's tree.
+- **(d)'s re-solve**: `g6_mask_binding.resolve_saved` and `decide_d`. Once per seed and arm, with the row written before
+  the read. It refuses an unjudged, uncommitted or changed network and the spent seeds 9900-9907. Tested on the planted
+  population with a real new process (12301), and C14's red: a save without its feed synapses does not re-solve
+  (12331).
+- **Still owed for (d):** the posed actors' own save path (the sleep path applying a mask, P4 wiring after the deciding
+  read), then the same read on G3's solved populations.
