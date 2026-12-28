@@ -11,6 +11,7 @@ import pytest
 import test_module_home_isolation
 from test_one_grower_t6b import _owner
 
+from snn_data_lake.engine.brain import Brain
 from snn_data_lake.growth import growth_loop as gl
 from snn_data_lake.growth.grower import AdmissionRefused
 from snn_data_lake.growth.grown_code import GrownReturnPort
@@ -230,6 +231,33 @@ def test_a_lesson_hears_what_a_judged_read_hears(monkeypatch, two_attempts):
     assert not any(heard for text, heard in seen if text in FIRSTS)
     after = [heard for text, heard in seen if text in SECONDS]
     assert any(after) and all(len(got) == 1 for heard in after for got in heard)
+
+
+def test_an_attempt_reports_its_last_lessons(monkeypatch, two_attempts):
+    """Report only: the last epoch's lessons, first and second texts apart, beside the pairs."""
+    said, real = [], Brain.learn_part_d_episode
+
+    def learn(self, problem_id, episode, **kw):
+        answer = real(self, problem_id, episode, **kw)
+        said.append(answer == episode[-1].label)
+        return answer
+
+    judged, held = [], gl.held_items
+
+    def held_items(*args, **kw):
+        judged.append(held(*args, **kw))
+        return judged[-1]
+
+    monkeypatch.setattr(Brain, "learn_part_d_episode", learn)
+    with home.throwaway_home(), _owner() as brain:
+        monkeypatch.setattr(gl, "held_items", held_items)
+        G9Arm("A0", pose=_pose, sleep_ticks=3).teach(brain, PID)
+        rows = [r for r in brain.grower.ledger.rows() if r.get("op") == "attempt"]
+    assert len(rows) == 2 and rows[0]["check"]["pairs"] == [sum(judged[0]), 8]
+    assert rows[1]["check"] == {
+        "pairs": [sum(judged[1]), 8],
+        "lessons": [[sum(said[-16::2]), 8], [sum(said[-15::2]), 8]],
+    }
 
 
 def _state(brain):

@@ -3743,7 +3743,9 @@ class CanonicalGrowthAdapter:
                         note(taught + len(rest))
                 else:
                     by = f"engine: {why}"
+            back, lessons_right = self.problem.kind == "back", ([], [])
             for epoch in due:
+                lessons_right = ([], [])  # "back": this epoch's first texts, its second ones
                 if quiet:  # amendment (p) 13
                     _, actor = self._require_engine()
                     before, heard = heard, actor.hearing()
@@ -3754,19 +3756,21 @@ class CanonicalGrowthAdapter:
                         (owner._g9_trial_apply if trial else owner._g9_apply_source)(rest)
                         break
                 for episode in epoch[offset:]:
-                    if self.problem.kind == "back" and taught % 2 == 0 and not trial:
+                    if back and taught % 2 == 0 and not trial:
                         # a pair begins with no older answer under way, as it does when it is judged
                         owner._g9_apply_source({"op": "reset", "problem_id": self.problem.id})
                     if trial:  # the trial door: the trial registry only, nothing journaled
                         owner._g9_trial_apply(self._trial_lesson(actor, episode))
                     else:
-                        owner.learn_part_d_episode(
+                        said = owner.learn_part_d_episode(
                             self.problem.id,
                             episode,
                             neuron_mask=[True] * len(actor.reader.learner.neurons),
                             return_mask=actor.open_rows(),
                             return_neutered=False,
                         )
+                        if back:
+                            lessons_right[taught % 2].append(said == episode[-1].label)
                     taught += 1
                     if note is not None:
                         note(taught)
@@ -3789,7 +3793,14 @@ class CanonicalGrowthAdapter:
             if self.problem.kind == "back":  # judged in pairs: a text alone has no right answer
                 if trial:
                     raise LedgerError("BACK_TRIAL: a pair is not read in a trial")
-                return all(held_items(owner, self.problem, self.seed))
+                pairs = held_items(owner, self.problem, self.seed)
+                # report only: the last epoch's answers, each given after its own step, as [right, of].
+                # A stop inside that epoch leaves the lessons before it out.
+                self.last_check = {
+                    "pairs": [sum(pairs), len(pairs)],
+                    "lessons": [[sum(r), len(r)] for r in lessons_right],
+                }
+                return all(pairs)
 
             def read(episode):
                 if self.problem.id in MEMORY_GROWTH_PROBLEMS and episode[-1].role != "probe":
