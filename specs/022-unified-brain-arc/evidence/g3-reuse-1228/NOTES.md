@@ -69,3 +69,6 @@ One line section 3 doesn't have: a twin with a saved answer that is neither yes 
 
 ## 2026-12-28, 14:40Z: the same try on the 20 brains' own commit
 Brain 9030 once more, on 0c1c04a97cf7 instead of our 294fe16d: all four steps give exactly the same rows, 1.1 core-hours. So the addition can run on the 20 brains' commit as it is, and the estimate of about 23 core-hours holds. F has confirmed addition.py 26cd41643fc5 and its tests. It needs Linux (a lock from `fcntl`), so the cloud. One step: `PYTHONPATH=TREE/src OLD_ANSWERS=FOLDER python addition.py SEED PART2S/2-SEED ROOT STEP READING`, where FOLDER holds practice.py and stage1.py, and TREE its built `_native` module. The first three steps may run side by side, `groups` comes last.
+
+## 2026-12-28, 15:10Z: Luan's yes
+On the card about the 20 brains Luan chose "Yes, with the follow-up" (15:09Z): this addition has its about 23 core-hours in advance. The timing of the 14:00Z note stays: it starts, or is dropped, only after the contest's freeze or the seven days.
