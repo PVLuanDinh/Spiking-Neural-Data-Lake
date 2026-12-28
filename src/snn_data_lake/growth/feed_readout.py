@@ -202,18 +202,21 @@ def _column_crc(column):
 
 
 def inherited_encoder_row(unit, pool):
-    """Option (c) of JOIN-CALLER-DESIGN-1205.md (r3 point 5, r4): the encoder row a joined unit
-    inherits, its own 52 input weights zero-padded to the encoder's N_IN inputs (the fixed law of
-    instruments/g5_readout_cells.pool_features) and scaled to the born encoder rows' mean L2 norm (a
-    fixed rule, never tuned; rows of joined units are left out, so joins do not move the target).
-    Disclosed: it is a linear approximation of a unit that computed rank latencies, and on the wake
-    tick it weights percept dimensions unrelated to the text code. REFUSED: a unit with no input."""
-    from snn_data_lake.reservoir.recurrent_pool import N_IN, mean_row_norm, rescale_rows
+    """The encoder row a joined unit inherits (JOIN-TEST-BRAIN-DESIGN-1228.md r2, 2026-12-28; it
+    replaces the norm rule of JOIN-CALLER-DESIGN-1205.md r3 point 5): its own 52 input weights,
+    zero-padded to the encoder's N_IN inputs and scaled by the pool's threshold over the unit's, the
+    pool's input gain taken out. From rest and for ONE tick the pool unit then fires where the grown
+    unit fires; carried state or a second tick is not covered. REFUSED: a unit with no input, a
+    threshold that is not above zero, or links to other grown units."""
+    from snn_data_lake.reservoir.recurrent_pool import N_IN
 
-    padded = np.zeros((1, N_IN))
-    padded[0, : len(unit.w_in)] = unit.w_in
-    born = [i for i in range(pool.n) if i not in pool._joined]
-    return rescale_rows(padded, mean_row_norm(pool.w_in[born]))[0]
+    if not any(unit.w_in) or not unit.threshold > 0.0 or unit.pre:
+        raise ValueError(
+            f"REFUSED: unit {unit.unit_id}: no input, no threshold above zero, or linked"
+        )
+    row = np.zeros(N_IN)
+    row[: len(unit.w_in)] = unit.w_in
+    return row * float(pool.THR) / (float(unit.threshold) * float(pool.g))
 
 
 FEED_LAW_LABEL = (
@@ -699,7 +702,7 @@ def join_in_transaction(
     params = pool.apply_join(record, dry=True)
 
     def stage(trial):
-        trial.apply_join(record)
+        trial.apply_join(dict(record, unit_id=unit_id))  # named: the read can find its line
         return ()
 
     got = trial_on_copy(
@@ -837,6 +840,9 @@ def leave_joined_unit(pool, unit_id, ledger, *, pool_tag, read_held, readers):
         raise ValueError(
             f"REFUSED: pool index {unit} holds unit {pool._unit_ids.get(unit)!r}, not {unit_id!r}"
         )
+    born_with = sorted(str(r.problem_id) for r in readers if unit_id in getattr(r, "given", ()))
+    if born_with:  # JOIN-TEST-BRAIN-DESIGN-1228.md r2, 3.3: until a leave rule covers them
+        raise ValueError(f"REFUSED: HEARD: readers born with unit {unit_id!r}'s line: {born_with}")
     plan = pool.plan_leave(unit)
     record = dict(plan, unit_id=unit_id, pool=pool_tag, params=pool.apply_leave(plan, dry=True))
 
@@ -944,6 +950,18 @@ RESERVOIR_READ_SITES = {
     ),
     "engine/brain.py::Brain.change_reservoir": (
         "owner: the one step a join or leave goes through; the change it is handed judges the readers"
+    ),
+    "engine/brain.py::Brain.retire_posed_unit": (
+        "posed retire: refuses a unit whose pool line is live; reads unit ids, no line; no held items"
+    ),
+    "growth/growth_loop.py::CanonicalGrowthAdapter.admit": (
+        "fingerprint check of the feed law's pool at an admission; reads no line; no held items"
+    ),
+    "instruments/shared_home.py::_start_factory": (
+        "pose of a test problem: the joined unit ids its reader is born with; no held items"
+    ),
+    "instruments/shared_home.py::join_solved": (
+        "test-brain join caller: judged via posed_problem.pool_readers; not live"
     ),
     "engine/brain.py::Brain._settle_structure": (
         "persistence: compares THE reservoir's join and leave rows with the ledger's; no held items"

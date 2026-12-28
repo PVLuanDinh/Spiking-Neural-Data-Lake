@@ -254,25 +254,32 @@ def test_unit_digest_reserves_the_model_key_without_moving_lif_rows():
     assert rp.unit_crc(1, row) == rp.crc_json({"sign": 1, "encoder_row": row})
 
 
-def test_inherited_encoder_row_is_the_units_own_weights_padded_and_norm_matched():
-    """Option (c), r4: the unit's 52 input weights zero-padded to 64 (pool_features' fixed law),
-    scaled to the born encoder rows' mean norm by a fixed rule; a unit with no input is REFUSED."""
+def test_inherited_encoder_row_fires_the_pool_unit_exactly_where_the_grown_unit_fires():
+    """JOIN-TEST-BRAIN-DESIGN-1228.md r2: the unit's 52 input weights zero-padded to 64 and scaled
+    so that the pool's threshold is the unit's; from rest, one tick, both fire alike."""
     from snn_data_lake.growth.feed_readout import inherited_encoder_row
 
     pool = _born()
     weights = [0.0] * 52
-    weights[3], weights[51] = 2.0, -1.0
-    unit = GrownUnit(7, tuple(weights), 1.0, 12, 1, (0.0,))
+    weights[3], weights[7], weights[51] = 2.0, 1.5, -1.0
+    unit = GrownUnit(7, tuple(weights), 2.5, 12, 1, (0.0,))
     row = inherited_encoder_row(unit, pool)
     assert row.shape == (64,) and not np.any(row[52:])
-    assert np.isclose(np.linalg.norm(row), rp.mean_row_norm(pool.w_in))
-    assert row[3] > 0 > row[51] and np.isclose(row[3] / row[51], -2.0)
-    pool.join(1, 9902, _row(pool) * 5)  # a joined row does not move the born mean rows match
-    assert np.isclose(
-        np.linalg.norm(inherited_encoder_row(unit, pool)), rp.mean_row_norm(_born().w_in)
-    )
-    with pytest.raises(ValueError, match="REFUSED"):
-        inherited_encoder_row(GrownUnit(8, (0.0,) * 52, 1.0, 12, 1, (0.0,)), pool)
+    pool.join(1, 7, row)
+    x = np.random.default_rng(4).uniform(0.0, 1.5, (60, 64))
+    want = [float(np.dot(weights, v[:52])) >= 2.5 for v in x]
+    assert 10 < sum(want) < 50
+    for v, fires in zip(x, want, strict=True):
+        fork = copy.deepcopy(pool)
+        fork.reset_carriers()
+        fork.t_in = 1
+        assert bool(fork.percept(v)[rp.N] > 0) == fires
+    for bad in (
+        GrownUnit(8, (0.0,) * 52, 1.0, 12, 1, (0.0,)),  # no input
+        GrownUnit(8, tuple(weights), 0.0, 12, 1, (0.0,)),  # fires on everything
+    ):
+        with pytest.raises(ValueError, match="REFUSED"):
+            inherited_encoder_row(bad, pool)
 
 
 def test_a_join_commits_only_if_no_held_item_is_lost(tmp_path):

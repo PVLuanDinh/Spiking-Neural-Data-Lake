@@ -6951,6 +6951,11 @@ class Brain:
                 out = change(self.reservoir, Ledger._over_owner_store(self._g9_store, None))
             finally:
                 self._settle_structure()
+            # a solved reader takes up the changed pool now, as the next boot would have it (its line set
+            # is its own, R1): else its copy for the next problem's trial differs from it
+            for actor in (self._g9_actors or {}).values():
+                if actor.reader.solved is not None:
+                    actor.reader.load_state_dict(actor.reader.state_dict())
             self.rebind_grid_held(None)  # held grid readers are bound to the pool's size
             return out
 
@@ -8389,6 +8394,11 @@ class Brain:
                     "closed-mask rule: units link to it; retire them first (leaf first)",
                     readers=readers,
                 )
+            pool = (
+                self.reservoir
+            )  # JOIN-TEST-BRAIN-DESIGN-1228.md r2, 3.3: guarded for all who hear it
+            if unit_id in set(pool._unit_ids.values()) - set(pool.left_unit_ids()):
+                return refuse("JOINED: its pool line is live and later problems may hear it")
             context = self.brain._ixn._g9_context
             published = None if context is None else context["problem_id"]
             if context is not None and unit_id in {r["unit_id"] for r in context["units"]}:

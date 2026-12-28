@@ -25,6 +25,7 @@ from snn_data_lake.instruments.growth_confirm import BUDGET_KIND, K_MAX
 
 #: amendment (p) 9: one row for each start of a problem's teaching, and the two ends it adds
 START_KIND = "shared_start"
+JOIN_KIND = "shared_join"  # one join step (`join_solved`)
 FAULT_KIND = "shared_fault"  # an error the program raised, written before it ends
 CRASH, MACHINE_FAULT = "crash", "machine fault"
 BRAIN_LOST, REFUSED = "brain lost", "refused"
@@ -131,6 +132,12 @@ def _start_factory(brain, problem_id, seed):
         "problem_id": problem_id,
         "teach_cap": pp.teach_cap_for(problem_id, seed),
     }
+    pool = brain.reservoir
+    live = sorted(set(pool._unit_ids.values()) - set(pool.left_unit_ids()))
+    if (
+        live
+    ):  # units that joined before this pose (`join_solved`): the reader is born with their lines
+        factory["pool_lines"] = live
     return factory, kw
 
 
@@ -485,6 +492,144 @@ def teach(
             ledger.record_event(row)
         raise
     return rec
+
+
+def _other_places(rows, texts, seed):
+    """The SHUFFLED arm's encoder rows (design r2, section 4): each row's weights on other inputs, ones
+    that stand together in one of the taught `texts`, never those of a real row, no two alike."""
+    import itertools
+    import random
+
+    from snn_data_lake.readout import inseparable_problem as ip
+
+    together = [sorted({ip._bucket(w) for w in t.split()}) for t in texts]
+    used = {tuple(row.nonzero()[0].tolist()) for row in rows.values()}
+    rng, out = random.Random(f"join.shuffled:{seed}"), {}
+    for uid, row in sorted(rows.items()):
+        on = row.nonzero()[0]
+        free = sorted({c for t in together for c in itertools.combinations(t, len(on))} - used)
+        if not free:
+            raise ValueError(f"JOIN_SHUFFLED: no other {len(on)} words stand together for {uid}")
+        places = rng.choice(free)
+        used.add(places)
+        out[uid] = row * 0.0
+        out[uid][list(places)] = row[on]
+    return out
+
+
+def join_solved(brain, problem_id, seed, shuffled=False):
+    """The units of `problem_id`, just solved, join THE reservoir (docs/handoff/
+    JOIN-TEST-BRAIN-DESIGN-1228.md r2, signed by A and B): one unit per distinct input, the lowest unit
+    id; the next problem's reader is born with their lines. Each keeps its feed column with its own
+    problem. Held, with a `join_hold` row, unless on a copy of the pool, from rest, the pool unit fires
+    on exactly the taught texts its grown unit fires on, no born line changes on them, and no solved
+    problem loses a right answer. `shuffled`: the control arm, the same weights on other word places.
+    Throwaway homes only, and only when a run calls it: off by default, expires 2027-02-28 (A + B then
+    keep this or G10's given sets, not both). Returns the step's row."""
+    import numpy as np
+
+    from snn_data_lake.engine.brain import RESERVOIR_POOL_TAG
+    from snn_data_lake.growth import feed_readout as fr
+    from snn_data_lake.growth.grown_code import latency
+    from snn_data_lake.instruments.g5_readout_cells import pool_features
+    from snn_data_lake.readout import inseparable_problem as ip
+    from snn_data_lake.readout import posed_problem as pp
+    from snn_data_lake.readout import taught_problems as tp
+
+    actors, pool = brain._g9_actors, brain.reservoir
+    if problem_id not in actors or actors[problem_id].reader.solved is None:
+        raise ValueError(f"JOIN_UNSOLVED: {problem_id!r} has no solved reader in this brain")
+    actor, readers = actors[problem_id], pp.pool_readers(brain)
+    texts = {
+        (pid, split): [tp.combo_text(tp.GS, i) for i in tp.GS_PROBLEMS[pid].items(seed, split)]
+        for pid in actors
+        for split in ("teach", "future")
+    }
+    taught = texts[problem_id, "teach"]
+    units = sorted((u for u in actor.segment_units() if u.active), key=lambda u: u.unit_id)
+    known = {u.unit_id: u for a in actors.values() for u in a.segment_units()}
+
+    def heard(u):
+        return tuple(w / u.threshold for w in u.w_in)
+
+    inputs = {heard(known[u]) for u in pool._unit_ids.values()}
+    joins, skipped = {}, []
+    for u in units:
+        if heard(u) in inputs:
+            skipped.append(u.unit_id)
+            continue
+        inputs.add(heard(u))
+        joins[u.unit_id] = fr.inherited_encoder_row(u, pool)
+    if shuffled:
+        joins = _other_places(joins, taught, seed)
+    tau = actor.reader.learner.tau
+    grown = {
+        uid: [latency(known[uid], ip.ranks(t), tau) is not None for t in taught] for uid in joins
+    }
+
+    def raster(p):
+        return [pool_features(pp.reservoir_fork(p), t) for t in taught]
+
+    before = raster(pool)
+
+    def read_held(p, left):
+        lines = raster(p)
+        at = {u: i for i, u in p._unit_ids.items()}
+        out = {
+            "the born lines": tuple(
+                bool(np.array_equal(a[: pool.n0], b[: pool.n0]))
+                for a, b in zip(lines, before, strict=True)
+            )
+        }
+        if not shuffled:
+            out["the unit as grown"] = tuple(
+                all(bool(x[at[u]]) == grown[u][k] for u in joins if u in at)
+                for k, x in enumerate(lines)
+            )
+        for pid, a in actors.items():
+            problem = tp.GS_PROBLEMS[pid]
+            out[pid] = tuple(
+                a.read_held([[t, "probe", None]], pool=p, left_units=left) == problem.label(seed, i)
+                for split in ("teach", "future")
+                for t, i in zip(texts[pid, split], problem.items(seed, split), strict=True)
+            )
+        return out
+
+    def change(p, ledger):
+        feed = np.asarray(actor.segment_feed())
+        feed = np.vstack([feed, np.zeros((p.n - len(feed), feed.shape[1]))])
+        _, _, rows = fr.join_sleep_batch(  # the feed it returns is dropped: the column stays (3.3)
+            p,
+            feed,
+            actor.segment_units(),
+            joins,
+            ledger,
+            pool_tag=RESERVOIR_POOL_TAG,
+            read_held=read_held,
+            readers=readers,
+        )
+        held = sorted(r["unit_id"] for r in rows if r.get("kind") == "join_hold")
+        joined = [u for u in joins if u not in held]
+        at = {u: i for i, u in p._unit_ids.items()}
+        lines = raster(p)
+        rate = [float(np.mean([x[at[u]] > 0 for x in lines])) for u in joined]
+        row = {
+            "kind": JOIN_KIND,
+            "problem_id": problem_id,
+            "seed": seed,
+            "arm": "shuffled" if shuffled else "joined",
+            "joined": joined,
+            "held": held,
+            "skipped": skipped,
+            # the share of taught texts a joined line fires on, and its grown unit
+            "rate": float(np.mean(rate)) if joined else None,
+            "grown_rate": float(np.mean([grown[u] for u in joined])) if joined else None,
+            "pool": [int(p.n), int(p.params_fingerprint())],
+        }
+        ledger.record_event(row)
+        return row
+
+    return brain.change_reservoir(change)
 
 
 def night_practice(

@@ -207,7 +207,7 @@ def pose(brain, problem_id, seed, arm, epochs):
         "population_origin": "born",
         "units": [],
         "birth_rows": [],
-        "w_feed": [[] for _ in range(brain.reservoir.n)],
+        "w_feed": [[] for _ in range(brain.reservoir.n0)],
         "t_post_g": T_POST_G,
         "source_signs": dict.fromkeys(labels, 1),
         "attachments": [],
@@ -224,7 +224,7 @@ def pose(brain, problem_id, seed, arm, epochs):
     _need(RETURN_LABEL in labels and RETURN_LABEL not in tp.LABELS, "RETURN_LABEL: it is taught")
     back = [{"source": RETURN_LABEL, "sign": 1, "weight": 0.2, "delay": 0}]
     projections = {
-        str(i): {"feed": [0.0] * brain.reservoir.n, "return": back} for i in range(UNITS)
+        str(i): {"feed": [0.0] * brain.reservoir.n0, "return": back} for i in range(UNITS)
     }
     kw = {}
     if arm not in ("none", "bare"):

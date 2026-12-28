@@ -3256,6 +3256,10 @@ class CanonicalGrowthAdapter:
         with owner._r2_lock:
             binding, actor = self._require_engine()
             config = json.loads(binding["config"])
+            if config.get("feed_law") is not None:
+                from snn_data_lake.growth.feed_law import check_law_pool
+
+                check_law_pool(config["feed_law"], owner.reservoir)
             new = tuple(sorted(units, key=lambda u: u.unit_id))
             _need(
                 new
