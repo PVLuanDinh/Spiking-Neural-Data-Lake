@@ -810,6 +810,8 @@ class CarriedLakeEngine:
         # reviewers A+B: training and selection compute read separately, every tick reported
         self.cpu = {"training": 0.0, "selection": 0.0}
         self.ticks = {"training": 0, "selection": 0}
+        # G10 E6.1 PRICE: brain ticks and the replay steps inside them, with their CPU (a tick's holds its replay's)
+        self.meter = {"ticks": 0, "tick_cpu_s": 0.0, "replay_steps": 0, "replay_cpu_s": 0.0}
         self.brain, self.generation, self.budget = None, 0, None
         self.calls = 0  # the driver's own count of brain.tick() calls, whatever the brain reports
         self._active, self.gen_base, self.gen_budget = None, None, None
@@ -953,7 +955,12 @@ class CarriedLakeEngine:
                         {"site": site, "steps": n, "why": budget.exhausted}
                     )
                     return None
-                return real(*args, **kw)
+                cpu0 = time.process_time()
+                try:
+                    return real(*args, **kw)
+                finally:
+                    engine.meter["replay_steps"] += n
+                    engine.meter["replay_cpu_s"] += time.process_time() - cpu0
 
             return call
 
@@ -973,19 +980,21 @@ class CarriedLakeEngine:
         budget = self.budget if budget is None else budget
         if budget is None:
             raise EngineRefused("step outside a sitting needs an explicit budget")
-        modes = []
+        modes, cpu0 = [], time.process_time()
         self._active = budget if replay_budget is None else replay_budget
         try:
             for _ in range(n):
                 budget.charge(1, kind)
                 self.brain.clock.phase = phase
                 self.calls += 1
+                self.meter["ticks"] += 1
                 modes.append(self.brain.tick())
                 self._check_meters()
                 if budget.exhausted:
                     raise BudgetSpent(budget.exhausted)
         finally:
             self._active = None
+            self.meter["tick_cpu_s"] += time.process_time() - cpu0
         return modes
 
     def _check_meters(self):
