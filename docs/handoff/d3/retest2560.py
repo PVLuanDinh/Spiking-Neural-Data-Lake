@@ -11,7 +11,9 @@ finished file refuses). Parity reds run first in every process.
 
 import hashlib
 import json
+import platform
 import random
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -53,9 +55,14 @@ def source():
     from snn_data_lake import _native
 
     _check(Path(snn_data_lake.__file__).resolve().is_relative_to(ROOT), "src is not this checkout's")
-    files = [rp.__file__, sys.modules[per_tick_pool.__module__].__file__, e1.__file__, amp.__file__,
-             sw.__file__, pb.__file__, _native.__file__, __file__]
-    return {Path(f).name: sha(f) for f in files}
+    git = ["git", "-C", str(ROOT)]
+    dirty = subprocess.run([*git, "status", "--porcelain", "--", "src"], capture_output=True, text=True, check=True)
+    _check(not dirty.stdout.strip(), "src is not clean")
+    tree = subprocess.run([*git, "rev-parse", "HEAD:src"], capture_output=True, text=True, check=True)
+    files = [e1.__file__, amp.__file__, sw.__file__, pb.__file__, HERE.parent / "d2/d2_read.py", _native.__file__,
+             __file__, HERE / "retest2560_read.py"]
+    return {"src_tree": tree.stdout.strip(), "python": platform.python_version(), "numpy": np.__version__,
+            **{Path(f).name: sha(f) for f in files}}
 
 
 def capacity(raster, ys):

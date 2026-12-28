@@ -1,4 +1,4 @@
-# The one 2,560-unit re-test for D3's two threshold rules and D2's mask: pre-data text, 2026-12-28 (d0, DRAFT)
+# The one 2,560-unit re-test for D3's two threshold rules and D2's mask: pre-data text, 2026-12-28 (d1, DRAFT)
 
 Not frozen. No seed is named or run. It needs: C and D (code), A and B (plan), and the board's seeds.
 
@@ -47,11 +47,14 @@ each, no stopping early.
 - NULL if not PASS and the detectable effect (power 0.8, from the seeds' own spread) is at most 0.10;
 - INCONCLUSIVE otherwise.
 
-The rule: any VOID gives VOID. PASS on both streams gives NULL NOT REPEATED. Else NULL on at least one stream gives NULL
-REPEATED, because the method's family needs C4 on both. Else INCONCLUSIVE.
+The rule: any VOID gives VOID. PASS on both streams gives NULL NOT REPEATED. PASS on one stream only gives SPLIT: it
+returns to the reviewers and nothing is deleted, although the method's family needs C4 on both. Else NULL on at least one
+stream gives NULL REPEATED. Else INCONCLUSIVE.
 
 **AMP.** Twin minus its own fixed threshold, at spread W only: NULL REPEATED if the 95% upper bound is below +0.10; NULL
-NOT REPEATED if the lower bound is above +0.10; else INCONCLUSIVE. The other spreads, and twin minus constant, are reported.
+NOT REPEATED if the lower bound is above +0.10; else INCONCLUSIVE. VOID first, if the twin does not beat its
+fixed threshold at spread 0.30 (95% lower bound at or below 0; at 256 units it was +0.169 [+0.141, +0.197]), or if either
+arm's mean memory at a spread is above 95% of the most the score can reach. The other spreads, and twin minus constant, are reported.
 
 **D2.** `d2_read.seed_class` unchanged. Any VOID seed gives VOID. At least 6 of 8 seeds in band on both kick sets gives NULL
 NOT REPEATED. All 8 seeds below the band gives NULL REPEATED. Anything else is INCONCLUSIVE.
@@ -60,9 +63,17 @@ NOT REPEATED. All 8 seeds below the band gives NULL REPEATED. Anything else is I
 
 | Label | Per-tick rule, twin | Mask |
 |---|---|---|
-| NULL REPEATED | the rule is deleted in its own commit with the closing record. When both go, `d3_per_tick.py`, its dormancy row and the `_set_thr` / `_thr_rule_on` hook go too (D's note of 2026-12-05) | record closed; there is no code to delete |
+| NULL REPEATED | the rule is deleted in its own commit with the closing record; list below | record closed; there is no code to delete |
 | NULL NOT REPEATED | the code stays; C4's other family members, or the twin's reopening condition, get their own pre-data text. Nothing ships from this read | returns to C and D; nothing is built from this read |
-| INCONCLUSIVE, VOID | returns to the reviewers; no deletion | the same |
+| SPLIT, INCONCLUSIVE, VOID | returns to the reviewers; no deletion | the same |
+
+**Deletion list (D).** If only one rule goes, only its classes and tests go; the module, the hook and the dormancy row stay
+for the other. If both go: `reservoir/d3_per_tick.py`; its line in `snn_data_lake/__init__.py`, its dormancy row and its
+self-check tier; the hook in `recurrent_pool.py` (`_set_thr`, `_thr_rule_on`, the `charge_q` argument, the call sites in the
+pool's step and in the forward twin's); the two `getattr` reads in `engine/brain.py` (lines 216-217);
+`tests/test_d3_adaptive_threshold.py` and `tests/test_d3_ext_threshold.py`; the module count in `test_g8_move_gate.py`. The
+restore refusal in `brain.py` (line 625) stays: a saved record that names either rule must still be refused. After that
+`e1_run.py`, `e1_ampctl.py` and `retest2560.py` no longer run; the closing record names the last commit where they do.
 
 **Predictions, written before this text by the records:** all three nulls repeat (D for the twin; C and D for the mask). For
 the per-tick rule this thread expects the same.
@@ -74,8 +85,8 @@ the per-tick rule this thread expects the same.
 - The runner refuses a seed that is not written in it, an existing or unfinished output file, and code imported from another
   checkout. It fires the capacity parity red on every arm kind, the damage-trace parity red on each D2 seed's first mask, and
   D2's two instrument reds on every seed.
-- The reader refuses a `.part`, a missing, extra or duplicate cell, and rows written by code other than its own checkout's
-  (hashes of 8 files, the native build included). Its selfcheck reaches every label of every rule from planted cells.
+- The reader refuses a `.part`, a missing, extra or duplicate cell (the exact list of cells and wirings), and rows written by code other than its own checkout's
+  (the src tree, the native build, the runners' and readers' hashes, Python and numpy); the runner refuses an unclean src. Its selfcheck reaches every label of every rule from planted cells.
 - A seed stopped from outside (kill, lost container, time limit, no memory, full disk) starts again from the beginning and is
   listed. A red or any other error is not repeated and goes to the reviewers.
 
@@ -84,7 +95,8 @@ the per-tick rule this thread expects the same.
 Fixture seed 0 was run once through both parts to check the code and the cost, and its numbers were looked at. They are not
 data. Per-tick minus twin, mean over gains: rank1 -0.045, multi +0.004. Twin minus its fixed threshold at W: +0.06; twin minus constant at W:
 -1.43. The mask sweep: largest upper bound 0.756, reds 0.12 and 1.11, climb 0.60 on kick set A and 0.52 on B. No threshold above was chosen from it: 0.10, 0.025, the bands and the seed counts come
-from the 256-unit texts. The ceiling line and the per-tick-minus-constant line are new; both were written before any seed.
+from the 256-unit texts. The ceiling lines, the per-tick-minus-constant line and the
+spread-0.30 control are new; all were written before any real seed, the last one after fixture seed 0 was seen (+0.43 there).
 
 **Cost, measured:** 5.7 minutes per seed for C4 and AMP, 4.8 for D2, on one thread with two running, about 1 GB each. 40
 seeds are about 3.7 core-hours, so 1 to 2 hours in one 4-core cloud container.

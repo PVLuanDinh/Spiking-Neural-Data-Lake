@@ -19,6 +19,9 @@ import retest2560 as rt  # noqa: E402
 DELTA, BAR = 0.10, 0.10
 CEIL = {"rank1": 5.0, "multi": 20.0}  # one r^2 per delay and channel
 REACH_MIN = 6
+D2_MASKS = {"random(incumbent)", *(f"random#{i}" for i in range(rt.sw.M_RANDOM)),
+            *(f"smallworld(beta={b})" for b in rt.sw.BETAS), *(f"modular(m={m})" for m in rt.sw.MODULES),
+            "hub(zipf)", *(f"ladder(m={m})" for m in rt.sw.LADDER), "sign-aligned", "climb(best)", *rt.sw.REDS}
 
 
 def ci(x):
@@ -54,20 +57,26 @@ def read_c4(mc, seeds):
         return "VOID"
     if labels == ["PASS", "PASS"]:
         return "NULL NOT REPEATED"
+    if "PASS" in labels:
+        return "SPLIT"  # won on one stream only: back to the reviewers, no deletion (D 4)
     return "NULL REPEATED" if "NULL" in labels else "INCONCLUSIVE"
 
 
 def read_amp(mc, seeds):
-    """mc[(level, arm, seed)]: the decision is at W only; the other levels are reported."""
-    out = None
+    """mc[(level, arm, seed)]: the decision is at W; spread 0.30 is the positive control (D 3)."""
+    out, void = None, False
     for v in sorted(rt.LEVELS):
         d = {b: np.array([mc[(v, "broken", s)] - mc[(v, b, s)] for s in seeds]) for b in ("tmatch", "const")}
         (m, lo, hi), c = ci(d["tmatch"]), ci(d["const"])
         lab = "VANISHES" if hi < BAR else "STAYS" if lo > BAR else "INCONCLUSIVE"
         print(f"AMP {v:.4f}: twin minus its fixed threshold {m:+.3f} [{lo:+.3f}, {hi:+.3f}] {lab} | "
               f"twin minus const {c[0]:+.3f} [{c[1]:+.3f}, {c[2]:+.3f}]")
+        top = max(np.mean([mc[(v, a, s)] for s in seeds]) for a in ("broken", "tmatch")) / CEIL["multi"]
+        void |= top > 0.95 or (v == 0.30 and lo <= 0)
         if v == rt.amp.WAKE_W:
             out = lab
+    if void:
+        return "VOID"
     return {"VANISHES": "NULL REPEATED", "STAYS": "NULL NOT REPEATED"}.get(out, out)
 
 
@@ -86,6 +95,17 @@ def read_d2(rows_by_seed):
     return "NULL REPEATED" if all(v == "BELOW" for v in vals) else "INCONCLUSIVE"
 
 
+def complete(part, rows):
+    """Exactly the cells the runner writes."""
+    if part == "d3":
+        got = {(r["part"], r.get("stream", r.get("level")), r.get("gain"), r["arm"]) for r in rows}
+        want = {("c4", st, g, a) for st in rt.D3_STREAMS for g in rt.e1.GAINS for a in ("adapt", "broken", "const")}
+        return got == want | {("amp", v, None, a) for v in rt.LEVELS for a in ("broken", "const", "tmatch")}
+    a = {r["mask"] for r in rows if r["kicks"] == "A"}
+    b = {r["mask"] for r in rows if r["kicks"] == "B"}
+    return a == D2_MASKS and "climb(best)" in b and len(b) <= 2 and b <= D2_MASKS - set(rt.sw.REDS)
+
+
 def load(out, part, seeds):
     """Refuses a .part, a missing or extra seed, a duplicate cell, or more than one source."""
     if not seeds:
@@ -99,8 +119,7 @@ def load(out, part, seeds):
         r = [json.loads(x) for x in (Path(out) / f"{part}-{s}.jsonl").read_text().splitlines()]
         srcs.add(json.dumps([r[0]["source"], r[0]["n"], r[0]["ticks"]], sort_keys=True))
         keys = [tuple(str(x.get(k)) for k in ("part", "stream", "gain", "level", "arm", "mask", "kicks")) for x in r]
-        want = 1 + (45 if part == "d3" else len(keys) - 1)
-        if len(set(keys)) != len(keys) or len(keys) != want or any(x["seed"] != s for x in r):
+        if len(set(keys)) != len(keys) or not complete(part, r[1:]) or any(x["seed"] != s for x in r):
             raise SystemExit(f"REFUSED: seed {s} has duplicate, missing or foreign rows")
         rows[s] = r[1:]
     if srcs != {json.dumps([rt.source(), rt.N, rt.TICKS], sort_keys=True)}:
@@ -123,22 +142,22 @@ def selfcheck():
     """Each verdict is reachable from planted cells, and only from those."""
     g, seeds = np.random.default_rng(0), range(32)
 
-    def c4(eff, sd, ctrl=0.5, base=1.0):
+    def c4(eff, sd, ctrl=0.5, base=1.0, other=None):
         x = defaultdict(float)
         for st in rt.D3_STREAMS:
             for s in seeds:
-                e = eff + sd * g.standard_normal()
+                e = (other if other is not None and st == "multi" else eff) + sd * g.standard_normal()
                 for gain in rt.e1.GAINS:
                     x[(st, gain, "broken", s)] = base
                     x[(st, gain, "adapt", s)] = base + e
                     x[(st, gain, "const", s)] = base + e - ctrl
         return read_c4(x, seeds)
 
-    def am(eff, sd):
+    def am(eff, sd, ctrl=0.3):
         x = {}
         for v in rt.LEVELS:
             for s in seeds:
-                x[(v, "broken", s)] = 1.0 + eff + sd * g.standard_normal()
+                x[(v, "broken", s)] = 1.0 + (ctrl if v == 0.30 else eff) + sd * g.standard_normal()
                 x[(v, "tmatch", s)] = x[(v, "const", s)] = 1.0
         return read_amp(x, seeds)
 
@@ -149,10 +168,10 @@ def selfcheck():
             return [{"mask": m, "kicks": k, "sigma": s, "ub": u, "pairs": 100} for m, k, s, u in base]
         return read_d2({s: seed_rows() for s in range(8)})
 
-    want = ["NULL NOT REPEATED", "NULL REPEATED", "INCONCLUSIVE", "VOID", "VOID"]
-    got = [c4(0.2, 0.05), c4(-0.05, 0.05), c4(0.0, 1.0), c4(0.2, 0.05, ctrl=0.0), c4(0.2, 0.05, base=4.9)]
-    want += ["NULL REPEATED", "NULL NOT REPEATED", "INCONCLUSIVE"]
-    got += [am(0.0, 0.05), am(0.3, 0.05), am(0.1, 0.1)]
+    want = ["SPLIT", "NULL NOT REPEATED", "NULL REPEATED", "INCONCLUSIVE", "VOID", "VOID"]
+    got = [c4(0.2, 0.05, other=-0.05), c4(0.2, 0.05), c4(-0.05, 0.05), c4(0.0, 1.0), c4(0.2, 0.05, ctrl=0.0), c4(0.2, 0.05, base=4.9)]
+    want += ["NULL REPEATED", "NULL NOT REPEATED", "INCONCLUSIVE", "VOID"]
+    got += [am(0.0, 0.05), am(0.3, 0.05), am(0.1, 0.1), am(0.0, 0.05, ctrl=0.0)]
     want += ["NULL REPEATED", "NULL NOT REPEATED", "INCONCLUSIVE", "VOID"]
     got += [d2(0.6, 0.8), d2(1.0, 1.1), d2(0.9, 0.97), d2(0.6, 0.8, red=0.9)]
     if got != want:
