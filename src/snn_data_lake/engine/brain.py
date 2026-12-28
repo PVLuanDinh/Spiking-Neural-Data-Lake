@@ -9145,7 +9145,12 @@ class Brain:
 
     def _g9_copy_slice(self, pids):
         """New objects through the actors' own codecs; the copy must equal the original."""
-        from snn_data_lake.readout.posed_problem import GrownPopulation, PosedActor, _need
+        from snn_data_lake.readout.posed_problem import (
+            GrownPopulation,
+            PosedActor,
+            _need,
+            fixed_parts,
+        )
 
         pop = self._g9_population
         population = None if pop is None else GrownPopulation.from_state(copy.deepcopy(pop.state()))
@@ -9154,7 +9159,7 @@ class Brain:
         for pid in pids:
             live = self._g9_actors[pid]
             actors[pid] = PosedActor.restore(
-                copy.deepcopy(live.state_dict()),
+                copy.deepcopy(live.state_dict(), fixed_parts(live.factory)),
                 born,
                 self._reservoir_of,
                 accept_code_change=self._g9_accept_code_change,
