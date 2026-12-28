@@ -59,9 +59,9 @@ def _script(monkeypatch, loop, plan):
     left, exam = list(plan), type(loop.learner).exam
 
     def scripted(self):
-        size = exam(self)["exam"]
+        asked = exam(self)
         wrong = [] if left.pop(0) == "pass" else [["a text", "GREET", "GOAL"]]
-        return {"exam": size, "wrong": wrong}
+        return {**asked, "wrong": wrong}
 
     monkeypatch.setattr(loop.learner, "exam", scripted.__get__(loop.learner))
     return left

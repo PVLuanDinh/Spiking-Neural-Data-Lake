@@ -41,6 +41,14 @@ def _gift(brain, p=ONE, **changed):
     return {**value, **changed}
 
 
+def _grow(monkeypatch, loop):
+    """TWO grows with no step before it, which test_g10_set_steps.py shows is refused."""
+    _script(monkeypatch, loop, [*FOUR, "pass"])
+    loop.steps = None
+    monkeypatch.setattr(loop.learner, "sets_tried", lambda ledger: None)
+    monkeypatch.setattr(loop.learner, "step_zero_real", lambda: None)
+
+
 def _digest(tree):
     return hashlib.sha256(json.dumps(tree, sort_keys=True, default=repr).encode()).hexdigest()
 
@@ -312,7 +320,7 @@ def test_5_a_reader_that_tunes_return_weights_moves_none_of_an_earlier_set(brain
 def test_the_loops_own_lessons_open_only_rows_of_its_own_units(brain, monkeypatch):
     """Grown beside two sets with the setting on: TWO's own nine rows are open, no other."""
     loop = _posed(brain)
-    _script(monkeypatch, loop, [*FOUR, "pass"])
+    _grow(monkeypatch, loop)
     assert brain.grower.run(TWO).state == "SOLVED"
     rows = brain._g9_actors[TWO].port.rows
     own = [r["target"] in _ids(brain, TWO) for r in rows]
@@ -584,7 +592,7 @@ def test_a_problem_that_was_given_a_set_grows_no_units(brain, monkeypatch, kept)
         brain._g9_trial_apply(_gift(brain))
         brain._g9_trial = None  # the failed try
     units, lists = len(brain._g9_population.units), brain._g9_population.scopes
-    _script(monkeypatch, loop, [*FOUR, "pass"])
+    _grow(monkeypatch, loop)
     if kept:
         with pytest.raises(pp.PosedRefused, match="GRANT_NO_GROWTH"):
             brain.grower.run(TWO)
