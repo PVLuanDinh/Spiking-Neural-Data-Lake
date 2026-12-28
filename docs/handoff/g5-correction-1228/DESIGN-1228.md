@@ -1,6 +1,6 @@
 # The correction rule, item step: design as built (G5, 2026-12-28)
 
-DRAFT r1, for reviewers A and B (design) and E and F (code). Off: refused on the live home (`CORRECT_LIVE`).
+r1, for reviewers A and B (design) and E and F (code). Off: refused on the live home (`CORRECT_LIVE`).
 r1 takes in A's and B's changes to r0 (head 025250f77), both "yes, with changes": see the last section.
 Plan row G5, dated note 2026-12-11. The looks and their rules are in PLAN-1228.md, the results in RESULT-1228.md.
 
@@ -71,6 +71,14 @@ No live caller. Expires 2027-02-28: by then a counted test has passed and a call
 ## Sample size (P1)
 This design makes no claim from a run. The looks use 16 spent seeds x 32 corrections and only size the counted test.
 
+6. **After a correction the solve seal and the held digest read "moved".** That is the correction, not damage: a later check must
+   compare with the digest after the newest `correct` row (reviewer F).
+7. **A unit that joins or leaves between a `correct` row and its replay** makes the replay stop with `CORRECT_OLD` or
+   `CORRECT_REPLAY`. It stops by name; nothing is lost silently (reviewer E).
+8. **PR 247 keeps a solved problem's answers in memory (`_said`).** A correction in the same process would leave them stale. Nobody
+   does both today; whoever merges the two clears that cache on a `correct` row (reviewer F).
+9. **The census of taught-label reads sees `.label` only,** not a label read as `[2]` (reviewer E).
+
 ## What it may claim
 "Changes that answer only" is for problems like c1d, 32 texts taught many times each. On i.S1C0 with 16 fillers, extra lessons
 alone moved other answers on some seeds, corrected or not. That kind is refused here.
@@ -84,3 +92,5 @@ against it. Softening decision 2 is the owner's choice.
 - A, 03:10Z: yes, with named teacher kinds, every taught-label judge listed or changed, `if` and `us` refused, ticks4 out.
 - B, 03:13Z: signed with three changes: exact copy check, the census test, never-taught changes in the row; ticks4 out.
 - Beyond their lists: kind `u` is refused too, since its answers also differ by epoch.
+- E, 04:35Z: code confirmed at f314fdabe, with their own crash and restart after five corrections. F, 04:40Z: code confirmed at
+  f314fdabe. Their notes are limits 6 to 9.

@@ -22,12 +22,26 @@ not the correction. replace, replay and rebuild left the text unfixed: it has on
 Two seeds (261304, 261309) start with 1 and 4 wrong saved answers.
 
 **Reading.** No single way passes on all three readers, so the built correction is plain first, then passes over the other
-saved texts only if one moved. That mix was not one of the ways measured above. Look 3 measures it as built.
+saved texts only if one moved. That mix was not one of the ways measured above, so look 3 measures it as built.
 
-## Look 3: the built `correct_posed`
-Running. To be filled when all 48 runs are in, whatever they say.
+## Look 3: the built `correct_posed` (commit 897a23a7c)
+Every answer was read again after each call, apart from the call's own count.
 
-Rows: rows/looks12.jsonl (one line a run; `sum.py.txt` prints this table).
+| Reader | `one`: clean of 32 | `pile`: clean of 8, in a row | Refused (`correct_held`) | Never-taught answers changed: per correction, after the pile of 8 | Lessons, median (most) |
+|---|---|---|---|---|---|
+| vrls160 | 32 on all 16 seeds | 8 on all 16 seeds | 0 | 0.64 of 20; 1 to 7 of 20 | 54 (59) |
+| raw | 32 on all 16 seeds | 8 on all 16 seeds | 0 | 2.24 of 20; 2 to 9 of 20 | 65 (257) |
+
+Both readers meet the bar on both parts. ticks4 ran on 2 seeds (32 and 32 clean, 8 and 8) and was then dropped.
+
+**What it does not show.** No correction was refused, so the held branch was seen only in a test with a planted fault. c1d only, no
+grown units, spent seeds. Never-taught answers do change, and corrections add up: after eight, up to 9 of 20 on raw. A limit on
+that is owed before live use.
+
+Two faults of mine on the way, neither in a counted row: the first script version (PLAN, "Fault in this script"), and a queue
+restart without the source path, where every job stopped with an error before writing a row.
+
+Rows: rows/looks12.jsonl and rows/look3.jsonl (one line a run; `sum.py.txt` prints the tables).
 
 ## Sample size (P1)
 No claim. The looks only size a counted test on fresh seeds.
