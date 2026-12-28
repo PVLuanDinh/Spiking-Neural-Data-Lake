@@ -212,6 +212,10 @@ def combine(brain, problem_id, seed):
         return False
     looked = [r for r in rows if r.get("kind") in (TRY_KIND, BUILD_KIND)]
     if not looked:
+        problem = tp.GS_PROBLEMS[problem_id]
+        every = tp.Problem._items(problem, seed, "teach")
+        if len(problem.items(seed, "teach")) < len(every):  # picked with part of its lessons
+            return False  # a group doesn't keep which ones, so a new process would read them all
         if brain.grower.solo_refusal(brain, problem_id):  # growth refuses it by name
             return False
         looked = [_look(brain, problem_id, seed)]
