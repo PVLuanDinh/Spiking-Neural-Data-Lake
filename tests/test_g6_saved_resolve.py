@@ -2,6 +2,7 @@
 (`g6_mask_binding.resolve_saved`, `decide_d`). Fixture only: the planted population, on (d)'s own
 dev and red seeds (12301, 12331)."""
 
+import copy
 import json
 import subprocess
 import sys
@@ -93,6 +94,47 @@ def test_a_save_that_omits_the_feed_synapses_does_not_re_solve(tmp_path):
 def test_a_restored_network_that_lost_a_carrier_is_refused_before_the_set_is_opened(tmp_path):
     ledger, _, net, row, reader = _save(tmp_path, RED, keep=lambda e: True)
     net.factory["w_feed"][0][0] = 0.0
+    with pytest.raises(g.MaskRefused, match="not the committed one"):
+        g.resolve_saved(ledger, net, row, reader, C1D, RED)
+    assert not [r for r in ledger.events() if r["kind"] == g.RESOLVE_KIND]
+
+
+def _leaves(node, path=()):
+    """Every number, flag, text or None in a nested carrier, as (path, value)."""
+    if isinstance(node, dict):
+        for k in node:
+            yield from _leaves(node[k], (*path, k))
+    elif isinstance(node, (list, tuple)):
+        for i, v in enumerate(node):
+            yield from _leaves(v, (*path, i))
+    else:
+        yield path, node
+
+
+def test_every_kind_of_change_to_the_restored_network_is_refused(tmp_path):
+    """Reviewer C, 2026-12-28: one leaf of every carrier field in turn (feed row, readout weight,
+    threshold, flag), then one mask entry; a digest that leaves a field out would pass one of them."""
+    ledger, bound, net, row, reader = _save(tmp_path, RED, keep=lambda e: True)
+    good, fields = net.factory, {}
+    for path, value in _leaves(good):
+        fields.setdefault(tuple(k for k in path if isinstance(k, str)), (path, value))
+    assert ("w_feed",) in fields and len(fields) > 5
+    for path, value in fields.values():
+        net.factory = copy.deepcopy(good)
+        node = net.factory
+        for k in path[:-1]:
+            node = node[k]
+        if isinstance(node, tuple):
+            continue  # immutable: cannot be changed in place
+        node[path[-1]] = (
+            (not value)
+            if isinstance(value, bool)
+            else (value + 1 if isinstance(value, (int, float)) else "changed")
+        )
+        with pytest.raises(g.MaskRefused, match="not the committed one"):
+            g.resolve_saved(ledger, net, row, reader, C1D, RED)
+    net.factory = good
+    net.mask = (0, *net.mask[1:])
     with pytest.raises(g.MaskRefused, match="not the committed one"):
         g.resolve_saved(ledger, net, row, reader, C1D, RED)
     assert not [r for r in ledger.events() if r["kind"] == g.RESOLVE_KIND]
