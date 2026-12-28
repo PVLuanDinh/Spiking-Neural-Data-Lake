@@ -1108,6 +1108,7 @@ The number claimed is fixed from the practice's rate per try, before the exam's 
 - Limit: 20 core-hours, less whatever the repeat takes above 5.8. Nothing else runs on its machine; if something does, it is named beside the figure.
 - The figure is always quoted as "measured on 4f9157675". If a loaded file changes before landing, A and B say whether it still holds. The round is not run again for that.
 - **Started 2026-12-28 05:10Z** on 4f9157675, seed 9000, start.py 1af8ac24 (78f5af13 with GO on), limit 17.4 core-hours, alone on its machine.
+- **The owner allowed up to 120 core-hours in all (card, 2026-12-28 08:40Z).** The round's limit becomes 34.8: 120 less 79.4 used, 2.8 for 9030 on main's head and 3 left over. The running process keeps 17.4. If it stops there, it goes on from its kept parts with 34.8.
 
 ### 5.8 Two cuts that change no verdict (A's proposal, B's conditions, 2026-12-27 01:23Z; replaces the same points of 4.3, 4.4 and 5.2)
 **1. A step ends at its second failure.** Passing takes 3 of 4, so nothing after two failures can pass it.
