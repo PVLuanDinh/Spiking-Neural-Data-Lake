@@ -30,6 +30,7 @@ live-home guard; it never writes the live lake).
 
 import argparse
 import array
+import contextlib
 import copy
 import functools
 import hashlib
@@ -312,12 +313,23 @@ def run(sizes, reps):
 #: too, so forgetting one costs reads and never misses a change.
 NOT_IN_MARK = {
     # marked apart, all but the last one: what the last read left there
-    "PosedActor": {"population", "reader", "port", "factory", "last_held_afferents"},
+    "snn_data_lake.readout.posed_problem.PosedActor": {
+        "population",
+        "reader",
+        "port",
+        "factory",
+        "last_held_afferents",
+    },
     # a read takes a pool fork of its own; `probe` is the boot line's word on the host
-    "OwnedPartDReader": {"drive", "reservoir_of", "return_port", "probe"},
-    "GrownReturnPort": {"_learned"},  # see PER_UNIT
-    "SparseRows": {"n"},  # the population's row count
-    "GrownPopulation": {  # the first four per unit, the rest is for learning only
+    "snn_data_lake.readout.posed_problem.OwnedPartDReader": {
+        "drive",
+        "reservoir_of",
+        "return_port",
+        "probe",
+    },
+    "snn_data_lake.growth.grown_code.GrownReturnPort": {"_learned"},  # see PER_UNIT
+    "snn_data_lake.growth.grown_code.SparseRows": {"n"},  # the population's row count
+    "snn_data_lake.readout.posed_problem.GrownPopulation": {  # the first four per unit, the rest is for learning only
         *("units", "feed", "scopes", "equal_pulse"),
         *("learned", "frozen", "frozen_by", "mid_episode_binds", "retired_over", "_out_band"),
         *("_units", "holders", "judged"),  # PR 252: `units` again, and the guard on changing them
@@ -331,23 +343,6 @@ PER_UNIT = ("targets", "birth_rows", "attachments")
 SLACK = 1e-9  # relative: a drive this close under a threshold counts as firing
 
 
-#: a subclass of one of these can hold more than its value: `content` refuses it
-VALUES = (
-    int,
-    float,
-    complex,
-    str,
-    bytes,
-    list,
-    tuple,
-    dict,
-    set,
-    frozenset,
-    np.ndarray,
-    random.Random,
-)
-
-
 def content(x, h=None, inside=()):
     """sha256 of everything `x` holds: exact float bits, array bytes, types and attribute names. An object it
     cannot see into raises TypeError, which a check answers with a full read."""
@@ -357,7 +352,7 @@ def content(x, h=None, inside=()):
     h.update(f"<{t.__module__}.{t.__qualname__}:".encode())
     if x is None or t in (bool, int, float, complex, str, bytes):
         h.update(repr(x).encode())
-    elif t is np.ndarray or isinstance(x, np.generic):
+    elif t is np.ndarray or isinstance(x, np.generic) and t.__module__ == "numpy":
         if x.dtype.hasobject:
             raise TypeError(f"content: {t} of objects")
         h.update(f"{x.dtype.str}{x.shape}".encode())
@@ -386,15 +381,21 @@ def content(x, h=None, inside=()):
         h.update("".join(sorted(content(v) for v in x)).encode())
     elif t is random.Random:
         content(x.getstate(), h)
-    elif isinstance(x, (types.MethodType, type, *VALUES)) or callable(x):
+    elif isinstance(x, (types.MethodType, type)) or callable(x):
         raise TypeError(f"content: cannot see into {x!r}")
     else:
-        slots = [getattr(c, "__slots__", ()) for c in t.__mro__]
-        slots = [s for names in slots for s in ((names,) if type(names) is str else names)]
-        if not hasattr(x, "__dict__") and not slots:
+        classes = t.__mro__[:-1]
+        if any("__firstlineno__" not in vars(c) for c in classes):  # not all written in Python
             raise TypeError(f"content: cannot see into {x!r}")
-        held = {s: getattr(x, s) for s in slots if hasattr(x, s)} | getattr(x, "__dict__", {})
-        out = NOT_IN_MARK.get(t.__name__, ())
+        held = dict(getattr(x, "__dict__", {}))
+        for c in classes:  # a slot is read where it is made: a private one goes by another name
+            for name, slot in vars(c).items():
+                if type(slot) is types.MemberDescriptorType:
+                    if name in held:  # made twice: one hides the other
+                        raise TypeError(f"content: cannot see into {x!r}")
+                    with contextlib.suppress(AttributeError):  # not set
+                        held[name] = slot.__get__(x)
+        out = NOT_IN_MARK.get(f"{t.__module__}.{t.__qualname__}", ())
         for name in sorted(set(held) - set(out)):
             h.update(name.encode())
             content(held[name], h, (*inside, x))

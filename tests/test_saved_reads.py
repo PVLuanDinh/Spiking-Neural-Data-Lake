@@ -4,6 +4,7 @@ Text: specs/022-unified-brain-arc/evidence/g11-cost/SAVED-CHECK-DESIGN-1228.md. 
 whether the full check itself moves, so a case that changes nothing cannot pass for a catch.
 Hand-placed units and throwaway homes only."""
 
+import collections
 import random
 from dataclasses import replace
 
@@ -155,6 +156,10 @@ def _with_default(x=1):
     return x
 
 
+class _Deque(collections.deque):
+    pass
+
+
 class _Dict(dict):
     pass
 
@@ -171,15 +176,57 @@ class _Float(float):
     pass
 
 
+class _Number(np.float64):
+    pass
+
+
 @pytest.mark.parametrize(
     "thing",
-    [_Dict(), np.zeros(2).view(_Array), _Random(0), _Float(1.0), lambda: 1, _with_default],
-    ids=["dict", "array", "random", "float", "lambda", "function with a default"],
+    [
+        _Deque([1]),
+        ValueError("a"),
+        _Dict(),
+        np.zeros(2).view(_Array),
+        _Random(0),
+        _Float(1.0),
+        _Number(1.0),
+        lambda: 1,
+        _with_default,
+    ],
+    ids=[
+        "deque",
+        "error",
+        "dict",
+        "array",
+        "random",
+        "float",
+        "numpy number",
+        "lambda",
+        "function with a default",
+    ],
 )
 def test_what_could_hide_a_value_is_refused_not_marked(thing):
     """F, 2026-12-28: a subclass with an attribute of its own had the mark of one without it."""
     with pytest.raises(TypeError, match="cannot see into|of its own"):
         g.content(thing)
+
+
+class _Slot:
+    __slots__ = ("__x", "unset")
+
+    def __init__(self, x):
+        self.__x = x
+
+
+class SparseRows:  # named like one that NOT_IN_MARK names
+    def __init__(self, n):
+        self.n = n
+
+
+@pytest.mark.parametrize("make", [_Slot, SparseRows])
+def test_two_values_never_have_one_mark(make):
+    """E, 2026-12-28: a private slot and a class that only shares a name were left out unseen."""
+    assert g.content(make(1)) == g.content(make(1)) != g.content(make(2))
 
 
 def test_a_kept_answer_that_is_not_what_a_read_gives_is_loud(kept):
