@@ -197,7 +197,8 @@ def teach(brain, pid, seed, fixture):
         more = {k: out[k] for k in ("result", "restarts")}
     else:
         rec = gc.teach(brain, pid, seed, FOUR_ARMS[pid], gc.EPOCHS)[1]
-        more = {}
+        end = rec.reason or f"not solved within {rec.spend_units} units"
+        more = {"result": "passed" if rec.state == "SOLVED" else end}
     rows = brain.grower.ledger._problem_rows(pid)
     by = [(r.get("check") or {}).get("taught_by", "engine") for r in rows if r["op"] == "attempt"]
     return {
@@ -280,7 +281,7 @@ def verdict(rows, seed):
     if any(code != codes[0] for code in codes):
         return "NOT READ: the phases ran on different code", found
     taught = {p: t for n in ("old", "new") if n in rows for p, t in rows[n]["taught"].items()}
-    void = [pid for pid, t in taught.items() if t.get("result") == sh.CORE_VOID]
+    void = [pid for pid, t in taught.items() if t["result"] == sh.CORE_VOID]
     void = "".join(f"; VOID: a fault of the training core on {pid}" for pid in void)
     if hurt:
         return "DISTURBED: " + "; ".join(hurt) + void, found
@@ -294,7 +295,9 @@ def verdict(rows, seed):
     if not all(other for _, other in rows["old"]["overlap"].values()):
         return "NOT READ: a solved problem shares no sentence with another answer", found
     (new,) = rows["new"]["taught"].values()
-    spent = new["units"] >= gc.UNITS and new.get("result") not in (sh.CRASHED_TWICE, "not ended")
+    spent = (
+        new["result"] == f"not solved within {gc.UNITS} units"
+    )  # the one end a spent budget leaves
     heard = any(firing for _, firing, *_ in rows["new"]["breadth"].values())
     if not new["solved"] and not (spent and heard):
         return (

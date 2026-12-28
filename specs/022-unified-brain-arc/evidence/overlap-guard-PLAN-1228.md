@@ -1,6 +1,7 @@
 # The guard across problems (row P5b): plan r2, 2026-12-28
 
-Status: A and B sign with the changes that r2 holds; the cost is still to come. Exposed seeds only.
+Status: signed by A and B, the cost still to come. Exposed seeds only. Runs in the cloud, on Linux (the exits
+that mean "stopped from outside" are Linux ones).
 r2 takes in A's review of r1 (failed phases, what OPEN leads to, solved mark and frozen units, G10), B's
 (exposed seeds, what a first failure means, what MET leaves out, the share of unread seeds) and D's hints (the
 new problem's sentences are read too, a tiny weight change).
@@ -87,16 +88,19 @@ For the row:
   A new problem that spends its whole budget (135 units) unsolved may be read too, and the result says which it
   was: more units are let in and more lessons taught, so it is the harder case for the solved problems.
   "Taught to the end" means that the last attempt finished and was recorded, the new units are in the brain and
-  at least one fires on a solved sentence. A crash, a refusal or a void of the core is not that.
+  at least one fires on a solved sentence. Only the plain end "not solved within 135 units" is
+  that. A crash, a refusal, units lost to a stop, a void of the core and every other end are not.
 - **NOT MET**: one DISTURBED seed on either fixture. The run stops there, no growth goes live, and the cause
   is traced first. No rerun on other seeds takes it back.
-- **OPEN**: fewer than 12 read seeds from the 16 named for a fixture, or fewer than 4 of them with the new problem
-  learned. If the first 12 read seeds hold fewer than 4, the fixture goes on in the named order to the sixteenth
-  (B). At even odds that is still short after 12 about 7 times in 100. The result then says "held beside a problem
-  that was not learned; beside a learned one on N seeds only". No seed outside the 16 is added without A and B. Seeds are used in the named order, and
-  a fixture else stops at its twelfth read seed. NOT READ seeds are listed with their reasons. While the row is
-  OPEN no growth goes live. More than 4 NOT READ seeds of a fixture's 16 go to A and B before the row is called
-  OPEN or continued. More seeds need a new claim that A and B sign after reading those reasons.
+- **OPEN**: fewer than 12 read seeds from the 16 named for a fixture, or fewer than 4 of them with the new
+  problem learned. If the first 12 read seeds hold fewer than 4, the fixture goes on in the named order to the
+  sixteenth (B, A agrees). Each of those seeds counts in full, one DISTURBED seed there decides like any
+  other, and the result says how many were read and why. At even odds that is still short after 12 about 7
+  times in 100. The result then says "held beside a problem that was not learned; beside a learned one on N
+  seeds only". No seed outside the 16 is added without A and B. Seeds are used in the named order, and a
+  fixture else stops at its twelfth read seed. NOT READ seeds are listed with their reasons. While the row is
+  OPEN no growth goes live. More than 4 NOT READ seeds of a fixture's 16 go to A and B before the row is
+  called OPEN or continued. More seeds need a new claim that A and B sign after reading those reasons.
 
 **Every result gives both numbers apart**: read seeds beside a learned problem, and beside one that spent its
 budget. "HELD on 12 seeds" alone is not to be quoted.
