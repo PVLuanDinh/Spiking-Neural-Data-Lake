@@ -43,3 +43,14 @@ RETEST-RECORD: d2-criticality-mask | axis=units | units=2560 | result=null | of=
 The null repeated at 2,560 units: on 8 fresh seeds (52892-52899) no wiring reached the band, and the largest upper bound was
 0.786, against a band that starts at 0.95. Both reds fired on every seed. As predicted. The mask had no code, so nothing is
 deleted. `docs/handoff/d3/RETEST-2560-RESULT-1228.md`.
+
+## Sample size (P1)
+
+Added 2026-12-28 for landing batch 19 (`sample_size_gate` R-NO-SECTION), after every read named here. DISCLOSED P1 OMISSION: this
+section was owed before the seeds ran. It records the sizing that was used and changes no count, line or reading.
+
+- One-shot: each of the two runs is a single fixed block of 8 seeds, each judged on its own bound and read once.
+- Measured SD: none was measured before the first run. Across its 8 seeds the largest upper bound per pool has SD 0.039. The re-test
+  took the same count of 8.
+- Effect: the band's lower edge, 0.95, against each pool's bootstrap upper bound (distance 0.117 at 256 units, 0.164 at 2,560).
+- Target: no power target was set. The label needs all 8 seeds below the band, a rule about each seed, not a test of a mean.

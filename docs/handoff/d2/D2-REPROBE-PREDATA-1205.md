@@ -219,3 +219,14 @@ Seeds come from the board.
 - **Pairs:** at least 83 per pool. No pool was NOT READ.
 - **Kick set B:** no candidate was in band on A, so only the climb winners were re-read on B. Their largest
   value is 0.536. That is below their A reads, as expected for a winner selected on A.
+
+## Sample size (P1)
+
+Added 2026-12-28 for landing batch 19 (`sample_size_gate` R-NO-SECTION), after every read named here. DISCLOSED P1 OMISSION: this
+section was owed before the seeds ran. It records the sizing that was used and changes no count, line or reading.
+
+- One-shot: 8 seeds in a single fixed block, each judged on its own bound and read once, with no interim read.
+- Measured SD: none was measured before the run, and the count was not derived from one. After the run, the SD across the 8
+  seeds of each pool's largest upper bound is 0.039 (0.706 to 0.833; `d2_sweep.jsonl`, reds left out).
+- Effect: the band's lower edge, 0.95, against each pool's bootstrap upper bound. The smallest distance read was 0.117.
+- Target: no power target was set. The label needed all 8 seeds BELOW, which is a rule about each seed, not a test of a mean.
