@@ -140,8 +140,8 @@ class Picker:
         the one to teach tonight, or None."""
         ledger = brain.grower.ledger
         lessons, tried = _arrived(ledger), set(ledger.problem_ids())
-        recipes = [
-            pid
+        recipes = [  # with its corrections counted: a corrected one is asked again
+            (pid, len(actor.factory.get("corrections", ())))
             for pid, actor in brain._g9_actors.items()
             if pid in tp.GS_PROBLEMS
             and actor.reader.solved is not None
@@ -158,7 +158,7 @@ class Picker:
                 for recipe in recipes if len(items) >= self._fewest() else ():
                     have = self._said.setdefault((recipe, pid), [])
                     for item in items[len(have) :]:
-                        have.append(self._read(brain, recipe, item))
+                        have.append(self._read(brain, recipe[0], item))
                         reads += 1
                         practice_rest(brain)
                     if None not in have:

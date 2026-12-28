@@ -157,13 +157,18 @@ def test_a_look_changes_nothing_in_the_brain_and_reads_only_what_is_new(small, m
             _arrive(brain, TWO, 28)
             assert picker.pick(brain, LIST, SEED) is None
             assert read == list(_lessons(TWO, 28))  # each once
-            assert picker._said[ONE, TWO] == [
+            assert picker._said[(ONE, 0), TWO] == [
                 tp.LABELS.index(
                     brain._g9_actors[ONE].read_held([[tp.combo_text(tp.GS, i), "probe", None]])
                 )
                 for i in _lessons(TWO, 28)
             ]
             assert _looks(brain)[-1]["held_reads"] == 4
+            assert picker.pick(brain, LIST, SEED) is None and len(read) == 28  # nothing is new
+            actor = brain._g9_actors[ONE]
+            monkeypatch.setattr(actor, "factory", {**actor.factory, "corrections": [{}]})
+            assert picker.pick(brain, LIST, SEED) is None
+            assert read[28:] == list(_lessons(TWO, 28))  # a corrected recipe is asked again
         finally:
             brain.close()
 
