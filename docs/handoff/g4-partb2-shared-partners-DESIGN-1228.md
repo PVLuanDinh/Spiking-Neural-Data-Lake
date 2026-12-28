@@ -122,11 +122,11 @@ What they show:
   look-alike bars exist, and why H01's own location effect picks which of them applies.
 - A's second family fools model 2 more: a gain of 35 at strength 1 and 124 to 156 at strengths 2 and 3, against 8, 56 and
   59. Without its bars, a graph like "both 2" could have passed (gain 2 up to 180, against an "axon" bar of about 117).
-- The location effect is negative when there is none. About 13 % of it comes from the few held-out links that fall in a
-  distance-by-stratum cell with no training link (E named this cause; it was 72-74 % on E's world of 2,500 cells). The rest is
-  spread over well-filled cells: strata factors fit the training pairs better than held-out pairs (in one fold, links over
-  expected in the top stratum: 1.02 in training, 0.92 held out). Why is not settled. A pair's own link is left out of s but
-  counted in its degrees, which could do it. H01 and the planted worlds are scored the same way, and it is only used to
+- The location effect is negative when there is none. E explained it on two of these worlds: the strata take over part of
+  the degree differences between neurons, so the fit shrinks each neuron's own degree factors harder, and nine steps
+  replace part of what those factors knew. That is 60 to 73 % of the loss; it is not overfitting (the training pairs lose
+  too) and not the pair's own link. Links in a distance-by-stratum cell with no training link are another part (about
+  13 % in our worlds at full size). H01 and the planted worlds are scored the same way, and it is only used to
   compare them. It separates strengths 2 and 3 from the rest. It does not separate 0 from 0.5, so a graph that looks
   like 0 is often held to the bar of 1 as well. With the second family that bar is about 73, which costs power
   (section 7).
@@ -227,6 +227,6 @@ read again). 4. Planted stage in the cloud. 5. A and B read the planted record a
 - A: a second look-alike family with its own bars; the PASS sentence says "to within about 75 um" and gives the size of
   the hidden-type rival; a strong location effect is said beforehand to end in "not separated".
 - B: section 6 line 3 says what the code does; the share of the most connected 1 %; the PASS sentence carries its rivals.
-- E: what drives the location effect (section 5); the planted record is tied to the source of the pathway amplitudes
+- E: what drives the location effect (section 5, E's probes: `/mnt/project-files/reviews-e/probes/`); the planted record is tied to the source of the pathway amplitudes
   too; planted and H01 seeds may not overlap; a rate never goes below 0.
 - F: the "opened" file; the description of s now says what the code does; the planted record names the H01 file's hash.

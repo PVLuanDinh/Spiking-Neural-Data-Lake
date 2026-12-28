@@ -305,6 +305,22 @@ def test_a_rate_is_never_negative(dom, world):
     assert b2.rate(f, dom.i, dom.j, dom.base, dom.lb, np.full(len(dom.i), 9.0)).min() == 0.0
 
 
+@pytest.mark.parametrize("axis", [0, 1])
+def test_the_second_family_also_moves_the_input_field(dom, axis):
+    class OneAxis:  # the axon draws are 0; only the input field moves, along one axis
+        calls = 0
+
+        def normal(self, mean, sd, size):
+            self.calls += 1
+            out = np.zeros(size)
+            if self.calls == 3:
+                out[:, axis] = 50.0
+            return out
+
+    axon, both = (b2._offset_kernel(dom, 1.0, f, OneAxis()) for f in b2.FAMILIES)
+    assert not np.allclose(axon, both)
+
+
 def test_each_family_sets_its_own_bar(claimed):
     """RED for one family alone: a gain that clears only the axon look-alike must not pass."""
     plain = _plan_units(claimed)
