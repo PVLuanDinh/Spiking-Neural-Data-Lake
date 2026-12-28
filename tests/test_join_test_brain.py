@@ -219,6 +219,20 @@ def test_an_open_reader_on_a_grown_pool_goes_on_after_a_restart(solved, monkeypa
         brain.close()
 
 
+def test_a_reader_born_with_joined_lines_refuses_to_widen(solved, monkeypatch):
+    """Its restore wants exactly the lines of its pose, so a join that would add one is refused in the
+    dry run, before anything is written. Only reachable once R2_LIVE is on (batch 17's join of PRs
+    223 and 233)."""
+    sh.join_solved(solved, ONE, SEED)
+    sh.pose(solved, TWO, SEED)
+    monkeypatch.setattr(pp, "R2_LIVE", True)
+    reader = solved._g9_actors[TWO].reader
+    lines = [list(row) for row in reader.joined]
+    with pytest.raises(pp.PosedRefused, match="widen: no block-form widening"):
+        reader.widen_for_join(10**6, ONE, dry=True)
+    assert reader.given and reader.joined == lines
+
+
 def test_no_reader_hears_one_unit_twice(solved):
     ids = sh.join_solved(solved, ONE, SEED)["joined"]
     actor = solved._g9_actors[ONE]
