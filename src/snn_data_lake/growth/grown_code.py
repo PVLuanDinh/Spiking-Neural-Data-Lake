@@ -32,6 +32,8 @@ distinct-from: faculties/astrocyte_modulation.py, gates/perf_baseline.py, growth
 """
 
 import copy
+import hashlib
+import json
 import math
 import struct
 import zlib
@@ -66,6 +68,9 @@ class GrownUnit:
     chain: int = (
         0  # stored at admission: 0 without links, else the earliest step its deepest chain can act
     )
+    cell: str = (
+        ""  # "" = the stateless unit; else a neuron_zoo.MEMORY_KINDS name, fixed at admission
+    )
 
     def silenced(self):
         return replace(self, active=False)
@@ -76,7 +81,10 @@ def _psp(dt, tau):
 
 
 def _drive(unit, ranks, tau, t, *, afferents=None):
-    """The unit's PSP-weighted drive from the frozen code at step t (one expression for latency and the column)."""
+    """The unit's PSP-weighted drive from the frozen code at step t (one expression for latency and the column).
+    A memory unit has none: its spike depends on the turns before, so every one-turn reading refuses it."""
+    if unit.cell:
+        raise ValueError(f"MEMORY_UNIT: unit {unit.unit_id} ({unit.cell}) has no one-turn latency")
     base = sum(w * _psp(t - r, tau) for w, r in zip(unit.w_in, ranks) if w != 0.0)
     if afferents is None:
         return base
@@ -180,6 +188,8 @@ def grown_version(units):
                     "<qbqdd", lk.source, lk.sign, lk.delay, lk.weight, lk.distance_um
                 )
                 blob += struct.pack("<d", lk.um_per_step)
+        if u.cell:  # as the links: absent, the crc is unchanged
+            blob += u.cell.encode("ascii")
         crc = zlib.crc32(blob, crc)
     return crc
 
@@ -231,6 +241,15 @@ def _check_unit(u, out):
     _require_finite(u.unit_id, "input", u.w_in)
     _require_finite(u.unit_id, "threshold", (u.threshold,))
     _require_finite(u.unit_id, "output", out)
+    if u.cell:
+        from snn_data_lake.growth.neuron_zoo import MEMORY_KINDS
+
+        # the cell's own constants decide: a stored threshold or window beside them would say otherwise
+        if u.cell not in MEMORY_KINDS or u.pre or u.threshold != 1.0 or u.window != 1:
+            raise ValueError(
+                f"MEMORY_UNIT: unit {u.unit_id}: cell {u.cell!r} is one of {sorted(MEMORY_KINDS)}, with "
+                "threshold 1.0, window 1 and no links"
+            )
     bad = [i for i, x in enumerate(out) if (u.sign > 0 and x < 0) or (u.sign < 0 and x > 0)]
     if bad:
         raise ValueError(f"unit {u.unit_id}: output synapse(s) {bad} violate Dale sign {u.sign:+d}")
@@ -265,6 +284,26 @@ def apply_unit_row(units, row):
     else:
         raise ValueError(f"unknown unit-row op {op!r}")
     return tuple(by_id[k] for k in sorted(by_id))
+
+
+def turns_digest(turns):
+    """sha256 over an episode's turns, text and role in order: what a memory unit's state is a function of."""
+    source = json.dumps([[t[0], t[1]] for t in turns], separators=(",", ":"))
+    return hashlib.sha256(source.encode()).hexdigest()
+
+
+def reconstruct_state(units, turns, digest):
+    """The state of every memory unit at the end of an episode, from its journaled row alone: the row's turns
+    and its `memory` digest. Refused as stale_state when the turns are not the ones that were stepped, also
+    where the state itself would come out the same (g3-growth-loop.md, amendments 2026-10-06 and 2026-12-28)."""
+    from snn_data_lake.growth.neuron_zoo import MemoryCells
+
+    if turns_digest(turns) != digest:
+        raise ValueError("stale_state: the turns are not the ones the memory units stepped")
+    cells = MemoryCells(units)
+    for text, role, *_ in turns:
+        cells.step(text, role)
+    return cells.state()
 
 
 def admit_rows(segment, units, label_rows, ticket):

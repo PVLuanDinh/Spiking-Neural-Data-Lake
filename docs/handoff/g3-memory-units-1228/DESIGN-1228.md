@@ -1,9 +1,10 @@
-# G3: grown units with memory, test arms (design r3, 2026-12-28)
+# G3: grown units with memory, test arms (design r4, SIGNED by A 07:13Z and B 07:27Z, 2026-12-28)
 
 Part 11 of UNBUILT-PARTS-1228.md. For reviewers A and B. Nothing in `src/` is written yet.
 r2 answers A's points of 06:58Z on r1 (8ea76e88aece): shuffled arm and its sentence (4.1, 5), the real cleared-state check
 (4, P4), a longer gap (4.2, now the main problem), the October rule (3a), what a latch can't do (4.3), dates and splits.
 r3 answers A's two points of 07:13Z on r2 (18548e1a789e): the fairest slow pool (4.2, P5, more seeds) and the digest in the row (3a).
+r4 adds B's lines of 07:27Z: what the dendritic kind is told (3, 5), the plain rival (5), what comes before seeds (5).
 Basis: `g3-growth-loop.md` 2.4 ("state deficit: neuron_zoo memory kinds, selected the same way"), 2.7 (matched arms),
 2.9 C5, amendment 2026-10-06 (state branch). Base code: a7c01ed0c (batch 19, PR 255).
 
@@ -37,6 +38,9 @@ A spike delivers the equal pulse of `join_law_ordinal.v3`. All constants are the
 | `alif` | the threshold, tau 200 turns | `lif`: the same cell with beta 0 |
 | `autapse` | one self-synapse, delay 1, weight 1 | `autapse.cut`: weight 0 |
 | `dendritic` | context turns go to a separate apical input, the probe turn to the basal one | `dendritic.cut`: apical input disconnected |
+
+The dendritic kind is told more than the others: its input is routed by the turn's role, so it knows which turn is the
+question. The other two have to find that out by their word sets.
 
 Also run: today's one-turn units (`static`), and units with a feed of zeros (`none`).
 
@@ -122,6 +126,11 @@ Each kind is judged alone at 0.05 / 3. A kind PASSES when all five hold:
 
 Reported, never a gate: the shuffled source for each kind, random word sets, static, f64, steps and stored numbers per unit.
 No kind is called best. All three failing is reported as fully as a pass. A pass turns nothing on.
+The first line of any result is the sentence of section 4 point 1. Beside it stand what the dendritic kind is told, what a latch
+can't do, the slow pool, and the plain rival: a program that keeps one stored word solves this at any gap.
+
+Before seeds are asked for: the four decays printed (4.2), the units really grown through the engine's own path on two or three
+spent seeds (practice placed them from the first lesson), the rebuild test landed, and the measured cost.
 
 **Sample size (P1).** 28 seeds, up from 16 because the slow pool at 0.999 solves about half. If a kind truly solves 95% of
 seeds, P1's count passes with chance 0.998 (0.945 at 90%). P5 passes with chance 0.944 against a pool that solves 50% and 0.787
