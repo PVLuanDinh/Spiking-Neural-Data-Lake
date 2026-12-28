@@ -1321,6 +1321,7 @@ class Grower:
         grower.percept, grower.problems, grower.posed, grower._ledger = None, {}, {}, ledger
         grower._held = {}
         grower._running = None
+        grower.solved_sink = None
         return grower
 
     @property
