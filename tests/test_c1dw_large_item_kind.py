@@ -4,10 +4,12 @@ ranks, B2(b) additivity on every combo, the float LP on the 768-text union, the 
 sizes, label, DEV_PROBLEMS kept out of PROBLEMS, and the solo-home refusal at teach admission
 (grower, binder) and at the sealed scorer."""
 
+from fractions import Fraction
 from types import SimpleNamespace
 
 import pytest
 
+from snn_data_lake.growth import capacity_certificate as cc
 from snn_data_lake.instruments import delayed_cue as dc
 from snn_data_lake.readout import problem_generator_pure as pg
 from snn_data_lake.readout import taught_problems as tp
@@ -72,6 +74,60 @@ def test_union_float_lp_infeasible():
     """The frozen readout's CAPACITY on the 768 texts, measured in float (D2's form, cp1 #20)."""
     pairs = [(t, tp.combo_label(tp.C1DW, it)) for t, it in zip(TEXTS, ITEMS, strict=True)]
     assert dc.float_separability_lp(pairs) == "infeasible"
+
+
+def _four_corner_farkas(texts, xs):
+    """The certificate's own exact check (Fraction, one-hot (synapse, rank) lift) of ONE multiplier:
+    1 on each of four texts against the other label. It cancels iff the label-0 pair and the label-1
+    pair hold the same (synapse, rank) pairs, so it holds for any PSP kernel and any read time."""
+    keys = [cc.lift_keys(dc.ranks(t)) for t in texts]
+    return cc.check_farkas(keys, xs, {(k, 1 - y): Fraction(1) for k, y in enumerate(xs)})
+
+
+def _corner_texts(words, c):
+    return [
+        " ".join(
+            (
+                words["P"][p],
+                words["Q"][q],
+                *(words[s][k] for s, k in zip(("R1", "R2", "R3"), c, strict=True)),
+            )
+        )
+        for p, q in tp.PQ
+    ]
+
+
+def test_exact_farkas_witness_on_every_combo():
+    """CAPACITY for the frozen rank code, exactly (design sec 10). Every c1dw split is a set of
+    whole combos, so one combo's witness (0 elsewhere) certifies every split, id and seed."""
+    xor = [p ^ q for p, q in tp.PQ]
+    for c in tp.C1DW_COMBOS:
+        assert _corner_texts(tp.C1DW_WORDS, c) == [
+            tp.combo_text(tp.C1DW, (*pq, *c)) for pq in tp.PQ
+        ]
+        assert _four_corner_farkas(_corner_texts(tp.C1DW_WORDS, c), xor), c
+    for prob in (T64, T128):
+        for split in ("teach", "validation", "future"):
+            items = prob.items(8000, split)
+            assert {(*pq, *it[2:]) for it in items for pq in tp.PQ} == set(items)
+
+
+def test_exact_farkas_reds():
+    """The check can fail: a separable label (p alone), and the plain first-fit words the Q-interval
+    clause rejects (P ace act, Q add age: buckets 50, 36 and 11, 42 interleave)."""
+    good = _corner_texts(tp.C1DW_WORDS, (0, 0, 0))
+    assert not _four_corner_farkas(good, [p for p, _ in tp.PQ])
+    keys = [cc.lift_keys(dc.ranks(t)) for t in good]
+    assert cc.farkas_witness(keys, [p for p, _ in tp.PQ], 2) is None
+    plain = {**tp.C1DW_WORDS, "P": ("ace", "act"), "Q": ("add", "age")}
+    assert not _four_corner_farkas(_corner_texts(plain, (0, 0, 0)), [p ^ q for p, q in tp.PQ])
+
+
+def test_exact_ranks_are_the_canonical_learners():
+    """The certified code is the one the taught reader reads (52 lines), not a second copy."""
+    learner = tp.canonical_incumbent(8000)
+    texts = TEXTS[::7]
+    assert cc.item_ranks(learner, texts) == [tuple(dc.ranks(t)) for t in texts]
 
 
 def test_label_is_p_xor_q():
