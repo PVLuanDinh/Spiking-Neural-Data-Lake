@@ -3093,6 +3093,12 @@ class CanonicalGrowthAdapter:
         (t,) = latencies((unit,), ip.ranks(text), actor.reader.learner.tau, afferents={})
         return t is not None
 
+    def crosses_lessons(self, unit, problem_id):
+        """`crosses` for a memory unit, which no single text can judge: does it fire in any turn of any
+        lesson the held problem was taught?"""
+        actor = self._registry(self._require_engine()[0]["owner"])[problem_id]
+        return bool(actor.fires_on_taught([unit]))
+
     @property
     def held_state(self):
         """What the grower's held reads read: this adapter, whose `held_items_of` goes through the
