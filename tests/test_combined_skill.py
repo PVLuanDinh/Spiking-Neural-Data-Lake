@@ -203,3 +203,18 @@ def test_only_one_pair_that_explains_every_lesson_counts():
     assert cs.pair_of({"a": a, "b": b, "c": c}, labels) is None  # c alone says it too
     assert cs.pair_of({"a": a, "b": a}, labels) is None  # not even one
     assert cs.pair_of({"a": a[1:], "b": b[1:]}, labels[1:]) is None  # one case was never seen
+
+
+def test_beside_a_group_a_solve_still_writes_the_all_read_row(ready):
+    """With a real marked group in the home, the limited check of saved answers reads the plain
+    problems in full before the solve and writes the row that a restart is held against."""
+    brain = again(ready, sh.night_practice([NEW, AFTER], SEED, combine=True, saved=True, **OLD))
+    _night(brain)
+    assert brain._g9_actors[NEW].factory["composite_solved"]
+    before = cp._rows(brain.grower.ledger, "saved_full_read")
+    _night(brain)
+    assert brain.state()["night_practice"] == {"fault": None}
+    assert brain.grower.ledger.ledger(AFTER).state == "SOLVED"
+    rows = cp._rows(brain.grower.ledger, "saved_full_read")[len(before) :]
+    assert rows and rows[-1]["commits"] == brain._g9_saved_commits()
+    assert {ONE, TWO} <= set(rows[-1]["held"])
