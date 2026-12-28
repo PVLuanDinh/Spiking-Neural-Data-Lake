@@ -204,6 +204,16 @@ def test_an_edit_before_a_tick_after_the_last_lesson_is_void_before_the_first_ro
     _void(brain, rows, brain._g9_trial_commit, _commit_body())
 
 
+def test_a_rehearsals_edit_shows_when_no_stop_brings_new_states(opened, monkeypatch):
+    brain, lesson, rows = opened
+    states = brain.brain._ixn._g9_carriers
+    brain._practice_rest = lambda: None
+    _plant(brain, monkeypatch, 3, lambda: states["ii.xor"].update(clock="moved"))
+    brain._g9_trial_apply(lesson)
+    brain._g9_trial_apply(lesson)
+    _void(brain, rows, brain._g9_trial_commit, _commit_body())
+
+
 # ---- whole problems ----
 @pytest.mark.parametrize("error", [PosedRefused, RuntimeError, MemoryError])
 def test_an_edit_before_a_lesson_that_raises_is_void_too(opened, monkeypatch, error):
