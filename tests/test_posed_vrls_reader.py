@@ -742,6 +742,7 @@ _VRLS_FILES = {
     "readout/online_ridge.py",
     "readout/posed_problem.py",
     "readout/interaction_learning.py",
+    "readout/posed_path.py",
 }
 _VRLS_NAMES = {"READER_CODE_VRLS", "VrlsLearner", "online_ridge"}
 _VRLS_MODULES = {f.split("/")[-1].removesuffix(".py") for f in _VRLS_FILES}
@@ -754,6 +755,8 @@ _VIEWS = {"items", "keys", "values", "copy"}
 _VRLS_PIN = {
     "readout/interaction_learning.py": {"widen_lines": 1},
     "readout/online_ridge.py": {"": 1, "main": 1},
+    # 2026-12-28, G9's path arms (PR 246): refuses the code for a changed reservoir path, no bind
+    "readout/posed_path.py": {"check_path": 1},
     "readout/posed_problem.py": {
         "": 3,
         # 2026-12-28, G5 correction rule: two reads of the bound code, no bind

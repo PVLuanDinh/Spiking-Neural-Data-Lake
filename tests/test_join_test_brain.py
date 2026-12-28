@@ -85,6 +85,32 @@ def test_a_unit_that_changed_on_its_way_is_held_and_nothing_joins(solved, monkey
     assert not _kinds(solved, "join") and solved._r2_fault is None
 
 
+def test_a_join_that_brings_a_corrected_answer_back_is_held(solved, monkeypatch):
+    """The join judges by the newest answer. By the first one, the loss would count as a gain."""
+    actor, who = solved._g9_actors[ONE], {"teacher": "test:join", "time": "2026-12-28T06:00:00Z"}
+    for turns in actor.saved_episodes():
+        old = actor.read_held(turns)
+        new = next(x for x in actor.reader.labels if x != old)
+        if solved.correct_posed(ONE, turns, new, **who)["op"] == "correct":
+            break
+    else:
+        pytest.fail("no saved answer could be corrected")
+    actor, real = solved._g9_actors[ONE], pp.PosedActor.read_held
+
+    def planted(self, asked, *, pool=None, **kw):
+        if asked == turns and pool is not None and pool.n > 256:
+            return old
+        return real(self, asked, pool=pool, **kw)
+
+    with monkeypatch.context() as m:
+        m.setattr(pp.PosedActor, "read_held", planted)
+        row = sh.join_solved(solved, ONE, SEED)
+    assert row["joined"] == [] and row["held"] and solved.reservoir.n == 256
+    holds = _kinds(solved, "join_hold")
+    assert holds and all(set(r["lost"]) == {ONE} and len(r["lost"][ONE]) == 1 for r in holds)
+    assert actor.read_held(turns) == new
+
+
 def test_a_change_that_raises_after_its_rows_are_saved_is_still_taken_up(solved, monkeypatch):
     """Learning stays open, so solved readers and held grid readers go on with the grown pool."""
     before, real, bound = _answers(solved, ONE), fr.join_sleep_batch, []

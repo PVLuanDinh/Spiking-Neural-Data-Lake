@@ -192,7 +192,7 @@ LABEL_READS = {
         "CanonicalGrowthAdapter.__init__": "the open problem's own item set",
         "CanonicalGrowthAdapter.bind_engine": "the open problem's own schedule",
         "CanonicalGrowthAdapter._retention_read": "newest_label for the final turn",
-        "CanonicalGrowthAdapter.attempt": OPEN,
+        "CanonicalGrowthAdapter._trial_lesson": OPEN,
         "CanonicalGrowthAdapter.attempt.read": OPEN,
         "CanonicalGrowthAdapter.exam": OPEN,
         "CanonicalGrowthAdapter.four_refits": OPEN,
@@ -210,6 +210,8 @@ LABEL_READS = {
         + ("cq_tshuf_screen", "posed_control_seed"),
         OWN,
     ),
+    "instruments/g9_feed_controls.py": {"_active_lines": OWN, "source_check.check": OWN},
+    "instruments/g9_recut_run.py": {"among_taught": OWN},
     "instruments/g6_posed_binding.py": dict.fromkeys(
         ("PosedReader.refit", "PosedReader.route_old", "main"), OWN
     ),
@@ -218,7 +220,11 @@ LABEL_READS = {
         ("ArmLearner.attempt", "ArmLearner.validation_rows", "taught_items"), OWN
     ),
     "instruments/hx_examinee.py": {"Adapter.teach": OWN},
-    "instruments/shared_home.py": {"_machine_check": OWN},
+    "instruments/problem_overlap.py": {"sentences": OWN, "retaught": OWN},
+    "instruments/shared_home.py": {
+        "_machine_check": OWN,
+        "join_solved.read_held": "newest_label for every text",
+    },
 }
 POSED = ("read_held", "_g9_actors", "learn_part_d_episode", "read_part_d_episode")
 

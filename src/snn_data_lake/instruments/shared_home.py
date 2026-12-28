@@ -598,10 +598,13 @@ def join_solved(brain, problem_id, seed, shuffled=False):
         )
         for pid, a in actors.items():
             problem = tp.GS_PROBLEMS[pid]
-            out[pid] = tuple(
-                a.read_held([[t, "probe", None]], pool=p, left_units=left) == problem.label(seed, i)
-                for split in ("teach", "future")
-                for t, i in zip(texts[pid, split], problem.items(seed, split), strict=True)
+            out[pid] = (
+                tuple(  # right = the newest answer: a corrected text is not judged by the old one
+                    a.read_held([[t, "probe", None]], pool=p, left_units=left)
+                    == a.newest_label([tp.Turn(t, "probe", problem.label(seed, i))])
+                    for split in ("teach", "future")
+                    for t, i in zip(texts[pid, split], problem.items(seed, split), strict=True)
+                )
             )
         return out
 
