@@ -169,13 +169,7 @@ def test_r_sel_4_no_other_module_or_script_reaches_the_o2_arm():
     allowed = {
         "src/snn_data_lake/instruments/g4_t2_cascade.py",
         "tests/test_g4_t2_o2.py",
-        # the fixture read (section 14)
-        "specs/022-unified-brain-arc/evidence/g4-t2-cascade/o2-fixture-1218/measure.py",
-        # the planted-unit power runner (O2-POWER-RUN-DESIGN r1, dev, no learner)
-        "specs/022-unified-brain-arc/evidence/g4-t2-cascade/o2-power-1221/power.py",
-        # r7 on the wide problem: the chance side and the cell runner (DESIGN-r7, 2026-12-28)
-        "specs/022-unified-brain-arc/evidence/g4-t2-cascade/o2-c1dw-1228/null256.py",
-        "specs/022-unified-brain-arc/evidence/g4-t2-cascade/o2-c1dw-1228/run_cell.py",
+        # evidence scripts are kept as .py.txt (p4c_ratchet), so none of them is listed here
     }
     hits = []
     for f in ROOT.rglob("*.py"):

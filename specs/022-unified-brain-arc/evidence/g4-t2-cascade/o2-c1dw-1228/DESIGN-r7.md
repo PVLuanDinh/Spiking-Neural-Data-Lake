@@ -50,21 +50,31 @@ Over 2,000 permutations on each of four seeds the purity never passed 0.72. No c
 ## 5. Practice results (NOT COUNTED; seeds 10580-10583 spent, `dev/`)
 - **PORT:** solves at U = 1 on 4 of 4, held-out texts right on 4 of 4. Two of the four needed the second window.
   Before windows were retried it was 3 of 4 (the unit on 10583 was refused in its only window).
-- **PORT under the repaired sham:** 0 adoptions on 4 of 4 (run with one window; the three-window sham is in `dev/`).
-- **Every window of 80 epochs** (`windows_dev.py`, the ungrown learner): a cell detector earns in 79-94 % of windows,
+- **PORT under the repaired sham:** 0 adoptions on 4 of 4 (run with one window each).
+- **Every window of 80 epochs** (`windows_dev.py.txt`, the ungrown learner): a cell detector earns in 79-94 % of windows,
   never on a wrong label. The OR unit never earns.
 - **Real decoys, real learner:** 3,992 decoys x 80 windows, 0 earn. The windows of one decoy are not independent, so
   this bounds the rate per decoy at 1.2e-3 (99 %), no lower. The bound that decides is section 6's.
-- **One full CORRECT cell** (10580): solved at U = 10. The other full cells on this seed: `dev/`.
+- **Full cells, budget 64, one seed (10580):**
 
-## 6. Chance side (`null256.py`)
+  | Cell | Result | Adopted |
+  |---|---|---|
+  | CORRECT | solved at U = 10, held-out texts right | 1 |
+  | POS-SHUFFLED | not solved in 64 units | 0 |
+  | INCAPABLE | not solved in 64 units | 0 |
+  | CORRECT under the permuted sham | not solved in 64 units | 0 |
+
+  One seed: it shows the cells run and the controls hold there, not that the control separates. A cell that never
+  solves takes about 17 minutes on one core, so a counted run (8 seeds, 6 cells) is about 3 hours on 4 cores.
+
+## 6. Chance side (`null256.py.txt`)
 200,000 independent decoys in each of 125 planted states and unit sizes, three windows each. The array version agrees
 with `O2Gate` itself on 1,500 of 1,500 draws, 650 of which earn. Bound: 0.01 / 9 per label over all windows.
 RESULT_NULL
 
 ## Sample size (P1)
 - Primary read: d = U(POS-SHUFFLED) - U(CORRECT), paired, S = 8, the frozen rule of DESIGN-PCX section 7.
-- Effect: from the wiring draw alone, with no learner (`power_reach.py`, the 32 exposed reach seeds 10500-10531). The
+- Effect: from the wiring draw alone, with no learner (`power_reach.py.txt`, the 32 exposed reach seeds 10500-10531). The
   median first witness is unit 15.5 for the right kernel and beyond the budget for the shuffled one. The budget runs
   out on 2 of 32 seeds against 25 of 32.
 - Power: resampling 8 of the 32 pairs, the rule reads SEPARATES in 98.8 % and never has under 4 solved CORRECT seeds.

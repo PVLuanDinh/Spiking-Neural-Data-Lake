@@ -8,6 +8,7 @@ decoys that earn K in any window. `check` drives the same draws through O2Gate i
 import json
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 from scipy.stats import beta
@@ -92,16 +93,20 @@ def check(n=60):
     return {"agree": sum(seen), "earned": seen[1]}
 
 
+def cell(job):
+    a, b, m, n = job
+    rng, k, left = np.random.default_rng([1228, a, b, m]), 0, n
+    while left:
+        q = min(left, 2_000)
+        k += int(earned(*draws(rng, q, a, b, m)).any(0).sum())
+        left -= q
+    return {"a": a, "b": b, "m": m, "n": n, "earn": k, "hi99": float(beta.ppf(0.99, k + 1, n - k))}
+
+
 def main(n, out):
-    t0, rows, got = time.time(), [], check()
-    for a, b in STATES:
-        for m in MS:
-            rng, k, left = np.random.default_rng([1228, a, b, m]), 0, n
-            while left:
-                q = min(left, 20_000)
-                k += int(earned(*draws(rng, q, a, b, m)).any(0).sum())
-                left -= q
-            rows.append({"a": a, "b": b, "m": m, "n": n, "earn": k, "hi99": float(beta.ppf(0.99, k + 1, n - k))})  # fmt: skip
+    t0, got = time.time(), check()
+    with ProcessPoolExecutor(4) as pool:
+        rows = list(pool.map(cell, [(a, b, m, n) for a, b in STATES for m in MS]))
     worst = max(rows, key=lambda r: r["hi99"])
     bound = 0.01 / 9  # P_MAX x O2_WINDOWS, per label
     doc = {
