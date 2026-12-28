@@ -5408,6 +5408,8 @@ class Brain:
             ),
             "reservoir_flush_refused_faulted": self._reservoir_flush_refused_faulted,
             "reservoir_checkpoint_deferrals": self._reservoir_checkpoint_deferrals,
+            # over 1 GB a day: store each solved problem once (p4b-learner-persistence 7.9, step 2)
+            "learner_saved_bytes": self._learner_saved_bytes,
             # why all learning is stopped until a restart ({phase, cause}), or None
             "r2_fault": getattr(self, "_r2_fault", None),
             "reservoir_leave_digests": list(self._reservoir_leave_digests),
@@ -6852,6 +6854,7 @@ class Brain:
         self._reservoir_restore_note = self._restore_reservoir()
         self._reservoir_flushed_structure = self._reservoir_structure()  # as the lake holds it
         self._reservoir_checkpoint_deferrals = 0  # learner checkpoints held back for it (lens B)
+        self._learner_saved_bytes = 0  # written as interaction_learner.json since the start
 
     def _reservoir_structure(self):
         """(join rows, leave rows) THE reservoir has applied: what a durable record must carry.
@@ -10213,9 +10216,12 @@ class Brain:
                         raise ValueError("R2 closed: checkpoint boundary/carrier is unbound")
                     if checkpoint["schema"] != "r2.v1":
                         raise ValueError("R2 closed: legacy g0c migration is unbound")
-                    staged.load_state_dict(
-                        {"schema": checkpoint["schema"], "tree": checkpoint["tree"]}
-                    )
+                    from snn_data_lake.engine.learner_records import unpack_plans
+
+                    tree = checkpoint["tree"]
+                    if type(tree) is dict and type(tree.get("attrs")) is dict:
+                        unpack_plans(tree["attrs"].get("_g9_carriers"))
+                    staged.load_state_dict({"schema": checkpoint["schema"], "tree": tree})
                     if checkpoint["rewirer"] is not None:
                         from snn_data_lake.sleep.structural_rewiring import StructuralRewiring
 
@@ -11246,7 +11252,7 @@ class Brain:
             return False
         import json
 
-        from snn_data_lake.substrate.home import load_state, save_state
+        from snn_data_lake.substrate.home import load_named_state, load_state, save_state
 
         with self._r2_lock:
             if self._r2_fault is not None:
@@ -11296,6 +11302,7 @@ class Brain:
                 # digest here (binding item 2), in the PAYLOAD only: the live learner is never
                 # assigned, so a checkpoint leaves in-memory state as it was (ruling (a), C+D
                 # 2026-12-06); restore re-derives the digest and compares it with the saved one
+                from snn_data_lake.engine.learner_records import pack_plans
                 from snn_data_lake.readout.interaction_learning import _encode_state
 
                 learner = self.brain._ixn.state_dict()
@@ -11305,25 +11312,30 @@ class Brain:
                 attrs["_g9_carriers"] = _encode_state(
                     self._g9_carrier_map(self._g9_actors, bind=True)
                 )
+                pack_plans(attrs["_g9_carriers"])  # the file only, never a digest
                 requested = {
                     **learner,
                     "rewirer": None if self._rewirer is None else self._rewirer.state_dict(),
                     "sleep_observations": self._r2_observations(),
                     "prefix_digest": self._r2_prefix_digest,
                 }
-                if save_state("interaction_learner.json", requested):
-                    return True
-                durable = load_state("interaction_learner.json")
-                encode = lambda value: json.dumps(
-                    value, sort_keys=True, separators=(",", ":"), allow_nan=False
-                )
-                if encode(durable) == encode(requested):
-                    return True  # actual unchanged-blob dedup, not a swallowed failed write
-                raise OSError("R2 checkpoint False without exact durable requested payload")
+                wrote = save_state("interaction_learner.json", requested)
+                if not wrote:
+                    durable = load_state("interaction_learner.json")
+                    encode = lambda value: json.dumps(
+                        value, sort_keys=True, separators=(",", ":"), allow_nan=False
+                    )
+                    # equal: actual unchanged-blob dedup, not a swallowed failed write
+                    if encode(durable) != encode(requested):
+                        raise OSError("R2 checkpoint False without exact durable requested payload")
             except Exception as exc:
                 self._r2_close("checkpoint", exc)
                 self._report_ixn_refusal("R2 checkpoint latched until restart", exc)
                 return False
+            if wrote:  # counted outside the try: a count never closes learning
+                blob = load_named_state("interaction_learner.json")  # from the lake's index
+                self._learner_saved_bytes += len(blob or b"")
+            return True
 
     def _note_sleep_fault(self, site, exc):
         # distinct-from: goal_handle.py -- word overlap only ("note"/"sleep"/"fault"); likewise

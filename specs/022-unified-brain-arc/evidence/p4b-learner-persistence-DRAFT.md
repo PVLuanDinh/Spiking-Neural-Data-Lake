@@ -666,3 +666,42 @@ and the brain each saw of it (`_recursive_tom`), and the object last spoken of (
 load, as after every statement. So the first live restart that writes and then reads this record no longer forgets what the brain believed about
 the person it talked to. A brain already running on older code still forgets it at its first restart onto this code: nothing was
 written. Luan is told that beforehand (reviewers A and B). Nothing of 7.3 is left without a record. Not reviewed yet.
+
+### 7.9 Dated note, 2026-12-28: the size of the saved learner
+
+`interaction_learner.json` holds every posed problem in one record, and some of its fields change every night, so every save wrote every
+problem again. Measured on a full-size home with two solved problems (`connect-parts-1227/full-night`): 20.7 MB a save, about 10 MB a problem.
+
+**Step 1, built.** 8.5 MB of each solved problem was its lesson plan: 204,800 lessons of 128 kinds. The file now holds each different lesson
+once plus the order (`pack_plans`, `unpack_plans` in `engine/learner_records.py`, not in `interaction_learning.py`: a change there makes the
+served capacity table stale). Same home: 3.05 MB a save, the carriers read back equal; a save takes about 0.2 s longer and a start
+opens it in about the time it took before (3 s against 2 s on a busy machine). Only the file changes: no digest, snapshot or live state sees this form. Older files open as
+before. Code older than this refuses a file written by it, and leaves it as it was.
+Before the live brain first runs this, its lake is backed up, and going back means that backup (reviewer B).
+`state()["learner_saved_bytes"]` counts what these saves have written since the start.
+
+**Step 2, an accepted design, NOT BUILT (A and B, 2026-12-28).** At 1.2 MB a problem the need is not there yet. It is built when one of these is
+measured: a night over 200 MB, learner saves over 1 GB in one real day, or a save that holds the tick too long. The daily figure is
+looked at once, at the live brain's own sleep rhythm, before practice is switched on there. Owner: the engine thread, review by 2027-02-28.
+- Rule: an entry of the carrier map (a problem, or the shared population) of 100 kB or more whose bytes equal those in the last durable save is
+  written to a record of its own, `posed_part.<name>.<sha256>`. From then on the main record holds `{name, sha256}` in its place. When the entry changes,
+  the main record holds it in full again, until it is unchanged for one save.
+- A kill loses nothing: the part is written first, the main record second, and a part is written only while the durable main record holds that
+  entry in full. So no write ever replaces a part that the durable main record refers to.
+- A start joins the parts before anything reads the record. A missing part, or one whose sha256 differs, refuses the whole record as a
+  damaged one is refused today: the brain starts closed for learning and writes nothing over it.
+- Cost of a night that changed no problem, same home: about 0.1 MB, whatever the number of solved problems. A problem being taught costs about
+  1.2 MB a save while it is taught.
+- What still changes every night is the lake position, its digest, the rewiring count and the sleep notes. Not saving them when nothing else
+  changed would only make the next start read more rows again, so they are still saved. A save with equal bytes is already not written.
+- Not reached by this, each with the same owner and date: every save still builds every entry in memory (about 0.5 s a solved problem), and the
+  shared population (0.26 MB a solved problem, A's figure) goes out in full whenever any problem is taught.
+
+What the text and the build must hold before step 2 lands (A and B):
+- The sha256 is part of the part's name, so an older copy of the main record finds its own part or says that it is missing. A
+  consolidation drops the parts that the kept main record does not refer to, never one that it does.
+- The part is read back and its sha256 compared before the main record drops the full copy.
+- One function joins the parts, and every reader of the raw record (`replay_hydration.py` too) uses it or refuses.
+- A brain closed by one bad part names that part, and there is a named way back.
+- The test: teach, solve, quiet save, change, quiet save. The lake is cut after every record in it, and each cut opens with the same digests or is
+  refused as damaged. The same after a consolidation. Code with step 1 only refuses such a file and leaves it alone.
