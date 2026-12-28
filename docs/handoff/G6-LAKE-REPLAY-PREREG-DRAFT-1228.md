@@ -1,4 +1,7 @@
-# Lake replay against ring replay: does a night bring back an old lesson? (DRAFT r1, 2026-12-28, for reviewers A and B; not frozen, no night read)
+# Lake replay against ring replay: does a night bring back an old lesson? (DRAFT r2, 2026-12-28, for reviewers A and B; not frozen; practice run, its scores unread)
+
+r2 folds reviewer B's three changes to r1 and reviewer A's line on an underpowered miss, puts in the practice's seed
+count, and names the judging code.
 
 r1 folds reviewer A's five changes to r0: a night draws 16 inputs, not all 56; every bar holds against no night
 too; the cost rule is a dated change to the row; equal differences have a rule; the practice prints no direction.
@@ -55,26 +58,34 @@ replay is retired on the live brain, so no replay is what it does today.
 - CORRECTION: S lines answered with the FIRST answer under `lake`, and with the corrected one, beside `ring`.
 - Reported only: B, `twin`, `lake_uniform`, and how many seeds lose 2 or more C lines against each rival.
 
-## Rule
+## Rule (as code: `judge` in docs/handoff/g6-lake-replay-1228/run_lake.py.txt)
 
-Each of the first two is judged against `ring` AND against `none`, and both must pass, so 0.05 is not split.
+D and C are each judged against `ring` AND against `none`, and both must pass, so 0.05 is not split.
 
-- BRINGS BACK: the paired one-sided t on D clears its 0.05 bar at n seeds, the mean gain is at least 4 of 16
-  lines, and at least three quarters of the seeds gain.
-- COSTS THE NEWEST: the one-sided 95% bound on C's mean loss is not below 2 of 16 lines. This replaces the row's
-  "no other task falls by more than 1 of 16 on any seed" (dated change in the row, 2026-12-28).
-- If all n differences are equal the t has no value. Then D clears if that gain is at least 4, and C holds if that
-  loss is under 2.
-- CORRECTION LOST: on any seed, `lake` answers more than 1 S line with the first answer and more than `ring` does.
-- ADOPT AS THE CANDIDATE RULE: brings back, does not cost the newest, and no correction lost. If the C bound is
-  the only part missed, the result is INCONCLUSIVE on cost. Any other miss is NOT ADOPTED.
-- UNDERPOWERED MISS: if D misses its bar and the counted read's own SD would have needed more seeds than it used,
-  the result is INCONCLUSIVE, not NOT ADOPTED (reviewer A). An SD from 8 seeds can come out a third too low.
-- Adopted means only that the row may build the persistent form. First live use stays on Luan's restart list.
+- D PASSES against a rival when the paired one-sided t clears its 0.05 bar at n seeds, the observed mean gain is at
+  least 4 of 16 lines, and at least three quarters of the seeds gain. If all n differences are equal the t has no
+  value, and the first part holds if that gain is at least 4.
+- C PASSES against a rival when the one-sided 95% bound on its mean loss is under 2 of 16 lines. If all n losses are
+  equal, when that loss is under 2. This replaces the row's "no other task falls by more than 1 of 16 on any seed"
+  (dated change in the row, 2026-12-28).
+
+The verdict is the first of these that holds:
+
+1. NOT ADOPTED, correction lost: on any seed `lake` answers more than 1 S line with the first answer and more than
+   `ring` does. The report gives `none` beside them, so an answer that came back is told from one never gone.
+2. NOT ADOPTED, bad nights: more than 1 seed in 8 loses 4 or more C lines against BOTH rivals.
+3. NOT ADOPTED, costs the newest: against a rival, the one-sided 95% LOWER bound on C's mean loss is 2 or more.
+4. D misses against a rival. INCONCLUSIVE if every such miss has a mean from 2 up to 4, or an SD of its own that needs
+   more seeds than were used. NOT ADOPTED if any miss has neither excuse.
+5. INCONCLUSIVE on cost: C's bound is the only part missed.
+6. ADOPTED as the candidate rule.
+
+Adopted means only that the row may build the persistent form. First live use stays on Luan's restart list.
 
 ## Sample size
 
-Power 0.8 at one-sided 0.05, for a mean gain of 4 lines on D and for ruling out a mean loss of 2 lines on C. The
+For D, power 0.8 at one-sided 0.05 to see a true mean gain of 4 lines at all. For C, power 0.8 to rule out a mean
+loss of 2 lines when the true loss is 0. The
 SDs come from a practice on seeds 12041-12048, which are already exposed (part (a)'s P-LL attempt) and are never
 counted here. n is the largest of the four counts by the noncentral t, at least 8. An SD under 1 line is taken as
 1 line. Above 24 seeds, the read is not started and the text goes back to A and B.
@@ -85,6 +96,26 @@ What 24 seeds buy on cost: an SD up to about 3.8 lines if the true loss is 0, an
 The practice prints the four SDs, n and the fixture checks, with no mean and no sign. It may set n and nothing else: not the budget, the passes, the fixture or the bars. If the practice
 shows the fixture broken (D covered, a set not learned in full in its own phase, unequal totals), the text is
 rewritten and says so. The counted seeds are not named here; the keeper claims n fresh ones after the practice.
+
+### The practice's answer (2026-12-28, seeds 12041-12048, no fixture fault, no mean or sign looked at)
+
+| difference | SD, lines | seeds |
+|---|---|---|
+| D, `lake` minus `ring` | 3.78 | 8 |
+| D, `lake` minus `none` | 3.91 | 8 |
+| C, `lake` minus `ring` | 2.98 | 16 |
+| C, `lake` minus `none` | 2.98 | 16 |
+
+So **n = 16**, under the cap. What 16 seeds buy:
+
+- D's bar asks for an OBSERVED mean of 4, so a true gain of exactly 4 passes only about half the time. A true gain of
+  about 4.8 lines (4 plus 0.84 SD over root n) passes 8 times in 10 against one rival.
+- C's bound rules out a loss of 2 in 8 of 10 reads if the true loss is 0. If the true loss is 1 line, it does so in
+  under 4 of 10, so "INCONCLUSIVE on cost" stays a likely ending.
+
+Seeds: 16, plus 2 spares in a named order. A spare is used only for a seed whose fixture is refused before any night.
+A fault after a night (unequal totals) voids the whole read. PROPOSED block 781000-781017, not claimed: the keeper
+checks the board and claims it before the freeze.
 
 ## Reds, run before the practice
 

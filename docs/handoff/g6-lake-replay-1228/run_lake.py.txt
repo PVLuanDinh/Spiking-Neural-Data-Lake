@@ -1,6 +1,8 @@
 """Lake replay against ring replay (G6-LAKE-REPLAY-PREREG-DRAFT-1228.md). Run from the repo root as
   python run_lake.py --reds                       the reds on seed 12031; prints pass or fail, no score
   python run_lake.py --practice OUT               seeds 12041-12048, after reviewers A and B say yes
+  python run_lake.py --counted OUT                the frozen read; refused until SEEDS is claimed and set
+  python run_lake.py --judge OUT                  its verdict, by the text's rule
   python run_lake.py --size OUT                   the four SDs and the seed count; no mean, no sign
 Records are written whole; nothing else about the arms is printed. NORD_HOME must be a scratch home."""
 
@@ -31,6 +33,8 @@ STAGES = [(n, {"presentations": p, "structural_candidates": None})
 PHASES = (("D", 0), ("S", 3), ("B", 1), ("S", 2), ("C", 4))  # (set, index of its label)
 SIZES = {"D": 16, "S": 8, "B": 16, "C": 16}
 RED_SEED, PRACTICE = 12031, tuple(range(12041, 12049))
+N = 16  # from the practice
+SEEDS = None  # the claimed block, 16 and then 2 spares; set by the freeze commit
 
 
 def build(seed):
@@ -175,21 +179,128 @@ def size(out):
     return {"broken": {}, "rows": rows, "n": n, "within_cap": n is not None and n <= 24}
 
 
+def differences(recs, task, rival):
+    """`lake` minus `rival`, in lines, one per seed."""
+    return [r["arms"]["lake"][task] - r["arms"][rival][task] for r in recs]
+
+
+def judge_rows(recs):
+    """The rule of the text over whole records. Returns the verdict, its reason and every number behind it."""
+    from scipy import stats
+
+    n = len(recs)
+    crit, root = float(stats.t.ppf(0.95, n - 1)), n**0.5
+    d, c = {}, {}
+    for rival in ("ring", "none"):
+        gain = differences(recs, "D", rival)
+        mean, sd = statistics.fmean(gain), statistics.stdev(gain)
+        clears = mean >= 4 if sd == 0 else mean * root / sd > crit
+        d[rival] = {"mean": mean, "sd": sd, "gaining": sum(x > 0 for x in gain), "excused": False,
+                    "pass": clears and mean >= 4 and 4 * sum(x > 0 for x in gain) >= 3 * n}
+        if not d[rival]["pass"]:
+            need = seeds_needed(sd, 4)
+            d[rival]["excused"] = 2 <= mean < 4 or need is None or need > n
+        loss = [-x for x in differences(recs, "C", rival)]
+        mean, sd = statistics.fmean(loss), statistics.stdev(loss)
+        c[rival] = {"mean_loss": mean, "sd": sd, "upper": mean + crit * sd / root,
+                    "lower": mean - crit * sd / root, "losing_2_or_more": sum(x >= 2 for x in loss)}
+        c[rival]["pass"] = c[rival]["upper"] < 2
+    bad = [r["seed"] for r in recs
+           if all(r["arms"][a]["C"] - r["arms"]["lake"]["C"] >= 4 for a in ("ring", "none"))]
+    lost = [r["seed"] for r in recs
+            if r["arms"]["lake"]["S_first"] > max(1, r["arms"]["ring"]["S_first"])]
+    misses = [x for x in d.values() if not x["pass"]]
+    if lost:
+        verdict = "NOT ADOPTED", "correction lost"
+    elif 8 * len(bad) > n:
+        verdict = "NOT ADOPTED", "bad nights"
+    elif any(x["lower"] >= 2 for x in c.values()):
+        verdict = "NOT ADOPTED", "costs the newest"
+    elif misses:
+        excused = all(x["excused"] for x in misses)
+        verdict = ("INCONCLUSIVE" if excused else "NOT ADOPTED"), "does not bring the old lesson back"
+    elif not all(x["pass"] for x in c.values()):
+        verdict = "INCONCLUSIVE", "on cost"
+    else:
+        verdict = "ADOPTED", "as the candidate rule"
+    means = {a: {k: statistics.fmean(r["arms"][a][k] for r in recs)
+                 for k in ("D", "B", "C", "S_first", "S_corrected")} for a in recs[0]["arms"]}
+    return {"verdict": verdict, "n": n, "D": d, "C": c, "bad_nights": bad, "correction_lost": lost,
+            "means": means}
+
+
+def judge(out):
+    """The read's records only: exactly N sound seeds, spares used in order, all from one commit."""
+    recs = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(pathlib.Path(out).glob("[0-9]*.json"))]
+    if any(r["broken"] and "arms" in r for r in recs):
+        return {"verdict": ("VOID", "a fault after a night"), "broken": [r["seed"] for r in recs if r["broken"]]}
+    sound = [r for r in recs if not r["broken"]]
+    if len(sound) != N or [r["seed"] for r in recs] != list(SEEDS[: len(recs)]) or len({r["commit"] for r in recs}) != 1:
+        return {"verdict": ("VOID", "not the whole read"), "seeds": [r["seed"] for r in recs]}
+    return judge_rows(sound)
+
+
+def planted(n=16, **over):
+    """Records with no night behind them, for `judge_rows`' reds. `over`: {arm_task: value or list}."""
+    base = {"D": 0, "B": 0, "C": 16, "S_first": 0, "S_corrected": 8}
+    recs = [{"seed": i, "arms": {a: dict(base) for a in ("lake", "ring", "none", "twin", "lake_uniform")}}
+            for i in range(n)]
+    for name, value in over.items():
+        arm, task = name.split("_", 1)
+        for i, r in enumerate(recs):
+            r["arms"][arm][task] = value[i % len(value)] if isinstance(value, list) else value
+    return recs
+
+
+def judge_reds():
+    cases = {
+        "a clear return is adopted": (planted(lake_D=[8, 10]), ("ADOPTED", "as the candidate rule")),
+        "equal gains of 4 are adopted": (planted(lake_D=4), ("ADOPTED", "as the candidate rule")),
+        "no return is not adopted": (planted(lake_D=[0, 1]), ("NOT ADOPTED", "does not bring the old lesson back")),
+        "a gain of 3 is inconclusive": (planted(lake_D=3), ("INCONCLUSIVE", "does not bring the old lesson back")),
+        "a gain over the ring alone is not enough": (
+            planted(lake_D=8, none_D=8), ("NOT ADOPTED", "does not bring the old lesson back")),
+        "a miss too noisy for 16 seeds is inconclusive": (
+            planted(lake_D=[0, 16], ring_D=[16, 0], none_D=[16, 0]),
+            ("INCONCLUSIVE", "does not bring the old lesson back")),
+        "one returned first answer on one seed": (
+            planted(lake_D=8, lake_S_first=[2] + [0] * 15), ("NOT ADOPTED", "correction lost")),
+        "two bad nights of 16 are allowed": (
+            planted(lake_D=8, lake_C=[12] * 2 + [16] * 14), ("ADOPTED", "as the candidate rule")),
+        "three bad nights of 16 are not": (
+            planted(lake_D=8, lake_C=[12] * 3 + [16] * 13), ("NOT ADOPTED", "bad nights")),
+        "a loss of 3 everywhere costs the newest": (planted(lake_D=8, lake_C=13), ("NOT ADOPTED", "costs the newest")),
+        "a loss of 1.5 with spread is inconclusive": (
+            planted(lake_D=8, lake_C=[16, 13]), ("INCONCLUSIVE", "on cost")),
+    }
+    return {name: tuple(judge_rows(recs)["verdict"]) == want for name, (recs, want) in cases.items()}
+
+
 def main(argv):
     if argv == ["--reds"]:
-        got = reds()
+        got = {**reds(), **judge_reds()}
         print(json.dumps(got, indent=1))
         return 0 if all(got.values()) else 1
-    if len(argv) == 2 and argv[0] == "--practice":
+    if len(argv) == 2 and argv[0] == "--judge":
+        print(json.dumps(judge(argv[1]), indent=1))
+        return 0
+    if len(argv) == 2 and argv[0] in ("--practice", "--counted"):
+        counted = argv[0] == "--counted"
+        if counted and SEEDS is None:
+            raise SystemExit("the counted seeds are not claimed: not frozen")
         if subprocess.run(["git", "status", "--porcelain", "src"], capture_output=True, text=True).stdout:
             raise SystemExit("src has uncommitted edits")
         head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
         out = pathlib.Path(argv[1])
         out.mkdir(parents=True)  # refuses a second start in the same place
-        for seed in PRACTICE:
+        sound = 0
+        for seed in SEEDS if counted else PRACTICE:
+            if counted and sound == N:
+                break
             rec = {"commit": head, **seed_record(seed)}
             (out / f"{seed}.json").write_text(json.dumps(rec, indent=1) + "\n", encoding="utf-8")
             print(seed, "written", rec["broken"] or "")
+            sound += not rec["broken"]
         return 0
     if len(argv) == 2 and argv[0] == "--size":
         print(json.dumps(size(argv[1]), indent=1))
