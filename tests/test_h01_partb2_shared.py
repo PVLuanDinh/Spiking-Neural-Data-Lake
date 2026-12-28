@@ -247,6 +247,14 @@ def test_planted_record_is_tied_to_source_plan_and_seeds(claimed, monkeypatch):
         b2.planted_jobs()
 
 
+def test_the_claimed_seeds_fit_the_plan():
+    """Board line 286: 176 seeds, 8 for H01 and one for each planted world, in plan order."""
+    assert b2.H01_SEEDS == tuple(range(10358, 10366))
+    jobs = b2.planted_jobs()
+    assert [s for _, s in jobs] == [*range(10366, 10400), *range(261612, 261746)]
+    assert len(jobs) == 168 and jobs[0][0].name == "N0_bar" and jobs[-1][0].name == "S0.2_L1"
+
+
 def test_h01_read_stays_locked(claimed, monkeypatch, tmp_path):
     monkeypatch.setattr(b2, "H01_RECORD", tmp_path / "r.json")
     monkeypatch.setattr(b2, "H01_OPENED", tmp_path / "o.json")

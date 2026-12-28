@@ -480,8 +480,9 @@ PLAN = (
     PlanRow("S0.2", 0.2, 0.0, 8, "bonus"),
     PlanRow("S0.2_L1", 0.2, 1.0, 4, "bonus"),
 )
-PLANTED_SEEDS = None  # the claimed block, one seed per world in PLAN order; None = no planted stage
-H01_SEEDS = None  # the eight pair partitions of the one H01 read; None = no read
+# claimed 2026-12-28, seed board line 286. One use each; None would mean "not claimed" and refuses.
+PLANTED_SEEDS = (*range(10366, 10400), *range(261612, 261746))  # one per world, in PLAN order
+H01_SEEDS = tuple(range(10358, 10366))  # the eight pair partitions of the one H01 read
 BLOCKED_SEEDS = frozenset(range(10350, 10358))  # spent by Part B-L
 RECOVER_TOL = 0.25  # relative: mean beta1 and beta2 of a bonus row with no look-alike, against the planted beta
 EDGE_SHARE = 55156 / 70001  # RECORD-f4-h01.json: H01's share of links inside the shell
