@@ -1,0 +1,115 @@
+"""addition.py: which brain runs, what is started again, and section 3's rule. No brain is taught here."""
+
+import copy
+import json
+import os
+
+import addition as ad
+import pytest
+
+nm, pr, ru = ad.nm, ad.pr, ad.ru
+SEED = 9048
+
+
+@pytest.fixture(autouse=True)
+def names(monkeypatch):
+    for name in ("OLD", "PLAN", "TRUTH"):
+        monkeypatch.setattr(ru, name, getattr(ru, name))
+
+
+@pytest.fixture
+def part2(tmp_path):
+    """Brain 9048's own two problems, as part 2 saves them."""
+    folder = tmp_path / "part2" / f"2-{SEED}"
+    os.makedirs(folder)
+    rows = [{"problem": p, "units_in_use": n, "units_spent": n} for p, n in (("gs.t0.p4.5", 108), ("gs.t1.q5.8", 99))]
+    (folder / "grow.json").write_text(json.dumps({"solved": True, "problems": rows}))
+    (folder / "recipes.json").write_text(json.dumps({"said": {}, "recipes": {}}))
+    (folder / "search.json").write_text(json.dumps({"pair": ["E1", "E2"], "lessons": 48, "rival_a": {"lessons": 72}}))
+    return folder
+
+
+def test_a_and_b_become_the_brains_own_two_problems(part2, tmp_path):
+    run = ru.Run(SEED, tmp_path / "root")
+    ad.set_to(SEED, part2, run)
+    assert {n: pid for n, (pid, _) in ru.OLD.items()} == {"A": "gs.t0.p4.5", "B": "gs.t1.q5.8"}
+    assert {n: p["units_spent"] for n, p in run.read("grow")["problems"].items()} == {"A": 108, "B": 99}
+    one, two = (pr.step(*s) for _, s in ru.OLD.values())
+    assert all(ru.TRUTH(i) == (one(i) & two(i)) for i in pr.TEXTS)
+    with pytest.raises(SystemExit, match="refused"):
+        ad.set_to(9015, part2, run)
+
+
+def test_a_stopped_growth_starts_from_an_empty_home_once(tmp_path):
+    run = ru.Run(SEED, tmp_path)
+    ad.empty_again(run, "twin_A")  # the first start: nothing to clear, nothing noted
+    assert not os.path.exists(run.path("twin_A") + ".again")
+    os.makedirs(run.home("twin_A"))
+    ad.empty_again(run, "twin_A")
+    assert not os.path.exists(run.home("twin_A"))
+    os.makedirs(run.home("twin_A"))
+    with pytest.raises(SystemExit, match="stopped twice"):
+        ad.empty_again(run, "twin_A")
+
+
+def test_a_twin_of_another_size_leaves_no_result(part2, tmp_path, monkeypatch):
+    monkeypatch.setattr(ru, "do_twin", lambda run, name: {"units_in_use": 99})
+    with pytest.raises(SystemExit, match="99 neurons, its partner 108"):
+        ad.main([str(SEED), str(part2), str(tmp_path / "root"), "twin_A"])
+    assert not os.path.exists(tmp_path / "root" / str(SEED) / "twin_A.json")
+    ad.main([str(SEED), str(part2), str(tmp_path / "root"), "twin_B"])
+    assert os.path.exists(tmp_path / "root" / str(SEED) / "twin_B.json")
+
+
+def test_only_the_eight_run_without_a_go(part2, tmp_path):
+    no = tmp_path / "no.txt"
+    no.write_text("part 1: 20 of 20 brains won, go (go at 16)\npart 2: 12 of 20 brains won, in between (go at 16)\n")
+    for more in ([], [str(no)]):
+        with pytest.raises(SystemExit, match="refused"):
+            ad.main(["9610", str(part2), str(tmp_path / "root"), "fresh_48", *more])
+
+
+def result():
+    arms = {a: {"wrong": w, "by_a_table": 0} for a, w in zip(nm.ARMS, ([0, 1, 0, 1], [9, 6, 5, 10], [3, 1, 2, 2], [30, 24, 0, 54]), strict=True)}
+    kept = {"programs": "p", "code": {"commit": "c", "clean": True}, "cost": {"cpu_s": 3600}, "units_in_use": 99}
+    near = {"near1": 72, "near2": 72}
+    return {
+        "grow": {},
+        "twin_A": dict(kept),
+        "twin_B": dict(kept),
+        "fresh_48": kept | {"wrong": [12, 9, 0, 21]},
+        "groups": kept | {"arms": arms, "by_the_right_step": near, "twin": [12, 9, 0, 21]},
+    }
+
+
+def test_the_rule_for_one_brain():
+    assert ad.judge(result()) == []
+    for path, why in ((("groups", "twin"), "3: the twins"), (("fresh_48", "wrong"), "3: the never-learned")):
+        r = copy.deepcopy(result())
+        r[path[0]][path[1]] = [12, 8, 0, 20]  # 19 more than the right answers' one
+        assert [line for line in ad.judge(r) if line.startswith(why)] and len(ad.judge(r)) == 1
+    r = result()
+    r["groups"]["arms"]["near"]["wrong"] = [0, 0, 0, 0]
+    assert ad.judge(r)[0].startswith("2: ")
+    assert ad.judge({"why": "lost"}) == ["lost"] and ad.judge(result() | {"groups": {"why": "neither"}}) == ["neither"]
+
+
+@pytest.mark.parametrize(("lost", "says"), [(4, "16 of 20 brains show it: SHOWN"), (5, "15 of 20 brains show it: NOT SHOWN")])
+def test_the_verdict_counts_a_lost_brain_as_not_shown(tmp_path, capsys, lost, says):
+    seeds = list(range(9000, 9020))
+    for k, s in enumerate(seeds):
+        for folder in (tmp_path / "p" / f"2-{s}", tmp_path / "root" / str(s)):
+            os.makedirs(folder)
+        if k >= lost:
+            (tmp_path / "p" / f"2-{s}" / "recipes.json").write_text(json.dumps({"said": {}}))
+            found = {"pair": ["E1", "E2"], "lessons": 48 if k % 2 else 52, "rival_a": {"lessons": 72}}
+            (tmp_path / "p" / f"2-{s}" / "search.json").write_text(json.dumps(found))
+            for name, x in result().items():
+                (tmp_path / "root" / str(s) / f"{name}.json").write_text(json.dumps(x))
+    ad.show(tmp_path / "p", tmp_path / "root", seeds)
+    said = capsys.readouterr().out
+    assert said.strip().endswith(says) and "part 2 lost it" in said and "in 8 of 20 brains" in said
+    os.remove(tmp_path / "root" / "9019" / "fresh_48.json")
+    with pytest.raises(SystemExit, match="9019 fresh_48"):
+        ad.show(tmp_path / "p", tmp_path / "root", seeds)
+    assert capsys.readouterr().out == ""
