@@ -631,8 +631,9 @@ def test_a_vrls_twin_gets_one_attempt_and_a_part_binds_without_a_teach_rule(monk
             kept.update(actor.factory, taught=sum(actor.reader.learner._vrls["taught"]))
 
     monkeypatch.setattr(d2, "_pose_part", pose)
-    acc, outside = d2.shuffled_twin_accuracy(9532, "ii.twin", epochs=2, reader_code=d2.VRLS_CODE)
-    assert kept["taught"] == 8 and outside == 0.0 and acc in (0.0, 0.25, 0.5, 0.75, 1.0)
+    acc, outside = d2.shuffled_twin_accuracy(9532, "ii.twin", epochs=8, reader_code=d2.VRLS_CODE)
+    assert acc < 1.0 and outside == 0.0  # a wrong twin: a second attempt was due
+    assert kept["taught"] == 32  # 8 epochs of 4 texts, once
     assert kept["arm"] == "RSTDP_D" and not {"reader_teach", "reader_band"} & set(kept)
 
     def other(*a, **k):

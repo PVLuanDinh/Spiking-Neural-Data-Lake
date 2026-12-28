@@ -75,6 +75,8 @@ if __name__ == "__main__":
     if sys.argv[1] == "--selftest":
         selftest()
     else:
+        if "--count" not in sys.argv and not os.path.exists(f"{sys.argv[1]}/DONE"):
+            raise SystemExit("REFUSED: the run is not DONE")
         records = load(sys.argv[1])
         if "--count" in sys.argv:
             print(sum(map(d2.cq_seed_read, records)))

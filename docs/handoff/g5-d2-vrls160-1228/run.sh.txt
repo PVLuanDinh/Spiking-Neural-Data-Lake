@@ -10,10 +10,12 @@ case "$OUT" in "$ROOT"*) echo "REFUSED: OUT inside the worktree" >&2; exit 2;; e
 PY=${PY:-$HOME/.sndl-precheck-venv315/bin/python}
 export PYTHONPATH=$ROOT/src OMP_NUM_THREADS=1 MUJOCO_GL=disable SNDL_LIVE_HOME_GUARD=1 NORD_HOME=$OUT/home
 mkdir -p "$OUT/home" "$OUT/canary"
+exec 9> "$OUT/.lock"  # a half left over from a killed script holds it too
+flock -n 9 || { echo "REFUSED: something still runs on $OUT" >&2; exit 2; }
 ENV="HEAD $(git rev-parse HEAD) SRC_TREE $(git rev-parse HEAD:src) RUN $(git hash-object $D/run.py.txt) READ $(git hash-object $D/read.py.txt)"
 if [ -e "$OUT/ENV.txt" ] && [ "$(head -1 "$OUT/ENV.txt")" != "$ENV" ]; then echo "REFUSED: OUT ran on other code" >&2; exit 2; fi
-[ -e "$OUT/ENV.txt" ] || { echo "$ENV"; $PY -VV; $PY -c 'import numpy, snn_data_lake; print(numpy.__version__, snn_data_lake.__file__)'; } > "$OUT/ENV.txt"
-echo "start $(date -u +%FT%TZ)" >> "$OUT/ENV.txt"
+{ echo "$ENV"; echo "start $(date -u +%FT%TZ) $(hostname)"; $PY -VV; $PY -c 'import numpy, snn_data_lake; print(numpy.__version__, snn_data_lake.__file__)'; } >> "$OUT/ENV.txt"
+rm -f "$OUT"/canary/9528_cq.and.json "$OUT"/canary/9528_cq.null.json  # the canary runs on every start: the machine may be new
 half() {  # "SEED PROBLEM" lines on stdin, EPOCHS, DIR
   xargs -P "${PROCS:-4}" -L 1 sh -c "[ -e \"$2/\$0_\$1.json\" ] || $PY -P $D/run.py.txt \$0 \$1 $1 \"$2/\$0_\$1.json\" 2>> \"$2/\$0_\$1.err\""
 }
