@@ -370,6 +370,7 @@ def made_up_forward(count=MADE_UP, seed=1228, pool_seed=EXPOSED[0], equal_pulse_
             feed=feed.tolist(),
             factory={"t_post_g": t_post, "problem_id": "made-up"},
             reader=SimpleNamespace(code="event.v1/raw", ticks=1, lines=list),
+            _path=lambda: None,  # no changed path (a G9 arm)
         )
         masks, steps = [], []
         for t in texts:
