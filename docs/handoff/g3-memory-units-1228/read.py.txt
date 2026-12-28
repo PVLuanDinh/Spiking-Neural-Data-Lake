@@ -19,7 +19,7 @@ FIRST = "Grown units with memory solve it; nothing here shows that growth picked
 
 def sign(a, b):
     """Exact one-sided sign test on solved seeds: a solved where b was not, against the other way round."""
-    up, down = sum(x and not y for x, y in zip(a, b)), sum(y and not x for x, y in zip(a, b))
+    up, down = sum(x and not y for x, y in zip(a, b, strict=True)), sum(y and not x for x, y in zip(a, b, strict=True))
     n = up + down
     return up, down, sum(comb(n, k) for k in range(up, n + 1)) / 2**n
 

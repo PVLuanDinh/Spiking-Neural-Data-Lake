@@ -330,9 +330,10 @@ def main():
                         arm, first, {"second": second, **shown(twin), **judged(problem, seed, twin)}
                     )
             brain.close()
+            return firsts[0]
 
     try:
-        run("memory.alif.v1", fork=True)
+        passed = run("memory.alif.v1", fork=True)
     except BaseException:
         if child:
             import traceback
@@ -342,7 +343,7 @@ def main():
         raise
     if child:
         os._exit(0)
-    if args.check:
+    if args.check and not passed:  # a seed that passed grows nothing: no second start to compare
         run("memory.autapse.v1", fork=False)
     turns = [
         gc.turns_digest([[t.text, t.role] for t in e]) for e in problem.episodes(seed, "future")
