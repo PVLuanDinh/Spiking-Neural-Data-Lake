@@ -1,9 +1,9 @@
-"""The enricher's live path writes nothing until web records exist (reviewers A and B, 2026-12-27).
+"""The enricher's live path writes nothing (reviewers A and B, 2026-12-27).
 
 It stored fetched Wikipedia text as an ordinary lake fact. The fact format keeps no trust, licence,
 date or address, every fourth night the brain derives new facts from all triples, and the chat is
 taught every stored fact at its start -- so web text could become the brain's own knowledge
-(ingest_guard.py: fetched text is "never a fact written into the durable knowledge lake").
+(ingest_guard.py: "Fetched text is never stored as a fact.").
 Red counted before the change: 4 of 4.
 """
 

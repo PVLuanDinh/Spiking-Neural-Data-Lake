@@ -1219,6 +1219,16 @@ EXEMPT = {
         "into a live path would be the dead consumer P3's own honesty guard forbids -- it OBSERVES "
         "the two curiosity chains and must not perturb them",
     ),
+    "web_records": (
+        "wire",
+        "the web lookup's record type, 2026-12-27, first slice of the row A and B signed "
+        "(evidence/web-lookup-ROW-1227.md, section 3). It reads and writes one tag of the lake and has no "
+        "live caller by design: the fetcher, the inbox and the port into a problem are later slices, and "
+        "the lookup stays off until its test has passed and the owner says yes. Consumers today: "
+        "run_selfchecks and tests/test_web_records.py. OWNER: the web lookup row. RETIRE CONDITION: the "
+        "inbox slice calls save_web_record from a live path (reachability then replaces this row), or the "
+        "row is withdrawn and the module, its tag and its tests are deleted. Decided by 2027-02-28.",
+    ),
     "everyday_battery": (
         "wire",
         "specs/022 Phase 4 row C0, DATED 2026-09-17: the L12 audit's 20-item everyday battery as a "
