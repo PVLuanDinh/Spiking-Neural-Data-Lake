@@ -8959,9 +8959,10 @@ class Brain:
     def _g9_saved_miss(self, exc):
         self._g9_saved = None
         self._r2_close("g9_saved_reads", exc)
-        # outlives the report: no row up to here is compared with again, or gives its count (A 2026-12-28)
+        with self._g9_saved_report().open("a", encoding="ascii") as f:  # a line for each miss
+            f.write(json.dumps(exc.items) + "\n")
+        # after the report, and outlives it: no row up to here is compared with again, or gives its count
         self._g9_saved_voided().write_text(str(len(self._g9_saved_rows())), encoding="ascii")
-        self._g9_saved_report().write_text(json.dumps(exc.items), encoding="ascii")
 
     def _g9_saved_voided(self):
         return self._g9_saved_report().with_suffix(".rows")

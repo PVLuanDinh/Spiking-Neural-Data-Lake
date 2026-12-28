@@ -8,6 +8,7 @@ import collections
 import json
 import random
 from dataclasses import replace
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -722,9 +723,23 @@ def test_a_start_reads_everything_though_no_commit_came_after_the_row(monkeypatc
         with monkeypatch.context() as m:
             m.setattr(PosedActor, "held_output", lambda *a: [["wrong", d] for _, d in read(*a)])
             brain.saved_reads_on()
-            with pytest.raises(sr.SavedReadsMissed):
+            write = Path.write_text
+
+            def stop(self, *a, **k):  # D: the process ends inside the report of a miss
+                if self.suffix == ".rows":
+                    raise Stop
+                return write(self, *a, **k)
+
+            with monkeypatch.context() as n, pytest.raises(Stop):
+                n.setattr(Path, "write_text", stop)
                 brain.saved_reads_settle(start=start)
-        assert ONE in json.loads(brain._g9_saved_report().read_text())
+            brain = _restarted(brain)
+            with pytest.raises(PosedRefused, match="SAVED_READS_HOLD"):
+                brain.saved_reads_on()
+            with pytest.raises(sr.SavedReadsMissed):  # with the check off it is found again
+                brain.saved_reads_settle(start=start)
+        said = brain._g9_saved_report().read_text().splitlines()  # both misses are kept
+        assert len(said) == 2 and all(ONE in json.loads(line) for line in said)
         assert brain._g9_saved_rows()[-1]["beside"] == 2  # a miss writes no row
         with pytest.raises(PosedRefused, match="SAVED_READS_HOLD"):
             brain.saved_reads_on()

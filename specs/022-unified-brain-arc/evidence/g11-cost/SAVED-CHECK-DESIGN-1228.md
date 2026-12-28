@@ -199,7 +199,7 @@ cannot change the rounding.
 
   | | full reads at commits and ends | full reads elsewhere | in all | hours |
   |---|---|---|---|---|
-    | the first 25 checks of a new code, if they come at 25 problems | 45 | 78 | 123 | 103 |
+  | the first 25 checks of a new code, if they come at 25 problems | 45 | 78 | 123 | 103 |
   | a later process on the same home and code | 19 | 0 | 19 | 16 |
   | the full check | | | 205 | 171 |
 
@@ -210,7 +210,8 @@ cannot change the rounding.
   the last one and never invents any. A start with the check off hands the number on, or writes 25 if its code is another.
 - **After a miss** `saved_reads_missed.rows` stays beside the lake, also when A and B have taken the report away: no row up to
   there is held against anything again or gives its count, so the home goes on, from 25 (D: before, every later start missed again).
-  An answer that moves between the miss and the next start is not looked for.
+  An answer that moves between the miss and the next start is not looked for. The report is written first, so a stop between
+  the two files leaves it, and a start with the check off finds the miss again (D). The report has one line for each miss.
 - **Tests of rule (f)**: a commit after a return weight moved by one ulp is full, the same commit with nothing moved reads only
   the items of (e); a batch that came and was refused makes the next commit full; an old problem that reads otherwise after a stop behind a
   limited commit is found at the next start, and is let through when the ledger's row is taken away; the same with no commit after the row; two processes that together make the
@@ -219,7 +220,8 @@ cannot change the rounding.
   the port is marked from the committed brain right after the commit, whose state digest was checked against the trial's. An old answer
   that is corrected after the last row reads as moved at the next start in a new process, and with the check off at the next
   start or end too (D). So does one whose drive a batch rightly changed, if the stop falls between the commit and its row (B).
-  Both are loud and lose nothing, but the home is held until A and B have looked. A void end (`CORE_VOID`) is written without the last read: it voids the home. A start with the
+  Both are loud and lose nothing, but the check stays off there until A and B have looked. That hold is for `saved=True` only: with
+  `saved=False` the next start goes on at once, and its row takes the answers as they are then as the new base (D). A void end (`CORE_VOID`) is written without the last read: it voids the home. A start with the
   check off settles too if the home was taught with it (C); a night in pieces on such a home then has one full read without stops.
   A start on another machine than the last full read's is refused by name (`SAVED_READS_KEY`) if commits stand after that read;
   if none do, it reads everything, cannot compare it, and starts at 25.
