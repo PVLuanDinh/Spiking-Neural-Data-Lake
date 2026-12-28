@@ -1,6 +1,7 @@
 # The check of saved answers, limited to what a change can touch (G11, decision 2)
 
-Status: DRAFT for A and B, 2026-12-28. Nothing in the engine calls it. The prototype is `SavedReads` in
+Status: r2, 2026-12-28. B signed r1 as a design with four conditions (in here now); A is reading. Section 4
+stays open until the shadow run has births. Nothing in the engine calls it. The prototype is `SavedReads` in
 `instruments/g11_cost.py`; it is built into the engine only after both signatures.
 Times are cloud times (Xeon 2.10 GHz, 4 cores, 1 thread per process, Python 3.15.3t), practice brains of the
 exposed seed 9900 only.
@@ -64,14 +65,19 @@ For each solved problem the check keeps the outputs of its last real reads (answ
 - (d) **Eight items are read at every check whatever the marks say**, in turn over all problems, at least one
   per population. They pass through the shared return port, so a fault there raises as it does now. If one
   of them differs from its kept value the check raises `SAVED_READS_MISSED` and forgets everything it kept.
-- (e) After a restart nothing is kept, so the first check is the full one. Nothing is written to disk.
+  In the engine this closes the learning latches and writes no row; one full check runs for the report, and
+  the limited check stays off in that brain until A and B have seen it.
+- (e) **One full read of all solved problems per first growth**, at its last admission, before anything is
+  kept for good. A fault in one item therefore never waits for its turn in (d) past a commit.
+- (f) After a restart nothing is kept, so the first check is the full one. Nothing is written to disk.
 
 The check never asks a change what it says about itself.
 
 **Read in full, always (named limits):** composite problems, grown units linked to grown units, every
 change of the pool (join, leave, prune, a learned pool weight). If the live pool learns between two checks,
 the limited check is as slow as the full one.
-**Not seen by the marks:** a change of code inside a running process. Only (d) could catch it.
+**Not seen by the marks:** code, environment switches and module constants changed inside a running process.
+Only (d) and (e) could catch them.
 **Still grows:** about 18 ms per solved problem and check for its mark, whatever moved.
 
 ## 4. Does it miss anything?
@@ -88,6 +94,8 @@ the limited check is as slow as the full one.
   record now counts in the mark (all but its three per-unit lists, which every read checks whole);
   that part of the sweep, 130 changes, was run again: none missed. The eight reads of (d) were cut to
   one in the planted changes and the sweep, so they could not hide a miss.
+- **Planted loss**: one loud unit that every problem hears turned 33 of 64 right answers wrong (19 and 14). Both
+  checks name the same 33.
 - **Shadow run**: the practice brain learns a third problem while both checks run at each place where the
   grower or the judge reads old problems. RUNNING; so far 14 checks, 1,792 items, no difference, none of them
   after a birth yet. The numbers replace this line.
@@ -103,16 +111,21 @@ One `SavedReads` per brain serves every place that reads solved plain problems:
   the same outputs;
 - `trial_on_copy`.
 
-No row, field or refusal changes its meaning. A composite's probe stays as it is. In the engine, the first 25
-checks of a new brain also run the full check beside it and must agree (proposal; A and B may set the number).
-This replaces the idea of reading old problems once at the eleventh admission: every admission is
-checked again, so that shortcut is not needed.
+No row, field or refusal changes its meaning. A composite's probe stays as it is. In a new brain the full check
+also runs beside the limited one until they have agreed on 25 checks that came after a real change of units
+(a birth, a removal, a weight change); checks with nothing changed do not count.
+The full read of (e) is the one A and B agreed to for the 25-problem brain. It stays; the limited check comes on
+top of it at every other admission.
 
 **A change that would void this text**: anything that makes a read depend on the read before it, or on
-something outside the actor, its population and the pool.
+something outside the actor, its population and the pool; or the feed summed as a matrix product. Today it
+adds, in order and in plain Python, only the units that fired, so a silent unit cannot change the rounding.
 
 ## 6. Asked of A and B
 
-1. Is the rule in section 3 right, with its named limits?
-2. Are eight reads per check enough? With 3,200 items each is read for real about once in 400 checks.
-3. Is the side-by-side start (25 checks) wanted?
+1. Is the rule in section 3 right, with its named limits? B: yes.
+2. Are eight reads per check enough? B: only together with (e).
+3. Is the side-by-side start wanted? B: yes, counted as in section 5.
+
+**Before it is built in** (B): the shadow run through one whole first growth (99 units) with lessons, commit and
+solve, no difference, and one planted loss that both checks refuse.

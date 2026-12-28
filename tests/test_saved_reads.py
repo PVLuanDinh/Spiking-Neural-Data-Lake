@@ -159,6 +159,12 @@ def test_a_kept_answer_that_is_not_what_a_read_gives_is_loud(kept):
     assert saved.kept == {}  # the next check is the full one
 
 
+def test_a_caller_that_changes_what_it_got_does_not_change_what_is_kept(kept):
+    actor, texts, before, saved = kept
+    saved.check({PID: actor}, {PID: texts})[PID][-1][1].clear()
+    assert saved.check({PID: actor}, {PID: texts}) == {PID: before}
+
+
 def test_a_texts_list_that_changes_is_read(kept):
     actor, texts, _, saved = kept
     more = [*texts[1:], [["one more text", texts[0][0][1], None]]]

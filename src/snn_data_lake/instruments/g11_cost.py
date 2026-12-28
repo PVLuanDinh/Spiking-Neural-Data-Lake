@@ -30,6 +30,7 @@ live-home guard; it never writes the live lake).
 
 import argparse
 import array
+import copy
 import functools
 import hashlib
 import json
@@ -506,7 +507,9 @@ class SavedReads:
                 "pool": pool,
                 "units": units,
                 # an item of another episode list was not looked at here: it goes
-                "items": dict(zip(keys, out[pid], strict=True)),
+                "items": dict(
+                    zip(keys, copy.deepcopy(out[pid]), strict=True)
+                ),  # the caller gets its own
             }
         self.last = {
             "items": sum(len(p[0]) for p in plan.values()),
