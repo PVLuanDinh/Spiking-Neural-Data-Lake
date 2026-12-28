@@ -66,7 +66,7 @@ def test_widen_site_reaches_only_the_block_form():
     """Lens A Q2 / lens B Q2: GF-W's incumbent-rank widen_lines is withdrawn for live use; the one
     live widening is the block form, reached through the reader's hook from the join site."""
     hook = inspect.getsource(pp.OwnedPartDReader.widen_for_join)
-    assert "adopt_block_rank" in hook and "widen_lines" not in hook
+    assert "widen_learner" in hook and "widen_lines" not in hook
     assert "widen_lines" not in inspect.getsource(fr) and "widen_lines" not in inspect.getsource(pp)
     assert "widen_for_join" in inspect.getsource(fr.join_in_transaction)
     assert fr.GUARDED_SITES["widen"] is None  # rides the join trial; no site of its own (held)
