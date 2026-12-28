@@ -1079,6 +1079,11 @@ ROOT_WRITERS = {
     ),
     "reservoir/recurrent_pool.py::check_window_zero": "a red on its own throwaway pools",
     "growth/feed_readout.py::pool_arm": "throwaway arm copies, never the brain's pool",
+    "instruments/g9_wiring_freeze.py::check_planted": (
+        "G9 arm A11's planted check on a throwaway home: scales one w_in row and puts it back in a "
+        "finally; the sums are not restarted, right only because nothing joins, saves or checks the "
+        "root in between"
+    ),
 }
 
 

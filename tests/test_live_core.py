@@ -58,7 +58,7 @@ def _bare(x):
 
 
 def _untold(row):
-    """An attempt's row without who taught and read it, and the clip count only v2 and v3 write there."""
+    """An attempt's row without who taught and read it, and the clip count only v2 and v3 write."""
     told = ("taught_by", "clipped", "read_by")
     return {**row, "check": {k: v for k, v in row["check"].items() if k not in told}}
 

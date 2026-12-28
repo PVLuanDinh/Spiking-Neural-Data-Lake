@@ -544,7 +544,7 @@ def check_wiring_arm(form):
     return check
 
 
-_WIRED = frozenset({"admission", "kept", "wiring_record"})
+_WIRING_KEYS = frozenset({"admission", "kept", "wiring_record"})
 CONTROLS = {
     "A11": Control(check=check_frozen, teach=freeze_teach, sleep=freeze_sleep, frozen=True),
     "A11-planted": Control(
@@ -554,7 +554,7 @@ CONTROLS = {
         arm_id: Control(
             check=check_wiring_arm(form),
             pose=wiring_pose,
-            changes=_WIRED,
+            changes=_WIRING_KEYS,
             teach=wiring_teach(form),
         )
         for arm_id, form in FORMS.items()

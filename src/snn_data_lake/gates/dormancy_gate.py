@@ -1306,6 +1306,13 @@ EXEMPT = {
         "sleep/circadian_clock.py + Brain.tick after the deciding test (C13), or the input is deleted "
         "on its null and this harness with it",
     ),
+    "sleep_length_arms": (
+        "retire",
+        "specs/022 G6 (T114) part (e), docs/handoff/G6-SOLVE-SLEEP-DESIGN-1228.md section 3, dated 2026-12-28: "
+        "the PRACTICE harness for longer sleep in stages (equal-work arms on R3's exposed seeds, each arm its own "
+        "scratch home and processes), run by hand, never on a tick. Owner = the thread 'Let solved problems ask "
+        "for sleep'; expires 2027-02-28: deleted then unless a registered read of (e) names it",
+    ),
     "g5_part_d2": (
         "permanent",
         "specs/022 T113 (G5) Part D D2 step 1 (dated 2026-12-14, g5-d2-DESIGN-DRAFT-1214.md): a governed "
