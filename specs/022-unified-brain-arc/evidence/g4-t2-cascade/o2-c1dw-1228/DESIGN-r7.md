@@ -70,7 +70,8 @@ Over 2,000 permutations on each of four seeds the purity never passed 0.72. No c
 ## 6. Chance side (`null256.py.txt`)
 200,000 independent decoys in each of 125 planted states and unit sizes, three windows each. The array version agrees
 with `O2Gate` itself on 1,500 of 1,500 draws, 650 of which earn. Bound: 0.01 / 9 per label over all windows.
-RESULT_NULL
+**Holds.** Worst cell: every text answered wrongly (a = b = 128), a unit on 64 texts, 23 of 200,000 earn. The 99 % upper
+limit is 1.8e-4, six times under the bound (`null256-200k.json`).
 
 ## Sample size (P1)
 - Primary read: d = U(POS-SHUFFLED) - U(CORRECT), paired, S = 8, the frozen rule of DESIGN-PCX section 7.
@@ -86,8 +87,9 @@ RESULT_NULL
 ## 7. Reading, and what it may say
 - PORT bar, INCAPABLE censored on every seed, at least 4 solved CORRECT seeds, then the contrast. As section 7 of
   DESIGN-PCX. Added: CORRECT under `o2_sham` on the same 8 seeds must adopt nothing on at least 7 of 8 seeds, else
-  REFUSED. (A and B: is 7 of 8 right? By section 6's bound a 64-unit cell could adopt by chance in at most 47 % of
-  runs, a very loose ceiling; the measured rate is far lower.)
+  REFUSED. (A and B: is 7 of 8 right? By section 6's worst cell, a 64-unit run adopts by
+  chance in at most 10.6 % of runs counting all nine labels, and 2.4 % counting the two the problem uses. At 2.4 %
+  a clean arm passes 7 of 8 with probability 0.98, and at 10.6 % with 0.79.)
 - **SEPARATES may say:** with a known right kernel at the planted density, wiring by distance reaches a useful unit
   sooner than the same units shuffled, and earned credit turns that into an earlier solve. It lets T2 be designed.
 - **It may not say:** anything about H01's kernel or density (this is 30 um at 9e3 per mm^2, all excitatory); that
