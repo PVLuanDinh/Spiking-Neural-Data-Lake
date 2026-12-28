@@ -1067,6 +1067,12 @@ class Brain:
         self._practising = (
             False  # written under `_r2_lock`; chat reads no posed reader while it is up
         )
+        # Practice in pieces (`shared_home.Pieces`): called on its thread where teaching may stop for a
+        # tick, each time with `_r2_lock` held and nothing half done. None = nothing stops anywhere.
+        self._practice_rest = None
+        # while a trial op works on the trial registry: the committed (actors, population) set aside,
+        # and the chat learner's digest (None: not checked), see `_g9_rest_inside`
+        self._g9_aside = None
         # G10 prereg 2b (DRAFT): the settings a HARNESS handed this boot, or None. Never saved, never
         # written by the brain itself; set once, by adopt_harness_settings, on a throwaway home only.
         # Read by adopt and by posed_reader_lr (G3 N37.0: stamps a new posed bind's reader_lr).
@@ -5115,11 +5121,19 @@ class Brain:
                     self._append_flood_last = v[:200]
             except Exception:  # noqa: BLE001 - accounting must never leave the tick
                 pass
-        # last, on a finished tick: practice saves the brain, and a restart must not enter this night again
-        if night_begins and self._night_practice is not None and self._practice_fault is None:
-            self._practice_bytes = 0
+        # last, on a finished tick: practice saves the brain, and a restart must not enter this night again.
+        # In pieces it goes on at every later tick of a night until its problem is over
+        paused = asleep and getattr(self._night_practice, "running", False)
+        if (
+            (night_begins or paused)
+            and self._night_practice is not None
+            and self._practice_fault is None
+        ):
+            if night_begins:
+                self._practice_bytes = 0
             with self._r2_lock:  # waits for a chat line that is being read
-                self._practising = True
+                # a piece holds the lock from end to end, so chat waits for it and is then answered
+                self._practising = not hasattr(self._night_practice, "running")
             try:
                 self._night_practice(self)
             except Exception as exc:  # shown in state(); no more practice in this process
@@ -5743,7 +5757,9 @@ class Brain:
             actor = actors[pid]
             if actor.reader.solved is None:
                 return f"I have not solved {pid} yet.", route
-            if self._r2_fault is not None or self._g9_trial is not None:
+            # a trial that waits between two pieces of practice is no hindrance: it stands on its own copy
+            trial = self._g9_trial is not None and self._practice_rest is None
+            if self._r2_fault is not None or trial:
                 return f"I cannot read {pid} right now: my learning is stopped or mid-trial.", route
             factory = actor.factory
             combined = is_compose(pid)
@@ -8699,11 +8715,15 @@ class Brain:
                 self._g9_retire_pass = self._g9_retire_staged = None
 
     @staticmethod
-    def _g9_held(actor, epoch):
-        return tuple(
-            actor.read_held([[t.text, t.role, None] for t in ep]) == actor.newest_label(ep)
-            for ep in epoch
-        )
+    def _g9_held(actor, epoch, rest=None):
+        right = []
+        for ep in epoch:
+            right.append(
+                actor.read_held([[t.text, t.role, None] for t in ep]) == actor.newest_label(ep)
+            )
+            if rest is not None:
+                rest()
+        return tuple(right)
 
     def _g9_solved_composites_of(self, problem_id):
         """Alpha route piece 2: the SOLVED composite actors that name `problem_id` as a part."""
@@ -8825,9 +8845,38 @@ class Brain:
         record = {
             "v": HELD_OUT_V,
             "key": platform_key(),
-            "items": actor.held_output([bare(ep) for ep in epoch], parts_list),
+            "items": self._g9_held_items(actor, [bare(ep) for ep in epoch], parts_list),
         }
         return {**record, "digest": held_out_digest(record)}
+
+    def _g9_held_items(self, actor, episodes, parts_list):
+        """`held_output`; in practice in pieces one text at a time, with a stop after each."""
+        if self._practice_rest is None or self._g9_aside is None:
+            return actor.held_output(episodes, parts_list)
+        items = []
+        for k, turns in enumerate(episodes):
+            items += actor.held_output([turns], None if parts_list is None else [parts_list[k]])
+            self._g9_rest_inside()
+        return items
+
+    def _g9_rest_inside(self):
+        """Practice in pieces: a stop inside a trial op's judge. The committed registry goes back in
+        place for the ticks and the chat between, and what chat learned there is no fault of the op."""
+        aside = self._g9_aside
+        if self._practice_rest is None or aside is None:
+            return
+        moved = aside["chat"] is not None and self._g9_chat_digest() != aside["chat"]
+        trial = (self._g9_actors, self._g9_population)
+        self._g9_actors, self._g9_population = aside["committed"]
+        self._g9_aside = None
+        try:
+            self._practice_rest()
+        finally:
+            aside["committed"] = (self._g9_actors, self._g9_population)
+            self._g9_actors, self._g9_population = trial
+            self._g9_aside = aside
+            if aside["chat"] is not None and not moved:  # else the op itself moved it: void
+                aside["chat"] = self._g9_chat_digest()
 
     def composite_held_digest(self, problem_id):
         """Alpha route piece 2 (r1 sec 10 item 4): a composite's held digest includes each part's held
@@ -8932,8 +8981,8 @@ class Brain:
                 gone = [i for i, (b, a) in enumerate(zip(before, after, strict=True)) if b != a]
             else:
                 (epoch,) = growth_problem(p).teach_epochs(live.factory["seed"], 1)
-                before = self._g9_held(live, epoch)
-                after = self._g9_held(copy_, epoch)
+                before = self._g9_held(live, epoch, self._g9_rest_inside)
+                after = self._g9_held(copy_, epoch, self._g9_rest_inside)
                 if not any(before):
                     raise PosedRefused(f"shared admit: held read holds no item ({p})")
                 gone = [i for i, (b, a) in enumerate(zip(before, after, strict=True)) if b > a]
@@ -9559,36 +9608,40 @@ class Brain:
         return actors, population
 
     @staticmethod
-    def _g9_slice_digest(actors, population, ids=None):
-        """sha256 of the slice. With `ids` (the ops' event ids, in order), the closed masked list
-        (fork r1 3.3) is renamed by op ordinal: the actor's and the port's `last_event_id`, the
-        reader learner's replay-ring ids, its `_replay_counts` keys and its `_last_drawn` ids
-        (fold 2026-12-06). Nothing else is touched."""
+    def _g9_renamed_state(actor, rename):
+        """The actor's saved state with its event ids renamed: the closed masked list (fork r1 3.3), the
+        actor's and the port's `last_event_id`, the reader learner's replay-ring ids, its
+        `_replay_counts` keys and its `_last_drawn` ids (fold 2026-12-06). Nothing else is touched."""
         from snn_data_lake.readout.posed_problem import _need
-
-        rename = {} if ids is None else {e: f"#{k}" for k, e in enumerate(ids)}
 
         def r(x):
             return rename.get(x, x)
 
+        st = actor.state_dict()
+        if rename:
+            st["event"] = r(st["event"])
+            if st["port"] is not None:  # the port's carrier tree (state or episode half)
+                attrs = st["port"]["tree"]["attrs"]
+                attrs["last_event_id"] = r(attrs["last_event_id"])
+            learner = st["reader"]["learner"]
+            ring = learner["cache"]["items"][1]
+            _need(type(ring) is list, "learner cache shape")
+            learner["cache"]["items"][1] = [r(e) for e in ring]
+            attrs = learner["state"]["tree"]["attrs"]
+            counts = attrs["_replay_counts"]
+            counts["items"] = {r(k): v for k, v in counts["items"].items()}
+            # fold 2026-12-06 (A+B ruling, G3 holds the design record): `_last_drawn`
+            attrs["_last_drawn"] = [r(e) for e in attrs["_last_drawn"]]
+        return st
+
+    @classmethod
+    def _g9_slice_digest(cls, actors, population, ids=None):
+        """sha256 of the slice. With `ids` (the ops' event ids, in order) they are renamed by op
+        ordinal (`_g9_renamed_state`)."""
+        rename = {} if ids is None else {e: f"#{k}" for k, e in enumerate(ids)}
         tree = {}
         for pid, actor in sorted(actors.items()):
-            st = actor.state_dict()
-            if rename:
-                st["event"] = r(st["event"])
-                if st["port"] is not None:  # the port's carrier tree (state or episode half)
-                    attrs = st["port"]["tree"]["attrs"]
-                    attrs["last_event_id"] = r(attrs["last_event_id"])
-                learner = st["reader"]["learner"]
-                ring = learner["cache"]["items"][1]
-                _need(type(ring) is list, "learner cache shape")
-                learner["cache"]["items"][1] = [r(e) for e in ring]
-                attrs = learner["state"]["tree"]["attrs"]
-                counts = attrs["_replay_counts"]
-                counts["items"] = {r(k): v for k, v in counts["items"].items()}
-                # fold 2026-12-06 (A+B ruling, G3 holds the design record): `_last_drawn`
-                attrs["_last_drawn"] = [r(e) for e in attrs["_last_drawn"]]
-            tree[pid] = st
+            tree[pid] = cls._g9_renamed_state(actor, rename)
         tree["__population__"] = None if population is None else population.state()
         blob = json.dumps(tree, sort_keys=True, separators=(",", ":"), default=repr)
         return hashlib.sha256(blob.encode()).hexdigest()
@@ -9691,14 +9744,16 @@ class Brain:
             trial = self._g9_trial
             _need(trial is not None, "G9_NO_TRIAL: no posed trial is open")
             saved = (self._g9_actors, self._g9_population)
-            chat = self._g9_chat_digest()
+            aside = {"committed": saved, "chat": self._g9_chat_digest()}
+            self._g9_aside = aside
             self._g9_actors, self._g9_population = trial["actors"], trial["population"]
             try:
                 answer = self._g9_door(value, ticket=ticket, mode="trial")
             finally:
                 trial["actors"], trial["population"] = self._g9_actors, self._g9_population
-                self._g9_actors, self._g9_population = saved
-            if self._g9_chat_digest() != chat:  # ruling 4D: R-NO-CHAT, checked per op
+                self._g9_actors, self._g9_population = aside["committed"]
+                self._g9_aside = None
+            if self._g9_chat_digest() != aside["chat"]:  # ruling 4D: R-NO-CHAT, checked per op
                 self._g9_trial = None
                 exc = PosedRefused("G9_TRIAL_VOID: a trial op moved the chat learner")
                 self._r2_close("g9_trial_chat", exc)
@@ -10088,7 +10143,8 @@ class Brain:
             close = {"op": "trial_commit_close", "problem_id": pid, "bracket": "?"}
             close |= {"n_ops": len(ops), "commit": commit}
             posed_source(close)  # a deterministic refusal precedes any append
-            by_core, first = trial.get("core_commits"), len(ops)
+            rehearsed = self._practice_rest is not None  # in pieces: the engine teaches it again
+            by_core, first = None if rehearsed else trial.get("core_commits"), len(ops)
             if by_core is not None and len(ops) != trial["core"][0] + len(by_core[0]):
                 by_core = None  # the engine taught on after the core: the whole commit is its own
             if by_core is not None:  # STEP-3: checked by the engine's `interact` before any row
@@ -10100,7 +10156,15 @@ class Brain:
                     self._g9_trial, fault = None, self._g9_core_fault(exc)
                     self._r2_close("g9_trial_commit", fault)
                     raise fault from (None if fault is exc else exc)
-            staged_slice, staged_population = self._g9_copy_slice(trial["slice"])
+            if rehearsed:  # the re-execution comes first, with ticks between
+                self._g9_rehearse(trial, masked, tickets)
+                fault = self._g9_trial_fault()
+                if fault is not None:
+                    self._g9_trial = None
+                    raise PosedRefused(f"G9_TRIAL_DISCARDED ({fault[0]}): {fault[1]}")
+                staged_slice, staged_population = trial["actors"], trial["population"]
+            else:
+                staged_slice, staged_population = self._g9_copy_slice(trial["slice"])
             committed = (self._g9_actors, self._g9_population)
             staged = {**self._g9_actors, **staged_slice}
             chat = self._g9_chat_snapshot()  # one for the whole bracket: no op moves it (4D)
@@ -10116,7 +10180,15 @@ class Brain:
                 owed = iter(tickets)  # one for each admission, in the trial's order
                 for source, ids in ops[:first]:
                     value = {**json.loads(source), "bracket": opened}
+                    if rehearsed:  # its effect stands in the staged slice: only the row is owed
+                        self._g9_bracket_ids.append(self._g9_mark_append(value, cursor=False))
+                        if ids:
+                            born = self._g9_birth_records()
+                            next(owed).consume([born[i] for i in sorted(ids)])
+                        continue
                     self._g9_door(value, ticket=next(owed) if ids else None, mode="bracket")
+                if rehearsed:
+                    self._g9_name_events(staged, trial["slice"], self._g9_bracket_ids)
                 if by_core is not None:
                     self._g9_core_bracket(pid, opened, ops[first:], *by_core)
                     _need(
@@ -10146,6 +10218,55 @@ class Brain:
                 raise
             finally:
                 self._g9_bracket, self._g9_bracket_ids = None, []
+
+    def _g9_rehearse(self, trial, masked, tickets):
+        """Practice in pieces: the trial's ops once more, through the same door, on a new copy of the
+        committed slice, with a stop after each. The outcome must equal the trial's own (`masked`); it
+        takes the trial's place, so the bracket after it has only its rows to write. A tick between
+        two ops finds the committed registry in place and the trial open, as during its lessons."""
+        from snn_data_lake.readout.posed_problem import PosedRefused
+
+        ops, trial["ops"] = trial["ops"], []
+        trial["actors"], trial["population"] = self._g9_copy_slice(trial["slice"])
+        owed = iter(tickets)
+        try:
+            for source, ids in ops:
+                saved, value = (self._g9_actors, self._g9_population), json.loads(source)
+                self._g9_aside = aside = {"committed": saved, "chat": None}
+                self._g9_actors, self._g9_population = trial["actors"], trial["population"]
+                try:
+                    self._g9_door(value, ticket=next(owed) if ids else None, mode="trial")
+                finally:
+                    trial["actors"], trial["population"] = self._g9_actors, self._g9_population
+                    self._g9_actors, self._g9_population = aside["committed"]
+                    self._g9_aside = None
+                self._practice_rest()
+        except BaseException:  # nothing was journaled; also when the brain closes at a stop
+            self._g9_trial = None
+            raise
+        names = [f"trial:{k}" for k in range(len(ops))]
+        if (
+            trial["ops"] != ops
+            or self._g9_slice_digest(trial["actors"], trial["population"], names) != masked
+        ):
+            self._g9_trial = None
+            exc = PosedRefused("G9_TRIAL_MISMATCH: the re-executed slice differs from the trial")
+            self._r2_close("g9_trial_commit", exc)
+            raise exc
+
+    def _g9_name_events(self, staged, pids, ids):
+        """A rehearsed slice gets the journal's event ids in place of the trial's own."""
+        from snn_data_lake.readout.posed_problem import PosedActor
+
+        names, born = {f"trial:{k}": e for k, e in enumerate(ids)}, self._g9_birth_records()
+        for pid in pids:
+            staged[pid] = PosedActor.restore(
+                self._g9_renamed_state(staged[pid], names),
+                born,
+                self._reservoir_of,
+                accept_code_change=self._g9_accept_code_change,
+                population=self._g9_population,
+            )
 
     def _g9_core_bracket(self, pid, opened, ops, lessons, done):
         """STEP-3: the core's lessons in the open bracket. The rows are the door's own, tagged; then
@@ -11846,6 +11967,9 @@ class Brain:
         the grown substrate, and release the self-model handle. Idempotent guard."""
         if self._closed:
             return
+        stop = getattr(self._night_practice, "stop", None)
+        if stop is not None:  # practice in pieces: its thread ends before anything is saved
+            stop()
         self._closed = True
         if getattr(self, "_perception_refused", None):  # item 17: the frozen counter, A+B Q4
             import sys
