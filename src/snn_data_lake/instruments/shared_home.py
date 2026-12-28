@@ -707,6 +707,7 @@ def night_practice(
     floor="floor99.v1",
     piece=None,
     picker=None,
+    relearn=False,
     **settings,
 ):
     """The brain's `night_practice` argument: each night teaches one whole problem of the list, in its order.
@@ -716,7 +717,8 @@ def night_practice(
     a tick of the night practises before the brain goes on living (`Pieces`); None = the whole problem.
     `picker`: a `curiosity_pick.Picker` names the next problem once no started one is open, or none; the list
     is then one whose lessons arrive over time. None = the list's order (P3: owner the architecture thread, gone by
-    2027-02-28 unless a list run uses it)."""
+    2027-02-28 unless a list run uses it). `relearn`: a night that finds refused problems teaches one of them its
+    saved lessons again (`Brain.relearn_posed`) and does nothing else (P3: off; gone by 2027-02-28 with it)."""
     from snn_data_lake.readout.taught_problems import GS_PROBLEMS
 
     def night(brain):
@@ -724,6 +726,9 @@ def night_practice(
             raise RuntimeError("NIGHT_NOT_READY: no multi_problem_port, no problem was opened")
         if brain._append_budget is None:
             raise RuntimeError("NIGHT_NOT_READY: nothing counts what a night writes, so no limit")
+        if relearn and brain._g9_refused:
+            brain.relearn_posed(min(brain._g9_refused))
+            return
         for name in ("_r2_fault", "_g9_refused", "_g9_unabandoned", "_g9_bracket", "_g9_trial"):
             if getattr(brain, name, None):  # `teach` would end a listed problem for good
                 raise RuntimeError(f"NIGHT_NOT_READY: {name} is set, no problem was opened")
@@ -763,6 +768,8 @@ def night_practice(
 
     if piece is not None and settings.get("core") is not None:
         raise ValueError("practice in pieces is taught by the engine alone, not by `core`")
+    if piece is not None and relearn:
+        raise ValueError("practice in pieces has no stops in the lessons of `relearn`")
     if piece is not None and settings.get("saved"):
         raise ValueError("practice in pieces reads old problems in full: `saved` has no stops")
     return night if piece is None else Pieces(night, piece)

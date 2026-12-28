@@ -247,12 +247,16 @@ LIVE_ONLY_CENSUS = {
         "SAVED_READS",
         "test_saved_reads::test_the_live_home_refuses_the_limited_check",
     ),
+    "relearn_posed": (  # 2026-12-28: a refused problem learned again from its journaled lessons
+        "RELEARN_LIVE",
+        "test_relearn_posed::test_the_live_home_refuses",
+    ),
 }
 
 
 def test_the_live_predicate_census_is_complete_and_every_red_exists():
-    """B condition 1: src reads `_g9_on_live_home` at exactly 25 call sites in engine/brain.py (the
-    census's 27 lines name the refusals those sites gate), every refusal text exists in src, and
+    """B condition 1: src reads `_g9_on_live_home` at exactly 26 call sites in engine/brain.py (the
+    census's 28 lines name the refusals those sites gate), every refusal text exists in src, and
     every covering red exists as a test function. (growth_loop.py's two reads are pinned in
     test_only_tests_can_switch_the_live_predicate_off.)"""
     import ast
@@ -282,7 +286,8 @@ def test_the_live_predicate_census_is_complete_and_every_red_exists():
     # 2026-12-28, G5 correction rule (landing batch 18): + correct_posed (CORRECT_LIVE) = 21.
     # 2026-12-28 (landing batch 18): + G9_PATH_LIVE's three sites (G9 path arms) = 24.
     # RE-PIN dated 2026-12-28 (needs A+B to sign): 24 + `saved_reads_on` = 25.
-    assert len(calls) == 25, len(calls)
+    # RE-PIN dated 2026-12-28 (needs A+B to sign): 25 + `relearn_posed` = 26.
+    assert len(calls) == 26, len(calls)
     for refusal, red in LIVE_ONLY_CENSUS.values():
         assert f"{refusal}:" in brain_src, refusal
         mod, fn = red.split("::")
