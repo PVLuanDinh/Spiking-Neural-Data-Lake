@@ -862,6 +862,92 @@ def home_ring_census(learner_checkpoint, tasks=None):
     return ring_census(history, [key for key, _ in history[-_REPLAY_CAP:]], tasks)
 
 
+#: the learner's own teaching (`train`) and a posed problem's `teach` split; exam splits never replay
+LAKE_REPLAY_SPLITS = ("train", "teach")
+
+
+def _latest_answers(events, cursor):
+    """{input key: its latest answer's event} over the replayable teach and turn events up to `cursor`, in
+    lake order (Luan's ruling 2026-12-21: latest answer only). A taught answer outranks the brain's own
+    turn, as the learner's authority map does. Also the number of replayable events left out."""
+    from snn_data_lake.readout.interaction_learning import event_order
+
+    end = None if cursor is None else event_order(cursor)
+    latest, seen = {}, 0
+    for e in events:
+        if e["kind"] not in ("teach", "turn") or e["split"] not in LAKE_REPLAY_SPLITS:
+            continue
+        if end is None or event_order(e["event_id"]) > end:
+            continue
+        seen += 1
+        old = latest.get(e["source"])
+        if old is None or e["kind"] == "teach" or old["kind"] == "turn":
+            latest[e["source"]] = e
+    return latest, seen - len(latest)
+
+
+def lake_night(events, rng_seed, *, size=None, cursor=None):
+    """One night's replay set drawn from the lake, not from the last `_REPLAY_CAP` interactions
+    (G6-REPLAY-RING-BOUND-ROW-1221.md step 2, (c) with (b)'s rule; exploratory, wired to no brain).
+    `events` are `r2_events`' rows, oldest first. Tasks (labels) take turns in a shuffled order, each giving
+    one of its inputs not drawn yet, so a task's share depends on neither its age nor its size. A pure
+    function of the seed and the lake up to `cursor` (None = the newest event). The plan names its event
+    ids, so a redo reads the same episodes whatever was taught since."""
+    import random
+
+    from snn_data_lake.readout.interaction_learning import _REPLAY_CAP
+
+    size = _REPLAY_CAP if size is None else size
+    if cursor is None and events:
+        cursor = events[-1]["event_id"]
+    latest, superseded = _latest_answers(events, cursor)
+    tasks = {}
+    for e in latest.values():
+        tasks.setdefault(e["target"], []).append(e["event_id"])
+    rng = random.Random(f"g6.lake_night:{rng_seed}")
+    order = sorted(tasks)
+    rng.shuffle(order)
+    for name in order:
+        rng.shuffle(tasks[name])
+    ids = []
+    while order and len(ids) < size:
+        for name in order[: size - len(ids)]:
+            ids.append(tasks[name].pop())
+        order = [name for name in order if tasks[name]]
+    return {
+        "schema": "g6.lake_night.v1",
+        "seed": rng_seed,
+        "cursor": cursor,
+        "ids": ids,
+        "inputs": len(latest),
+        "superseded": superseded,
+    }
+
+
+def lake_bout(learner, events, plan, stages):
+    """The staged runner over `plan`'s episodes: they stand in for the learner's ring during the bout, and
+    the wake ring is put back after. In-memory learners only: a persistent one admits its bouts through
+    `_r2_run_bout`, whose payload carries no ids yet. Refused before anything moves: an id that is not a
+    latest answer at the plan's cursor."""
+    from snn_data_lake.engine.staged_sleep_bout import learner_bout
+    from snn_data_lake.readout.interaction_learning import text_features
+
+    _need(learner.event_sink is None, "lake_bout is refused on a persistent learner")
+    latest, _ = _latest_answers(events, plan["cursor"])
+    by_id = {e["event_id"]: e for e in latest.values()}
+    strays = [i for i in plan["ids"] if i not in by_id]
+    _need(not strays, f"the plan draws {strays[:3]}, not a latest answer at its cursor")
+    rows = [by_id[i] for i in plan["ids"]]
+    ring = learner._replay
+    learner._replay = [
+        (text_features(e["source"], learner.n_in), e["target"], e["source"]) for e in rows
+    ]
+    try:
+        return learner_bout(learner, stages, plan["seed"])
+    finally:
+        learner._replay = ring
+
+
 def save_winner(ledger, factory, domain, prepared, *, store, crash_at=None):
     """(d)'s save of (b)'s frozen winner: exactly the prepared row (b) judged under, its verdicts, the
     apply and the commit, through `apply_transaction` (A12, C18 boundaries via `crash_at`). Refuses a row
