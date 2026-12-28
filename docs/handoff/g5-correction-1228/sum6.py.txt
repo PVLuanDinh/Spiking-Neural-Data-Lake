@@ -1,0 +1,28 @@
+"""Prints look 6's table. usage: python -P sum6.py.txt rows/look6.jsonl"""
+
+import json
+import statistics
+import sys
+
+runs = [json.loads(line) for line in open(sys.argv[1])]
+for cell in ("vrls160", "grown"):
+    for order in ("fwd", "rev"):
+        steps = [r["steps"] for r in runs if (r["cell"], r["order"]) == (cell, order)]
+        held = [[k + 1 for k, s in enumerate(run) if s[0] != "correct"] for run in steps]
+        print(
+            cell,
+            order,
+            len(steps),
+            "seeds; saved moved",
+            sum(s[1] > 0 for run in steps for s in run),
+            "; refused at",
+            held,
+        )
+        for at in (1, 4, 8, 12, 16, 24, 32):
+            now = [run[at - 1] for run in steps]
+            spread, own, passes = ([s[i] for s in now] for i in (2, 3, 4))
+            print(f"  {at:2}: changed {statistics.mean(spread):.1f} (most {max(spread)});", end=" ")
+            print(f"own {statistics.median(own):g} (most {max(own)});", end=" ")
+            print(f"passes {statistics.median(passes):g} (most {max(passes):g})")
+        every = [s for run in steps for s in run]
+        print("  over all steps: most own", max(s[3] for s in every), "most passes", max(s[4] for s in every))

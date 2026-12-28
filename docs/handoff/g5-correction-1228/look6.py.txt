@@ -1,7 +1,7 @@
 """Look 6 (used seeds): all 32 saved texts corrected one after the other, without going back.
 
-One json line: per step the op, saved answers moved, never-taught answers changed, lessons on the text itself, passes
-over the other saved texts. ORDER is `fwd` (the epoch's order) or `rev`. usage: python -P look6.py.txt CELL SEED ORDER"""
+One json line. Per step: op, saved answers moved, never-taught answers changed, lessons on the text, other passes.
+ORDER is `fwd` (the epoch's order) or `rev`. usage: python -P look6.py.txt CELL SEED ORDER"""
 
 import json
 import runpy
