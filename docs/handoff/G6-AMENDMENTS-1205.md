@@ -712,3 +712,15 @@ Why: the owner asked on 2026-12-28 to "Run as much as you can on the cloud". Sec
 - **Unchanged:** every closing rule of section M, the expected end (INCONCLUSIVE), what nobody works out, the shut
   reserve 12021-12028, and that no error is rerun. The 24 records, `starts.txt`, `machine.json` and `result.json` are
   committed and go to A and B before the owner.
+
+### O's result: P-EY closes INCONCLUSIVE (2026-12-28; recomputed and accepted by reviewers A and B)
+
+24 runs in one container, one start (02:43:15Z), no error; records in `g6-dev-calibration-1226/ey-dev-1228/`
+(ad9551e9e). SD of live minus OFF 0.0287 (2.9 percentage points); 6,306 seeds for a harmless pruner to pass R4 at
+power .8; no refusal between live and OFF; `twin_loses` null. No mean or sign was worked out by anyone.
+
+- **P-EY: INCONCLUSIVE, "harm not measured, on either machine".** The reserve 12021-12028 stays shut. The owed row
+  is in `G6-BATTERY-OWED.md`.
+- **Why the twin could not match** (a trace A and B allowed, twin arm only, both records byte-identical to the committed
+  ones, `ey-trace-1228/`): 12001 at grower tick 240 (1 short), 12004 at 200 and 420 (2 short). At all three the
+  growth gate was SHUT in the twin, so no prune ran there.

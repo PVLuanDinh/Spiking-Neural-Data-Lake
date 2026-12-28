@@ -158,3 +158,13 @@ taught-trial retire.
   (12331).
 - **Still owed for (d):** the posed actors' own save path (the sleep path applying a mask, P4 wiring after the deciding
   read), then the same read on G3's solved populations.
+- **OWED, dated 2026-12-28, due 2027-02-28, owner: the G6 thread (P-EY, the growth engine's own pruner).** P-EY is
+  `INCONCLUSIVE`: harm not measured, on either machine. Measured in the cloud on Linux (`freeze-4-cloud.json`; the live
+  brain runs on the PC): SD of live minus OFF 2.9 percentage points, 6,306 seeds needed. That count comes from a
+  margin of 1 item in 1,111, so this measure cannot answer the question at any size we would run, and repeating
+  it is not the way forward. On two of four spent seeds, the choice of machine alone moved the score by about 3
+  points, as much as this SD. The twin could not be matched on 12001 (1 cut short) and 12004 (2 short), each time
+  because the growth gate was shut there. Limit: P-EY's count leaves out the cuts made when a unit is committed,
+  which are on in every arm.
+  What is owed: another measure with its own text, margin and seeds, and before it A's and B's rule for a twin that
+  cannot match live's cuts, tried on exposed seeds outside 12001-12008. It counts toward nothing until then.
