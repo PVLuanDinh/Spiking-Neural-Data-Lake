@@ -2343,6 +2343,7 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
     # `actors`: a posed trial's registry (the adapter's `held_items_of`); None = the committed one
     actor = (owner._g9_actors if actors is None else actors)[problem.id]
     (epoch,) = problem.teach_epochs(seed, 1)
+    kw["snap"] = actor.snapshot()  # one for every read: each leaves the actor as it found it
     return tuple(
         actor.read_held([[turn.text, turn.role, None] for turn in episode], pool=pool, **kw)
         == episode[-1].label
@@ -2519,6 +2520,7 @@ class CanonicalGrowthAdapter:
         feed_law=None,
         lifetime_batch=None,
         growth_fix=None,
+        pick_sets=None,
     ):
         """Bind the actual canonical owner, never a lookalike or a second learner. `scope` (G3 O4):
         a TRAIN pose's declared scope on a port Brain (see bind_engine)."""
@@ -2532,6 +2534,7 @@ class CanonicalGrowthAdapter:
             feed_law=feed_law,
             lifetime_batch=lifetime_batch,
             growth_fix=growth_fix,
+            pick_sets=pick_sets,
         )
         return adapter
 
@@ -2546,6 +2549,7 @@ class CanonicalGrowthAdapter:
         feed_law=None,
         lifetime_batch=None,
         growth_fix=None,
+        pick_sets=None,
     ):
         """Freeze supplied schedules/routing in the existing typed factory carrier.
 
@@ -2568,6 +2572,9 @@ class CanonicalGrowthAdapter:
 
         `growth_fix` (G3 growth fix, 2026-12-23): `check_growth_fix`'s block, frozen into the binding
         config; refused on the live home and on a served adapter. None: unchanged.
+
+        `pick_sets` (G10 set grant, g10-set-grant-DESIGN-1224.md): `posed_problem.PICK_SETS`, frozen into
+        the binding config: this reader may be given one solved problem's units. None: unchanged.
         """
         from snn_data_lake.engine.brain import Brain
         from snn_data_lake.instruments.joint_mask_search import RetentionSets
@@ -2685,6 +2692,8 @@ class CanonicalGrowthAdapter:
             config["feed_law"] = copy.deepcopy(feed_law)
         if growth_fix is not None:
             config["growth_fix"] = copy.deepcopy(growth_fix)
+        if pick_sets is not None:
+            config["pick_sets"] = pick_sets
         config_source = json.dumps(config, sort_keys=True, separators=(",", ":"), allow_nan=False)
         bound_factory = copy.deepcopy(factory)
         if "engine_binding" in bound_factory:
@@ -2725,6 +2734,8 @@ class CanonicalGrowthAdapter:
                     owner._g9_actors[self.problem.id].factory == bound_factory,
                     "G9_ENGINE_CONFIG_DRIFT: restored factory differs",
                 )
+                if pick_sets is not None:  # the door's bind asks this for a first pose
+                    owner._g9_set_offer(self.problem.id)
             else:
                 owner.bind_part_d_reader(bound_factory)
             self._o4_scope = copy.deepcopy(scope)
@@ -3452,8 +3463,7 @@ class CanonicalGrowthAdapter:
                             self.problem.id,
                             episode,
                             neuron_mask=[True] * len(actor.reader.learner.neurons),
-                            return_mask=[True]
-                            * (0 if actor.port is None else len(actor.port.rows)),
+                            return_mask=actor.open_rows(),
                             return_neutered=False,
                         )
                     taught += 1
@@ -3511,7 +3521,7 @@ class CanonicalGrowthAdapter:
             "turns": [[t.text, t.role, t.label] for t in episode],
             "shifted_label": None,
             "neuron_mask": [True] * len(actor.reader.learner.neurons),
-            "return_mask": [True] * (0 if actor.port is None else len(actor.port.rows)),
+            "return_mask": actor.open_rows(),
             "return_neutered": False,
         }
 
@@ -3568,7 +3578,7 @@ class CanonicalGrowthAdapter:
             )
             masks = {
                 "neuron_mask": [True] * len(twin.reader.learner.neurons),
-                "return_mask": [True] * (0 if twin.port is None else len(twin.port.rows)),
+                "return_mask": twin.open_rows(),
                 "return_neutered": False,
             }
             for n, epoch in enumerate(epochs):

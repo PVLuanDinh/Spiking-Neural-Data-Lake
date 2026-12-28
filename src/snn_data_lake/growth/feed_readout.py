@@ -846,9 +846,6 @@ def leave_joined_unit(pool, unit_id, ledger, *, pool_tag, read_held, readers):
         raise ValueError(
             f"REFUSED: pool index {unit} holds unit {pool._unit_ids.get(unit)!r}, not {unit_id!r}"
         )
-    born_with = sorted(str(r.problem_id) for r in readers if unit_id in getattr(r, "given", ()))
-    if born_with:  # JOIN-TEST-BRAIN-DESIGN-1228.md r2, 3.3: until a leave rule covers them
-        raise ValueError(f"REFUSED: HEARD: readers born with unit {unit_id!r}'s line: {born_with}")
     plan = pool.plan_leave(unit)
     record = dict(plan, unit_id=unit_id, pool=pool_tag, params=pool.apply_leave(plan, dry=True))
 
@@ -963,12 +960,6 @@ RESERVOIR_READ_SITES = {
     "growth/growth_loop.py::CanonicalGrowthAdapter.admit": (
         "fingerprint check of the feed law's pool at an admission; reads no line; no held items"
     ),
-    "instruments/shared_home.py::_start_factory": (
-        "pose of a test problem: the joined unit ids its reader is born with; no held items"
-    ),
-    "instruments/shared_home.py::join_solved": (
-        "test-brain join caller: judged via posed_problem.pool_readers; not live"
-    ),
     "engine/brain.py::Brain._settle_structure": (
         "persistence: compares THE reservoir's join and leave rows with the ledger's; no held items"
     ),
@@ -979,6 +970,9 @@ RESERVOIR_READ_SITES = {
     "engine/brain.py::Brain._g9_door": (
         "posed readers (the one posed check-and-effect body; _g9_apply_source delegates here): "
         "judged via posed_problem.pool_readers"
+    ),
+    "engine/brain.py::Brain._g9_grant_check": (
+        "posed readers (set grant): reads which unit is a live line, no line's value; no held items"
     ),
     "engine/brain.py::Brain._g9_port_join": (
         "posed readers (multi-problem port bind): hands the accessor to a staged PosedActor; judged "
