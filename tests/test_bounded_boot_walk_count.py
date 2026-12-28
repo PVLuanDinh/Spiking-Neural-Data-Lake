@@ -26,3 +26,45 @@ def test_one_reopen_reads_the_lake_four_times(monkeypatch):
         monkeypatch.setattr(home, "strict_episode_replay", counted_replay)
         B.make_brain(seed=0, persist=True).close()  # the reopen that is counted
     assert calls == {"pass": 1, "replay": 3}, calls
+
+
+def test_a_reopen_copies_the_posed_problems_no_more_often_with_more_rows(monkeypatch):
+    """2026-12-28: every chat, sleep or percept row, and every lesson after the last save, built the
+    whole carrier map again. RED: build the map in `_g9_replay_event` for each such row, and the
+    second count is higher. The sleep after the lessons is redone only if its digests match: they
+    hold the map."""
+    from test_g9_posed_actor import _teach
+    from test_multi_problem_port_2b import _port_brain
+    from test_multi_problem_port_2di import _twin_episode, _two
+    from test_multi_problem_port_2dii import _carriers
+    from test_r2_replay_hydration import _close_for_restart
+
+    maps = []
+    real = B.Brain._g9_carrier_map
+    monkeypatch.setattr(
+        B.Brain, "_g9_carrier_map", lambda self, *a, **k: maps.append(1) or real(self, *a, **k)
+    )
+    with _port_brain() as (brain, _):
+        _two(brain)  # the first one solved: its freeze row is read again at every reopen
+        counts = []
+        for n in (1, 6):
+            ixn = brain.brain._ixn
+            for i in range(n):
+                ixn.learn_turn(f"hello {n} {i}", ixn.responses[0])
+            assert brain._flush_interaction_learner()
+            brain._flush_interaction_learner = lambda *a, **k: True  # a kill: nothing more is saved
+            for _ in range(n):
+                _teach(brain, brain._g9_actors["ii.twin"], _twin_episode())
+            assert brain._r2_sleep_learning()
+            _teach(brain, brain._g9_actors["ii.twin"], _twin_episode())
+            before = _carriers(brain)
+            _close_for_restart(brain)
+            maps.clear()
+            brain = B.make_brain(seed=0, persist=True, multi_problem_port=True)
+            counts.append(len(maps))
+            assert brain._r2_fault is None and brain._g9_refused == {}
+            assert brain.brain._ixn._redo_count >= n + 2
+            assert _carriers(brain) == before
+            assert brain.brain._ixn._g9_carriers == brain._g9_carrier_map(brain._g9_actors)
+        brain.close()
+    assert counts[0] == counts[1], counts

@@ -7975,9 +7975,24 @@ class Brain:
         staged._g9_carriers = self._g9_carrier_map(actors)
         return actors
 
-    def _g9_replay_event(self, staged, actors, event, before_checkpoint):
+    def _g9_map_late(self, events, staged, actors, late):
+        """`events`, and before each that isn't a posed row, and after the last, the carrier map of the
+        posed rows since: a sleep's digests and the end of the walk read it, a posed row never does. One
+        map a row copied every problem at every lesson: a home stopped while it learned its 11th problem
+        took about 90 minutes to open (2026-12-28)."""
+        for event in events:
+            if late and event["kind"] != "posed_problem":
+                staged._g9_carriers = self._g9_carrier_map(actors)
+                late.clear()
+            yield event
+        if late:
+            staged._g9_carriers = self._g9_carrier_map(actors)
+            late.clear()
+
+    def _g9_replay_event(self, staged, actors, event, before_checkpoint, late=None):
         """Uses the SAME effect body, only after hydrate validates its full same-pass receipt (bounded
-        boot: the receipt by chain in hydrate's verify walk, under the log lock the brain holds)."""
+        boot: the receipt by chain in hydrate's verify walk, under the log lock the brain holds).
+        `late` (the boot's list, `_g9_map_late`): the effect's map is owed, not built here."""
         from snn_data_lake.readout.posed_problem import (
             BRACKET_MARKS,
             PosedActor,
@@ -7986,7 +8001,8 @@ class Brain:
         )
 
         if event["kind"] != "posed_problem":
-            self._g9_sync_context(ixn=staged, actors=actors)
+            if staged._g9_context is not None:  # else it changes no posed problem: the map stands
+                self._g9_sync_context(ixn=staged, actors=actors)
             return
         value = json.loads(event["source"])
         _need(
@@ -8016,6 +8032,7 @@ class Brain:
             if value["op"] == "solved" and "frozen" in value and value["problem_id"] in actors:
                 # the freeze set is read from its solve row, never recomputed (port step 2b)
                 actors[value["problem_id"]].population.freeze(value["problem_id"], value["frozen"])
+                staged._g9_carriers = self._g9_carrier_map(actors)
             # Existing COMPLETE carrier includes all effects through the common cursor.
             # Do not run those effects twice; the full global prefix is still verified.
             _need(
@@ -8161,6 +8178,9 @@ class Brain:
         actor.last_event_id = event["event_id"]
         self._g9_set_aside(staged, "displaced")
         staged._g9_context = None  # P11b: as _g9_publish_context
+        if late is not None:
+            late.append(pid)
+            return
         staged._g9_carriers = self._g9_carrier_map(actors)
 
     def _g9_port_join(self, actors, factory, born, *, replay=False):
@@ -11324,13 +11344,14 @@ class Brain:
                 # the apply walk refuse at its end, and a staged learner that fails is discarded.
                 from snn_data_lake.substrate.home import _log
 
+                late = []
                 with _log()._lock:
                     report = staged.hydrate(
-                        events,
+                        self._g9_map_late(events, staged, staged_actors, late),
                         receipt=receipt,
                         sleep_step={"rewirer": rewirer, "step": self._r2_sleep_step},
                         effect_actor=lambda ixn, row, before: self._g9_replay_event(
-                            ixn, staged_actors, row, before
+                            ixn, staged_actors, row, before, late
                         ),
                         checkpoint_prefix_digest=checkpoint_prefix_digest,
                     )
