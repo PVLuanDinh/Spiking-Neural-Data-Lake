@@ -1,6 +1,6 @@
 """`say.back` (G9 A4 and A4-shuf): a second text that only the brain's own last answer can answer.
 
-Design: /mnt/project-files/g9/return-problem-1228/DESIGN-1228-r3.md. Throwaway homes and G3's
+Design: /mnt/project-files/g9/return-problem-1228/DESIGN-1228-r4.md. Throwaway homes and G3's
 spent fixture seed 9900 only; no campaign seed is read.
 """
 
@@ -213,6 +213,23 @@ def test_only_the_answer_crosses_to_the_second_text(arm_id, monkeypatch, two_att
                 assert _heard(actor, monkeypatch, first, second, tp.GREET) == greet
             turned = _heard(actor, monkeypatch, FIRSTS[0], second, tp.GOAL, opposite=True)
             assert turned == greet  # the opposite of GOAL is what GREET would have sent
+
+
+def test_a_lesson_hears_what_a_judged_read_hears(monkeypatch, two_attempts):
+    """A first text hears nothing, a second one the first's answer alone: no older answer."""
+    seen, real = [], pp.PosedActor._turn_features
+
+    def turn_features(self, pool, turns, tau, afferents, *rest):
+        seen.append((turns[-1][0], [list(got) for got in afferents.values() if got]))
+        return real(self, pool, turns, tau, afferents, *rest)
+
+    monkeypatch.setattr(pp.PosedActor, "_turn_features", turn_features)
+    with home.throwaway_home(), _owner() as brain:
+        _grown(brain, "A0")
+    assert {text for text, _ in seen} == {*FIRSTS, *SECONDS}
+    assert not any(heard for text, heard in seen if text in FIRSTS)
+    after = [heard for text, heard in seen if text in SECONDS]
+    assert any(after) and all(len(got) == 1 for heard in after for got in heard)
 
 
 def _state(brain):

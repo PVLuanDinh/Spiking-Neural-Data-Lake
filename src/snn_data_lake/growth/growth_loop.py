@@ -3754,6 +3754,9 @@ class CanonicalGrowthAdapter:
                         (owner._g9_trial_apply if trial else owner._g9_apply_source)(rest)
                         break
                 for episode in epoch[offset:]:
+                    if self.problem.kind == "back" and taught % 2 == 0 and not trial:
+                        # a pair begins with no older answer under way, as it does when it is judged
+                        owner._g9_apply_source({"op": "reset", "problem_id": self.problem.id})
                     if trial:  # the trial door: the trial registry only, nothing journaled
                         owner._g9_trial_apply(self._trial_lesson(actor, episode))
                     else:
