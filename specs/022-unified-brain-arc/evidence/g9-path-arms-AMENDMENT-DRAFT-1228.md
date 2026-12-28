@@ -1,11 +1,12 @@
-# G9 path arms: what A1, A4, A0c, A3c, A0a and A3a are as built (DRAFT r3, 2026-12-28)
+# G9 path arms: what A1, A4, A0c, A3c, A0a and A3a are as built (r3, 2026-12-28)
 
-Status (2026-12-28): reviewer B SIGNED all seven points at r3. Reviewer A SIGNED 1, 3, 4, 5, 6 and 7 at r2; A's
-word on point 2, and on point 5's new pointer to R1.26, is open. The live-home count, 19 to 22, is signed by both. Reviewers C and D accept points 1 to 3 as code readers and ask for a dated line
-signed by A and B before any arm is read. Nothing here changes S1 to S10, and no seed is claimed.
+Status: SIGNED. Reviewers A and B signed all seven points at r3 on 2026-12-28 (2cd130307). The two sentences on
+how the fallback in point 2 is triggered were asked for with those signatures. Both also signed the
+live-home count, 19 to 22. Reviewers C and D accept points 1 to 3 as code readers and
+asked for this line. Nothing here changes S1 to S10, and no seed is claimed.
 Code: `readout/posed_path.py` (the changed signal), `instruments/g9_path_arms.py` (the arms).
 
-## For A and B to sign
+## Signed by A and B
 
 1. **Where the transport lives (replaces R1.15).** A0c, A3c, A0a and A3a change the drive of one posed
    problem's own copy of the reservoir, not THE reservoir. A swap on THE reservoir would change every
@@ -26,7 +27,10 @@ Code: `readout/posed_path.py` (the changed signal), `instruments/g9_path_arms.py
    control's mean rate is off from the brain's own by more than a factor of two, each control unit's bias
    is shifted until its mean rate over the TRAIN texts equals its own unit's. No label is used. The
    factor of two is judged on the mean over units, seed by seed, and one development seed outside it is
-   enough to trigger the shift (B). If that fails too, the arm is NOT TESTED. The shift is not built; it is needed only if the trigger fires.
+   enough to trigger the shift (B). The trigger is decided once, on the development seeds. If it fires, the
+   shift is applied to every control unit on every counted seed by the same procedure, never seed by seed
+   (A). If that fails too, the arm is NOT TESTED. The shift is not built; if it ever is, C, D or E reads it
+   first (A).
 3. **Limit on a null (P8).** The brain's percept grower has never been taught text. A null on A0c or A0a
    says little about transport as such. So no result of these arms lapses transport, and neither does an
    equivalence on both forms, while the percept grower has not learned the texts. Such a result reads
