@@ -292,10 +292,12 @@ def test_each_phase_starts_from_the_right_home_and_a_written_one_is_not_repeated
 
     monkeypatch.setattr(og.subprocess, "run", fake)
     monkeypatch.setattr(og, "__spec__", type("S", (), {"name": "x"}))
+    monkeypatch.setattr(gc, "code_identity", lambda: {"commit": "c", "machine": "m"})
     for _ in range(2):
         with pytest.raises(KeyboardInterrupt):
             og.run(9900, "five", str(tmp_path))
     og.run(9900, "five", str(tmp_path))
+    assert og.stops(og.load(str(path))) == {"old": 1, "new": 1}
     assert seen == [
         ("old", ""),
         ("old", ""),  # a stopped phase starts again, from the finished home before it
@@ -331,13 +333,32 @@ def test_a_restart_that_refuses_is_tried_once_more_and_then_ends_the_seed(tmp_pa
     assert og.run(9900, "five", str(tmp_path)) == rows and len(seen) == 2
 
 
-def test_a_phase_stopped_from_outside_writes_no_failure(tmp_path, monkeypatch):
-    stopped = lambda cmd, env: og.subprocess.CompletedProcess(cmd, -9)  # noqa: E731
+@pytest.mark.parametrize("code", [-11, -6, -7, -4, -8, 1, 0])  # 0: it ended and wrote nothing
+def test_a_restart_that_dies_in_compiled_code_twice_is_a_disturbance(tmp_path, monkeypatch, code):
+    path = tmp_path / "five-9900.jsonl"
+    rows = {name: row for name, row in _rows().items() if name in ("old", "new")}
+    lines = [{**row, "phase": name, "code": {"commit": "c"}} for name, row in rows.items()]
+    path.write_text("".join(json.dumps(line) + "\n" for line in lines))
+    monkeypatch.setattr(
+        og.subprocess, "run", lambda cmd, env: og.subprocess.CompletedProcess(cmd, code)
+    )
+    monkeypatch.setattr(og, "__spec__", type("S", (), {"name": "x"}))
+    monkeypatch.setattr(gc, "code_identity", lambda: {"commit": "c", "machine": "m"})
+    os.makedirs(tmp_path / "homes" / "five-9900" / "new")
+    rows = og.run(9900, "five", str(tmp_path))
+    word = og.verdict(rows, SEED)[0]
+    assert word == f"DISTURBED: restart failed 2 times: exit {code}" and not og.stops(rows)
+
+
+@pytest.mark.parametrize("code", og.OUTSIDE)
+def test_a_phase_stopped_from_outside_is_no_failure_but_is_listed(tmp_path, monkeypatch, code):
+    stopped = lambda cmd, env: og.subprocess.CompletedProcess(cmd, code)  # noqa: E731
     monkeypatch.setattr(og.subprocess, "run", stopped)
     monkeypatch.setattr(og, "__spec__", type("S", (), {"name": "x"}))
     with pytest.raises(og.subprocess.CalledProcessError):
         og.run(9900, "five", str(tmp_path))
-    assert og.load(str(tmp_path / "five-9900.jsonl")) == {}
+    rows = og.load(str(tmp_path / "five-9900.jsonl"))
+    assert rows == {"old": {"starts": 1, "failed": 0}} and og.stops(rows) == {"old": 1}
 
 
 def test_a_full_disk_is_not_a_failure_of_the_brain(tmp_path, monkeypatch):
@@ -346,8 +367,8 @@ def test_a_full_disk_is_not_a_failure_of_the_brain(tmp_path, monkeypatch):
 
     monkeypatch.setattr(gc, "make", full)
     monkeypatch.setattr(gc, "code_identity", lambda: {"commit": "c", "machine": "m"})
-    with pytest.raises(OSError):
-        og.main(["--seed", "9900", "--fixture", "five", "--out", str(tmp_path), "--phase", "old"])
+    args = ["--seed", "9900", "--fixture", "five", "--out", str(tmp_path), "--phase", "old"]
+    assert og.main(args) in og.OUTSIDE
     assert not os.path.exists(tmp_path / "five-9900.jsonl")
 
 

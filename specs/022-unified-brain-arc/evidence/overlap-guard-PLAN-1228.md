@@ -66,13 +66,15 @@ Per seed and fixture, in this order:
   was not learned, or a planted disturbance took no right answer. Such a seed says nothing.
 - **HELD**: everything else.
 
-**Phases that do not finish.** One stopped from outside (a kill, a lost machine, memory or disk run out)
-writes no row and starts again from the finished home before it, never half way. One that fails by itself
-writes the error and is run once more on the same seed. A second failure in `old`, `leak` or `retaught` ends
-the seed as NOT READ and goes to A and B with the error. Only an unfinished phase is ever run again: a finished
-one that shows a difference is DISTURBED at once. The runs should repeat exactly, so a failure in `new` or
-`restart` that is gone on the second try is a finding too. The seed may count as HELD, but MET is not called
-until the cause of each such failure is named and A and B have seen it.
+**Phases that do not finish.** Stopped from outside means SIGINT, SIGKILL, SIGTERM, or memory or disk run
+out. Such a phase starts again from the finished home before it, never half way, and the result lists how
+often each phase was stopped. Every other end without a reading is a failure by itself: an error, a crash in
+compiled code, an exit that wrote nothing. It is written down and the phase is run once more on the same seed.
+A second failure in `old`, `leak` or `retaught` ends the seed as NOT READ and goes to A and B with the error.
+Only an unfinished phase is ever run again: a finished one that shows a difference is DISTURBED at once. The
+runs should repeat exactly, so a failure in `new` or `restart` that is gone on the second try is a finding
+too. The seed may count as HELD, but MET is not called until the cause of each such failure is named and A and
+B have seen it.
 
 For the row:
 - **MET**: 12 of 12 read seeds HELD on each fixture.

@@ -35,7 +35,7 @@ import time
 import traceback
 
 from snn_data_lake.instruments import growth_confirm as gc
-from snn_data_lake.instruments.grow_on_failure import _machine_fault
+from snn_data_lake.instruments.grow_on_failure import MACHINE_FAULT, _machine_fault
 
 FIXTURES = {
     "five": {"old": ("gs.t0.q3.9", "gs.t1.p5.4", "gs.t2.q4.3"), "new": "gs.t3.q5.7"},
@@ -49,6 +49,9 @@ OLD_CORE = "many_brains.v2"
 SPLITS = ("teach", "validation", "future")
 PLANTS = ("leak", "retaught")
 PHASES = ("old", "new", "restart", *PLANTS)
+#: exits that say "stopped from outside": SIGINT, SIGKILL, SIGTERM, memory or disk run out. Every other end
+#: without a reading, a crash in compiled code too, is the brain's own failure (reviewer A, 2026-12-28)
+OUTSIDE = (-2, -9, -15, MACHINE_FAULT)
 TRIES = 2  # a phase that fails by itself is tried once more
 MIN_OLD = 2  # solved problems, or there is no "several"
 #: The run's seeds, both fixtures, in this order. All were spent by the grow-on-failure sweep of 2026-12-24
@@ -244,7 +247,7 @@ def phase(name, seed, fixture, rows):
 
 def verdict(rows, seed):
     """(word, details). A change counts before anything else; HELD needs a whole run and both plants seen."""
-    codes = [row["code"] for row in rows.values()]
+    codes = [row["code"] for row in rows.values() if "code" in row]
     broken = {
         name: f"{name} failed {TRIES} times: {row['why']}"
         for name, row in rows.items()
@@ -296,7 +299,8 @@ def verdict(rows, seed):
 
 def load(path):
     """{phase: row}; a line cut by a stop is left out and its phase runs again. A failed phase's row
-    has no reading. `failed` counts them and `why` stays, also when a later try works."""
+    has no reading. `failed` counts them and `why` stays, also when a later try works. `starts` counts
+    every start, so one that left nothing else was stopped from outside."""
     rows = {}
     if os.path.exists(path):
         with open(path, encoding="utf-8") as f:
@@ -305,10 +309,24 @@ def load(path):
                     row = json.loads(line)
                 except ValueError:
                     continue
-                before = rows.get(row["phase"], {})
-                failed = before.get("failed", 0) + ("read" not in row)
-                rows[row["phase"]] = {**before, **row, "failed": failed}
+                known = rows.setdefault(row["phase"], {"starts": 0, "failed": 0})
+                if "start" in row:
+                    known["starts"] += 1
+                    continue
+                known.update(row)
+                known["failed"] += "read" not in row
     return rows
+
+
+def stops(rows):
+    """{phase: how often it was stopped from outside}, for the report."""
+    left = {n: row["starts"] - row["failed"] - ("read" in row) for n, row in rows.items()}
+    return {name: n for name, n in left.items() if n > 0}
+
+
+def _write(path, row):
+    with open(path, "a", encoding="utf-8") as f:
+        f.write("\n" + json.dumps(row) + "\n")
 
 
 def _prepare(homes, name):
@@ -324,9 +342,13 @@ def _prepare(homes, name):
     return own
 
 
+def _code():
+    return {k: v for k, v in gc.code_identity().items() if k != "machine"}
+
+
 def run(seed, fixture, folder):
     """Every phase not yet written, each in its own process. The rows. A phase that fails by itself is
-    tried once more and then ends the seed; one stopped from outside writes no row and stops the run."""
+    tried once more and then ends the seed; one stopped from outside stops the run, and the next call starts it again."""
     from snn_data_lake.substrate.home import assert_not_live_home
 
     _need(
@@ -338,16 +360,20 @@ def run(seed, fixture, folder):
     os.makedirs(homes, exist_ok=True)
     for name in PHASES:
         while "read" not in (row := load(path).get(name, {})):
-            failed = row.get("failed", 0)
+            failed = row.get("failed", 0)  # a crash in compiled code writes no row: written below
             if failed >= TRIES:
                 return load(path)
             own = _prepare(homes, name)
             assert_not_live_home(own)
             env = {**os.environ, "NORD_HOME": own, "SNDL_LIVE_HOME_GUARD": "1"}
             args = ["--seed", str(seed), "--fixture", fixture, "--out", folder, "--phase", name]
+            _write(path, {"phase": name, "start": True})
             done = subprocess.run([sys.executable, "-m", __spec__.name, *args], env=env)
-            if load(path).get(name, {}).get("failed", 0) == failed:  # no failure was written
+            if done.returncode in OUTSIDE:
                 done.check_returncode()
+            now = load(path)[name]
+            if "read" not in now and now["failed"] == failed:
+                _write(path, {"phase": name, "why": f"exit {done.returncode}", "code": _code()})
     return load(path)
 
 
@@ -388,18 +414,17 @@ def main(argv=None):
         try:
             row = phase(args.phase, args.seed, args.fixture, load(path))
         except Exception as error:
-            if _machine_fault(error):  # memory or disk ran out: stopped from outside, no row
-                raise
             traceback.print_exc()
+            if _machine_fault(error):
+                return MACHINE_FAULT
             row = {"phase": args.phase, "why": repr(error)[:300]}
         gc._same_code(code)
         code.pop("machine")
-        with open(path, "a", encoding="utf-8") as f:
-            f.write("\n" + json.dumps({**row, "code": code}) + "\n")
+        _write(path, {**row, "code": code})
         return int("why" in row)
     rows = load(path) if args.read else run(args.seed, args.fixture, args.out)
     word, found = verdict(rows, args.seed)
-    print(json.dumps(found))
+    print(json.dumps({"changes": found, "stopped from outside": stops(rows)}))
     print(word)
     return 0
 
