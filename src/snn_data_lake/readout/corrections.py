@@ -4,6 +4,7 @@ One line, the same in the cockpit's chat and at the PC's command line:
 
   correct c1d: awl bun cab dip = GOAL        this saved text has another answer
   correct c1d: every awl bun = GOAL          every text with these words has another answer (the rule)
+  correct both: every yes no = yes           a group of two questions: when the first says yes, the second no
   correct c1d: undo                          take the newest rule back: one that still waits, else exactly the last corrected one
 
 " / " stands between two lines of a text, as in chat. Each line becomes one file in <home>/corrections. `step`
@@ -79,6 +80,36 @@ def _write(path, held):
     part.replace(path)
 
 
+def _web_group(brain, problem):
+    """The group with this name if it hears facts of the web, else None."""
+    actor = (brain._g9_actors or {}).get(problem)
+    web = actor is not None and "web" in (actor.factory.get("composite") or {})
+    return actor if web else None
+
+
+def _labels(brain, said):
+    """The case and the answer as the brain's labels: for a group that hears facts of the web, yes and no."""
+    from snn_data_lake.readout.posed_problem import web_labels
+
+    group = _web_group(brain, said["problem"])
+    facts = [word.lower() for word in [*said["words"], said["new"]]]  # a phone writes "Yes"
+    if group is None or not set(facts) <= {"yes", "no"}:
+        return said["words"], said["new"]
+    *words, new = web_labels(group.factory, facts)
+    return words, new
+
+
+def _spoken(brain, problem, label):
+    """An answer as the owner says it: yes or no for a group that hears facts of the web."""
+    from snn_data_lake.readout.posed_problem import web_labels
+
+    group = _web_group(brain, problem)
+    if group is None:
+        return label
+    words = dict(zip(web_labels(group.factory, ["yes", "no"]), ("yes", "no"), strict=True))
+    return words.get(label, label)
+
+
 def _try(brain, said, at, teacher):
     """What came of one correction, in one sentence."""
     who, pid, new = {"teacher": teacher, "time": at}, said["problem"], said.get("new")
@@ -86,13 +117,13 @@ def _try(brain, said, at, teacher):
         brain.undo_rule(pid, **who)
         return f"done: {pid} is exactly as it was before the last corrected rule."
     if "words" in said:
-        row = brain.correct_rule(pid, said["words"], new, **who)
+        row = brain.correct_rule(pid, *_labels(brain, said), **who)
         n, (follow, read), rest = len(row["texts"]), row["case"], row["rest"]
         if row["op"] == "correct_rule":
             return (
-                f"done: {n} saved answers of {pid} are {new} now, and so are all {read} texts of this kind "
-                f"that I was never taught. No other saved answer changed. Of {rest['read']} other new "
-                f"texts, {len(rest['changed'])} changed."
+                f"done: {n} saved answers of {pid} are {_spoken(brain, pid, row['new'])} now, and so are all {read} "
+                f"{'new questions' if 'said' in row else 'texts'} of this kind that I was never taught. No other "
+                f"saved answer changed. Of {rest['read']} other new ones, {len(rest['changed'])} changed."
             )
         return (
             f"not changed: I tried it on a copy of {pid}. {len(row['missed'])} of {n} saved answers did "
@@ -199,7 +230,10 @@ def chat(brain, message):
     try:
         # what every correction asks first
         actor, _ = brain._correct_copy(said["problem"], TEACHERS[0])
-        texts, old = actor.rule_check(said["words"], said["new"]) if "words" in said else ([], "")
+        texts, old = [], ""
+        if "words" in said:
+            texts, old = actor.rule_check(*_labels(brain, said), brain.rule_said(said["problem"]))
+            old = _spoken(brain, said["problem"], old)
     except PosedRefused as exc:
         if not str(exc).startswith("G9_TRIAL_OPEN"):
             return f"not changed: {exc}"

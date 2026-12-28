@@ -8507,6 +8507,7 @@ class Brain:
         with self._r2_lock:
             actor, trial = self._correct_copy(problem_id, teacher)
             turns = [[text, role, None] for text, role, _ in turns]
+            actor._correctable()  # by name, before a read that a group can't give without its parts
             old = actor.read_held(turns)
             actor.correct_check(turns, old, new)
             tried = trial()
@@ -8572,6 +8573,16 @@ class Brain:
             del self._g9_correct_pass
         return value
 
+    def rule_said(self, problem_id):
+        """What the two parts of a pairs.v1 group say on each of its saved texts, or None for any other problem."""
+        from snn_data_lake.readout.posed_problem import is_pairs
+
+        actor = self._g9_actors[problem_id]
+        if not is_pairs(actor.factory):
+            return None
+        n = len(actor.saved_episodes())
+        return [list(pair) for pair in self._g9_parts_say(problem_id, self._g9_actors, n)]
+
     def correct_rule(self, problem_id, words, new, *, teacher, time):
         """CORRECTION RULE, rule step (docs/handoff/rule-correction-1228/DESIGN-1228-r2.md): `teacher` says that every
         text of the solved problem with all of `words` has the answer `new`. ONE transaction, tried on a copy as
@@ -8582,34 +8593,46 @@ class Brain:
 
         with self._r2_lock:
             actor, trial = self._correct_copy(problem_id, teacher)
-            texts, old = actor.rule_check(words, new)
-            saved, unseen = actor.saved_episodes(), actor.never_taught(("validation", "future"))
-            case = [ep for ep in unseen if actor.in_case(words, ep)]
-            rest = [ep for ep in unseen if ep not in case]
+            said = self.rule_said(problem_id)
+            texts, old = actor.rule_check(words, new, said)
+            saved = [
+                (ep, None if said is None else said[k])
+                for k, ep in enumerate(actor.saved_episodes())
+            ]
+            if said is None:
+                unseen = [(ep, None) for ep in actor.never_taught(("validation", "future"))]
+                case = [ask for ask in unseen if actor.in_case(words, ask[0])]
+            else:  # a group's new questions: each saved text with every pair of answers it was not taught with
+                pairs = sorted({tuple(pair) for pair in said})
+                unseen = [(ep, list(p)) for ep, pair in saved for p in pairs if list(p) != pair]
+                case = [ask for ask in unseen if ask[1] == list(words)]
+            rest = [ask for ask in unseen if ask not in case]
             _need(
                 len(case) >= RULE_SEEN[0] and len(rest) >= RULE_SEEN[1],
                 f"RULE_UNSEEN: {len(case)} never-taught texts in this case and {len(rest)} outside it; "
                 f"a rule is judged on at least {RULE_SEEN[0]} and {RULE_SEEN[1]}",
             )
             before, was = (
-                [actor.read_held(ep) for ep in saved],
-                [actor.read_held(ep) for ep in rest],
+                [actor.read_held(ep, parts=p) for ep, p in saved],
+                [actor.read_held(ep, parts=p) for ep, p in rest],
             )
             tried = trial()
             lessons = tried._correct_texts(
-                [saved[k] for k in texts], new, actor.last_event_id, settle=True
+                [saved[k][0] for k in texts], new, actor.last_event_id, settle=True, said=said
             )
-            after = [tried.read_held(ep) for ep in saved]
+            after = [tried.read_held(ep, parts=p) for ep, p in saved]
             missed = [k for k in texts if after[k] != new]
             moved = [k for k, a in enumerate(after) if k not in texts and a != before[k]]
-            follow = sum(tried.read_held(ep) == new for ep in case)
+            follow = sum(tried.read_held(ep, parts=p) == new for ep, p in case)
             changed = [
-                [text for text, _, _ in ep]
-                for ep, a in zip(rest, was, strict=True)
-                if tried.read_held(ep) != a
+                [text for text, _, _ in ep] + list(p or ())
+                for (ep, p), a in zip(rest, was, strict=True)
+                if tried.read_held(ep, parts=p) != a
             ]
             value = {"problem_id": problem_id, "words": list(words), "texts": texts, "old": old}
             value |= {"new": new, "teacher": teacher, "time": time, "case": [follow, len(case)]}
+            if said is not None:
+                value["said"] = said
             value["rest"] = {"read": len(rest), "changed": changed}
             if missed or moved or follow < len(case) or len(changed) > RULE_REST * len(rest):
                 value |= {"op": "correct_rule_held", "missed": missed, "moved": moved}
@@ -8904,6 +8927,10 @@ class Brain:
         base = (q.factory.get("composite_solved") or {}).get("probe")
         if base is None:
             return 0, ("no solve baseline", {"composite": cid})
+        # a corrected rule is what this group is held to from then on, not what its mark recorded
+        fixed = {json.dumps(r["turns"]): r["new"] for r in q.factory.get("corrections", ())}
+        asked = [json.dumps(ep) for ep in q.saved_episodes()]
+        base = [fixed.get(ep, a) for ep, a in zip(asked, base, strict=True)]
         before = self._g9_composite_probe(cid, {})
         after = self._g9_composite_probe(cid, copies)
         changed = [
@@ -8914,6 +8941,8 @@ class Brain:
         found = [i for i, (s, b) in enumerate(zip(base, before, strict=True)) if b != s]
         if changed or found:
             fields = {"composite": cid, "changed": changed, "retention_loss_found": found}
+            if fixed:  # how many of these answers a correction gave, not the mark
+                fields["corrected"] = sum(ep in fixed for ep in asked)
             return len(base), ("composite held items changed", fields)
         return len(base), None
 

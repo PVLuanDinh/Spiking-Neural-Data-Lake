@@ -22,7 +22,7 @@ and turning the lookup on in the living brain is the owner's own yes after its t
 
 from snn_data_lake.readout.posed_problem import is_pairs
 from snn_data_lake.readout.taught_problems import LABELS
-from snn_data_lake.sensorimotor.web_inbox import ask, ask_again, is_on, take_inbox
+from snn_data_lake.sensorimotor.web_inbox import ask, ask_again, folder, is_on, take_inbox
 from snn_data_lake.sensorimotor.web_records import (
     LINES,
     NOTHING,
@@ -105,12 +105,44 @@ def look_again(brain):
     return [answer for answer in answers if answer]
 
 
+#: seconds between two looks when nothing waits
+EVERY = 3600.0
+
+
+def look_if_due(brain, looked, now):
+    """For the daemon, once per cycle, after the web test has passed and the owner said yes
+    (docs/handoff/rule-correction-1228/DESIGN-1228-r2.md, section 5): look again when a new word of the owner's
+    or a new answer waits, or EVERY seconds after the last look. Never while the brain practises, a trial is open
+    or it has a fault, and never without the lookup's own switch. Returns `looked` for the next call: when it
+    last looked and which files waited then. A look that failed counts, so it is not tried in every cycle."""
+    if (
+        not is_on()
+        or brain._practising
+        or getattr(brain._night_practice, "running", False)  # practice in pieces, between two too
+        or brain._g9_trial is not None
+        or brain._r2_fault is not None
+    ):
+        return looked
+    waits = set()
+    for path in [p for box in ("owner", "inbox") for p in folder(box).glob("*.json")]:
+        try:
+            waits.add((str(path), path.stat().st_mtime_ns))
+        except OSError:  # it went while it was listed, or can't be read now: it doesn't count
+            continue
+    if looked is not None and waits <= looked[1] and now - looked[0] < EVERY:
+        return looked
+    try:
+        look_again(brain)
+    except Exception as e:
+        print(f"[web-think] look-again err: {type(e).__name__}: {e}", flush=True)
+    return now, waits
+
+
 def main():
     from contextlib import nullcontext
     from types import SimpleNamespace
 
     from snn_data_lake.readout.posed_problem import COMPOSITE_PAIRS
-    from snn_data_lake.sensorimotor.web_inbox import folder
     from snn_data_lake.sensorimotor.web_records import (
         make_web_record,
         save_web_record,

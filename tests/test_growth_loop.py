@@ -1416,6 +1416,9 @@ def test_held_items_reads_each_taught_episode_through_the_given_pool_copy():
     class Group:  # it answers with its parts: they are read as if the same unit had left
         factory = {"composite": {"form": "pairs.v1", "parts": ["one", "two"]}}
 
+        def newest_label(self, episode):
+            return episode[-1].label
+
         def read_held(self, turns, *, pool=None, left_units=(), parts=None):
             heard.append((left_units, parts))
 

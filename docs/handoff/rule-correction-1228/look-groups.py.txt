@@ -1,0 +1,69 @@
+"""Practice look at one row of a group's rule (never evidence). usage: python -P look-groups.py.txt SEED [SEED ...]
+
+The seed sets the brain and the order of the lessons. For each used seed a fresh brain learns the web group "first yes, second no" from 16 lessons, twelve times over. Then each
+of its four rows gets the other answer through `Brain.correct_rule`, one at a time, and is taken back exactly. Printed per
+row: taken or held, lessons, new questions of the row that followed (of 12), other new questions that changed (of 36), and
+16 texts nobody taught, each asked with all four pairs: how many follow in the row, how many change outside it. Seconds.
+"""
+
+import json
+import sys
+import time
+
+import test_web_think
+from test_group_rule_correction import FLIP, GROUP, SAYS, WHO, _table
+from test_two_answers import pairs_factory
+from test_web_group import mark
+
+from snn_data_lake.engine.brain import make_brain
+from snn_data_lake.readout.posed_problem import web_labels
+from snn_data_lake.readout.taught_problems import Turn, growth_problem
+from snn_data_lake.substrate import home
+
+PROBLEM = growth_problem(GROUP)
+for seed in map(int, sys.argv[1:]):
+    with home.throwaway_home():
+        brain = make_brain(seed=seed, persist=True)
+        test_web_think.pairs_factory = lambda b, first, seed=seed: pairs_factory(b, first) | {"seed": seed}
+        test_web_think.bind(brain, problem=GROUP)
+        masks = {
+            "neuron_mask": [True] * len(brain._g9_actors[GROUP].reader.learner.neurons),
+            "return_mask": [True] * len(brain._g9_actors[GROUP].port.rows),
+            "return_neutered": False,
+        }
+        for text, *said, label in PROBLEM.items_in_order(seed, "teach", 12):
+            brain.learn_part_d_episode(GROUP, [Turn(text, "probe", label)], part_said=said, **masks)
+        mark(brain)
+        actor = brain._g9_actors[GROUP]
+        probe = brain._g9_composite_probe(GROUP, {})
+        (epoch,) = PROBLEM.teach_epochs(seed, 1)
+        right = sum(a == ep[-1].label for a, ep in zip(probe, epoch, strict=True))
+        start = _table(brain, 16)
+        for case in [(a, b) for a in SAYS for b in SAYS]:
+            now = start[case]
+            new = FLIP[max(set(now), key=now.count)]
+            t = time.time()
+            row = brain.correct_rule(GROUP, web_labels(actor.factory, case), new, **WHO)
+            took = round(time.time() - t, 1)
+            after = _table(brain, 16)
+            others = [p for p in start if p != case]
+            out = {
+                "seed": seed,
+                "right": right,
+                "case": case,
+                "new": new,
+                "op": row["op"],
+                "lessons": row.get("lessons"),
+                "case_follow": row["case"],
+                "rest_changed": len(row["rest"]["changed"]),
+                "missed": row.get("missed"),
+                "moved": row.get("moved"),
+                "untaught_follow": sum(a == new for a in after[case]),
+                "untaught_changed": sum(a != b for p in others for a, b in zip(after[p], start[p], strict=True)),
+                "s": took,
+            }
+            if row["op"] == "correct_rule":
+                brain.undo_rule(GROUP, **WHO)
+                out["undo_exact"] = _table(brain, 16) == start
+            print(json.dumps(out), flush=True)
+        brain.close()

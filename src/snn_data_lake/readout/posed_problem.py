@@ -1882,8 +1882,13 @@ def posed_source(value):
         def words(got):
             return type(got) is list and all(type(w) is str and w for w in got)
 
+        said = value.get("said", [])  # a group: what its two parts say on each saved text
         need(
-            set(value)
+            type(said) is list and all(words(pair) and len(pair) == 2 for pair in said),
+            "rule correction: said, two part answers for each saved text of a group",
+        )
+        need(
+            set(value) - {"said"}
             == common | {"words", "texts", "old", "new", "teacher", "time", "case", "rest"} | own
             and words([value[k] for k in ("old", "new", "teacher", "time")])
             and words(value["words"])
@@ -3762,7 +3767,7 @@ class PosedActor:
             self.undo_check()
             return
         if value["op"] in RULE_OPS:
-            texts, old = self.rule_check(value["words"], value["new"])
+            texts, old = self.rule_check(value["words"], value["new"], value.get("said"))
             _need(
                 [texts, old] == [value["texts"], value["old"]],
                 "CORRECT_OLD: the case is not answered now as the row says",
@@ -4242,12 +4247,15 @@ class PosedActor:
         _need(new in self.reader.labels and new != old, "CORRECT_LABEL: another known label")
         _need(self.read_held(turns) == old, "CORRECT_OLD: the reader does not answer `old` now")
 
-    def _correctable(self):
-        """The problems whose answers a teacher may correct, by name."""
+    def _correctable(self, group=False):
+        """The problems whose answers a teacher may correct, by name. `group`: also a pairs.v1 group."""
         from snn_data_lake.readout.taught_problems import growth_problem
 
         f = self.factory
-        _need("composite" not in f and "answer" not in f, "CORRECT_COMPOSITE: plain problems only")
+        _need(
+            ("composite" not in f and "answer" not in f) or (group and is_pairs(f)),
+            "CORRECT_COMPOSITE: plain problems only",
+        )
         _need(
             growth_problem(f["problem_id"]).kind not in CORRECT_KINDS_REFUSED,
             "CORRECT_KIND: a problem whose texts or answers differ by epoch",
@@ -4269,19 +4277,42 @@ class PosedActor:
         """Whether every one of `words` stands in this text, as a whole word."""
         return set(words) <= {word for text, _, _ in turns for word in text.split()}
 
-    def rule_check(self, words, new):
+    def rule_check(self, words, new, said=None):
         """The saved texts (by place) that a rule correction gives the answer `new`, and the one answer they
-        have now. Refused by name otherwise; nothing moves."""
-        self._correctable()
+        have now. Refused by name otherwise; nothing moves. A pairs.v1 group: `said` is what its two parts say on
+        each saved text, and `words` are the two part answers that name the case."""
+        self._correctable(group=True)
+        saved, group = self.saved_episodes(), is_pairs(self.factory)
+        _need(
+            group == (said is not None),
+            "RULE_SAID: a group, and only a group, needs its parts' answers",
+        )
+        if group:
+            _need(
+                "web" in self.factory["composite"],
+                "RULE_RECIPES: a group of recipes must also be judged on never-taught texts; not built yet",
+            )
+            _need(
+                new in web_labels(self.factory, ["yes", "no"]),
+                "RULE_FACT: the answer of a group that hears facts is yes or no",
+            )
+            _need(
+                len(said) == len(saved) and all(saved.count(ep) == 1 for ep in saved),
+                "RULE_SAID: one pair of part answers for each saved text, and no text twice",
+            )
+            _need(
+                len(words) == 2 and set(words) <= set(self.reader.labels),
+                "RULE_PAIR: a group's case is named by its two part answers, in the parts' order",
+            )
         _need(
             self.reader.code == READER_CODE_EVENT,
             "RULE_READER: only event.v1/raw; new texts did not follow a corrected case on event.v3/vrls160",
         )
         _need(new in self.reader.labels, "CORRECT_LABEL: another known label")
         now = {
-            k: self.read_held(e)
-            for k, e in enumerate(self.saved_episodes())
-            if self.in_case(words, e)
+            k: self.read_held(e, parts=pair)
+            for k, (e, pair) in enumerate(zip(saved, said or [None] * len(saved), strict=True))
+            if (list(words) == list(pair) if group else self.in_case(words, e))
         }
         texts = [k for k, answer in now.items() if answer != new]
         _need(
@@ -4304,7 +4335,7 @@ class PosedActor:
 
     def undo_check(self):
         """The newest corrected rule can be taken back exactly while the reader is as it left it."""
-        self._correctable()
+        self._correctable(group=True)
         undo = self.factory.get("rule_undo")
         _need(undo is not None, "UNDO_NONE: no corrected rule to take back")
         _need(
@@ -4316,7 +4347,25 @@ class PosedActor:
         """The lessons of a correction of one text."""
         return self._correct_texts([turns], new, event_id)
 
-    def _correct_texts(self, texts, new, event_id, settle=False):
+    def _paired_features(self, turns, pair):
+        """What a group's reader sees of one text when its parts say `pair`: `read_held`'s own read."""
+        snap = self.snapshot()
+        try:
+            self.port.reset_context()
+            comp = self.factory["composite"]
+            delivered = [
+                [f"{q}:{a}", o]
+                for q, a, o in zip(comp["parts"], pair, comp["offsets"], strict=True)
+            ]
+            pool = reservoir_fork(self.reader.reservoir_of())
+            pool.reset_carriers()
+            pool.count = 0
+            tau = self.reader.learner.tau
+            return self._turn_features(pool, turns, tau, self._arrivals(False, delivered))[0]
+        finally:
+            self.rollback(snap)
+
+    def _correct_texts(self, texts, new, event_id, settle=False, said=None):
         """The correction itself: lessons on the corrected texts until each reads `new`; if another saved answer
         moved, one pass over the other saved texts with the answers they had, and again. Only the reader learns.
         Returns the lessons taken; whether it worked is judged by the caller's own held reads.
@@ -4328,7 +4377,9 @@ class PosedActor:
         # each text as a held read has it: a reset fork of THE reservoir, no arrivals (`freeze_set`)
         x = [
             self._turn_features(reservoir_fork(self.reader.reservoir_of()), ep, tau, {})[0]
-            for ep in saved
+            if said is None
+            else self._paired_features(ep, said[k])
+            for k, ep in enumerate(saved)
         ]
         want = [learner.respond(v) for v in x]
         for k in at:
@@ -4390,7 +4441,9 @@ class PosedActor:
             saved = self.saved_episodes()
             turns = [saved[k] for k in value["texts"]]
             before = json.dumps(self.reader.learner._snapshot())
-            used = self._correct_texts(turns, value["new"], event_id, settle=True)
+            used = self._correct_texts(
+                turns, value["new"], event_id, settle=True, said=value.get("said")
+            )
             _need(used == value["lessons"], "CORRECT_REPLAY: not the lessons the trial took")
             row = {k: value[k] for k in ("old", "new", "teacher", "time")}
             self.factory = {
