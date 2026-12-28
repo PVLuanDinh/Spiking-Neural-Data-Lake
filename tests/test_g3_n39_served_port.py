@@ -215,14 +215,14 @@ def test_read_carry_every_served_grown_read_crosses_the_train_units_and_they_fir
     root, monkeypatch
 ):
     """READ-LEVEL carry probe (G10 N37.8 / P3 lapse rule): holding the TRAIN units in the population
-    is not enough; during the sitting every grown-segment read (gcode.latencies) includes the TRAIN
+    is not enough; during the sitting every grown-segment read (kept_latencies) includes the TRAIN
     units, and they produce spikes (a non-None latency) on the served items. Only the served actor
     reads in a sitting (the judge spies above), so these reads are the served actor's."""
     import snn_data_lake.growth.grown_code as gcode
 
     _opened(monkeypatch)
     script = _items_script(_gen_id(), SEED, epochs=3)
-    seen, real = [], gcode.latencies
+    seen, real = [], gcode.kept_latencies
 
     def spy(units, *r, **k):
         out = real(units, *r, **k)
@@ -235,7 +235,7 @@ def test_read_carry_every_served_grown_read_crosses_the_train_units_and_they_fir
         e.finish()
         with e.exam_copy(0) as copy:
             _no_items(monkeypatch)
-            monkeypatch.setattr(gcode, "latencies", spy)
+            monkeypatch.setattr(gcode, "kept_latencies", spy)
             _sitting(copy, script)
     assert seen and all(train <= set(ids) for ids, _ in seen)
     fired = [t for ids, out in seen for i, t in zip(ids, out, strict=True) if i in train]
@@ -432,7 +432,7 @@ def test_o4_served_pin_a_declared_served_id_sits_and_reads_the_scoped_train_unit
 
     _opened(monkeypatch)
     script = _items_script(_gen_id(), SEED, epochs=3)
-    seen, real = [], gcode.latencies
+    seen, real = [], gcode.kept_latencies
 
     def spy(units, *r, **k):
         out = real(units, *r, **k)
@@ -452,7 +452,7 @@ def test_o4_served_pin_a_declared_served_id_sits_and_reads_the_scoped_train_unit
         e.finish()
         with e.exam_copy(0) as copy:
             _no_items(monkeypatch)
-            monkeypatch.setattr(gcode, "latencies", spy)
+            monkeypatch.setattr(gcode, "kept_latencies", spy)
             monkeypatch.setattr(Brain, "close", close)
             receipt, out = _sitting(copy, script)
     assert len(out) == len(script) and receipt["units_admitted"] > 0

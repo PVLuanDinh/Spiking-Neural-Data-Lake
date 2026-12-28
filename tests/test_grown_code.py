@@ -361,3 +361,93 @@ def test_column_latencies_do_not_depend_on_the_callers_unit_order_down_to_the_by
     base = json.dumps(column_latencies(units, ranks, TAU, 1 / 3))
     for perm in (units[::-1], units[2:] + units[:2], [units[1], units[3], units[0], units[2]]):
         assert json.dumps(column_latencies(perm, ranks, TAU, 1 / 3)) == base
+
+
+def test_kept_latencies_is_latencies_bit_for_bit():
+    """`kept_latencies` shares one PSP table between the units (2026-12-28); `latencies` stays the
+    rule (and the capacity table is pinned to it)."""
+    import random
+
+    from snn_data_lake.growth.grown_code import GrownUnit, kept_latencies, latencies
+
+    rng, fired = random.Random(5), 0
+    for _ in range(200):
+        n = rng.choice([1, 16, 52])
+        units = tuple(
+            GrownUnit(
+                i,
+                tuple(
+                    rng.choice([0.0, rng.gauss(0, 1)]) for _ in range(n + rng.choice([-1, 0, 2]))
+                ),
+                rng.uniform(-0.1, 3),
+                rng.choice([1, 3, 12]),
+                1,
+                (0.0,),
+                rng.random() > 0.1,
+            )
+            for i in rng.sample(range(60), 12)
+        )
+        ranks = [rng.randint(0, 14) for _ in range(n)]
+        arrivals = {i: [(rng.uniform(-9, 8), rng.gauss(0, 1)) for _ in range(3)] for i in range(30)}
+        for afferents in (None, {}, arrivals):
+            one_by_one = latencies(units, ranks, 10.0, afferents=afferents)
+            assert kept_latencies(units, ranks, 10.0, afferents=afferents) == one_by_one
+            fired += sum(t is not None for t in one_by_one)
+    assert fired > 500
+
+
+def test_kept_latencies_times_a_text_once_for_a_tuple_of_units_and_answers_as_before(monkeypatch):
+    """With no arrival on its way the answer depends on (units, ranks, tau) alone (2026-12-28)."""
+    from snn_data_lake.growth import grown_code as gc
+
+    asked, slow = [], gc._latencies
+    monkeypatch.setattr(gc, "_latencies", lambda *a: asked.append(1) or slow(*a))
+    monkeypatch.setattr(gc, "_QUIET", [])
+    monkeypatch.setattr(gc, "_QUIET_ENTRIES", 6)
+    units = tuple(gc.GrownUnit(i, (1.0, 0.5 * i), 0.4, 3, 1, (0.0,)) for i in range(3))
+    other, late = units[:2], gc.GrownUnit(0, (1.0, 0.0), 0.4, 3, 1, (0.0,), False)
+    arrives = {0: [(0.0, 5.0)]}
+
+    def ask(us, ranks, tau=8.0, **kw):
+        n, got = len(asked), gc.kept_latencies(us, ranks, tau, **kw)
+        assert got == gc.latencies(us, ranks, tau, **kw)
+        got.append("the caller's own list")
+        return len(asked) - n
+
+    assert [ask(units, [0, 1]), ask(units, (0, 1)), ask(units, [0, 1], afferents={0: []})] == [
+        1,
+        0,
+        0,
+    ]
+    assert ask(units, [0, 1], 9.0) == 1  # another tau
+    assert ask(units, [0, 1], afferents=arrives) == ask(units, [0, 1], afferents=arrives) == 1
+    assert ask((late, *units[1:]), [0, 1]) == ask(other, [0, 1]) == 1  # other units
+    assert ask([*units], [0, 1]) == ask([*units], [0, 1]) == 1  # a list can change: never kept
+    assert [ask(other, r) for r in ([0, 1], [1, 0], [1, 1], [0, 0], [0, 0])] == [0, 1, 1, 1, 0]
+    sizes = [len(texts) * len(key[0]) for key, texts in gc._QUIET]
+    assert len(sizes) == 2 and max(sizes) <= 6  # texts times units
+
+
+def test_a_return_port_checks_a_population_once_and_refuses_a_changed_one(monkeypatch):
+    from dataclasses import replace
+
+    from snn_data_lake.growth import grown_code as gc
+
+    units = tuple(gc.GrownUnit(i, (1.0, 0.5), 0.4, 3, 1, (0.0,)) for i in range(3))
+    born = [
+        (u.unit_id, {"w_in": [1.0, 0.5], "sign": 1, "threshold": 0.4, "window": 3}) for u in units
+    ]
+    port = object.__new__(gc.GrownReturnPort)
+    port._learned = type("Half", (), {"factory": {"targets": [0, 1, 2], "birth_rows": born}})()
+    checked, slow = [], gc._check_unit
+    monkeypatch.setattr(gc, "_check_unit", lambda *a: checked.append(1) or slow(*a))
+    monkeypatch.setattr(gc, "_CHECKED", [])
+    first = port.validate_population(units)
+    first.clear()  # the caller's own dict
+    assert port.validate_population(units) == {u.unit_id: u for u in units} and len(checked) == 3
+    for bad in (units[:2], (replace(units[0], threshold=0.5), *units[1:]), [*units[:2]]):
+        with pytest.raises(ValueError, match="target"):
+            port.validate_population(bad)
+    port.factory["targets"].append(3)  # the port was bound to one more unit
+    with pytest.raises(ValueError, match="target membership"):
+        port.validate_population(units)
