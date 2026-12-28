@@ -1,0 +1,152 @@
+"""Lake replay against ring replay (G6-LAKE-REPLAY-PREREG-DRAFT-1228.md). Run from the repo root as
+  python run_lake.py --reds                       the reds on seed 12031; prints pass or fail, no score
+  python run_lake.py --practice OUT               seeds 12041-12048, after reviewers A and B say yes
+Records are written whole; nothing about the arms is printed. NORD_HOME must be a scratch home."""
+
+import copy
+import hashlib
+import json
+import pathlib
+import random
+import subprocess
+import sys
+
+from snn_data_lake.engine.staged_sleep_bout import learner_bout
+from snn_data_lake.instruments import g6_mask_binding as g
+from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.readout.interaction_learning import _utterance_key, text_features
+from snn_data_lake.substrate.home import throwaway_home
+
+WORDS = (
+    "river stone lamp paper copper wind garden mirror silver ladder pocket winter candle bridge orange "
+    "thunder basket velvet harbor pepper marble feather engine blanket coffee desert violin hammer island "
+    "rocket meadow button"
+).split()
+PASSES, BOUTS = 8, 7
+STAGES = [(n, {"presentations": p, "structural_candidates": None})
+          for n, p in (("nrem", 128), ("rem", 64), ("nrem", 128))]
+PHASES = (("D", 0), ("S", 3), ("B", 1), ("S", 2), ("C", 4))  # (set, index of its label)
+SIZES = {"D": 16, "S": 8, "B": 16, "C": 16}
+RED_SEED, PRACTICE = 12031, tuple(range(12041, 12049))
+
+
+def build(seed):
+    """The taught learner, its lake rows, its sets, and what each phase left behind."""
+    rng = random.Random(f"g6.lake:{seed}")
+    lines, seen = {}, set()
+    for name, n in SIZES.items():
+        lines[name] = []
+        while len(lines[name]) < n:
+            line = " ".join(rng.sample(WORDS, 4))
+            if frozenset(line.split()) not in seen:
+                seen.add(frozenset(line.split()))
+                lines[name].append(line)
+    u = tp.canonical_incumbent(seed)
+    events, learned = [], []
+    for name, li in PHASES:
+        label = u.responses[li]
+        for _ in range(PASSES):
+            order = list(lines[name])
+            rng.shuffle(order)
+            for line in order:
+                u.learn_turn(line, None, feedback=label)
+                events.append({"event_id": f"{len(events) + 1}-0", "kind": "teach",
+                               "source": _utterance_key(line), "target": label, "split": "train"})
+        learned.append([name, li, right(u, lines[name], li), len(lines[name])])
+    return u, events, lines, learned
+
+
+def right(u, lines, li):
+    return sum(u.respond(text_features(x, u.n_in)) == u.responses[li] for x in lines)
+
+
+def night(u, bout_seeds, events=None):
+    """One arm on its own copy. `events` None = the learner's own ring."""
+    v, shown, plans = copy.deepcopy(u), 0, []
+    for s in bout_seeds:
+        if events is None:
+            rep = learner_bout(v, STAGES, s)
+        else:
+            plans.append(g.lake_night(events, s))
+            rep = g.lake_bout(v, events, plans[-1], STAGES)
+        shown += rep.total_presentations()
+    return v, shown, plans
+
+
+def reads(v, lines):
+    return {
+        "D": right(v, lines["D"], 0), "B": right(v, lines["B"], 1), "C": right(v, lines["C"], 4),
+        "S_first": right(v, lines["S"], 3), "S_corrected": right(v, lines["S"], 2),
+        "weights": hashlib.sha256(json.dumps(v.weights()).encode()).hexdigest(),
+    }  # fmt: skip
+
+
+def seed_record(seed):
+    with throwaway_home():
+        u, events, lines, learned = build(seed)
+        keys = {n: {_utterance_key(x) for x in xs} for n, xs in lines.items()}
+        census = g.ring_census([(e["source"], e["target"]) for e in events],
+                               [k for *_, k in u._replay], keys)
+        broken = [f"{n} {got}/{of}" for n, _, got, of in learned if got != of]
+        if census["D"]["covered"]:
+            broken.append("D is still in the ring")
+        if not census["C"]["covered"]:
+            broken.append("C is not in the ring")
+        rec = {"seed": seed, "learned": learned, "census": census, "broken": broken}
+        if broken:
+            return rec
+        base = seed * 100
+        own = [base + b for b in range(1, BOUTS + 1)]
+        arms = {}
+        for name, seeds, ev in (("twin", [s + 50 for s in own], None), ("ring", own, None),
+                                ("lake", own, events)):
+            v, shown, plans = night(u, seeds, ev)
+            arms[name] = {**reads(v, lines), "presentations": shown, "plans": plans}
+        arms["none"] = {**reads(u, lines), "presentations": 0, "plans": []}
+        rec["arms"] = arms
+        if len({arms[a]["presentations"] for a in ("twin", "ring", "lake")}) != 1:
+            rec["broken"].append("the nights show different totals")
+        return rec
+
+
+def reds():
+    with throwaway_home():
+        u, events, lines, _ = build(RED_SEED)
+        seeds = [RED_SEED * 100 + b for b in range(1, BOUTS + 1)]
+        ring = reads(night(u, seeds)[0], lines)
+        out = {"the last 64 turns alone bring D back no more than the ring does":
+               reads(night(u, seeds, events[-64:])[0], lines)["D"] <= ring["D"]}
+        one, two = night(u, seeds, events), night(u, seeds, events)
+        out["the lake arm repeats exactly"] = (
+            one[0].weights() == two[0].weights() and one[1:] == two[1:])
+        first = next(e for e in events if e["target"] == u.responses[3])
+        plan = {**g.lake_night(events, 1), "ids": [first["event_id"]]}
+        try:
+            g.lake_bout(copy.deepcopy(u), events, plan, STAGES)
+            out["a corrected answer is refused"] = False
+        except g.MaskRefused:
+            out["a corrected answer is refused"] = True
+        return out
+
+
+def main(argv):
+    if argv == ["--reds"]:
+        got = reds()
+        print(json.dumps(got, indent=1))
+        return 0 if all(got.values()) else 1
+    if len(argv) == 2 and argv[0] == "--practice":
+        if subprocess.run(["git", "status", "--porcelain", "src"], capture_output=True, text=True).stdout:
+            raise SystemExit("src has uncommitted edits")
+        head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        out = pathlib.Path(argv[1])
+        out.mkdir(parents=True)  # refuses a second start in the same place
+        for seed in PRACTICE:
+            rec = {"commit": head, **seed_record(seed)}
+            (out / f"{seed}.json").write_text(json.dumps(rec, indent=1) + "\n", encoding="utf-8")
+            print(seed, "written", rec["broken"] or "")
+        return 0
+    raise SystemExit(__doc__)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))
