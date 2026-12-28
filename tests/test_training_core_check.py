@@ -17,6 +17,11 @@ def plain(terms):
     return v
 
 
+def exp_off(x):
+    """One last place too high; numpy's exp is math.exp itself on a machine without AVX-512."""
+    return math.nextafter(math.exp(x), math.inf)
+
+
 class Core:
     """The lesson loop and the forward pass written again from the rule, with one fault to plant."""
 
@@ -67,8 +72,8 @@ class Core:
                     for i in range(len(rows[label])) if f == "silent lines taught" else on:
                         old = rows[label][i]
                         new = old + d * step[b]
-                        if f == "the step from numpy's exp":
-                            new = old + d * (0.06 * float(np.exp(-1.0 / 8.0)))
+                        if f == "the step from an exp one last place off":
+                            new = old + d * (0.06 * exp_off(-1.0 / 8.0))
                         if f == "fused multiply-add":
                             new = math.fma(0.06 * d, math.exp(-1.0 / 8.0), old)
                         cap = band[b] if f == "a hard cap" else max(band[b], abs(old))
@@ -88,7 +93,7 @@ class Core:
         add = plain if f in ("a plain sum over a unit's inputs", "plain sums") else sum
 
         def psp(dt):
-            exp = np.exp if f == "a unit's drive from numpy's exp" else math.exp
+            exp = exp_off if f == "a unit's drive from an exp one last place off" else math.exp
             return float(exp(-dt / m["tau"])) if dt > 0 else 0.0
 
         for t, ranks in enumerate(c["ranks"].tolist()):
@@ -164,7 +169,7 @@ def test_a_second_exact_core_passes(taught, fed):
         "exact sums only within 1e-14",
         "float32 weights",
         "fused multiply-add",
-        "the step from numpy's exp",
+        "the step from an exp one last place off",
         "ties to the higher label",
         "> at the margin",
         "an exact difference",
@@ -195,7 +200,7 @@ def test_a_planted_lesson_fault_is_caught(taught, fault):
         "the pulse not equal",
         "a late equal pulse delivered",
         "a plain feed sum",
-        "a unit's drive from numpy's exp",
+        "a unit's drive from an exp one last place off",
         "a half rounded down",
     ],
 )
