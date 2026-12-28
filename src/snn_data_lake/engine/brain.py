@@ -5817,6 +5817,18 @@ class Brain:
         pending = None
         if human:
             pending, self._route_pending = self._route_pending, None
+            # a person's correction (docs/handoff/rule-correction-1228) ends here, before anything that can read
+            # its words as an arm command, or learn from them as talk
+            from snn_data_lake.readout import corrections
+
+            told = corrections.chat(self, message)
+            if told is not None:
+                return {
+                    "reply": told,
+                    "route": "correction",
+                    "somatic_recall": None,
+                    **self.state(),
+                }
         learned = self._learned_route(message, human)
         # SECOND-ORDER ACCESS: read whether the current content reliably reached global availability
         # through the spiking second-order monitor, and cache its hold. Consumes the workspace's
@@ -8458,36 +8470,17 @@ class Brain:
         text reads `new` and no other saved answer moved; else a `correct_held` row says why and nothing changes.
         Only this problem's own reader learns, so no other problem is read here. Never-taught texts whose answer
         changed are named in the row, not guarded. Returns the row."""
-        from snn_data_lake.readout.posed_problem import _need, correct_teacher
-
-        _need(
-            not self._g9_on_live_home(),
-            "CORRECT_LIVE: a correction has no live caller yet (dormant; the first live use is Luan's)",
-        )
-        correct_teacher(teacher)
         with self._r2_lock:
-            _need(problem_id in (self._g9_actors or {}), "correct: no such posed actor")
-            _need(self._g9_trial is None, "G9_TRIAL_OPEN: a posed trial is open")
-            parts = [
-                q
-                for q, a in self._g9_actors.items()
-                if problem_id in (a.factory.get("composite") or {}).get("parts", ())
-            ]
-            _need(not parts, f"CORRECT_PART: {parts} are answered through {problem_id}")
-            actor = self._g9_actors[problem_id]
+            actor, trial = self._correct_copy(problem_id, teacher)
             turns = [[text, role, None] for text, role, _ in turns]
             old = actor.read_held(turns)
             actor.correct_check(turns, old, new)
-            copies, _ = self._g9_copy_slice(self._g9_slice_pids(problem_id))
-            staged = {**self._g9_actors, problem_id: copies[problem_id]}
-            _need(
-                copies[problem_id].held_digest() == actor.held_digest(),
-                "CORRECT_UNSOUND: the copy is not the problem, to the last bit, before any change",
-            )
+            tried = trial()
+            staged = {**self._g9_actors, problem_id: tried}
             before = self.held_output_record(problem_id)
             unseen = actor.never_taught()
             was = [actor.read_held(ep) for ep in unseen]
-            lessons = copies[problem_id]._correct_lessons(turns, new, actor.last_event_id)
+            lessons = tried._correct_lessons(turns, new, actor.last_event_id)
             after = self.held_output_record(problem_id, staged)
             at = actor.saved_episodes().index(turns)
             pairs = zip(before["items"], after["items"], strict=True)
@@ -8498,19 +8491,109 @@ class Brain:
             changed = [
                 [text for text, _, _ in ep]
                 for ep, a in zip(unseen, was, strict=True)
-                if copies[problem_id].read_held(ep) != a
+                if tried.read_held(ep) != a
             ]
             value["never_taught"] = {"read": len(unseen), "changed": changed}
             if fixed and not moved:
                 value |= {"op": "correct", "lessons": lessons}
             else:
                 value |= {"op": "correct_held", "fixed": fixed, "moved": moved}
-            self._g9_correct_pass = problem_id
-            try:
-                self._g9_apply_source(value)
-            finally:
-                del self._g9_correct_pass
-            return value
+            return self._correct_apply(value)
+
+    def corrections_off(self):
+        """CORRECT_LIVE: on the live home nothing is corrected, and no line that waits is touched."""
+        return self._g9_on_live_home()
+
+    def _correct_copy(self, problem_id, teacher):
+        """What every correction asks first. Returns the actor, and a call that copies it for the trial."""
+        from snn_data_lake.readout.posed_problem import _need, correct_teacher
+
+        _need(
+            not self.corrections_off(),
+            "CORRECT_LIVE: a correction has no live caller yet (dormant; the first live use is Luan's)",
+        )
+        correct_teacher(teacher)
+        _need(problem_id in (self._g9_actors or {}), "correct: no such posed actor")
+        _need(self._g9_trial is None, "G9_TRIAL_OPEN: a posed trial is open")
+        parts = [
+            q
+            for q, a in self._g9_actors.items()
+            if problem_id in (a.factory.get("composite") or {}).get("parts", ())
+        ]
+        _need(not parts, f"CORRECT_PART: {parts} are answered through {problem_id}")
+        actor = self._g9_actors[problem_id]
+
+        def trial():
+            copies, _ = self._g9_copy_slice(self._g9_slice_pids(problem_id))
+            _need(
+                copies[problem_id].held_digest() == actor.held_digest(),
+                "CORRECT_UNSOUND: the copy is not the problem, to the last bit, before any change",
+            )
+            return copies[problem_id]
+
+        return actor, trial
+
+    def _correct_apply(self, value):
+        self._g9_correct_pass = value["problem_id"]
+        try:
+            self._g9_apply_source(value)
+        finally:
+            del self._g9_correct_pass
+        return value
+
+    def correct_rule(self, problem_id, words, new, *, teacher, time):
+        """CORRECTION RULE, rule step (docs/handoff/rule-correction-1228/DESIGN-1228-r2.md): `teacher` says that every
+        text of the solved problem with all of `words` has the answer `new`. ONE transaction, tried on a copy as
+        `correct_posed` is. It is taken only if every saved text of the case reads `new`, no other saved answer
+        moved, every never-taught text of the case reads `new` too, and at most RULE_REST of the other never-taught
+        texts changed. Else a `correct_rule_held` row says why and nothing changes. Returns the row."""
+        from snn_data_lake.readout.posed_problem import RULE_REST, RULE_SEEN, _need
+
+        with self._r2_lock:
+            actor, trial = self._correct_copy(problem_id, teacher)
+            texts, old = actor.rule_check(words, new)
+            saved, unseen = actor.saved_episodes(), actor.never_taught(("validation", "future"))
+            case = [ep for ep in unseen if actor.in_case(words, ep)]
+            rest = [ep for ep in unseen if ep not in case]
+            _need(
+                len(case) >= RULE_SEEN[0] and len(rest) >= RULE_SEEN[1],
+                f"RULE_UNSEEN: {len(case)} never-taught texts in this case and {len(rest)} outside it; "
+                f"a rule is judged on at least {RULE_SEEN[0]} and {RULE_SEEN[1]}",
+            )
+            before, was = (
+                [actor.read_held(ep) for ep in saved],
+                [actor.read_held(ep) for ep in rest],
+            )
+            tried = trial()
+            lessons = tried._correct_texts(
+                [saved[k] for k in texts], new, actor.last_event_id, settle=True
+            )
+            after = [tried.read_held(ep) for ep in saved]
+            missed = [k for k in texts if after[k] != new]
+            moved = [k for k, a in enumerate(after) if k not in texts and a != before[k]]
+            follow = sum(tried.read_held(ep) == new for ep in case)
+            changed = [
+                [text for text, _, _ in ep]
+                for ep, a in zip(rest, was, strict=True)
+                if tried.read_held(ep) != a
+            ]
+            value = {"problem_id": problem_id, "words": list(words), "texts": texts, "old": old}
+            value |= {"new": new, "teacher": teacher, "time": time, "case": [follow, len(case)]}
+            value["rest"] = {"read": len(rest), "changed": changed}
+            if missed or moved or follow < len(case) or len(changed) > RULE_REST * len(rest):
+                value |= {"op": "correct_rule_held", "missed": missed, "moved": moved}
+            else:
+                value |= {"op": "correct_rule", "lessons": lessons}
+            return self._correct_apply(value)
+
+    def undo_rule(self, problem_id, *, teacher, time):
+        """Take the newest corrected rule of `problem_id` back: its reader gets the exact weights it had before,
+        so nothing is learned and no limit is asked. ONE transaction. Returns the row."""
+        with self._r2_lock:
+            actor, _ = self._correct_copy(problem_id, teacher)
+            actor.undo_check()
+            value = {"op": "correct_rule_undo", "problem_id": problem_id}
+            return self._correct_apply(value | {"teacher": teacher, "time": time})
 
     def retire_posed_unit(self, problem_id, unit_id, *, ledger):
         """The retire guard (C+D 2026-12-05 20:56Z, rule Q; chat leg 21:00Z; folds 21:09Z; row in
@@ -9087,10 +9170,10 @@ class Brain:
                 getattr(self, "_g9_consolidate_pass", None) == value.get("problem_id"),
                 "CONSOLIDATE_ONE_TRANSACTION: a consolidate row goes through consolidate_posed",
             )
-        if value.get("op") in posed_problem.CORRECT_OPS:
+        if value.get("op") in (*posed_problem.CORRECT_OPS, *posed_problem.RULE_OPS):
             _need(
                 getattr(self, "_g9_correct_pass", None) == value.get("problem_id"),
-                "CORRECT_ONE_TRANSACTION: a correction goes through correct_posed",
+                "CORRECT_ONE_TRANSACTION: a correction goes through correct_posed, correct_rule or undo_rule",
             )
         if (
             mode == "live"
