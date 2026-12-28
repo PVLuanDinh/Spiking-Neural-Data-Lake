@@ -32,7 +32,8 @@ no drift, lower is drift.
     NOT READABLE on S1's source (measured 2026-12-28, seed 9900): a `column.v1` unit first fires at the
     last step of its window, so on c1d (every window 4) no link can act inside another unit's window and
     every wiring gives the same answers. `G9_A8_INERT` refuses that row instead of reporting "no
-    difference". P3 DISPOSITION: dormant, `WIRING` is None; owner the G9 arms thread; review and, without
+    difference" (R1.24 of the prereg draft: NOT TESTED, held as R1.20 holds A7). `reachable` is the count
+    that reopens it. P3 DISPOSITION: dormant, `WIRING` is None; owner the G9 arms thread; review and, without
     a use, deletion by 2027-02-28.
 """
 
@@ -459,6 +460,30 @@ def _crossings_moved(actor, texts):
     return moved
 
 
+def reachable(units, texts, tau):
+    """The share of `units` a link could act in on at least one of `texts`, whatever the wiring: another unit
+    fires at least one step before the unit's own first spike, or before its window ends when it is silent
+    (an arrival adds nothing in the step it lands). Reviewers A and B, 2026-12-28: counted for each growth
+    source before any A8 seed; at 0 the arm is not run."""
+    from snn_data_lake.growth.grown_code import latencies
+    from snn_data_lake.readout import inseparable_problem as ip
+
+    units = sorted((dataclasses.replace(u, pre=(), depth=0, chain=0) for u in units), key=_uid)
+    reached = set()
+    for text in texts:
+        fired = latencies(units, ip.ranks(text), tau)
+        first = min((t for t in fired if t is not None), default=None)
+        if first is not None:  # the earliest unit itself never passes: its limit is `first`
+            reached |= {
+                u.unit_id for u, t in zip(units, fired) if first < (u.window if t is None else t)
+            }
+    return len(reached) / len(units)
+
+
+def _uid(unit):
+    return unit.unit_id
+
+
 def check_wiring_arm(form):
     """The arm's red: the brain's units hold exactly the drawn links, each of the form's kind, and the links
     reach at least one spike. Returns what the wiring is, and what its forms cannot match."""
@@ -482,11 +507,14 @@ def check_wiring_arm(form):
         inside = sum(int(column[i] == column[j]) for i, j in edges)
         if form == "imposed" and inside != len(edges):
             raise G9ArmRefused(f"G9_A8_COLUMNS: {len(edges) - inside} links leave their column")
-        moved = _crossings_moved(
-            actor, sorted({e[-1].text for ep in kw["teach_schedule"] for e in ep})
-        )
+        texts = sorted({e[-1].text for ep in kw["teach_schedule"] for e in ep})
+        moved = _crossings_moved(actor, texts)
+        reach = reachable(actor.units, texts, actor.reader.learner.tau)
         if not moved:
-            raise G9ArmRefused("G9_A8_INERT: no link moves any unit's spike on the taught texts")
+            raise G9ArmRefused(
+                "G9_A8_INERT: no link moves any unit's spike on the taught texts; "
+                f"share of units a link could reach: {reach:.3f}"
+            )
         um = _distances(plan["xy"])
         n, degree = len(ids), np.bincount([k for e in edges for k in e], minlength=len(ids))
         return {
@@ -506,6 +534,7 @@ def check_wiring_arm(form):
             "draws": plan["draws"],
             "links_shared_with": plan["shared"],
             "spikes_moved": moved,
+            "reachable_units": reach,
         }
 
     return check

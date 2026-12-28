@@ -870,3 +870,24 @@ lines; whether it changes their answers is NOT YET MEASURED, since no learner so
 The lifting amendment for R1.21, R1.22, the T117a line (section 6 item 1, R1.1, R1.6), joins-off pilots, the
 retention endpoint (E-RET), the 2026-12-14 tie rule (presized twin = A5 / leg L2; cost leg C-COST) and decision 2 is
 `LIFTING-AMENDMENT-1214.md` in this folder. Until C and D confirm it, every line above stands as written.
+
+### R1.24 A8 is NOT TESTED on G9's signed growth source, dated 2026-12-28 (DRAFT, pre-data; reviewers A and B agreed the content, owe the wording)
+
+1. **Status.** A8 can't be read until G9's growth source gives units that a link can reach. It is held as R1.20 holds A7:
+   the campaign reports "wiring between grown units: not tested", never "makes no difference", and G-R9 (vii) stays not
+   tested.
+2. **Why.** A `column.v1` unit (S1's source) first fires at the last step of its window. Measured on fixture seed 9900: on
+   c1d all 135 windows are 4 and all 801 first spikes fall on the last step; on ii.twin all windows are 3 and all 270 do. An
+   arrival adds nothing in the step it lands, so no link acts inside another unit's window, and the imposed, random and
+   rule-drawn wirings give the same answers. M1 has not been measured.
+3. **What reopens it.** Before any A8 seed: the share of units with at least one taught text on which another unit fires at
+   least one step before the unit's own first spike, or before its window ends when it is silent
+   (`g9_wiring_freeze.reachable`). At 0 the arm is not run. The smallest useful share is proposed from practice on spent
+   seeds and signed by A and B; when only some units can be reached, the power check is done on those links alone.
+4. **When it is counted.** On one spent seed when M1 is registered, and again for each new growth source, `column.v2`
+   included.
+5. **The arms.** A8-imp, A8-rand and the drawn reference A8-rule are built and off (`g9_wiring_freeze.WIRING` is None).
+   A8-rule is drawn by our code from the measured distance rule, never grown; it decides nothing and never stands in for A0.
+   Owner: the thread that built them ("Build G9's wiring and freeze controls"). With no growth source with reachable units
+   planned by 2027-02-28, they are deleted. Attachment of units to the pool is a different question, near A2, and would need
+   its own row and name.

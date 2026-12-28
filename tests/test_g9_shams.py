@@ -70,8 +70,10 @@ def test_the_return_path_carries_nothing_on_the_signed_pose_and_says_so(kind):
 
 
 def test_a_sham_whose_hook_is_not_transparent_refuses(monkeypatch):
-    real = g9_path_arms.pool_read
-    monkeypatch.setattr(g9_path_arms, "pool_read", lambda *a: [2.0 * v for v in real(*a)])
+    real = (
+        g9_path_arms.pool_read
+    )  # the reader takes 0.0 or 1.0 on each line, so the order is turned
+    monkeypatch.setattr(g9_path_arms, "pool_read", lambda *a: real(*a)[::-1])
     with pytest.raises(G9ArmRefused, match="^G9_SHAM_MOVED"):
         _teach("A1-sham")
 

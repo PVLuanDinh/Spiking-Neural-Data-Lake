@@ -158,8 +158,25 @@ def test_the_engines_own_gates_refuse_a_linked_unit(monkeypatch, gate):
 def test_links_that_reach_no_spike_refuse_as_they_do_between_column_units(opened):
     # a c1d column unit first fires at the last step of its window: no link can act on another
     with home.throwaway_home(), _owner() as brain:
-        with pytest.raises(G9ArmRefused, match="^G9_A8_INERT"):
+        with pytest.raises(G9ArmRefused, match=r"^G9_A8_INERT.*reach: 0\.000$"):
             _arm("A8-rand").teach(brain, "c1d")
+
+
+def test_a_unit_is_reachable_only_when_another_fires_before_its_last_chance():
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.readout import inseparable_problem as ip
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    text = next(iter(PROBLEMS["c1d"].teach_epochs(SEED, 1)))[0][-1].text
+    n = len(ip.ranks(text))
+
+    def unit(uid, threshold, window):  # every input at weight 1: the drive rises with each word
+        return GrownUnit(uid, (1.0,) * n, threshold, window, 1, (0.0, 0.0))
+
+    early, late, silent = unit(1, 0.01, 4), unit(2, 0.01, 1), unit(3, 1e9, 4)
+    assert wf.reachable([early, late], [text], 8.0) == 0.0  # both fire in the first step
+    assert wf.reachable([early, silent], [text], 8.0) == 0.5  # the silent one has steps left
+    assert wf.reachable([early, unit(3, 1e9, 1)], [text], 8.0) == 0.0  # its window is over
 
 
 def test_a_wiring_arm_whose_links_were_dropped_refuses(opened, monkeypatch):
