@@ -13,7 +13,7 @@ import pytest
 from test_g3_shared_home import FOUR, SEED, _answers, _script, _small
 
 from snn_data_lake.growth import set_steps as ss
-from snn_data_lake.growth.growth_loop import LedgerError
+from snn_data_lake.growth.growth_loop import FLOOR_STOPPED, LedgerError
 from snn_data_lake.instruments import growth_confirm as gc
 from snn_data_lake.instruments import shared_home as sh
 from snn_data_lake.readout import posed_problem as pp
@@ -795,7 +795,7 @@ def _run_to(m, brain, point, how):
     return name, plan[asked:], left
 
 
-@pytest.mark.parametrize("point", POINTS)
+@pytest.mark.parametrize("point", [p for p in POINTS if p != "after a batch"])
 def test_8_a_stopped_run_ends_as_the_same_run_without_a_stop(brain, whole, monkeypatch, point):
     with monkeypatch.context() as m:
         name, to_come, _ = _run_to(m, brain, point, KeyboardInterrupt())
@@ -803,13 +803,40 @@ def test_8_a_stopped_run_ends_as_the_same_run_without_a_stop(brain, whole, monke
         left = _plan(monkeypatch, to_come)
         rec = _teach(again)
         assert rec.state == "SOLVED", _end(again)
-        got, want = _result(again), whole[name]
-        lost = point == "after a batch"  # spent and named; the next batch is another one
-        assert rec.spend_units == {"kept": 0, "grown": 9}[name] + 9 * lost
-        assert sh.outcome(again, NEW)["batches_lost"] == lost
-        if lost:  # so the last reader's weights are its own
-            got, want = got[:4] + got[5:], want[:4] + want[5:]
-        assert not left and got == want
+        assert rec.spend_units == {"kept": 0, "grown": 9}[name]
+        assert sh.outcome(again, NEW)["batches_lost"] == 0
+        assert not left and _result(again) == whole[name]
+
+
+def test_8_a_batch_that_a_stop_took_is_spent_and_growth_goes_on(brain, whole, monkeypatch):
+    """Without a floor, as amendment (p) 9 has it: four attempts on what is left, then the next
+    batch. No step is made again."""
+    with monkeypatch.context() as m:
+        _, passes, _ = _run_to(m, brain, "after a batch", KeyboardInterrupt())
+    with _next(brain) as again:
+        left = _plan(monkeypatch, [*FOUR, *passes])
+        rec = _teach(again)
+        assert rec.state == "SOLVED" and not left, _end(again)
+        assert rec.spend_units == 18 and sh.outcome(again, NEW)["batches_lost"] == 1
+        got, want = _result(again), whole["grown"]
+        # the state, the sets' attempts, the ranking, how many units it holds, the old units
+        assert [got[i] for i in (0, 2, 3, 5, 7)] == [want[i] for i in (0, 2, 3, 5, 7)]
+
+
+def test_8_a_stop_inside_the_first_growth_of_a_floor_ends_the_problem_by_name(brain, monkeypatch):
+    """The one exception to "a stop goes on" (A and B, 2026-12-28 13:38Z): amendment (p) 14 point 6
+    holds in this home, and the exam starts that arm again from its saved copy of the start."""
+    floor = {"source": "column.v2", "floor": "floor99.v1"}
+    with monkeypatch.context() as m, pytest.raises(KeyboardInterrupt):
+        _plan(m, GROWN)
+        m.setattr(f"{__name__}.STOPPED", [KeyboardInterrupt()])
+        _units_in_the_trial(m, brain)
+        _teach(brain, **floor)
+    tries = _tries(brain)
+    with _next(brain) as again:
+        left = _plan(monkeypatch, ["pass"])
+        assert _teach(again, **floor).state == "UNSOLVED" and left == ["pass"]
+        assert _end(again)[0] == FLOOR_STOPPED and _tries(again) == tries
 
 
 def test_8_one_crash_goes_on_and_a_second_one_at_another_attempt_ends_the_run(brain, monkeypatch):
