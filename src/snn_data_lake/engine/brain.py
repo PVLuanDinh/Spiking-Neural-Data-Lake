@@ -8964,7 +8964,6 @@ class Brain:
         from types import SimpleNamespace
 
         from snn_data_lake.growth.growth_loop import held_items, level_passed, practice_rest
-        from snn_data_lake.instruments.combined_skill import BUILD_KIND, WRONG
         from snn_data_lake.readout import posed_problem as pp
         from snn_data_lake.readout.posed_problem import _need
         from snn_data_lake.readout.taught_problems import growth_problem
@@ -9003,7 +9002,7 @@ class Brain:
                     )
             stand = self._relearn_stand_in(born)
             built = parts and any(
-                r.get("kind") == BUILD_KIND and r.get("problem_id") == problem_id
+                r.get("kind") == pp.COMBINED_BUILD_KIND and r.get("problem_id") == problem_id
                 for r in self._g9_store.events()
             )
         rest = partial(practice_rest, stand)
@@ -9076,7 +9075,7 @@ class Brain:
                 value |= {"attempts": [], "saved": None, "lost": [], "groups": []}
                 self._g9_mark_append({**value, "why": str(exc), **at})
             raise pp.PosedRefused(f"RELEARN_FAILED: {exc}") from exc
-        good = wrong <= (WRONG if comp else 0)
+        good = wrong <= (pp.COMBINED_WRONG if comp else 0)
         rights, passed = [*rights, good], good
         if pp.growth_exam(tried.factory) == "exam.v2":
             try:

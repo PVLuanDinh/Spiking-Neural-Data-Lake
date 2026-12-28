@@ -474,6 +474,7 @@ LISTED = {
         "PosedActor._out_deposit",  # 2
         "PosedActor._effect",  # 10
         "PosedActor.restore",  # 8, 13: a copy
+        "PosedActor.read_pair",  # silenced units for one held read, put back in its `finally`
         "sync_actor_context",  # 1
         "grown_out_deposit",  # 1, 2: returns units, its two callers write them
     },

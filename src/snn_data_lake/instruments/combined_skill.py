@@ -25,10 +25,7 @@ from snn_data_lake.readout import taught_problems as tp
 from snn_data_lake.readout.posed_problem import retention_digest
 
 TRY_KIND = "combined_try"  # nothing to build: the pair, or none, and its wrong exam answers
-BUILD_KIND = (
-    "combined_build"  # a try that passed, and what `grow_pairs` needs; before the first birth
-)
-WRONG = 2  # exam texts of 128
+BUILD_KIND, WRONG = pp.COMBINED_BUILD_KIND, pp.COMBINED_WRONG  # the brain reads them too
 
 
 def pair_of(said, labels):

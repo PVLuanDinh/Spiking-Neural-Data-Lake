@@ -195,6 +195,7 @@ LABEL_READS = {
         "CanonicalGrowthAdapter.bind_engine": "the open problem's own schedule",
         "CanonicalGrowthAdapter._retention_read": "newest_label for the final turn",
         "CanonicalGrowthAdapter._trial_lesson": OPEN,
+        "CanonicalGrowthAdapter.attempt": OPEN,
         "CanonicalGrowthAdapter.attempt.read": OPEN,
         "CanonicalGrowthAdapter.exam": OPEN,
         "CanonicalGrowthAdapter.four_refits": OPEN,

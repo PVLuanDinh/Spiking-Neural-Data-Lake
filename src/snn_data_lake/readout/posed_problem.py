@@ -2178,6 +2178,9 @@ COLD_TEACH_V = 2
 #: certificate's separator INSTALLED, never learned; dormant (CONSOLIDATE_LIVE)
 CONSOLIDATE_OPS = ("consolidate",)
 CONSOLIDATE_V = "certificate_install_v1"
+#: a night's combined skill (`instruments/combined_skill.py`): the ledger row of a try that passed, with what
+#: `grow_pairs` needs, before the first birth; and how many of the 128 exam texts may be wrong
+COMBINED_BUILD_KIND, COMBINED_WRONG = "combined_build", 2
 INSTALLED_PROVENANCE = "certificate-installed, not learned"
 SOLVED_INSTALLED = "SOLVED-INSTALLED"
 SOLVED_LEARNED = "SOLVED-LEARNED"
