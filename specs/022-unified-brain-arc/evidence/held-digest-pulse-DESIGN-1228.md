@@ -1,6 +1,6 @@
-# The never-forget check covers how a neuron is heard: DESIGN r1
+# The never-forget check covers how a neuron is heard: DESIGN r2
 
-Dec 28, 2026. For reviewers A and B. Owed by section 5 of the signed text `two-answers-group-DESIGN-1227.md` (by 2027-02-28).
+Dec 28, 2026. For reviewers A and B. A signed r1 with the lines marked (A), which are in. Owed by section 5 of the signed text `two-answers-group-DESIGN-1227.md` (by 2027-02-28).
 No counted run follows from this text and no seed is claimed. Tests use hand-placed units on throwaway homes.
 
 ## 1. What was wrong
@@ -31,8 +31,14 @@ fires on one of its texts (tested). It does not change here.
 | a form this build doesn't know | unread | unread |
 
 **Why "unread" for an old seal.** It holds no trace of the pulse, so nobody can tell from it whether a pulse was lost since. "Held"
-would be the silent pass, "moved" the false alarm. What to do with "unread": ask the problem again, and store a new seal only
-if the answers are right.
+would be the silent pass, "moved" the false alarm.
+
+**What "unread" leads to (A).** It is never counted as held. The problem is asked again. All answers right: a new seal is
+written. Any answer wrong: no new seal, and it is reported as moved. Otherwise a wrong problem would stay "unread" for ever
+and look harmless.
+
+**The old form ends (A).** `held_digest(old=True)` is removed once no home with an old seal has to be opened. Looked at by
+2027-02-28, by the architecture thread.
 
 ## 3. Brains saved before
 - They open as before. No row or saved state changes, and no reader of a row asks for 64 characters (they ask for a text).
@@ -41,6 +47,8 @@ if the answers are right.
 - No code in the engine compares a digest from the lake today, but one: the practice list of the web lookup (off, not on main)
   compares the group's digest with the one on an old answer. After this change each such answer is worked out again once.
   That is harmless, and we leave that code alone.
+- `part_reads` on a lesson's row keeps the first 16 characters of a part's digest: now `v2:` and 13 characters. Nobody compares
+  them. Such a short piece can't be judged by `held_digest_check` and is never compared across builds (A).
 - A run that is stopped and goes on under a newer build must not compare the two forms with `==`. Runs are pinned to one
   commit, so none does.
 
