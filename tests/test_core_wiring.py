@@ -410,10 +410,10 @@ def test_a_full_machine_and_an_engine_error_are_named_as_before(
 ):
     real = type(ready)._g9_trial_core
 
-    def trial_core(self, values):
+    def trial_core(self, values, repeat):
         with monkeypatch.context() as m:
             _raising(m, type(ready) if where == "brain" else where, name, error)
-            return real(self, values)
+            return real(self, values, repeat)
 
     monkeypatch.setattr(type(ready), "_g9_trial_core", trial_core)
     with pytest.raises(type(error)):
@@ -455,7 +455,7 @@ def test_a_refusal_leaves_the_trial_to_the_engine(ready, monkeypatch, why, chang
         trace.returns += 1
         return w, trace
 
-    def trial_core(self, values):
+    def trial_core(self, values, repeat):
         trial = self._g9_trial
         actor = trial["actors"][TWO]
         with monkeypatch.context() as m:
@@ -472,7 +472,7 @@ def test_a_refusal_leaves_the_trial_to_the_engine(ready, monkeypatch, why, chang
                 sent[-1]["shifted_label"] = "GOAL"
             elif change:
                 sent.append({**sent[0], **change})
-            said = real(self, sent)
+            said = real(self, sent, repeat)
             assert _whole([actor, trial["ops"]]) == before and "core" not in trial
         return said
 
