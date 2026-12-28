@@ -37,8 +37,10 @@ Topology, units, feed and pool are therefore A0's exactly, and the pair costs no
              stay (reviewer D, 2026-12-28: a learned weight on a line no text uses would only make the
              reader quiet). Each neuron keeps its weights and loses their places.
 
-The label neurons have no threshold: the largest drive answers. So the row counts, per twin, the reads in
-which no label neuron had a positive drive (`undriven`), and the taught texts' active lines.
+An untrained reader also answers with labels the problem never teaches, so A9's plain score can be 0 where
+guessing between the taught labels gets half. Reviewers A and B (2026-12-28, after a rehearsal on 9900 read
+A9 at 0 of 48) decide A9 and A0-shuf on the score limited to the taught labels, `taught_score` in every
+read (`g9_recut_run.among_taught`); the plain score is reported.
 
 A switch that did not take refuses by the arm's name.
 """
@@ -47,7 +49,6 @@ import contextlib
 import copy
 import math
 import random
-from unittest import mock
 
 from snn_data_lake.instruments.g9_arms import FEED_LAW, SOURCE, Control, G9ArmRefused
 
@@ -200,23 +201,6 @@ def _active_lines(actor, pid):
     return sorted(active)
 
 
-@contextlib.contextmanager
-def _drives(learner):
-    """The label neurons' drives at each answer. On the class: the learning digest holds every attribute
-    of the learner itself, so nothing may be set there during a read."""
-    cls, seen = type(learner), []
-    real = cls._label_drives
-
-    def watched(self, code):
-        drives = real(self, code)
-        if self is learner:
-            seen.append(list(drives))
-        return drives
-
-    with mock.patch.object(cls, "_label_drives", watched):
-        yield seen
-
-
 def _start_weights(actor, pid, lines):
     return [list(n.w) for n in actor._start_learner().neurons], {}
 
@@ -280,14 +264,7 @@ def twin(arm_id, weights_of):
                         f"G9_A0-shuf_NOT_A_SHUFFLE: {pid}: {row}",
                     )
                 rows[pid] = row
-            with contextlib.ExitStack() as watch:
-                seen = {
-                    pid: watch.enter_context(_drives(actor.reader.learner))
-                    for pid, actor in brain._g9_actors.items()
-                }
-                yield rows
-            for pid, drives in seen.items():
-                rows[pid]["undriven"] = sum(max(d) <= 0 for d in drives)
+            yield rows
         finally:
             for n, w in kept:
                 n.w = w
@@ -310,6 +287,9 @@ CONTROLS = {
 # ---- self-check -----------------------------------------------------------------------------------
 
 
+LABELS_PLANTED = ("SAFETY", "GOAL", "GREET")  # c1d teaches the last two
+
+
 def planted_brain(taught=True, moved_row=False):
     """A stand-in for a saved A0: one posed problem whose real event reader is trained or not."""
     from types import SimpleNamespace as Bag
@@ -317,17 +297,17 @@ def planted_brain(taught=True, moved_row=False):
     from snn_data_lake.readout.posed_problem import _reader_learner
 
     def start():
-        return _reader_learner(["YES", "NO"], 9900, "event.v1/raw")
+        return _reader_learner(list(LABELS_PLANTED), 9900, "event.v1/raw")
 
     learner = start()
     if taught:
-        learner.interact([float(i % 6 == 0) for i in range(learner.n_in)], "NO", _record=False)
+        learner.interact([float(i % 6 == 0) for i in range(learner.n_in)], "GREET", _record=False)
     percept = [float(i % 3 == 0) for i in range(learner.n_in)]  # a third of the lines ever spike
     pool = Bag(reset_carriers=lambda: None)
     port = Bag(weights=[0.3 if moved_row else 0.2], rows=[{"weight": 0.2}])
-    reader = Bag(learner=learner, labels=["YES", "NO"], seed=9900, code="event.v1/raw")
+    reader = Bag(learner=learner, labels=list(LABELS_PLANTED), seed=9900, code="event.v1/raw")
     reader.drive = Bag(_pool=pool)
-    actor = Bag(reader=reader, port=port, units=[Bag(out=(0.0, 0.0))], _start_learner=start)
+    actor = Bag(reader=reader, port=port, units=[Bag(out=(0.0,) * 3)], _start_learner=start)
     actor._turn_features = lambda *_: (percept, None, None)
     return Bag(_g9_actors={"c1d": actor})
 

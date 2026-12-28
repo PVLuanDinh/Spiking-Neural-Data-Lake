@@ -174,22 +174,26 @@ def test_a_twin_that_leaves_a0s_weights_in_place_refuses_and_an_error_puts_them_
     assert [n.w for n in neurons] == before
 
 
-def test_a_shuffle_that_moves_a_line_no_taught_text_uses_refuses_and_quiet_reads_are_counted():
+def test_a_shuffle_that_moves_a_line_no_taught_text_uses_refuses():
     def everywhere(actor, pid, lines):
         return fc._shuffled(actor, pid, list(range(actor.reader.learner.n_in)))
 
     brain = fc.planted_brain()
-    learner = brain._g9_actors[PID].reader.learner
     with pytest.raises(G9ArmRefused, match="^G9_A0-shuf_NOT_A_SHUFFLE"):
         with fc.twin("A0-shuf", everywhere)(brain):
             pass
-    percept = [1.0] * learner.n_in
-    with fc.CONTROLS["A9"].read(brain) as rows:
-        learner.respond(percept)
-        for n in learner.neurons:  # planted: a reader nothing drives
-            n.w = [-1.0] * learner.n_in
-        learner.respond(percept)
-    assert rows[PID]["undriven"] == 1
+
+
+def test_a_read_is_scored_among_the_taught_labels_and_a_guess_counts_as_one():
+    names, right = ["SAFETY", "GOAL", "GREET"], ["GREET", "GREET", "GOAL", "GOAL"]
+    assert names[0] not in tp.LABELS
+    drives = [[9.0, 1.0, 2.0], [9.0, 2.0, 1.0], [9.0, 1.0, 1.0], [9.0, -2.0, -1.0]]
+    assert rr.among_taught(tp.PROBLEMS[PID], SEED, names, drives, right) == {
+        "taught_labels": ["GOAL", "GREET"],
+        "taught_right": 1,  # then one wrong, a tie and a silent read
+        "taught_guesses": 2,
+        "taught_score": 2.0,
+    }
 
 
 def test_a_twin_is_refused_as_a_taught_arm_and_on_any_arm_but_a0():
@@ -226,10 +230,13 @@ def test_the_twins_are_read_from_a0s_saved_brain_in_the_fresh_process():
     assert len({did["A9"]["twin"], did["A9"]["trained"], did["A0-shuf"]["twin"]}) == 3
     assert did["A0-shuf"]["stream"] == f"g9:a0-shuf:{SEED}:{PID}"
     for a in ("A9", "A0-shuf"):
-        assert 0 < did[a]["active_lines"] <= did[a]["lines"] and did[a]["undriven"] <= intact["n"]
+        assert 0 < did[a]["active_lines"] <= did[a]["lines"]
         (read,) = twins[a]["reads"]
         assert (read["split"], read["n"]) == (intact["split"], intact["n"])
         assert read["answers"] != intact["answers"]
+        assert set(read["taught_labels"]) == set(tp.LABELS)
+        assert read["right"] <= read["taught_score"] < read["n"]
+    assert intact["taught_score"] >= intact["right"]
     json.dumps(row)
 
 

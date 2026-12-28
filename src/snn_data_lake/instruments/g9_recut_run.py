@@ -40,6 +40,7 @@ import os
 import subprocess
 import sys
 import time
+from unittest import mock
 
 BORN_N = 256  # the joins-off pilot pool (amendment section 4: "born 256 pool")
 SEEDS = {
@@ -143,6 +144,45 @@ def eret_split(problem, seed):
     return "future", "held-out"
 
 
+@contextlib.contextmanager
+def answer_drives(learner):
+    """(the label neurons' drives, the answer) at each pick of `learner`. Watched on the class: the learning
+    digest holds every attribute of the learner itself, so nothing may be set there during a read."""
+    cls, seen = type(learner), []
+    pick = cls._pick
+
+    def watched(self, drives):
+        answer = pick(self, drives)
+        if self is learner:
+            seen.append((list(drives), self.responses[answer]))
+        return answer
+
+    with mock.patch.object(cls, "_pick", watched):
+        yield seen
+
+
+def among_taught(problem, seed, names, drives, labels):
+    """The read scored again with answers limited to the labels of the problem's TAUGHT texts (reviewers
+    A and B, 2026-12-28): only the pick changes. A read with a tie, or with no positive drive, among them
+    is a guess and counts 1 / their number."""
+    epoch = [e for es in problem.teach_epochs(seed, 1) for e in es]
+    taught = {turn.label for episode in epoch for turn in episode if turn.label is not None}
+    at, right, guesses = [i for i, name in enumerate(names) if name in taught], 0, 0
+    for d, label in zip(drives, labels, strict=True):
+        best = max(d[i] for i in at)
+        top = [names[i] for i in at if d[i] == best]
+        if best <= 0 or len(top) > 1:
+            guesses += 1
+        else:
+            right += top[0] == label
+    return {
+        "taught_labels": [names[i] for i in at],
+        "taught_right": right,
+        "taught_guesses": guesses,
+        "taught_score": right + guesses / len(at),
+    }
+
+
 def eret_read(brain, problem_id, seed, silenced=None):
     """The one learning-OFF read of `problem_id` through the brain's posed read path. Each read
     journals a durable `posed_problem` read event in the scratch home; it moves no weight. With
@@ -155,7 +195,16 @@ def eret_read(brain, problem_id, seed, silenced=None):
         raise G9RunRefused(f"G9_SEED_MISMATCH: taught on {actor.reader.seed}, read on {seed}")
     split, kind = eret_split(problem, seed)
 
+    picks = []
+
     def route(episode):
+        with answer_drives(actor.reader.learner) as seen:
+            answer = posed(episode)
+        if episode[-1].role == "probe":
+            picks.extend(seen[-1:])  # the read is worked out twice (validated, then applied)
+        return answer
+
+    def posed(episode):
         return brain.read_part_d_episode(
             problem_id,
             episode,
@@ -174,6 +223,11 @@ def eret_read(brain, problem_id, seed, silenced=None):
         return out
 
     reads = learning_off(lambda: learning_digest(brain), read)
+    names = actor.reader.learner.responses
+    _need_run(  # no pick at all: a control that answers without the drives, and has no such score
+        not picks or [given for _, given in picks] == [answer for answer, _ in reads],
+        f"G9_DRIVES: {problem_id}: the drives kept are not those behind the answers",
+    )
     (cpu_s,) = spent
     right = sum(answer == label for answer, label in reads)
     return {
@@ -183,6 +237,11 @@ def eret_read(brain, problem_id, seed, silenced=None):
         "right": right,
         "n": len(reads),
         "answers": [answer for answer, _ in reads],
+        **(
+            among_taught(problem, seed, names, [d for d, _ in picks], [label for _, label in reads])
+            if picks
+            else {"taught_score": None}
+        ),
         "cpu_s": cpu_s,
         **({"silenced": len(silenced)} if silenced else {}),
     }
