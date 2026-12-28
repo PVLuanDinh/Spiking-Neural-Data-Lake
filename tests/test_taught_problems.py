@@ -4,6 +4,8 @@ U / U_S fixtures read through a stateless reader, the predicate (B9), the budget
 learning OFF (B12), with every P2 red. No Brain is built; seeds are the dev block 8000-8003 and
 the exposed scratch seed 8900."""
 
+from pathlib import Path
+
 import pytest
 
 from snn_data_lake.instruments import delayed_cue as dc
@@ -60,9 +62,49 @@ def test_future_d_refused_to_learners_and_open_to_construction_checks():
     p = tp.PROBLEMS["c1d"]
     with pytest.raises(PermissionError):
         p.episodes(8000, "future_d")
-    assert len(p.construction_episodes(8000, "future_d")) == 48
+    assert len(p.construction_episodes(8000, "future_d", purpose="construction_check")) == 48
+    assert p.presentations(8000, "future_d") == 48  # a count is no read
     with pytest.raises(ValueError):
         tp.PROBLEMS["i.S0C1"].construction_episodes(8000, "future_d")
+
+
+@pytest.mark.parametrize("purpose", [None, "", "growth", "g6d", "construction_check "])
+def test_future_d_needs_a_declared_purpose_on_every_route(purpose):
+    """2026-12-23: an offline script read future_d on 9900-9907 by the public path, by mistake."""
+    p = tp.PROBLEMS["c1d"]
+    for read in (
+        lambda: p.construction_episodes(8000, "future_d", purpose=purpose),
+        lambda: p._episodes(8000, "future_d", 0, purpose),
+        lambda: p._items(8000, "future_d", purpose),
+    ):
+        with pytest.raises(PermissionError, match="declare one of"):
+            read()
+    assert p.construction_episodes(8000, "future", purpose=purpose)  # other splits are unchanged
+    assert len(p.construction_episodes(8000, "future_d", purpose="g6d_resolve")) == 48
+
+
+def test_only_known_sources_reach_the_raw_partition_or_declare_a_purpose():
+    """The raw partition functions return every split, future_d included, and cannot ask why. So who
+    calls them is a list: a new caller reds here and is read by a person. The same for a declared
+    purpose."""
+    import re
+
+    src = Path(tp.__file__).resolve().parents[1]
+    raw = re.compile(r"\b(combo_partition|c1dw_partition)\(")
+    declared = re.compile(r"g6d_resolve|purpose=\"construction_check\"")
+    found = {"raw": set(), "declared": set()}
+    for f in src.rglob("*.py"):
+        text = f.read_text(encoding="utf-8")
+        for name, pattern in (("raw", raw), ("declared", declared)):
+            if pattern.search(text):
+                found[name].add(f.relative_to(src).as_posix())
+    assert found["raw"] == {
+        "readout/taught_problems.py",
+        "instruments/delayed_cue.py",  # B13 / B14, learner-free
+        "instruments/g6_mask_binding.py",  # the planted population's fixture
+        "instruments/g9_recut_run.py",  # split sizes and disjointness
+    }
+    assert found["declared"] == {"readout/taught_problems.py"}
 
 
 def test_future_d_not_reachable_through_any_learner_path():

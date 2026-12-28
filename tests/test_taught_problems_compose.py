@@ -121,7 +121,7 @@ def test_the_cue_words_collide_with_no_registered_vocabulary():
             eps = [e for epoch in p.teach_epochs(seed, 1) for e in epoch]
             eps += p.episodes(seed, "validation") + p.episodes(seed, "future")
             if p.kind == "combo":
-                eps += p.construction_episodes(seed, "future_d")
+                eps += p.construction_episodes(seed, "future_d", purpose="construction_check")
             for e in eps:
                 texts |= {turn.text for turn in e}
     assert not words & {w for text in texts for w in text.split()}
