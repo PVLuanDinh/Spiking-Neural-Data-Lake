@@ -657,6 +657,12 @@ refit, the verdicts, and the tick of the last row the gate was fed. Not reviewed
 - With no record, a malformed one, or no matching tick, the gate is rebuilt from the rows, and |LP| is read for the newest row only.
 - A problem's state (`_problems`) is not saved: the growth loop feeds it before every decision.
 
-Still not saved: the chat beliefs. Reviewer A's condition (2026-12-28): if the first live restart comes before 2027-01-31, either they are
-saved by then or Luan is told beforehand that this restart loses them. The line for Luan (reviewer B): "forgets what it believed about the
-person it talked to".
+The chat beliefs: 7.8.
+
+### 7.8 Dated note, 2026-12-28: the chat beliefs
+
+Replaces the chat-belief line at the end of 7.6. A thirtieth record, `chat_beliefs`, holds where each object was last said to be, what the person
+and the brain each saw of it (`_recursive_tom`), and the object last spoken of (`_tom_obj`). `_false_beliefs` is computed from them at the
+load, as after every statement. So the first live restart that writes and then reads this record no longer forgets what the brain believed about
+the person it talked to. A brain already running on older code still forgets it at its first restart onto this code: nothing was
+written. Luan is told that beforehand (reviewers A and B). Nothing of 7.3 is left without a record. Not reviewed yet.
