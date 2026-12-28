@@ -2000,7 +2000,7 @@ def check_engine_binding(config):
             and type(config.get("scope", {})) is dict
             and type(config.get("growth_fix", {})) is dict  # checked: growth_loop.check_growth_fix
             and type(config.get("feed_law", {})) is dict
-            and config.get("pick_sets", PICK_SETS) == PICK_SETS
+            and config.get("pick_sets", PICK_SETS) in (PICK_SETS, PICK_EVERY_SET)
         ),
         "complete engine binding carrier",
     )
@@ -2468,6 +2468,10 @@ def _composite_lines(x, tau, window, role, exact):
 #: G10 set grant (g10-set-grant-DESIGN-1224.md): the bind setting under which a reader may be given one
 #: solved problem's units, and the start record that names the sets it may be given
 PICK_SETS = "one_set.v1"
+#: 5.5's report-only value: this reader may be given every offered set, and units of its own beside them.
+#: Only on a home that holds a REPORT_ONLY_KIND record; no judged read takes such a brain
+PICK_EVERY_SET = "report_only_many.v1"
+REPORT_ONLY_KIND = "report_only_home"
 SET_OFFER_KIND = "set_offer"
 #: the one reason for which a solved problem's set is left out of the offer (section 5.0)
 SET_LEFT_OUT = "a held-out answer was wrong, so this kind was posed again"
@@ -3244,6 +3248,11 @@ class PosedActor:
     def picks_sets(self):
         """Posed with the setting under which it may be given a solved problem's units (G10)."""
         return "pick_sets" in (self.factory.get("engine_binding") or {})
+
+    def picks_every_set(self):
+        """Posed with the report-only setting (5.5): more than one set, and units of its own beside them."""
+        binding = self.factory.get("engine_binding") or {}
+        return binding.get("pick_sets") == PICK_EVERY_SET
 
     def open_rows(self):
         """The return mask of this actor's lessons: every row; with `pick_sets` only the rows of units

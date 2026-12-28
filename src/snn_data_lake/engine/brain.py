@@ -8983,14 +8983,17 @@ class Brain:
             ids == offered[owner],
             f"GRANT_NOT_THE_SET: {ids} are not exactly {owner!r}'s units {offered[owner]}",
         )
-        _need(not actor.segment_ids(), f"GRANT_OWN_UNITS: {pid!r} has units of its own")
+        many = actor.picks_every_set()  # report only (5.5): more sets, and beside its own units
+        _need(many or not actor.segment_ids(), f"GRANT_OWN_UNITS: {pid!r} has units of its own")
         people, pool = actor.population, self.reservoir
         scopes = people.scopes
         heard = {u for u, s in scopes.items() if pid in s}
         lines = set(pool._unit_ids.values()) - set(pool.left_unit_ids())
         twice = sorted((heard | lines).intersection(ids))
         _need(not twice, f"HEARD_TWICE: {pid!r} hears units {twice} already")
-        _need(not heard, f"GRANT_SECOND_SET: {pid!r} was given units {sorted(heard)} before")
+        _need(
+            many or not heard, f"GRANT_SECOND_SET: {pid!r} was given units {sorted(heard)} before"
+        )
         lost = sorted(
             (u.unit_id, lk.source)
             for u in people.units
@@ -9261,11 +9264,19 @@ class Brain:
                 given = {u for u, s in asker.population.scopes.items() if pid in s}
                 given = sorted(given - set(asker.segment_ids()))
                 _need(
-                    not given,
+                    not given or asker.picks_every_set(),
                     f"GRANT_NO_GROWTH: {pid!r} was given units {given}: one set or units of its own",
                 )
             if op == "bind" and "pick_sets" in (value["factory"].get("engine_binding") or {}):
                 self._g9_set_offer(pid)
+                _need(
+                    value["factory"]["engine_binding"]["pick_sets"] == posed_problem.PICK_SETS
+                    or any(
+                        r.get("kind") == posed_problem.REPORT_ONLY_KIND
+                        for r in self._g9_store.events()
+                    ),
+                    "PICK_EVERY_SET_HOME: only on a home marked report only",
+                )
             if op == "teach":  # POSED-READER RULE stop (A+B 11:01Z item 1): the bind row's cap
                 capped = self._g9_actors[pid]
                 _need(  # a solved reader is frozen already (G9_SOLVED_FROZEN): the cap meets unsolved
