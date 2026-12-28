@@ -2,7 +2,7 @@
 Which of the live brain's learners a restart gives back, beyond the prototype stores (P4b, sections 7.2
 and 7.3 of specs/022-unified-brain-arc/evidence/p4b-learner-persistence-DRAFT.md).
 
-Twenty-eight named sub-records of `growing_learners.json`. `Brain._flush_prototypes` writes them beside the
+Twenty-nine named sub-records of `growing_learners.json`. `Brain._flush_prototypes` writes them beside the
 prototype stores and carries, keeps and supersedes them by the same rules; `Brain._restore_record`
 reads them back. Each is `{"bind": ..., "state": ...}`: `state` comes from the learner's own
 `state_dict()`, `bind` names what the learner cannot check by itself (the perception encoder its input
@@ -67,6 +67,7 @@ LAZY = (
     "amygdala",
     "agency",
     "surprise_progress",
+    "growth_stop",
 )
 
 NAMES = (
@@ -98,6 +99,7 @@ NAMES = (
     "surprise_progress",
     "criticality",
     "climb",
+    "growth_stop",
 )
 
 
@@ -178,6 +180,7 @@ class LearnerRecords:
             "surprise_progress": b._lp,
             "criticality": b._critic,
             "climb": arm,
+            "growth_stop": b._growth_stop,
         }[name]
 
     def _bind(self, name, arm_id):
@@ -473,8 +476,8 @@ def main():
         except ValueError:
             continue
         raise AssertionError(f"accepted {bad!r}")
-    assert len(NAMES) == 28 and {*LAZY, *ENCODER_BOUND, *ARM_BOUND} <= set(NAMES)
-    print("learner_records: 28 records; integer, text and pair keys come back as they were: OK")
+    assert len(NAMES) == 29 and {*LAZY, *ENCODER_BOUND, *ARM_BOUND} <= set(NAMES)
+    print("learner_records: 29 records; integer, text and pair keys come back as they were: OK")
     return 0
 
 

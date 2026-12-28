@@ -154,3 +154,18 @@ def test_an_arm_record_that_is_replaced_takes_every_store_of_its_units_along():
     from snn_data_lake.engine.learner_records import ARM_BOUND
 
     assert ARM_IDS == ("q", *ARM_BOUND)
+
+
+def test_the_night_s_value_replay_is_not_done_twice_by_a_restart(tmp_path, monkeypatch):
+    """The day buffer and the value table its replay moves are saved in one write (reviewer B):
+    a restart after the night gives back the moved values and replays nothing by itself."""
+    monkeypatch.setenv("NORD_HOME", str(tmp_path))
+    brain = make_brain(seed=7, persist=True)
+    for _ in range(60):
+        brain.tick()
+    arm = brain.brain.arm
+    before = copy.deepcopy(arm.q)
+    assert brain.buffer.replay(arm.q, arm.lr) > 0 and arm.q != before  # the night's own call
+    assert brain._flush_prototypes()
+    again = make_brain(seed=7, persist=True)
+    assert again.brain.arm.q == arm.q and again.buffer.buf == brain.buffer.buf

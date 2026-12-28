@@ -1314,6 +1314,19 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
     ("PASSING", "", "readings the control loop writes and never reads", "_critic.* _criticality"),
     ("RECORD", "climb", "", "brain.arm._climb"),
     (
+        "PASSING",
+        "",
+        "a problem's state, fed before every decision, and a restored record until the next refit",
+        "_growth_stop._problems _growth_stop._saved",
+    ),
+    (
+        "RECORD",
+        "growth_stop",
+        "its refit rows come back from the grown units' saved trajectory",
+        "_growth_stop._lp_hist _growth_stop._decisions _growth_stop._tick _growth_stop._hist "
+        "_growth_stop._fed",
+    ),
+    (
         "REBUILT",
         "the lake's episodes",
         "the same episodes, stored once each: what the nights' replay added to the weights is not "
@@ -1486,12 +1499,6 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         RESTART_DUE,
         "who was told what is learned again from the chat",
         "_recursive_tom.* _tom_obj _false_beliefs",
-    ),
-    (
-        "DATED",
-        RESTART_DUE,
-        "the growth gate's history; the growth owner is asked first",
-        "_growth_stop.*",
     ),
     (
         "SAVED",
