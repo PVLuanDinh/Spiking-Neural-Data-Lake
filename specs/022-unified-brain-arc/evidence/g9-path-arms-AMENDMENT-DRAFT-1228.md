@@ -1,7 +1,7 @@
 # G9 path arms: what A1, A4, A0c, A3c, A0a and A3a are as built (DRAFT r3, 2026-12-28)
 
-Status: points 1, 3, 4, 5, 6 and 7 SIGNED by reviewers A and B at r2 (2026-12-28). Point 2 is NOT SIGNED: r3 takes
-in A's two changes and B's fallback, unread by both. The live-home count, 19 to 22, is signed by both. Reviewers C and D accept points 1 to 3 as code readers and ask for a dated line
+Status (2026-12-28): reviewer B SIGNED all seven points at r3. Reviewer A SIGNED 1, 3, 4, 5, 6 and 7 at r2; A's
+word on point 2, and on point 5's new pointer to R1.26, is open. The live-home count, 19 to 22, is signed by both. Reviewers C and D accept points 1 to 3 as code readers and ask for a dated line
 signed by A and B before any arm is read. Nothing here changes S1 to S10, and no seed is claimed.
 Code: `readout/posed_path.py` (the changed signal), `instruments/g9_path_arms.py` (the arms).
 
@@ -24,8 +24,9 @@ Code: `readout/posed_path.py` (the changed signal), `instruments/g9_path_arms.py
    mean firing rate (A).
    **Fallback, fixed now (B).** Shuffled weights will often be silent. If on development seeds the
    control's mean rate is off from the brain's own by more than a factor of two, each control unit's bias
-   is shifted until its mean rate over the TRAIN texts equals its own unit's. No label is used. If that
-   fails too, the arm is NOT TESTED. The shift is not built; it is needed only if the trigger fires.
+   is shifted until its mean rate over the TRAIN texts equals its own unit's. No label is used. The
+   factor of two is judged on the mean over units, seed by seed, and one development seed outside it is
+   enough to trigger the shift (B). If that fails too, the arm is NOT TESTED. The shift is not built; it is needed only if the trigger fires.
 3. **Limit on a null (P8).** The brain's percept grower has never been taught text. A null on A0c or A0a
    says little about transport as such. So no result of these arms lapses transport, and neither does an
    equivalence on both forms, while the percept grower has not learned the texts. Such a result reads
