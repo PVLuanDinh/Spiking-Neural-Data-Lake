@@ -73,7 +73,8 @@ def arms_of(seed):
 
 
 def _score(row):
-    """The plan's score of a two-answer read: 0 at chance, 1 when all are right."""
+    """The plan's score (g9-campaign-prereg-DRAFT.md 3.1; its delta .05 is on it): 0 at chance, 1 at the
+    bar. The two answers have equal halves and the bar is all right, so it is 2 * accuracy - 1."""
     return 2 * row["read"]["right"] / row["read"]["n"] - 1
 
 
@@ -84,8 +85,11 @@ def _spread(table):
 
     pairs = {s: (table[s, "A0"], table[s, "A5"]) for s in SEEDS}
     gaps = [_score(a) - _score(b) for a, b in pairs.values() if a["void"] is b["void"] is None]
-    missing = [s for s, (a, b) in pairs.items() if not a["void"] is b["void"] is None]
+    lost = {str(s): [r["arm"] for r in pair if r["void"] is not None] for s, pair in pairs.items()}
+    missing = {s: arms for s, arms in lost.items() if arms}
     out = {"n": len(gaps), "missing": missing}
+    if missing and all(arms == ["A5"] for arms in missing.values()):  # reviewer C, 2026-12-28
+        out["chosen_seeds"] = "only A5 is missing: the spread is from the seeds where A5 finished"
     if len(missing) > MISSING_MOST:
         why = f"more than {MISSING_MOST} pairs missing; it sizes no leg"
         return {**out, "not_measured": why}

@@ -174,10 +174,15 @@ def test_the_spread_is_not_measured_with_more_than_two_pairs_missing(lifted):
 
     two, three = (gp.reading(_rows(read=void(k))) for k in (2, 3))
     assert two["a0_minus_a5"]["n"] == 15 and two["a0_minus_a5"]["sd"] is not None
-    assert two["a0_minus_a5"]["missing"] == list(gp.SEEDS[:2])
+    assert two["a0_minus_a5"]["missing"] == {str(s): ["A5"] for s in gp.SEEDS[:2]}
+    assert "only A5 is missing" in two["a0_minus_a5"]["chosen_seeds"]  # reviewer C
+    both = lambda i, arm: {"void": "planted"} if i == 0 and arm in ("A0", "A5") else None  # noqa: E731
+    out = gp.reading(_rows(read=both))["a0_minus_a5"]
+    assert out["missing"] == {str(gp.SEEDS[0]): ["A0", "A5"]} and "chosen_seeds" not in out
     assert three["a0_minus_a5"] == {
         "n": 14,
-        "missing": list(gp.SEEDS[:3]),
+        "missing": {str(s): ["A5"] for s in gp.SEEDS[:3]},
+        "chosen_seeds": three["a0_minus_a5"]["chosen_seeds"],
         "not_measured": "more than 2 pairs missing; it sizes no leg",
     }
     assert three["reading"].startswith("SIZE IT")
