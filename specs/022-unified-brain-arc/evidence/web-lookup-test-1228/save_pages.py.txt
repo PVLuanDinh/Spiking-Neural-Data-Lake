@@ -1,0 +1,74 @@
+"""Saves every page that the web test can ask for. usage: save_pages.py questions.csv FOLDER
+Ten names to a page, in the order of the questions, as the fetching process asks in its first round (BATCH).
+It asks as the brain's own fetching process does (sensorimotor/web_fetch.py: its sites, its size limit, its waits
+and its plain name), but without that process's limit of 120 pages an hour. Limits here: Wikipedia and Wikidata
+together and the Library of Congress at most ten a minute each, the satellite heights one in 1.5 s, the German
+library one in 3 s. Both libraries are saved for each person who has a number there, because a test with an
+altered US page may go on to the German one. It prints counts only: what a page says is not looked at.
+A second call goes on where the first one stopped."""
+import csv, hashlib, json, os, re, sys, tempfile, threading, time
+from urllib.parse import urlencode
+os.environ["NORD_HOME"] = tempfile.mkdtemp()
+from snn_data_lake.sensorimotor import web_fetch as F, web_lookup as W
+from snn_data_lake.sensorimotor.web_inbox import folder
+from snn_data_lake.sensorimotor.web_records import ASTER_MAP
+questions, out = sys.argv[1:]
+F.PER_HOUR, F.GAP = 10**9, {**F.GAP, "api.opentopodata.org": 1.5, "d-nb.info": 3.0}
+(folder() / "ON").touch(); os.makedirs(f"{out}/pages", exist_ok=True)
+rows = list(csv.DictReader(open(questions, encoding="utf-8")))
+tens = lambda key: [[r[key] for r in rows[i : i + F.BATCH]] for i in range(0, len(rows), F.BATCH)]
+batches = [(names, W.HIGHER) for names in tens("mountain")] + [(names, W.BORN) for names in tens("person")]
+lock, faults = threading.Lock(), []
+
+def path(address): return f"{out}/pages/{hashlib.sha256(address.encode()).hexdigest()[:24]}"
+
+class Saver:
+    """get(address) of the readers: the saved page, else the site's, saved."""
+    def __init__(self): self.get = F.Getter()
+    def __call__(self, address):
+        if not os.path.exists(path(address)):
+            for pause in (60, 120, 300, 600, 900, 1200, 1800):
+                try: text, fetched = self.get(address); break
+                except F.Stopped as why: print(time.strftime("%H:%M"), str(why)[:80], "pause", pause, flush=True); time.sleep(pause)
+            else: raise SystemExit(f"no answer: {address[:120]}")
+            data = text.encode("utf-8")
+            with lock:
+                open(path(address) + ".part", "wb").write(data); os.replace(path(address) + ".part", path(address))
+                csv.writer(open(f"{out}/pages.csv", "a", newline="", encoding="utf-8")).writerow([os.path.basename(path(address)), hashlib.sha256(data).hexdigest(), fetched, address])
+        return open(path(address), encoding="utf-8", newline="").read(), "2026-12-28T00:00:00Z"
+
+def claims(names):
+    """{name: Wikidata's claims} for one batch, once its page is saved. A name without an article isn't in it."""
+    address = "https://www.wikidata.org/w/api.php?" + urlencode(dict(action="wbgetentities", sites="enwiki", titles="|".join(names), props="claims|sitelinks", sitefilter="enwiki", format="json", formatversion=2))
+    while not os.path.exists(path(address)): time.sleep(2)
+    return {name: held for name, (held, _) in W.identify(names, Saver()).items()}
+
+def wikimedia():
+    get = Saver()
+    for names, line in batches:
+        W.identify(names, get), (W._wikipedia_births if line == W.BORN else W._wikipedia_heights)(names, get)
+
+def satellite():
+    get = Saver()
+    for names, line in batches:
+        if line == W.HIGHER:
+            known = claims(names)
+            W.satellite([(n, *W._place(known[n]), None) for n in names if n in known and W._place(known[n])], get)
+
+def library(prop, address):
+    get = Saver()
+    for names, line in batches:
+        if line == W.BORN:
+            for held in claims(names).values():
+                if re.fullmatch(r"[0-9A-Za-z-]+", W._best(held, prop) or ""): get(address.format(W._best(held, prop)))
+
+def guard(work, *given):
+    try: work(*given)
+    except BaseException as exc: faults.append(repr(exc)[:300])
+
+jobs = [threading.Thread(target=guard, args=a, daemon=True) for a in ((wikimedia,), (satellite,), (library, "P244", "https://id.loc.gov/authorities/names/{}.marcxml.xml"), (library, "P227", "https://d-nb.info/gnd/{}/about/marcxml"))]
+for job in jobs: job.start()
+while any(job.is_alive() for job in jobs):
+    time.sleep(30)
+    if faults: sys.exit(str(faults))
+print("all saved:", len(os.listdir(f"{out}/pages")), "pages;", faults or "no faults")

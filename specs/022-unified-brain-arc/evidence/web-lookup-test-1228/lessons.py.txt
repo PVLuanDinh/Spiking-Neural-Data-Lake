@@ -1,0 +1,45 @@
+"""The 24 lessons and the 96 exam sentences, all with made-up names. usage: lessons.py HOME_WITH_FULL_TITLES
+The names are syllables put together, and none is the title of an article, so no lesson can hold a web fact.
+Each of the four pairs of facts comes equally often in the lessons and in the exam. Writes lessons.csv."""
+
+import csv
+import hashlib
+import os
+import random
+import sys
+
+os.environ["NORD_HOME"] = sys.argv[1]
+from snn_data_lake.sensorimotor.web_inbox import in_titles  # noqa: E402
+
+FORM = "is exactly one of these true? {} is higher than 4,000 m; {} was born before 1850"
+R = random.Random("web test, lessons, 2026-12-28")
+STARTS, MIDDLES = "b br d dr f g gl h k l m n p r s sk t tr v z".split(), "a e i o u ai ou".split()
+ENDS = "l n r s k m nd rt x".split()
+
+
+def word():
+    first = R.choice(STARTS) + R.choice(MIDDLES)
+    return (first + R.choice(STARTS) + R.choice(MIDDLES) + R.choice(ENDS)).capitalize()
+
+
+def fresh(shapes, count, seen):
+    names = []
+    while len(names) < count:
+        name = R.choice(shapes).format(word(), word())
+        if name not in seen and not in_titles(name):
+            seen.add(name), names.append(name)
+    return names
+
+
+seen = set()
+mountains = fresh(["Mount {}", "{} Peak", "{} {}", "{}"], 120, seen)
+people = fresh(["{} {}", "{} {}", "{} of {}", "{}"], 120, seen)
+rows = []
+for size, start in ((24, 0), (96, 24)):
+    pairs = [(a, b) for a in ("yes", "no") for b in ("yes", "no")] * (size // 4)
+    R.shuffle(pairs)
+    for k, (a, b) in enumerate(pairs, start):
+        rows.append([mountains[k], a, people[k], b, FORM.format(mountains[k], people[k])])
+with open("lessons.csv", "w", newline="", encoding="utf-8") as file:
+    csv.writer(file).writerows(["mountain,higher,person,before_1850,sentence".split(","), *rows])
+print(len(rows), "sentences; sha256", hashlib.sha256(open("lessons.csv", "rb").read()).hexdigest())
