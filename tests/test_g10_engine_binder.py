@@ -195,6 +195,47 @@ def test_red_refusals(root, monkeypatch):
             gb.EngineBinder(e, other / "scores", "t", None, None, None, 1, INITIAL)
 
 
+def test_each_generation_and_fork_carries_its_price(root):
+    """G10 E6.1 (design 7 B3): one price row per generation, fork and sitting CPU, peak memory."""
+    with _engine(root) as e:
+        b = _binder(e, root, lambda g: [IDS[g]], lambda g: [IDS[2 + g]])
+        b.begin(INITIAL, 0)
+        home = eg.home_digest(e.home(0))
+        live = b.live_read(dict(INITIAL, **{NAME: 0.02}), dict(INITIAL, **{NAME: 0.2}), 0)
+        assert eg.home_digest(e.home(0)) == home
+        b.begin(INITIAL, 1)
+    assert [r["generation"] for r in b.prices] == [0, 1]
+    for r in b.prices:
+        for k in (
+            "train_wall_s",
+            "train_cpu_s",
+            "exam_wall_s",
+            "copy_and_two_hashes_s",
+            "home_bytes",
+        ):
+            assert r[k] > 0, k
+        assert r["ticks"] == 6 and r["tick_cpu_s"] >= r["replay_cpu_s"] >= 0  # 3 wake + 3 sleep
+        assert r["peak_rss"] > 10**6 and r["replay_asked"] >= r["replay_steps"] >= 0
+    assert live["kind"] == "live" and set(live["cost"]) == {"before", "after"}
+    assert [f["kind"] for f in b.forks] == ["live", "live"] and all(f["cpu_s"] > 0 for f in b.forks)
+    assert all(s["examinee_peak_rss"] > 10**6 and s["wall_s"] > 0 for s in b.sittings)
+    assert b.verdicts() == {}  # a live comparison writes no verdict
+
+
+def test_an_e8_sitting_is_the_same_on_two_fresh_homes_and_one_per_binder(root):
+    """N35.7's red: the same (seed, world, problem) on a fresh home gives an identical row."""
+    rows = []
+    for name in ("one", "two"):
+        with _engine(root / name) as e:
+            b = _binder(e, root / name, lambda g: [], lambda g: [])
+            rows.append(b.fresh_sit(IDS[1], INITIAL))
+            assert b.training == [] and rows[-1]["role"] == "e8"
+            with pytest.raises(gb.BinderRefused, match="a home of its own"):
+                b.fresh_sit(IDS[2], INITIAL)
+    keys = ("problem", "presentations", "solved", "taught", "ticks", "units_admitted")
+    assert {k: rows[0][k] for k in keys} == {k: rows[1][k] for k in keys}
+
+
 def test_run_arm_drives_generations_through_the_engine_binder(root):
     with _engine(root) as e:
         b = _binder(e, root, lambda g: [IDS[g]], lambda g: [IDS[2 + g]])

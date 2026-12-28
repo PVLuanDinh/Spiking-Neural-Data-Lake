@@ -1,6 +1,6 @@
 """E8, the crossed check's pure half (prereg 8e E8 as amended by N35, section 24): layout,
-statistic, null, plants and outcomes, on fixture rows. The fresh sittings that make real rows
-are owed."""
+statistic, null, plants and outcomes, on fixture rows; then the run half (`e8_run`) on a fixture
+sitting and step E6.3."""
 
 import random
 
@@ -167,9 +167,9 @@ def test_realistic_plants_are_reported():
     assert out["smallest_plant_caught_every_world"] in (None, *gp.E8_PLANTS)
 
 
-def test_e8_is_still_owed_in_the_read():
-    assert gp.E8_BUILT is False
-    assert gp.step_crossed({})[1] == gp.OWED
+def test_e8_with_no_sittings_is_owed_in_the_read():
+    assert gp.E8_BUILT is True and gp.PRICE_BUILT is False  # 13c's two prices keep real rows out
+    assert gp.step_crossed({"spec": gp.fixture_spec()})[1] == gp.OWED
 
 
 PROBLEMS = {w: [f"w{w}p{j}" for j in range(4)] for w in range(100, 116)}
@@ -272,3 +272,177 @@ def test_run_half_row_without_a_bool_solved_refuses_not_keyerror(solved):
         sit[7]["solved"] = solved
     out = _read(sit)
     assert out["status"] == "REFUSED" and "malformed E8 row" in out["reason"]
+
+
+# ---- the run half (`e8_run`) and step E6.3 ----
+
+LOOSE = {"B": 400, "G": 10_000, "teach_ticks": 1}
+
+
+def _spec(family="cap4r"):
+    block, reserve = gp.FIXTURE_BLOCK, tuple(range(17, 25))
+    return dict(gp.SPECS[family], block=block, reserve=reserve, loose=LOOSE)
+
+
+def _sit(seed, world, problem):
+    """Noiseless: a seed's cost is the same on every world, so the statistic is 0."""
+    return {"presentations": 50 + 3 * seed, "solved": True, "units_admitted": 1}
+
+
+def test_the_plan_is_n35s_sittings():
+    """9 sittings per (seed, world) cell on cap4r; 28 and 49 on cap4d's two phases (N35.7)."""
+    for family, key, m, base, n in (
+        ("cap4r", "cap4r", 9, 100, 16),
+        ("cap4r", "cap4r:reserve", 9, 116, 8),
+        ("cap4d", "cap4d:pre", 28, 200, 16),
+        ("cap4d", "cap4d:post", 49, 200, 16),
+        ("cap4d", "cap4d:reserve:post", 49, 216, 8),
+    ):
+        seeds, layout, problems = gp.e8_plan(_spec(family), key)
+        assert len(seeds) == n and layout == gp.e8_layout(base, n), key
+        assert sorted(problems) == list(range(base, base + n)), key
+        assert {len(set(p)) for p in problems.values()} == {m}, key
+    with pytest.raises(gp.PilotRefused, match="keys"):
+        gp.e8_plan(_spec(), "cap4d:pre")
+
+
+def test_a_run_sits_every_cell_once_and_reads_pass(tmp_path):
+    spec, asked = _spec(), []
+
+    def sit(*cell):
+        asked.append(cell)
+        return _sit(*cell)
+
+    got = gp.e8_run(spec, "cap4r", sit, tmp_path / "e8")
+    assert len(asked) == len(set(asked)) == len(got["rows"]) == 16 * 4 * 9 and got["reruns"] == 0
+    assert gp.e8_run(spec, "cap4r", sit, tmp_path / "e8") == got  # every row is on file
+    assert len(asked) == 16 * 4 * 9
+    lines, status = gp.step_crossed({"spec": spec, "e8": {"cap4r": got}})
+    assert status == gp.REPORT and any("null p of the cap plant per world" in x for x in lines)
+
+
+class _Stopped(BaseException):
+    """The machine stops: no `except Exception` sees it."""
+
+
+def _stop_at(n):
+    left = [n]
+
+    def sit(*cell):
+        left[0] -= 1
+        if left[0] < 0:
+            raise _Stopped
+        return _sit(*cell)
+
+    return sit
+
+
+def test_a_lost_sitting_is_rerun_once_counted_and_a_second_miss_refuses(tmp_path):
+    spec, whole = _spec(), gp.e8_run(_spec(), "cap4r", _sit, tmp_path / "whole")
+    log = tmp_path / "e8"
+    with pytest.raises(_Stopped):
+        gp.e8_run(spec, "cap4r", _stop_at(5), log)
+    got = gp.e8_run(spec, "cap4r", _sit, log)
+    assert got["reruns"] == 1 and got["rows"] == whole["rows"]
+    log = tmp_path / "twice"
+    for n in (5, 0):
+        with pytest.raises(_Stopped):
+            gp.e8_run(spec, "cap4r", _stop_at(n), log)
+    with pytest.raises(gp.PilotRefused, match="lost twice"):
+        gp.e8_run(spec, "cap4r", _sit, log)
+
+
+def test_a_row_cut_short_by_the_stop_is_no_row(tmp_path):
+    spec, log = _spec(), tmp_path / "e8"
+    with pytest.raises(_Stopped):
+        gp.e8_run(spec, "cap4r", _stop_at(2), log)
+    lines = log.read_text().splitlines(keepends=True)
+    log.write_text("".join(lines[:-2]) + lines[-2][:20])  # the second row is torn
+    assert gp.e8_run(spec, "cap4r", _sit, log)["reruns"] == 1
+
+
+def test_a_fault_ends_the_run_is_never_rerun_and_suppresses(tmp_path):
+    def faulty(*cell):
+        raise ValueError("planted fault")
+
+    spec, log = _spec(), tmp_path / "e8"
+    got = gp.e8_run(spec, "cap4r", faulty, log)
+    assert [r["presentations"] for r in got["rows"]] == [None]
+    assert gp.e8_run(spec, "cap4r", _sit, log) == got  # not rerun
+    lines, status = gp.step_crossed({"spec": spec, "e8": {"cap4r": got}})
+    assert status == gp.SUPPRESS and any("REFUSED: fault" in x for x in lines)
+
+
+def test_red_no_real_seed_other_code_or_undue_reserve_runs(tmp_path, monkeypatch):
+    real = dict(gp.SPECS["cap4r"], loose=LOOSE)
+    with pytest.raises(gp.PilotRefused, match="not all shown"):
+        gp.e8_run(real, "cap4r", _sit, tmp_path / "real")
+    assert not (tmp_path / "real").exists()
+    gp.e8_run(_spec(), "cap4r", _sit, tmp_path / "e8")
+    monkeypatch.setattr(gp, "source_digest", lambda: "other")
+    with pytest.raises(gp.PilotRefused, match="other code"):
+        gp.e8_run(_spec(), "cap4r", _sit, tmp_path / "e8")
+    monkeypatch.undo()
+    free = {"B": False, "G": False}
+    for main, cap in (
+        ({"cap4r": "PASS"}, free),
+        ({"cap4r": "FAIL"}, free),
+        ({"cap4r": "REFUSED"}, free),
+        ({"cap4r": "VOID"}, {"B": True, "G": False}),
+    ):
+        with pytest.raises(gp.PilotRefused, match="not due"):
+            gp.e8_run(_spec(), "cap4r:reserve", _sit, tmp_path / "r", main=main, at_cap=cap)
+    with pytest.raises(gp.PilotRefused, match="waits for E6.7"):
+        gp.e8_run(_spec(), "cap4r:reserve", _sit, tmp_path / "r", main={"cap4r": "VOID"})
+    got = gp.e8_run(
+        _spec(), "cap4r:reserve", _sit, tmp_path / "r", main={"cap4r": "VOID"}, at_cap=free
+    )
+    assert {r["seed"] for r in got["rows"]} == set(range(17, 25))
+    assert not gp.e8_reserve_due({"cap4d:pre": "VOID", "cap4d:post": "FAIL"}, free)
+    assert gp.e8_reserve_due({"cap4d:pre": "VOID", "cap4d:post": "PASS"}, free)
+
+
+def test_step_e6_3_maps_each_outcome(monkeypatch):
+    """One phase of cap4d is enough to suppress; NOT READABLE stops; a reserve PASS lifts none."""
+    spec, said = _spec("cap4d"), {}
+
+    def planted(rows, key, *a):
+        return {"status": said[key], "reason": "planted"}
+
+    monkeypatch.setattr(gp, "e8_read", planted)
+    monkeypatch.setattr(gp, "e8_plan", lambda spec, key: ([1], None, None))
+    rows = {"rows": [{"seed": 1}], "reruns": 0}
+
+    def step(**states):
+        said.update({f"cap4d:{k.replace('_', ':')}": v for k, v in states.items()})
+        e8 = {f"cap4d:{k.replace('_', ':')}": rows for k in states}
+        return gp.step_crossed({"spec": spec, "e8": e8})[1]
+
+    assert step(pre="PASS", post="PASS") == gp.REPORT
+    for bad in ("FAIL", "VOID", "REFUSED"):
+        assert step(pre="PASS", post=bad) == step(pre=bad, post="PASS") == gp.SUPPRESS
+    assert step(pre=gp.NOT_READABLE, post="FAIL") == gp.NOT_READABLE
+    assert step(pre="PASS") == gp.OWED
+    assert step(pre="PASS", post="VOID", reserve_pre="PASS", reserve_post="PASS") == gp.SUPPRESS
+    with pytest.raises(gp.PilotRefused, match="without a VOID main"):
+        step(pre="PASS", post="PASS", reserve_pre="PASS", reserve_post="PASS")
+    with pytest.raises(gp.PilotRefused, match="every phase"):
+        step(pre="PASS", post="VOID", reserve_pre="PASS")
+
+
+def test_the_sitter_runs_at_the_start_rate_and_refuses_another_cap():
+    import contextlib
+
+    class Binder:
+        cap = 400
+
+        def fresh_sit(self, problem, values):
+            assert values[gp.RATE] == gp.PILOT_START
+            return {"presentations": 7, "solved": True, "units_admitted": 2, "role": "e8"}
+
+    b = Binder()
+    sit = gp.e8_sitter(_spec(), lambda *cell: contextlib.nullcontext(b))
+    assert sit(1, 100, "p") == {"presentations": 7, "solved": True, "units_admitted": 2}
+    b.cap = 399
+    with pytest.raises(gp.PilotRefused, match="cap 399"):
+        sit(1, 100, "p")
