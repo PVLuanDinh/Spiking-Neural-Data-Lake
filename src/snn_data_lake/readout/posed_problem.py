@@ -4409,6 +4409,7 @@ class PosedActor:
         drive plus `bound[unit_id]` (the most any carried afferents can add, `afferent_bound`) reaches
         threshold at some step of the window on some taught text of this problem. A superset of
         `fires_on_taught` (the bound is >= 0), so it covers cold (judged) and carried reads alike.
+        No afferent reaches a memory unit's cell, so `fires_on_taught` itself answers for one.
         Ranks are computed once per distinct text."""
         from snn_data_lake.growth.grown_code import _drive
         from snn_data_lake.readout import inseparable_problem as ip
@@ -4418,11 +4419,12 @@ class PosedActor:
             self.factory["seed"], 1
         )
         texts = dict.fromkeys(turn.text for episode in epoch for turn in episode)
-        tau, fired = self.reader.learner.tau, set()
+        tau = self.reader.learner.tau
+        fired = set(self.fires_on_taught([u for u in units if u.cell]))
         for text in texts:
             ranks = ip.ranks(text)
             for u in units:
-                if u.active and u.unit_id not in fired:
+                if u.active and not u.cell and u.unit_id not in fired:
                     if any(
                         _drive(u, ranks, tau, t) + bound[u.unit_id] >= u.threshold
                         for t in range(1, u.window + 1)

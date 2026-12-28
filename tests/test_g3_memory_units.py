@@ -305,6 +305,15 @@ def test_a_row_without_its_digest_or_with_another_is_refused(brain):
         actor.validate_effect({**row, "turns": row["turns"][1:]})
 
 
+def test_what_fires_on_the_taught_texts_is_read_with_the_memory(brain):
+    """The cue word fires a unit at the cue; a word of no episode never does; no bound changes it."""
+    _, actor, _ = _grown(brain)
+    cue = next(iter(tp.resolve(PID).teach_epochs(SEED, 1)))[0][0].text.split()[0]
+    units = [_unit("autapse", 90, (cue,)), _unit("autapse", 91, ("zzz",))]
+    assert actor.fires_on_taught(units) == [90]
+    assert actor.may_fire_on_taught(units, {90: 5.0, 91: 5.0}) == [90]
+
+
 def test_an_attempt_reads_each_judged_episode_once(brain):
     """One row that holds every turn, not one row more for each of its beginnings."""
     problem, kw = _pose(brain, pid="i.S1C0.f16")
