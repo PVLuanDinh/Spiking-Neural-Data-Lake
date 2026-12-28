@@ -321,13 +321,57 @@ def test_the_second_family_also_moves_the_input_field(dom, axis):
     assert not np.allclose(axon, both)
 
 
-def test_each_family_sets_its_own_bar(claimed):
-    """RED for one family alone: a gain that clears only the axon look-alike must not pass."""
+@pytest.mark.parametrize("family", b2.FAMILIES)
+def test_run_world_draws_the_family_its_row_names(dom, degrees, world, monkeypatch, family):
+    drawn = {}
+
+    def draw(dom, out_deg, in_deg, seed, beta=0.0, strength=0.0, family="axon"):
+        drawn.update(seed=seed, beta=beta, strength=strength, family=family)
+        return world
+
+    monkeypatch.setattr(b2, "draw_world", draw)
+    monkeypatch.setattr(b2, "score_unit", lambda dom, rows, seed: {})
+    row = b2.PlanRow("x", 0.0, 2.0, 1, "offset_bar", family)
+    assert b2.run_world(dom, *degrees, row, 10060)["family"] == family
+    assert drawn == {"seed": 10060, "beta": 0.0, "strength": 2.0, "family": family}
+
+
+@pytest.mark.parametrize("family", b2.FAMILIES)
+def test_each_family_sets_its_own_bar(claimed, family):
+    """RED for one family alone: a gain that clears only the other look-alike must not pass."""
     plain = _plan_units(claimed)
-    raised = [u | ({"gain2": u["gain2"] + 200} if u["family"] == "both" else {}) for u in plain]
+    raised = [
+        u | ({"gain2": u["gain2"] + 200} if u["name"][0] in "LM" and u["family"] == family else {})
+        for u in plain
+    ]
     one = [_u("x", "", 0, 0, 400, 0.3, -1450, 100, 0.25)]
     assert b2.reading(one, b2.bars(plain)) == "PASS"
     assert b2.reading(one, b2.bars(raised)) == "NOT_SEPARATED"
+
+
+@pytest.mark.parametrize("family", b2.FAMILIES)
+def test_a_lower_rung_with_a_higher_bar_still_counts(family):
+    low = [{"gain_s": -1500.0, "gain2": 10.0}, {"gain_s": -1000.0, "gain2": 10.0}]
+    high = [{"gain_s": -1500.0, "gain2": 50.0}, {"gain_s": -1000.0, "gain2": 10.0}]
+    b = {
+        "null1": 0.0,
+        "null2": 0.0,
+        "offset": {f: high if f == family else low for f in b2.FAMILIES},
+    }
+    for gain2, want in ((30, "NOT_SEPARATED"), (60, "PASS")):
+        assert b2.reading([_u("x", "", 0, 0, 400, 0.3, -1450, gain2, 0.25)], b) == want
+
+
+def test_the_hub_part_is_the_hub_pairs_alone(dom, world):
+    y = np.zeros(len(dom.key), bool)
+    y[world] = True
+    train, hubs = b2.pair_folds(len(y), 10060) != 0, b2._hubs(dom, y)
+    part, rest = (b2._fold(dom, y, train, h) for h in (hubs, ~hubs))
+    for g in ("gain1", "gain2", "gain_s"):
+        assert part[g + "_hubs"] + rest[g + "_hubs"] == pytest.approx(part[g].sum())
+        assert part[g + "_hubs"] != 0 and rest[g + "_hubs"] != 0
+    units = [{"gain1": 10.0, "gain1_hubs": 6.0}, {"gain1": 30.0, "gain1_hubs": 4.0}]
+    assert b2._hub_share(units, "gain1") == pytest.approx(0.25)
 
 
 def test_records_are_written_once(tmp_path):

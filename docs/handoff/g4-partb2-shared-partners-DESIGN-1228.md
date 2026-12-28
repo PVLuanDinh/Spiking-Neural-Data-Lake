@@ -218,8 +218,10 @@ Measured cost: 150 to 250 core-seconds a world, so about 9 core-hours for the pl
 
 ## 10. Order
 
-1. A and B sign this text. 2. C and D read the code. 3. Seeds claimed and written into the module (that commit is
-read again). 4. Planted stage in the cloud. 5. A and B read the planted record and sign its hash. 6. One H01 read.
+1. A and B sign this text. 2. E and F read the code. 3. Seeds claimed and written into the module (that commit is
+read again). 4. Planted stage in the cloud. 5. A and B read the planted record and sign its hash. 6. One H01 read. The
+"opened" file lies in the checkout, so a lost machine or a fresh clone would not refuse a second read. So the starter
+commits and pushes a note that the read is being opened before calling it, and pushes the "opened" file right after (F).
 
 ## 11. What r2 changes
 
