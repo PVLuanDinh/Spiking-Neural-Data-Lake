@@ -114,3 +114,36 @@ def test_a_combined_problem_with_a_lost_part_or_a_wrong_line_is_not_guessed():
         assert wrong == f"I was never taught these words in {PARTS[0]}: zebra."
         del brain._g9_actors[PARTS[1]]
         assert f"what I learned of {PARTS[1]} is not here" in brain._posed_answer(line)[0]
+
+
+@pytest.mark.pool
+def test_a_combined_problem_with_a_part_that_is_not_solved_is_not_answered():
+    with _private_brain() as (brain, _):
+        _combined(brain, *PARTS, "cq.and")
+        brain._g9_actors[PARTS[1]].reader.solved = None
+        line = _line("cq.and", *[_taught(brain, p)[0] for p in PARTS])
+        want = f"I cannot read cq.and: I have not solved {PARTS[1]}."
+        assert brain._posed_answer(line)[0] == want
+
+
+def test_empty_lines_and_marks_inside_a_line_are_refused_in_words():
+    with _private_brain() as (brain, _):
+        _bind(brain, problem_id=CUED)
+        _solve(brain, CUED)
+        texts = [t.text for t in _taught(brain, CUED)[0]]
+        for line, why in (
+            ("", "takes 3 lines"),
+            (" / ".join([*texts, texts[-1]]), "takes 3 lines"),
+            (" / ".join([texts[0], "", texts[-1]]), "I was never taught a line of 0 words"),
+            (" / ".join([*texts[:-1], texts[-1] + ":"]), "I was never taught these words"),
+        ):
+            assert why in brain._posed_answer(f"{CUED}: {line}")[0]
+        assert brain._posed_answer(f"i.unknown: {texts[-1]}") is None  # as any other chat line
+
+
+def test_every_episode_of_a_problem_has_the_same_roles():
+    # chat gives a line the role it has in the first taught episode
+    for pid in [*tp.PROBLEMS, *tp.GS_PROBLEMS]:
+        if pid != "hx.draw":  # sealed: its labels are the scorer's
+            (epoch,) = tp.growth_problem(pid).teach_epochs(9900, 1)
+            assert len({tuple(t.role for t in episode) for episode in epoch}) == 1, pid

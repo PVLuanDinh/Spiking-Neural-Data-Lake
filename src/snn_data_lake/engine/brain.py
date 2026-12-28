@@ -5670,6 +5670,9 @@ class Brain:
             lost = [p for p in read if p not in actors]
             if lost:
                 return f"I cannot read {pid}: what I learned of {lost[0]} is not here.", route
+            unsolved = [p for p in read if actors[p].reader.solved is None]
+            if unsolved:
+                return f"I cannot read {pid}: I have not solved {unsolved[0]}.", route
             taught = {}
             for p in {pid, *read}:
                 (taught[p],) = growth_problem(p).teach_epochs(actors[p].factory["seed"], 1)
