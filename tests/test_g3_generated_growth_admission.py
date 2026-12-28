@@ -262,7 +262,7 @@ def test_admit_family_admits_a_solved_generated_actor(opened, monkeypatch):
     pid = _served()
     stub = _brain_stub({pid: _actor(solved=1)})
 
-    def held_output_record(p):
+    def held_output_record(p, **_):
         raise _Stop(p)
 
     stub.held_output_record = held_output_record
