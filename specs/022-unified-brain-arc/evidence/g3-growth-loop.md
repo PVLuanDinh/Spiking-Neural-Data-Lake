@@ -2277,6 +2277,33 @@ project files, `g3/quiet-landing-1226/`.
 
 Signed, (p) 14: reviewer A and reviewer B, 2026-12-26, on e63a2c746, with their edits put in above (points 6 and 11).
 
+## DATED PRE-DATA AMENDMENT 2026-12-28 (grown units with memory on the posed path; no counted data read)
+
+Unparks amendment 2026-10-06 (f)'s memory hook for the posed path, as test arms that are off by default. The design is
+`docs/handoff/g3-memory-units-1228/DESIGN-1228.md` r4, signed by reviewers A and B on 2026-12-28; this is its section 3a.
+
+- **The unit.** A memory unit holds one `grown_code.MemoryCell` in `GrownUnit.pre`, where another unit may hold links; it names
+  one of `neuron_zoo.MEMORY_KINDS`, each at its class's own defaults. `pre` is saved, hashed and journaled only when it is not
+  empty, so every older row and digest keeps its bytes, and every one-turn reading of a unit already stops at it. Such a
+  unit has no links in or out and is heard under `join_law_ordinal.v3` only. (The design's section 6 had a new last field. That
+  would have changed four functions the capacity table is pinned to, for a rebuild of about 7 core-hours and no gain.)
+- **The step.** One step per turn, in turn order, through one hook in `PosedActor._turn_features`; `neuron_zoo.MemoryCells` is the
+  only writer of the state. The current is the sum of the unit's input weights over the words present in the turn. The
+  dendritic kind takes it on the apical input in a turn whose role is `context`, on the basal input otherwise. The door
+  reads a row's features once to check it and once to take it: two passes, each with new cells from the birth state.
+- **The state** is the birth state at the start of every teach or read and is never saved. A unit's stored threshold never
+  moves: ALIF's extra threshold is part of the state, so the ruling of 2026-12-05 on grown thresholds holds.
+- **The journal.** A posed teach or read is one row that holds every turn (text and role) and is written before the step. It
+  takes the place of 2026-10-06's one `ctxread` row per turn, whose hooks (`route_text`, `learn_turn`) the posed path does
+  not use. The row names `memory`, a sha256 of its turns, exactly when the actor holds a memory unit. `read_held` writes
+  no row and its state is thrown away; a counted run keeps the digest of each judged episode in its result.
+- **The rebuild test.** `grown_code.reconstruct_state(units, turns, digest)` steps new cells through a row's turns and must equal
+  the live state exactly, also after a restart. A dropped turn, two swapped turns and a changed turn are each refused as
+  `stale_state`, also where the state itself would come out the same.
+- **Unchanged.** Deposits made while a memory unit is live stay excluded from redo eligibility (2026-10-06's interim rule).
+- **What a pass may say.** Practice showed that shuffled labels do not remove the gain. Any result carries: "grown units with
+  memory solve it; nothing here shows that growth picked them."
+
 ## Dated fault row 2026-12-23: carried return signals slow teaching (opened on reviewer A's ruling; nothing built)
 
 - **Fault.** `GrownReturnPort.prune_pending` drops a carried return signal only once its later effect is exactly

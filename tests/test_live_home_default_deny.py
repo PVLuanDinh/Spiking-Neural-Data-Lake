@@ -264,6 +264,11 @@ _OFF_CALL_SITES = {
         "it runs no Brain, and each child runs its own in a throwaway home"
     ),
     ("snn_data_lake/instruments/h01_partb_tangential.py", "_fan", "ThreadPoolExecutor"): "compute",
+    # dated 2026-12-28 (landing batch 20, PR 243): night practice in pieces
+    ("snn_data_lake/instruments/shared_home.py", "Pieces.__call__", "Thread"): (
+        "started inside the brain's own tick, inherits its scope, works on that brain only; "
+        "throwaway homes only (night_practice's pose refuses the live one)"
+    ),
     ("snn_data_lake/instruments/g11_scale_run.py", "spawn", "Thread"): (
         "drains a worker subprocess's stdout; the worker runs under its own scratch NORD_HOME with "
         "SNDL_LIVE_HOME_GUARD=1 (combined landing 2026-12-21)"

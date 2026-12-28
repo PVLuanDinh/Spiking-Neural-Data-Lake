@@ -382,23 +382,26 @@ def exam_items(problem, seed, check):
     return items + combo_items(gs_spare(seed, problem.id.split(".")[1]))
 
 
-def _gs_home(history, pid):
-    """A gs id shares a home with gs ids only: one new problem, and one problem for each taught block."""
+def _gs_home(history, pid, marked=()):
+    """A gs id shares a home with gs ids only: one new problem, and one problem for each taught block.
+    The new problem is the last one, unless it is in `marked` (groups that hold their solved mark and
+    are solved on the ledger: each later trial checks their answers)."""
     if pid in history:  # it lives here already: a restart poses it again
         return None
     slot = pid.split(".")[1]
     for old in history:
-        if not str(old).startswith(f"{GS}.") or str(old).split(".")[1] in (slot, GS_NEW):
+        last = (slot,) if old in marked else (slot, GS_NEW)
+        if not str(old).startswith(f"{GS}.") or str(old).split(".")[1] in last:
             return f"SOLO_HOME: {pid!r} after {old!r}: a gs home holds gs ids, one for each slot, the new one last"
     return None
 
 
-def solo_home(history, pid):
+def solo_home(history, pid, marked=()):
     """r1 fold 2: a c1dw id never shares a home with any other problem id (c1dw is B1-checked against itself
     only, so its buckets overlap the other families'); nor does a gf id, on the same words. Returns the
     refusal, or None."""
     if str(pid).startswith(f"{GS}."):
-        return _gs_home(history, pid)
+        return _gs_home(history, pid, marked)
     solo = (f"{C1DW}.", f"{GF}.", f"{GS}.")
     for old in history:
         if old != pid and (str(old).startswith(solo) or str(pid).startswith(solo)):
@@ -544,6 +547,8 @@ Turn = namedtuple("Turn", "text role label")
 PASSES = 4
 STABLE = im.STABLE  # A4's stability: `solved` at each of the last 10 epoch-end reads
 SPLIT_OFFSETS = {"validation": 7_777_777, "future": 8_888_888, "future_d": 9_999_999}
+#: the declared purposes that may read future_d: a check with no learner in it, and G6(d)'s one re-solve
+FUTURE_D_PURPOSES = ("construction_check", "g6d_resolve")
 FIRST_BUDGET = im.N_IN  # 52 grown units: the frozen code's width (2.7, G3's value adopted)
 BETA_UNSET = "BETA is unset until the dated pre-data amendment enters G3's value"
 BETA = None  # [PROJECTION 2]: set from G3's dev seeds by the dated pre-data amendment, never here by hand
@@ -608,6 +613,7 @@ class Problem:
         delay_turns=0,
         parts=None,
         teach_combos=None,
+        lessons=None,
     ):
         self.id, self.kind, self.cell, self.family = pid, kind, cell, family
         self.parts = parts
@@ -615,6 +621,8 @@ class Problem:
             teach_combos is not None
         ):  # c1dw and gf only (an attribute absent elsewhere keeps vars() unchanged)
             self.teach_combos = int(teach_combos)
+        if lessons is not None:  # "stated" only: (text, "yes" or "no", "yes" or "no", label) each
+            self.lessons = tuple(tuple(lesson) for lesson in lessons)
         self.labelling = labelling
         self.intents = LABELS
         self.delay_turns = int(delay_turns)
@@ -628,7 +636,7 @@ class Problem:
             )
         return self._items(seed, split)
 
-    def _items(self, seed, split):
+    def _items(self, seed, split, purpose=None):
         if self.kind == "gen":
             return pg.items(self.id)
         if self.kind == "combo":
@@ -640,9 +648,17 @@ class Problem:
                 parts = gs_deal(seed)[0][self.id.split(".")[1]]
             else:
                 parts, _ = combo_partition(self.family, seed)
-            return combo_items(parts[split])
+            chosen = parts[split]
+            if split == "future_d" and purpose not in FUTURE_D_PURPOSES:
+                raise PermissionError(
+                    f"future_d is G6(d)'s untouched set: declare one of {FUTURE_D_PURPOSES}, "
+                    f"not {purpose!r}"
+                )
+            return combo_items(chosen)
         if self.kind in ("i", "u", "us", "if"):
             return ITEMS_I
+        if self.kind == "stated":
+            return self.lessons
         if self.id == HX_ID:  # sec 12 B-3: teach and validation -> demos, future -> held-out
             demos, held_out, _ = hx_split(seed)
             return held_out if split == "future" else demos
@@ -661,6 +677,8 @@ class Problem:
             return tuple(Turn(t, r, None) for t, r in context) + (Turn(probe[0], "probe", label),)
         if self.kind == "combo":
             return (Turn(combo_text(self.family, item), "probe", label),)
+        if self.kind == "stated":
+            return (Turn(item[0], "probe", label),)
         if self.kind == "compose":
             return (Turn(CQ_CUE, "probe", label),)  # constant: Q's text never carries its label
         texts = TEXTS_AII if self.kind == "aii" else im.TEXTS
@@ -681,6 +699,8 @@ class Problem:
             return label_aii(*item)
         if self.kind == "compose":
             return self.labelling(seed, item)
+        if self.kind == "stated":
+            return item[3]
         return self.labelling(*item)
 
     # ---- compose only (2.19.1, 2.19.7 item 5): how a driver pairs a Q episode with its part episodes ---------
@@ -692,8 +712,9 @@ class Problem:
 
     def items_in_order(self, seed, split, epochs=None):
         """The items in the exact order `teach_epochs(seed, epochs)` (split "teach") or `episodes(seed, split)`
-        presents them, from the same streams; every Q episode has the same text, so this is the only pairing."""
-        if self.kind != "compose":
+        presents them, from the same streams; every Q episode has the same text, so this is the only pairing.
+        A "stated" problem (a group that hears looked-up facts) has it too: its items hold the facts."""
+        if self.kind not in ("compose", "stated"):
             raise ValueError(f"{self.id} is not a compose problem")
         items = self.items(seed, "teach")
         if split == "teach":
@@ -732,17 +753,19 @@ class Problem:
             )
         return self._episodes(seed, split, read_index)
 
-    # the ONLY future_d path: learner-free construction checks and G6(d)'s own re-solve; read_split never uses it
-    def construction_episodes(self, seed, split):
-        return self._episodes(seed, split, 0)
+    # the ONLY future_d path: learner-free construction checks and G6(d)'s own re-solve; read_split never uses it.
+    # future_d needs a declared `purpose` (one of FUTURE_D_PURPOSES), checked in `_items`, so no private route skips it
+    def construction_episodes(self, seed, split, *, purpose=None):
+        return self._episodes(seed, split, 0, purpose)
 
-    def _episodes(self, seed, split, read_index):
+    def _episodes(self, seed, split, read_index, purpose=None):
         if split not in SPLIT_OFFSETS:
             raise ValueError(f"split {split!r}: teaching goes through teach_epochs")
         if self.kind != "combo" and split == "future_d":
             raise ValueError(f"{self.id} has no future_d split")
         rng = random.Random(seed + SPLIT_OFFSETS[split])
-        items = self._items(seed, split if self.kind == "combo" or self.id == HX_ID else "teach")
+        own = split if self.kind == "combo" or self.id == HX_ID else "teach"
+        items = self._items(seed, own, purpose)
         out, presentation = [], 0
         us = us_labels(seed, split, read_index, PASSES * len(items)) if self.kind == "us" else None
         if self.kind == "if":
@@ -768,7 +791,8 @@ class Problem:
 
     def presentations(self, seed, split):
         own = self.kind == "combo" or self.id == HX_ID
-        return PASSES * len(self._items(seed, split if own else "teach"))
+        # a count only: no item leaves this method
+        return PASSES * len(self._items(seed, split if own else "teach", "construction_check"))
 
     # ---- budget fields (2.7, 2.15.6) -----------------------------------------------------------------
     def n_teach_codes(self, seed=8000):
@@ -819,7 +843,7 @@ PROBLEMS = {
 #: CANONICAL_PROBLEMS or CAP_SCOREABLE); the G4 arm sets its own budget
 #: DATED P3 ROW 2026-12-23 (reviewer C on landing batch 6): no source caller poses a DEV_PROBLEMS id yet
 #: (sealed_exam reads the table only to refuse it). Owner: G4; trigger: its O2 arm poses a c1dw id
-#: (g10-large-item-kind-DESIGN-1221.md section 6), after c1dw is certified CAPACITY (section 4; no row yet).
+#: (g10-large-item-kind-DESIGN-1221.md section 6), after c1dw is certified CAPACITY (DONE 2026-12-28, exactly: section 10).
 #: Expires 2027-02-28: posed by then, or back to the reviewers for deletion.
 DEV_PROBLEMS = {
     pid: Problem(pid, "combo", family=C1DW, teach_combos=n) for pid, n in C1DW_TEACH.items()
@@ -858,6 +882,10 @@ GS_PROBLEMS = {
     for split in range(len(GS_SPLITS))
     for pid in (f"{GS}.{slot}.{kind}{place + 3}.{split}",)
 }
+#: G3 memory units (docs/handoff/g3-memory-units-1228/DESIGN-1228.md, A+B 2026-12-28): a CLOSED list beside
+#: the registry, posed with a memory source only (growth_loop.MEMORY_GROWTH_PROBLEMS). At 256 fillers the
+#: plain pool has lost the cue. P3 DISPOSITION: no live caller; expires 2027-02-28 unless a counted run keeps it.
+MEMORY_PROBLEMS = {"i.S1C0.f256": Problem("i.S1C0.f256", "if", cell="S1C0", delay_turns=256)}
 #: the ids posed for growth beside the registered ones, under exam.v1 only
 EXAM_PROBLEMS = {**GF_PROBLEMS, **GS_PROBLEMS}
 
@@ -868,6 +896,8 @@ def resolve(pid):
         return PROBLEMS[pid]
     if pid in EXAM_PROBLEMS:
         return EXAM_PROBLEMS[pid]
+    if pid in MEMORY_PROBLEMS:
+        return MEMORY_PROBLEMS[pid]
     return DEV_PROBLEMS[pid]
 
 
@@ -897,7 +927,7 @@ def growth_refusal(pid):
     answer the membership tests)."""
     if type(pid) is not str:
         return f"a problem id is a plain str, got {type(pid).__name__}"
-    if pid in PROBLEMS or pid in EXAM_PROBLEMS:
+    if pid in PROBLEMS or pid in EXAM_PROBLEMS or pid in MEMORY_PROBLEMS:
         return None
     if not pg.is_generated(pid):
         return f"{pid!r} is neither registered nor generated"
@@ -928,7 +958,8 @@ def growth_problem(pid):
     why = growth_refusal(pid)
     if why is not None:
         raise KeyError(why)
-    return resolve(pid) if pid in PROBLEMS or pid in EXAM_PROBLEMS else pg.problem(pid)
+    listed = pid in PROBLEMS or pid in EXAM_PROBLEMS or pid in MEMORY_PROBLEMS
+    return resolve(pid) if listed else pg.problem(pid)
 
 
 def is_growth_problem(problem):
@@ -941,6 +972,8 @@ def is_growth_problem(problem):
     ):  # plain ids only (lens A round 4)
         return False
     if PROBLEMS.get(problem.id) is problem or EXAM_PROBLEMS.get(problem.id) is problem:
+        return True
+    if MEMORY_PROBLEMS.get(problem.id) is problem:
         return True
     if problem.id in PROBLEMS:  # a registered id on any other object: a custom factory
         return False

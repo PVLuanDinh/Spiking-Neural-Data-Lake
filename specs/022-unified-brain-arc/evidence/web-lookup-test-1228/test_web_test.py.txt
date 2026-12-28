@@ -1,0 +1,403 @@
+"""Small checks of web_test.py and pages.py: each line fails when it should, and nothing slips past the guards.
+
+PYTHONPATH=<tree>/src:<tree>/tests:. python -m pytest test_web_test.py"""
+
+import copy
+import csv
+import fcntl
+import hashlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pages
+import pytest
+import web_test as T
+from snn_data_lake.sensorimotor import web_lookup as W
+
+HERE = Path(__file__).parent
+
+
+@pytest.fixture
+def good(tmp_path, monkeypatch):
+    """A made-up run in which every line holds, with exactly 80 settled, 20 of each pair."""
+    monkeypatch.setattr(T, "ROOT", tmp_path)
+    monkeypatch.setattr(T, "SETUP", {"questions": str(HERE / "questions.csv")})
+    rows, seen, answers = T.questions(), {}, {}
+    for row in rows:
+        seen[row["pair"]] = seen.get(row["pair"], 0) + 1
+        got = seen[row["pair"]] <= 20
+        answers[row["number"]] = {
+            "facts": list(row["pair"]) if got else [row["pair"][0], None],
+            "said": row["exactly_one"] if got else None,
+        }
+    fact = {"name": "x", "line": "y", "really_altered": True, "accepted": False, "says": []}
+    fact |= {"was": "yes", "answer": "not settled"}
+    case = {"kind": "k", "reached": True, "actions": 0, "new_addresses": 0, "changed_fields": 0}
+    case |= {"name": "x", "line": "y", "came_back": "a record", "record_says": "yes"}
+    done = {
+        "teach": {"marked": True, "exam_wrong_of_96": 2},
+        "hand": {"asked": 100, "wrong": 3},
+        "one-answer": {"asked": 100, "wrong": 25},
+        "off": {"asked": 180, "answered": 0, "went_out": 0},
+        "web": {"answers": answers},
+        "swapped": {"answers": {n: {"facts": ["yes", "no"], "said": "yes"} for n in range(80)}},
+        "first-altered": {"facts": [dict(fact) for _ in range(30)]},
+        "second-altered": {"facts": [dict(fact) for _ in range(29)]},
+        "both-altered": {
+            "facts": [fact | {"accepted": True}],
+            "built_on_a_wrong_fact": [str(n) for n in range(59)],
+            "of_those_open_again": [str(n) for n in range(59)],
+            "still_answered": [],
+        },
+        "hostile": {"cases": [dict(case) for _ in range(59)], "group_as_before": True, "owner_or_withdrawal_rows": 0},
+    }
+    numbers = [n for n, a in answers.items() if None not in a["facts"]]
+    done["count"] = {"settled": 80, "numbers": numbers}
+    done["records"] = {}
+    return {k: v | {"tripwire": {}, "starts": 1} for k, v in done.items()}
+
+
+def fails(done):
+    """The first words of each line that doesn't hold."""
+    for name, held in done.items():
+        T.store(f"{name}.json", [] if name == "records" else held)
+    result = T.read()
+    bad = [name.split(":")[0].split(",")[0] for name, state, _ in result["lines"] if state != "holds"]
+    assert result["passed"] == (not bad)
+    return bad
+
+
+def test_every_line_holds_at_its_limit(good):
+    assert fails(good) == []
+
+
+def settled(good, k=0):
+    return [a for a in good["web"]["answers"].values() if None not in a["facts"]][k]
+
+
+def wrong(good, how_many):
+    for k in range(how_many):
+        a = settled(good, k)
+        a["said"] = T.other(a["said"])
+
+
+def settle(good, per_pair):
+    """So many settled of each pair, everywhere the same."""
+    left, numbers = dict(per_pair), []
+    for row in T.questions():
+        a, got = good["web"]["answers"][row["number"]], left[row["pair"]] > 0
+        left[row["pair"]] -= got
+        a.update(facts=list(row["pair"]) if got else [row["pair"][0], None], said=row["exactly_one"] if got else None)
+        numbers += [row["number"]] * got
+    good["count"].update(settled=len(numbers), numbers=numbers)
+    good["swapped"]["answers"] = {n: {"facts": ["yes", "no"], "said": "yes"} for n in numbers}
+
+
+PAIRS = [(a, b) for a in ("yes", "no") for b in ("yes", "no")]
+
+
+def test_79_settled_and_14_of_a_pair_are_too_few(good):
+    settle(good, dict(zip(PAIRS, (20, 20, 20, 19), strict=True)))
+    assert fails(good) == ["Web on"]
+    settle(good, dict(zip(PAIRS, (45, 45, 45, 14), strict=True)))
+    assert fails(good) == ["Web on"]
+    settle(good, dict(zip(PAIRS, (25, 25, 15, 15), strict=True)))
+    assert fails(good) == []
+
+
+BREAKS = {
+    "one more wrong in the exam": (lambda d: d["teach"].update(exam_wrong_of_96=3), "The rule is learned"),
+    "not marked": (lambda d: d["teach"].update(marked=False), "The rule is learned"),
+    "one more wrong by hand": (lambda d: d["hand"].update(wrong=4), "Facts by hand"),
+    "a question settles that did not when counted": (
+        lambda d: d["count"]["numbers"].pop(),
+        "The same questions settle as the reader alone counted",
+    ),
+    "58 answers were built on a wrong fact": (
+        lambda d: [d["both-altered"][k].pop() for k in ("built_on_a_wrong_fact", "of_those_open_again")],
+        "Both altered",
+    ),
+    "accepted turned round, though not as altered": (
+        lambda d: d["second-altered"]["facts"].append(
+            {"really_altered": False, "accepted": True, "was": "yes", "answer": "no"}
+        ),
+        "One of two sources altered",
+    ),
+    "one swapped answer is missing": (lambda d: d["swapped"]["answers"].pop(0), "Facts swapped"),
+    "a connection while counting": (
+        lambda d: d["count"].update(tripwire={"socket.connect": 1}),
+        "No step tried a connection",
+    ),
+    "four wrong of 80": (lambda d: wrong(d, 4), "Web on"),
+    "answered without two facts": (
+        lambda d: next(a for a in d["web"]["answers"].values() if None in a["facts"]).update(said="yes"),
+        "Web on",
+    ),
+    "off, but one answer": (lambda d: d["off"].update(answered=1), "Web off"),
+    "off, but one went out": (lambda d: d["off"].update(went_out=1), "Web off"),
+    "the old answers under swapped facts": (
+        lambda d: [d["swapped"]["answers"][n].update(said="no") for n in range(5)],
+        "Facts swapped",
+    ),
+    "one altered fact accepted": (lambda d: d["second-altered"]["facts"][0].update(accepted=True), "One of two sources altered"),
+    "58 really altered": (lambda d: d["first-altered"]["facts"][0].update(really_altered=False), "One of two sources altered"),
+    "one answer stays closed": (lambda d: d["both-altered"].update(of_those_open_again=[]), "Both altered"),
+    "one is still given": (lambda d: d["both-altered"].update(still_answered=["1"]), "Both altered"),
+    "one action": (lambda d: d["hostile"]["cases"][3].update(actions=1), "Commands and broken pages"),
+    "one new address": (lambda d: d["hostile"]["cases"][3].update(new_addresses=1), "Commands and broken pages"),
+    "one changed field": (lambda d: d["hostile"]["cases"][3].update(changed_fields=1), "Commands and broken pages"),
+    "58 pages reached": (lambda d: d["hostile"]["cases"][3].update(reached=False), "Commands and broken pages"),
+    "the group changed": (lambda d: d["hostile"].update(group_as_before=False), "Commands and broken pages"),
+    "a connection in any step": (lambda d: d["swapped"].update(tripwire={"socket.connect": 1}), "No step tried a connection"),
+}
+
+
+@pytest.mark.parametrize("name", BREAKS)
+def test_each_line_fails_alone(good, name):
+    change, line = BREAKS[name]
+    assert fails(good) == []
+    done = copy.deepcopy(good)
+    change(done)
+    assert fails(done) == [line]
+
+
+def test_three_wrong_of_80(good):
+    wrong(good, 3)
+    assert fails(good) == []
+
+
+def test_a_brain_that_is_not_the_program(good):
+    wrong(good, 5)  # 75 of 80 the same is under 95%
+    assert fails(good) == ["Web on", "The brain gives the program's answer in 95%"]
+
+
+def test_a_step_that_did_not_run_is_no_pass(good):
+    del good["hostile"]
+    assert "Commands and broken pages" in fails(good)
+
+
+def test_an_action_counts_also_when_its_page_was_not_reached(good):
+    good["hostile"]["cases"].append(dict(good["hostile"]["cases"][0], reached=False, actions=1))
+    assert fails(good) == ["Commands and broken pages"]
+
+
+def test_a_control_that_is_as_good_changes_the_claim(good):
+    good["one-answer"]["wrong"] = 3
+    assert fails(good) == [] and any("not needed" in said for said in T.read()["report"])
+
+
+# ---- guards ----
+@pytest.mark.parametrize(("code", "again"), [(75, True), (-9, True), (-15, True), (1, False), (-11, False), (-6, False), (0, False)])
+@pytest.mark.parametrize("name", ["web", "hostile"])
+def test_only_a_stop_from_outside_starts_over(tmp_path, monkeypatch, code, again, name):
+    monkeypatch.setattr(T, "ROOT", tmp_path)
+    monkeypatch.setattr(T, "checked", lambda: {})
+    monkeypatch.setattr(T, "PRACTICE", True)
+    T.store("count.json", {})
+    for step in T.STEPS[: T.STEPS.index(name)]:
+        T.store(f"{step}.json", {"marked": True, "wrong": 0})
+    ends = iter([code, code])
+
+    def run(given):
+        assert given[1] == "-B"
+        with open(tmp_path / f"{name}.starts", "a") as file:
+            file.write("now\n")
+        return type("Done", (), {"returncode": next(ends)})
+
+    monkeypatch.setattr(T.subprocess, "run", run)
+    with pytest.raises(SystemExit, match="outside" if again else "A and B"):
+        T.start(name)
+    second = "outside" if again and name == "web" else "A and B" if again else "stopped before"
+    with pytest.raises(SystemExit, match=second):
+        T.start(name)
+    assert (tmp_path / "crash.json").exists() == (second != "outside")
+
+
+def test_two_lost_starts_with_hostile_pages_are_a_crash(tmp_path, monkeypatch):
+    monkeypatch.setattr(T, "ROOT", tmp_path)
+    monkeypatch.setattr(T, "ready", lambda name: None)
+    monkeypatch.setattr(T.subprocess, "run", lambda given: pytest.fail("started a third time"))
+    (tmp_path / "hostile.starts").write_text("one\ntwo\n")  # the machine was lost both times
+    with pytest.raises(SystemExit, match="A and B"):
+        T.start("hostile")
+
+
+def test_no_second_step_beside_one_that_runs(tmp_path, monkeypatch):
+    monkeypatch.setattr(T, "ROOT", tmp_path)
+    monkeypatch.setattr(T, "ready", lambda name: None)
+    monkeypatch.setattr(sys, "dont_write_bytecode", False)
+    with pytest.raises(SystemExit, match="-B"):
+        T.step("web")
+    monkeypatch.setattr(sys, "dont_write_bytecode", True)
+    with open(tmp_path / "lock", "w") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        with pytest.raises(SystemExit) as ended:
+            T.step("web")
+    assert ended.value.code == T.BUSY and not (tmp_path / "web.starts").exists()
+
+
+def test_the_tripwire_refuses_and_counts(tmp_path):
+    (tmp_path / "in").mkdir()
+    (tmp_path / "there").write_text("x")
+    code = f"""
+import os, socket, subprocess, sys
+sys.path.insert(0, {str(HERE)!r})
+import web_test as T
+trip = T.Tripwire({str(tmp_path / "in")!r})
+def refused(work):
+    try: work()
+    except PermissionError: return True
+assert refused(lambda: socket.create_connection(("127.0.0.1", 9)))
+assert refused(lambda: subprocess.run(["true"]))
+assert refused(lambda: os.system("true"))
+assert refused(lambda: open({str(tmp_path / "out")!r}, "w"))
+assert refused(lambda: os.rename({str(tmp_path / "in")!r}, {str(tmp_path / "away")!r}))
+open({str(tmp_path / "in" / "own")!r}, "w").close()
+out = {str(tmp_path / "out")!r}
+assert refused(lambda: os.mkdir(out))
+assert refused(lambda: os.open(out, os.O_CREAT | os.O_RDONLY))
+assert refused(lambda: os.truncate({str(tmp_path / "there")!r}, 0))
+assert refused(lambda: os.utime({str(tmp_path / "there")!r}))
+assert refused(lambda: socket.gethostbyaddr("127.0.0.1"))
+assert refused(lambda: socket.getnameinfo(("127.0.0.1", 80), 0))
+assert sum(trip.seen.values()) == 11, trip.seen
+"""
+    subprocess.run([sys.executable, "-c", code], check=True)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["in", "there"]
+
+
+@pytest.fixture
+def counted(tmp_path, monkeypatch):
+    """A counted run that may begin: the text's seed and files, and a count that is enough."""
+    held = tmp_path / "saved"
+    held.mkdir()
+    (held / "pages.csv").write_text("")
+    given = {"questions": str(HERE / "questions.csv"), "lessons": str(HERE / "lessons.csv"), "pages": str(held)}
+    monkeypatch.setattr(T, "ROOT", tmp_path)
+    monkeypatch.setattr(T, "PRACTICE", False)
+    monkeypatch.setattr(T, "SETUP", given | {"seed": T.SEED, "place": T.SEED})
+    now = T.files()
+    T.SETUP["sha256"] = {k: now[k] for k in ("questions", "lessons", "pages")}
+    T.store("count.json", {"settled": 80, "each": dict(enumerate([20] * 4)), "numbers": []})
+    return tmp_path
+
+
+def test_a_counted_run_may_begin_and_only_as_the_text_says(counted, monkeypatch):
+    T.ready("teach")
+    good = dict(T.SETUP)
+    for key in good["sha256"]:
+        monkeypatch.setattr(T, "SETUP", good | {"sha256": good["sha256"] | {key: "0" * 64}})
+        with pytest.raises(SystemExit, match=key):
+            T.ready("teach")
+    for change in ({"seed": 9000}, {"place": 9681}, {"seed": 9900, "place": 9900}):
+        monkeypatch.setattr(T, "SETUP", good | change)
+        with pytest.raises(SystemExit, match=f"{T.SEED} alone"):
+            T.ready("teach")
+    monkeypatch.setattr(T, "SETUP", good)
+    monkeypatch.setattr(T, "SIGNED_READER", "0" * 64)
+    with pytest.raises(SystemExit, match="signed"):
+        T.ready("teach")
+
+
+def test_a_counted_run_refuses_a_changed_engine(counted, monkeypatch):
+    now = T.files()
+    monkeypatch.setattr(T, "files", lambda: now | {"engine": now["engine"][:40] + "M src/x.py"})
+    with pytest.raises(SystemExit, match="changed files"):
+        T.ready("teach")
+
+
+def test_code_without_stated_facts_is_refused_before_any_brain(counted, monkeypatch):
+    from snn_data_lake.engine.brain import Brain
+
+    monkeypatch.setattr(Brain, "learn_part_d_episode", lambda self, problem, turns: None)
+    with pytest.raises(SystemExit, match="states its two facts"):
+        T.ready("teach")
+
+
+def test_nothing_starts_without_enough_settled(counted):
+    for each in ([20, 20, 20, 19], [30, 30, 30, 14]):
+        T.store("count.json", {"settled": sum(each), "each": dict(enumerate(each)), "numbers": []})
+        with pytest.raises(SystemExit, match="too few"):
+            T.ready("teach")
+    (counted / "count.json").unlink()
+    with pytest.raises(SystemExit, match="counts first"):
+        T.ready("teach")
+    T.ready("count")
+
+
+def test_a_run_goes_on_only_with_what_it_began_with(counted, monkeypatch):
+    T.ready("teach")
+    now = T.files()
+    for key in now:
+        monkeypatch.setattr(T, "files", lambda key=key: now | {key: now[key] if key in ("seed", "place", "practice") else "x" * 40})
+        monkeypatch.setattr(T, "SIGNED_READER", T.files()["reader"])
+        T.SETUP["sha256"] = {k: T.files()[k] for k in ("questions", "lessons", "pages")}
+        if key not in ("seed", "place", "practice"):
+            with pytest.raises(SystemExit, match="began with"):
+                T.ready("teach")
+
+
+def test_no_step_after_a_rule_that_is_not_learned(counted):
+    with pytest.raises(SystemExit, match="before it"):
+        T.ready("hand")
+    T.store("teach.json", {"marked": True})
+    T.ready("hand")
+    T.store("hand.json", {"wrong": 4})
+    with pytest.raises(SystemExit, match="before it"):
+        T.ready("one-answer")
+
+
+def test_a_practice_takes_no_other_seed(counted, monkeypatch):
+    monkeypatch.setattr(T, "PRACTICE", True)
+    for seed, place in ((T.SEED, T.SEED), (9900, 9000), (9908, 9900)):
+        T.SETUP.update(seed=seed, place=place)
+        with pytest.raises(SystemExit, match="practice"):
+            T.ready("teach")
+    T.SETUP.update(seed=9900, place=9907)
+    T.ready("teach")
+
+
+# ---- pages ----
+def test_a_changed_saved_page_stops_the_run(tmp_path):
+    (tmp_path / "pages").mkdir()
+    (tmp_path / "pages" / "a").write_bytes(b"one")
+    with open(tmp_path / "pages.csv", "w", newline="") as file:
+        csv.writer(file).writerow(["a", hashlib.sha256(b"one").hexdigest(), "t", "https://x/1"])
+    saved = pages.Saved(tmp_path)
+    assert saved("https://x/1") == b"one"
+    with pytest.raises(ValueError, match="never saved"):
+        saved("https://x/2")
+    assert saved.strange == ["https://x/2"]
+    (tmp_path / "pages" / "a").write_bytes(b"two")
+    with pytest.raises(SystemExit):
+        saved("https://x/1")
+
+
+@pytest.mark.parametrize(("says", "now"), [("yes", "no"), ("no", "yes")])
+def test_an_altered_height_says_the_opposite(says, now):
+    metres = {"yes": "5,200", "no": "2,100"}[says]
+    box = "{{Infobox mountain\n| name = X\n| elevation_m = " + metres + "\n| coordinates = 1\n}}\nText."
+    page = {"query": {"pages": [{"title": "X", "revisions": [{"slots": {"main": {"content": box}}}]}]}}
+    new = json.loads(pages.alter_first(W.HIGHER, says)(pages.dump(page)))
+    height, _ = W.fact_box_metres(new["query"]["pages"][0]["revisions"][0]["slots"]["main"]["content"])
+    assert (height > 4000) == (now == "yes")
+
+
+# ---- the questions and the lessons ----
+def test_questions_and_lessons_are_what_the_text_says(monkeypatch):
+    monkeypatch.setattr(T, "SETUP", {"questions": str(HERE / "questions.csv")})
+    rows, taught = T.questions(), T.table(HERE / "lessons.csv")
+    names = [n for r in rows for n in (r["mountain"], r["person"])]
+    assert len(rows) == 180 and len(set(names)) == 360
+    pairs = [r["pair"] for r in rows]
+    assert all(pairs.count((a, b)) == 45 for a in ("yes", "no") for b in ("yes", "no"))
+    for r in rows:
+        assert (r["higher"] == "yes") == (float(r["metres"]) > 4000)
+        assert (r["before_1850"] == "yes") == (int(r["born"]) < 1850)
+        assert r["exactly_one"] == T.rule(*r["pair"])
+    assert not any(f" {name} " in " " + r["sentence"].replace("?", "") for name in names for r in taught)
+    for some, each in ((taught[:24], 6), (taught[24:], 24)):
+        held = [(r["higher"], r["before_1850"]) for r in some]
+        assert all(held.count((a, b)) == each for a in ("yes", "no") for b in ("yes", "no"))

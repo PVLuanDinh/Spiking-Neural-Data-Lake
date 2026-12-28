@@ -234,12 +234,34 @@ LIVE_ONLY_CENSUS = {
         "PICK_SETS_LIVE",
         "test_g10_set_grant::test_the_live_home_takes_no_pose_with_the_setting",
     ),
+    # dated 2026-12-28 (G5 correction rule, item step): no live caller yet
+    "correct_posed entry": (
+        "CORRECT_LIVE",
+        "test_g5_correction::test_what_is_refused_by_name_before_anything_is_written",
+    ),
+    # 2026-12-28 (G9 path arms): three sites, one refusal name, as reader_code's three
+    "_g9_trace_marker path bind": (
+        "G9_PATH_LIVE",
+        "test_g9_path_arms::test_the_live_home_refuses_a_changed_path",
+    ),
+    "_g9_replay_event path bind row": (
+        "G9_PATH_LIVE",
+        "test_g9_path_arms::test_a_changed_path_replayed_on_the_live_home_is_refused",
+    ),
+    "_g9_restore_carriers path carrier": (
+        "G9_PATH_LIVE",
+        "test_g9_path_arms::test_a_saved_changed_path_is_refused_alone_on_the_live_home",
+    ),
+    "saved_reads_on": (  # 2026-12-28 (row G11): the limited check of saved answers
+        "SAVED_READS",
+        "test_saved_reads::test_the_live_home_refuses_the_limited_check",
+    ),
 }
 
 
 def test_the_live_predicate_census_is_complete_and_every_red_exists():
-    """B condition 1: src reads `_g9_on_live_home` at exactly 22 call sites in engine/brain.py (the
-    census's 24 lines name the refusals those sites gate), every refusal text exists in src, and
+    """B condition 1: src reads `_g9_on_live_home` at exactly 27 call sites in engine/brain.py (the
+    census's 29 lines name the refusals those sites gate), every refusal text exists in src, and
     every covering red exists as a test function. (growth_loop.py's two reads are pinned in
     test_only_tests_can_switch_the_live_predicate_off.)"""
     import ast
@@ -266,8 +288,11 @@ def test_the_live_predicate_census_is_complete_and_every_red_exists():
     # 2026-12-22, landing batch 4: both, measured on the merged tree: 14 + PR 102's four = 18.
     # RE-PIN dated 2026-12-27 (needs A+B to sign): 18 + `_posed_answer` = 19.
     # RE-PIN dated 2026-12-28 (needs A+B to sign): 19 + `change_reservoir` = 20.
-    # RE-PIN dated 2026-12-28 (A+B signed 12:54Z): 20 + `_g9_door` grant + `_g9_set_offer` = 22.
-    assert len(calls) == 22, len(calls)
+    # 2026-12-28, G5 correction rule (landing batch 18): + correct_posed (CORRECT_LIVE) = 21.
+    # 2026-12-28 (landing batch 18): + G9_PATH_LIVE's three sites (G9 path arms) = 24.
+    # RE-PIN dated 2026-12-28 (needs A+B to sign): 24 + `saved_reads_on` = 25.
+    # RE-PIN dated 2026-12-28 (A+B signed 12:54Z): 25 + `_g9_door` grant + `_g9_set_offer` = 27.
+    assert len(calls) == 27, len(calls)
     for refusal, red in LIVE_ONLY_CENSUS.values():
         assert f"{refusal}:" in brain_src, refusal
         mod, fn = red.split("::")
@@ -278,7 +303,8 @@ def test_only_tests_can_switch_the_live_predicate_off():
     """B condition 2 (static): outside tests/ the name `_g9_on_live_home` occurs only in
     engine/brain.py, there only as its one def and as `self._g9_on_live_home()` calls (no
     assignment, setattr, getattr-by-string or other mention), and in growth/growth_loop.py as
-    exactly two `owner._g9_on_live_home()` reads (2026-12-21, C3); its body reads no environment
+    exactly two `owner._g9_on_live_home()` reads (2026-12-21, C3), and in growth/pairs_group.py as
+    exactly one `brain._g9_on_live_home()` read (2026-12-27); its body reads no environment
     variable and has no switch: persist flag + the one shared guard only."""
     import ast
     import inspect
@@ -298,14 +324,16 @@ def test_only_tests_can_switch_the_live_predicate_off():
     # two bind fences (O4_SCOPE_REFUSED in _check_o4_scope, FEED_COLUMN_LIVE in bind_engine); it
     # switches nothing. Pinned below: exactly those two no-arg `owner._g9_on_live_home()` calls
     # and no other mention (no def, assignment, setattr or string spelling).
+    # dated 2026-12-27 (reviewer C, the born pairs group): pairs_group.py reads it once, in
+    # `grow_pairs` before the first birth (PAIRS_LIVE), because the bind's door refuses only after
+    # the births, and a birth row can never be removed. Pinned the same way.
     assert hits == [
         "src/snn_data_lake/engine/brain.py",
         "src/snn_data_lake/growth/growth_loop.py",
+        "src/snn_data_lake/growth/pairs_group.py",
     ], hits
-    loop_src = (root / hits[1]).read_text(encoding="utf-8")
-    reads = []
 
-    def walk(node, scope):
+    def walk(node, scope, name, reads):
         for c in ast.iter_child_nodes(node):
             inner = [*scope, c.name] if isinstance(c, (ast.FunctionDef, ast.ClassDef)) else scope
             if (
@@ -313,16 +341,18 @@ def test_only_tests_can_switch_the_live_predicate_off():
                 and isinstance(c.func, ast.Attribute)
                 and c.func.attr == "_g9_on_live_home"
             ):
-                ok = isinstance(c.func.value, ast.Name) and c.func.value.id == "owner"
+                ok = isinstance(c.func.value, ast.Name) and c.func.value.id == name
                 reads.append((".".join(inner), ok and not c.args and not c.keywords))
-            walk(c, inner)
+            walk(c, inner, name, reads)
 
-    walk(ast.parse(loop_src), [])
-    assert sorted(reads) == [
-        ("CanonicalGrowthAdapter.bind_engine", True),
-        ("_check_o4_scope", True),
-    ], reads
-    assert loop_src.count("_g9_on_live_home") == len(reads)  # no other mention
+    for hit, name, expected in (
+        (hits[1], "owner", ["CanonicalGrowthAdapter.bind_engine", "_check_o4_scope"]),
+        (hits[2], "brain", ["grow_pairs"]),
+    ):
+        src, reads = (root / hit).read_text(encoding="utf-8"), []
+        walk(ast.parse(src), [], name, reads)
+        assert sorted(reads) == [(where, True) for where in expected], reads
+        assert src.count("_g9_on_live_home") == len(reads)  # no other mention
     brain_src = (root / hits[0]).read_text(encoding="utf-8")
     tree = ast.parse(brain_src)
     defs = [

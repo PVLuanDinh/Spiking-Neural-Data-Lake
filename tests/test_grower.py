@@ -100,6 +100,7 @@ _ADDED = {
     "sleep_faults": ("34e87b75", 0),
     "reservoir_faulted": ("a43f47bb1", False),
     "reservoir_flush_refused_faulted": ("a43f47bb1", 0),
+    "reservoir_last_refusal": ("7b3c24c85", None),
     "proto_recruit_refused": ("066ec9498", 0),
     "r2_proto_rebuild": ("066ec9498", None),
     "r2_fault": ("8f7ce0220", None),

@@ -215,6 +215,10 @@ def test_another_rule_is_refused_by_name(brain):
     actor.units = actor.units[::-1]
     with pytest.raises(mb.CoreRefused, match="order"):
         mb.from_actor(actor, _lessons(PID, 1))
+    actor, _, _ = _actor(brain, PID, 1)
+    actor.factory["path"] = {"hook": "return", "change": "off"}
+    with pytest.raises(mb.CoreRefused, match="changed path"):
+        mb.from_actor(actor, _lessons(PID, 1))
 
 
 def test_a_unit_at_its_threshold_and_a_late_one_are_heard_as_the_engine_hears_them(brain):

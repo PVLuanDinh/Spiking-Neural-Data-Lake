@@ -1,0 +1,5 @@
+{"seed": 54515, "source": {"src_tree": "60192a72397cc051113c6e8be5cf84d36cd6b34e", "python": "3.14.6", "numpy": "2.5.5", "e1_run.py": "5ef8c05c1b73", "e1_ampctl.py": "322b29f07966", "d2_sweep.py": "76fbcb355ece", "probe_basis.py": "dd4a2cc8433d", "d2_read.py": "a1222667b341", "_native.cpython-314t-x86_64-linux-gnu.so": "79ecb06ffe48", "retest2560.py": "3e900ab74d7e", "retest2560_read.py": "5bd122f713b3", "retest2560_twin.py": "ded28372472b"}}
+{"seed": 54515, "part": "harm", "arm": "broken", "mc": 1.368138823258148, "rate": 0.22623795572916666, "thr": 4.555322347005208, "drive": 3.004886447938283}
+{"seed": 54515, "part": "harm", "arm": "const", "mc": 2.386656756549485, "rate": 0.41744674479166666, "thr": 1.0, "drive": 3.0076563127835594}
+{"seed": 54515, "part": "control", "arm": "broken", "mc": 1.9723311072319494, "rate": 0.23826640625, "thr": 1.31816064453125, "drive": 0.8910314934253692}
+{"seed": 54515, "part": "control", "arm": "const", "mc": 1.016702247046994, "rate": 0.22898111979166666, "thr": 1.0, "drive": 0.8897944227218628}

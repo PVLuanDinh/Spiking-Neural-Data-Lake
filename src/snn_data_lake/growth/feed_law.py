@@ -16,6 +16,45 @@ def _feed_p(pool):
     return 2 / (pool.n0 + 1)
 
 
+def _first_draws(words):
+    """`np.random.default_rng([a, b, c, d]).random()` for many (a, b, c, d) at once, bit for bit:
+    numpy's SeedSequence, its PCG64 and the first draw, on arrays. `words`: four uint32 arrays."""
+    u32, u64 = np.uint32, np.uint64
+
+    def hashed(v, k, mult):
+        v = (v ^ u32(k[0])) * u32(k[0] * mult & 0xFFFFFFFF)
+        k[0] = k[0] * mult & 0xFFFFFFFF
+        return v ^ (v >> u32(16))
+
+    k = [0x43B0D7E5]
+    pool = [hashed(w, k, 0x931E8875) for w in words]
+    for a in range(4):
+        for b in range(4):
+            if a != b:
+                r = u32(0xCA01F9DD) * pool[b] - u32(0x4973F715) * hashed(pool[a], k, 0x931E8875)
+                pool[b] = r ^ (r >> u32(16))
+    k = [0x8B51F9DD]
+    half = [hashed(pool[i % 4], k, 0x58F38DED).astype(u64) for i in range(8)]
+    s_hi, s_lo, q_hi, q_lo = (half[i] | half[i + 1] << u64(32) for i in (0, 2, 4, 6))
+    i_hi, i_lo = q_hi << u64(1) | q_lo >> u64(63), q_lo << u64(1) | u64(1)
+    m_hi, m_lo, low = u64(2549297995355413924), u64(4865540595714422341), u64(0xFFFFFFFF)
+
+    def add(a_hi, a_lo, b_hi, b_lo):
+        lo = a_lo + b_lo
+        return a_hi + b_hi + (lo < a_lo), lo
+
+    def step(hi, lo):  # state x multiplier + increment, mod 2^128
+        a0, a1, b0, b1 = lo & low, lo >> u64(32), m_lo & low, m_lo >> u64(32)
+        mid = a1 * b0 + (a0 * b0 >> u64(32))
+        top = a1 * b1 + (mid >> u64(32)) + ((mid & low) + a0 * b1 >> u64(32))
+        return add(top + hi * m_lo + lo * m_hi, lo * m_lo, i_hi, i_lo)
+
+    hi, lo = step(*step(*add(i_hi, i_lo, s_hi, s_lo)))
+    x, turn = hi ^ lo, hi >> u64(58)
+    x = x >> turn | x << (u64(64) - turn & u64(63))
+    return (x >> u64(11)) * 2.0**-53
+
+
 def join_law_feed_column(pool, seed, unit_id, sign):
     """A grown unit's posed-path feed column by the pool's join law (JOIN-CONTRAST-PREREG-DRAFT
     amendment A2; the binding law's home is amendment (d) of g3-growth-loop.md, settled by reviewers
@@ -31,7 +70,14 @@ def join_law_feed_column(pool, seed, unit_id, sign):
     sign = 1 if sign > 0 else -1
     chance, bound = _feed_p(pool), float(pool.config["w"])
     col = np.zeros(pool.n0)
-    for i, j in zip(*np.nonzero(np.sign(pool.w[: pool.n0]) == sign), strict=True):
+    row, slot = np.nonzero(np.sign(pool.w[: pool.n0]) == sign)
+    if (
+        max(int(seed), int(unit_id)) < 2**32
+    ):  # one word each: the coins on arrays, then the hits alone
+        words = [np.full(len(row), int(x), np.uint32) for x in (seed, unit_id)]
+        hit = _first_draws([*words, row.astype(np.uint32), slot.astype(np.uint32)]) < chance
+        row, slot = row[hit], slot[hit]
+    for i, j in zip(row, slot, strict=True):
         rng = np.random.default_rng([int(seed), int(unit_id), int(i), int(j)])
         if rng.random() < chance:
             col[i] += sign * float(rng.uniform(0.0, bound)) / float(pool.g)

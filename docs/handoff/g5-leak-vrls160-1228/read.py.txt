@@ -1,0 +1,230 @@
+"""Reads the re-read row once. usage: python -P read.py.txt OUT | --selftest. ROW-PLAN-1228.md.
+Order: VOID, NOT MET, UNINFORMATIVE, MET. The bars are the signed row's (leak-live-pool-row/read.py.txt, PR 25).
+BLOCK, SLOW_COUNT, PINS and SRC_TREE are filled at the freeze; until then every read is VOID."""
+
+import json
+import math
+import pathlib
+import statistics
+import sys
+import tempfile
+
+BLOCK = range(261401, 261417)
+SLOW_COUNT = dict(zip(BLOCK, (76, 63, 54, 86, 70, 65, 76, 66, 57, 62, 73, 66, 61, 67, 67, 66), strict=True))
+PINS = {
+    "docs/handoff/g5-leak-vrls160-1228/row.py.txt": "737b9568fd5bd3101a6635779d46dcf8377d46b4",
+    "docs/handoff/g5-leak-vrls160-1228/run.sh.txt": "5832ad6de35e1528db0dbc288cabafbab797a58c",
+}
+SRC_TREE = "e96954284f897a8fbf98d7a9f759afab56774dd5"
+ENV_PY, ENV_NUMPY = "3.15.0b4 free-threading", "2.5.5"
+ARMS, SLOW, HELD, TEACH, POOL_N = ("base", "slow"), {"frac": 0.25, "decay": 0.99}, 32, 480, 256
+JUDGED, CONTROL, NOHARM = CONFIGS = ("gain.f64", "shuf.f64", "noharm.f16")
+SLOW_BAR, GAIN, CEIL, SHUF, ALPHA, MIN_NONTIED, HARM, HARM_CAP = 0.90, 0.10, 0.90, 0.625, 0.05, 6, 0.03, 0.95
+mean = statistics.fmean
+
+
+def sign_p(pos, n):
+    """Exact one-sided sign test: P(X >= pos | n, 1/2)."""
+    return sum(math.comb(n, k) for k in range(pos, n + 1)) / 2**n
+
+
+def load(out):
+    """-> (rows {(config, seed): row}, reasons to void)."""
+    rows, why = {}, []
+    names = {f"{c}_{s}" for c in CONFIGS for s in BLOCK}
+    for kind in ("json", "rc"):
+        if not names or {f.stem for f in (out / "rows").glob(f"*.{kind}")} != names:
+            return {}, [f"the {kind} files are not exactly the block's {len(names)}"]
+    for name in sorted(names):
+        try:
+            if (out / "rows" / f"{name}.rc").read_text().strip() != "0":
+                raise ValueError("the job did not end with 0")
+            (line,) = (out / "rows" / f"{name}.json").read_text().splitlines()
+            r = json.loads(line)
+            c, s, b, w = r["config"], r["seed"], r["base"], r["slow"]
+            if (f"{c}_{s}", r["flag"], r["slow_rule"]) != (name, "", SLOW):
+                raise ValueError("another job's row")
+            for x in (b, w):
+                if (x["n_held"], len(x["answers"]), x["n_teach"], x["n"]) != (HELD, HELD, TEACH, POOL_N):
+                    raise ValueError("lessons, questions or pool size")
+                if type(x["correct"]) is not int or not 0 <= x["correct"] <= HELD:
+                    raise ValueError("the score is no count")
+            if (b["n_slow"], w["n_slow"]) != (0, SLOW_COUNT.get(s)):
+                raise ValueError(f"slow units {b['n_slow']} and {w['n_slow']}, expected 0 and {SLOW_COUNT.get(s)}")
+            if b["stream"] != w["stream"] or b["params"] == w["params"]:
+                raise ValueError("the arms' lessons differ, or their pools do not")
+            rows[(c, s)] = r
+        except Exception as e:
+            why.append(f"{name}: {type(e).__name__}: {e}")
+    if not why:
+        for s in BLOCK:
+            for a in ARMS:
+                if len({rows[(c, s)][a]["params"] for c in CONFIGS}) != 1:
+                    why.append(f"{s}: the {a} pool differs between configs")
+    return rows, why
+
+
+def env_reasons(out, here):
+    """The run binding: clean tree, pinned src and files, python and numpy, the canary and one repeat."""
+    if not PINS or SRC_TREE is None:
+        return ["no freeze: PINS is empty"]
+    env = {}
+    for line in (out / "ENV.txt").read_text().splitlines():
+        key, _, val = line.partition(" ")
+        env.setdefault(key, []).append(val)
+    why = []
+    if env.get("STATUS_LINES") != ["0"] or env.get("SRC_TREE") != [SRC_TREE]:
+        why.append(f"tree: status {env.get('STATUS_LINES')} src {env.get('SRC_TREE')}, pinned {SRC_TREE}")
+    if ENV_PY not in " ".join(env.get("PYTHON", [])) or env.get("NUMPY") != [ENV_NUMPY]:
+        why.append(f"env: python {env.get('PYTHON')} numpy {env.get('NUMPY')}")
+    blobs = dict(v.split(" ", 1) for v in env.get("BLOB", []))
+    why += [f"file {p}: {blobs.get(p)}, pinned {sha}" for p, sha in PINS.items() if blobs.get(p) != sha]
+    first = f"{JUDGED}_{BLOCK[0]}.json"
+    pairs = [(out / "redump" / first, out / "rows" / first)]
+    pairs += [(out / "canary" / f"{c}_3.json", here / "canary" / f"{c}_3.json") for c in CONFIGS]
+    for a, b in pairs:
+        if not (a.is_file() and b.is_file() and a.stat().st_size and a.read_bytes() == b.read_bytes()):
+            why.append(f"{a.parent.name}/{a.name} is not byte-identical to {b.parent.name}/{b.name}")
+    return why
+
+
+def judge(rows):
+    score = {(c, a): [rows[(c, s)][a]["correct"] / HELD for s in BLOCK] for c in CONFIGS for a in ARMS}
+    m = {k: mean(v) for k, v in score.items()}
+    lines = [f"control {CONTROL}: base {m[CONTROL, 'base']:.3f} slow {m[CONTROL, 'slow']:.3f} (at most {SHUF})"]
+    if max(m[CONTROL, a] for a in ARMS) > SHUF:
+        return "VOID", [*lines, "the shuffled control is above its bar"]
+    gain = [w - b for b, w in zip(score[JUDGED, "base"], score[JUDGED, "slow"], strict=True)]
+    pos, neg = sum(g > 0 for g in gain), sum(g < 0 for g in gain)
+    n, base, slow = pos + neg, m[JUDGED, "base"], m[JUDGED, "slow"]
+    p = sign_p(pos, n) if n else 1.0
+    ceil, few, failed = base >= CEIL, n < MIN_NONTIED, []
+    lines.append(
+        f"gain {JUDGED}: base {base:.3f} slow {slow:.3f} (bar {SLOW_BAR}) gain {mean(gain):+.3f} (bar +{GAIN}) "
+        f"sign {pos}+/{neg}- p={p:.5f}{' | base at the ceiling' if ceil else ''}{' | too few non-tied' if few else ''}"
+    )
+    if slow < SLOW_BAR:
+        failed.append("slow-mean bar")
+    if not ceil and mean(gain) < GAIN - 1e-12:
+        failed.append("gain bar")
+    if not ceil and not few and p >= ALPHA:
+        failed.append("sign rule")
+    if failed and not ceil:
+        ub = mean(gain) + 1.645 * statistics.stdev(gain) / math.sqrt(len(gain))
+        lines.append(f"gain one-sided 95% upper bound {ub:+.3f} (normal); NULL-RECORD owed: {ub < GAIN}")
+    b, w = m[NOHARM, "base"], m[NOHARM, "slow"]
+    bar = min(HARM_CAP, b - HARM)
+    tested = b >= CEIL
+    lines.append(f"no-harm {NOHARM}: base {b:.3f} slow {w:.3f} (bar {bar:.3f}){'' if tested else ' NOT TESTED'}")
+    if tested and w < bar - 1e-12:
+        failed.append("no-harm")
+    for c in (JUDGED, NOHARM):
+        lost = [
+            f"{s} ({x:.3f} -> {y:.3f})"
+            for s, x, y in zip(BLOCK, score[c, "base"], score[c, "slow"], strict=True)
+            if x >= CEIL > y
+        ]
+        lines.append(f"base solves and slow does not, {c}: {', '.join(lost) or 'none'}")
+    if failed:
+        return "NOT MET", [*lines, "failing: " + "; ".join(failed)]
+    return ("UNINFORMATIVE" if ceil or few or not tested else "MET"), lines
+
+
+def reading(out):
+    rows, why = load(out)
+    why = why or env_reasons(out, pathlib.Path(__file__).parent)
+    return ("VOID", why) if why else judge(rows)
+
+
+def selftest():
+    assert load(pathlib.Path("/nonexistent"))[1]  # no freeze, no read
+    globals().update(BLOCK=tuple(range(100, 116)), SLOW_COUNT=dict.fromkeys(range(100, 116), 60))
+
+    def plant(gain=(18, 31), shuf=(16, 16), harm=(32, 32)):
+        rows = {}
+        for c, pair in zip(CONFIGS, (gain, shuf, harm), strict=True):
+            for i, s in enumerate(BLOCK):
+                r = rows[c, s] = {"config": c, "seed": s, "flag": "", "slow_rule": SLOW}
+                for a, k in zip(ARMS, pair(i) if callable(pair) else pair, strict=True):
+                    r[a] = {
+                        "correct": k, "n_held": HELD, "answers": ["GOAL"] * HELD, "n_teach": TEACH, "n": POOL_N,
+                        "n_slow": 60 if a == "slow" else 0, "params": 1 + (a == "slow"), "stream": f"{c} {s}",
+                    }  # fmt: skip
+        return rows
+
+    def says(**k):
+        v, lines = judge(plant(**k))
+        return v, lines[-1]
+
+    assert says()[0] == "MET"
+    assert says(gain=(18, 28)) == ("NOT MET", "failing: slow-mean bar")
+    assert says(gain=(28, 30)) == ("NOT MET", "failing: gain bar")
+    assert says(gain=lambda i: (32, 31) if i < 6 else (22, 32)) == ("NOT MET", "failing: sign rule")
+    assert says(gain=(30, 31))[0] == "UNINFORMATIVE"  # the ceiling hides the gain
+    assert says(gain=(30, 28)) == ("NOT MET", "failing: slow-mean bar")  # and nothing else
+    assert says(gain=lambda i: (27, 32) if i < 5 else (32, 32))[0] == "UNINFORMATIVE"
+    assert says(harm=(32, 30)) == ("NOT MET", "failing: no-harm")
+    assert says(harm=(20, 32))[0] == "UNINFORMATIVE"  # base doesn't solve it: no harm could show
+    assert says(shuf=(16, 21))[0] == "VOID"
+    with tempfile.TemporaryDirectory() as t:
+        out, here = pathlib.Path(t, "out"), pathlib.Path(t, "here")
+        for d in (out / "rows", out / "redump", out / "canary", here / "canary"):
+            d.mkdir(parents=True)
+
+        def write(rows):
+            for (c, s), r in rows.items():
+                (out / "rows" / f"{c}_{s}.json").write_text(json.dumps(r) + "\n")
+                (out / "rows" / f"{c}_{s}.rc").write_text("0\n")
+
+        write(plant())
+        assert load(out)[1] == []
+        faults = {
+            "count": lambda r: r["slow"].update(correct=33),
+            "no number": lambda r: r["slow"].update(correct=float("nan")),
+            "seed": lambda r: r.update(seed=101),
+            "practice row": lambda r: r.update(flag="--dev"),
+            "lessons": lambda r: r["base"].update(n_teach=240),
+            "slow units": lambda r: r["slow"].update(n_slow=61),
+            "same pool": lambda r: r["slow"].update(params=1),
+            "other pool": lambda r: r["slow"].update(params=9),
+            "stream": lambda r: r["slow"].update(stream="x"),
+        }
+        for name, fault in faults.items():
+            rows = plant()
+            fault(rows[JUDGED, 100])
+            write(rows)
+            assert load(out)[1], name
+        write(plant())
+        for path, text in ((f"{JUDGED}_100.rc", "1\n"), (f"{JUDGED}_100.json", "")):
+            (out / "rows" / path).write_text(text)
+            assert load(out)[1], path
+            write(plant())
+        (out / "rows" / "extra_1.json").write_text("{}")
+        assert load(out)[1]
+        globals().update(PINS={}, SRC_TREE=None)
+        assert env_reasons(out, here) == ["no freeze: PINS is empty"]
+        globals().update(PINS={"a": "1"}, SRC_TREE="t")
+        env = f"STATUS_LINES 0\nSRC_TREE t\nPYTHON Python {ENV_PY} build\nNUMPY {ENV_NUMPY}\nBLOB a 1\n"
+        (out / "ENV.txt").write_text(env)
+        for c in CONFIGS:
+            for d in (out, here):
+                (d / "canary" / f"{c}_3.json").write_text("c")
+        first = f"{JUDGED}_100.json"
+        (out / "redump" / first).write_bytes((out / "rows" / first).read_bytes())
+        assert env_reasons(out, here) == []
+        for a, b in (("LINES 0", "LINES 1"), ("TREE t", "TREE u"), (ENV_NUMPY, "2.5.1"), ("a 1", "a 2"), (ENV_PY, "x")):
+            (out / "ENV.txt").write_text(env.replace(a, b))
+            assert len(env_reasons(out, here)) == 1, a
+        (out / "ENV.txt").write_text(env)
+        for path in (f"redump/{first}", f"canary/{CONTROL}_3.json"):
+            (out / path).write_text("1")
+            assert env_reasons(out, here), path
+    print("selftest OK")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        selftest()
+    else:
+        verdict, text = reading(pathlib.Path(sys.argv[1]))
+        print("\n".join([verdict, *text]))

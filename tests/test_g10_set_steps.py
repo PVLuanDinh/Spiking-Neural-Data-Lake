@@ -941,10 +941,12 @@ def test_a_run_keeps_its_setting_at_every_start(brain, monkeypatch):
             "SET_RANK_DIFFERS",
         ),
         ({"rank": {"rule": "refits"}, "pick_sets": None}, "SHARED_SETTING"),
+        ({"piece": 40}, "SHARED_SETTING.*pieces"),
+        ({"saved": True}, "SHARED_SETTING.*limited check"),
     ],
 )
-def test_a_wrong_rank_is_refused_before_anything_is_written(brain, settings, why):
-    if settings["rank"].get("picked"):
+def test_a_wrong_rank_or_setting_is_refused_before_anything_is_written(brain, settings, why):
+    if settings.get("rank", {}).get("picked"):
         picked = {"rule": "refits", "problem_id": NEW, "order": list(OLD)}
         settings = {"rank": {**settings["rank"], "picked": picked}}
     rows = len(list(brain.grower.ledger.events()))

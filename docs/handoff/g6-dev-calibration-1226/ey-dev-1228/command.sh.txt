@@ -1,0 +1,4 @@
+cd /home/user/wt-ey; source ~/.sndl-precheck-venv315/bin/activate
+export SNDL_LIVE_HOME_GUARD=1 PYTHONUTF8=1 MUJOCO_GL=disable PYTHONPATH=$PWD/src OMP_NUM_THREADS=2 NORD_HOME=$(mktemp -d)
+python /tmp/preflight_cloud.py.txt /home/user/ey-dev-1228 && python docs/handoff/g6-dev-calibration-1226/run_ey_dev.py.txt /tmp/freeze-4-cloud.json /home/user/ey-dev-1228
+echo "exit $?"

@@ -486,10 +486,16 @@ LISTED = {
     "instruments/capacity_family.py": {"witness"},
     "instruments/g10_selection_s0.py": {"Log.__init__"},
     "instruments/g10_shared_weights.py": {"witness_full", "install_pc", "pr2_clip"},
-    "instruments/g4_t2_cascade.py": {"Sources.__init__"},
+    "instruments/g11_cost.py": {"add_units"},  # a throwaway brain, for measuring
+    "instruments/g4_t2_cascade.py": {
+        "Sources.__init__",
+        "O2Gate.__init__",  # another `units`: the credit gate's own trace per unit id, no weights
+    },
     "instruments/g6_posed_binding.py": {"PosedReader._stage"},
     "instruments/growth_campaign.py": {"c16g_units"},
     "instruments/joint_mask_search.py": {"SolvedMaskProblem._masked"},
+    # the units whose cells step through one episode: read, never written back
+    "growth/neuron_zoo.py": {"MemoryCells.__init__"},
     # another `units`: not grown units
     "plasticity/competitive_learning.py": {"CompetitiveLearner.__init__"},
 }

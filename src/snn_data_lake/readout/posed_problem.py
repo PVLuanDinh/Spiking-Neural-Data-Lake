@@ -8,6 +8,7 @@ import copy
 import functools
 import hashlib
 import importlib
+import itertools
 import json
 import math
 import re
@@ -19,6 +20,10 @@ GRADIENT_CLAIM = {
     "_reader_learner": (
         "NOT_A_RULE",
         "T131 reader_code: constructs the posed reader's label learner (the incumbent, an E.S1 event reader or the online ridge read); it reads no error or reward and moves no weight.",
+    ),
+    "PosedActor._learner_mark": (
+        "NOT_A_RULE",
+        "Correction rule: a digest of the reader's own learner, compared before an undo; it reads the weights and writes none.",
     ),
     "consolidate_certificate": (
         "NOT_A_RULE",
@@ -105,6 +110,26 @@ TRACE_OPS = ("trace",)
 #: P3 DISPOSITION (2026-12-26): no live caller; expires with exam.v1, 2027-03-31.
 QUIET_RULE = "quiet.v1"
 QUIET_OPS = ("rest",)
+#: CORRECTION RULE, item step (plan row G5, dated 2026-12-11; docs/handoff/g5-correction-1228/DESIGN-1228.md): a
+#: teacher gives one saved text of a solved problem a new answer. `correct` is the supersede row (only the reader's
+#: own weights move, by its own lesson step); `correct_held` is a correction the trial refused, kept in the journal.
+#: P3 DISPOSITION (2026-12-28): no live caller (CORRECT_LIVE); expires 2027-02-28.
+CORRECT_OPS = ("correct", "correct_held")
+#: the rule step (docs/handoff/rule-correction-1228/DESIGN-1228-r2.md): the teacher names a case by words, and every
+#: saved text of it gets the new answer in one row. Same expiry, same lock.
+RULE_OPS = ("correct_rule", "correct_rule_held", "correct_rule_undo")
+#: k of the plan row: a rule change rests on at least this many saved texts with the same old and new answer
+RULE_TEXTS = 3
+#: of the never-taught texts outside the case, at most this share may change its answer
+RULE_REST = 0.1
+#: a rule is judged on at least this many never-taught texts in its case, and this many outside it
+RULE_SEEN = (3, 10)
+#: the most lessons on the corrected text, and the most passes over the other saved texts, in one correction
+CORRECT_LESSONS, CORRECT_PASSES = 1600, 50
+#: who may correct: "person:<name>" or "test:<name>". A looked-up page is no teacher until the web test has passed.
+CORRECT_TEACHERS = ("person", "test")
+#: kinds whose label or text differs by epoch: their first teach epoch is not what was taught
+CORRECT_KINDS_REFUSED = ("u", "us", "if")
 RANK_RULE = "rank_code v1"
 #: R2 live widening (docs/handoff/R2-LIVE-WIDENING-DESIGN-DRAFT-1217.md r1, lenses A+B 2026-12-17): an
 #: open reader widens by one line per join, ranked in the block form (born block, joined block). HELD
@@ -120,7 +145,8 @@ BLOCK_RULE = "block_rank v1"
 OWNER_SCHEMA_V5 = "g9.part_d.owner.v5"
 #: T131 posed reader code marker (design r1 2026-12-15, /mnt/project-files/t131/POSED-READER-INFORMATIVE-DESIGN-
 #: R0-1215.md): a bind factory carrying `reader_code` = this reads through readout.event_code's E.S1 learner;
-#: an actor without it keeps the incumbent rank reader. One-way (the bind row is the record); plain actors only.
+#: an actor without it keeps the incumbent rank reader. One-way (the bind row is the record); plain actors, and
+#: the pairs.v1 group below (event.v1/raw alone: it has no unit credit and no out vote, which read the rank code).
 READER_CODE_EVENT = "event.v1/raw"
 #: the order-carrying code (POSED-ORDER-CODE-DESIGN-R0-1215.md r1): ticks per read by code
 READER_CODE_TICKS = "event.v2/ticks2"
@@ -422,6 +448,7 @@ def _source_receipt():
         "snn_data_lake.readout.interaction_learning",
         "snn_data_lake.readout.event_code",  # T131 reader_code (lens C/D fold 2026-12-15)
         "snn_data_lake.readout.online_ridge",  # T131 vrls r1 (lens D H5, lens C H3)
+        "snn_data_lake.readout.posed_path",  # G9 path arms (2026-12-28)
         "snn_data_lake.reservoir.recurrent_pool",
         "snn_data_lake.gates.replay_gate",
         "snn_data_lake.growth.grown_code",
@@ -1190,6 +1217,15 @@ def line_owner(owner, unit_id):
     return None if row is None else row["problem_id"]
 
 
+def correct_teacher(teacher):
+    """The kinds of teacher a correction accepts, by name; every other source is refused."""
+    kind, _, name = teacher.partition(":") if type(teacher) is str else ("", "", "")
+    _need(
+        kind in CORRECT_TEACHERS and name,
+        f"CORRECT_TEACHER: one of {CORRECT_TEACHERS}, a colon and a name",
+    )
+
+
 def posed_source(value):
     """Strict canonical source JSON; no construction, feature extraction or draw."""
 
@@ -1221,6 +1257,8 @@ def posed_source(value):
             *CONSOLIDATE_OPS,
             *QUIET_OPS,
             "grant",
+            *CORRECT_OPS,
+            *RULE_OPS,
         },
         "unknown typed posed operation",
     )
@@ -1247,7 +1285,14 @@ def posed_source(value):
             and set(f)
             - {"engine_binding", "out_band", "composite", "trace", "credit", "composite_port"}
             - {"answer", "m_out", "out_rule", "out_w_max", "reader_teach", "m_r", "teach_cap"}
-            - {"reader_band", "teach_key", "reader_code", "out_step", "reader_lr"}
+            - {
+                "reader_band",
+                "teach_key",
+                "reader_code",
+                "out_step",
+                "reader_lr",
+                "path",
+            }
             == {
                 "problem_id",
                 "labels",
@@ -1266,6 +1311,10 @@ def posed_source(value):
         )
         need(f["population_origin"] in {"born", "constructed"}, "named real population origin")
         check_reader_lr(f)  # G3 N37.0: the bound reader rate, typed (a one-way door)
+        if "path" in f:  # a G9 path arm: one path of this problem's read is changed
+            from snn_data_lake.readout.posed_path import check_path
+
+            need(check_path(f) is None, f"G9_PATH: {check_path(f)}")
         rb = f.get("reader_band")  # POSED-READER BAND row r1: the ratchet marker, exact shape
         need(
             rb is None
@@ -1337,7 +1386,8 @@ def posed_source(value):
             "reader_code" not in f
             or (
                 f["reader_code"] in READER_CODES
-                and not {"teach_key", "composite", "composite_port"} & set(f)
+                and "teach_key" not in f
+                and (is_pairs(f) or not {"composite", "composite_port"} & set(f))
                 and f.get("reader_teach", READER_TEACH_RULE) == READER_TEACH_RULE
                 and all(type(r) is dict and r.get("delay") == 0 for r in f["attachments"])
             ),
@@ -1455,7 +1505,8 @@ def posed_source(value):
         need(
             comp is None
             or type(comp) is dict
-            and set(comp) == {"parts", "offsets"}
+            and set(comp) - ({"web"} if is_pairs(f) else set())
+            == {"parts", "offsets"} | ({"form"} if is_pairs(f) else set())
             and type(comp["parts"]) is list
             and len(comp["parts"]) == 2
             and all(type(q) is str and q for q in comp["parts"])
@@ -1475,6 +1526,9 @@ def posed_source(value):
             type(f["attachments"]) is list and type(f["out_eligible"]) is list,
             "typed attachment and output-mask lists",
         )
+        if is_pairs(f):
+            why = pairs_check(f)
+            need(why is None, f"COMPOSITE_PAIRS: {why}")
     elif op in {"teach", "read"}:
         pose = common | {"turns", "shifted_label", "neuron_mask", "return_mask", "return_neutered"}
         # `read_v: 2` = a COLD judged read (RETURN-EPISODE-BOUNDARY, H, A+B 2026-12-06): it starts
@@ -1484,7 +1538,8 @@ def posed_source(value):
         # `delivered` (the door's fill from those answers) travel together, or not at all
         # owed line (a) (A+B 22:36Z): the on-demand form carries `part_reads` (provenance of the door's
         # cold part reads) instead of `part_events`; a composite teach also carries `part_solved`
-        form = [k for k in ("part_events", "part_reads") if k in value]
+        # a group that hears looked-up facts: `part_said` (the two facts its lesson states) instead
+        form = [k for k in ("part_events", "part_reads", "part_said") if k in value]
         composite = "delivered" in value and len(form) == 1
         extra = {"delivered", *form, "part_solved"} if composite else set()
         if op == "read" and "silenced" in value:
@@ -1499,6 +1554,16 @@ def posed_source(value):
                 and ids == sorted(set(ids))
                 and value.get("read_v") == 2,  # a cold read only: the port is restored after it
                 "silenced: a sorted non-empty list of distinct unit ids, on a read_v 2 read",
+            )
+        if "memory" in value:  # G3 memory units: the digest of the turns they step, before the step
+            from snn_data_lake.growth.grown_code import turns_digest
+
+            extra.add("memory")
+            need(
+                type(value["turns"]) is list
+                and all(type(t) is list and len(t) == 3 for t in value["turns"])
+                and value["memory"] == turns_digest(value["turns"]),
+                "stale_state: the row's turns are not the ones its memory units stepped",
             )
         base = set(value) - extra
         need(
@@ -1522,6 +1587,8 @@ def posed_source(value):
                 and len(value["part_events"]) == 2
                 and all(type(e) is str and e for e in value["part_events"])
                 if form == ["part_events"]
+                else op == "teach" and said_facts(value["part_said"])
+                if form == ["part_said"]
                 else type(value["part_reads"]) is list
                 and len(value["part_reads"]) == 2
                 and all(
@@ -1543,7 +1610,7 @@ def posed_source(value):
                 type(d) is list and len(d) == 2 and type(d[0]) is str and type(d[1]) is int
                 for d in value["delivered"]
             ),
-            "composite pose: two part events or part reads, two delivered (source, offset) packets, and "
+            "composite pose: two part events, part reads or stated facts, two delivered (source, offset) packets, and "
             "part_solved on a teach",
         )
         turns = value["turns"]
@@ -1663,10 +1730,13 @@ def posed_source(value):
             and all(type(u) is int and u >= 0 for u in frozen)
             and frozen == sorted(set(frozen))
             and type(base) is dict
+            and type(base.get("lessons", ""))
+            is str  # a web group's own list of lessons, its sha256
             and (
-                set(base) == {"parts", "probe"}
+                set(base) - {"lessons"} == {"parts", "probe"}
                 # SRC DIGEST ROW one-way door: a port Brain's row names held_out.v1 and its key
-                or set(base) == {"parts", "probe", "digest_v", "held_out_key", "held_out_records"}
+                or set(base) - {"lessons"}
+                == {"parts", "probe", "digest_v", "held_out_key", "held_out_records"}
                 and base["digest_v"] == HELD_OUT_V
                 and type(base["held_out_key"]) is str
                 and base["held_out_key"]
@@ -1686,6 +1756,9 @@ def posed_source(value):
             and all(
                 type(p) is str
                 and type(r) is dict
+                and _web_part(r)
+                or type(p) is str
+                and type(r) is dict
                 and set(r)
                 == (
                     {"solved", "digest", "held_out"} if "digest_v" in base else {"solved", "digest"}
@@ -1701,7 +1774,7 @@ def posed_source(value):
             )
             and type(base["probe"]) is list
             and all(type(a) is str for a in base["probe"]),
-            "composite solve row: every part solved, its digest, the probe answers",
+            "composite solve row: every part solved (or a ready web line), its digest, the probe answers",
         )
     elif op == "solved" and "frozen" in value:
         # port step 2b: the freeze set written on the solve row (flag-on Brains only); read, never
@@ -1754,6 +1827,99 @@ def posed_source(value):
             and value["lessons"] > 0,
             "rest row: the lessons it uses up, a whole number above 0",
         )
+    elif op in CORRECT_OPS:
+        own = {"lessons"} if op == "correct" else {"fixed", "moved"}
+        need(
+            set(value) == common | {"turns", "old", "new", "teacher", "time", "never_taught"} | own
+            and all(type(value[k]) is str and value[k] for k in ("old", "new", "teacher", "time"))
+            and type(value["turns"]) is list
+            and value["turns"]
+            and all(
+                type(t) is list and [type(x) for x in t] == [str, str, type(None)]
+                for t in value["turns"]
+            ),
+            "correction fields: label-free turns, old, new, teacher, time",
+        )
+        correct_teacher(value["teacher"])
+        unseen = value["never_taught"]
+        need(
+            type(unseen) is dict
+            and set(unseen) == {"read", "changed"}
+            and type(unseen["read"]) is int
+            and type(unseen["changed"]) is list
+            and len(unseen["changed"]) <= unseen["read"]
+            and all(
+                type(e) is list and e and all(type(t) is str for t in e) for e in unseen["changed"]
+            ),
+            "correction: the never-taught texts read, and those whose answer changed",
+        )
+        if op == "correct":
+            need(
+                type(value["lessons"]) is int and value["lessons"] > 0,
+                "correct row: the lessons it took, a whole number above 0",
+            )
+        else:
+            need(
+                type(value["fixed"]) is bool
+                and type(value["moved"]) is list
+                and all(type(k) is int and k >= 0 for k in value["moved"])
+                and (value["moved"] or not value["fixed"]),
+                "correct_held row: why it was refused",
+            )
+    elif op == "correct_rule_undo":
+        need(
+            set(value) == common | {"teacher", "time"}
+            and all(type(value[k]) is str and value[k] for k in ("teacher", "time")),
+            "correct_rule_undo row: teacher, time",
+        )
+        correct_teacher(value["teacher"])
+    elif op in RULE_OPS:
+        own = {"lessons"} if op == "correct_rule" else {"missed", "moved"}
+
+        def places(got):
+            return type(got) is list and all(type(k) is int and k >= 0 for k in got)
+
+        def words(got):
+            return type(got) is list and all(type(w) is str and w for w in got)
+
+        said = value.get("said", [])  # a group: what its two parts say on each saved text
+        need(
+            type(said) is list and all(words(pair) and len(pair) == 2 for pair in said),
+            "rule correction: said, two part answers for each saved text of a group",
+        )
+        need(
+            set(value) - {"said"}
+            == common | {"words", "texts", "old", "new", "teacher", "time", "case", "rest"} | own
+            and words([value[k] for k in ("old", "new", "teacher", "time")])
+            and words(value["words"])
+            and value["words"]
+            and places(value["texts"])
+            and len(value["texts"]) >= RULE_TEXTS,
+            "rule correction fields: words, saved texts by place, old, new, teacher, time",
+        )
+        correct_teacher(value["teacher"])
+        case, rest = value["case"], value["rest"]
+        need(
+            places(case)
+            and len(case) == 2
+            and case[0] <= case[1]
+            and type(rest) is dict
+            and set(rest) == {"read", "changed"}
+            and places([rest["read"]])
+            and type(rest["changed"]) is list
+            and all(words(e) and e for e in rest["changed"]),
+            "rule correction: never-taught texts of the case [now new, read]; of the rest, those that changed",
+        )
+        if op == "correct_rule":
+            need(
+                type(value["lessons"]) is int and value["lessons"] > 0,
+                "correct_rule row: the lessons it took, a whole number above 0",
+            )
+        else:
+            need(
+                places(value["missed"]) and places(value["moved"]),
+                "correct_rule_held row: the saved texts that were not fixed, and those that moved",
+            )
     else:
         need(set(value) == common, "reset/solved fields")
     return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
@@ -1762,6 +1928,14 @@ def posed_source(value):
 _UNIT_KEYS = frozenset({"unit_id", "w_in", "threshold", "window", "sign", "out", "active"})
 #: grown cascade, 2026-12-05: the link keys, written only for a unit with links
 _LINK_UNIT_KEYS = frozenset({"pre", "depth", "chain"})
+
+
+def memory_key(units, turns):
+    """What a teach or read of `turns` says beside them where a memory unit is among `units`: the digest of the
+    turns that unit will step (g3-growth-loop.md, amendment 2026-12-28). {} without one."""
+    from snn_data_lake.growth.grown_code import turns_digest
+
+    return {"memory": turns_digest(turns)} if any(u.cell for u in units) else {}
 
 
 def unit_rows(units):
@@ -1857,6 +2031,15 @@ SHARED_ACTOR_SCHEMA = "g9.posed.actor.shared.v1"
 # label, window 12. Opt-in by the factory's `composite` field; every other actor is unchanged.
 #: a composite actor's carrier schema; an older build refuses it (and its bind) by exact field set
 COMPOSITE_SCHEMA = "g9.posed.actor.composite.v1"
+#: a group of units that hears two answers and learns any rule over them (design
+#: specs/022-unified-brain-arc/evidence/two-answers-group-DESIGN-1227.md, A+B 2026-12-27)
+COMPOSITE_PAIRS = "pairs.v1"
+#: a web group's solve row: this part is a question whose line and page reader were the signed ones
+WEB_LINE_READY = "web-line"
+#: halfway between one arrival's peak and two's (weight 1.0, both at the pinned offset, trace tau 8)
+PAIRS_THRESHOLD = (
+    1.3237453538768933  # 1.5 * exp(-1/8), written out: a saved group must match it exactly
+)
 #: alpha row (b) r1 (A+B 2026-12-06 22:15Z): the composite keyed rows' unit-own credit rule, and its
 #: margin = the learnability polytope's own m (pinned equal to composite_polytope_misses' default)
 COMPOSITE_CREDIT = "unit_error_v1"
@@ -1910,7 +2093,7 @@ SOLVED_LEARNED = "SOLVED-LEARNED"
 #: Q4 (A+B): one install per night until a timing row sizes it
 CONSOLIDATE_PER_NIGHT = 1
 #: factory entries written by rows AFTER the bind (never bind fields)
-POST_BIND_MARKS = ("composite_solved", "installed")
+POST_BIND_MARKS = ("composite_solved", "installed", "corrections", "rule_undo", "path_held")
 #: teach_cap's registered source (A+B 2026-12-07 11:05Z item 3 owed line 1; per-problem 11:14Z): 400
 #: teach EPOCHS, the L1 cap of amendment A1 (c1040d31, stated before data). The door counts teach
 #: EVENTS (one learn_part_d_episode = one item), so a bind's cap is teach_cap_for(problem, seed)
@@ -2377,6 +2560,116 @@ def retention_digest(brain, problem_id):
 
 #: the keyed-source separator: never inside a plain label or a part id (namespacing, B)
 SOURCE_SEP = ":"
+
+
+def is_pairs(factory):
+    """A composite of the pairs.v1 form: a group of units that hears two answers."""
+    comp = factory.get("composite")
+    return type(comp) is dict and comp.get("form") == COMPOSITE_PAIRS
+
+
+def pairs_check(f):
+    """Why the bind factory `f` is no pairs.v1 group, or None. Every unit hears one answer of each part and
+    nothing else, fires only on both, and has no vote; all four pairs of two answers occur. The reader alone
+    learns, so the group is a written-out table of the pairs and the lessons say which rows mean yes."""
+    from snn_data_lake.readout.taught_problems import LABELS
+
+    if f.get("reader_code") != READER_CODE_EVENT or f.get("reader_teach") != READER_TEACH_RULE:
+        return f"read by {READER_CODE_EVENT} and taught by {READER_TEACH_RULE}"
+    if "credit" in f:  # an out vote needs it too
+        return "no unit credit and no out vote"
+    heard = {u["unit_id"]: [] for u in f["units"]}
+    for r in f["attachments"]:
+        sound = (r.get("sign"), r.get("weight"), r.get("delay")) == (1, 1.0, 0)
+        if not sound or r.get("target") not in heard:
+            return "every connection to a unit of the group, sign 1, weight 1.0, delay 0"
+        heard[r["target"]].append(str(r.get("source")))
+    parts = f["composite"]["parts"]
+    pairs = {
+        tuple(
+            composite_sources([part], [label])[0] for part, label in zip(parts, pair, strict=True)
+        )
+        for pair in itertools.product(LABELS, LABELS)
+    }
+    if {tuple(sorted(h)) for h in heard.values()} != {tuple(sorted(p)) for p in pairs}:
+        return "each unit hears one answer of each part, and all four pairs occur"
+    for u in f["units"]:
+        if any(u["w_in"]) or any(u["out"]) or u["threshold"] != PAIRS_THRESHOLD:
+            return "a unit hears no word, has no vote and fires only on both answers"
+        if not u["active"]:
+            return "every unit is switched on, or its pair is missing"
+    if any(any(row) for row in f["out_eligible"]):
+        return "no unit may learn to vote"
+    web = f["composite"].get("web")
+    if web is not None and not (
+        type(web) is dict
+        and set(web) == {"lines", "yes"}
+        and type(web["lines"]) is list
+        and len(web["lines"]) == 2
+        and all(type(line) is str and line for line in web["lines"])
+        and web["yes"] in LABELS
+    ):
+        return "web: the two questions, in the parts' order, and the answer that means yes"
+    return None
+
+
+def said_facts(said):
+    """What a lesson for a web group states: its two facts, yes or no, in the parts' order."""
+    return type(said) is list and len(said) == 2 and all(s in ("yes", "no") for s in said)
+
+
+def _web_part(row):
+    """A web group's solve row holds this for each part: the question's line and the page reader's sha256
+    at the mark. Its shape only: a reader that changes later undoes no mark."""
+    return (
+        set(row) == {"ready", "line", "reader"}
+        and row["ready"] == WEB_LINE_READY
+        and all(type(row[k]) is str and row[k] for k in ("line", "reader"))
+    )
+
+
+def web_labels(factory, said):
+    """Two facts, yes or no, as the answers that a web group's parts deliver."""
+    from snn_data_lake.readout.taught_problems import LABELS
+
+    yes = factory["composite"]["web"]["yes"]
+    (no,) = set(LABELS) - {yes}
+    return [{"yes": yes, "no": no}[fact] for fact in said]
+
+
+def _stated_problem(factory):
+    """A web group's problem: each of its lessons is a text, two facts and a label."""
+    from snn_data_lake.readout.taught_problems import growth_problem
+
+    problem = growth_problem(factory["problem_id"])
+    _need(
+        problem.kind == "stated",
+        f"WEB_FACTS_UNSTATED: {problem.id}'s lessons don't state their two facts",
+    )
+    return problem
+
+
+def stated_lessons(factory):
+    """sha256 of the lessons as the program lists them now, for a web group's mark. Each pair of facts must
+    be among them: one that isn't would never be checked."""
+    lessons = _stated_problem(factory).items(factory["seed"], "teach")
+    pairs = set(itertools.product(("yes", "no"), repeat=2)) - {tuple(row[1:3]) for row in lessons}
+    missing = "; ".join(", ".join(pair) for pair in sorted(pairs))
+    _need(not pairs, f"WEB_PAIRS_UNSTATED: no lesson of {factory['problem_id']} states {missing}")
+    return hashlib.sha256(json.dumps(lessons).encode()).hexdigest()
+
+
+def stated_answers(factory, seed):
+    """What a web group's two parts say on each lesson of its first round: the facts that the lesson itself
+    states. Every check of a web group asks this, so none reads the web, a record or the clock. The list
+    of lessons lives in the program: a marked group refuses another one than its mark names."""
+    problem = _stated_problem(factory)
+    mark = factory.get("composite_solved")
+    _need(
+        mark is None or mark.get("lessons") == stated_lessons(factory),
+        f"WEB_LESSONS_CHANGED: {problem.id} was marked on another list of lessons",
+    )
+    return [web_labels(factory, item[1:3]) for item in problem.items_in_order(seed, "teach", 1)]
 
 
 def check_source_namespace(names):
@@ -2961,6 +3254,8 @@ class PosedActor:
         _need(tp.growth_refusal(factory["problem_id"]) is None, "registered problem")
         compose_bind_check(factory)
         self.factory = copy.deepcopy(factory, fixed_parts(factory))
+        if self._path() is not None:  # a G9 path arm may change this problem's encoder
+            reservoir_of = self._path().carrying(self.factory, reservoir_of)
         self.reader = OwnedPartDReader(
             tp.growth_problem(factory["problem_id"]),
             tuple(factory["labels"]),
@@ -3038,7 +3333,13 @@ class PosedActor:
             v3 == (set(born) if law.get("name") == JOIN_LAW_ORDINAL_V3 else set()),
             "FEED_LAW_PULSE: the birth rows and the binding name different feed laws",
         )
+        if is_pairs(factory):  # the form says how its units are heard, born or placed by hand
+            v3 |= {u.unit_id for u in self.units}
         self.population.equal_pulse = frozenset(v3)
+        _need(
+            all(u.unit_id in v3 for u in self.units if u.cell),
+            "MEMORY_PULSE: a memory unit is heard under join_law_ordinal.v3 only",
+        )
         feed = np.asarray(factory["w_feed"])
         _need(
             feed.dtype.kind in "fiu"
@@ -3070,7 +3371,9 @@ class PosedActor:
         if "composite" in factory:  # alpha route r1: scope pins, before the actor exists
             _need(
                 self.port is not None
-                and all(q in tp.PROBLEMS for q in factory["composite"]["parts"])
+                and all(
+                    q in tp.PROBLEMS or q in tp.EXAM_PROBLEMS for q in factory["composite"]["parts"]
+                )
                 and all(u.window == COMPOSITE_WINDOW for u in self.units),
                 "composite: registered parts and target units of the gated window (12)",
             )
@@ -3220,6 +3523,7 @@ class PosedActor:
                             u.sign,
                             list(u.out),
                             u.active,
+                            *([u.cell] if u.cell else []),
                         ]
                         for u in sorted(self.units, key=lambda u: u.unit_id)
                     ]
@@ -3440,6 +3744,21 @@ class PosedActor:
         )
         return self.effect(value, event_id=event_id)
 
+    def _arrivals(self, neutered, delivered):
+        """The return arrivals this event's units read with."""
+        path = self._path()
+        neutered = neutered or path is not None and path.return_off(self.factory)
+        got = self.port.context(self.units, self.clock, neutered=neutered, delivered=delivered)
+        return got if path is None else path.arrivals(self.factory, got)
+
+    def _path(self):
+        """The module that changes one path of this problem's read (a G9 arm), or None."""
+        if "path" not in self.factory:
+            return None
+        from snn_data_lake.readout import posed_path
+
+        return posed_path
+
     def _event_percept_check(self, value):
         """T131 reader_code (lens D fold 2026-12-15): the E.S1 reader refuses a percept with no fired
         line or a non-0/1 feature. Read here, on a copy of the actor's pool and under the arrivals the
@@ -3452,12 +3771,7 @@ class PosedActor:
         afferents = (
             {}
             if self.port is None
-            else self.port.context(
-                self.units,
-                self.clock,
-                neutered=value["return_neutered"] or cold,
-                delivered=value.get("delivered", ()),
-            )
+            else self._arrivals(value["return_neutered"] or cold, value.get("delivered", ()))
         )
         features, _, _ = self._turn_features(
             pool, value["turns"], self.reader.learner.tau, afferents
@@ -3473,6 +3787,11 @@ class PosedActor:
         # The owner runs it BEFORE the common writer appends (a deterministic input error must
         # not become an immortal unreplayable event); replay runs it again through `_effect`.
         posed_source(value)
+        if value["op"] in ("teach", "read"):
+            _need(
+                ("memory" in value) == any(u.cell for u in self.units),
+                "MEMORY_ROW: a row names its turns' digest exactly when a memory unit is there",
+            )
         if self.reader.code is not None and value["op"] in ("teach", "read"):
             self._event_percept_check(value)
         if value["op"] == "solved":
@@ -3513,6 +3832,19 @@ class PosedActor:
             _need(
                 value["lessons"] == self.rest_due(),
                 "QUIET_NOT: no whole scheduled epoch of this attempt was quiet, or another lesson count",
+            )
+            return
+        if value["op"] in CORRECT_OPS:
+            self.correct_check(value["turns"], value["old"], value["new"])
+            return
+        if value["op"] == "correct_rule_undo":
+            self.undo_check()
+            return
+        if value["op"] in RULE_OPS:
+            texts, old = self.rule_check(value["words"], value["new"], value.get("said"))
+            _need(
+                [texts, old] == [value["texts"], value["old"]],
+                "CORRECT_OLD: the case is not answered now as the row says",
             )
             return
         if value["op"] not in {"teach", "read"}:
@@ -3612,22 +3944,32 @@ class PosedActor:
         same order); None = `self.units`. Returns (the last turn's features, its ranks, its unit
         crossings)."""
         from snn_data_lake.growth.grown_code import _psp, kept_latencies
+        from snn_data_lake.growth.neuron_zoo import MemoryCells
         from snn_data_lake.instruments import g5_readout_cells as cells
         from snn_data_lake.readout import inseparable_problem as ip
 
         units = self.units if units is None else units
+        memory = MemoryCells(units)  # new cells: their state starts with the episode
+        plain = [u for u in units if not u.cell] if memory.units else units
         features, ranks, crossing = None, None, None
-        for text, _role, _target in turns:
+        for text, role, _target in turns:
+            lesson = None if _target is None else self.teaches  # a read's turns carry no label
             ranks = ip.ranks(text)
             crossing = dict(
                 zip(
-                    (u.unit_id for u in units),
-                    kept_latencies(units, ranks, tau, afferents=afferents),
+                    (u.unit_id for u in plain),
+                    kept_latencies(plain, ranks, tau, afferents=afferents),
                     strict=True,
                 )
             )
             t_post = self.factory["t_post_g"]  # phi: `segment_psp` on the latencies just taken
             phi = [0.0 if t is None else _psp(t_post - t, tau) for _, t in sorted(crossing.items())]
+            if memory.units:  # their one step of this turn; a spike is one equal pulse
+                heard = dict(zip(crossing, phi, strict=True))
+                fired = memory.step(text, role)
+                crossing |= {k: 1 if spike else None for k, spike in fired.items()}
+                heard |= {k: float(spike) for k, spike in fired.items()}
+                phi = [heard[u.unit_id] for u in units]
             flat = self.population.equal_pulse
             if flat:  # join_law_ordinal.v3: a unit that fired delivers 1, whatever its step
                 phi = [
@@ -3647,8 +3989,16 @@ class PosedActor:
             # row join_fed_unit gives every other feed (growable.grow_rows)
             feed += [0.0] * (pool.n - len(feed))
 
-            def read(p, text=text, feed=feed):  # the one feed into Q's features (G10 R-FEED)
-                return cells.pool_features(p, text, feed=feed).tolist()
+            def read(
+                p, text=text, feed=feed, phi=phi, lesson=lesson
+            ):  # the one feed into Q's features (G10 R-FEED)
+                def fed():
+                    return cells.pool_features(p, text, feed=feed).tolist()
+
+                path = self._path()
+                if path is None:
+                    return fed()
+                return path.pool_read(self.factory, fed, p, feed, phi, text, lesson)
 
             raw = read(pool)
             # vrls r1: the reader's percept is the membrane v after this turn's read (G5 need 1)
@@ -3895,6 +4245,10 @@ class PosedActor:
             return self._cold_teach(value, event_id=event_id)
         if type(value) is dict and value.get("op") == "consolidate":
             return self._consolidate(value, event_id=event_id)
+        if type(value) is dict and value.get("op") in CORRECT_OPS:
+            return self._correct(value, event_id=event_id)
+        if type(value) is dict and value.get("op") in RULE_OPS:
+            return self._correct_rule(value, event_id=event_id)
         return self._effect(value, event_id=event_id)
 
     def consolidate_check(self):
@@ -3926,6 +4280,279 @@ class PosedActor:
                 "consolidate_v": value["consolidate_v"],
             },
         }
+        self.last_event_id = event_id
+        return None
+
+    def saved_episodes(self):
+        """The saved texts of this problem: its first teach epoch at the actor's seed (`held_output_record`'s
+        items), label-free, in teach order. Where a schedule was bound, that one: a picked problem was
+        taught fewer texts, and after a restart only its own binding knows which."""
+        from snn_data_lake.readout.taught_problems import growth_problem
+
+        bound = (self.factory.get("engine_binding") or {}).get("schedule")
+        if type(bound) is list:
+            return [[[text, role, None] for text, role, *_ in ep] for ep in bound[0]]
+        (epoch,) = growth_problem(self.factory["problem_id"]).teach_epochs(self.factory["seed"], 1)
+        return [[[t.text, t.role, None] for t in ep] for ep in epoch]
+
+    def never_taught(self, splits=("future",)):
+        """The distinct held-out texts of this problem that no lesson taught, label-free."""
+        from snn_data_lake.readout.taught_problems import growth_problem
+
+        saved, out = self.saved_episodes(), []
+        for split in splits:
+            for ep in growth_problem(self.factory["problem_id"]).episodes(
+                self.factory["seed"], split
+            ):
+                turns = [[t.text, t.role, None] for t in ep]
+                if turns not in saved and turns not in out:
+                    out.append(turns)
+        return out
+
+    def newest_label(self, episode):
+        """The right answer to a taught episode: its newest correction, else its taught label."""
+        turns = [[t.text, t.role, None] for t in episode]
+        for row in reversed(self.factory.get("corrections", ())):
+            if row["turns"] == turns:
+                return row["new"]
+        return episode[-1].label
+
+    def correct_check(self, turns, old, new):
+        """Which corrections may be tried, by name. Nothing moves."""
+        self._correctable()
+        _need(
+            turns in self.saved_episodes(), "CORRECT_NOT_SAVED: not a taught text of this problem"
+        )
+        _need(new in self.reader.labels and new != old, "CORRECT_LABEL: another known label")
+        _need(self.read_held(turns) == old, "CORRECT_OLD: the reader does not answer `old` now")
+
+    def _correctable(self, group=False):
+        """The problems whose answers a teacher may correct, by name. `group`: also a pairs.v1 group."""
+        from snn_data_lake.readout.taught_problems import growth_problem
+
+        f = self.factory
+        _need(
+            ("composite" not in f and "answer" not in f) or (group and is_pairs(f)),
+            "CORRECT_COMPOSITE: plain problems only",
+        )
+        _need(
+            growth_problem(f["problem_id"]).kind not in CORRECT_KINDS_REFUSED,
+            "CORRECT_KIND: a problem whose texts or answers differ by epoch",
+        )
+        _need(
+            self.reader.solved is not None,
+            "CORRECT_UNSOLVED: an open problem is taught, not corrected",
+        )
+        _need(
+            self.reader.code == READER_CODE_VRLS
+            or (
+                self.reader.code == READER_CODE_EVENT and f.get("reader_teach") == READER_TEACH_RULE
+            ),
+            "CORRECT_READER: only event.v3/vrls160, or event.v1/raw taught by label_margin_v1",
+        )
+
+    @staticmethod
+    def in_case(words, turns):
+        """Whether every one of `words` stands in this text, as a whole word."""
+        return set(words) <= {word for text, _, _ in turns for word in text.split()}
+
+    def rule_check(self, words, new, said=None):
+        """The saved texts (by place) that a rule correction gives the answer `new`, and the one answer they
+        have now. Refused by name otherwise; nothing moves. A pairs.v1 group: `said` is what its two parts say on
+        each saved text, and `words` are the two part answers that name the case."""
+        self._correctable(group=True)
+        saved, group = self.saved_episodes(), is_pairs(self.factory)
+        _need(
+            group == (said is not None),
+            "RULE_SAID: a group, and only a group, needs its parts' answers",
+        )
+        if group:
+            _need(
+                "web" in self.factory["composite"],
+                "RULE_RECIPES: a group of recipes must also be judged on never-taught texts; not built yet",
+            )
+            _need(
+                new in web_labels(self.factory, ["yes", "no"]),
+                "RULE_FACT: the answer of a group that hears facts is yes or no",
+            )
+            _need(
+                len(said) == len(saved) and all(saved.count(ep) == 1 for ep in saved),
+                "RULE_SAID: one pair of part answers for each saved text, and no text twice",
+            )
+            _need(
+                len(words) == 2 and set(words) <= set(self.reader.labels),
+                "RULE_PAIR: a group's case is named by its two part answers, in the parts' order",
+            )
+        _need(
+            self.reader.code == READER_CODE_EVENT,
+            "RULE_READER: only event.v1/raw; new texts did not follow a corrected case on event.v3/vrls160",
+        )
+        _need(new in self.reader.labels, "CORRECT_LABEL: another known label")
+        now = {
+            k: self.read_held(e, parts=pair)
+            for k, (e, pair) in enumerate(zip(saved, said or [None] * len(saved), strict=True))
+            if (list(words) == list(pair) if group else self.in_case(words, e))
+        }
+        texts = [k for k, answer in now.items() if answer != new]
+        _need(
+            len(texts) >= RULE_TEXTS,
+            f"RULE_FEW: {len(texts)} of {len(now)} saved texts with these words would change; a rule "
+            f"needs {RULE_TEXTS}",
+        )
+        olds = {now[k] for k in texts}
+        _need(
+            len(olds) == 1, f"RULE_MIXED: these texts have more than one answer now: {sorted(olds)}"
+        )
+        return texts, olds.pop()
+
+    def _learner_mark(self):
+        """This reader's own learner, all that a correction changes. `state_mark` also covers the shared return
+        port, which grows with every unit born for another problem."""
+        return hashlib.sha256(
+            json.dumps(self.reader.learner._snapshot(), sort_keys=True).encode()
+        ).hexdigest()
+
+    def undo_check(self):
+        """The newest corrected rule can be taken back exactly while the reader is as it left it."""
+        self._correctable(group=True)
+        undo = self.factory.get("rule_undo")
+        _need(undo is not None, "UNDO_NONE: no corrected rule to take back")
+        _need(
+            undo["mark"] == self._learner_mark(),
+            "UNDO_LATER: this problem was corrected or changed again since; correct it instead",
+        )
+
+    def _correct_lessons(self, turns, new, event_id):
+        """The lessons of a correction of one text."""
+        return self._correct_texts([turns], new, event_id)
+
+    def _paired_features(self, turns, pair):
+        """What a group's reader sees of one text when its parts say `pair`: `read_held`'s own read."""
+        snap = self.snapshot()
+        try:
+            self.port.reset_context()
+            comp = self.factory["composite"]
+            delivered = [
+                [f"{q}:{a}", o]
+                for q, a, o in zip(comp["parts"], pair, comp["offsets"], strict=True)
+            ]
+            pool = reservoir_fork(self.reader.reservoir_of())
+            pool.reset_carriers()
+            pool.count = 0
+            tau = self.reader.learner.tau
+            return self._turn_features(pool, turns, tau, self._arrivals(False, delivered))[0]
+        finally:
+            self.rollback(snap)
+
+    def _correct_texts(self, texts, new, event_id, settle=False, said=None):
+        """The correction itself: lessons on the corrected texts until each reads `new`; if another saved answer
+        moved, one pass over the other saved texts with the answers they had, and again. Only the reader learns.
+        Returns the lessons taken; whether it worked is judged by the caller's own held reads.
+        `settle` (the rule step): then passes over all saved texts until one teaches nothing, that is, until
+        every text leads by the teaching rule's own margin. It keeps other never-taught texts as they were."""
+        learner, tau = self.reader.learner, self.reader.learner.tau
+        saved = self.saved_episodes()
+        at = [saved.index(turns) for turns in texts]
+        # each text as a held read has it: a reset fork of THE reservoir, no arrivals (`freeze_set`)
+        x = [
+            self._turn_features(reservoir_fork(self.reader.reservoir_of()), ep, tau, {})[0]
+            if said is None
+            else self._paired_features(ep, said[k])
+            for k, ep in enumerate(saved)
+        ]
+        want = [learner.respond(v) for v in x]
+        for k in at:
+            want[k] = new
+        mask = [True] * len(learner.neurons)
+
+        def lesson(k):
+            if self.reader.code == READER_CODE_VRLS:
+                learner.interact(x[k], want[k], _key=saved[k][-1][0], _event_id=event_id)
+                return True
+            value = {"turns": saved[k], "neuron_mask": mask}
+            return self._reader_label_1a(value, event_id, x[k], learner.respond(x[k]), want[k])
+
+        used = own = 0
+        for _ in range(CORRECT_PASSES):
+            while any(learner.respond(x[k]) != new for k in at):
+                for k in at:
+                    if learner.respond(x[k]) != new:
+                        if own == CORRECT_LESSONS * len(at):
+                            return used
+                        lesson(k)
+                        own, used = own + 1, used + 1
+            if all(learner.respond(v) == w for v, w in zip(x, want, strict=True)):
+                break
+            for k in range(len(saved)):
+                if k not in at:
+                    lesson(k)
+                    used += 1
+        for _ in range(CORRECT_PASSES if settle else 0):
+            taught = sum(lesson(k) for k in range(len(saved)))
+            used += taught
+            if not taught:
+                break
+        return used
+
+    def _correct(self, value, *, event_id):
+        """A `correct` row repeats the lessons its trial took and is remembered in the factory (carried by
+        state_dict); a `correct_held` row changes nothing."""
+        posed_source(value)
+        _need(event_id != self.last_event_id, "duplicate actor event")
+        self.validate_effect(value)
+        if value["op"] == "correct":
+            used = self._correct_lessons(value["turns"], value["new"], event_id)
+            _need(used == value["lessons"], "CORRECT_REPLAY: not the lessons the trial took")
+            row = {k: copy.deepcopy(value[k]) for k in ("turns", "old", "new", "teacher", "time")}
+            self.factory = {
+                **self.factory,
+                "corrections": [*self.factory.get("corrections", ()), row],
+            }
+        self.last_event_id = event_id
+        return None
+
+    def _correct_rule(self, value, *, event_id):
+        """`_correct` for a whole case: one row, and each of its texts is remembered as corrected."""
+        posed_source(value)
+        _need(event_id != self.last_event_id, "duplicate actor event")
+        self.validate_effect(value)
+        if value["op"] == "correct_rule":
+            saved = self.saved_episodes()
+            turns = [saved[k] for k in value["texts"]]
+            before = json.dumps(self.reader.learner._snapshot())
+            used = self._correct_texts(
+                turns, value["new"], event_id, settle=True, said=value.get("said")
+            )
+            _need(used == value["lessons"], "CORRECT_REPLAY: not the lessons the trial took")
+            row = {k: value[k] for k in ("old", "new", "teacher", "time")}
+            self.factory = {
+                **self.factory,
+                "corrections": [
+                    *self.factory.get("corrections", ()),
+                    *({"turns": t, **row} for t in turns),
+                ],
+                # one string, so that the many copies of a factory cost nothing
+                "rule_undo": {
+                    "texts": value["texts"],
+                    "old": value["old"],
+                    "new": value["new"],
+                    "mark": self._learner_mark(),
+                    "learner": before,
+                },
+            }
+        if value["op"] == "correct_rule_undo":
+            undo, saved = self.factory["rule_undo"], self.saved_episodes()
+            self.reader.learner._restore_snapshot(json.loads(undo["learner"]))
+            row = {
+                "old": undo["new"],
+                "new": undo["old"],
+                **{k: value[k] for k in ("teacher", "time")},
+            }
+            rows = [{"turns": saved[k], **row} for k in undo["texts"]]
+            self.factory = {
+                **{k: v for k, v in self.factory.items() if k != "rule_undo"},
+                "corrections": [*self.factory["corrections"], *rows],
+            }
         self.last_event_id = event_id
         return None
 
@@ -4066,13 +4693,7 @@ class PosedActor:
         pool.count = 0
         tau = self.reader.learner.tau
         delivered = value.get("delivered", ())  # alpha route: the door's recorded fill
-        afferents = (
-            {}
-            if self.port is None
-            else self.port.context(
-                self.units, self.clock, neutered=value["return_neutered"], delivered=delivered
-            )
-        )
+        afferents = {} if self.port is None else self._arrivals(value["return_neutered"], delivered)
         _need(
             "teach_v" not in value or self._teach_pass is not None,
             "TEACH_V: a cold teach runs only through PosedActor.effect (its two passes)",
@@ -4177,7 +4798,16 @@ class PosedActor:
                 if t is not None:  # event reader: a silent line delivers nothing
                     neuron.pre_spike(k, float(t))
         neuron.post_spike(learner.t_post)
-        packet = (answer, self.clock + float(neuron.t_post))
+        neutered, source, path = value["return_neutered"], answer, self._path()
+        if path is not None:
+            neutered = neutered or path.return_off(self.factory)
+            if value["op"] == "teach":
+                source, held = path.sent(self.factory, answer, self.teaches)
+                if held is not None:
+                    self.factory = {**self.factory, "path_held": held}
+                if source is None:  # nothing to send yet
+                    neutered, source = True, answer
+        packet = (source, self.clock + float(neuron.t_post))
         delay = max((r["delay"] for r in self.port.rows), default=0) if self.port else 0
         end = (
             self.clock
@@ -4200,7 +4830,7 @@ class PosedActor:
                 )
                 if self.population.frozen
                 else tuple(value["return_mask"]),
-                neutered=value["return_neutered"],
+                neutered=neutered,
                 delivered=delivered,
                 per_event=self.factory.get("trace") == TRACE_PER_EVENT,
                 unit_credit=credit
@@ -4237,6 +4867,7 @@ class PosedActor:
         conditions (freeze_set's function; also step 2d-i's admission assertion: a second bind's
         units must be silent on every solved problem's taught texts)."""
         from snn_data_lake.growth.grown_code import latencies
+        from snn_data_lake.growth.neuron_zoo import MemoryCells
         from snn_data_lake.readout import inseparable_problem as ip
         from snn_data_lake.readout import taught_problems as tp
 
@@ -4246,10 +4877,13 @@ class PosedActor:
             self.factory["seed"], 1
         )
         tau, fired = self.reader.learner.tau, set()
+        plain = [u for u in units if not u.cell]
         for episode in epoch:
+            memory = MemoryCells(units)
             for turn in episode:
-                crossing = latencies(units, ip.ranks(turn.text), tau, afferents={})
-                fired |= {u.unit_id for u, t in zip(units, crossing, strict=True) if t is not None}
+                crossing = latencies(plain, ip.ranks(turn.text), tau, afferents={})
+                fired |= {u.unit_id for u, t in zip(plain, crossing, strict=True) if t is not None}
+                fired |= {k for k, spike in memory.step(turn.text, turn.role).items() if spike}
         return sorted(fired)
 
     def may_fire_on_taught(self, units, bound):
@@ -4257,6 +4891,7 @@ class PosedActor:
         drive plus `bound[unit_id]` (the most any carried afferents can add, `afferent_bound`) reaches
         threshold at some step of the window on some taught text of this problem. A superset of
         `fires_on_taught` (the bound is >= 0), so it covers cold (judged) and carried reads alike.
+        No afferent reaches a memory unit's cell, so `fires_on_taught` itself answers for one.
         Ranks are computed once per distinct text."""
         from snn_data_lake.growth.grown_code import _drive
         from snn_data_lake.readout import inseparable_problem as ip
@@ -4266,11 +4901,12 @@ class PosedActor:
             self.factory["seed"], 1
         )
         texts = dict.fromkeys(turn.text for episode in epoch for turn in episode)
-        tau, fired = self.reader.learner.tau, set()
+        tau = self.reader.learner.tau
+        fired = set(self.fires_on_taught([u for u in units if u.cell]))
         for text in texts:
             ranks = ip.ranks(text)
             for u in units:
-                if u.active and u.unit_id not in fired:
+                if u.active and not u.cell and u.unit_id not in fired:
                     if any(
                         _drive(u, ranks, tau, t) + bound[u.unit_id] >= u.threshold
                         for t in range(1, u.window + 1)
@@ -4292,6 +4928,8 @@ class PosedActor:
         parts = [self.reader.state_mark(), unit_rows(self.units), self.feed, pool.fingerprint()]
         if self.factory.get("answer") == COMPOSITE_ANSWER:  # path piece 2: learned 1b sums
             parts.append(self.out_stats)
+        if self._path() is not None:  # a G9 path arm: the read's changed path
+            parts.append(self.factory["path"])
         if not old:  # by unit: a retired unit's number may stay in both, a rebuilt brain lacks it
             pulse = self.population.equal_pulse
             scopes = self.population.heard_lists(self.factory["problem_id"])
@@ -4351,6 +4989,8 @@ class PosedActor:
             )
             for unit_id in left_units:
                 self.reader.mark_left(unit_id)
+            if pool is not None and self._path() is not None:
+                pool = self._path().carried(self.factory, pool)
             self.reader.drive._pool = reservoir_fork(
                 self.reader.reservoir_of() if pool is None else pool
             )
@@ -4371,6 +5011,7 @@ class PosedActor:
                 "neuron_mask": [True] * len(self.reader.learner.neurons),
                 "return_mask": [True] * (0 if self.port is None else len(self.port.rows)),
                 "return_neutered": return_neutered,
+                **memory_key(self.units, turns),
                 "read_v": 2,
             }
             comp = self.factory.get("composite")
@@ -4881,8 +5522,8 @@ def sync_actor_context(ixn, actors):
     _need(
         len(updated) == len(seg)
         and all(
-            (a.unit_id, a.w_in, a.threshold, a.window, a.sign, a.active)
-            == (b.unit_id, b.w_in, b.threshold, b.window, b.sign, b.active)
+            (a.unit_id, a.w_in, a.threshold, a.window, a.sign, a.active, a.cell)
+            == (b.unit_id, b.w_in, b.threshold, b.window, b.sign, b.active, b.cell)
             for a, b in zip(seg, updated, strict=True)
         ),
         "chat changed immutable population",

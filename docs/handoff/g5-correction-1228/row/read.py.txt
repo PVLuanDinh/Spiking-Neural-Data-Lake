@@ -1,0 +1,156 @@
+"""Reads the counted correction block once (ROW-PLAN-1228.md). usage: python -P read.py.txt OUT | --selftest
+
+Order: VOID, NOT MET, MET, one verdict for each cell."""
+
+import json
+import pathlib
+import sys
+import tempfile
+
+BLOCK = {"vrls160": range(261417, 261437), "grown": range(9473, 9493)}
+PINS = {
+    "docs/handoff/g5-correction-1228/row/row.py.txt": "fc8d61467c20f64f36f88c0a49ec68ed374e40ce",
+    "docs/handoff/g5-correction-1228/row/run.sh.txt": "30b715052b5a1fe09100132fdd41b0202dd5ea3e",
+}
+SRC_TREE = "a77599d136704cb514a177acbbee198171f0ec48"
+SEEDS_PASS, ONE, PILE = 18, 29, 7  # of 20 seeds, of 32 single corrections, of 8 in a row
+SPREAD_ONE, SPREAD_PILE = 0.10, 0.35  # never-taught answers changed: mean share per correction, and after eight
+WAYS = [("one", list(range(32))), ("same", list(range(32))), ("pile", list(range(0, 32, 4)))]
+
+
+def void(out):
+    """Every reason why nothing here may be read; no score is looked at."""
+    if not PINS or SRC_TREE is None:
+        return ["no freeze"]
+    if not (out / "DONE").exists():
+        return ["the run is not done"]
+    env = (out / "ENV.txt").read_text().splitlines()
+    want = [
+        "STATUS_LINES 0",
+        "PYTHON 3.15.0b4",
+        "NUMPY 2.5.5",
+        "CANARY same",
+        f"SRC_TREE {SRC_TREE}",
+        *(f"BLOB {p} {sha}" for p, sha in PINS.items()),
+    ]
+    why = [f"ENV lacks: {w}" for w in want if w not in env]
+    names = {f"{c}_{s}" for c in BLOCK for s in BLOCK[c]}
+    if {p.stem for p in (out / "rows").glob("*.json")} != names:
+        why.append("the row files are not the block's")
+    return why + [f"{n} ended {rc}" for n in sorted(names) if (rc := exit_code(out / "rows" / f"{n}.rc")) != "0"]
+
+
+def exit_code(path):
+    return path.read_text().strip() if path.exists() else "without a code"
+
+
+def seed_result(row, cell, seed):
+    """One seed: does it pass, and what it changed. A malformed row raises."""
+    if (row["cell"], row["seed"], row["flag"]) != (cell, seed, ""):
+        raise ValueError(f"row names {row['cell']} {row['seed']} {row['flag']}")
+    if not row["solved"] or row["wrong"]:
+        return {"pass": False, "why": "not solved" if not row["solved"] else f"{row['wrong']} wrong before"}
+    if cell == "vrls160" and row["units"]:
+        raise ValueError(f"{row['units']} units")
+    if cell == "grown" and not row["units"]:
+        return {"pass": False, "why": "no unit grew"}
+    if [(w, [r[1] for r in row["rows"] if r[0] == w]) for w, _ in WAYS] != WAYS or len(row["rows"]) != 72:
+        raise ValueError("steps are not the plan's")
+    if row["saved"] != 32 or not row["never_taught"]:
+        raise ValueError("texts are not the plan's")
+    clean = {w: sum(r[2] != "correct_held" and not r[3] for r in row["rows"] if r[0] == w) for w, _ in WAYS}
+    spread = {w: [len(r[4]) / row["never_taught"] for r in row["rows"] if r[0] == w] for w, _ in WAYS}
+    return {
+        "pass": clean["one"] >= ONE and clean["pile"] >= PILE,
+        "clean": clean,
+        "one": sum(spread["one"]) / 32,
+        "same": sum(spread["same"]) / 32,
+        "pile": spread["pile"][-1],
+    }
+
+
+def verdict(results):
+    """(verdict, failing bars, means) of one cell."""
+    done = [r for r in results if "one" in r]
+    passed = sum(r["pass"] for r in results)
+    mean = {k: sum(r[k] for r in done) / len(done) if done else None for k in ("one", "same", "pile")}
+    bars = [] if passed >= SEEDS_PASS else [f"{passed} of {len(results)} seeds"]
+    bars += [f"never-taught {k}" for k, top in (("one", SPREAD_ONE), ("pile", SPREAD_PILE)) if done and mean[k] > top]
+    return "NOT MET" if bars else "MET", bars, passed, mean
+
+
+def read(out):
+    if why := void(out):
+        return {"VOID": why}
+    report = {}
+    for cell, seeds in BLOCK.items():
+        try:
+            rows = [seed_result(json.loads((out / "rows" / f"{cell}_{s}.json").read_text()), cell, s) for s in seeds]
+        except (ValueError, KeyError) as exc:
+            return {"VOID": [f"{cell}: {exc!r}"]}
+        report[cell] = {"verdict": verdict(rows), "seeds": dict(zip(seeds, rows, strict=True))}
+    return report
+
+
+def selftest():
+    """Each fault VOIDs, each bar fails alone, and the cells do not touch each other."""
+    globals().update(PINS={}, SRC_TREE=None, BLOCK={"vrls160": range(20), "grown": range(100, 120)})
+
+    good = "STATUS_LINES 0\nPYTHON 3.15.0b4\nNUMPY 2.5.5\nCANARY same\nSRC_TREE t\nBLOB a 1\n"
+
+    def row(cell, seed, bad_one=0, bad_pile=0, spread=(0, 0), **more):
+        steps = [[w, k, "correct", [], [], 50] for w, ks in WAYS for k in ks]
+        for r in steps:
+            r[4] = list(range(spread[r[0] == "pile"])) if r[0] != "same" else []
+        for r in steps[:bad_one] + steps[64 : 64 + bad_pile]:
+            r[3] = [9]
+        head = {"cell": cell, "seed": seed, "flag": "", "solved": True, "units": 9 * (cell == "grown"), "wrong": 0}
+        return head | {"saved": 32, "never_taught": 12, "rows": steps} | more
+
+    def run(change=lambda c, s: {}, spoil=lambda out: None):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = pathlib.Path(tmp)
+            (out / "rows").mkdir()
+            for c in BLOCK:
+                for s in BLOCK[c]:
+                    (out / "rows" / f"{c}_{s}.json").write_text(json.dumps(row(c, s, **change(c, s))))
+                    (out / "rows" / f"{c}_{s}.rc").write_text("0\n")
+            (out / "ENV.txt").write_text(good)
+            (out / "DONE").write_text("")
+            spoil(out)
+            got = read(out)
+            return "VOID" if "VOID" in got else tuple(got[c]["verdict"][0] for c in BLOCK)
+
+    assert run() == "VOID"  # no freeze
+    globals().update(PINS={"a": "1"}, SRC_TREE="t")
+    met, first = ("MET", "MET"), ("NOT MET", "MET")
+    assert run() == met
+
+    def some(n, **kw):
+        return lambda c, s: kw if s < n else {}
+
+    for kw in ({"bad_one": 4}, {"bad_pile": 2}, {"solved": False, "rows": []}, {"wrong": 1, "rows": []}):
+        assert (run(some(2, **kw)), run(some(3, **kw))) == (met, first), kw
+    no_unit = [run(lambda c, s, n=n: {"units": 0} if s < 100 + n else {}) for n in (2, 3)]
+    assert no_unit == [met, ("MET", "NOT MET")]
+    assert run(some(20, bad_one=3, bad_pile=1)) == met
+    assert run(some(20, spread=(2, 0))) == run(some(20, spread=(0, 5))) == first
+    assert run(some(20, spread=(1, 4))) == met
+    assert (
+        run(some(1, units=9)) == run(some(1, flag="--dev")) == run(some(1, saved=31)) == run(some(1, rows=[])) == "VOID"
+    )
+    for path, text in (
+        ("DONE", None),
+        ("rows/grown_100.json", None),
+        ("rows/grown_100.rc", "1"),
+        ("rows/x_1.json", "{}"),
+    ):
+        assert (
+            run(spoil=lambda o, p=path, t=text: (o / p).unlink() if t is None else (o / p).write_text(t)) == "VOID"
+        ), path
+    assert run(spoil=lambda o: (o / "ENV.txt").write_text(good.replace("same", ""))) == "VOID"
+    print("selftest OK")
+
+
+if __name__ == "__main__":
+    selftest() if sys.argv[1] == "--selftest" else print(json.dumps(read(pathlib.Path(sys.argv[1])), indent=1))

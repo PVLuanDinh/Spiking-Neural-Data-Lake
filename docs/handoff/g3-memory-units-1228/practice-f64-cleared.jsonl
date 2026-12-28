@@ -1,0 +1,24 @@
+{"pid": "i.S1C0.f64", "seed": 261003, "arm": "alif:cleared", "right": 32, "of": 32, "score": [8.0, 6.0, 6.0], "sets": ["fox owl pen", "elm oak pen", "elm jar oak"], "cpu": 15.8}
+{"pid": "i.S1C0.f64", "seed": 261003, "arm": "autapse:cleared", "right": 32, "of": 32, "score": [8.0, 1.333, 1.333], "sets": ["jar", "pen", "fox pen"], "cpu": 8.5}
+{"pid": "i.S1C0.f64", "seed": 261003, "arm": "dendritic:cleared", "right": 32, "of": 32, "score": [8.0, 3.6, 2.881], "sets": ["jar", "pen", "axe box pen"], "cpu": 7.7}
+{"pid": "i.S1C0.f64", "seed": 261004, "arm": "alif:cleared", "right": 16, "of": 32, "score": [8.0, 6.0, 6.0], "sets": ["elm jar oak", "fox jar owl", "fox owl pen"], "cpu": 15.3}
+{"pid": "i.S1C0.f64", "seed": 261004, "arm": "autapse:cleared", "right": 16, "of": 32, "score": [8.0, 1.333, 1.333], "sets": ["jar", "pen", "fox pen"], "cpu": 9.1}
+{"pid": "i.S1C0.f64", "seed": 261004, "arm": "dendritic:cleared", "right": 18, "of": 32, "score": [8.0, 3.226, 2.881], "sets": ["jar", "pen", "auk box jar"], "cpu": 8.4}
+{"pid": "i.S1C0.f64", "seed": 261005, "arm": "alif:cleared", "right": 24, "of": 32, "score": [8.0, 6.0, 6.0], "sets": ["elm oak pen", "fox jar owl", "fox owl pen"], "cpu": 15.0}
+{"pid": "i.S1C0.f64", "seed": 261005, "arm": "autapse:cleared", "right": 28, "of": 32, "score": [8.0, 1.333, 1.333], "sets": ["pen", "jar", "fox jar"], "cpu": 8.8}
+{"pid": "i.S1C0.f64", "seed": 261005, "arm": "dendritic:cleared", "right": 31, "of": 32, "score": [8.0, 2.881, 2.564], "sets": ["pen", "jar", "axe fun pen"], "cpu": 8.3}
+{"pid": "i.S1C0.f64", "seed": 261006, "arm": "alif:cleared", "right": 23, "of": 32, "score": [8.0, 6.0, 6.0], "sets": ["fox owl pen", "elm oak pen", "fox jar owl"], "cpu": 15.2}
+{"pid": "i.S1C0.f64", "seed": 261006, "arm": "autapse:cleared", "right": 21, "of": 32, "score": [8.0, 1.333, 1.333], "sets": ["jar", "pen", "fox pen"], "cpu": 8.5}
+{"pid": "i.S1C0.f64", "seed": 261006, "arm": "dendritic:cleared", "right": 20, "of": 32, "score": [8.0, 3.226, 2.564], "sets": ["jar", "pen", "axe box pen"], "cpu": 7.8}
+{"pid": "i.S1C0.f64", "seed": 261007, "arm": "alif:cleared", "right": 14, "of": 32, "score": [8.0, 6.0, 6.0], "sets": ["fox jar owl", "elm oak pen", "elm jar oak"], "cpu": 15.2}
+{"pid": "i.S1C0.f64", "seed": 261007, "arm": "autapse:cleared", "right": 19, "of": 32, "score": [8.0, 1.333, 1.333], "sets": ["jar", "pen", "fox jar"], "cpu": 8.4}
+{"pid": "i.S1C0.f64", "seed": 261007, "arm": "dendritic:cleared", "right": 15, "of": 32, "score": [8.0, 3.6, 3.226], "sets": ["jar", "pen", "axe fun pen"], "cpu": 7.2}
+{"pid": "i.S1C0.f64", "seed": 261008, "arm": "alif:cleared", "right": 14, "of": 32, "score": [8.0, 6.0, 6.0], "sets": ["fox owl pen", "elm oak pen", "fox jar owl"], "cpu": 14.2}
+{"pid": "i.S1C0.f64", "seed": 261008, "arm": "autapse:cleared", "right": 16, "of": 32, "score": [8.0, 1.333, 1.333], "sets": ["jar", "pen", "oak pen"], "cpu": 8.8}
+{"pid": "i.S1C0.f64", "seed": 261008, "arm": "dendritic:cleared", "right": 13, "of": 32, "score": [8.0, 3.6, 3.226], "sets": ["jar", "pen", "auk fun pen"], "cpu": 8.0}
+{"pid": "i.S1C0.f64", "seed": 261009, "arm": "alif:cleared", "right": 17, "of": 32, "score": [8.0, 6.0, 6.0], "sets": ["elm oak pen", "fox owl pen", "elm jar oak"], "cpu": 14.4}
+{"pid": "i.S1C0.f64", "seed": 261009, "arm": "autapse:cleared", "right": 16, "of": 32, "score": [8.0, 1.333, 1.333], "sets": ["jar", "pen", "elm jar"], "cpu": 8.5}
+{"pid": "i.S1C0.f64", "seed": 261009, "arm": "dendritic:cleared", "right": 19, "of": 32, "score": [8.0, 2.881, 2.564], "sets": ["jar", "pen", "axe box pen"], "cpu": 8.2}
+{"pid": "i.S1C0.f64", "seed": 261010, "arm": "alif:cleared", "right": 22, "of": 32, "score": [8.0, 6.0, 6.0], "sets": ["elm oak pen", "fox owl pen", "elm jar oak"], "cpu": 15.1}
+{"pid": "i.S1C0.f64", "seed": 261010, "arm": "autapse:cleared", "right": 23, "of": 32, "score": [8.0, 1.333, 1.333], "sets": ["pen", "jar", "oak pen"], "cpu": 8.2}
+{"pid": "i.S1C0.f64", "seed": 261010, "arm": "dendritic:cleared", "right": 24, "of": 32, "score": [8.0, 2.881, 2.564], "sets": ["pen", "jar", "axe fun pen"], "cpu": 7.8}

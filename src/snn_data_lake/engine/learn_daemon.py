@@ -41,6 +41,7 @@ from snn_data_lake.engine.brain import make_brain
 from snn_data_lake.infra.brain_telemetry import Recorder
 from snn_data_lake.infra.cockpit import Acts, Turns, serve
 from snn_data_lake.infra.self_mod_harness import _repo_root
+from snn_data_lake.readout import corrections
 from snn_data_lake.substrate.binlog import lock_one
 from snn_data_lake.substrate.chat_memory import DurableChatMemory
 
@@ -453,6 +454,11 @@ def main():
                 _pump_cockpit(b, turns, acts)
             except Exception as e:  # a bad turn must never stop the loop
                 print(f"[learn-daemon] chat err: {type(e).__name__}: {e}", flush=True)
+        try:  # (1d) corrections the owner left with the command; takes nothing on the live home (CORRECT_LIVE)
+            for name, came in corrections.step(b).items():
+                print(f"[learn-daemon] correction {name}: {came}", flush=True)
+        except Exception as e:  # a bad correction must never stop the loop
+            print(f"[learn-daemon] correction err: {type(e).__name__}: {e}", flush=True)
         try:  # record one snapshot per cycle -- the replayable trace a renderer reads later
             rec.write(b)
         except Exception as e:  # telemetry must never take the brain down with it

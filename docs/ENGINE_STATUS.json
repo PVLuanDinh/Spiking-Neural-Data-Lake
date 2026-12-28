@@ -72,12 +72,13 @@
       "name": "readout",
       "tasks": ["T113"],
       "tasks_checked": false,
-      "state": "D1 confirmatory read NOT MET (2026-12-15, ruling 9b, PR 25 f49a8dfc); D2-CQ counted MET 8/8 (2026-12-15); slower leak on the live-size pool MET (2026-12-24, 16 fresh seeds), kept off; the repaired ridge reader vrls160 passed its fresh test (2026-12-27, 96 seeds, PR 207 in batch 14)",
-      "blocker": "the correction rule and the relational readouts (by layer, by learned coupling) are not built; the leak results owe a second read with vrls160 by 2027-02-28; row B needs the G2 cells",
+      "state": "D1 confirmatory read NOT MET (2026-12-15, ruling 9b, PR 25 f49a8dfc); D2-CQ counted MET 8/8 (2026-12-15); slower leak on the live-size pool MET (2026-12-24, 16 fresh seeds), kept off; the repaired ridge reader vrls160 passed its fresh test (2026-12-27, 96 seeds, PR 207 in batch 14); the slower leak read again with vrls160 MET (2026-12-28, 16 fresh seeds, PR 251), still off",
+      "blocker": "the correction rule is built for one saved answer only (PR 236, off), not yet for a learned rule; the relational readouts (by layer, by coupled answers) are built and off in PR 261, which does not land while their entry gates are shut (closes 2027-02-28); row B needs the G2 cells",
       "evidence": [
         "specs/022-unified-brain-arc/evidence/g5-readout-variants.md",
         "docs/handoff/G5-LEAK-MASK-OWED-1224.md",
-        "docs/handoff/readout-encoding/VRLS160-FRESH-RESULT-1227.md"
+        "docs/handoff/readout-encoding/VRLS160-FRESH-RESULT-1227.md",
+        "docs/handoff/g5-leak-vrls160-1228/BLOCK-RESULT-1228.md"
       ]
     },
     {

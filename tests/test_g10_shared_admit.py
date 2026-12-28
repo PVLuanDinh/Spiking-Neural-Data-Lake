@@ -96,7 +96,7 @@ def _counts(brain):
 
 def _plant(monkeypatch, rule):
     """PLANTED held items (disclosed): the transaction's per-item read
-    `Brain._g9_held(actor, epoch)`
+    `Brain._g9_held(actor, epoch, record)`
     answers rule(actor, k) for item k. `read_held` itself stays real, so held_out.v1 (which reads
     through it) is never planted here."""
     from snn_data_lake.engine.brain import Brain
@@ -476,6 +476,69 @@ def test_a_judge_reads_both_copies_once_and_the_next_one_in_the_trial_only_the_s
         assert "ii.xor" in brain._g9_trial["judged"] and not brain._g9_judged
         brain._g9_trial_discard()  # the records go with the trial
         assert brain._g9_trial is None and not brain._g9_judged
+
+
+def test_in_pieces_every_judge_reads_both_copies_and_no_snapshot_outlives_a_stop(monkeypatch):
+    """Night practice in pieces: a tick or chat may come at every stop, so nothing read before one
+    is kept for the next judge, and each text is read from a snapshot taken after the last stop."""
+    from snn_data_lake.engine.brain import Brain
+
+    with _port_brain() as (brain, _):
+        _two(brain)
+        _held_from_answers(monkeypatch)
+        items, seen = _reads(monkeypatch, brain, "ii.xor")
+        brain._g9_trial_open("ii.twin", admissions=2)
+        steps, inside, real = [], [], Brain._g9_rest_inside
+        monkeypatch.setattr(brain, "_practice_rest", lambda long=False: steps.append("stop"))
+        monkeypatch.setattr(
+            Brain, "_g9_rest_inside", lambda self: (inside.append(self._g9_aside), real(self))
+        )
+        take = PosedActor.snapshot
+
+        def snapshot(self):
+            if self.factory["problem_id"] == "ii.xor":
+                steps.append("snapshot")
+            return take(self)
+
+        monkeypatch.setattr(PosedActor, "snapshot", snapshot)
+        read = PosedActor.read_held
+
+        def read_held(self, turns, **kw):
+            if self.factory["problem_id"] == "ii.xor":
+                steps.append("read")
+            return read(self, turns, **kw)
+
+        monkeypatch.setattr(PosedActor, "read_held", read_held)
+        for uid in (12, 13):
+            for old in (seen, steps, inside):
+                old.clear()
+            _trial_admit(monkeypatch, brain, uid)
+            assert len(seen) == 2 * items == steps.count("read")
+            assert inside and None not in inside and steps.count("stop") >= 2 * items
+            last = [steps[:k][::-1] for k, step in enumerate(steps) if step == "read"]
+            assert all(s.index("snapshot") < s.index("stop") for s in last if "stop" in s)
+        monkeypatch.setattr(brain, "_practice_rest", None)
+        brain._g9_trial_discard()
+
+
+def test_held_items_takes_a_snapshot_for_each_read_only_in_pieces(monkeypatch):
+    from snn_data_lake.growth.growth_loop import held_items
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    with _port_brain() as (brain, _):
+        _two(brain)
+        seed = brain._g9_actors["ii.xor"].factory["seed"]
+        items, _ = _reads(monkeypatch, brain, "ii.xor")
+        plain = held_items(brain, PROBLEMS["ii.xor"], seed)
+        taken, stops, take = [], [], PosedActor.snapshot
+        monkeypatch.setattr(
+            PosedActor, "snapshot", lambda self: (taken.append(None), take(self))[1]
+        )
+        assert held_items(brain, PROBLEMS["ii.xor"], seed) == plain and len(taken) == 1
+        taken.clear()
+        monkeypatch.setattr(brain, "_practice_rest", lambda long=False: stops.append(None))
+        assert held_items(brain, PROBLEMS["ii.xor"], seed) == plain
+        assert len(taken) == len(stops) == items
 
 
 def test_a_live_admit_always_reads_the_live_actor_again(monkeypatch):

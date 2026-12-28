@@ -1110,6 +1110,11 @@ EXCLUDED: tuple[Excluded, ...] = (
         "GoalHandle: two append doors and one read over the owner-mode ledger view; "
         "writer plumbing, not a population.",
     ),
+    Excluded(
+        "Brain._g9_saved",
+        "SavedReads: the last outputs of solved problems and marks of what they used, for one process; "
+        "no learned state, and a new process reads everything again.",
+    ),
     Excluded("Brain._g9_unlock_error", "release_owner(): the OS unlock error text, a reading."),
     # GD held grid readers (PR 108; census folds 2026-12-21, reviewer D): the set itself,
     # Brain._grid_held, is a Record (REQUIRED_UNMAPPED, fold 2 on 3be1d7fc); these two companions
@@ -1358,7 +1363,7 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "PASSING",
         "",
         "caches read again from what they copy; a count of this process",
-        "_g9_fixed_digests _g9_birth_cache _g9_actors.reader.learner._g9_reader_clipped",
+        "_g9_fixed_digests _g9_birth_cache _g9_tripwired _g9_actors.reader.learner._g9_reader_clipped",
     ),
     (
         "PASSING",

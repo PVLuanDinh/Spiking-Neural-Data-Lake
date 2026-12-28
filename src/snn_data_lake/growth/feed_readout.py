@@ -986,6 +986,10 @@ RESERVOIR_READ_SITES = {
         "posed readers (trial fork copies): hands the accessor to restored actor copies; judged via "
         "posed_problem.pool_readers"
     ),
+    "engine/brain.py::Brain._g9_name_events": (
+        "posed readers (a rehearsed slice under the journal's event ids): hands the accessor to restored "
+        "actor copies; judged via posed_problem.pool_readers"
+    ),
     "engine/brain.py::Brain._g9_pool_structure": (
         "fingerprint of a reset fork's structure (posed open/fault check); reads no line; no held items"
     ),
@@ -1040,11 +1044,24 @@ RESERVOIR_READ_SITES = {
         "G9 screen driver on a throwaway run home: reads the pool's size only, for the zero feed of "
         "N0 and N0R; no held items; not live"
     ),
+    "instruments/g9_path_arms.py::_check_weights": (
+        "G9 path arms on a throwaway home: compares the fork's input rows with THE reservoir's; not live"
+    ),
+    "instruments/g9_wiring_freeze.py::engine_digest": (
+        "G9 whole-engine freeze on a throwaway home: a hash of the input rows; not live"
+    ),
     "instruments/g9_recut_run.py::_Planted.__init__": "self-check stand-in: holds a pool; not live",
     "instruments/g9_recut_run.py::fresh_read": "G9 re-cut driver, fresh process: width row; not live",
     "instruments/g9_recut_run.py::learning_digest": "G9 re-cut driver: size + params; not live",
     "instruments/g9_recut_run.py::pool_binding": "G9 re-cut driver: size + params; not live",
     "instruments/g9_recut_run.py::run_row": "G9 re-cut driver on a throwaway home: width rows; not live",
+    "growth/pairs_group.py::pairs_factory": (
+        "feed law: draws each new unit's feed column from the pool's units; reads no line; no held items"
+    ),
+    "growth/pairs_group.py::_try_join": (
+        "posed readers (a trial of the bind, dropped or rolled back whole): hands the accessor to a "
+        "staged PosedActor; no reader of it stays"
+    ),
     # 2026-12-17 PR 102 (F5 lift): bind's law check reads the pool's size + params fingerprint and
     # recomputes each ordinal's column from pool.w (read only); the live home refuses non-zero feed
     "growth/growth_loop.py::CanonicalGrowthAdapter.bind_engine": (

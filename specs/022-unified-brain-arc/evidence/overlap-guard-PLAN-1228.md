@@ -172,6 +172,23 @@ reviewers for deletion.
 - **MET needs both fixtures.** Until `five` is read, `four`'s result is "half of the row". A and B see every result
   before it is quoted, with all seeds in order and their verdict lines.
 
+## Dated line, 2026-12-28 05:50Z: `five` gets 4 read seeds (A, B)
+Written before any named seed of `five` started. Three seeds of `four` were known to A and B then, all HELD beside
+a gc.u that was not learned. The reason is cost alone: about 5 core-hours a seed (first three problems measured on
+practice seed 9901, 2.3 core-hours, the rest estimated). It is a check that the design holds, not an estimate of a
+rate. It replaces the size of `five` in section 4 and in the freeze above.
+1. Named order, a NOT READ seed replaced by the next, until 4 are read. At least 2 of them must stand beside a
+   learned new problem, and at least 4 seeds over both fixtures together. If not, it goes on to at most 6 read seeds.
+   If that is still too few, the row is OPEN and comes to A and B.
+2. One DISTURBED seed stops `five` and comes to A and B at once. It is not outvoted, and no seed is added after it.
+3. No seed that takes `five` past 20 core-hours starts without Luan's yes. Practice is counted apart.
+4. The bar: `four` 12 of 12, `five` every read seed. The result says: "`four` on N seeds (its limit), `five` on 4
+   seeds, which leaves room for a true rate up to 53 %. `four` carries the count; `five` shows that it also holds in
+   the five-word case with learned columns." It gives for each seed how many batches and units were judged against
+   the solved problems. If no read seed stands beside a learned problem, its first line says so.
+5. Because 53 % is wide: the first time learned columns grow in the living brain beside solved problems, the same
+   reading runs on a copy, before and after. That is a condition of the first live growth; owner, whoever asks for it.
+
 ## Practice lines (exposed seeds, no evidence)
 **Seed 9900, `four` in r1's layout, older code of this instrument (2026-12-28).** c1d, gc.easy and gc.u were
 solved (9, 0 and 72 units). gc.m1 spent its whole budget, 135 units in 16 attempts, and stayed unsolved. All
@@ -204,3 +221,52 @@ ones within its 16 seeds about 83 times in 100.
 
 **Cost of `four`:** 13, 28 and 24 core-minutes for the three seeds, about 1.3 GB of memory. For 12 to 16 seeds
 that is 4 to 6 core-hours.
+
+**Seed 9900, `five`, 7f84e481e (practice).** All four problems were learned, each with 99 units in 8 attempts. Nothing
+had changed in the three solved ones, also after a restart (404 to 416 sentences each). `leak` changed every line
+pattern and took 7, 1 and 5 right answers. `retaught` took 177 right answers of the first problem.
+
+**Cost of `five`:** 4.35 core-hours for this seed: 2.1 for the three old problems, 2.1 for the new one, the rest
+readings. For 4 to 6 seeds that is 17 to 26 core-hours, from one seed; the second practice seed is not finished.
+
+## Result of `four`, 2026-12-28 (half of the row; A and B recounted it from the rows and agree)
+**OPEN, only because too few seeds learned gc.u. On 16 exposed seeds nothing was disturbed, as expected by
+construction: held beside a problem that was not learned; beside a learned one on 1 seed only.** Quote this sentence
+whole or not at all. Sixteen exposed seeds, all 16 read, in the named order, from the untouched checkout b0147223c with the
+instrument of 1da58ad18. No phase failed or was stopped. 6.6 core-hours. By the freeze `four` gets no further seeds.
+
+- Beside a LEARNED new problem: 1 seed (9572, 99 units), HELD.
+- Beside a new problem that was NOT learned, its whole budget spent (135 units): 15 seeds, HELD.
+- Of the 32 taught sentences that c1d shares with gc.u, 12 to 24 want another answer, depending on the seed. For
+  gc.easy it is 16 of 32 on every seed.
+- On every seed all new units fired on all 52 sentences of both solved problems. No answer, no line pattern and
+  nothing the readers had learned changed, before or after the restart. Answers and line patterns were compared a
+  second time without the instrument's own comparison, with the same result.
+- A result without a change was expected by construction (own readers, private unit lists, a solved reader refuses
+  lessons).
+
+| seed | gc.u | units | verdict | right answers `leak` took (c1d, gc.easy) | `retaught` took of c1d |
+|---|---|---|---|---|---|
+| 9354 | not learned | 135 | HELD | 0, 0 | 35 |
+| 9356 | not learned | 135 | HELD | 0, 0 | 27 |
+| 9358 | not learned | 135 | HELD | 0, 0 | 25 |
+| 9360 | not learned | 135 | HELD | 0, 0 | 32 |
+| 9362 | not learned | 135 | HELD | 0, 0 | 26 |
+| 9568 | not learned | 135 | HELD | 0, 0 | 18 |
+| 9570 | not learned | 135 | HELD | 0, 0 | 30 |
+| 9572 | LEARNED | 99 | HELD | 1, 0 | 34 |
+| 9574 | not learned | 135 | HELD | 1, 1 | 41 |
+| 9576 | not learned | 135 | HELD | 3, 0 | 26 |
+| 9578 | not learned | 135 | HELD | 0, 0 | 22 |
+| 9580 | not learned | 135 | HELD | 0, 0 | 30 |
+| 9771 | not learned | 135 | HELD | 0, 0 | 23 |
+| 9773 | not learned | 135 | HELD | 0, 1 | 31 |
+| 9775 | not learned | 135 | HELD | 0, 1 | 24 |
+| 9777 | not learned | 135 | HELD | 2, 0 | 24 |
+
+**What the leak shows.** In `four` a leak of this size moved the line patterns on every seed and took 10 right answers in
+all, on 6 of 16 seeds. So HELD here does not mean that answers would have been lost otherwise.
+
+**What it leaves open.** Beside a problem that was not learned, 0 of 15 leaves room for a true rate of up to 18 % (95 %,
+one-sided). Beside a learned one, 0 of 1 leaves up to 95 %, which is no limit at all. `five` needs at least 3 learned ones to bring both fixtures to 4. No growth goes
+live on this half. Rows and verdict lines: `/mnt/project-files/overlap-guard-1228/run/`.
