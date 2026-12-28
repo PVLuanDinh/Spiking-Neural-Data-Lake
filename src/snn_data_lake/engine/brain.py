@@ -6963,7 +6963,8 @@ class Brain:
         When a row was written and not applied, or the save fails, learning closes until a restart,
         whose boot applies the row (_roll_forward_reservoir). RuntimeError, nothing written: learning
         already closed, an open posed trial, a checkpoint that does not save, or the live home (the
-        first live join is Luan's). No src caller yet: T117a's own caller is the next build."""
+        first live join is Luan's). No src caller: T117a's owner names one by 2027-02-28 or it goes to
+        A and B (JOIN-TEST-BRAIN-DESIGN-1228.md section 10)."""
         from snn_data_lake.growth.growth_loop import Ledger
 
         with self._r2_lock:
