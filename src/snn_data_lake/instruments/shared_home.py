@@ -336,7 +336,7 @@ def _start(
         "quiet": quiet,
         "floor": floor,
         **({} if core is None else {"core": core}),
-        **({"saved": "touched.v1"} if saved else {}),
+        **({"saved": "touched.v2"} if saved else {}),
         "code": code,
         "machine": [machine, _boot_id()],
         "check": check,
@@ -763,8 +763,6 @@ def night_practice(
 
     if piece is not None and settings.get("core") is not None:
         raise ValueError("practice in pieces is taught by the engine alone, not by `core`")
-    if piece is not None and settings.get("saved"):
-        raise ValueError("practice in pieces reads old problems in full: `saved` has no stops")
     return night if piece is None else Pieces(night, piece)
 
 

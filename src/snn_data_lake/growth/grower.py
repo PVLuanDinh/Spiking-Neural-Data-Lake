@@ -2069,11 +2069,15 @@ class Grower:
         # the fork's current state: the trial when open
         state, held = _held_state(self.problems[pid].learner), self._held[pid]["held"]
         many = getattr(state, "held_items_many", None)
-        if many is not None and all(h.item for h in held.values()):
-            now = many([h.item for h in held.values()], self._held[pid]["full"])
-            if now is not None:
-                return {other: now[h.item[0]] for other, h in held.items()}
-        return {other: tuple(bool(x) for x in h.read(state)) for other, h in held.items()}
+        now = {}
+        if many is not None:
+            now = many([h.item for h in held.values() if h.item], self._held[pid]["full"])
+        return {
+            other: now[h.item[0]]
+            if h.item and h.item[0] in now
+            else tuple(bool(x) for x in h.read(state))
+            for other, h in held.items()
+        }
 
     def _retention_loss(self, pid):
         """None, or which held items (right at the pose's baseline) the current state (the trial,
