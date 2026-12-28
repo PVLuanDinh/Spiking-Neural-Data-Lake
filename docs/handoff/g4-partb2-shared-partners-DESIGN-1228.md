@@ -166,7 +166,9 @@ read 0.24 at strength 1 and 0.33 at strength 2). It may never be said that neuro
 
 On 2: not that H01 has no partner effect, only that it is smaller than section 7's detectable size.
 
-A null is recorded as
+A null record with mde=0.2 is written only for RED_NO_BONUS, or for NOT_SEPARATED when the bars used go up to strength 1.
+Otherwise H01's location effect could hide a bonus of 0.2: the result is recorded as "untested", with the bar that
+applied, and no NULL-RECORD is written. The record's form:
 `NULL-RECORD: shared-partner bonus | units=14215 | ticks=n/a | seeds=8 | mde=0.2 | retest=<denser reconstruction>`.
 
 What a PASS does not do: the growth rule still runs at beta = 0. Handing beta to `growth/wiring_prior.py` needs its own
