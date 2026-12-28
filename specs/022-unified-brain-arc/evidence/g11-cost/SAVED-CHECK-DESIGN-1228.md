@@ -213,6 +213,8 @@ cannot change the rounding.
   that is corrected between a stop and the next start reads as moved there: loud, and only in a home stopped
   behind a limited commit. A void end (`CORE_VOID`) is written without the last read: it voids the home. A start with the
   check off settles too if the home was taught with it (C); a night in pieces on such a home then has one full read without stops.
+  A restart with no commit after the last row compares nothing, so an answer that moved over such a stop becomes the new
+  kept value (D).
   A start on another machine than the last full read's is refused by name (`SAVED_READS_KEY`).
 - **"Eleventh admission"**: no such code exists in the engine. The wording stands only in the threads of A and B and is
   replaced by this text.
