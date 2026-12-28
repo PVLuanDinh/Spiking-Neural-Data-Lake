@@ -179,15 +179,20 @@ def test_a_chat_line_corrects_one_answer_at_once_and_a_rule_in_the_night(awake, 
     out = brain.respond(f"Correct {PID}: {text} = {FLIP[old]}", human=True)
     assert out["reply"].startswith(f"done: {PID} answers {FLIP[old]} to it now.")
     assert out["route"] == "correction" and _answers(brain, PID)[0] == FLIP[old]
-    assert actor.factory["corrections"][-1]["teacher"] == "person:owner"
+    assert actor.factory["corrections"][-1]["teacher"] == "person:owner by chat"
     brain.respond(f"correct {PID}: {text} = {old}", human=True)
     new, before = _new(brain), _answers(brain, PID)
     out = brain.respond(f"correct {PID}: every {' '.join(RULE)} = {new}", human=True)
-    assert "when I sleep" in out["reply"] and corrections.step(brain) == {}
+    assert "change 8 saved answers" in out["reply"] and corrections.step(brain) == {}
+    out = brain.respond(f"correct {PID}: undo", human=True)  # not tried yet: only the line goes
+    assert "I will not try" in out["reply"] and not list(corrections.folder().glob("*.json"))
+    assert _answers(brain, PID) == before
+    corrections.say(f"correct {PID}: every {' '.join(RULE)} = {new}")
     assert _answers(brain, PID) == before and corrections.show()[0].startswith("waits: ")
     monkeypatch.setattr(brain, "_asleep", True)
     (came,) = corrections.step(brain).values()
     assert came.startswith("done: 8 saved answers") and _answers(brain, PID) != before
+    assert actor.factory["corrections"][-1]["teacher"] == "person:owner by command"
     assert not list(corrections.folder().glob("*.json")) and _told()[-1]["came"] == came
 
 

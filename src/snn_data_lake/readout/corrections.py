@@ -4,7 +4,7 @@ One line, the same in the cockpit's chat and at the PC's command line:
 
   correct c1d: awl bun cab dip = GOAL        this saved text has another answer
   correct c1d: every awl bun = GOAL          every text with these words has another answer (the rule)
-  correct c1d: undo                          take the newest corrected rule back, exactly
+  correct c1d: undo                          take the newest rule back: one that still waits, else exactly the last corrected one
 
 " / " stands between two lines of a text, as in chat. Each line becomes one file in <home>/corrections. `step`
 is the brain's side: it takes the files, oldest first, one text at once, a rule only while the brain sleeps, and
@@ -34,7 +34,8 @@ from pathlib import Path
 from snn_data_lake.substrate import home as _home
 
 LINE = re.compile(r"[Cc]orrect (\S+): (?:(every )?(.+) = (\S+)|undo)")
-TEACHER = "person:owner"
+#: who said it and how: the row names both
+TEACHERS = ("person:owner by chat", "person:owner by command")
 #: refusals that pass by themselves, or by the owner's yes: the line waits
 LATER = ("G9_TRIAL_OPEN", "CORRECT_LIVE")
 
@@ -57,7 +58,7 @@ def parse(line):
     return {"problem": problem, "new": new, **said}
 
 
-def say(line):
+def say(line, teacher=TEACHERS[1]):
     """Leave one line for the brain. Returns its file."""
     if parse(line) is None:
         raise ValueError(
@@ -66,14 +67,14 @@ def say(line):
     at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     path = folder() / f"{time.time_ns()}-{uuid.uuid4().hex[:8]}.json"
     part = path.with_suffix(".part")  # the brain never sees half a file
-    part.write_text(json.dumps({"line": line, "at": at}), encoding="utf-8")
+    part.write_text(json.dumps({"line": line, "at": at, "teacher": teacher}), encoding="utf-8")
     part.replace(path)
     return path
 
 
-def _try(brain, said, at):
+def _try(brain, said, at, teacher):
     """What came of one correction, in one sentence."""
-    who, pid, new = {"teacher": TEACHER, "time": at}, said["problem"], said.get("new")
+    who, pid, new = {"teacher": teacher, "time": at}, said["problem"], said.get("new")
     if new is None:
         brain.undo_rule(pid, **who)
         return f"done: {pid} is exactly as it was before the last corrected rule."
@@ -102,35 +103,56 @@ def _try(brain, said, at):
     return f"not changed: I tried it on a copy of {pid}, and {len(row['moved'])} other saved answers moved."
 
 
+def _read(path):
+    """One waiting file: {line, at, teacher} and what the line says."""
+    held = json.loads(path.read_text(encoding="utf-8"))
+    said = parse(held["line"])
+    if said is None or type(held["at"]) is not str or held["teacher"] not in TEACHERS:
+        raise ValueError("no correction")
+    return held, said
+
+
 def step(brain):
     """Take the lines that wait. Returns {file name: what came of it} for those that are settled."""
     from snn_data_lake.readout.posed_problem import PosedRefused
 
-    told = {}
+    told, rules = {}, {}  # rules: the rules still waiting, by problem
     if brain._r2_fault is not None or brain._practising:
         return told
-    for path in sorted(folder().glob("*.json")):
-        try:
-            held = json.loads(path.read_text(encoding="utf-8"))
-            line, at = held["line"], held["at"]
-            said = parse(line)
-            if said is None or type(at) is not str:
-                raise ValueError("no correction")
-        except (ValueError, TypeError, KeyError) as exc:
-            line, at, came = path.name, None, f"thrown away, a broken file: {exc}"
-        else:
-            if "words" in said and not brain._asleep:
-                continue
-            try:
-                came = _try(brain, said, at)
-            except PosedRefused as exc:
-                if str(exc).startswith(LATER):
-                    continue
-                came = f"not changed: {exc}"
+
+    def settle(path, held, came):
         told[path.name] = came
         with open(folder() / "told.jsonl", "a", encoding="utf-8") as log:
-            log.write(json.dumps({"line": line, "at": at, "came": came}) + "\n")
+            log.write(json.dumps({"line": held["line"], "at": held["at"], "came": came}) + "\n")
         path.unlink()
+
+    lines = []
+    for path in sorted(folder().glob("*.json")):
+        try:
+            held, said = _read(path)
+        except (ValueError, TypeError, KeyError) as exc:
+            settle(path, {"line": path.name, "at": None}, f"thrown away, a broken file: {exc}")
+            continue
+        waiting = rules.setdefault(said["problem"], [])
+        if "new" not in said and waiting:  # an undo takes back a rule that was not tried yet first
+            rule = waiting.pop()
+            lines.remove(rule)
+            settle(path, held, f"done: I will not try: {rule[1]['line']}")
+            settle(rule[0], rule[1], "taken back before it was tried")
+            continue
+        lines.append((path, held, said))
+        if "words" in said:
+            waiting.append(lines[-1])
+    for path, held, said in lines:
+        if "words" in said and not brain._asleep:
+            continue
+        try:
+            came = _try(brain, said, held["at"], held["teacher"])
+        except PosedRefused as exc:
+            if str(exc).startswith(LATER):
+                continue
+            came = f"not changed: {exc}"
+        settle(path, held, came)
     return told
 
 
@@ -142,14 +164,18 @@ def chat(brain, message):
     if said is None:
         return None
     try:
-        brain._correct_copy(said["problem"], TEACHER)  # what every correction asks first
+        # what every correction asks first
+        actor, _ = brain._correct_copy(said["problem"], TEACHERS[0])
+        texts = actor.rule_check(said["words"], said["new"])[0] if "words" in said else []
     except PosedRefused as exc:
         if not str(exc).startswith("G9_TRIAL_OPEN"):
             return f"not changed: {exc}"
-    name = say(message).name
+        texts = None
+    name = say(message, TEACHERS[0]).name
     return step(brain).get(name) or (
-        "I will try this rule on a copy when I sleep."
-        if "words" in said
+        f"This would change {len(texts)} saved answers of {said['problem']}. I will try it on a copy when I "
+        f"sleep. If that is too many, say: correct {said['problem']}: undo"
+        if texts
         else "I cannot take this up right now; it waits, and I will try it later."
     )
 
