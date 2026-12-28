@@ -225,12 +225,21 @@ LIVE_ONLY_CENSUS = {
         "RESERVOIR_CHANGE_LIVE",
         "test_structure_roll_forward::test_the_step_never_runs_on_the_live_home",
     ),
+    # dated 2026-12-28 (G10 set grant): its first case is the live home
+    "_g9_door grant": (
+        "GRANT_LIVE_HOME",
+        "test_g10_set_grant::test_6_a_refused_gift_has_its_own_name_and_changes_nothing",
+    ),
+    "_g9_set_offer pose with pick_sets": (
+        "PICK_SETS_LIVE",
+        "test_g10_set_grant::test_the_live_home_takes_no_pose_with_the_setting",
+    ),
 }
 
 
 def test_the_live_predicate_census_is_complete_and_every_red_exists():
-    """B condition 1: src reads `_g9_on_live_home` at exactly 20 call sites in engine/brain.py (the
-    census's 22 lines name the refusals those sites gate), every refusal text exists in src, and
+    """B condition 1: src reads `_g9_on_live_home` at exactly 22 call sites in engine/brain.py (the
+    census's 24 lines name the refusals those sites gate), every refusal text exists in src, and
     every covering red exists as a test function. (growth_loop.py's two reads are pinned in
     test_only_tests_can_switch_the_live_predicate_off.)"""
     import ast
@@ -257,7 +266,8 @@ def test_the_live_predicate_census_is_complete_and_every_red_exists():
     # 2026-12-22, landing batch 4: both, measured on the merged tree: 14 + PR 102's four = 18.
     # RE-PIN dated 2026-12-27 (needs A+B to sign): 18 + `_posed_answer` = 19.
     # RE-PIN dated 2026-12-28 (needs A+B to sign): 19 + `change_reservoir` = 20.
-    assert len(calls) == 20, len(calls)
+    # RE-PIN dated 2026-12-28 (needs A+B to sign): 20 + `_g9_door` grant + `_g9_set_offer` = 22.
+    assert len(calls) == 22, len(calls)
     for refusal, red in LIVE_ONLY_CENSUS.values():
         assert f"{refusal}:" in brain_src, refusal
         mod, fn = red.split("::")
