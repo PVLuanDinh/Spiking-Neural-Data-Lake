@@ -18,11 +18,13 @@ W1 is weight scale 0.8125, against TUNED's 0.25. Differences are medians over 62
 | runaway after blocks 1, 7 and 14 | more than 5% of seeds | 0, 0, 0 of 62 | 0, 0, 0 of 62 |
 
 Distinct inputs after the front end: 754,122 of 812,000 ticks (VOID line: a tenth). Largest block-to-block change of the input
-mean: 0.0139 (median over seeds). No line failed, so the file's order needs no comment (section 7, fold 3).
+mean: 1.4% of the mean (median over seeds; the reader's 0.0139 is that share). No line failed, so the file's order needs no comment (section 7, fold 3).
 
 **From a separate count of the rows (report only).** Mean firing rate: TUNED 0.142 at both sizes, W1 0.158 at both. The worst
 single seed moved by 0.0011 (W1) and 0.0012 (TUNED) from block 1 to block 14, and by at most 0.0033 between any two blocks. The largest
 saturated share in any block of any seed was 0.004.
+
+All 62 seeds heard the same recordings in the same order: the seeds vary the projection and the pool, not the audio.
 
 ## What it says, by section 5
 
@@ -38,7 +40,7 @@ audio through CI1's projection front end, under light drive."
 
 ## How it ran
 
-- Eight cloud containers, 08:47Z to about 11:20Z, up to 3 processes each. 62 seeds, 62 starts. **Repeated seeds: none.** Cut: none.
+- Eight cloud containers, 08:45Z to about 11:20Z, up to 3 processes each. 62 seeds, 62 starts. **Repeated seeds: none.** Cut: none.
   Failed: none. `compare` passed before the reader ran.
 - 45.5 core-hours; 38 to 49 minutes per seed. Peak 3.9 GB per process as the system counts it, which includes the mapped frames
   file (2.3 GB). The plan estimated 70-80 minutes and 1.5 GB.
@@ -49,3 +51,16 @@ audio through CI1's projection front end, under light drive."
   oneMKL FATAL ERROR: Cannot load .../torch/lib/libtorch_cpu.so". Nothing was changed; the next run passed with the fixture rows equal
   to the reference. The cause was not found. It did not come back in those 16 seeds.
 - Frames: the PC keeper's file, sha256 184259b66521... for the float32 file, rebuilt in every container and checked before use.
+
+## Owed after the signatures
+
+- The dated line in CI1's own record (section 7, item 1, D): read 1b drove a reservoir with the train frames, unlabelled, with the
+  file's sha256. Owner: this thread ("Build the reservoir adaptive threshold (D3)").
+
+## Reviewers
+
+- **C** (2026-12-28 11:27Z): CONFIRMED with two text folds, both in (the start time and the owed line above). C recounted every number
+  with a separate program. C cannot check from the files that the reader ran only once, that `compare` ran before it, or the setup fault.
+- **D** (2026-12-28 11:28Z): CONFIRMED and SIGNED with small text folds, all in (the 1.4% wording, the start time, the sentence on the
+  same audio for all seeds). D recounted from the raw rows and ran the frozen reader again with the same output. Not checked by D:
+  the fixture rows per container, the `compare` run and the setup fault, whose files are not in the commit.
