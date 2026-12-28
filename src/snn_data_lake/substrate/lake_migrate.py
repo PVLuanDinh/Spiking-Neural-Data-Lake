@@ -74,6 +74,11 @@ TAG_DISPOSITIONS: dict[int, tuple[str, str]] = {
         "READ-AS-IS -- JSON body rows folded on replay, zero records predate this tag; "
         "the round-trip red over live-written records runs in the store's own main()",
     ),
+    0x0E: (
+        "read-as-is",
+        "_T_WEB looked-up facts (sensorimotor/web_records.py, JSON body); byte-identity, zero records "
+        "predate this tag",
+    ),
 }
 # DELETED 2026-09-09 (T068 LOSS): the 0x0C `_T_UNITBLOCK` and 0x0D `_T_BLOCKDELTA` dispositions
 # went with the block tier and the paging layer that wrote it (specs/022

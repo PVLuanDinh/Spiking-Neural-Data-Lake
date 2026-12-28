@@ -1,0 +1,35 @@
+
+64 seeds: no worse at <= 6 lost, worse at >= 29; columns: true loss on f16 3% / 6% / 10%
+  equal to ticks4, gain 0.02: replaces vrls, and also retires ticks4: 0.770 and 0.719 / 0.703 and 0.657 / 0.415 and 0.389
+  0.01 behind ticks4, gain 0.02: replaces vrls, and also retires ticks4: 0.767 and 0.576 / 0.705 and 0.527 / 0.416 and 0.315
+  0.02 behind ticks4, gain 0.02: replaces vrls, and also retires ticks4: 0.771 and 0.338 / 0.704 and 0.310 / 0.416 and 0.180
+  as on spent seeds: replaces vrls, and also retires ticks4: 0.995 and 0.994 / 0.910 and 0.909 / 0.537 and 0.536
+  no gain: replaces vrls, and also retires ticks4: 0.050 and 0.047 / 0.046 and 0.043 / 0.027 and 0.025
+
+80 seeds: no worse at <= 9 lost, worse at >= 34; columns: true loss on f16 3% / 6% / 10%
+  equal to ticks4, gain 0.02: replaces vrls, and also retires ticks4: 0.856 and 0.837 / 0.831 and 0.812 / 0.615 and 0.601
+  0.01 behind ticks4, gain 0.02: replaces vrls, and also retires ticks4: 0.856 and 0.737 / 0.831 and 0.718 / 0.619 and 0.532
+  0.02 behind ticks4, gain 0.02: replaces vrls, and also retires ticks4: 0.851 and 0.479 / 0.833 and 0.464 / 0.616 and 0.348
+  as on spent seeds: replaces vrls, and also retires ticks4: 1.000 and 1.000 / 0.980 and 0.980 / 0.720 and 0.720
+  no gain: replaces vrls, and also retires ticks4: 0.049 and 0.048 / 0.050 and 0.049 / 0.038 and 0.037
+
+96 seeds: no worse at <= 12 lost, worse at >= 40; columns: true loss on f16 3% / 6% / 10%
+  equal to ticks4, gain 0.02: replaces vrls, and also retires ticks4: 0.906 and 0.900 / 0.899 and 0.895 / 0.757 and 0.753
+  0.01 behind ticks4, gain 0.02: replaces vrls, and also retires ticks4: 0.905 and 0.841 / 0.898 and 0.834 / 0.758 and 0.703
+  0.02 behind ticks4, gain 0.02: replaces vrls, and also retires ticks4: 0.900 and 0.597 / 0.899 and 0.600 / 0.764 and 0.513
+  as on spent seeds: replaces vrls, and also retires ticks4: 1.000 and 1.000 / 0.995 and 0.995 / 0.842 and 0.842
+  no gain: replaces vrls, and also retires ticks4: 0.050 and 0.050 / 0.051 and 0.051 / 0.040 and 0.039
+
+112 seeds: no worse at <= 15 lost, worse at >= 45; columns: true loss on f16 3% / 6% / 10%
+  equal to ticks4, gain 0.02: replaces vrls, and also retires ticks4: 0.938 and 0.937 / 0.936 and 0.934 / 0.851 and 0.850
+  0.01 behind ticks4, gain 0.02: replaces vrls, and also retires ticks4: 0.937 and 0.902 / 0.940 and 0.905 / 0.854 and 0.823
+  0.02 behind ticks4, gain 0.02: replaces vrls, and also retires ticks4: 0.938 and 0.707 / 0.937 and 0.708 / 0.849 and 0.641
+  as on spent seeds: replaces vrls, and also retires ticks4: 1.000 and 1.000 / 0.999 and 0.999 / 0.910 and 0.910
+  no gain: replaces vrls, and also retires ticks4: 0.050 and 0.050 / 0.053 and 0.053 / 0.046 and 0.046
+
+128 seeds: no worse at <= 19 lost, worse at >= 50; columns: true loss on f16 3% / 6% / 10%
+  equal to ticks4, gain 0.02: replaces vrls, and also retires ticks4: 0.961 and 0.960 / 0.964 and 0.963 / 0.934 and 0.934
+  0.01 behind ticks4, gain 0.02: replaces vrls, and also retires ticks4: 0.963 and 0.947 / 0.960 and 0.943 / 0.931 and 0.915
+  0.02 behind ticks4, gain 0.02: replaces vrls, and also retires ticks4: 0.960 and 0.788 / 0.961 and 0.786 / 0.936 and 0.769
+  as on spent seeds: replaces vrls, and also retires ticks4: 1.000 and 1.000 / 1.000 and 1.000 / 0.969 and 0.969
+  no gain: replaces vrls, and also retires ticks4: 0.052 and 0.052 / 0.050 and 0.049 / 0.048 and 0.048

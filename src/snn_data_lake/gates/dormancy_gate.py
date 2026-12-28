@@ -242,6 +242,12 @@ EXEMPT = {
         "amendment (p). A governed measurement instrument, not a mechanism, never reached from a live root. "
         "Consumers: tests/test_g3_shared_budget.py and run_selfchecks.",
     ),
+    "training_core_check": (
+        "permanent",
+        "The training core's judge (training-core-same-answers-RULE-1227.md): records whole engine attempts on exposed "
+        "seeds in throwaway homes and refuses a core with one differing byte. A governed measurement instrument, not a "
+        "mechanism, never reached from a live root. Consumers: tests/test_training_core_check.py and run_selfchecks.",
+    ),
     "p9e_ab": (
         "permanent",
         "P9e's two-stage A/B reading (evidence/p9e-one-reader-one-growth/PREREG-P9E-DRAFT.md): reads per-seed rows "
@@ -1214,6 +1220,16 @@ EXEMPT = {
         "invocation is a 0.07 s wiring check over synthetic series), never from a tick. Wiring it "
         "into a live path would be the dead consumer P3's own honesty guard forbids -- it OBSERVES "
         "the two curiosity chains and must not perturb them",
+    ),
+    "web_records": (
+        "wire",
+        "the web lookup's record type, 2026-12-27, first slice of the row A and B signed "
+        "(evidence/web-lookup-ROW-1227.md, section 3). It reads and writes one tag of the lake and has no "
+        "live caller by design: the fetcher, the inbox and the port into a problem are later slices, and "
+        "the lookup stays off until its test has passed and the owner says yes. Consumers today: "
+        "run_selfchecks and tests/test_web_records.py. OWNER: the web lookup row. RETIRE CONDITION: the "
+        "inbox slice calls save_web_record from a live path (reachability then replaces this row), or the "
+        "row is withdrawn and the module, its tag and its tests are deleted. Decided by 2027-02-28.",
     ),
     "everyday_battery": (
         "wire",

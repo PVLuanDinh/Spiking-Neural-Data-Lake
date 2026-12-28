@@ -2023,6 +2023,8 @@ def _door_flags(tree, owner):
 #: were fixed under ruling X, 2026-12-06: its judged reads are read_v 2 literals, teach a literal.)
 _DOOR_FLAGS_KNOWN = {
     ("instruments/replay_hydration.py", "_g9_apply_source: argument is not a dict literal"): 1,
+    # `_trial_lesson` builds it: its op is always "teach", so no read can hide there
+    ("growth/growth_loop.py", "_g9_trial_apply: argument is not a dict literal"): 1,
 }
 
 

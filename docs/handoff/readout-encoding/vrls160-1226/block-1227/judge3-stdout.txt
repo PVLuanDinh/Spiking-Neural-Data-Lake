@@ -1,0 +1,38 @@
+PIN.json sha256 5b5c594d16f55f3d109233637f980d5254dab22ed01818b7b2141069f5833731
+shuffled labels, event.v3/vrls160: solves 0 of 16, mean on c1d 0.487
+shuffled labels, event.v2/ticks4: solves 0 of 16, mean on c1d 0.506
+
+after 200 teaches (report only)
+  event.v3/vrls160: solved of 96 {'i.S0C0': 96, 'i.S1C0': 96, 'i.S0C1': 96, 'i.S1C1': 96, 'c1d': 75, 'ii.twin': 96, 'ii.xor': 92, 'i.S1C0.f16': 46}, c1d mean 0.959
+  event.v3/vrls: solved of 96 {'i.S0C0': 96, 'i.S1C0': 96, 'i.S0C1': 96, 'i.S1C1': 96, 'c1d': 50, 'ii.twin': 96, 'ii.xor': 96, 'i.S1C0.f16': 86}, c1d mean 0.918
+  event.v2/ticks4: solved of 96 {'i.S0C0': 96, 'i.S1C0': 96, 'i.S0C1': 96, 'i.S1C1': 96, 'c1d': 45, 'ii.twin': 96, 'ii.xor': 96, 'i.S1C0.f16': 0}, c1d mean 0.912
+  seeds event.v3/vrls solves and event.v3/vrls160 does not: {'i.S0C0': 0, 'i.S1C0': 0, 'i.S0C1': 0, 'i.S1C1': 0, 'c1d': 2, 'ii.twin': 0, 'ii.xor': 4, 'i.S1C0.f16': 41}
+  c1d, event.v3/vrls160 minus event.v3/vrls: +0.0417, SD 0.0639
+    lower bound at 0.05/12 +0.0241 (bar -0.05), at 0.05 +0.0308
+  seeds event.v2/ticks4 solves and event.v3/vrls160 does not: {'i.S0C0': 0, 'i.S1C0': 0, 'i.S0C1': 0, 'i.S1C1': 0, 'c1d': 13, 'ii.twin': 0, 'ii.xor': 4, 'i.S1C0.f16': 0}
+  c1d, event.v3/vrls160 minus event.v2/ticks4: +0.0474, SD 0.0838
+    lower bound at 0.05/12 +0.0244 (bar -0.05), at 0.05 +0.0332
+
+after 400 teaches (report only)
+  event.v3/vrls160: solved of 96 {'i.S0C0': 96, 'i.S1C0': 96, 'i.S0C1': 96, 'i.S1C1': 96, 'c1d': 74, 'ii.twin': 96, 'ii.xor': 95, 'i.S1C0.f16': 79}, c1d mean 0.957
+  event.v3/vrls: solved of 96 {'i.S0C0': 96, 'i.S1C0': 96, 'i.S0C1': 96, 'i.S1C1': 96, 'c1d': 49, 'ii.twin': 96, 'ii.xor': 96, 'i.S1C0.f16': 96}, c1d mean 0.918
+  event.v2/ticks4: solved of 96 {'i.S0C0': 96, 'i.S1C0': 96, 'i.S0C1': 96, 'i.S1C1': 96, 'c1d': 53, 'ii.twin': 96, 'ii.xor': 96, 'i.S1C0.f16': 0}, c1d mean 0.928
+  seeds event.v3/vrls solves and event.v3/vrls160 does not: {'i.S0C0': 0, 'i.S1C0': 0, 'i.S0C1': 0, 'i.S1C1': 0, 'c1d': 2, 'ii.twin': 0, 'ii.xor': 1, 'i.S1C0.f16': 17}
+  c1d, event.v3/vrls160 minus event.v3/vrls: +0.0385, SD 0.0659
+    lower bound at 0.05/12 +0.0204 (bar -0.05), at 0.05 +0.0274
+  seeds event.v2/ticks4 solves and event.v3/vrls160 does not: {'i.S0C0': 0, 'i.S1C0': 0, 'i.S0C1': 0, 'i.S1C1': 0, 'c1d': 13, 'ii.twin': 0, 'ii.xor': 1, 'i.S1C0.f16': 0}
+  c1d, event.v3/vrls160 minus event.v2/ticks4: +0.0286, SD 0.0781
+    lower bound at 0.05/12 +0.0072 (bar -0.05), at 0.05 +0.0154
+
+after 1600 teaches
+  event.v3/vrls160: solved of 96 {'i.S0C0': 96, 'i.S1C0': 96, 'i.S0C1': 96, 'i.S1C1': 96, 'c1d': 74, 'ii.twin': 96, 'ii.xor': 96, 'i.S1C0.f16': 96}, c1d mean 0.955
+  event.v3/vrls: solved of 96 {'i.S0C0': 96, 'i.S1C0': 96, 'i.S0C1': 96, 'i.S1C1': 96, 'c1d': 48, 'ii.twin': 96, 'ii.xor': 96, 'i.S1C0.f16': 96}, c1d mean 0.916
+  event.v2/ticks4: solved of 96 {'i.S0C0': 96, 'i.S1C0': 96, 'i.S0C1': 96, 'i.S1C1': 96, 'c1d': 54, 'ii.twin': 96, 'ii.xor': 96, 'i.S1C0.f16': 2}, c1d mean 0.929
+  seeds event.v3/vrls solves and event.v3/vrls160 does not: {'i.S0C0': 0, 'i.S1C0': 0, 'i.S0C1': 0, 'i.S1C1': 0, 'c1d': 3, 'ii.twin': 0, 'ii.xor': 0, 'i.S1C0.f16': 0}
+  c1d, event.v3/vrls160 minus event.v3/vrls: +0.0385, SD 0.0643
+    lower bound at 0.05/12 +0.0209 (bar -0.05), at 0.05 +0.0276
+  seeds event.v2/ticks4 solves and event.v3/vrls160 does not: {'i.S0C0': 0, 'i.S1C0': 0, 'i.S0C1': 0, 'i.S1C1': 0, 'c1d': 12, 'ii.twin': 0, 'ii.xor': 0, 'i.S1C0.f16': 0}
+  c1d, event.v3/vrls160 minus event.v2/ticks4: +0.0260, SD 0.0768
+    lower bound at 0.05/12 +0.0049 (bar -0.05), at 0.05 +0.0130
+
+VERDICT PASS: it replaces today's vrls, and it retires ticks4 once no plan row reads through ticks4
