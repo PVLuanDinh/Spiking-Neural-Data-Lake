@@ -154,6 +154,65 @@ def _encode_state(obj):
     raise ValueError(f"unsupported checkpoint value: {cls.__module__}.{cls.__qualname__}")
 
 
+def _pack_plan(plan):
+    """An encoded lesson plan (a list of epochs, each a list of lessons) as each different lesson
+    once plus the order. A plan of 1,600 epochs is 204,800 lessons of 128 kinds: 8.5 of the 9.2 MB
+    a solved problem took in every saved learner (Dec 28 2026). Only the saved file holds this form;
+    `_merge_state` reads it back, and it still reads a plan written out in full."""
+    import base64
+    from array import array
+
+    kinds, order = {}, []
+    for epoch in plan:
+        for lesson in epoch:
+            # repr tells 1, 1.0 and True apart
+            order.append(kinds.setdefault(repr(lesson), (len(kinds), lesson))[0])
+    code = "B" if len(kinds) <= 256 else "I"
+    return {
+        "__kind__": "plan",
+        "items": [lesson for _, lesson in kinds.values()],
+        "sizes": [len(epoch) for epoch in plan],
+        "order": base64.b64encode(array(code, order).tobytes()).decode("ascii"),
+    }
+
+
+def _pack_plans(carriers):
+    """Pack each bound lesson plan of an encoded carrier map, in place. A refused carrier is kept
+    as it was saved, so it can hold anything (or be None): what is no plan stays as it is."""
+    for node in carriers["items"].values():
+        for name in ("factory", "engine_binding"):
+            if type(node) is not dict or node.get("__kind__") != "dict":
+                break
+            node = node["items"].get(name)
+        if type(node) is dict and node.get("__kind__") == "dict":
+            plan = node["items"].get("schedule")
+            if type(plan) is list and all(type(epoch) is list for epoch in plan):
+                node["items"]["schedule"] = _pack_plan(plan)
+
+
+def _unpack_plan(value, stage):
+    """The epochs `_pack_plan` packed. Equal lessons come back as one shared object: nothing edits a
+    plan after the bind."""
+    import base64
+    from array import array
+
+    kinds, sizes, order = value["items"], value["sizes"], value["order"]
+    if (
+        type(kinds) is not list
+        or type(order) is not str
+        or type(sizes) is not list
+        or any(type(n) is not int or n < 0 for n in sizes)
+    ):
+        raise ValueError("malformed checkpoint lesson plan")
+    picks = array("B" if len(kinds) <= 256 else "I")
+    picks.frombytes(base64.b64decode(order, validate=True))  # both refuse by ValueError
+    if len(picks) != sum(sizes) or any(i >= len(kinds) for i in set(picks)):
+        raise ValueError("malformed checkpoint lesson plan")
+    kinds = [stage(None, lesson) for lesson in kinds]
+    lessons = iter(picks)
+    return [[kinds[next(lessons)] for _ in range(n)] for n in sizes]
+
+
 #: G0(c): the two classes the plasticity stack builds LAZILY, with the attribute sets their constructors assign.
 #: Explicit rather than parsed from source at restore, so a frozen build (which ships no source) still restores;
 #: tests/test_g0c_learner_persists.py pins each set to the constructor's own assignments, so a class change reds.
@@ -295,8 +354,14 @@ def _merge_state(target, saved):
         fields = {"__kind__", "state"} if kind == "random" else {"__kind__", "items"}
         if kind == "deque":
             fields.add("maxlen")
+        if kind == "plan":
+            fields |= {"sizes", "order"}
         if set(value) != fields:
             raise ValueError("malformed checkpoint container")
+        if kind == "plan":
+            if fresh is not None and type(fresh) is not list:
+                raise ValueError("checkpoint list type mismatch")
+            return _unpack_plan(value, stage)
         if kind == "random":
             if fresh is not None and type(fresh) is not random.Random:
                 raise ValueError("checkpoint random type mismatch")
