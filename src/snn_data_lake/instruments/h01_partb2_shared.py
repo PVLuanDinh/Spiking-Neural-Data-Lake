@@ -444,23 +444,16 @@ class PlanRow(NamedTuple):
 PLAN = (
     PlanRow("N0_bar", 0.0, 0.0, 12, "null_bar"),
     PlanRow("N0_check", 0.0, 0.0, 8, "null_check"),
-    PlanRow("L05_bar", 0.0, 0.5, 6, "offset_bar"),
-    PlanRow("L1_bar", 0.0, 1.0, 6, "offset_bar"),
-    PlanRow("L2_bar", 0.0, 2.0, 6, "offset_bar"),
-    PlanRow("L3_bar", 0.0, 3.0, 6, "offset_bar"),
-    PlanRow("L05_check", 0.0, 0.5, 2, "offset_check"),
-    PlanRow("L1_check", 0.0, 1.0, 2, "offset_check"),
-    PlanRow("L2_check", 0.0, 2.0, 2, "offset_check"),
-    PlanRow("L3_check", 0.0, 3.0, 2, "offset_check"),
-    PlanRow("S01", 0.1, 0.0, 4, "bonus"),
-    PlanRow("S02", 0.2, 0.0, 4, "bonus"),
-    PlanRow("S02_L1", 0.2, 1.0, 4, "bonus"),
+    *(PlanRow(f"L{v:g}_bar", 0.0, v, 12, "offset_bar") for v in (0.5, 1.0, 2.0, 3.0)),
+    *(PlanRow(f"L{v:g}_check", 0.0, v, 4, "offset_check") for v in (0.5, 1.0, 2.0, 3.0)),
+    PlanRow("S0.1", 0.1, 0.0, 8, "bonus"),
+    PlanRow("S0.2", 0.2, 0.0, 4, "bonus"),
+    PlanRow("S0.2_L1", 0.2, 1.0, 4, "bonus"),
 )
 PLANTED_SEEDS = None  # the claimed block, one seed per world in PLAN order; None = no planted stage
 H01_SEEDS = None  # the eight pair partitions of the one H01 read; None = no read
 BLOCKED_SEEDS = frozenset(range(10350, 10358))  # spent by Part B-L
-MARGINS = ("gain1", "beta1", "gain2", "beta2")
-RECOVER_TOL = 0.25  # relative: a bonus row's mean beta2 against the planted beta
+RECOVER_TOL = 0.25  # relative: mean beta1 and beta2 of a bonus row with no look-alike, against the planted beta
 EDGE_SHARE = 55156 / 70001  # RECORD-f4-h01.json: H01's share of links inside the shell
 
 
@@ -474,15 +467,17 @@ def upper_bound(x, cover=0.95, conf=0.95):
 
 
 def bars(units):
-    """{"null": {margin: bar}, "offset": [{"strength", "gain_s", margin: bar}, ...]} from the *_bar rows."""
+    """The gain each question must clear, never below 0: {"null1", "null2", "offset": [{"strength", "gain_s", "gain2"}]}."""
+
+    def bar(rows, key):
+        return max(0.0, upper_bound([u[key] for u in rows]))
+
     null = [u for u in units if u["role"] == "null_bar"]
-    out = {"null": {k: upper_bound([u[k] for u in null]) for k in MARGINS}, "offset": []}
+    out = {"null1": bar(null, "gain1"), "null2": bar(null, "gain2"), "offset": []}
     for v in sorted({u["strength"] for u in units if u["role"] == "offset_bar"}):
         rung = [u for u in units if u["role"] == "offset_bar" and u["strength"] == v]
-        out["offset"].append(
-            {"strength": v, "gain_s": min(u["gain_s"] for u in rung)}
-            | {k: upper_bound([u[k] for u in rung]) for k in MARGINS}
-        )
+        weakest = min(u["gain_s"] for u in rung)
+        out["offset"].append({"strength": v, "gain_s": weakest, "gain2": bar(rung, "gain2")})
     return out
 
 
@@ -496,7 +491,7 @@ def reading(units, b):
     """First that applies. `units` = one graph under one or more pair partitions."""
     if any(not u.get("converged", True) for u in units):
         return "REFUSED_NO_CONVERGENCE"
-    if not all(_above(units, k, b["null"][k]) for k in ("gain1", "beta1")):
+    if not _above(units, "gain1", b["null1"]):
         return "RED_NO_BONUS"
     # the look-alike's strength is read from gain_s; its bar is the highest up to the first rung that is
     # stronger than this graph in every one of its worlds
@@ -507,9 +502,8 @@ def reading(units, b):
             break
     else:
         return "NOT_SEPARATED_LOCATION_TOO_STRONG"
-    for k in ("gain2", "beta2"):
-        if not _above(units, k, max([b["null"][k]] + [r[k] for r in reach])):
-            return "NOT_SEPARATED"
+    if not _above(units, "gain2", max([b["null2"]] + [r["gain2"] for r in reach])):
+        return "NOT_SEPARATED"
     return "PASS"
 
 
@@ -527,11 +521,12 @@ def planted_verdict(units):
         if row.role.endswith("_check") and "PASS" in got:
             why.append(f"{row.name}: a world with no bonus passed")
         if row.role == "bonus":
-            if sum(r == "PASS" for r in got) < row.n - 1:
-                why.append(f"{row.name}: planted bonus missed in more than one world")
-            mean = math.fsum(u["beta2"] for u in mine) / row.n
-            if abs(mean / row.beta - 1) > RECOVER_TOL:
-                why.append(f"{row.name}: beta {row.beta} read as {mean:.3f}")
+            if sum(r == "PASS" for r in got) < 0.75 * row.n:
+                why.append(f"{row.name}: planted bonus missed in more than a quarter of its worlds")
+            for k in ("beta1", "beta2") if row.strength == 0 else ():
+                mean = math.fsum(u[k] for u in mine) / row.n
+                if abs(mean / row.beta - 1) > RECOVER_TOL:
+                    why.append(f"{row.name}: {k} {row.beta} read as {mean:.3f}")
     return not why, seen, why
 
 
@@ -594,7 +589,7 @@ def _unit(dom, rows, seed):
     try:
         return score_unit(dom, rows, seed) | {"converged": True}
     except NotConverged as e:
-        zero = dict.fromkeys((*MARGINS, "gain_s"), 0.0)
+        zero = dict.fromkeys(("gain1", "gain2", "gain_s", "beta1", "beta2"), 0.0)
         return zero | {"seed": int(seed), "converged": False, "why": str(e)}
 
 

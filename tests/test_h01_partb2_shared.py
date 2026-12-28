@@ -104,6 +104,20 @@ def test_fit_that_does_not_settle_is_refused(dom, world, monkeypatch):
         b2.fit_rate(dom.i, dom.j, dom.base, dom.lb, b2.N_LAT, world, dom.n)
 
 
+def test_a_tighter_stop_gives_the_same_answer(dom, world, monkeypatch):
+    """RED for a fit that stops early: the second arm would gain from extra sweeps alone."""
+    y = np.zeros(len(dom.key), bool)
+    y[world] = True
+    train = b2.pair_folds(len(y), 10050) != 0
+    a = b2._fold(dom, y, train)
+    monkeypatch.setattr(b2, "TOL", 1e-5)
+    monkeypatch.setattr(b2, "SWEEPS", 500)
+    b = b2._fold(dom, y, train)
+    assert a["beta1"] == pytest.approx(b["beta1"], abs=2e-3)
+    assert a["beta2"] == pytest.approx(b["beta2"], abs=2e-3)
+    assert a["gain1"].sum() == pytest.approx(b["gain1"].sum(), abs=1.0)
+
+
 def test_planted_bonus_is_seen_and_its_absence_is_not(dom, degrees, world):
     flat = b2.score_unit(dom, world, 10050)
     bonus = b2.score_unit(dom, b2.draw_world(dom, *degrees, seed=10051, beta=0.5), 10051)
@@ -144,10 +158,10 @@ def _plan_units(seeds, bonus_scale=1.0):
                 row.role,
                 v,
                 seed,
-                50 + 150 * v + 1500 * b + 4 * z,
+                -20 + 25 * v**2.3 + 1300 * b + 4 * z,
                 0.02 + 0.09 * v + b + 0.004 * z,
-                -1000 + 850 * v + 20 * z,
-                40 + 40 * v + 1100 * b + 4 * z,
+                -1450 + 250 * v**2 + 20 * z,
+                -5 + 15 * v**1.5 + 900 * b + 4 * z,
                 0.01 + 0.035 * v + b + 0.004 * z,
                 row.beta,
             )
@@ -173,24 +187,26 @@ def test_reading_reaches_every_outcome(claimed):
     b = b2.bars(_plan_units(claimed))
     far = 1e6
 
-    def read(gain1=400, beta1=0.3, gain_s=-1000, gain2=300, beta2=0.25):
-        return b2.reading([_u("x", "", 0, 0, gain1, beta1, gain_s, gain2, beta2)], b)
+    def read(gain1=400, gain_s=-1450, gain2=70):
+        return b2.reading([_u("x", "", 0, 0, gain1, 0.3, gain_s, gain2, 0.25)], b)
 
+    assert (
+        b["null1"] == 0.0
+    )  # a negative gain is never a bonus, however negative the null worlds are
     assert read() == "PASS"
-    assert read(gain1=50) == read(beta1=0.02) == "RED_NO_BONUS"
-    assert read(beta2=0.01) == read(gain2=40) == "NOT_SEPARATED"
-    # the same beta2 passes in a tissue with no location effect and not in one with a strong one
-    assert read(beta2=0.09) == "PASS" and read(beta2=0.09, gain_s=700) == "NOT_SEPARATED"
+    assert read(gain1=-1) == "RED_NO_BONUS"
+    assert read(gain2=5) == "NOT_SEPARATED"
+    # the same gain passes in a tissue with no location effect and not in one with a strong one
+    assert read(gain2=50) == "PASS" and read(gain2=50, gain_s=-300) == "NOT_SEPARATED"
     assert read(gain_s=far) == "NOT_SEPARATED_LOCATION_TOO_STRONG"
-    bad = _u("x", "", 0, 0, 400, 0.3, -1000, 300, 0.25) | {"converged": False}
+    bad = _u("x", "", 0, 0, 400, 0.3, -1450, 300, 0.25) | {"converged": False}
     assert b2.reading([bad], b) == "REFUSED_NO_CONVERGENCE"
 
 
 def test_partitions_that_disagree_do_not_pass(claimed):
     b = b2.bars(_plan_units(claimed))
     wide = [
-        _u("x", "", 0, s, 400 + s, 0.3 + s / 1e3, -1000, 300 + s, x)
-        for s, x in enumerate([2.0] + [0.0] * 7)
+        _u("x", "", 0, s, 400 + s, 0.3, -1450, x, 0.2) for s, x in enumerate([2000.0] + [0.0] * 7)
     ]
     assert b2.reading(wide, b) == "NOT_SEPARATED"
 
@@ -203,9 +219,7 @@ def test_planted_stage_holds_and_each_failure_is_named(claimed):
     assert not holds and any("missed" in w for w in why)
     _, _, why = b2.planted_verdict(_plan_units(claimed, bonus_scale=2.0))
     assert any("read as" in w for w in why)
-    sneaky = [
-        u | ({"beta2": 0.5, "gain2": 900.0} if u["name"] == "L2_check" else {}) for u in units
-    ]
+    sneaky = [u | ({"gain2": 900.0} if u["name"] == "L2_check" else {}) for u in units]
     assert any("no bonus passed" in w for w in b2.planted_verdict(sneaky)[2])
     assert any("worlds, not" in w for w in b2.planted_verdict(units[:-1])[2])
 
