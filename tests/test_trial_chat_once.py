@@ -131,6 +131,68 @@ def test_the_live_repeat_and_the_recheck_look_at_the_states_too(opened, monkeypa
     _void(brain, rows, brain._g9_live_repeat, "ii.xor", ("ii.xor",), [lesson, lesson])
 
 
+# ---- practice in pieces: ticks inside an op and between two ops of a commit's rehearsal ----
+def _tick(brain, seen=None):
+    """What a tick with a chat lesson leaves: new saved states with the committed contents."""
+
+    def rest():
+        brain.brain._ixn._g9_carriers = brain._g9_carrier_map(brain._g9_actors)
+        if seen is not None:
+            seen.append(brain._g9_trial["chat"])
+
+    return rest
+
+
+@pytest.mark.parametrize("harm", [None, "edited", "replaced"])
+def test_a_stop_inside_an_op_takes_the_ticks_states_but_not_the_ops(opened, monkeypatch, harm):
+    brain, lesson, rows = opened
+    states = brain.brain._ixn._g9_carriers
+    brain._practice_rest = _tick(brain, seen := [])
+
+    def inside():
+        if harm == "edited":
+            states["ii.xor"]["clock"] = "moved"
+        elif harm == "replaced":
+            states["ii.xor"] = copy.deepcopy(states["ii.xor"])
+        brain._g9_rest_inside()
+
+    _plant(brain, monkeypatch, 1, inside)
+    brain._g9_trial_apply(lesson)
+    if harm is not None:
+        _void(brain, rows, brain._g9_trial_apply, lesson)
+        return
+    brain._g9_trial_apply(lesson)
+    assert len(seen) == 1 and brain._g9_trial["chat"] is not seen[0]
+    brain._g9_trial_commit(_commit_body())
+    assert brain._r2_fault is None
+
+
+@pytest.mark.parametrize("harm", [None, "edited", "replaced", "raises"])
+@pytest.mark.parametrize("at", [2, 3])
+def test_a_rehearsal_is_checked_before_the_commits_first_row(opened, monkeypatch, harm, at):
+    """The trial's two lessons are ops 0 and 1, the rehearsal's are 2 and 3; ticks follow each."""
+    brain, lesson, rows = opened
+    brain._practice_rest = _tick(brain)
+
+    def plant():
+        states = brain.brain._ixn._g9_carriers
+        if harm == "replaced":
+            states["ii.xor"] = copy.deepcopy(states["ii.xor"])
+        elif harm is not None:
+            states["ii.xor"]["clock"] = "moved"
+        if harm == "raises":
+            raise RuntimeError("planted")
+
+    _plant(brain, monkeypatch, at, plant)
+    brain._g9_trial_apply(lesson)
+    brain._g9_trial_apply(lesson)
+    if harm is None:
+        brain._g9_trial_commit(_commit_body())
+        assert brain._r2_fault is None
+    else:
+        _void(brain, rows, brain._g9_trial_commit, _commit_body())
+
+
 # ---- whole problems ----
 @pytest.mark.parametrize("error", [PosedRefused, RuntimeError, MemoryError])
 def test_an_edit_before_a_lesson_that_raises_is_void_too(opened, monkeypatch, error):

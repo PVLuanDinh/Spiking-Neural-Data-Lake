@@ -98,5 +98,6 @@ def test_no_held_out_c1d_item_reaches_the_adapters_texts():
     """c1d has per-seed held-out splits; the adapter reads `teach_epochs(seed, 1)` only."""
     problem, texts = tp.PROBLEMS["c1d"], set(_adapter("c1d")._texts)
     for split in ("validation", "future", "future_d"):
-        held = {e[-1].text for e in problem.construction_episodes(SEED, split)}
+        read = problem.construction_episodes(SEED, split, purpose="construction_check")
+        held = {e[-1].text for e in read}
         assert held and not held & texts, split

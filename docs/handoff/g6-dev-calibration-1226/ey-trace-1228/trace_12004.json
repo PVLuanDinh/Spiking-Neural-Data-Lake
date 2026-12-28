@@ -1,0 +1,14 @@
+[
+ {
+  "tick": 200,
+  "live_cut": 1,
+  "gate_opened": false,
+  "calls": []
+ },
+ {
+  "tick": 420,
+  "live_cut": 1,
+  "gate_opened": false,
+  "calls": []
+ }
+]

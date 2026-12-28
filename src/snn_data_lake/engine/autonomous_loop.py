@@ -1896,6 +1896,7 @@ class AutonomousArm:
             if u_j is not None and ds_j is not None and min(len(u_j), len(ds_j)) >= _AGENCY_WIDTH:
                 if self._agency is None:
                     self._agency = AgencyMonitor(seed=self._seed)
+                    self._built("agency")
                 for _spec in _AGENCY_JOINTS:
                     self._agency.observe(_spec.name, u_j[_spec.qpos_index], ds_j[_spec.qpos_index])
         except Exception:

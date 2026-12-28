@@ -1,0 +1,18 @@
+C4 rank1: per-tick minus twin -0.052 [-0.063, -0.041] mde (one-sided .025, power .8) 0.016 | control per-tick minus const +1.300 [+1.282, +1.319] | top share 0.64: NULL
+C4 multi: per-tick minus twin -0.037 [-0.054, -0.019] mde (one-sided .025, power .8) 0.025 | control per-tick minus const +0.970 [+0.924, +1.015] | top share 0.24: NULL
+VERDICT per-tick rule: NULL REPEATED
+AMP 0.0000: twin minus its fixed threshold -0.000 [-0.000, +0.000] VANISHES | twin minus const -1.184 [-1.284, -1.084]
+AMP 0.0423: twin minus its fixed threshold +0.086 [+0.011, +0.161] INCONCLUSIVE | twin minus const -1.257 [-1.357, -1.157]
+AMP 0.0500: twin minus its fixed threshold +0.044 [-0.037, +0.124] INCONCLUSIVE | twin minus const -1.271 [-1.379, -1.164]
+AMP 0.1500: twin minus its fixed threshold -0.106 [-0.159, -0.052] VANISHES | twin minus const -1.108 [-1.183, -1.033]
+AMP 0.3000: twin minus its fixed threshold +0.398 [+0.367, +0.430] STAYS | twin minus const -0.470 [-0.528, -0.412]
+VERDICT ext-only twin: INCONCLUSIVE
+D2 seed 52892: BELOW  largest upper bound 0.764 (hub(zipf))
+D2 seed 52893: BELOW  largest upper bound 0.742 (climb(best))
+D2 seed 52894: BELOW  largest upper bound 0.786 (climb(best))
+D2 seed 52895: BELOW  largest upper bound 0.649 (climb(best))
+D2 seed 52896: BELOW  largest upper bound 0.707 (climb(best))
+D2 seed 52897: BELOW  largest upper bound 0.726 (climb(best))
+D2 seed 52898: BELOW  largest upper bound 0.753 (climb(best))
+D2 seed 52899: BELOW  largest upper bound 0.657 (random#0)
+VERDICT criticality mask: NULL REPEATED

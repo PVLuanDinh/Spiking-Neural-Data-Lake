@@ -30,6 +30,8 @@ Additive / opt-in: nothing replays unless you build a buffer and call replay().
 
 import random
 
+from snn_data_lake.infra._mathutils import finite_nest
+
 
 class ReplayBuffer:
     """Fixed-capacity ring buffer of (unit, action, reward) transitions + SWR-style replay."""
@@ -51,6 +53,26 @@ class ReplayBuffer:
         else:
             self.buf[self._i] = t
             self._i = (self._i + 1) % self.capacity
+
+    def state_dict(self):
+        return {"capacity": self.capacity, "at": self._i, "rows": [list(t) for t in self.buf]}
+
+    def load_state_dict(self, d):
+        """Restore `state_dict()`; False (unchanged) on another capacity, or a bad pointer or row."""
+        if not isinstance(d, dict) or d.get("capacity") != self.capacity:
+            return False
+        rows, at = d["rows"], d["at"]
+        if type(rows) is not list or len(rows) > self.capacity:
+            return False
+        if type(at) is not int or not 0 <= at < self.capacity:
+            return False
+        if not all(
+            type(unit) is int and type(action) is str and finite_nest(reward)
+            for unit, action, reward in rows
+        ):
+            return False
+        self.buf, self._i = [tuple(row) for row in rows], at
+        return True
 
     def sample(self, n):
         """n transitions sampled without replacement (fewer if the buffer is small)."""

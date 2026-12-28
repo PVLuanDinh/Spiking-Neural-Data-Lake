@@ -1,0 +1,87 @@
+"""The item-step look on the rule-taught readers (PLAN-1228.md, added line 1). usage: python -P look2.py.txt ARM SEED
+
+The real bound reader on the brain's own reservoir is taught c1d's 1,600 lessons through the posed door. Each correction
+then runs on a copy of its learner with the door's own lesson step (posed_problem.MarginTeacher, band on).
+"""
+
+import copy
+import json
+import runpy
+import sys
+
+SEEDS, LESSONS, PASSES = range(261300, 261316), 1600, 50
+
+
+def main(arm, seed):
+    from snn_data_lake.engine import brain as eb
+    from snn_data_lake.readout import taught_problems as tp
+    from snn_data_lake.readout.posed_problem import MarginTeacher
+    from snn_data_lake.substrate import home
+
+    if seed not in SEEDS:
+        raise SystemExit(f"REFUSED: {seed}")
+    driver = runpy.run_path("docs/handoff/readout-encoding/posed-reader-benchmark-1225/driver.py.txt")
+    P = tp.PROBLEMS["c1d"]
+    teach = [ep for epoch in P.teach_epochs(seed, LESSONS // 32) for ep in epoch]
+    held = {ep[-1].text: ep for split in ("future", "validation") for ep in P.episodes(seed, split)}
+    with home.throwaway_home():
+        home.require_isolated_home()
+        brain = eb.make_brain(seed=seed, persist=True)
+        try:
+            brain.bind_part_d_reader(driver["factory"]("c1d", arm, seed, list(brain.brain._ixn.responses)))
+            actor = brain._g9_actors["c1d"]
+            masks = {
+                "neuron_mask": [True] * len(actor.reader.learner.neurons),
+                "return_mask": [True] * len(actor.port.rows),
+                "return_neutered": False,
+            }
+            for ep in teach:
+                brain.learn_part_d_episode("c1d", ep, **masks)
+            assert brain._r2_fault is None, brain._r2_fault
+            actor = brain._g9_actors["c1d"]
+            learner, kind, got = actor.reader.learner, type(actor.reader.learner), []
+            respond = kind.respond
+            kind.respond = lambda self, v: got.append(list(v)) or respond(self, v)
+            label = {ep[-1].text: ep[-1].label for ep in teach}
+            x, first = {}, {}
+            for ep in [*{ep[-1].text: ep for ep in teach}.values(), *held.values()]:
+                got.clear()
+                first[ep[-1].text] = actor.read_held([(t.text, t.role, None) for t in ep])
+                assert all(g == got[0] for g in got)
+                x[ep[-1].text] = got[0]
+            kind.respond = respond
+            assert all(copy.deepcopy(learner).respond(x[t]) == a for t, a in first.items()), "copy is not the reader"
+        finally:
+            brain.close()
+    saved, rows = list(label), []
+    for t in saved:
+        new = {"GREET": "GOAL", "GOAL": "GREET"}[first[t]]
+        for way in ("same", "plain", "replay"):
+            lr, used = copy.deepcopy(learner), 0
+            step = MarginTeacher(lr, 10**9, band=True)
+            want = {**{s: first[s] for s in saved}, t: first[t] if way == "same" else new}
+            if way == "same":
+                while used < 50:
+                    step.teach_one(x[t], first[t])
+                    used += 1
+            elif way == "plain":
+                while lr.respond(x[t]) != new and used < LESSONS:
+                    step.teach_one(x[t], new)
+                    used += 1
+            else:
+                for _ in range(PASSES):
+                    for s in (t, *(s for s in saved if s != t)):
+                        step.teach_one(x[s], want[s])
+                        used += 1
+                    if all(lr.respond(x[s]) == want[s] for s in saved):
+                        break
+            now = {s: lr.respond(v) for s, v in x.items()}
+            moved = [s for s in saved if s != t and now[s] != first[s]]
+            moved_held = sum(now[s] != first[s] for s in held)
+            rows.append([way, t, int(now[t] == want[t]), moved, moved_held, used])
+    wrong = sum(first[s] != label[s] for s in saved)
+    print(json.dumps({"file": f"{arm} {seed}", "saved": 32, "held": len(held), "wrong": wrong, "rows": rows}))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], int(sys.argv[2]))

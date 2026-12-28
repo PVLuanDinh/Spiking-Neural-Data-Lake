@@ -879,7 +879,8 @@ def test_a_lockless_boot_refuses_every_posed_op_until_the_bracket_is_abandoned()
 def test_every_common_writer_caller_holds_the_r2_lock():
     """Fold 2026-12-06 (B, C): `_g9_bracket_own` is a plain instance flag, safe only while every
     caller of `_append_learner_event` holds `_r2_lock`. A static census: the callers are exactly
-    these, and each takes the lock itself except `_g9_mark_append`, whose callers hold it."""
+    these, and each takes the lock itself except `_g9_mark_append` and `_g9_core_bracket`, whose
+    callers hold it."""
     import ast
     from pathlib import Path
 
@@ -901,6 +902,7 @@ def test_every_common_writer_caller_holds_the_r2_lock():
             withs = [i for n in ast.walk(f) if isinstance(n, ast.With) for i in n.items]
             found[f.name] = any("lock" in ast.unparse(i.context_expr) for i in withs)
     assert found == {
+        "_g9_core_bracket": False,  # STEP-3: called by `_g9_trial_commit` alone, under the lock
         "_g9_door": True,
         "_g9_live_core": True,  # STEP-2-r2: the rows of an attempt the training core taught
         "_g9_mark_append": False,
