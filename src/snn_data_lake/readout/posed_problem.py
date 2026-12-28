@@ -110,13 +110,15 @@ QUIET_OPS = ("rest",)
 #: own weights move, by its own lesson step); `correct_held` is a correction the trial refused, kept in the journal.
 #: P3 DISPOSITION (2026-12-28): no live caller (CORRECT_LIVE); expires 2027-02-28.
 CORRECT_OPS = ("correct", "correct_held")
-#: the rule step (docs/handoff/rule-correction-1228/DESIGN-1228.md): the teacher names a case by words, and every
+#: the rule step (docs/handoff/rule-correction-1228/DESIGN-1228-r2.md): the teacher names a case by words, and every
 #: saved text of it gets the new answer in one row. Same expiry, same lock.
 RULE_OPS = ("correct_rule", "correct_rule_held", "correct_rule_undo")
 #: k of the plan row: a rule change rests on at least this many saved texts with the same old and new answer
 RULE_TEXTS = 3
 #: of the never-taught texts outside the case, at most this share may change its answer
 RULE_REST = 0.1
+#: a rule is judged on at least this many never-taught texts in its case, and this many outside it
+RULE_SEEN = (3, 10)
 #: the most lessons on the corrected text, and the most passes over the other saved texts, in one correction
 CORRECT_LESSONS, CORRECT_PASSES = 1600, 50
 #: who may correct: "person:<name>" or "test:<name>". A looked-up page is no teacher until the web test has passed.
@@ -4099,13 +4101,20 @@ class PosedActor:
         )
         return texts, olds.pop()
 
+    def _learner_mark(self):
+        """This reader's own learner, all that a correction changes. `state_mark` also covers the shared return
+        port, which grows with every unit born for another problem."""
+        return hashlib.sha256(
+            json.dumps(self.reader.learner._snapshot(), sort_keys=True).encode()
+        ).hexdigest()
+
     def undo_check(self):
         """The newest corrected rule can be taken back exactly while the reader is as it left it."""
         self._correctable()
         undo = self.factory.get("rule_undo")
         _need(undo is not None, "UNDO_NONE: no corrected rule to take back")
         _need(
-            undo["mark"] == self.reader.state_mark(),
+            undo["mark"] == self._learner_mark(),
             "UNDO_LATER: this problem was corrected or changed again since; correct it instead",
         )
 
@@ -4201,7 +4210,7 @@ class PosedActor:
                     "texts": value["texts"],
                     "old": value["old"],
                     "new": value["new"],
-                    "mark": self.reader.state_mark(),
+                    "mark": self._learner_mark(),
                     "learner": before,
                 },
             }

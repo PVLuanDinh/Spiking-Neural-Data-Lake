@@ -1,4 +1,4 @@
-"""CORRECTION RULE, rule step (plan row G5; docs/handoff/rule-correction-1228/DESIGN-1228.md): a
+"""CORRECTION RULE, rule step (plan row G5; docs/handoff/rule-correction-1228/DESIGN-1228-r2.md): a
 teacher gives every text with some words a new answer, and how the owner's line reaches the brain.
 Fixtures only."""
 
@@ -8,8 +8,11 @@ from pathlib import Path
 
 import pytest
 from test_g5_correction import FLIP, OTHER, PID, _answers, _solved
+from test_g9_posed_actor import _bind
+from test_multi_problem_port_2b import _port_brain
 from test_r2_replay_hydration import _close_for_restart, _private_brain, _restart, _semantic
 
+from snn_data_lake.growth.grown_code import GrownUnit
 from snn_data_lake.readout import corrections
 from snn_data_lake.readout import posed_problem as pp
 from snn_data_lake.readout.posed_problem import PosedRefused
@@ -128,8 +131,13 @@ def test_what_is_refused_by_name_before_anything_is_written(awake, monkeypatch):
             brain.correct_rule(PID, RULE, new, **{**WHO, "teacher": source})
     with monkeypatch.context() as m:
         m.setattr(pp.PosedActor, "never_taught", lambda self, splits=(): [])
-        with pytest.raises(PosedRefused, match="RULE_UNSEEN"):
+        with pytest.raises(PosedRefused, match="RULE_UNSEEN: 0 .* 0 outside"):
             brain.correct_rule(PID, RULE, new, **WHO)
+    for few in ((6, 10), (3, 16)):  # c1d has 5 and 15
+        with monkeypatch.context() as m:
+            m.setattr(pp, "RULE_SEEN", few)
+            with pytest.raises(PosedRefused, match="RULE_UNSEEN: 5 .* 15 outside"):
+                brain.correct_rule(PID, RULE, new, **WHO)
     with monkeypatch.context() as m:
         m.setattr(actor.reader, "code", pp.READER_CODE_VRLS)
         with pytest.raises(PosedRefused, match="RULE_READER"):
@@ -232,6 +240,24 @@ def test_a_line_waits_for_what_passes_and_is_told_what_does_not(awake, monkeypat
     assert not list(corrections.folder().glob("*.json")) and _answers(brain, PID) == before
 
 
+def test_a_line_that_breaks_does_not_stop_the_next_one(awake, monkeypatch):
+    brain, before = awake, _answers(awake, PID)
+    text = brain._g9_actors[PID].saved_episodes()[0][-1][0]
+    real = type(brain).correct_posed
+
+    def breaks(self, problem_id, turns, new, **who):
+        if new == "GREET":
+            raise RuntimeError("planted")
+        return real(self, problem_id, turns, new, **who)
+
+    monkeypatch.setattr(type(brain), "correct_posed", breaks)
+    corrections.say(f"correct {PID}: {text} = GREET")
+    corrections.say(f"correct {PID}: never said = GOAL")
+    first, second = corrections.step(brain).values()
+    assert "RuntimeError: planted" in first and "CORRECT_NOT_SAVED" in second
+    assert not list(corrections.folder().glob("*.json")) and _answers(brain, PID) == before
+
+
 def test_a_line_taken_twice_after_a_crash_changes_nothing_more(awake):
     brain, old = awake, _answers(awake, PID)[0]
     text = brain._g9_actors[PID].saved_episodes()[0][-1][0]
@@ -266,6 +292,21 @@ def test_the_command_only_leaves_a_file(awake, capsys, monkeypatch):
 def test_several_lines_of_a_text_and_an_unsolved_problem(awake):
     said = corrections.parse(f"correct {OTHER}: jar / box = GOAL")
     assert said == {"problem": OTHER, "new": "GOAL", "lines": ["jar", "box"]}
+
+
+def test_a_unit_born_for_another_problem_does_not_stop_the_undo(monkeypatch):
+    monkeypatch.setattr(pp, "RULE_REST", 0.2)
+    with _port_brain() as (brain, _):
+        actor = _solved(brain, PID, pp.READER_CODE_EVENT)
+        before, learner = _answers(brain, PID), actor.reader.learner._snapshot()
+        assert brain.correct_rule(PID, RULE, _new(brain), **WHO)["op"] == "correct_rule"
+        mark = actor.reader.state_mark()
+        out = (0.0,) * len(brain.brain._ixn.responses)  # too weak to fire on the solved texts
+        born = tuple(GrownUnit(k, (1e-4,) * 52, 0.5, 12, 1, out) for k in (10, 11))
+        _bind(brain, problem_id=OTHER, origin="constructed", arm="RSTDP_D", population=born)
+        assert actor.reader.state_mark() != mark  # the shared return port grew
+        brain.undo_rule(PID, **WHO)
+        assert actor.reader.learner._snapshot() == learner and _answers(brain, PID) == before
 
 
 def test_a_corrected_rule_can_be_taken_back_exactly_until_something_else_changed(awake):

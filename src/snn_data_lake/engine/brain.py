@@ -8506,12 +8506,12 @@ class Brain:
         return value
 
     def correct_rule(self, problem_id, words, new, *, teacher, time):
-        """CORRECTION RULE, rule step (docs/handoff/rule-correction-1228/DESIGN-1228.md): `teacher` says that every
+        """CORRECTION RULE, rule step (docs/handoff/rule-correction-1228/DESIGN-1228-r2.md): `teacher` says that every
         text of the solved problem with all of `words` has the answer `new`. ONE transaction, tried on a copy as
         `correct_posed` is. It is taken only if every saved text of the case reads `new`, no other saved answer
         moved, every never-taught text of the case reads `new` too, and at most RULE_REST of the other never-taught
         texts changed. Else a `correct_rule_held` row says why and nothing changes. Returns the row."""
-        from snn_data_lake.readout.posed_problem import RULE_REST, _need
+        from snn_data_lake.readout.posed_problem import RULE_REST, RULE_SEEN, _need
 
         with self._r2_lock:
             actor, trial = self._correct_copy(problem_id, teacher)
@@ -8520,7 +8520,9 @@ class Brain:
             case = [ep for ep in unseen if actor.in_case(words, ep)]
             rest = [ep for ep in unseen if ep not in case]
             _need(
-                case, "RULE_UNSEEN: every text of this case was taught, so none can show a new rule"
+                len(case) >= RULE_SEEN[0] and len(rest) >= RULE_SEEN[1],
+                f"RULE_UNSEEN: {len(case)} never-taught texts in this case and {len(rest)} outside it; "
+                f"a rule is judged on at least {RULE_SEEN[0]} and {RULE_SEEN[1]}",
             )
             before, was = (
                 [actor.read_held(ep) for ep in saved],

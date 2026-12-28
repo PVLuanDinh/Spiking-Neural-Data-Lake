@@ -18,7 +18,7 @@ Only a person's line counts: `Brain.respond(human=True)` or this command. A line
 transcript or a model's answer changes nothing.
 
 OFF: on the live home `step` takes nothing (CORRECT_LIVE); the first live use is the owner's own yes.
-Design: docs/handoff/rule-correction-1228/DESIGN-1228.md.
+Design: docs/handoff/rule-correction-1228/DESIGN-1228-r2.md.
 
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.readout.corrections "correct c1d: every awl bun = GOAL"
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.readout.corrections --show
@@ -152,6 +152,10 @@ def step(brain):
             if str(exc).startswith(LATER):
                 continue
             came = f"not changed: {exc}"
+        except Exception as exc:  # set aside: it would stop every later line, each cycle again
+            came = (
+                f"an error, look at the journal before saying it again: {type(exc).__name__}: {exc}"
+            )
         settle(path, held, came)
     return told
 
@@ -166,14 +170,14 @@ def chat(brain, message):
     try:
         # what every correction asks first
         actor, _ = brain._correct_copy(said["problem"], TEACHERS[0])
-        texts = actor.rule_check(said["words"], said["new"])[0] if "words" in said else []
+        texts, old = actor.rule_check(said["words"], said["new"]) if "words" in said else ([], "")
     except PosedRefused as exc:
         if not str(exc).startswith("G9_TRIAL_OPEN"):
             return f"not changed: {exc}"
         texts = None
     name = say(message, TEACHERS[0]).name
     return step(brain).get(name) or (
-        f"This would change {len(texts)} saved answers of {said['problem']}. I will try it on a copy when I "
+        f"This would change {len(texts)} saved answers of {said['problem']} from {old}. I will try it on a copy when I "
         f"sleep. If that is too many, say: correct {said['problem']}: undo"
         if texts
         else "I cannot take this up right now; it waits, and I will try it later."
