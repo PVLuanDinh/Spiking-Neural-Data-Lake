@@ -156,6 +156,18 @@ def _life(seed, refits, restart_at=(), tail=36, keep_record=True):
     return verdicts, stop, rows
 
 
+def test_a_gate_asked_before_its_first_row_comes_back_too():
+    from snn_data_lake.growth.growth_stop import GrowthStop, feed_and_decide
+
+    rows = [(20 * i, i, 0.5) for i in range(1, 4)]
+    live, again = GrowthStop(lp_reader=_Motion()), GrowthStop(lp_reader=_Motion())
+    feed_and_decide(live, [])
+    again.load_state_dict(live.state_dict())
+    for n in (1, 2, 3):
+        assert feed_and_decide(live, rows[:n]) == feed_and_decide(again, rows[:n])
+    assert again.state_dict() == live.state_dict() and len(again.decisions("cortex")) == 4
+
+
 @pytest.mark.parametrize("seed", range(10))
 def test_a_restarted_gate_gives_the_verdicts_of_one_that_never_stopped(seed):
     whole = _life(seed, 110)[0]

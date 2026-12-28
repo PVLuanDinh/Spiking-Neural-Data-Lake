@@ -159,15 +159,15 @@ class GrowthStop:
     def state_dict(self):
         """What the rows of the saved trajectory cannot give back. The rows themselves are saved with
         the grown units; a problem's state is fed before every decision, so neither is here."""
-        waiting = {r: rec for r, rec in self._saved.items() if r not in self._tick}
+        waiting = {r: rec for r, rec in self._saved.items() if r not in self._decisions}
         return waiting | {
             region: {
-                "tick": tick,
-                "fed": self._fed[region],
+                "tick": self._tick.get(region),  # None: asked before the first row
+                "fed": self._fed.get(region, 0),
                 "lp": list(self._lp_hist.get(region, [])),
-                "decisions": [list(d) for d in self._decisions.get(region, [])],
+                "decisions": [list(d) for d in log],
             }
-            for region, tick in self._tick.items()
+            for region, log in self._decisions.items()
         }
 
     def load_state_dict(self, d):
@@ -179,8 +179,8 @@ class GrowthStop:
         def ok(rec):
             return (
                 set(rec) == {"tick", "fed", "lp", "decisions"}
-                and count(rec["tick"])
                 and count(rec["fed"])
+                and (count(rec["tick"]) if rec["fed"] else rec["tick"] is None)
                 and max(len(rec["lp"]), len(rec["decisions"])) <= _WINDOW
                 and all(type(v) is float and math.isfinite(v) and v >= 0.0 for v in rec["lp"])
                 and all(
@@ -204,9 +204,9 @@ class GrowthStop:
         in `rows` is dropped: the gate is then rebuilt from the rows alone."""
         rec = self._saved.pop(region, None)
         ticks = [int(t) for t, _u, _a in rows]
-        if rec is None or self._fed.get(region) or rec["tick"] not in ticks:
+        if rec is None or self._fed.get(region) or rec["tick"] not in (None, *ticks):
             return
-        fed = len(ticks) - ticks[::-1].index(rec["tick"])
+        fed = 0 if rec["tick"] is None else len(ticks) - ticks[::-1].index(rec["tick"])
         for _t, units, acc in rows[:fed]:
             try:
                 self.observe_refit(region, units, acc, read_lp=False)
@@ -216,7 +216,8 @@ class GrowthStop:
         self._decisions[region] = [
             (n - rec["fed"] + fed, verdict, why) for n, verdict, why in rec["decisions"]
         ]
-        self.note_tick(region, rec["tick"])
+        if fed:
+            self.note_tick(region, rec["tick"])
 
     # ---- evidence ----------------------------------------------------------------------------
     # distinct-from: growth/learning_progress.py -- its observe() feeds ERROR levels

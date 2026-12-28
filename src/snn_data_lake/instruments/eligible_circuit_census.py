@@ -1314,6 +1314,12 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
     ("PASSING", "", "readings the control loop writes and never reads", "_critic.* _criticality"),
     ("RECORD", "climb", "", "brain.arm._climb"),
     (
+        "PASSING",
+        "",
+        "a problem's state, fed before every decision, and a restored record until the next refit",
+        "_growth_stop._problems _growth_stop._saved",
+    ),
+    (
         "RECORD",
         "growth_stop",
         "its refit rows come back from the grown units' saved trajectory",
