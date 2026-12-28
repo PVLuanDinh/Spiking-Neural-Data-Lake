@@ -1,14 +1,14 @@
 # The slow leak read again with the repaired reader: result (G5, 2026-12-28)
 
-**MET, by the frozen reader's one read.** Not signed yet: for reviewers A and B. Plan: ROW-PLAN-1228.md r2 at a6c6278a0, signed by A
+**MET, by the frozen reader's one read. Signed by A and B (2026-12-28, on 8f7ae95ed); each recounted the 48 rows.** Plan: ROW-PLAN-1228.md r2 at a6c6278a0, signed by A
 (05:34Z) and B (05:36Z) before any seed was drawn. Block 261401-261416 is spent.
 
 The slow leak's gain and no-harm, on i.S1C0 with a 256-unit pool after a restart, hold for `event.v3/vrls160` at 480 lessons.
 
 | Bar | Result | Needed |
 |---|---|---|
-| Slow mean, 64 fillers | 0.936 | at least 0.90 |
-| Mean gain, 64 fillers | 0.654 to 0.936, +0.281 | at least +0.10 |
+| Slow mean, 64 fillers | 0.936 (95% interval 0.902 to 0.969: met with little room) | at least 0.90 |
+| Mean gain, 64 fillers | 0.654 to 0.936, +0.281 (95% interval +0.18 to +0.38) | at least +0.10 |
 | Sign test over seeds | 13 up, 1 down, 2 equal; p = 0.0009 | below 0.05 |
 | No harm, 16 fillers | 0.984 to 1.000 | at least 0.95 |
 | Shuffled control | 0.482 base, 0.523 slow | at most 0.625 |
@@ -40,7 +40,7 @@ Seed 261404 lost one answer. The mean, 0.936, is a little below practice (0.965)
   33 minutes, not the 15 the plan guessed.
 - The three fixture rows and the repeat of gain.f64 261401 matched byte for byte.
 - Rehearsal jobs of another row were paused in memory on the same machine; they used no processor time.
-- block/ holds the 48 rows, ENV.txt, the repeat and the reader's print.
+- block/ holds the 48 rows and their exit codes, ENV.txt, the repeat and the reader's print.
 
 ## What it does not say
 - Nothing about other problems, larger pools, other readers or a live home. **The mask stays off everywhere.** A pass meets row 3 of
