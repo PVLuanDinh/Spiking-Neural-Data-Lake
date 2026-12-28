@@ -18,6 +18,8 @@ sys.path.insert(0, str(HERE))
 import wg_longwake_read as lr  # noqa: E402
 
 ORDER = tuple(range(50500, 50562))  # board SEEDS.md L189, 62 fresh, disjoint from CI1 741000-743999
+# amendment 1 (B 1, C fold 1): full sha256 of the PC's framesA_f32.npy, sent apart from the file
+FRAMES_SHA = None
 PINNED = {  # runner hashes at the freeze commit; train_frames is checked for one value across rows
     "recurrent_pool": "4e7089a0065c", "d2_sweep": "76fbcb355ece", "e1_run": "5ef8c05c1b73",
     "wg_measure": "71c6e8000749", "wg_curve": "fbedea125684", "wg_wide": "d7f4109b9305",
@@ -57,6 +59,8 @@ def load(d):
     if len({r["hashes"]["train_frames"] for r in rows}) != 1 or len(
             {json.dumps(r["source"], sort_keys=True) for r in inputs}) != 1:
         raise SystemExit("REFUSED: rows from more than one frames file or code identity")
+    if FRAMES_SHA is None or inputs[0]["hashes"]["train_frames"] != FRAMES_SHA[:12]:
+        raise SystemExit(f"REFUSED: the rows' frames are not the PC's file {FRAMES_SHA}")
     code = inputs[0]["source"]["code"]
     if SRC_TREE is None or code["src_tree"] != SRC_TREE or code["native_sha256"] != NATIVE_SHA:
         raise SystemExit(f"REFUSED: code {code} is not the pinned src tree {SRC_TREE} / native {NATIVE_SHA}")

@@ -1,12 +1,14 @@
 """Carry CI1's train memmap to the cloud for read 1b (WG-LONGWAKE-TRAIN-PREDATA-DRAFT-1221.md s10).
 The frames are whole event counts, so uint8 holds them exactly; `unpack` accepts nothing but the
-original file, byte for byte (its full sha256). Labels and speakers are never opened.
+original file, byte for byte: its full sha256, given on the command line because the keeper sends
+it apart from the file (B 1, C fold 1). A refused rebuild never holds the final name (C fold 2). Labels and speakers are never opened.
 
   python wg_longwake_train_carry.py pack <framesA_f32.npy> <OUT.npz>       # on the PC
-  python wg_longwake_train_carry.py unpack <IN.npz> <framesA_f32.npy>      # in the cloud
+  python wg_longwake_train_carry.py unpack <IN.npz> <framesA_f32.npy> <SHA256>   # in the cloud
 """
 
 import hashlib
+import os
 import sys
 
 import numpy as np
@@ -35,21 +37,27 @@ def pack(src, dst):
     print(f"{X.shape} source sha256 {digest}\n{dst} sha256 {sha(dst)}")
 
 
-def unpack(src, dst):
+def unpack(src, dst, want):
     with np.load(src) as z:
-        u, want = z["frames"], str(z["sha256"])
-    X = np.lib.format.open_memmap(dst, "w+", np.float32, u.shape)
+        u = z["frames"]
+    tmp = str(dst) + ".unchecked"
+    X = np.lib.format.open_memmap(tmp, "w+", np.float32, u.shape)
     for i in range(0, len(u), 512):
         X[i : i + 512] = u[i : i + 512]
     X.flush()
     del X
-    got = sha(dst)
+    got = sha(tmp)
     if got != want:
         raise SystemExit(f"REFUSED: rebuilt file {got} is not the PC's {want}")
+    os.replace(tmp, dst)
     print(f"rebuilt {dst} sha256 {got}")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4 or sys.argv[1] not in ("pack", "unpack"):
+    args = sys.argv[1:]
+    if args[:1] == ["pack"] and len(args) == 3:
+        pack(*args[1:])
+    elif args[:1] == ["unpack"] and len(args) == 4:
+        unpack(*args[1:])
+    else:
         raise SystemExit(__doc__)
-    {"pack": pack, "unpack": unpack}[sys.argv[1]](sys.argv[2], sys.argv[3])

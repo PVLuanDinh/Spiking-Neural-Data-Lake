@@ -151,39 +151,64 @@ it.
 - **One commit for the whole run.** The reader refuses rows from more than one code identity, and that includes the
   commit. The worktree moves to this commit before seed 1 and stays there until the read is done.
 
-## 10. AMENDMENT 1 (2026-12-28, proposed): run the 62 seeds in the cloud, not on the PC
+## 10. AMENDMENT 1 (2026-12-28, r1.1, proposed): run the 62 seeds in the cloud, not on the PC
 
-Pre-data: no seed of 50500-50561 has run anywhere as far as this thread knows. The PC keeper confirms that again and
-takes 1b out of the PC queue before the first cloud seed. If any PC file exists for these seeds, this amendment is void.
+Pre-data. The PC keeper's statement, checked 2026-12-28 02:32Z: 1b never started; `lanes\wg-1b-out` does not exist; no
+file in the lanes folder carries a seed number 50500-50561; board line 189 says "nothing run"; the checkout is clean at
+4c92fce4c. 1b is held on the PC and will not start there. If a PC file for these seeds turns up, this amendment is void.
 
 **Why.** Luan, 2026-12-28 02:19Z: "Run as much as you can on the cloud, everything". The run has waited for the PC since
 Dec 21.
 
-**What changes: where it runs, and the native build. Nothing else.** The frames, seeds, arms, blocks, probes, reds,
-lines, runner (8d76197e1dec) and src tree (39ace358010b) all stay as frozen.
+**What changes:** where it runs, with the operating system, processor, Python and native build that go with that, and
+the re-run rule. The frames, seeds, arms, blocks, probes, reds, lines, runner (8d76197e1dec) and src tree
+(39ace358010b) all stay as frozen.
 
 1. **Frames.** The PC keeper packs `framesA_f32.npy` with `wg_longwake_train_carry.py pack`. The counts are whole
-   numbers, so uint8 holds them exactly (pack refuses otherwise). In the cloud, `unpack` rebuilds the float32 file and
-   refuses unless its full sha256 equals the PC file's, so the runner opens the same bytes. Section 3 said the frames
-   never leave the machine; this replaces that sentence. SHD is a public dataset, and the file holds no labels, no
-   speakers and nothing from the lake. It goes to the project's shared folder, not to GitHub.
-2. **Native build.** NATIVE_SHA becomes 79ecb06ffe48..., one Linux cp314t `_native` built with maturin from this
-   branch's `native/` at fecff0f9 (in a temporary copy, `requires-python` lowered from 3.15 to 3.14; no Rust source
-   changed). Every container uses that one file. It replaces the PC's cp315t build 1f304aabf4cc, which never ran a seed.
-   On the 28,000-tick fixture (seed 0) its arm rows equal the earlier Linux build's exactly. No Windows-Linux
-   comparison was made. TUNED and W1 always run on the same build, so the paired lines do not depend on it.
-3. **Several containers.** Seeds are split over containers, 4 processes each, with OMP and OPENBLAS threads at 1. All
-   check out the one commit that carries the signed text; the reader refuses a second commit, src tree, build or
-   frames file.
-4. **Interruptions.** A container can be reclaimed mid-seed. Each finished `.jsonl` is copied to the shared folder at
-   once. A seed cut off by its container or by a time limit is re-run once from the start, listed by seed in the
-   result note, and its `.part` is kept where it survives (row (b) part M's precedent). A seed that stops on a red or
-   a Python error is not re-run. Until all 62 are in, only file names and counts are looked at, never values. The
-   reader then runs once.
+   numbers, so uint8 holds them exactly (pack refuses otherwise). The keeper sends the PC file's full sha256 apart from
+   the packed file. It is written here and in the reader (FRAMES_SHA) before the first seed. `unpack` takes it from
+   there, rebuilds the float32 file under another name, and renames it only when the sha matches. The reader refuses
+   rows whose frames are not that file. Section 3 said the frames never leave the machine; this replaces that sentence.
+   SHD is a public dataset, and the file holds no labels, no speakers and nothing from the lake. It goes to the
+   project's shared folder, not to GitHub.
+   **PC file sha256: OWED BY THE KEEPER. Until it is here and in the reader, no seed can run.**
+2. **Builds.** NATIVE_SHA becomes 79ecb06ffe48..., one Linux cp314t `_native` built with maturin from this branch's
+   `native/` at fecff0f9 (in a temporary copy, `requires-python` lowered from 3.15 to 3.14; no Rust source changed).
+   Every container uses that one file. It replaces the PC's cp315t build 1f304aabf4cc, which never ran a seed. On the
+   28,000-tick fixture (seed 0) its arm rows equal the earlier Linux build's exactly. No Windows-Linux comparison was
+   made. TUNED and W1 of a seed always run in one process, so the paired lines do not depend on the machine. Python is
+   3.14.6 (free-threaded) and numpy 2.5.5 in every container; setup refuses others.
+3. **Several containers.** Seeds are split over containers, 3 processes each, one thread each, and OpenBLAS held to one
+   kernel set (OPENBLAS_CORETYPE=Haswell). All check out the one commit that carries the signed text; the reader refuses
+   a second commit, src tree, build or frames file. Before its first seed, every container runs the 28,000-tick fixture
+   (seed 0), and its rows must equal `wg_longwake_train_fixture_ref.jsonl` byte for byte (only the commit name is taken
+   out). If they do not, that container runs no seed and it goes to A and B. The first two containers to pass are B's
+   "one seed on two containers". Processor, Python, numpy and system are written beside every start of every seed.
+4. **Interruptions.** `wg_longwake_train_shard.py` applies these rules and prints no values.
+   a. *Stopped from outside* is a closed list: container lost, a kill (exit 137 included), the time limit, out of memory
+      (MemoryError included), disk full (errno 28 included). Such a seed is repeated from the start until it finishes.
+      The same build and seed give the same rows, so a repeat is no second chance. Every start is recorded, and the
+      result note lists them all.
+   b. *Time limit.* We set none. The platform stops a job after 2 hours, the same for every seed. The fixture gives
+      70-80 minutes per seed with 3 running. That limit cannot be raised, so if it hits one seed twice, all seeds still
+      to run go on with 2 processes per container, then 1. Out of memory is handled the same way in its container.
+   c. *Any other error*, a red included: that seed is never re-run. The others finish, nothing is read from any of
+      them, and it goes to A and B.
+   d. *Check on repeats.* A cut seed's complete `.part` lines are kept in `parts/`, outside the folder the reader
+      opens. After all 62 are in and before the reader runs, `compare` requires each of them to equal the finished
+      file's line. If one differs, nothing is read and it goes to A and B.
+   e. Each finished `.jsonl` is copied to the shared folder at once. Until all 62 are in and `compare` passes, only file
+      names and counts are looked at. The reader then runs once.
 
-**Cost, measured on the fixture:** about 4.2 ms per tick alone, twice that with 4 processes, so roughly 100 minutes per
-seed at 4 per container. That is about 26 hours on one container and 3.5 hours on eight. At 812,000 ticks a process is
-estimated at 1.5 GB, so 4 fit in a 15 GB container.
+**Cost, from the fixture:** about 4.2 ms per tick alone and 5.0-5.9 ms with 3 running, so 70-80 minutes per seed and
+about 80 core-hours of work (about 100 of container time). With 8 containers that is three rounds, about 4 hours. At
+812,000 ticks a process is estimated at 1.5 GB; the first round's recorded peak confirms or corrects that.
 
-**Checked:** `pack` then `unpack` on a full-size fixture (8,156 recordings, the pack tiled) returns the same sha256; the
-packed file is 37 MB and packing takes about 30 seconds. `pack` refuses the 312-recording fixture.
+**Checked:** `pack` then `unpack` on a full-size fixture (8,156 recordings, the pack tiled) returned the same sha256; the
+packed file was 37 MB. `pack` refuses the 312-recording fixture; a refused `unpack` leaves no file under the final name.
+With a stub runner, the shard tool repeats after MemoryError and after a kill, refuses to repeat after a red, skips a
+finished seed, and `compare` stops on one changed line.
+
+**Reviewers.** Folded from the readings of 203414f31: A item 1, 3, 4a-d; B 1-4, a-e; C 1-5. Two points differ from what
+was asked: B's (e) "raise the limit for all" is not possible on this platform, so 4b lowers the load instead; and A's
+"three times the slowest fixture time" would be about 4 hours, above the platform's 2.
