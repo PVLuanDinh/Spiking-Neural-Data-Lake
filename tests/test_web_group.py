@@ -266,6 +266,17 @@ def test_every_check_of_a_marked_group_refuses_another_list_of_lessons(mind, mon
     assert checks(mind) == before
 
 
+def test_a_mark_that_does_not_name_its_lessons_is_refused(mind, monkeypatch):
+    """Without the field a changed list would pass unseen (reviewer E)."""
+    actor = mind._g9_actors[GROUP]
+    monkeypatch.setattr(actor.reader, "solved", None)
+    marked = mind._g9_composite_solved({"op": "solved", "problem_id": GROUP})["composite_solved"]
+    del marked["lessons"]
+    monkeypatch.setitem(actor.factory, "composite_solved", marked)
+    with pytest.raises(PosedRefused, match=f"WEB_LESSONS_CHANGED: {GROUP}"):
+        mind._g9_composite_probe(GROUP, {})
+
+
 def test_the_living_brain_teaches_it_only_while_its_questions_are_ready(learned, monkeypatch):
     monkeypatch.setattr(learned, "_g9_on_live_home", lambda: True)
     monkeypatch.setattr(web_records, "READER", "0" * 64)

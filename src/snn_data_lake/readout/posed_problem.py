@@ -2451,9 +2451,9 @@ def stated_answers(factory, seed):
     states. Every check of a web group asks this, so none reads the web, a record or the clock. The list
     of lessons lives in the program: a marked group refuses another one than its mark names."""
     problem = _stated_problem(factory)
-    marked = (factory.get("composite_solved") or {}).get("lessons")
+    mark = factory.get("composite_solved")
     _need(
-        marked is None or marked == stated_lessons(factory),
+        mark is None or mark.get("lessons") == stated_lessons(factory),
         f"WEB_LESSONS_CHANGED: {problem.id} was marked on another list of lessons",
     )
     return [web_labels(factory, item[1:3]) for item in problem.items_in_order(seed, "teach", 1)]
