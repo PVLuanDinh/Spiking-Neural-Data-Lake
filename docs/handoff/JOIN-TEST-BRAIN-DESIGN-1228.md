@@ -178,6 +178,12 @@ HEARD_TWICE, and their tests. A home made with `pool_lines` (practice homes only
 | The feed law's pool is checked at every admission; its columns are drawn on the born units | growth with a feed law | |
 | `growth_loop.column_unit` | `column_batch` | |
 
+**What T117a's caller of `change_reservoir` has to solve first (reviewer C on PR 276, 2026-12-28).**
+1. One joined unit stops every new posed problem in that brain: teaching the next one is refused with G9_POOL_WIDTH_CHANGED (R2 is held, and
+   `pool_lines`, which let a reader be born with the joined lines, is gone). Solved problems keep their answers. That is fine while nothing joins.
+2. It judges solved problems by the newest answer (`actor.newest_label`), never by the first label. Else a corrected answer that a join brings back
+   counts as a gain. PR 257's test held this for `join_solved` only and went with it; the caller brings its own.
+
 **What a live join would do for the brain that a given set doesn't (P2, open).** A given set speaks only while a posed problem is read. A joined unit
 would run on every waking tick, hear the other pool units and be heard by them. No test has shown a use for that, and nothing reads the
 pool on an ordinary tick today. If no use is named and tested by 2027-02-28, the two open rows go to A and B, and to
