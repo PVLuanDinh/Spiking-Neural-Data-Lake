@@ -218,6 +218,32 @@ EXEMPT = {
         "grower's posed loop and sleep through Brain.tick, for g9_recut_run.run_row in scratch homes only. A governed "
         "measurement instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g9_arms.py and run_selfchecks.",
     ),
+    "g9_wiring_freeze": (
+        "permanent",
+        "G9 controls (g9-campaign-prereg-DRAFT.md 2.1, 2.3): A11 (whole-engine freeze), A11-planted, A8-imp, A8-rand and "
+        "the drawn reference A8-rule, run by g9_arms.G9Arm in scratch homes only; the three wiring arms are off (WIRING is "
+        "None). A governed measurement instrument, not a mechanism, never reached from a live root. Consumers: "
+        "tests/test_g9_wiring_freeze.py and run_selfchecks.",
+    ),
+    "g9_feed_controls": (
+        "permanent",
+        "G9's feed and source controls (g9-campaign-prereg-DRAFT.md 2.1, 2.2): A2 and A6 pose A0 on a matched random growth "
+        "source, A9 and A0-shuf re-read A0's saved brain with other reader weights, through g9_arms' Control hook in scratch "
+        "homes only. A governed measurement instrument, not a mechanism, never reached from a live root. Consumers: "
+        "tests/test_g9_feed_controls.py and run_selfchecks.",
+    ),
+    "g9_shams": (
+        "permanent",
+        "G9's O3 shams (g9-campaign-prereg-DRAFT.md 2.2, 3.4): the hooks of A1, A2, A3c, A3a and A4 passing the signal unchanged, and "
+        "a planted twin of each, through g9_arms' Control hook in scratch homes only. A governed measurement instrument, not "
+        "a mechanism, never reached from a live root. Consumers: tests/test_g9_shams.py and run_selfchecks.",
+    ),
+    "g9_path_arms": (
+        "permanent",
+        "G9's path arms (g9-campaign-prereg-DRAFT.md 2.1): A1, A4 and its shuffled control, A0c, A3c, A0a and A3a, each "
+        "A0's pose with one path of the posed read changed, for g9_arms in scratch homes only. A governed measurement "
+        "instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g9_path_arms.py and run_selfchecks.",
+    ),
     "g9_screen": (
         "permanent",
         "G9's screen driver (g9-first-counted-run-SIGNOFF-DRAFT-1223.md S5): four arms per seed through g9_recut_run.run_row "
@@ -241,6 +267,12 @@ EXEMPT = {
         "G3's shared-brain driver (g3-five-word-shared-home-DESIGN-1223.md r3): marks a throwaway home's ledger under "
         "amendment (p). A governed measurement instrument, not a mechanism, never reached from a live root. "
         "Consumers: tests/test_g3_shared_budget.py and run_selfchecks.",
+    ),
+    "problem_overlap": (
+        "permanent",
+        "The guard across problems (overlap-guard-PLAN-1228.md, row P5b): teaches one problem beside solved ones that share "
+        "its sentences, in throwaway homes only, and reads what changed. A governed measurement instrument, not a mechanism, "
+        "never reached from a live root. Consumers: tests/test_problem_overlap.py and run_selfchecks.",
     ),
     "training_core_check": (
         "permanent",

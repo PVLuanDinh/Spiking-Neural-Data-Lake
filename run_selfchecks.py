@@ -255,6 +255,7 @@ CORE = [
     "readout.interaction_learning",
     "readout.block_rank",  # readout widening R2.1 BlockRankLearner (opt-in subclass; dated dormancy EXEMPT row); NO __main__ -- import smoke only; tests/test_block_rank_widening.py pins k=0 identity and the widen neutrality red
     "readout.posed_problem",
+    "readout.posed_path",  # G9 path hooks: A1 reads units not the pool, a shuffled return sends each answer once and later, bad paths refuse
     "readout.problem_generator_pure",  # G10 generator pure half (PR 86; renamed 2026-12-15 from readout.problem_generator, a bare-name clash with instruments.problem_generator); NO __main__ -- import smoke only; instruments.problem_generator's self-check and tests/test_problem_generator.py pin it
     "sensorimotor.recognizer_bank",
     "growth.neuron_zoo",
@@ -559,12 +560,17 @@ CORE = [
     "instruments.ci1_preseed",  # CI1 v6 s2 pre-seed table: every row names an existing planted test, OWED rows disclosed
     "instruments.g9_recut_run",  # G9 re-cut: planted join refuses G9_POOL_WIDTH_CHANGED, planted pool mismatch/restore note VOID, planted teaching read E_RET_TAUGHT
     "instruments.g9_arms",  # G9 arms: unbuilt arms refuse by name, A10 on a gate-ignoring brain refuses G9_A10_SLEPT, A0/A10T sleep
+    "instruments.g9_path_arms",  # G9 path arms: a read shuffle moves every text at chance label share; one text alone and a brain with no percept unit refuse
+    "instruments.g9_wiring_freeze",  # G9 A11 + A8: a changed line reads as drift, a flat response, an over-full column wiring and an unregistered wiring refuse by name
+    "instruments.g9_feed_controls",  # G9 A2/A6/A9/A0-shuf: a twin taught, a reader never trained and a moved return row refuse by name; weights come back
+    "instruments.g9_shams",  # G9 O3 shams: a sham that changes a signal, a planted hook that changes none and a silent path refuse by name
     "instruments.g9_screen",  # G9 screen: a seed under the hold, a rehearsal on another problem and a missing row refuse by name
     "instruments.g11_cost",  # G11 cost instrument: planted dense path, size-refusing restore and O(N^2) cost flagged; clean twins not
     "instruments.g11_scale_run",  # G11 scale run: planted dropped/edited grown record REFUSED, extra tick CONTINUATION_DIFFERS, dense tick, MemoryError MACHINE, unguarded home refused; twins pass
     "instruments.growth_confirm",  # G3 growth confirmation: an unclaimed seed, learned units before the freeze and a missing row refuse by name
     "instruments.grow_on_failure",  # G3 grow on failure: a check that disagrees with the truth stays and counts as not passed
     "instruments.shared_home",  # G3 shared brain: two crashes end a problem, a kill ends it only without progress
+    "instruments.problem_overlap",  # guard across problems: a lost right answer is told from one that was wrong, every fixture overlaps
     "instruments.training_core_check",  # training core judge: the engine's own step passes, one weight a rounding step off and an unexposed seed refuse
     "instruments.p9e_ab",  # P9e A/B reading: tail/mean/teeth/B-learned bars and reds R1/R3/R5/R6/R8/R10/R11 fire on planted cases, clean twins pass
     "instruments.ci1_store_audit",  # CI1 v6 s3.8 census: unlisted stores and missing known positives reported

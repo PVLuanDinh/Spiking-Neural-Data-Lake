@@ -496,6 +496,7 @@ SCAN_FALSE_POSITIVES = {
     "snn_data_lake/faculties/learned_attention.py::LearnedAttention.attend": "np.resize of a 1-D input vector to the attention width -- an input reshape, no unit rows",
     "snn_data_lake/reservoir/recurrent_pool.py::KernelLsmPool._all_edges": "np.concatenate of 1-D synapse edge lists (pre, post, weight, delay) appending one self-edge per nonzero self-weight -- edges of a fixed unit count, no unit rows (Phase B autapse, 1b2c1c32; moved from _compile by the incremental compile library, PR 31 2490c3d8)",
     "snn_data_lake/reservoir/recurrent_pool.py::_lsm_draw_words": "np.concatenate of a 1-D index chain with its own pointer-doubled successors over accepted MT19937 words -- positions into a word stream for the born draw of a fixed n units, no unit rows (G11 fast restart, 2026-12-21)",
+    "snn_data_lake/instruments/shared_home.py::join_solved": "np.vstack of zero rows under the actor's feed table, one per pool line past it, on a copy that is dropped after the call -- the shape join_sleep_batch asks for, no unit rows; the joins themselves go through join_sleep_batch (PR 223, landing batch 17, 2026-12-28)",
     "snn_data_lake/reservoir/recurrent_pool.py::swapped_encoder": "np.concatenate of the n0 x 64 born block with the pool's own joined rows n0..n -- rebuilds the same n x 64 encoder, adds no unit (n is unchanged and asserted by _encoder_shaped)",
 }
 
@@ -943,6 +944,7 @@ KNOWN_LABEL_READERS = {
     "snn_data_lake/instruments/g4_part_d.py::twin_weights": "G4 Part D generator: twin wiring weights over fixture/G3-runner units (as attach_probabilities); never a percept unit",
     "snn_data_lake/instruments/g4_part_d.py::planted_world": "G4 T2 fixture: sets the two planted witnesses' laminar depth (position[4]), never a percept unit",
     "snn_data_lake/instruments/g4_part_d.py::shuffle_positions": "G4 T2 POS-SHUFFLED arm: permutes planted witness/decoy fixture positions, never a percept unit",
+    "snn_data_lake/instruments/g9_wiring_freeze.py::_plan": "PR 235 (G9 A8): positions of taught grown-segment units on the arm's own sheet, to draw the links between them; the sheet is at H01's measured density; never a percept unit",
     "snn_data_lake/instruments/g10_shared_weights.py::attribution_reading": "A+B 2026-12-15: A -- reads r['position'] of attribution_row's result rows, the sitting index i of stream_ids(...)[i], not a unit label; B -- no unit's map position, site or region is read, lock 3 untouched (report-only G10 instrument)",
     "snn_data_lake/instruments/g10_shared_weights.py::cumulative_reading": "A+B 2026-12-15: A -- reads r['position'] of cumulative_row/screen result rows, the sitting index i, not a unit label; B -- no unit's map position, site or region is read, lock 3 untouched (report-only G10 instrument)",
     "snn_data_lake/instruments/g10_shared_weights.py::protected_reading": "A+B 2026-12-15: A -- reads r['position'] of protected_row/screen result rows, the sitting index i, not a unit label; B -- no unit's map position, site or region is read, lock 3 untouched (report-only G10 instrument)",

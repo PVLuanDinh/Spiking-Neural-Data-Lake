@@ -430,9 +430,10 @@ def test_a_piece_is_a_positive_number_of_lessons(size):
         _pieces(size)
 
 
-def test_the_training_core_does_not_teach_in_pieces():
+@pytest.mark.parametrize("core", gl.GROWTH_FIXES["core"])
+def test_the_training_core_does_not_teach_in_pieces(core):
     with pytest.raises(ValueError, match="engine alone"):
-        _pieces(5, core="many_brains.v1")
+        _pieces(5, core=core)
 
 
 def test_a_stop_inside_a_judge_shows_the_brain_its_own_readers(monkeypatch):

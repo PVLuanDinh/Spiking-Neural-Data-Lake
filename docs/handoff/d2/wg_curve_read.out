@@ -1,0 +1,32 @@
+rank1 w 0.25: mean MC 0.301  rate 0.247  median sigma 0.426
+rank1 w 0.375: mean MC 0.440  rate 0.251  median sigma 0.570
+rank1 w 0.5: mean MC 0.720  rate 0.255  median sigma 0.753
+rank1 w 0.5625: mean MC 0.837  rate 0.256  median sigma 0.803
+rank1 w 0.625: mean MC 0.961  rate 0.258  median sigma 0.833
+rank1 w 0.6875: mean MC 0.987  rate 0.260  median sigma 0.871
+rank1 w 0.75: mean MC 1.041  rate 0.263  median sigma 0.950
+rank1 w 0.8125: mean MC 1.090  rate 0.265  median sigma 0.974
+rank1 w 0.875: mean MC 1.125  rate 0.268  median sigma 1.033
+rank1 w 0.9375: mean MC 1.183  rate 0.270  median sigma 1.036
+rank1 w 1.0: mean MC 1.196  rate 0.273  median sigma 1.046
+rank1 w 1.125: mean MC 1.314  rate 0.278  median sigma 1.087
+rank1 w 1.25: mean MC 1.312  rate 0.284  median sigma 1.118
+rank1 w 1.5: mean MC 1.394  rate 0.296  median sigma 1.153
+rank1 w 2.0: mean MC 1.383  rate 0.315  median sigma 1.176
+rank1: peak w 1.5 (median sigma 1.153, rate 0.296); MC(peak) - MC(w 2.0) mean +0.011, 2 SE 0.097 -> STILL RISING OR FLAT AT THE TOP (stronger-recurrence reading) (report only)
+multi w 0.25: mean MC 0.387  rate 0.418  median sigma 0.426
+multi w 0.375: mean MC 0.468  rate 0.418  median sigma 0.570
+multi w 0.5: mean MC 0.578  rate 0.418  median sigma 0.753
+multi w 0.5625: mean MC 0.712  rate 0.419  median sigma 0.803
+multi w 0.625: mean MC 0.699  rate 0.419  median sigma 0.833
+multi w 0.6875: mean MC 0.781  rate 0.419  median sigma 0.871
+multi w 0.75: mean MC 0.825  rate 0.419  median sigma 0.950
+multi w 0.8125: mean MC 0.898  rate 0.419  median sigma 0.974
+multi w 0.875: mean MC 0.972  rate 0.419  median sigma 1.033
+multi w 0.9375: mean MC 0.969  rate 0.419  median sigma 1.036
+multi w 1.0: mean MC 1.035  rate 0.419  median sigma 1.046
+multi w 1.125: mean MC 1.072  rate 0.418  median sigma 1.087
+multi w 1.25: mean MC 1.214  rate 0.418  median sigma 1.118
+multi w 1.5: mean MC 1.339  rate 0.417  median sigma 1.153
+multi w 2.0: mean MC 1.520  rate 0.417  median sigma 1.176
+multi: peak w 2.0 (median sigma 1.176, rate 0.417); MC(peak) - MC(w 2.0) mean +0.000, 2 SE 0.000 -> STILL RISING OR FLAT AT THE TOP (stronger-recurrence reading) (report only)

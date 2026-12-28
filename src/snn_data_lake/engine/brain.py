@@ -111,6 +111,8 @@ SLEEP_FAULT_TEXT_MAX = 200
 
 #: the ONE named-state record for the brain's prototype learners (rank 2b, 2026-09-02)
 PROTOTYPES_STATE = "growing_learners.json"
+#: Its sub-records keyed by the arm's unit ids: held, superseded and refused with the arm's.
+ARM_IDS = ("q", "arm_gains", "curiosity", "day_buffer")
 #: the named sub-record (under _T_STATE) for the circadian clock: the light-schedule step, the
 #: phase and the jitter rng's state, bound to the seed, day period and clock constants (P4b, iii)
 CIRCADIAN_STATE = "circadian_clock.json"
@@ -151,6 +153,8 @@ _RESERVOIR_STATE_KEYS = {"ticks", "count", "boundary", "fired", "kernel_hex", "f
 #: a structure the lake does not hold; it is the common all-learning latch (everything stops until
 #: restart, not only widening)
 RESERVOIR_DEFER_LATCH = 1
+#: The pool tag THE reservoir's join and leave rows carry on the brain's ledger.
+RESERVOIR_POOL_TAG = "brain.reservoir"
 #: Ported from claude/d14-build (its PREREG A1.5): the reservoir's recording seed is the brain
 #: seed offset into [RESERVOIR_SEED_BASE, RESERVOIR_SEED_BASE + RESERVOIR_SEED_MAX], a range above
 #: every seed constant in src (tests/test_reservoir_default_tick.py enumerates them), so the brain's
@@ -421,11 +425,11 @@ def _replay_record_joins(pool, rows, leaves=(), *, one_pass=True):
                 f"{JOIN_SCHEMA!r} (the record-only replay reads v2 rows only)"
             )
     reason = pool.rebuild_ineligible(rows) if one_pass else "the audit route"
-    if not reason and pending:  # R2 flip owed (2026-12-21): leave rows interleave with the joins
-        reason = "the record carries leave rows"
+    if not reason and any(row.get("params") is None for row in pending):
+        raise ValueError("REFUSED: a reservoir leave row has no journaled params")
     if not reason:
         try:
-            pool.rebuild_joins(rows)
+            pool.rebuild_joins(rows, pending)
         except Exception as e:
             raise ValueError(f"REFUSED: reservoir join row: {type(e).__name__}: {e}") from e
         pool._log_route("one pass")
@@ -532,6 +536,52 @@ def _check_record_joins(carried, rows, pool_tag, later=()):
             )
 
 
+_LEDGER_LEAVE_KEYS = ("schema", "n", "unit", "restored", "params", "unit_id", "pool")
+
+
+def unsaved_structure_rows(pool, rows):
+    """T117a (owed since 2026-12-21, lens B; C+D 2026-12-22): the join and leave rows of the ledger
+    `rows` that THE reservoir `pool` does not hold, in lake order. A row is journaled before the pool
+    is saved, so a kill between the two leaves it here. ValueError when the pool's own history is not
+    the start of the ledger's: a pool ahead of its journal, or another pool's."""
+    want = [
+        r
+        for r in rows
+        if r.get("kind") in ("join", "leave") and r.get("pool") in (RESERVOIR_POOL_TAG, None)
+    ]
+    # a leave does not change n: at one n every leave came before the join that makes unit n
+    have = [("leave", r, _LEDGER_LEAVE_KEYS) for r in pool.leaves]
+    have += [("join", r, _RECORD_JOIN_KEYS) for r in pool.joins]
+    have.sort(key=lambda h: h[1]["n"])
+    for i, (kind, row, keys) in enumerate(have):
+        led = want[i] if i < len(want) else {}
+        bad = [k for k in keys if led.get(k) != row.get(k)]
+        if led.get("kind") != kind or bad:
+            raise ValueError(
+                f"REFUSED: THE reservoir's structure row {i} ({kind}, unit {row.get('unit_id')}) is "
+                f"not the ledger's ({led.get('kind')}, unit {led.get('unit_id')}; {bad})"
+            )
+    return want[len(have) :]
+
+
+def _posed_row_between(cursor, row):
+    """True when the lake holds a posed-problem row after the learner checkpoint's `cursor` and before
+    the ledger's `row`. Walks the lake up to that row: a boot calls it only after a kill."""
+    from snn_data_lake.substrate.binlog import unpack_episode
+    from snn_data_lake.substrate.home import _T_EPISODE, _T_GOAL, _log
+
+    for _, payload in _log().replay_located():
+        if payload[:1] == _T_GOAL and json.loads(payload[1:]) == row:
+            return False
+        if payload[:1] == _T_EPISODE:
+            event = unpack_episode(payload[1:])
+            if event.get("kind") == "posed_problem" and (
+                cursor is None or (int(event["session"]), int(event["seq"])) > tuple(cursor)
+            ):
+                return True
+    raise ValueError("REFUSED: the ledger's structure row is not in the lake")
+
+
 def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None, slow_units=None):
     """(pool, ticks) from `rec`. Two sources of a grown pool's structure, never mixed silently:
 
@@ -635,6 +685,9 @@ def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None,
         point = {k: plan[k] for k in ("until_n", "until_rows") if k in plan}
         later = pool.replay_structure(joins, pool_tag=pool_tag, **point)
     binding = _reservoir_binding(pool, seed)
+    for key in ("thr_ext_c_q", "thr_c_q"):  # D3's two deleted rules: no build restores them
+        if key in rec:
+            raise ValueError(f"REFUSED: reservoir record bound to {key} {rec[key]!r}")
     if rec.get("schema") == RESERVOIR_SCHEMA_V4:
         # the plan has read the v4 members; the rest is the v3 carrier's shape and binding
         rec = {k: v for k, v in rec.items() if k not in ("structure_watermark", "in_flight")}
@@ -2339,8 +2392,9 @@ class Brain:
         if self._persist:
             from snn_data_lake.engine.learner_records import NAMES, LearnerRecords
 
+            _assets = self._perception_used()["assets"]
             self._learner_records = LearnerRecords(
-                self, self._perception_used()["assets"].get("SNN_EPROP_CKPT")
+                self, _assets.get("SNN_EPROP_CKPT"), _assets.get("SNN_EPROP_AUDIO_CKPT")
             )
             self.brain.arm.on_built = self._record_ready
             for _name in NAMES:
@@ -2452,6 +2506,7 @@ class Brain:
                     return facade.lp(region)
 
             self._growth_stop = GrowthStop(lp_reader=_LPRoute())
+            self._record_ready("growth_stop")
         from snn_data_lake.growth.growth_stop import feed_and_decide
 
         verdict, refused = feed_and_decide(self._growth_stop, trajectory)
@@ -2841,6 +2896,7 @@ class Brain:
                     )
 
                     self._lp = LearningProgress()
+                    self._record_ready("surprise_progress")
                 _s = self._surprise_signal
                 if math.isfinite(_s):
                     self._lp.consume_surprise(min(1.0, max(0.0, _s)))
@@ -3577,7 +3633,9 @@ class Brain:
         pcs = float(res.get("pc_surprise", 0.0) or 0.0)  # live generative-percept prediction-error
         self._pc_surprise = round(pcs, 4)
         self._pc_surprise_ema = (
-            pcs if self._wake_ticks == 0 else 0.95 * self._pc_surprise_ema + 0.05 * pcs
+            pcs
+            if self._wake_ticks == 0 and not self._pc_surprise_ema  # else a restart brought it back
+            else 0.95 * self._pc_surprise_ema + 0.05 * pcs
         )
         if res.get("reflex"):
             self._reflex_ever = True
@@ -3653,7 +3711,9 @@ class Brain:
     def _drive_reservoir(self, percept):
         """One wake percept into the liquid reservoir. The pool's own encoder refuses a wrong
         width but casts a NaN into garbage drive (measured), so the percept is checked here first.
-        Every refusal is counted at `state()["reservoir_refusals"]`, never swallowed silently; a
+        Every refusal is counted at `state()["reservoir_refusals"]` and its reason named at
+        `state()["reservoir_last_refusal"]` (a pool-raised refusal is not hidden
+        inside a count), never swallowed silently; a
         percept whose width is not N_IN (64) is also named there, at `reservoir_width_refusals` and
         `reservoir_width_refused` (the last refused shape). No pad is applied; a CI-IN brain maps its raw frame first (input map)."""
         import numpy as np
@@ -3673,8 +3733,9 @@ class Brain:
             self.reservoir.percept(x)
             self._reservoir_ticks += 1
             self._reservoir_fp = self.reservoir.fingerprint()
-        except Exception:
+        except Exception as e:
             self._reservoir_refusals += 1
+            self._reservoir_last_refusal = f"{type(e).__name__}: {e}"[:200]
 
     def _update_metacog(self):
         """Feed the self-model's reliability signals into the metacognitive monitor so its confidence
@@ -5404,6 +5465,7 @@ class Brain:
             # the crc32 of its whole continuation state (recurrent_pool.KernelLsmPool.fingerprint)
             "reservoir_ticks": self._reservoir_ticks,
             "reservoir_refusals": self._reservoir_refusals,
+            "reservoir_last_refusal": self._reservoir_last_refusal,
             "reservoir_width_refusals": self._reservoir_width_refusals,
             "reservoir_width_refused": self._reservoir_width_refused,
             "reservoir_fingerprint": self._reservoir_fp,
@@ -5416,6 +5478,8 @@ class Brain:
             ),
             "reservoir_flush_refused_faulted": self._reservoir_flush_refused_faulted,
             "reservoir_checkpoint_deferrals": self._reservoir_checkpoint_deferrals,
+            # over 1 GB a day: store each solved problem once (p4b-learner-persistence 7.9, step 2)
+            "learner_saved_bytes": self._learner_saved_bytes,
             # why all learning is stopped until a restart ({phase, cause}), or None
             "r2_fault": getattr(self, "_r2_fault", None),
             "reservoir_leave_digests": list(self._reservoir_leave_digests),
@@ -6584,12 +6648,12 @@ class Brain:
 
                 for name in NAMES:
                     builders[name] = lambda n=name: self._learner_records.record(
-                        n, _record_id(stores["arm"][0]) if n == "arm_gains" else None
+                        n, _record_id(stores["arm"][0]) if n in ARM_IDS else None
                     )
             for k, build in builders.items():
                 try:
                     # the ids in these name the arm record written with them
-                    if k in ("q", "arm_gains") and "arm" in faults:
+                    if k in ARM_IDS and "arm" in faults:
                         raise ValueError("held with the arm record")
                     state, learned = build()
                     json.dumps(state, allow_nan=False)  # NaN or inf raises
@@ -6597,8 +6661,8 @@ class Brain:
                 except Exception as e:
                     faults.append(k)
                     why.append(f"{k}: {e}")
-            if {"q", "arm_gains"} & set(faults):  # a kept one names the kept arm record
-                faults += [k for k in ("arm", "q", "arm_gains") if k not in faults]
+            if set(ARM_IDS) & set(faults):  # a kept one names the kept arm record
+                faults += [k for k in ("arm", *ARM_IDS) if k not in faults]
             self._prototypes_flush_faults = faults
             self._prototypes_flushes_held = self._prototypes_flushes_held + 1 if faults else 0
             # only the latest flush's faults stay in the note
@@ -6618,7 +6682,7 @@ class Brain:
             carried = self._prototypes_carried
             superseded = {k for k in carried if k in stores and stores[k][1]}
             if "arm" in superseded:
-                superseded.update({"q", "arm_gains"} & carried.keys())
+                superseded.update(set(ARM_IDS) & carried.keys())
             kept = []
             for k in sorted(superseded):
                 if self._keep_refused(k, carried[k]):  # writes the lake
@@ -6904,6 +6968,7 @@ class Brain:
         """The reservoir's boot counters, then its lake record restored (`_restore_reservoir`)."""
         self._reservoir_ticks = 0  # wake percepts the pool took, carried across restarts
         self._reservoir_refusals = 0  # wake percepts refused (wrong shape, non-finite, raised)
+        self._reservoir_last_refusal = None  # the last refusal's reason, named (D3 review, D)
         self._grid_percepts = 0  # GA: grid frames read on a reservoir COPY, never wake ticks
         self._reservoir_width_refusals = 0  # of those, refused for a width other than N_IN
         self._reservoir_width_refused = None  # the last refused percept shape, or None
@@ -6913,6 +6978,7 @@ class Brain:
         self._reservoir_restore_note = self._restore_reservoir()
         self._reservoir_flushed_structure = self._reservoir_structure()  # as the lake holds it
         self._reservoir_checkpoint_deferrals = 0  # learner checkpoints held back for it (lens B)
+        self._learner_saved_bytes = 0  # written as interaction_learner.json since the start
 
     def _reservoir_structure(self):
         """(join rows, leave rows) THE reservoir has applied: what a durable record must carry.
@@ -6921,6 +6987,77 @@ class Brain:
         history (lens B low)."""
         pool = self.reservoir
         return len(getattr(pool, "joins", ())), len(getattr(pool, "leaves", ()))
+
+    def _roll_forward_reservoir(self, cursor):
+        """T117a: the boot applies the ledger's join and leave rows that THE reservoir's record lacks
+        (unsaved_structure_rows), on a copy, before any posed actor restores or any lesson replays.
+        Raises, so R2 closes by name, when the two histories disagree, a row does not apply, or a
+        posed row lies between the checkpoint's `cursor` and the first such row (that lesson was
+        taught on the pool without the change; change_reservoir checkpoints first, so never does).
+        Writes nothing: the next checkpoint saves the pool first, and until then a boot repeats this.
+        Not rebuilt here: the born feed a joined unit left (the record's restore does not either)."""
+        rows = unsaved_structure_rows(self.reservoir, self._g9_store.events())
+        if not rows:
+            return
+        if _posed_row_between(cursor, rows[0]):
+            raise ValueError(
+                f"REFUSED: a posed problem was taught after the last checkpoint and before the "
+                f"unsaved {rows[0]['kind']} row of unit {rows[0].get('unit_id')}"
+            )
+        pool = copy.deepcopy(self.reservoir)
+        # row by row: a batched replay appends nothing to the histories the record carries
+        pool.replay_structure(rows, pool_tag=RESERVOIR_POOL_TAG, batch=False)
+        self.reservoir = pool
+        done = ", ".join(f"{r['kind']} {r.get('unit_id')}" for r in rows)
+        note = f"applied {len(rows)} unsaved structure row(s) from the ledger: {done}"
+        was = self._reservoir_restore_note
+        self._reservoir_restore_note = note if was is None else f"{was}; {note}"
+
+    def change_reservoir(self, change):
+        """T117a: the one step that may join a unit to THE reservoir or let one leave.
+        `change(pool, ledger)` journals its rows and applies them (feed_readout's join_sleep_batch or
+        leave_joined_unit); its result is returned. The learner checkpoint is written first and the
+        reservoir after, so no lesson lies between a structure row and the save (lens B, 2026-12-21).
+        When a row was written and not applied, or the save fails, learning closes until a restart,
+        whose boot applies the row (_roll_forward_reservoir). RuntimeError, nothing written: learning
+        already closed, an open posed trial, a checkpoint that does not save, or the live home (the
+        first live join is Luan's). No src caller yet: T117a's own caller is the next build."""
+        from snn_data_lake.growth.growth_loop import Ledger
+
+        with self._r2_lock:
+            if self._r2_fault is not None:
+                raise RuntimeError(f"REFUSED: learning is closed ({self._r2_fault})")
+            if self._g9_on_live_home():
+                raise RuntimeError(
+                    "RESERVOIR_CHANGE_LIVE: no reservoir join or leave on the live home yet"
+                )
+            if self._g9_trial is not None or not self._flush_interaction_learner():
+                raise RuntimeError("REFUSED: an open posed trial, or the checkpoint did not save")
+            try:
+                out = change(self.reservoir, Ledger._over_owner_store(self._g9_store, None))
+            finally:
+                self._settle_structure()
+                # also when `change` raised after its rows were saved: learning is still open.
+                # a solved reader takes up the changed pool now, as the next boot would have it (its line
+                # set is its own, R1): else its copy for the next problem's trial differs from it
+                for actor in (self._g9_actors or {}).values():
+                    if actor.reader.solved is not None:
+                        actor.reader.load_state_dict(actor.reader.state_dict())
+                self.rebind_grid_held(None)  # held grid readers are bound to the pool's size
+            return out
+
+    def _settle_structure(self):
+        """change_reservoir's end: every structure row applied and saved, or learning closed."""
+        try:
+            if unsaved_structure_rows(self.reservoir, self._g9_store.events()):
+                raise RuntimeError("a journaled structure row was not applied to THE reservoir")
+            if self._reservoir_structure() != self._reservoir_flushed_structure:
+                self._flush_reservoir()  # its return is False for an unchanged input map too
+            if self._reservoir_structure() != self._reservoir_flushed_structure:
+                raise RuntimeError("THE reservoir's changed structure did not save")
+        except Exception as exc:
+            self._r2_close("reservoir_structure", exc)
+            raise
 
     def _restore_reservoir(self):
         """D14 / P4d "reservoir state in the lake, rebuilt at start": adopt the lake's
@@ -7577,6 +7714,10 @@ class Brain:
                     "reader_code" not in actor.factory or not self._g9_on_live_home(),
                     "READER_CODE_LIVE: a reader_code carrier on the live home (dormant landing)",
                 )
+                _need(
+                    "path" not in actor.factory or not self._g9_on_live_home(),
+                    "G9_PATH_LIVE: a changed read path is a G9 arm's, never the live home's",
+                )
             except (MemoryError, OSError):
                 raise  # a fault of this boot, not of the carrier: close, refuse nothing
             except Exception as exc:
@@ -7642,7 +7783,51 @@ class Brain:
                 del actors[pid]
         # a refusal the checkpoint's own ledger recorded (an earlier boot's), still refused now
         self._g9_refused_logged = {pid for pid in refused if pid in ledger}
+        self._g9_guard(actors)
+        if population is not None:  # every actor that reads it may have been refused
+            population.judged = False
         return actors, refused
+
+    @staticmethod
+    def _g9_guard(actors):
+        """The out-of-trial deposit guard goes on for restored actors this Brain installs."""
+        for actor in actors.values():
+            actor.population.judged = False
+
+    def _g9_guard_is_on(self):
+        """Before any live append: refused if an install skipped `_g9_guard`, or if a unit that serves a
+        solved problem was left switched off (only a silenced read does that, and it puts it back)."""
+        from snn_data_lake.readout.posed_problem import _need
+
+        off = sorted(p for p, a in (self._g9_actors or {}).items() if a.population.judged)
+        _need(not off, f"OUT_OF_TRIAL_GUARD_OFF: {off} were installed without `_g9_guard`")
+        for pop in {
+            id(a.population): a.population for a in (self._g9_actors or {}).values()
+        }.values():
+            ids = pop.guarded_ids()
+            silent = [u.unit_id for u in pop.units if not u.active and u.unit_id in ids]
+            _need(not silent, f"OUT_OF_TRIAL_SILENCED: unit(s) {silent} serve a solved problem")
+
+    def _g9_chat_deposit_check(self):
+        """Before a chat row's append: an installed context that would teach a guarded unit. Refused
+        after the append (`sync_actor_context`) it would latch all learning until a restart."""
+        from snn_data_lake.readout.posed_problem import _need
+
+        if self._g9_bracket is not None:  # inside a trial's commit the append itself refuses chat
+            return
+        self._g9_guard_is_on()
+        context = self.brain._ixn._g9_context
+        actor = self._g9_actors.get(context["problem_id"]) if context else None
+        if actor is None:
+            return
+        ids = actor.population.guarded_ids()
+        rows = zip(context["units"], context["out_eligible"], strict=True)
+        open_ = [u["unit_id"] for u, mask in rows if u["unit_id"] in ids and any(mask)]
+        _need(
+            not open_,
+            f"OUT_OF_TRIAL_DEPOSIT: this chat turn would teach unit(s) {open_}, which serve a "
+            "solved problem",
+        )
 
     def _reservoir_left_units(self):
         """The unit ids of THE reservoir's joined units that left (the pool's own accessor; a left
@@ -7869,6 +8054,10 @@ class Brain:
                 "reader_code" not in value["factory"] or not self._g9_on_live_home(),
                 "READER_CODE_LIVE: a reader_code bind row on the live home (dormant landing)",
             )
+            _need(
+                "path" not in value["factory"] or not self._g9_on_live_home(),
+                "G9_PATH_LIVE: a changed read path is a G9 arm's, never the live home's",
+            )
             if self._g9_port_mode and (
                 actors or self._g9_population is not None or self._g9_refused
             ):
@@ -7946,7 +8135,8 @@ class Brain:
         else:
             _need(pid in actors, "effect before actual posed owner binding")
             actor = actors[pid]
-            answer = actor.effect(value, event_id=event["event_id"])
+            with actor.population.judging():  # decided when the row was written
+                answer = actor.effect(value, event_id=event["event_id"])
             if op in ("teach", "read"):  # alpha route: a later composite event may name it
                 self._g9_record_answer(event["event_id"], pid, answer)
         actor.last_event_id = event["event_id"]
@@ -8260,6 +8450,67 @@ class Brain:
             del self._g9_consolidate_pass
         return value
 
+    def correct_posed(self, problem_id, turns, new, *, teacher, time):
+        """CORRECTION RULE, item step (plan row G5; docs/handoff/g5-correction-1228/DESIGN-1228.md): `teacher` says
+        the solved problem's saved text `turns` has the answer `new`. ONE transaction: the lessons run on a copy of
+        the problem, every saved answer is read before and after, and the `correct` row is journaled only if the
+        text reads `new` and no other saved answer moved; else a `correct_held` row says why and nothing changes.
+        Only this problem's own reader learns, so no other problem is read here. Never-taught texts whose answer
+        changed are named in the row, not guarded. Returns the row."""
+        from snn_data_lake.readout.posed_problem import _need, correct_teacher
+
+        _need(
+            not self._g9_on_live_home(),
+            "CORRECT_LIVE: a correction has no live caller yet (dormant; the first live use is Luan's)",
+        )
+        correct_teacher(teacher)
+        with self._r2_lock:
+            _need(problem_id in (self._g9_actors or {}), "correct: no such posed actor")
+            _need(self._g9_trial is None, "G9_TRIAL_OPEN: a posed trial is open")
+            parts = [
+                q
+                for q, a in self._g9_actors.items()
+                if problem_id in (a.factory.get("composite") or {}).get("parts", ())
+            ]
+            _need(not parts, f"CORRECT_PART: {parts} are answered through {problem_id}")
+            actor = self._g9_actors[problem_id]
+            turns = [[text, role, None] for text, role, _ in turns]
+            old = actor.read_held(turns)
+            actor.correct_check(turns, old, new)
+            copies, _ = self._g9_copy_slice(self._g9_slice_pids(problem_id))
+            staged = {**self._g9_actors, problem_id: copies[problem_id]}
+            _need(
+                copies[problem_id].held_digest() == actor.held_digest(),
+                "CORRECT_UNSOUND: the copy is not the problem, to the last bit, before any change",
+            )
+            before = self.held_output_record(problem_id)
+            unseen = actor.never_taught()
+            was = [actor.read_held(ep) for ep in unseen]
+            lessons = copies[problem_id]._correct_lessons(turns, new, actor.last_event_id)
+            after = self.held_output_record(problem_id, staged)
+            at = actor.saved_episodes().index(turns)
+            pairs = zip(before["items"], after["items"], strict=True)
+            moved = [k for k, (b, a) in enumerate(pairs) if k != at and b[0] != a[0]]
+            fixed = after["items"][at][0] == new
+            value = {"problem_id": problem_id, "turns": turns, "old": old, "new": new}
+            value |= {"teacher": teacher, "time": time}
+            changed = [
+                [text for text, _, _ in ep]
+                for ep, a in zip(unseen, was, strict=True)
+                if copies[problem_id].read_held(ep) != a
+            ]
+            value["never_taught"] = {"read": len(unseen), "changed": changed}
+            if fixed and not moved:
+                value |= {"op": "correct", "lessons": lessons}
+            else:
+                value |= {"op": "correct_held", "fixed": fixed, "moved": moved}
+            self._g9_correct_pass = problem_id
+            try:
+                self._g9_apply_source(value)
+            finally:
+                del self._g9_correct_pass
+            return value
+
     def retire_posed_unit(self, problem_id, unit_id, *, ledger):
         """The retire guard (C+D 2026-12-05 20:56Z, rule Q; chat leg 21:00Z; folds 21:09Z; row in
         PR 48 BATTERY-OWED-f32.md): a retire of posed actor `problem_id`'s unit `unit_id` as ONE
@@ -8344,6 +8595,10 @@ class Brain:
                     "closed-mask rule: units link to it; retire them first (leaf first)",
                     readers=readers,
                 )
+            # JOIN-TEST-BRAIN-DESIGN-1228.md r2, 3.3: guarded for all who hear it
+            pool = self.reservoir
+            if unit_id in set(pool._unit_ids.values()) - set(pool.left_unit_ids()):
+                return refuse("JOINED: its pool line is live and later problems may hear it")
             context = self.brain._ixn._g9_context
             published = None if context is None else context["problem_id"]
             if context is not None and unit_id in {r["unit_id"] for r in context["units"]}:
@@ -8422,7 +8677,7 @@ class Brain:
 
                     def held(a):
                         return tuple(
-                            a.read_held([[t.text, t.role, None] for t in ep]) == ep[-1].label
+                            a.read_held([[t.text, t.role, None] for t in ep]) == a.newest_label(ep)
                             for ep in epoch
                         )
 
@@ -8462,7 +8717,9 @@ class Brain:
     def _g9_held(actor, epoch, rest=None):
         right = []
         for ep in epoch:
-            right.append(actor.read_held([[t.text, t.role, None] for t in ep]) == ep[-1].label)
+            right.append(
+                actor.read_held([[t.text, t.role, None] for t in ep]) == actor.newest_label(ep)
+            )
             if rest is not None:
                 rest()
         return tuple(right)
@@ -8829,6 +9086,11 @@ class Brain:
                 getattr(self, "_g9_consolidate_pass", None) == value.get("problem_id"),
                 "CONSOLIDATE_ONE_TRANSACTION: a consolidate row goes through consolidate_posed",
             )
+        if value.get("op") in posed_problem.CORRECT_OPS:
+            _need(
+                getattr(self, "_g9_correct_pass", None) == value.get("problem_id"),
+                "CORRECT_ONE_TRANSACTION: a correction goes through correct_posed",
+            )
         if (
             mode == "live"
             and type(value) is dict
@@ -8874,6 +9136,8 @@ class Brain:
                 "READER_CODE_LIVE: reader_code (event.v1/raw, event.v2/ticks2/ticks4, event.v3/vrls160) has no live caller "
                 "yet (dormant landing; the pre-data line in design r1 comes first)",
             )
+        if mode == "live":
+            self._g9_guard_is_on()
         value = self._g9_composite_fill(value, mode)
         value = self._g9_composite_solved(value)
         value = self._g9_trace_marker(value, mode)
@@ -9229,6 +9493,11 @@ class Brain:
                         "retire of a unit another posed actor holds",
                     )
                     staged_actor = self._g9_actors[pid].retired(value, born)
+            if staged_actor is not None and pid in self._g9_actors:
+                # the swap: the population taken in against the one it replaces, before the append
+                self._g9_actors[pid].population.refuse_deposit(
+                    staged_actor.population.units, {value["unit_id"]} if op == "retire" else ()
+                )
             admitted = False
             try:
                 if mode == "trial":  # provisional id; nothing is journaled (fork r1 3.2)
@@ -9485,10 +9754,11 @@ class Brain:
                 raise exc
             return answer
 
-    def _g9_trial_core(self, values):
+    def _g9_trial_core(self, values, repeat=True):
         """WIRING-NOTE-r2 step 1 (A+B 2026-12-27): the training core teaches these lessons, the open
         trial's next ones, in place of the trial door. None, or why the engine must teach them; then
-        nothing has changed. The commit teaches them again, a discard through `_g9_trial_recheck`."""
+        nothing has changed. The commit teaches them again, a discard through `_g9_trial_recheck`.
+        Without `repeat` (v3, STEP-3) the commit is the core's too, unless the band was met with units."""
         from snn_data_lake.readout.posed_problem import PosedRefused, _need, posed_source
         from snn_data_lake.training import many_brains
 
@@ -9496,7 +9766,7 @@ class Brain:
             trial = self._g9_trial
             _need(trial is not None and values, "G9_NO_TRIAL: no posed trial is open")
             pid, first = trial["problem_id"], len(trial["ops"])
-            if self._rewirer is not None:
+            if self._rewirer is not None and self._g9_core_of(pid) != "many_brains.v3":
                 return "SLEPT: this brain has slept"
             if "core" in trial:
                 return "AGAIN: the core taught in this trial already"
@@ -9545,6 +9815,8 @@ class Brain:
             finally:
                 self._g9_actors, self._g9_population = saved
             trial["core"] = (first, *start)
+            if not (repeat or actor.reader.learner._g9_reader_clipped and actor.units):
+                trial["core_commits"] = (lessons, done)
             trial["ops"] += [(sources[x], None) for x in lessons]
             return None
 
@@ -9579,6 +9851,12 @@ class Brain:
             finally:
                 self._g9_trial = trial
 
+    def _g9_core_of(self, pid):
+        """The pose setting `core` of a problem. v3 also teaches a brain that has slept: a night's own
+        learning rewires the chat learner alone, which no posed lesson reads or writes."""
+        binding = self._g9_actors[pid].factory.get("engine_binding") or {}
+        return (binding.get("growth_fix") or {}).get("core")
+
     def _g9_live_core(self, values, repeat):
         """STEP-2-r2 (A+B 2026-12-27): the training core teaches one whole live attempt. None and
         whether the engine repeated it (`repeat`, or the band met with units), or why the engine
@@ -9594,7 +9872,7 @@ class Brain:
             _need(values, "no lesson")
             pid = values[0]["problem_id"]
             actor = self._g9_actors[pid]
-            if self._rewirer is not None:
+            if self._rewirer is not None and self._g9_core_of(pid) != "many_brains.v3":
                 return "SLEPT: this brain has slept", False
             if any("composite" in a.factory for a in self._g9_actors.values()):
                 return "COMPOSITE: a composite is bound", False
@@ -9679,6 +9957,34 @@ class Brain:
             finally:
                 self._g9_attempt_open = False
             return None, repeat
+
+    def _g9_core_exam(self, actor, texts, whole):
+        """STEP-3 (draft): the training core answers an exam's texts. The engine reads the last one
+        again, or all of them (`whole`). ({text: answer}, None), or (None, why the engine must read).
+        Another answer than the engine's, or an error of the core, closes the latch (G9_CORE_EXAM); so
+        does the engine's own refusal of a text the core answered, for the two then disagree."""
+        from snn_data_lake.growth.growth_loop import MACHINE_ERRNO
+        from snn_data_lake.readout.posed_problem import PosedRefused, _need
+        from snn_data_lake.training import many_brains
+
+        with self._r2_lock:
+            try:
+                said = many_brains.answers(actor, texts)
+                for text in texts if whole else texts[-1:]:
+                    _need(
+                        actor.read_held([[text, "probe", None]]) == said[text],
+                        f"the engine answers {text!r} otherwise than the core",
+                    )
+            except many_brains.CoreRefused as exc:
+                return None, str(exc)
+            except BaseException as exc:
+                full = isinstance(exc, OSError) and exc.errno in MACHINE_ERRNO
+                if full or isinstance(exc, MemoryError) or not isinstance(exc, Exception):
+                    raise
+                fault = PosedRefused(f"G9_CORE_EXAM: {type(exc).__name__}: {exc}")
+                self._r2_close("g9_core_exam", fault)
+                raise fault from exc
+            return said, None
 
     def _g9_core_answers(self, actor, lessons, done):
         """STEP-2-r2 section 3: what the reader answers after each lesson. The core's deposits once
@@ -9811,8 +10117,19 @@ class Brain:
             close = {"op": "trial_commit_close", "problem_id": pid, "bracket": "?"}
             close |= {"n_ops": len(ops), "commit": commit}
             posed_source(close)  # a deterministic refusal precedes any append
-            rehearsed = self._practice_rest is not None
-            if rehearsed:  # in pieces: the re-execution comes first, with ticks between
+            rehearsed = self._practice_rest is not None  # in pieces: the engine teaches it again
+            by_core, first = None if rehearsed else trial.get("core_commits"), len(ops)
+            if by_core is not None and len(ops) != trial["core"][0] + len(by_core[0]):
+                by_core = None  # the engine taught on after the core: the whole commit is its own
+            if by_core is not None:  # STEP-3: checked by the engine's `interact` before any row
+                first, actors, _ = trial["core"]
+                try:
+                    self._g9_core_answers(actors[pid], *by_core)
+                except Exception as exc:
+                    self._g9_trial, fault = None, self._g9_core_fault(exc)
+                    self._r2_close("g9_trial_commit", fault)
+                    raise fault from (None if fault is exc else exc)
+            if rehearsed:  # the re-execution comes first, with ticks between
                 self._g9_rehearse(trial, masked, tickets)
                 fault = self._g9_trial_fault()
                 if fault is not None:
@@ -9834,7 +10151,7 @@ class Brain:
             try:
                 self._g9_actors, self._g9_population = staged, staged_population
                 owed = iter(tickets)  # one for each admission, in the trial's order
-                for source, ids in ops:
+                for source, ids in ops[:first]:
                     value = {**json.loads(source), "bracket": opened}
                     if rehearsed:  # its effect stands in the staged slice: only the row is owed
                         self._g9_bracket_ids.append(self._g9_mark_append(value, cursor=False))
@@ -9845,6 +10162,13 @@ class Brain:
                     self._g9_door(value, ticket=next(owed) if ids else None, mode="bracket")
                 if rehearsed:
                     self._g9_name_events(staged, trial["slice"], self._g9_bracket_ids)
+                if by_core is not None:
+                    self._g9_core_bracket(pid, opened, ops[first:], *by_core)
+                    _need(
+                        self._g9_actors[pid].reader.learner._g9_reader_clipped
+                        == trial["actors"][pid].reader.learner._g9_reader_clipped,
+                        "G9_TRIAL_MISMATCH: another clip count than the trial's",
+                    )
                 slice_now = {p: self._g9_actors[p] for p in trial["slice"]}
                 real = list(self._g9_bracket_ids)
                 _need(
@@ -9852,6 +10176,7 @@ class Brain:
                     "G9_TRIAL_MISMATCH: the re-executed slice differs from the trial (masked)",
                 )
                 closed = self._g9_mark_append({**close, "bracket": opened})
+                self._g9_guard(slice_now)
                 self._g9_closed_commits.setdefault(pid, []).append(copy.deepcopy(commit))
                 self._g9_publish_context(self._g9_actors[pid])
                 return closed
@@ -9915,6 +10240,44 @@ class Brain:
                 accept_code_change=self._g9_accept_code_change,
                 population=self._g9_population,
             )
+
+    def _g9_core_bracket(self, pid, opened, ops, lessons, done):
+        """STEP-3: the core's lessons in the open bracket. The rows are the door's own, tagged; then
+        the core's answer goes into the staged actor under their ids. The commit compares the slice."""
+        from snn_data_lake.readout.posed_problem import _need, posed_source
+        from snn_data_lake.training import many_brains
+
+        tagged, eids = {}, []
+        for source, _ in ops:
+            if source not in tagged:
+                tagged[source] = posed_source({**json.loads(source), "bracket": opened})
+            self._g9_bracket_own = True
+            try:
+                eid = self._append_learner_event(
+                    "posed_problem",
+                    {"source": tagged[source], "target": pid, "provenance": "posed"},
+                )
+            finally:
+                self._g9_bracket_own = False
+            _need(type(eid) is str, "common writer refused before effect")
+            eids.append(eid)
+        try:
+            many_brains.install(self._g9_actors[pid], lessons, eids, done)
+        except Exception as exc:
+            fault = self._g9_core_fault(exc)
+            raise fault from (None if fault is exc else exc)
+        self._g9_bracket_ids += eids
+
+    @staticmethod
+    def _g9_core_fault(exc):
+        """The core's error under its own name (void); a full machine keeps its own."""
+        from snn_data_lake.growth.growth_loop import MACHINE_ERRNO
+        from snn_data_lake.readout.posed_problem import PosedRefused
+
+        full = isinstance(exc, OSError) and exc.errno in MACHINE_ERRNO
+        if full or isinstance(exc, MemoryError):
+            return exc
+        return PosedRefused(f"G9_CORE_MISMATCH: {type(exc).__name__}: {exc}")
 
     def _g9_write_abandoned(self):
         """The unclosed brackets' terminators, once per open id, by a boot holding the home write
@@ -10008,6 +10371,10 @@ class Brain:
                 "reader_band" in f or not self._g9_on_live_home(),
                 "READER_BAND_LIVE: a new posed bind on the live home must carry reader_band "
                 "ratchet_v1 (posed-reader band row)",
+            )
+            _need(
+                "path" not in f or not self._g9_on_live_home(),
+                "G9_PATH_LIVE: a changed read path is a G9 arm's, never the live home's",
             )
         if op == "bind" and type(f) is dict:
             # G3 N37.0 (r1 F1, F4): every NEW bind takes this boot's harness rate, stamped here only
@@ -10378,9 +10745,12 @@ class Brain:
                         raise ValueError("R2 closed: checkpoint boundary/carrier is unbound")
                     if checkpoint["schema"] != "r2.v1":
                         raise ValueError("R2 closed: legacy g0c migration is unbound")
-                    staged.load_state_dict(
-                        {"schema": checkpoint["schema"], "tree": checkpoint["tree"]}
-                    )
+                    from snn_data_lake.engine.learner_records import unpack_plans
+
+                    tree = checkpoint["tree"]
+                    if type(tree) is dict and type(tree.get("attrs")) is dict:
+                        unpack_plans(tree["attrs"].get("_g9_carriers"))
+                    staged.load_state_dict({"schema": checkpoint["schema"], "tree": tree})
                     if checkpoint["rewirer"] is not None:
                         from snn_data_lake.sleep.structural_rewiring import StructuralRewiring
 
@@ -10389,6 +10759,7 @@ class Brain:
                     saved_observations = self._r2_validate_observations(
                         checkpoint["sleep_observations"]
                     )
+                self._roll_forward_reservoir(staged._cursor)
                 from snn_data_lake.readout.posed_problem import BracketScan
 
                 # fork r1 change 4: membership by TAG, decided over the whole list first. The scan
@@ -11210,6 +11581,7 @@ class Brain:
                 return ixn.respond(stimulus)  # supported default drive has no mutable zoo
             if kind not in ("teach", "turn") or target not in ixn.responses:
                 raise ValueError("R2 unbound turn kind/target")
+            self._g9_chat_deposit_check()
             try:
                 self._r2_supported(ixn)
                 snapshot = self._r2_snapshot(ixn)
@@ -11411,7 +11783,7 @@ class Brain:
             return False
         import json
 
-        from snn_data_lake.substrate.home import load_state, save_state
+        from snn_data_lake.substrate.home import load_named_state, load_state, save_state
 
         with self._r2_lock:
             if self._r2_fault is not None:
@@ -11461,6 +11833,7 @@ class Brain:
                 # digest here (binding item 2), in the PAYLOAD only: the live learner is never
                 # assigned, so a checkpoint leaves in-memory state as it was (ruling (a), C+D
                 # 2026-12-06); restore re-derives the digest and compares it with the saved one
+                from snn_data_lake.engine.learner_records import pack_plans
                 from snn_data_lake.readout.interaction_learning import _encode_state
 
                 learner = self.brain._ixn.state_dict()
@@ -11470,25 +11843,30 @@ class Brain:
                 attrs["_g9_carriers"] = _encode_state(
                     self._g9_carrier_map(self._g9_actors, bind=True)
                 )
+                pack_plans(attrs["_g9_carriers"])  # the file only, never a digest
                 requested = {
                     **learner,
                     "rewirer": None if self._rewirer is None else self._rewirer.state_dict(),
                     "sleep_observations": self._r2_observations(),
                     "prefix_digest": self._r2_prefix_digest,
                 }
-                if save_state("interaction_learner.json", requested):
-                    return True
-                durable = load_state("interaction_learner.json")
-                encode = lambda value: json.dumps(
-                    value, sort_keys=True, separators=(",", ":"), allow_nan=False
-                )
-                if encode(durable) == encode(requested):
-                    return True  # actual unchanged-blob dedup, not a swallowed failed write
-                raise OSError("R2 checkpoint False without exact durable requested payload")
+                wrote = save_state("interaction_learner.json", requested)
+                if not wrote:
+                    durable = load_state("interaction_learner.json")
+                    encode = lambda value: json.dumps(
+                        value, sort_keys=True, separators=(",", ":"), allow_nan=False
+                    )
+                    # equal: actual unchanged-blob dedup, not a swallowed failed write
+                    if encode(durable) != encode(requested):
+                        raise OSError("R2 checkpoint False without exact durable requested payload")
             except Exception as exc:
                 self._r2_close("checkpoint", exc)
                 self._report_ixn_refusal("R2 checkpoint latched until restart", exc)
                 return False
+            if wrote:  # counted outside the try: a count never closes learning
+                blob = load_named_state("interaction_learner.json")  # from the lake's index
+                self._learner_saved_bytes += len(blob or b"")
+            return True
 
     def _note_sleep_fault(self, site, exc):
         # distinct-from: goal_handle.py -- word overlap only ("note"/"sleep"/"fault"); likewise
@@ -11843,12 +12221,12 @@ def make_brain(**kwargs):
     return Brain(**kwargs)
 
 
-# ==================================================================================================
+# ===========================================================================================
 # L4 (T093) RESUME PROBE -- the producer for evidence/l4-resume-and-the-append-ceiling.md sections 2-3.
 # It ships because the first version of that evidence came from a scratch script that did not survive,
 # and because the ignition counter in that script was broken: it read 0 for every arm while arm A was in
 # fact igniting. Not run by run_selfchecks or main() -- it spawns 3 interpreters per seed.
-# ==================================================================================================
+# ===========================================================================================
 def _resume_child_source(src_root, seed, ticks):
     return (
         "import json, sys\n"
