@@ -1132,3 +1132,9 @@ The number claimed is fixed from the practice's rate per try, before the exam's 
 | PICK solves | no better than random | .5 | .6 | .7 |
 |---|---|---|---|---|
 | both part 1 results | .00 / .00 | .54 / .42 | .98 / .92 | 1.00 / 1.00 |
+
+### 5.9 Dated line, 2026-12-28: step 0 has no fifth attempt; what replaces three phrases of 5.2 (A 09:15Z, B 09:14Z)
+- **Step 0 is growth's own level without units, so it runs four attempts and no fifth.** 5.2 says "every step", so this is a departure. It would lean towards our claim: with three right and only the fourth wrong, a fifth attempt could have shown that no set and no growth was needed.
+- **So such a start counts as "passed at step 0" wherever that counts against the claim** (part 2, uncovered problem; part 3), in every arm alike. It is listed by name in the report, whatever happens later. The engine itself goes on.
+- **5.2's "24 to 30 attempts" and "four or five attempts without a pass"** are overruled by 5.8: steps 1 to 5 end at their second failure.
+- **5.2's "ALL gets as many attempts as PICK had" falls too.** ALL's steps end at their own second failure, so it may get more or fewer. Both counts are printed beside each other wherever ALL is reported.

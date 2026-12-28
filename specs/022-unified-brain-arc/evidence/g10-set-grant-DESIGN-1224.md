@@ -246,7 +246,7 @@ This design clears no blocker by itself. Blocker 4 clears when the build passes 
 | build split | G3's thread | 11 |
 
 ## 14. r5 (2026-12-28): the first piece may be built; section 5 fitted to `exam.v2`
-A (09:04Z) and B (09:03Z) said yes to building the first piece now. **14.1 holds. 14.2 to 14.4 are for A and B to sign before the second piece is built.** Where this section and an earlier one differ, this one counts.
+A (09:04Z) and B (09:03Z) said yes to building the first piece now. **All of section 14 is signed by A (09:15Z) and B (09:14Z); their lines are in.** Where this section and an earlier one differ, this one counts.
 
 ### 14.1 The first piece: sections 3, 4 and 6, as a draft, off by default
 - **Base:** batch 17's head bd37e13ea, on top of the small PR that removes the join (`join_solved`, `pool_lines`), with PR 220 taken in before C and D read. Owner: this thread's row, 2027-02-28. No seat in a batch before the held result is released. Planted sets and fixture seeds only, none of the 14 seeds.
@@ -275,8 +275,8 @@ Five offered sets. Steps 0 to 5, then growth.
 | passes | 3 of 4 right, the fourth among them | **at attempt 4, if it is right and at most one before it failed. If only the fourth failed, at attempt 5, if that one is right** |
 
 - So a second failure always ends a step, and the attempt that passes a step is always its last. A step has two to five attempts.
-- **An attempt** is a new reader from the start weights, one fit (25 epochs, or fewer where `quiet.v1` ends it), then the exam of 128 texts. "Right" means what `exam.v2` calls right.
-- **Its lesson order** comes from the block (place, attempt). Place is the set's place among the start's solved problems, 1 to 5; attempt is 1 to 5. Never the rank, the step, or a count of failed rows. Step 0 keeps growth's own order. ALL uses (its step, attempt) in a block range of its own. A repeated attempt after a stop uses its own block again.
+- **An attempt** is a new reader from the start weights, one fit (25 epochs, or fewer where `quiet.v1` ends it), then the exam of 128 texts. "One fit" in the check `TRY_NOT_TAUGHT` means up to its own end: 25 epochs, or one whole epoch without a busy lesson, and nothing else. Half a fit is still refused. The attempt's row holds how many epochs ran (B). "Right" means what `exam.v2` calls right.
+- **Its lesson order** comes from the block (place, attempt). Place is the set's place among the start's solved problems, 1 to 5; attempt is 1 to 5. Never the rank, the step, or a count of failed rows. Step 0 keeps growth's own order. ALL uses (its step, attempt) in a block range of its own. A repeated attempt after a stop uses its own block again. **These blocks lie in a range that growth's own numbers can't reach,** step 0 and the attempts after a batch included (B).
 - **The ranking** (5.1): 5 sets, 20 refits.
 
 ### 14.3 What is kept, and what each attempt writes
@@ -288,6 +288,7 @@ Every attempt is one trial on a copy. The checks of 5.2 ("was the try real") are
 | right, but not the one that passes the step | **right attempt, not kept:** the same fields. It is no failed exam and no solved row, and gives no set | thrown away |
 | right, and passes the step | none before the commit: its report travels inside the bracket (5.3) | **its gift and its lessons are committed.** This reader is the one kept and read for "solved" |
 
+- No row of the engine holds anything about held-out texts, "right, not kept" included. Only the harness reads those, and only on the kept reader (B).
 - The bracket's report also names the step's earlier attempts, so the solved row shows on its own that the step passed by rule.
 - The commit runs again only the kept attempt's operations.
 - After a stop, the step goes on at the first attempt without a result. The rows before it decide with it whether the step ends.
@@ -296,7 +297,7 @@ Every attempt is one trial on a copy. The checks of 5.2 ("was the try real") are
 
 ### 14.4 When growth opens (replaces "28 rows" in 5.4)
 Growth's first batch is allowed only when all of this is on record, worked out from the brain's own sets as in 5.4:
-1. Step 0 has four attempts and did not pass.
+1. Step 0 has four attempts and did not pass. **Three right and only the fourth wrong is "not passed" for the engine, and it goes on. The exam judges it otherwise:** its text, 5.9.
 2. **Each offered set has a step that ended at its second failure,** in ranked order. No step is missing, none is there twice, and none passed.
 3. In each of those steps the attempts are numbered from 1 without a gap, each with the block that belongs to its place and number. No block is used twice.
 
@@ -312,8 +313,8 @@ Growth's first batch is allowed only when all of this is on record, worked out f
 | 1 | growth is refused with a step missing, a step with one failure, a step that passed, a gap in the numbers, a wrong or repeated block, steps out of order, no rank record, or one that names four of the five sets. It is allowed with steps of two, three, four and five attempts that ended by the rule |
 | 7 | also for a right attempt that is not kept: the saved brain is the same but for its start row and its attempt row |
 | 8 | also a stop between a right attempt and the next one |
-| 10 | no two attempts of a run share a block; the same set gives the same block in every arm but ALL |
+| 10 | no two attempts of a whole run with growth share a block, growth's own included; the same set gives the same block in every arm but ALL |
 | 11 | the right set ranked first is solved at attempt 4 or 5 of step 1, with one grant on record. Ranked third: one grant, after two steps that ended at their second failure |
 | 17, 18 | the count of failed attempts is per step |
 | 21 | with a sixth set left out by the start record, growth opens after the five offered steps |
-| new, 22 | every order of right and wrong over five attempts: the step ends, passes and keeps exactly as the table in 14.2 says |
+| new, 22 | every order of right and wrong over five attempts: the step ends, passes and keeps exactly as the table in 14.2 says. The test makes all 32 orders itself and holds the exam's rule written a second time, not the build's own function (A) |
