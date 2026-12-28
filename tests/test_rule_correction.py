@@ -382,6 +382,7 @@ def test_a_unit_born_for_another_problem_does_not_stop_the_undo(monkeypatch):
 
 def test_a_corrected_rule_can_be_taken_back_exactly_until_something_else_changed(awake):
     brain, actor = awake, awake._g9_actors[PID]
+    actor.factory.pop("rule_undo", None)  # an earlier test may have left its corrected rule here
     with pytest.raises(PosedRefused, match="UNDO_NONE"):
         brain.undo_rule(PID, **WHO)
     before, mark = _answers(brain, PID), actor.held_digest()
