@@ -140,3 +140,39 @@ def test_the_exam_changes_nothing_in_the_reader(brain, ends, monkeypatch):
 
     monkeypatch.setattr(Adapter, "exam", exam)
     assert teach(brain, ONE, SEED, core=CORE).state == "SOLVED" and seen == [True] * 8
+
+
+def test_two_nights_of_practice_are_taught_as_the_engine_teaches_them(small, monkeypatch):
+    """A slept brain: each night's own learning runs before its practice."""
+    from test_night_practice import _made, _night
+
+    def nights(m, core):
+        read = base._exams(m, {ONE: 9, TWO: 9})
+        settings = {} if core is None else {"core": core}
+        practice = sh.night_practice([ONE, TWO], SEED, floor=None, **settings)
+        with base.home.throwaway_home():
+            made = _made(practice)
+            made._session = "0" * len(made._session)
+            try:
+                _night(made)
+                _night(made)
+                assert made.state()["night_practice"] == {"fault": None}
+                assert made._rewirer is not None and made._rewirer.state_dict()["cycles"] > 0
+                ledger = made.grower.ledger
+                assert [ledger.ledger(p).state for p in (ONE, TWO)] == ["SOLVED"] * 2
+                checks = [r["check"] for p in (ONE, TWO) for r in _rows(made, p)]
+                by = [(c.get("taught_by"), c.get("read_by")) for c in checks]
+                return _end(made), made._g9_actors[TWO].reader.learner.neurons, read, by
+            finally:
+                made.close()
+
+    with monkeypatch.context() as m:
+        engine = nights(m, None)
+    with monkeypatch.context() as m:
+        core = nights(m, CORE)
+    assert len(core[3]) == 16 and all(t.startswith(BY) and r.startswith(BY) for t, r in core[3])
+    assert core[2] == engine[2]
+    assert [n.w for n in core[1]] == [n.w for n in engine[1]]
+    # all but the second problem's eight trial digests, which hold the setting's name
+    moved = [at.split("/")[-1] for at, *_ in _differ(engine[0], core[0])]
+    assert moved == ["trial_digest_masked"] * 8

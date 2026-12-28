@@ -9390,7 +9390,7 @@ class Brain:
             trial = self._g9_trial
             _need(trial is not None and values, "G9_NO_TRIAL: no posed trial is open")
             pid, first = trial["problem_id"], len(trial["ops"])
-            if self._rewirer is not None:
+            if self._rewirer is not None and self._g9_core_of(pid) != "many_brains.v3":
                 return "SLEPT: this brain has slept"
             if "core" in trial:
                 return "AGAIN: the core taught in this trial already"
@@ -9473,6 +9473,12 @@ class Brain:
             finally:
                 self._g9_trial = trial
 
+    def _g9_core_of(self, pid):
+        """The pose setting `core` of a problem. v3 also teaches a brain that has slept: a night's own
+        learning rewires the chat learner alone, which no posed lesson reads or writes."""
+        binding = self._g9_actors[pid].factory.get("engine_binding") or {}
+        return (binding.get("growth_fix") or {}).get("core")
+
     def _g9_live_core(self, values, repeat):
         """STEP-2-r2 (A+B 2026-12-27): the training core teaches one whole live attempt. None and
         whether the engine repeated it (`repeat`, or the band met with units), or why the engine
@@ -9488,7 +9494,7 @@ class Brain:
             _need(values, "no lesson")
             pid = values[0]["problem_id"]
             actor = self._g9_actors[pid]
-            if self._rewirer is not None:
+            if self._rewirer is not None and self._g9_core_of(pid) != "many_brains.v3":
                 return "SLEPT: this brain has slept", False
             if any("composite" in a.factory for a in self._g9_actors.values()):
                 return "COMPOSITE: a composite is bound", False
