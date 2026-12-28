@@ -752,3 +752,98 @@ def test_red_a_taught_refusal_not_rolled_back_voids_the_seed(root, monkeypatch):
         with pytest.raises(eg.EngineRefused, match="VOID seed"):
             e.runner(sitting, ledger)
     assert e.void["kind"] == grower.REFUSAL_KIND and e.void["rolled_back"] is False
+
+
+# ---- generations that grow (`SharedPose`, `grow_stream`): bookkeeping on eight texts, no claim ----
+
+GROW = {"exam": "exam.v1", "source": "column.v1"}
+
+
+def _growing(root, monkeypatch, passes, **kw):
+    from tests import test_g3_shared_home as g3
+
+    g3._small(monkeypatch)
+    g3._exams(monkeypatch, passes)
+    kw = {"B": 10_000, "port": True, "fresh_process": False, **kw}
+    return _engine(root, "CARRIED", bind=eg.SharedPose(**GROW), **kw)
+
+
+def _ids():
+    from tests.test_g3_shared_home import ONE, TWO
+
+    return ONE, TWO
+
+
+def test_a_generation_grows_units_and_the_next_one_starts_with_them(root, monkeypatch):
+    one, two = _ids()
+    with _growing(root, monkeypatch, {one: 9, two: 9}) as e:
+        rows = eg.grow_stream(e, [[one], [two]])
+    first, second = rows
+    assert first["carried"] == {} and all(r["solved"] for r in first["rows"] + second["rows"])
+    assert first["rows"][0]["admitted"] == 9 == len(first["after"][one]["units"])
+    assert second["carried"] == first["after"]  # solved, on the same units, after the restart
+    assert second["after"][one] == first["after"][one]  # growing the second took none of them
+    assert len(second["after"][two]["units"]) == 9
+    assert not set(second["after"][two]["units"]) & set(first["after"][one]["units"])
+    for r in first["rows"] + second["rows"]:
+        assert r["ticks"] == r["taught"] == r["by_kind"]["teach"] > 0 and not r["censored"]
+    assert "grown_segment_carry" not in first["receipt"]["not_on_path"]
+
+
+def test_a_stopped_stream_goes_on_at_its_open_generation(root, monkeypatch):
+    one, two = _ids()
+    with _growing(root, monkeypatch, {one: 9, two: 9}) as e:
+        real = e._run_shared
+
+        def stop(sitting, ledger):
+            if sitting.problem_id == two:
+                raise KeyboardInterrupt
+            return real(sitting, ledger)
+
+        monkeypatch.setattr(e, "_run_shared", stop)
+        with pytest.raises(KeyboardInterrupt):
+            eg.grow_stream(e, [[one], [two]])
+        e.brain.close()
+        e.brain = None
+    path = e.root / eg.GENERATIONS_FILE
+    before = path.read_text()
+    path.write_text(before + '{"generation": 1, "torn')
+    with _growing(root, monkeypatch, {one: 9, two: 9}, resume=True) as e:
+        with pytest.raises(eg.EngineRefused, match="another stream"):
+            eg.grow_stream(e, [[two], [one]])
+        rows = eg.grow_stream(e, [[one], [two]])
+    assert path.read_text().startswith(before) and len(rows) == 2
+    assert len(e.receipts) == 1 and rows[1]["rows"][0]["solved"]  # generation 0 was not run again
+
+
+def test_red_a_brain_that_lost_a_solved_problem_stops_the_stream(root, monkeypatch):
+    one, two = _ids()
+    with _growing(root, monkeypatch, {one: 9, two: 9}) as e:
+        real, calls = eg.grown, []
+
+        def lost(brain):
+            calls.append(1)
+            return {} if len(calls) == 3 else real(brain)  # the second generation's boot
+
+        monkeypatch.setattr(eg, "grown", lost)
+        with pytest.raises(eg.EngineRefused, match="did not carry"):
+            eg.grow_stream(e, [[one], [two]])
+
+
+def test_red_shared_generations_refuse_what_they_cannot_do(root, monkeypatch):
+    from pathlib import Path
+
+    one, _ = _ids()
+    root = Path(root)
+    with pytest.raises(eg.EngineRefused, match="port=True"):
+        _engine(root / "a", "CARRIED", bind=eg.SharedPose(**GROW))
+    with pytest.raises(eg.EngineRefused, match="CARRIED"):
+        _engine(root / "b", "AMNESIC", bind=eg.SharedPose(**GROW), port=True)
+    with _growing(root / "c", monkeypatch, {one: 9}, B=100) as e:
+        for bad in ([["ii.xor"]], [[one], [one]], [[one], []]):
+            with pytest.raises(eg.EngineRefused, match="names each gs. problem once"):
+                eg.grow_stream(e, bad)
+        with pytest.raises(eg.EngineRefused, match="does not cover its whole allowance"):
+            eg.grow_stream(e, [[one]])
+        with pytest.raises(eg.EngineRefused, match="no fork"):
+            e.fork_generation(root, None, [])
