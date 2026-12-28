@@ -97,7 +97,7 @@ def main():
     for arm in sys.argv[3].split(","):
         t0 = time.process_time()
         kind, _, mode = arm.partition(":")
-        slow = {"frac": 0.25, "decay": 0.99} if kind == "slowpool" else None
+        slow = {"frac": 0.25, "decay": float(mode or 0.99)} if kind == "slowpool" else None
         pool = make_reservoir(seed, slow_units=slow)
         sets = sc = None
         if kind in KINDS:

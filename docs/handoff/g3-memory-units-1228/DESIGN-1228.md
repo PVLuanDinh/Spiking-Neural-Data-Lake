@@ -1,8 +1,9 @@
-# G3: grown units with memory, test arms (design r2, 2026-12-28)
+# G3: grown units with memory, test arms (design r3, 2026-12-28)
 
 Part 11 of UNBUILT-PARTS-1228.md. For reviewers A and B. Nothing in `src/` is written yet.
 r2 answers A's points of 06:58Z on r1 (8ea76e88aece): shuffled arm and its sentence (4.1, 5), the real cleared-state check
 (4, P4), a longer gap (4.2, now the main problem), the October rule (3a), what a latch can't do (4.3), dates and splits.
+r3 answers A's two points of 07:13Z on r2 (18548e1a789e): the fairest slow pool (4.2, P5, more seeds) and the digest in the row (3a).
 Basis: `g3-growth-loop.md` 2.4 ("state deficit: neuron_zoo memory kinds, selected the same way"), 2.7 (matched arms),
 2.9 C5, amendment 2026-10-06 (state branch). Base code: a7c01ed0c (batch 19, PR 255).
 
@@ -59,13 +60,16 @@ of the same 480 lessons. A seed solved by the first attempt grows nothing and co
   That row takes the place of October's one `ctxread` row per turn, whose hooks (`route_text`, `learn_turn`) the posed path
   doesn't use. `read_held` writes no row and its state is thrown away.
 - **The rebuild test.** `grown_code.reconstruct_state(units, turns, digest)` steps fresh units through a row's turns and must
-  equal the live state exactly. The live hook keeps a sha256 over the turns it stepped. A dropped turn, two swapped turns and
+  equal the live state exactly. `digest` is a sha256 of the
+  episode's turns, worked out before the step and written in that same row, only when a memory unit is live, so old rows keep
+  their bytes. The test runs after a restart too. For the judged episodes, which write no row, the counted run's result keeps
+  the digest of each. A dropped turn, two swapped turns and
   a changed turn must each be refused as `stale_state`, also where the state itself would come out the same.
 - Deposits made while a memory unit is live stay excluded from redo eligibility, as October's interim rule says.
 
 ## 4. Practice (exploratory, spent seeds 261003-261010, never evidence)
 
-`practice.py.txt` is the posed read's arithmetic without a Brain: units present from the first lesson, 32 held-out reads.
+`practice.py.txt` (`practice.py` in the shared folder) is the posed read's arithmetic without a Brain: units present from the first lesson, 32 held-out reads.
 Its `none` and slow-pool numbers equal G5's practice to three places. "Solved" is 29 of 32, G5's line.
 
 | arm | f64 mean | f64 solved | f256 mean | f256 solved | f16 mean |
@@ -90,29 +94,38 @@ Three things to know before signing:
    result carries: **"grown units with memory solve it; nothing here shows that growth picked them."** Before a text says that
    growth chooses memory units, or anything is adopted, there must be a problem where the shuffled source solves at most
    half of the seeds.
-2. **The slow pool nearly does as well at 64 fillers (7 of 8) and fails at 256 (1 of 8, as without it).** It fades, the units
-   don't. That is why 256 is the counted problem.
+2. **How slow the slow pool is matters.** At 64 fillers the 0.99 pool nearly does as well (7 of 8). At 256 fillers a quarter of
+   the units at each decay gives:
+
+   | decay | 0.99 | 0.995 | 0.998 | 0.999 |
+   |---|---|---|---|---|
+   | solved | 1 of 8 | 1 of 8 | 3 of 8 | **4 of 8** |
+   | mean | 0.637 | 0.680 | 0.824 | **0.848** |
+
+   0.999 is the best and also harmless at 16 fillers (1.000, 8 of 8). P5 uses it. It holds the cue half of the time, the
+   units always did. All four were chosen on these eight seeds.
 3. **What these units can't do.** The autapse is a latch. So is the dendritic unit: its plateau re-ignites itself under the
    class's defaults. Only the end of the episode clears them. They can't replace one word by a later one, and the living
    brain has no episode end. ALIF fades slowly (0.72 of its trace after 65 turns, 0.28 after 257). This stands beside any pass.
 
-## 5. Pass mark (a later counted run, 16 fresh seeds, not claimed)
+## 5. Pass mark (a later counted run, 28 fresh seeds, not claimed)
 
 Each kind is judged alone at 0.05 / 3. A kind PASSES when all five hold:
 
-- P1: at f256 it solves at least 13 of 16 seeds, and its mean is at least 0.90;
+- P1: at f256 it solves at least 23 of 28 seeds, and its mean is at least 0.90;
 - P2: at f256 an exact one-sided sign test on solved seeds, kind against its partner, gives p <= 0.0167;
 - P3: at f16 its mean is no more than 0.02 below `none`;
 - P4: at f256 the very units the kind grew, taught and read with their state cleared every turn, solve at most the partner's
   count plus two;
-- P5: at f256 the same sign test against the slow pool gives p <= 0.0167. If only P5 fails, the text says that growth has no
+- P5: at f256 the same sign test against the slow pool at decay 0.999 gives p <= 0.0167. If only P5 fails, the text says that growth has no
   job here yet.
 
 Reported, never a gate: the shuffled source for each kind, random word sets, static, f64, steps and stored numbers per unit.
 No kind is called best. All three failing is reported as fully as a pass. A pass turns nothing on.
 
-**Sample size (P1).** 16 seeds. If a kind truly solves 95% of seeds, P1's count passes with chance 0.993 (0.93 at 90%).
-If its partner or the slow pool solves 25%, P2 or P5 passes with chance 0.97; at 40%, 0.84. P2 and P5 are the binding lines.
+**Sample size (P1).** 28 seeds, up from 16 because the slow pool at 0.999 solves about half. If a kind truly solves 95% of
+seeds, P1's count passes with chance 0.998 (0.945 at 90%). P5 passes with chance 0.944 against a pool that solves 50% and 0.787
+against one that solves 60%. P2 passes with chance over 0.99 against a partner that solves 25%. P5 is the binding line.
 
 ## 6. The build (small, off by default)
 
