@@ -284,8 +284,8 @@ def test_inherited_encoder_row_fires_the_pool_unit_exactly_where_the_grown_unit_
 
 
 def test_a_unit_whose_words_come_early_still_fires_in_the_pool():
-    """The code is read at T_POST; a unit is judged at its own window, the step after the last of its
-    words in rank order. Every pair of the five word places: the pool unit fires where it does."""
+    """The code is read at T_POST; a unit is judged at its own window, one step after the last of
+    its words in rank order. For every pair of the five word places the two fire alike."""
     import itertools
 
     from snn_data_lake.growth.feed_readout import inherited_encoder_row
