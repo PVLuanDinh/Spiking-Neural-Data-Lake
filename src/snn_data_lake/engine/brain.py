@@ -8476,16 +8476,13 @@ class Brain:
             old = actor.read_held(turns)
             actor.correct_check(turns, old, new)
             tried = trial()
-            staged = {**self._g9_actors, problem_id: tried}
-            before = self.held_output_record(problem_id)
-            unseen = actor.never_taught()
+            saved, unseen = actor.saved_episodes(), actor.never_taught()
+            before = [actor.read_held(ep) for ep in saved]
             was = [actor.read_held(ep) for ep in unseen]
             lessons = tried._correct_lessons(turns, new, actor.last_event_id)
-            after = self.held_output_record(problem_id, staged)
-            at = actor.saved_episodes().index(turns)
-            pairs = zip(before["items"], after["items"], strict=True)
-            moved = [k for k, (b, a) in enumerate(pairs) if k != at and b[0] != a[0]]
-            fixed = after["items"][at][0] == new
+            after, at = [tried.read_held(ep) for ep in saved], saved.index(turns)
+            moved = [k for k, a in enumerate(after) if k != at and a != before[k]]
+            fixed = after[at] == new
             value = {"problem_id": problem_id, "turns": turns, "old": old, "new": new}
             value |= {"teacher": teacher, "time": time}
             changed = [
