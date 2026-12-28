@@ -1732,10 +1732,16 @@ def posed_source(value):
             and type(base) is dict
             and type(base.get("lessons", ""))
             is str  # a web group's own list of lessons, its sha256
+            # a group of problems: what its two parts say about each of its own texts
+            and type(base.get("said", [])) is list
+            and all(
+                type(pair) is list and [type(a) for a in pair] == [str, str]
+                for pair in base.get("said", [])
+            )
             and (
-                set(base) - {"lessons"} == {"parts", "probe"}
+                set(base) - {"lessons", "said"} == {"parts", "probe"}
                 # SRC DIGEST ROW one-way door: a port Brain's row names held_out.v1 and its key
-                or set(base) - {"lessons"}
+                or set(base) - {"lessons", "said"}
                 == {"parts", "probe", "digest_v", "held_out_key", "held_out_records"}
                 and base["digest_v"] == HELD_OUT_V
                 and type(base["held_out_key"]) is str
@@ -1887,8 +1893,21 @@ def posed_source(value):
             type(said) is list and all(words(pair) and len(pair) == 2 for pair in said),
             "rule correction: said, two part answers for each saved text of a group",
         )
+        probe = value.get("probe")  # a group of recipes: the questions of its mark (`_rule_probe`)
         need(
-            set(value) - {"said"}
+            "probe" not in value
+            or said
+            and type(probe) is dict
+            and set(probe) == {"case", "read", "changed", "fixed", "harmed"}
+            and all(places(probe[k]) for k in ("case", "changed", "fixed"))
+            and len(probe["case"]) == 2
+            and places([probe["read"]])
+            and type(probe["harmed"]) is dict
+            and all(k.isdecimal() and words(v) and len(v) == 2 for k, v in probe["harmed"].items()),
+            "rule correction: probe, the mark's questions of a group of recipes: fixed, and harmed [right, now]",
+        )
+        need(
+            set(value) - {"said", "probe"}
             == common | {"words", "texts", "old", "new", "teacher", "time", "case", "rest"} | own
             and words([value[k] for k in ("old", "new", "teacher", "time")])
             and words(value["words"])
@@ -2093,7 +2112,14 @@ SOLVED_LEARNED = "SOLVED-LEARNED"
 #: Q4 (A+B): one install per night until a timing row sizes it
 CONSOLIDATE_PER_NIGHT = 1
 #: factory entries written by rows AFTER the bind (never bind fields)
-POST_BIND_MARKS = ("composite_solved", "installed", "corrections", "rule_undo", "path_held")
+POST_BIND_MARKS = (
+    "composite_solved",
+    "installed",
+    "corrections",
+    "rule_undo",
+    "rule_probe",
+    "path_held",
+)
 #: teach_cap's registered source (A+B 2026-12-07 11:05Z item 3 owed line 1; per-problem 11:14Z): 400
 #: teach EPOCHS, the L1 cap of amendment A1 (c1040d31, stated before data). The door counts teach
 #: EVENTS (one learn_part_d_episode = one item), so a bind's cap is teach_cap_for(problem, seed)
@@ -4289,11 +4315,8 @@ class PosedActor:
         )
         if group:
             _need(
-                "web" in self.factory["composite"],
-                "RULE_RECIPES: a group of recipes must also be judged on never-taught texts; not built yet",
-            )
-            _need(
-                new in web_labels(self.factory, ["yes", "no"]),
+                "web" not in self.factory["composite"]
+                or new in web_labels(self.factory, ["yes", "no"]),
                 "RULE_FACT: the answer of a group that hears facts is yes or no",
             )
             _need(
@@ -4446,6 +4469,7 @@ class PosedActor:
             )
             _need(used == value["lessons"], "CORRECT_REPLAY: not the lessons the trial took")
             row = {k: value[k] for k in ("old", "new", "teacher", "time")}
+            probed = self.factory.get("rule_probe")
             self.factory = {
                 **self.factory,
                 "corrections": [
@@ -4461,6 +4485,13 @@ class PosedActor:
                     "learner": before,
                 },
             }
+            if "probe" in value:
+                self.factory["rule_undo"]["probe"] = probed
+                fixed = dict.fromkeys(map(str, value["probe"]["fixed"]), value["new"])
+                self.factory["rule_probe"] = {
+                    "fixed": {**(probed or {}).get("fixed", {}), **fixed},
+                    "harmed": value["probe"]["harmed"],
+                }
         if value["op"] == "correct_rule_undo":
             undo, saved = self.factory["rule_undo"], self.saved_episodes()
             self.reader.learner._restore_snapshot(json.loads(undo["learner"]))
@@ -4474,6 +4505,10 @@ class PosedActor:
                 **{k: v for k, v in self.factory.items() if k != "rule_undo"},
                 "corrections": [*self.factory["corrections"], *rows],
             }
+            if "probe" in undo:
+                self.factory["rule_probe"] = undo["probe"]
+                if undo["probe"] is None:
+                    del self.factory["rule_probe"]
         self.last_event_id = event_id
         return None
 

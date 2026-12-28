@@ -119,16 +119,29 @@ def _try(brain, said, at, teacher):
     if "words" in said:
         row = brain.correct_rule(pid, *_labels(brain, said), **who)
         n, (follow, read), rest = len(row["texts"]), row["case"], row["rest"]
+        mark = row.get("probe")  # a group of recipes: the questions its later checks ask
         if row["op"] == "correct_rule":
+            harmed = len(mark["harmed"]) if mark else 0
+            also = (
+                f" {harmed} of my own check questions outside it answer wrong now."
+                if harmed
+                else ""
+            )
             return (
                 f"done: {n} saved answers of {pid} are {_spoken(brain, pid, row['new'])} now, and so are all {read} "
-                f"{'new questions' if 'said' in row else 'texts'} of this kind that I was never taught. No other "
-                f"saved answer changed. Of {rest['read']} other new ones, {len(rest['changed'])} changed."
+                f"{'texts' if mark or 'said' not in row else 'new questions'} of this kind that I was never taught. No other "
+                f"saved answer changed. Of {rest['read']} other new ones, {len(rest['changed'])} changed.{also}"
             )
         return (
             f"not changed: I tried it on a copy of {pid}. {len(row['missed'])} of {n} saved answers did "
             f"not take it, {len(row['moved'])} others moved, {follow} of {read} new texts of this kind "
             f"followed, and {len(rest['changed'])} of {rest['read']} other new texts changed."
+            + (
+                f" Of my own check questions {mark['case'][0]} of {mark['case'][1]} followed, {len(mark['changed'])} "
+                f"of {mark['read']} others changed and {len(mark['harmed'])} would be wrong."
+                if mark
+                else ""
+            )
         )
     actor = (brain._g9_actors or {}).get(pid)
     saved = [] if actor is None else actor.saved_episodes()
