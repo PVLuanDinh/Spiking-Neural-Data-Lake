@@ -203,7 +203,10 @@ LABEL_READS = {
         "ServedGrowthAdapter._fill": OPEN,
         "MemoryGrowthAdapter._taught_episodes": OPEN,
     },
-    "readout/posed_problem.py": {"PosedActor.newest_label": "the rule itself"},
+    "readout/posed_problem.py": {
+        "PosedActor.newest_label": "the rule itself",
+        "relearn_check": "a corrected problem is refused first (RELEARN_CORRECTED)",
+    },
     "instruments/engine_generation.py": {
         "examinee_session.teach": OWN,
         "ServedFeed._work.teach": OWN,

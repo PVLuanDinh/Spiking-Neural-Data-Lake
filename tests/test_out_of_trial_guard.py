@@ -496,6 +496,8 @@ LISTED = {
     "instruments/joint_mask_search.py": {"SolvedMaskProblem._masked"},
     # the units whose cells step through one episode: read, never written back
     "growth/neuron_zoo.py": {"MemoryCells.__init__"},
+    # a copy for one held read, with the units it hears and no other
+    "readout/saved_reads.py": {"on_own_units"},
     # another `units`: not grown units
     "plasticity/competitive_learning.py": {"CompetitiveLearner.__init__"},
 }
