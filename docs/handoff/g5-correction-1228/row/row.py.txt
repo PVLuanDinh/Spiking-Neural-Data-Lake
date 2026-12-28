@@ -1,0 +1,121 @@
+"""The counted correction row, one seed (ROW-PLAN-1228.md). One json line.
+
+usage: python -P row.py.txt CELL SEED [--dev]
+
+CELL vrls160: c1d, event.v3/vrls160, 1,600 lessons through the posed door, no unit.
+CELL grown:   c1d, event.v1/raw, taught and grown by the engine's own loop until its check solves it.
+Then, each from the solved state: `one` (Brain.correct_posed on every saved text), `same` (the control: 50 more lessons
+of the text's own answer) and `pile` (every fourth text, one after the other). Every answer is read after each.
+"""
+
+import json
+import runpy
+import sys
+
+DEV = {"vrls160": range(261300, 261316), "grown": range(9900, 9908)}
+BLOCK = {"vrls160": (), "grown": ()}  # filled at the freeze; empty, every block seed is refused
+WHO = {"teacher": "test:row", "time": "2026-12-28T00:00:00Z"}
+FLIP = {"GREET": "GOAL", "GOAL": "GREET"}
+SAME = 50
+
+
+def taught(eb, seed):
+    """(brain, facts): c1d taught 1,600 lessons to vrls160 and marked solved, as in look3.py.txt."""
+    from snn_data_lake.readout import taught_problems as tp
+
+    code = "event.v3/vrls160"
+    driver = runpy.run_path("docs/handoff/readout-encoding/posed-reader-benchmark-1225/driver.py.txt")
+    driver["ARMS"][code] = (code, "RSTDP_D", False)
+    brain = eb.make_brain(seed=seed, persist=True)
+    brain.bind_part_d_reader(driver["factory"]("c1d", code, seed, list(brain.brain._ixn.responses)))
+    actor = brain._g9_actors["c1d"]
+    masks = {
+        "neuron_mask": [True] * len(actor.reader.learner.neurons),
+        "return_mask": [True] * len(actor.port.rows),
+        "return_neutered": False,
+    }
+    for epoch in tp.PROBLEMS["c1d"].teach_epochs(seed, 50):
+        for ep in epoch:
+            brain.learn_part_d_episode("c1d", ep, **masks)
+    brain._g9_apply_source({"op": "solved", "problem_id": "c1d"})
+    return brain, {"units": 0, "attempts": 0}
+
+
+def grown(seed):
+    """(brain, facts): c1d as the growth confirmation's first problem, grown by its own loop."""
+    from snn_data_lake.instruments import growth_confirm as gc
+
+    brain = gc.make(seed)
+    gc.open_first(brain, seed, ("c1d",))
+    _, rec, _, _ = gc.teach(brain, "c1d", seed, "learned", gc.EPOCHS)
+    return brain, {"units": len(brain._g9_actors["c1d"].units), "attempts": rec.attempts}
+
+
+def same(actor, turns):
+    """The control: SAME more lessons of the answer the text already has, by the reader's own lesson step."""
+    from snn_data_lake.readout import posed_problem as pp
+
+    learner = actor.reader.learner
+    x = actor._turn_features(pp.reservoir_fork(actor.reader.reservoir_of()), turns, learner.tau, {})[0]
+    old = learner.respond(x)
+    for _ in range(SAME):
+        if actor.reader.code == pp.READER_CODE_VRLS:
+            learner.interact(x, old, _key=turns[-1][0], _event_id=actor.last_event_id)
+        else:
+            value = {"turns": turns, "neuron_mask": [True] * len(learner.neurons)}
+            actor._reader_label_1a(value, actor.last_event_id, x, learner.respond(x), old)
+
+
+def main(cell, seed, flag):
+    from snn_data_lake.engine import brain as eb
+    from snn_data_lake.readout import taught_problems as tp
+    from snn_data_lake.substrate import home
+
+    if seed not in {"": BLOCK, "--dev": DEV}[flag][cell]:
+        raise SystemExit(f"REFUSED: {cell} {seed} {flag}")
+    rows = []
+    with home.throwaway_home():
+        home.require_isolated_home()
+        brain, facts = taught(eb, seed) if cell == "vrls160" else grown(seed)
+        try:
+            actor = brain._g9_actors["c1d"]
+            out = {"cell": cell, "seed": seed, "flag": flag, "solved": actor.reader.solved is not None, **facts}
+            saved, unseen = actor.saved_episodes(), actor.never_taught()
+
+            def reads(episodes):
+                return [actor.read_held(ep) for ep in episodes]
+
+            first, first_unseen, state = reads(saved), reads(unseen), actor.snapshot()
+            (epoch,) = tp.PROBLEMS["c1d"].teach_epochs(seed, 1)
+            out["wrong"] = sum(a != ep[-1].label for a, ep in zip(first, epoch, strict=True))
+            out |= {"saved": len(saved), "never_taught": len(unseen)}
+            if out["solved"] and out["wrong"] == 0:  # else no correction is tried and the seed fails
+
+                def note(way, k, op, want, lessons):
+                    moved = [i for i, (n, w) in enumerate(zip(reads(saved), want, strict=True)) if n != w]
+                    spread = [i for i, (a, b) in enumerate(zip(reads(unseen), first_unseen, strict=True)) if a != b]
+                    rows.append([way, k, op, moved, spread, lessons])
+
+                for way in ("one", "same", "pile"):
+                    actor.rollback(state)
+                    want = list(first)
+                    for k in range(0, len(saved), 4 if way == "pile" else 1):
+                        if way != "pile":
+                            actor.rollback(state)
+                            want = list(first)
+                        if way == "same":
+                            same(actor, saved[k])
+                            note(way, k, "same", want, SAME)
+                            continue
+                        row = brain.correct_posed("c1d", saved[k], FLIP[first[k]], **WHO)
+                        want[k] = FLIP[first[k]]  # a refused correction leaves the text wrong here: not clean
+                        note(way, k, row["op"], want, row.get("lessons", 0))
+            if brain._r2_fault is not None:
+                raise SystemExit(f"VOID: {brain._r2_fault}")
+        finally:
+            brain.close()
+    print(json.dumps({**out, "rows": rows}))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], int(sys.argv[2]), "".join(sys.argv[3:]))
