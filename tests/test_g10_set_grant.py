@@ -538,8 +538,8 @@ def test_an_offer_on_the_live_home_is_refused(brain, monkeypatch):
 
 @pytest.mark.parametrize("kept", [True, False])
 def test_a_problem_that_was_given_a_set_grows_no_units(brain, monkeypatch, kept):
-    """One set or units of its own, never both. A gift that was not kept forbids nothing. The refused
-    batch is spent and its birth rows stay, as for any admission the door refuses."""
+    """One set or units of its own, never both. A gift that was not kept forbids nothing. The
+    refused batch is spent and its birth rows stay, as for any admission the door refuses."""
     loop = _posed(brain)
     if kept:
         _give(brain)
