@@ -9586,7 +9586,8 @@ class Brain:
     def _g9_core_exam(self, actor, texts, whole):
         """STEP-3 (draft): the training core answers an exam's texts. The engine reads the last one
         again, or all of them (`whole`). ({text: answer}, None), or (None, why the engine must read).
-        Another answer than the engine's, or an error of the core, closes the latch (G9_CORE_EXAM)."""
+        Another answer than the engine's, or an error of the core, closes the latch (G9_CORE_EXAM); so
+        does the engine's own refusal of a text the core answered, for the two then disagree."""
         from snn_data_lake.growth.growth_loop import MACHINE_ERRNO
         from snn_data_lake.readout.posed_problem import PosedRefused, _need
         from snn_data_lake.training import many_brains
@@ -9742,6 +9743,8 @@ class Brain:
             close |= {"n_ops": len(ops), "commit": commit}
             posed_source(close)  # a deterministic refusal precedes any append
             by_core, first = trial.get("core_commits"), len(ops)
+            if by_core is not None and len(ops) != trial["core"][0] + len(by_core[0]):
+                by_core = None  # the engine taught on after the core: the whole commit is its own
             if by_core is not None:  # STEP-3: checked by the engine's `interact` before any row
                 first, actors, _ = trial["core"]
                 try:
@@ -9749,7 +9752,7 @@ class Brain:
                 except Exception as exc:
                     self._g9_trial, fault = None, self._g9_core_fault(exc)
                     self._r2_close("g9_trial_commit", fault)
-                    raise fault from exc
+                    raise fault from (None if fault is exc else exc)
             staged_slice, staged_population = self._g9_copy_slice(trial["slice"])
             committed = (self._g9_actors, self._g9_population)
             staged = {**self._g9_actors, **staged_slice}
@@ -9819,7 +9822,8 @@ class Brain:
         try:
             many_brains.install(self._g9_actors[pid], lessons, eids, done)
         except Exception as exc:
-            raise self._g9_core_fault(exc) from exc
+            fault = self._g9_core_fault(exc)
+            raise fault from (None if fault is exc else exc)
         self._g9_bracket_ids += eids
 
     @staticmethod

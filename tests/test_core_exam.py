@@ -129,6 +129,25 @@ def test_a_refusal_leaves_the_exam_to_the_engine(brain, ends, monkeypatch, why):
     assert all(by.startswith(f"engine: {why}") for by in _read_by(brain))
 
 
+def test_the_exam_hears_the_reservoir_as_it_is_now(brain, ends, monkeypatch):
+    """The reservoir moves after the lessons: `read_held` takes a new fork, and so the core."""
+    real, seen = mb.answers, []
+
+    def moved(actor, texts):
+        was, pool, w_in = real(actor, texts), actor.reader.drive._pool, brain._reservoir_of().w_in
+        w_in[:] = w_in[::-1].copy()
+        now, kept = real(actor, texts), actor.reader.drive._pool is pool
+        same = now == {t: actor.read_held([[t, "probe", None]]) for t in texts}
+        w_in[:] = w_in[::-1].copy()
+        seen.append((same, now != was, kept))
+        return was
+
+    monkeypatch.setattr(mb, "answers", moved)
+    assert teach(brain, ONE, SEED, core=CORE).state == "SOLVED"
+    assert {(same, kept) for same, _, kept in seen} == {(True, True)}
+    assert any(differs for _, differs, _ in seen)
+
+
 def test_the_exam_changes_nothing_in_the_reader(brain, ends, monkeypatch):
     from test_core_wiring import _whole
 
