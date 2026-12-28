@@ -43,7 +43,8 @@ a teacher who is not a person.
 learns nothing and needs no limit. It is refused once the problem was changed again (`UNDO_LATER`). It exists because
 saying the old rule again is a new correction, and the four limits can hold it: 1 of 32 on the grown practice brains.
 
-The journal keeps every row. The reader keeps one correction per text, so later checks count the new answer as right.
+The journal keeps every row. The undo keeps about 175 KB in the save of a problem with a corrected rule. The reader
+keeps one correction per text, so later checks count the new answer as right.
 
 ## 3. What practice showed (old seeds, exploratory, never evidence)
 
@@ -110,11 +111,13 @@ problem, his word is one saved text and goes through the item step. Also second 
 ## 6. Owed before any live use
 
 1. Luan's yes, on a card that names what changes.
-2. A correction runs on the brain's own thread for up to a few seconds, and a queued E-STOP waits that long. It needs a
+2. A correction runs on the brain's own thread for 3 to 5 seconds on the cloud machine, and a queued E-STOP waits that
+   long. It needs a
    worker or a time limit first.
 3. The cockpit's chat has no password. Any program under Luan's Windows account could type a correction, as it can type
    any chat line today.
-4. A limit on how much a correction may write in a night, together with the practice thread's write limit.
+4. The undo's copy counted in that size, and a limit on how much a correction may write in a night, together with the
+   practice thread's write limit.
 5. A run with the PC's perception files, on a copy of the live lake.
 
 ## 7. What A and B are asked

@@ -35,8 +35,8 @@ from snn_data_lake.substrate import home as _home
 
 LINE = re.compile(r"[Cc]orrect (\S+): (?:(every )?(.+) = (\S+)|undo)")
 TEACHER = "person:owner"
-#: refusals that pass by themselves: the line waits
-LATER = ("G9_TRIAL_OPEN",)
+#: refusals that pass by themselves, or by the owner's yes: the line waits
+LATER = ("G9_TRIAL_OPEN", "CORRECT_LIVE")
 
 
 def folder():
@@ -107,7 +107,7 @@ def step(brain):
     from snn_data_lake.readout.posed_problem import PosedRefused
 
     told = {}
-    if brain._g9_on_live_home() or brain._r2_fault is not None or brain._practising:
+    if brain._r2_fault is not None or brain._practising:
         return told
     for path in sorted(folder().glob("*.json")):
         try:
@@ -136,13 +136,16 @@ def step(brain):
 
 def chat(brain, message):
     """The chat's answer to a person's correction line, or None if it is none."""
+    from snn_data_lake.readout.posed_problem import PosedRefused
+
     said = parse(message)
     if said is None:
         return None
-    if brain._g9_on_live_home():
-        return "I cannot be corrected yet: CORRECT_LIVE: the first live use is Luan's."
-    if said["problem"] not in (brain._g9_actors or {}):
-        return f"I know no problem called {said['problem']}."
+    try:
+        brain._correct_copy(said["problem"], TEACHER)  # what every correction asks first
+    except PosedRefused as exc:
+        if not str(exc).startswith("G9_TRIAL_OPEN"):
+            return f"not changed: {exc}"
     name = say(message).name
     return step(brain).get(name) or (
         "I will try this rule on a copy when I sleep."

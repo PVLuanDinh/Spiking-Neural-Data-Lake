@@ -199,7 +199,7 @@ def test_only_a_person_can_correct(awake):
     assert out["route"] != "correction" and _answers(awake, PID) == before
     assert not list(corrections.folder().glob("*"))
     assert awake.respond("you are correct: it is = so", human=True)["route"] != "correction"
-    assert "no problem called c9x" in awake.respond("correct c9x: a = GOAL", human=True)["reply"]
+    assert "no such posed actor" in awake.respond("correct c9x: a = GOAL", human=True)["reply"]
 
 
 def test_a_line_waits_for_what_passes_and_is_told_what_does_not(awake, monkeypatch):
