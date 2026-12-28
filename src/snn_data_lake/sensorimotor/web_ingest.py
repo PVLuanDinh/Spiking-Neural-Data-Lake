@@ -53,11 +53,15 @@ SSRF firewall (the security boundary):
 """
 
 import argparse
+import contextlib
 import ipaddress
+import os
 import re
 import socket
+import time
 import urllib.error
 import urllib.request
+import uuid
 from urllib.parse import urlparse
 
 SAFE_SCHEMES = ("http", "https")
@@ -269,8 +273,23 @@ def fetch_corpus(
     if strip_html:
         text = html_to_text(text)
     rec = guard(text, license_id, url)  # raises LicenseRefused before anything is written
-    with open(out_path, "w", encoding="utf-8") as f:
-        f.write(rec["text"])
+    # Whole or not at all: every brain on the machine shares these files, and one that starts beside
+    # another must never read half of one, nor find it cut off by a stopped process.
+    part = f"{out_path}.{uuid.uuid4().hex}.part"
+    try:
+        with open(part, "w", encoding="utf-8") as f:
+            f.write(rec["text"])
+        for tries_left in range(500, -1, -1):  # 5 s, as in BinLog._replace
+            try:
+                os.replace(part, out_path)
+                break
+            except PermissionError:  # Windows, while another process reads the old one
+                if not tries_left:
+                    raise
+                time.sleep(0.01)
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(part)
     return out_path, len(rec["text"]), rec["injection_flags"]
 
 

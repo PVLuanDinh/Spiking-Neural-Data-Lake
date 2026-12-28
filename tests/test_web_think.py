@@ -19,7 +19,7 @@ from test_g9_posed_actor import _bind
 from test_g10_alpha_route import PARTS, Q
 from test_r2_replay_hydration import _private_brain
 from test_two_answers import RULES, pairs_factory, teach, texts
-from test_web_records import BORN, HEIGHT, library, satellite, wikipedia
+from test_web_records import BORN, HEIGHT, library, own_texts, satellite, wikipedia
 
 from snn_data_lake.readout.posed_problem import PosedRefused, teach_cap_for
 from snn_data_lake.readout.taught_problems import LABELS, Turn
@@ -959,12 +959,12 @@ b.close()
 
 
 def test_after_eight_nights_and_a_restart_nothing_was_learned_from_the_answers(tmp_path):
-    runs = {}
+    runs, nights = {}, own_texts(tmp_path)
     for arm in ("none", "web"):
         (tmp_path / arm).mkdir()
         runs[arm] = subprocess.Popen(
             [sys.executable, "-c", LIFE, arm, os.path.dirname(__file__)],
-            env=dict(os.environ, NORD_HOME=str(tmp_path / arm), PYTHONUTF8="1"),
+            env=dict(os.environ, NORD_HOME=str(tmp_path / arm), PYTHONUTF8="1", **nights),
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
@@ -979,8 +979,7 @@ def test_after_eight_nights_and_a_restart_nothing_was_learned_from_the_answers(t
     assert [said for said, _ in answers] == ["no", "no", "yes", "no"]
     assert got["web"].pop("open") == [answers[-1][1]]  # taken back, and still open after the nights
     assert got["none"].pop("answers") == got["none"].pop("open") == []
-    # Failed once, on 2026-12-28, with several test files side by side; not seen again and the cause
-    # isn't known. So a failure names the rows, and pytest keeps both lakes in tmp_path.
+    # A failure names the rows, and pytest keeps both lakes in tmp_path.
     rows = itertools.zip_longest(got["web"].pop("rest"), got["none"].pop("rest"))
     other = [(at, *pair) for at, pair in enumerate(rows) if pair[0] != pair[1]]
     assert not other, (str(tmp_path), len(other), other[:3])
