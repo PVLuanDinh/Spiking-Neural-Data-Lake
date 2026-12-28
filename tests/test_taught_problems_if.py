@@ -33,7 +33,7 @@ def _split(p, seed, name):
     try:
         if name == "teach":
             return list(p.teach_epochs(seed, 2))
-        return p.construction_episodes(seed, name)
+        return p.construction_episodes(seed, name, purpose="construction_check")
     except Exception as e:
         return f"{type(e).__name__}: {e}"
 

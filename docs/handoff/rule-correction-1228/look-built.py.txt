@@ -1,0 +1,62 @@
+"""Practice look at the rule step AS BUILT (never evidence). usage: python -P look-built.py.txt raw|grown SEED
+
+Through Brain.correct_rule itself, limits and all, on a solved c1d (spent seeds): each of the 4 rules is corrected and then
+corrected back, one after the other in the same brain, never put back by hand. For each step: taken or held, and why; and
+how many never-taught texts answer otherwise than before the first correction. A step that is held is done again without
+the limit on other never-taught texts, so that the next rule starts from the right saved answers.
+"""
+
+import json
+import runpy
+import sys
+from pathlib import Path
+
+FLIP = {"GREET": "GOAL", "GOAL": "GREET"}
+WHO = {"teacher": "test:look", "time": "2026-12-28T06:00:00Z"}
+
+
+def main(arm, seed):
+    from snn_data_lake.engine import brain as eb
+    from snn_data_lake.instruments import growth_confirm as gc
+    from snn_data_lake.readout import posed_problem as pp
+    from snn_data_lake.readout import taught_problems as tp
+    from snn_data_lake.substrate import home
+
+    if seed not in (gc.EXPOSED if arm == "grown" else range(261300, 261316)):
+        raise SystemExit(f"REFUSED: {seed}")
+    limit, out = pp.RULE_REST, {"arm": arm, "seed": seed, "rows": []}
+    with home.throwaway_home():
+        brain = gc.make(seed) if arm == "grown" else eb.make_brain(seed=seed, persist=True)
+        try:
+            if arm == "grown":
+                gc.open_first(brain, seed, ("c1d",))
+                gc.teach(brain, "c1d", seed, "learned", gc.EPOCHS)
+            else:
+                runpy.run_path(str(Path(__file__).with_name("look.py.txt")))["taught"](brain, "event.v1/raw", seed)
+            actor, f = brain._g9_actors["c1d"], tp.COMBO_FAMILIES["c1d"]
+            saved, unseen = actor.saved_episodes(), actor.never_taught(("validation", "future"))
+            first, start = [[actor.read_held(e) for e in eps] for eps in (saved, unseen)]
+            for words in ([p, q] for p in f["P"] for q in f["Q"]):
+                old = next(a for a, ep in zip(first, saved, strict=True) if actor.in_case(words, ep))
+                for way, new in (("correct", FLIP[old]), ("back", old)):
+                    row = brain.correct_rule("c1d", words, new, **WHO)
+                    if row["op"] == "correct_rule_held":
+                        pp.RULE_REST = 1.0
+                        forced = brain.correct_rule("c1d", words, new, **WHO)["op"]
+                        pp.RULE_REST = limit
+                    now = [actor.read_held(ep) for ep in unseen]
+                    out["rows"].append({
+                        "way": way, "words": words, "op": row["op"], "case": row["case"], "lessons": row.get("lessons"),
+                        "missed": len(row.get("missed", ())), "moved": len(row.get("moved", ())),
+                        "rest": [len(row["rest"]["changed"]), row["rest"]["read"]],
+                        "without_limit": forced if row["op"] == "correct_rule_held" else None,
+                        "from_start": sum(a != b for a, b in zip(now, start, strict=True)),
+                        "saved_as_first": sum(actor.read_held(e) == a for e, a in zip(saved, first, strict=True)),
+                    })
+        finally:
+            brain.close()
+    print(json.dumps(out))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], int(sys.argv[2]))

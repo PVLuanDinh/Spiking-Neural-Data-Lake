@@ -16,6 +16,15 @@ GRADIENT_CLAIM = {
         "weight changes. Learning stays in the inherited SpikingInteractionLearner rule, declared "
         "in interaction_learning.py",
     ),
+    "widen_learner": (
+        "NOT_A_RULE",
+        "Picks the reader form's own `widen` and calls it; writes no weight itself",
+    ),
+    "append_zero_lines": (
+        "NOT_A_RULE",
+        "The write BlockRankLearner.widen and the coded readers' `widen` share: k ZERO lines at the end; "
+        "no error, gradient or activity is read and no existing weight changes",
+    ),
 }
 
 
@@ -49,20 +58,36 @@ class BlockRankLearner(SpikingInteractionLearner):
             raise ValueError(
                 "BLOCK_RANK: widen needs k >= 1 and the default t_post (pinned at the born width)"
             )
-        if self.stack is not None or self.naca is not None:
-            raise ValueError("BLOCK_RANK: stack and naca have no widening rule yet")
-        if self.delta_sink is not None or self._syn_delta is not None:
-            raise ValueError("BLOCK_RANK: the synapse-delta writer's baseline is per line")
-        for nr in self.neurons:
-            nr.w += [0.0] * k
-            nr.e += [0.0] * k
-            nr.t_pre += [None] * k
-            nr.n += k
-        self.n_in += k
-        self._replay[:] = [(list(x) + [0.0] * k, fb, key) for x, fb, key in self._replay]
-        if self._last is not None:
-            li, e, deltas, d = self._last
-            self._last = (li, list(e) + [0.0] * k, list(deltas) + [0.0] * k, d)
+        append_zero_lines(self, k)
+
+
+def append_zero_lines(learner, k):
+    """W1's one write, for every reader form: k zero lines at the end of every label neuron, of the
+    replay ring's stimuli and of the last deposit. No old weight changes."""
+    if type(k) is not int or k < 1:
+        raise ValueError("WIDEN: k >= 1 lines")
+    if learner.stack is not None or learner.naca is not None:
+        raise ValueError("BLOCK_RANK: stack and naca have no widening rule yet")
+    if learner.delta_sink is not None or learner._syn_delta is not None:
+        raise ValueError("BLOCK_RANK: the synapse-delta writer's baseline is per line")
+    for nr in learner.neurons:
+        nr.w += [0.0] * k
+        nr.e += [0.0] * k
+        nr.t_pre += [None] * k
+        nr.n += k
+    learner.n_in += k
+    learner._replay[:] = [(list(x) + [0.0] * k, fb, key) for x, fb, key in learner._replay]
+    if learner._last is not None:
+        li, e, deltas, d = learner._last
+        learner._last = (li, list(e) + [0.0] * k, list(deltas) + [0.0] * k, d)
+
+
+def widen_learner(learner, k):
+    """Widen a posed reader's learner by k lines: the rank reader in the block form, a coded reader
+    (event_code, online_ridge) by its own `widen`."""
+    if getattr(learner, "CODE_RULE", None) is None:
+        adopt_block_rank(learner)
+    learner.widen(k)
 
 
 def adopt_block_rank(learner):

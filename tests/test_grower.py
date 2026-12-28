@@ -100,13 +100,21 @@ _ADDED = {
     "sleep_faults": ("34e87b75", 0),
     "reservoir_faulted": ("a43f47bb1", False),
     "reservoir_flush_refused_faulted": ("a43f47bb1", 0),
+    "reservoir_last_refusal": ("7b3c24c85", None),
     "proto_recruit_refused": ("066ec9498", 0),
     "r2_proto_rebuild": ("066ec9498", None),
     "r2_fault": ("8f7ce0220", None),
     "reservoir_checkpoint_deferrals": ("dba469884", 0),
     "prototypes_flushes_held": ("23ebedfd7", 0),
+    "learner_saved_bytes": ("6ccba6b43", 0),
 }
-_ADDED_KEYS = {f"{view}{k}": v for k, v in _ADDED.items() for view in ("state.", "snap.cognition.")}
+# View keys whose T0 value a dated decision changed -> (the commit, T0's value, the value now).
+# lifelong_units: owner, 2026-12-26 "Switch it off" (the lifelong learner's sleep prune,
+# docs/handoff/G6-AMENDMENTS-1205.md section N). Only that exact step is admitted.
+_CHANGED = {"lifelong_units": ("18cbccfe2", 6, 12)}
+_VIEWS = ("state.", "snap.cognition.")
+_CHANGED_KEYS = {f"{view}{k}": v for k, v in _CHANGED.items() for view in _VIEWS}
+_ADDED_KEYS = {f"{view}{k}": v for k, v in _ADDED.items() for view in _VIEWS}
 # Brain modules retired since T0's capture -> the census keys each counted in AT T0 (P2):
 # gates.native_ratchet (owner, 2026-12-02 "Retire the check"; e16e6fbe) was a dormancy-EXEMPT gate.
 _RETIRED = {"snn_data_lake.gates.native_ratchet": ("total", "exempt")}
@@ -114,6 +122,8 @@ _KEY = "snap.derived.coverage_{}"
 
 
 def _admitted(k, old_view, new_view):
+    if k in _CHANGED_KEYS:
+        return (old_view.get(k), new_view.get(k)) == _CHANGED_KEYS[k][1:]
     if k not in _ADDED_KEYS or k in old_view or k not in new_view:
         return False
     new, idle = new_view[k], _ADDED_KEYS[k][1]
@@ -130,6 +140,15 @@ def test_added_view_key_admitted_only_absent_from_t0_and_zero():
     line, flag = "state.r2_proto_rebuild", "state.reservoir_faulted"
     assert _admitted(line, {}, {line: None}) and not _admitted(line, {}, {line: 0})
     assert _admitted(flag, {}, {flag: False}) and not _admitted(flag, {}, {flag: True})
+
+
+def test_changed_view_key_admitted_only_from_its_t0_value_to_the_declared_one():
+    for k in ("state.lifelong_units", "snap.cognition.lifelong_units"):
+        assert _admitted(k, {k: 6}, {k: 12})
+        assert not _admitted(k, {k: 6}, {k: 11}) and not _admitted(k, {k: 7}, {k: 12})
+        assert not _admitted(k, {}, {k: 12}) and not _admitted(k, {k: 6}, {})
+    k = "state.lifelong_retention"
+    assert not _admitted(k, {k: 6}, {k: 12})
 
 
 _needs_t0 = pytest.mark.skipif(

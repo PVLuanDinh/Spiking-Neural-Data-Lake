@@ -238,6 +238,58 @@ SAFE_KINDS = (
 OPTIN_KINDS = ("izhikevich",)  # biophysical ODEs: opt-in only, NaN-guarded, excluded by default
 ALL_KINDS = SAFE_KINDS + OPTIN_KINDS
 
+#: G3 memory units (docs/handoff/g3-memory-units-1228/DESIGN-1228.md, A+B 2026-12-28): the cells a grown unit
+#: may name (`GrownUnit.cell`), each class at its own defaults. A kind's partner is the same cell with its
+#: memory cut: beta 0 for alif (which is lif exactly), self-weight 0, the apical input disconnected.
+#: P3 DISPOSITION: no live caller; expires 2027-02-28, then deleted unless a counted run keeps them.
+MEMORY_KINDS = {
+    "alif": ALIFNeuron,
+    "lif": LIFNeuron,
+    "autapse": functools.partial(AutapseNeuron, (1,), (1.0,)),
+    "autapse.cut": functools.partial(AutapseNeuron, (1,), (0.0,)),
+    "dendritic": DendriticNeuron,
+    "dendritic.cut": DendriticNeuron,
+}
+
+
+class MemoryCells:
+    """The state of the grown units that name a memory cell, over ONE episode: the only writer of it. New
+    cells at the episode's start, one step per turn, no clock and no random draw (g3-growth-loop.md,
+    amendment 2026-12-28)."""
+
+    def __init__(self, units):
+        self.units = tuple(u for u in units if u.cell)
+        self.cells = {u.unit_id: MEMORY_KINDS[u.cell]() for u in self.units}
+
+    def step(self, text, role):
+        """One turn: {unit_id: did it spike}. The current is the sum of a unit's input weights over the words
+        the turn holds. The dendritic kinds take a context turn on the apical input ("dendritic.cut" not at
+        all) and the probe turn on the basal one. A silenced unit keeps its state but never spikes."""
+        from snn_data_lake.readout.interaction_learning import text_features
+
+        if not self.units:
+            return {}
+        on = [i for i, v in enumerate(text_features(text, len(self.units[0].w_in))) if v]
+        fired = {}
+        for u in self.units:
+            cell, current = self.cells[u.unit_id], sum(u.w_in[i] for i in on)
+            if not u.cell.startswith("dendritic"):
+                spike = cell.step(current)
+            elif role == "context":
+                spike = cell.step(0.0, current if u.cell == "dendritic" else 0.0)
+            else:
+                spike = cell.step(current, 0.0)
+            fired[u.unit_id] = bool(spike) and u.active
+        return fired
+
+    def state(self):
+        """{unit_id: every variable of its cell}, as plain values."""
+
+        def plain(x):
+            return {k: plain(v) for k, v in vars(x).items()} if hasattr(x, "__dict__") else repr(x)
+
+        return {uid: plain(cell) for uid, cell in self.cells.items()}
+
 
 class NeuronZoo:
     """A registry of heterogeneous point/reduced neuron models behind one uniform step()/reset_state()

@@ -1,0 +1,108 @@
+"""G6 part (a), amendment M step (e): live, ey_neuter and ey_sabotage on dev seeds 12001-12008, 900 ticks,
+through the census CLI under one freeze. 24 runs, one at a time.
+
+Prints ONLY the SD of live minus OFF, the seeds a harmless pruner would need, whether the twin loses, and any
+refusal. It never prints a score, a mean or a sign of live minus OFF, and nobody works one out from OUTDIR.
+If it stops from outside, the same command goes on: a finished run is kept and each start is logged.
+
+  python docs/handoff/g6-dev-calibration-1226/run_ey_dev.py.txt FREEZE OUTDIR   (OUTDIR outside the checkout)
+"""
+
+import argparse
+import json
+import math
+import os
+import statistics
+import subprocess
+import sys
+import tempfile
+from datetime import UTC, datetime
+from pathlib import Path
+
+from snn_data_lake.instruments import sleep_pruner_census as spc
+
+SEEDS, EY = range(12001, 12009), ("live", "ey_neuter", "ey_sabotage")
+
+p = argparse.ArgumentParser()
+p.add_argument("freeze", type=Path)
+p.add_argument("out", type=Path)
+a = p.parse_args()
+frozen = json.loads(a.freeze.read_text(encoding="utf-8"))
+
+
+def head():
+    root = spc._repo_root()
+    if subprocess.check_output(["git", "status", "--porcelain"], text=True, cwd=root).strip():
+        raise SystemExit("the checkout is not clean: refused")
+    return subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, cwd=root).strip()
+
+
+before = head()
+a.out.mkdir(parents=True, exist_ok=True)
+log, same = a.out / "starts.txt", f"{before} OMP_NUM_THREADS={os.environ.get('OMP_NUM_THREADS')}"
+if log.exists() and any(
+    ln.split(" ", 1)[1] != same for ln in log.read_text(encoding="utf-8").splitlines()
+):
+    raise SystemExit("an earlier start had another HEAD or OMP_NUM_THREADS: refused")
+with open(log, "a", encoding="utf-8") as fh:
+    fh.write(f"{datetime.now(UTC).isoformat(timespec='seconds')} {same}\n")
+hosts = set()
+
+
+def run(seed, arm, live=None):
+    path = a.out / f"{arm}_{seed}.json"
+    if not path.exists():
+        part = path.with_suffix(".part")
+        cmd = [sys.executable, "-m", "snn_data_lake.instruments.sleep_pruner_census"]
+        cmd += ["--arm", str(seed), arm, "--out", str(part), "--pinned", str(a.freeze)]
+        if arm in spc.SABOTAGE_OF:
+            sched = a.out / f"schedule_{seed}.json"
+            sched.write_text(json.dumps(spc.schedule_of(live, "P-EY")), encoding="utf-8")
+            cmd += ["--schedule", str(sched)]
+        env = dict(os.environ, NORD_HOME=tempfile.mkdtemp(), SNDL_LIVE_HOME_GUARD="1")
+        subprocess.run(cmd, check=True, env=env)  # a swallowed sleep fault ends the run, and this
+        part.replace(path)
+        print("done", path.name, flush=True)
+    rec = json.loads(path.read_text(encoding="utf-8"))
+    pin = rec.pop("landing_pin")
+    if (rec["seed"], rec["arm"], rec["ticks"]) != (seed, arm, spc.TICKS):
+        raise SystemExit(f"{path} is not seed {seed}, arm {arm}, {spc.TICKS} ticks: refused")
+    if any(pin[k] != frozen[k] for k in spc.FREEZE_KEYS):
+        raise SystemExit(f"{path} ran under another freeze: void")
+    hosts.add((pin["python"], pin["torch"], pin["machine"]))
+    return spc.ArmRun(**rec)
+
+
+pairs, rows, quiet, refused, twin_refused = [], [], [], [], []
+for seed in SEEDS:
+    live = run(seed, "live")
+    arms = {"live": live, **{arm: run(seed, arm, live) for arm in EY[1:]}}
+    row = spc.seed_readings("P-EY", arms)
+    clean, other = spc.surgical_ok(live, arms["ey_neuter"], "P-EY")
+    accs, why = spc.ey_common([live, arms["ey_neuter"]])  # the SD never depends on the twin
+    pairs.append(accs)
+    refused += [f"{seed}: live and OFF: {why}"] if why else []
+    refused += [] if clean else [f"{seed}: C5: neutering P-EY changed {other}"]
+    twin_refused += [f"{seed}: {w}" for w in row["refused"]]
+    quiet += [seed] if row["removals_live"] <= 0 else []
+    rows.append(row)
+if head() != before:
+    raise SystemExit("HEAD moved during the runs: no result written")
+out = {
+    "refused": refused,
+    "twin_refused": twin_refused,
+    "twin_loses": None,
+    "seeds_without_a_cut": quiet,
+    "freeze": frozen,
+    "hosts": sorted(hosts),
+    "script_commit": before,
+}
+if not refused:
+    sd = statistics.stdev(live - off for live, off in pairs)
+    out["sd_live_minus_off"] = sd
+    # paired seeds for power .8 on R4 (one-sided .05, normal approximation) if live and OFF are equal
+    out["seeds_for_r4_if_harmless"] = math.ceil(((1.645 + 0.842) * sd / spc.DELTA["P-EY"]) ** 2)
+if not refused and not twin_refused:
+    out["twin_loses"] = spc.superiority("R2", [s["live"] - s["sabotage"] for s in rows]).met
+(a.out / "result.json").write_text(json.dumps(out, indent=1, sort_keys=True), encoding="utf-8")
+print(json.dumps(out, indent=1, sort_keys=True))
