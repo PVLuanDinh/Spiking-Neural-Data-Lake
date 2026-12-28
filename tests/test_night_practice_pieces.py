@@ -309,21 +309,31 @@ def test_an_error_in_a_piece_is_shown_and_its_trial_is_not_taken_up_again(monkey
             brain.close()
 
 
-def test_a_kill_in_the_middle_of_a_first_growth_of_99_does_not_end_the_problem(monkeypatch):
+@pytest.mark.parametrize("inside", [False, True])
+def test_a_kill_in_the_middle_of_a_first_growth_of_99_does_not_end_the_problem(monkeypatch, inside):
+    """Killed before the fifth batch, or inside it: born and paid, not yet admitted."""
     _exams(monkeypatch, {ONE: 9, TWO: 99})
     settings = {"exam": "exam.v2", "source": "column.v2", "floor": "floor99.v1"}
     with home.throwaway_home():
         brain = _made(None)
         _solve_one_first(brain)
-        practice = brain._night_practice = _pieces(4, **settings)
-        grown = gl.GrowthLoop._grow
-        born = []
-        monkeypatch.setattr(gl.GrowthLoop, "_grow", lambda self: (born.append(1), grown(self))[1])
-        while len(born) < 5:
-            brain.tick()
-            assert brain._practice_fault is None
+        practice = brain._night_practice = _pieces(10_000, **settings)
+        grown, born = gl.GrowthLoop._grow, []
+
+        def grow(self):
+            born.append(1)
+            if inside and len(born) == 5:
+                practice._left = 1
+            return grown(self)
+
+        with monkeypatch.context() as m:
+            m.setattr(gl.GrowthLoop, "_grow", grow)
+            _live(brain, lambda: len(born) == (5 if inside else 4))
+        assert practice.running
+        assert brain.grower.ledger.ledger(TWO).spend_units == (45 if inside else 36)
+        assert len(brain._g9_trial["actors"][TWO].segment_ids()) == 36
         _kill(brain)
-        practice = _pieces(50, **settings)
+        practice = _pieces(10_000, **settings)
         brain = _made(practice)
         try:
             _live(brain, lambda: TWO in _solved(brain) and not practice.running)
