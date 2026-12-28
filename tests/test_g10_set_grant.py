@@ -239,6 +239,32 @@ def test_a_reader_given_a_set_has_the_lists_that_name_it_in_its_digest(brain):
     people.scopes = kept
 
 
+def test_a_set_given_twice_moves_the_digest_of_its_new_reader_only(brain):
+    """TWO, solved with ONE's set, keeps its digest when a later problem is given the same set."""
+    five = "gs.t3.p5.3"
+    _posed(brain)
+    _give(brain)
+    brain._g9_apply_source({"op": "solved", "problem_id": TWO})
+    sh.pose(brain, five, SEED, pick_sets=pp.PICK_SETS)
+    before = {p: a.held_digest() for p, a in brain._g9_actors.items()}
+    brain._g9_trial_open(five)
+    brain._g9_trial_apply(_gift(brain, problem_id=five))
+    brain._g9_trial_commit({**_body(), "problem_id": five})
+    assert brain._g9_population.scopes[_ids(brain, ONE)[0]] == tuple(sorted((ONE, TWO, five)))
+    after = {p: a.held_digest() for p, a in brain._g9_actors.items()}
+    assert {p for p in after if after[p] != before[p]} == {five}
+
+
+def test_a_gift_starts_the_count_of_quiet_lessons_again(brain):
+    _posed(brain)
+    brain._g9_trial_open(TWO)
+    brain._g9_trial_apply(_lessons(brain)[0])
+    actor = brain._g9_trial["actors"][TWO]
+    actor.busy = 0  # as if that lesson had changed nothing
+    brain._g9_trial_apply(_gift(brain))
+    assert actor.busy == actor.teaches == 1
+
+
 # ---- 5: lessons may only change the new problem's own units (section 4) --------------------------
 
 
@@ -511,6 +537,16 @@ def test_the_live_home_takes_no_pose_with_the_setting(brain, monkeypatch):
     monkeypatch.setattr(brain, "_g9_on_live_home", lambda: True)
     with pytest.raises(pp.PosedRefused, match="LIVE"):
         brain.bind_part_d_reader(factory)
+
+
+def test_21_a_pose_after_a_restart_checks_the_record_again(brain):
+    _posed(brain)
+    with _crashed(brain) as again:
+        assert sh.pose(again, TWO, SEED, pick_sets=pp.PICK_SETS)
+    with _crashed(brain) as again:
+        again.grower.ledger.record_event(_offer(again))  # by hand: `offer_sets` writes one only
+        with pytest.raises(pp.PosedRefused, match="SET_OFFER_TWICE"):
+            sh.pose(again, TWO, SEED, pick_sets=pp.PICK_SETS)
 
 
 def test_a_home_takes_one_offer(brain):

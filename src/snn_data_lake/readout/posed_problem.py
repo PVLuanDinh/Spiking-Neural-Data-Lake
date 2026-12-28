@@ -2661,17 +2661,18 @@ class GrownPopulation:
         )
 
     def heard_lists(self, problem_id):
-        """The lists as `problem_id`'s held digest takes them: whole for a reader that was given a set,
-        and without the readers a gift added for every other, whose answers no gift moves."""
+        """The lists as `problem_id`'s held digest takes them: without the OTHER readers a gift added, for
+        no answer of this one moves by a gift to them."""
         born = {} if self.learned is None else dict(self.learned.factory["birth_rows"])
         given = {
             u: set(s) - set(born[u]["scope"])
             for u, s in self.scopes.items()
             if (born.get(u) or {}).get("scope") is not None
         }
-        if any(problem_id in new for new in given.values()):
-            return self.scopes
-        return {u: [p for p in s if p not in given.get(u, ())] for u, s in self.scopes.items()}
+        return {
+            u: [p for p in s if p == problem_id or p not in given.get(u, ())]
+            for u, s in self.scopes.items()
+        }
 
     def unit_scopes(self):
         """Per unit in `units` order: its scope tuple or None (a1)."""
