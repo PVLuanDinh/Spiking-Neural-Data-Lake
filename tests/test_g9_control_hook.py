@@ -54,6 +54,14 @@ CONTROLS = {
 }
 
 
+def _in_place(brain, problem, kw):
+    kw["growth_fix"]["source"] = "column.random.v1"  # the same dict, edited
+    return kw
+
+
+CONTROLS["T-in-place"] = Control(check=lambda *_: {}, pose=_in_place)
+
+
 def _refuse(brain, pid, kw):
     raise G9ArmRefused("G9_T_OFF: the switch did not take")
 
@@ -119,6 +127,13 @@ def test_a_control_changes_only_the_pose_keywords_it_declares():
         assert kw == {**base, "k": 5}
         with pytest.raises(G9ArmRefused, match=r"^G9_CONTROL_CHANGED: T-sneaks .*\['epochs'\]"):
             G9Arm("T-sneaks", pose=lambda *a: base, sleep_ticks=S)._pose(brain, PROBLEMS["ii.xor"])
+
+
+def test_a_change_made_inside_a_keyword_counts_as_a_change():
+    base = {"factory": {"seed": SEED}, "growth_fix": {"source": "column.v1"}, "projections": {}}
+    with pytest.raises(G9ArmRefused, match=r"^G9_CONTROL_CHANGED: T-in-place .*\['growth_fix'\]"):
+        G9Arm("T-in-place", pose=lambda *a: base, sleep_ticks=S)._pose(None, None)
+    assert base["growth_fix"] == {"source": "column.v1"}  # A0's own pose is left alone
 
 
 def test_a_control_is_posed_as_a0_and_keeps_a0s_checks():

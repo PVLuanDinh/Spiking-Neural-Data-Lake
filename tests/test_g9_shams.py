@@ -1,4 +1,4 @@
-"""G9's O3 shams: the hooks of A1, A2 and A4 passing the signal unchanged, and their planted twins.
+"""G9's O3 shams: the hooks of A1, A2, A3c, A3a and A4 passing the signal unchanged, and their planted twins.
 
 Throwaway homes and G3's spent fixture seed 9900 only; no campaign seed is read.
 """
@@ -42,13 +42,13 @@ def _heard_pose(brain, problem, arm_id):
     return kw
 
 
-@pytest.mark.parametrize("arm", ["A1", "A2"])
+@pytest.mark.parametrize("arm", ["A1", "A2", "A3c", "A3a"])
 def test_a_sham_leaves_the_engine_as_a0_does_and_the_planted_hook_does_not(arm):
     _, a0, _ = _teach("A0")
     row, sham, path = _teach(f"{arm}-sham")
     assert row["control"]["signals"] > 0 and row["control"]["changed"] == 0
     assert sham == a0
-    assert path == ({"hook": "reservoir", "change": "pass"} if arm == "A1" else None)
+    assert path == (None if arm == "A2" else {"hook": g9_shams.PATHS[arm], "change": "pass"})
     row, planted, _ = _teach(f"{arm}-planted")
     assert row["control"]["changed"] > 0
     assert planted[0] != a0[0]  # the reader learned other weights
@@ -79,7 +79,7 @@ def test_a_sham_whose_hook_is_not_transparent_refuses(monkeypatch):
 
 
 def test_a_planted_hook_that_changes_nothing_refuses(monkeypatch):
-    monkeypatch.setattr(g9_path_arms, "pool_read", lambda factory, read, n, phi: read())
+    monkeypatch.setattr(g9_path_arms, "pool_read", lambda factory, read, *_: read())
     with pytest.raises(G9ArmRefused, match="^G9_PLANT_UNSEEN"):
         _teach("A1-planted")
 
@@ -89,7 +89,7 @@ def test_the_self_check_passes():
 
 
 @pytest.mark.pool  # each row reads its saved brain in a fresh process
-@pytest.mark.parametrize("arm_id", ["A1-sham", "A2-planted"])
+@pytest.mark.parametrize("arm_id", ["A1-sham", "A2-planted", "A3c-planted"])
 def test_a_hook_survives_the_restart(arm_id):
     arm = G9Arm(arm_id, pose=pose_for("c1d", SEED, 1), sleep_ticks=S)
     row = run_row(["c1d"], arm, seed=SEED)

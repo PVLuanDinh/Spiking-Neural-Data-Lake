@@ -40,11 +40,13 @@ def test_every_arm_the_plan_names_is_built_or_refused_by_name():
     plan = {"A0c", "A0a", "A1", "A2", "A3c", "A3a", "A4", "A5", "A6", "A7", "A8-imp", "A8-rand"}
     plan |= {"A9", "A0-shuf", "A10", "A11", "A11-planted", "O3-sham"}
     plan |= {"A8-rule"}  # A8's drawn reference (reviewers A and B, 2026-12-28)
-    plan |= {f"{a}-{kind}" for a in ("A1", "A2", "A4") for kind in ("sham", "planted")}  # O3
+    plan |= {
+        f"{a}-{kind}" for a in ("A1", "A2", "A3a", "A3c", "A4") for kind in ("sham", "planted")
+    }  # O3
     assert len({*BUILT, *UNBUILT, *CONTROL_MODULES}) == sum(
         map(len, (BUILT, UNBUILT, CONTROL_MODULES))
     )
-    assert {*BUILT, *UNBUILT, *CONTROL_MODULES} == plan | {"A0", "A10T", "N0", "N0R"}
+    assert {*BUILT, *UNBUILT, *CONTROL_MODULES} == plan | {"A0", "A10T", "A4-shuf", "N0", "N0R"}
     for arm_id in UNBUILT:
         with pytest.raises(G9ArmRefused, match=f"^G9_ARM_UNBUILT: {arm_id}:"):
             G9Arm(arm_id, pose=_pose(), sleep_ticks=S)

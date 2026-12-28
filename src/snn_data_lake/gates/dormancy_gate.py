@@ -234,7 +234,7 @@ EXEMPT = {
     ),
     "g9_shams": (
         "permanent",
-        "G9's O3 shams (g9-campaign-prereg-DRAFT.md 2.2, 3.4): the hooks of A1, A2 and A4 passing the signal unchanged, and "
+        "G9's O3 shams (g9-campaign-prereg-DRAFT.md 2.2, 3.4): the hooks of A1, A2, A3c, A3a and A4 passing the signal unchanged, and "
         "a planted twin of each, through g9_arms' Control hook in scratch homes only. A governed measurement instrument, not "
         "a mechanism, never reached from a live root. Consumers: tests/test_g9_shams.py and run_selfchecks.",
     ),

@@ -447,6 +447,8 @@ REGIONS = {
         "g9_arms",
         # G9 controls (prereg 2.1, 2.3): the whole-engine freeze with its planted twin, and drawn wirings between grown units; offline
         "g9_wiring_freeze",
+        # G9 path arms (prereg 2.1): A1, A4, A0c, A3c, A0a, A3a, one path of a posed read changed by its bind row; offline
+        "g9_path_arms",
         # G9 feed and source controls (prereg 2.1, 2.2): A2 and A6 as matched growth sources, A9 and A0-shuf as twin reads of A0; offline
         "g9_feed_controls",
         # G9 O3 shams (prereg 2.2, 3.4): per path the neuter arm's hook passing the signal unchanged, and its planted twin; offline

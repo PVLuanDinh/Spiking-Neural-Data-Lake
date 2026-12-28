@@ -24,11 +24,9 @@ SEED, PID, S = 9900, "c1d", 3
 
 
 def _taught():
-    problem = tp.PROBLEMS[PID]
-    items = problem.items(SEED, "teach")
-    return [tp.combo_text(problem.family, i) for i in items], [
-        problem.label(SEED, i) for i in items
-    ]
+    """(texts, labels) of the first teach epoch, in the order the growth source reads them."""
+    (epoch,) = tp.PROBLEMS[PID].teach_epochs(SEED, 1)
+    return [e[-1].text for e in epoch], [e[-1].label for e in epoch]
 
 
 def _batches(kind, labels=None):
@@ -112,9 +110,13 @@ def test_a_random_arm_grows_its_own_units_and_a_planted_failure_refuses(arm_id, 
         check = fc.CONTROLS[arm_id].check
         assert check(brain, PID, kw) == did
         if arm_id == "A6":
-            assert did["inputs"] == did["a0_inputs"]
+            assert did["inputs"] == did["a0_inputs"] and 0 <= did["every_word_batches"] < 15
         else:
             assert did["drive_norm"] == did["a0_drive_norm"] > 0
+            assert len(did["text_norms"]) == len(did["a0_text_norms"]) == len(_taught()[0])
+            assert (
+                did["text_norms"] != did["a0_text_norms"]
+            )  # joint firing is not matched: reported
             zero = {k: {**e, "feed": [0.0] * 256} for k, e in kw["projections"].items()}
             with pytest.raises(G9ArmRefused, match="^G9_A2_NORM"):
                 check(brain, PID, {**kw, "projections": zero})
@@ -155,7 +157,7 @@ def test_the_twins_checks_hold_on_planted_readers():
 
 @pytest.mark.parametrize("arm_id", ["A9", "A0-shuf"])
 def test_a_twin_that_leaves_a0s_weights_in_place_refuses_and_an_error_puts_them_back(arm_id):
-    def same(actor, pid):
+    def same(actor, pid, lines):
         return [list(n.w) for n in actor.reader.learner.neurons], {}
 
     brain = fc.planted_brain()
@@ -172,6 +174,24 @@ def test_a_twin_that_leaves_a0s_weights_in_place_refuses_and_an_error_puts_them_
     assert [n.w for n in neurons] == before
 
 
+def test_a_shuffle_that_moves_a_line_no_taught_text_uses_refuses_and_quiet_reads_are_counted():
+    def everywhere(actor, pid, lines):
+        return fc._shuffled(actor, pid, list(range(actor.reader.learner.n_in)))
+
+    brain = fc.planted_brain()
+    learner = brain._g9_actors[PID].reader.learner
+    with pytest.raises(G9ArmRefused, match="^G9_A0-shuf_NOT_A_SHUFFLE"):
+        with fc.twin("A0-shuf", everywhere)(brain):
+            pass
+    percept = [1.0] * learner.n_in
+    with fc.CONTROLS["A9"].read(brain) as rows:
+        learner.respond(percept)
+        for n in learner.neurons:  # planted: a reader nothing drives
+            n.w = [-1.0] * learner.n_in
+        learner.respond(percept)
+    assert rows[PID]["undriven"] == 1
+
+
 def test_a_twin_is_refused_as_a_taught_arm_and_on_any_arm_but_a0():
     with home.throwaway_home(), _owner() as brain:
         for arm_id in ("A9", "A0-shuf"):
@@ -186,9 +206,18 @@ def test_a_twin_is_refused_as_a_taught_arm_and_on_any_arm_but_a0():
 
 @pytest.mark.pool  # spawns a brain child python
 def test_the_twins_are_read_from_a0s_saved_brain_in_the_fresh_process():
-    arm = G9Arm("A0", pose=pose_for(PID, SEED, 4), sleep_ticks=S)
+    grown = []
+
+    def units(brain, pid):
+        grown[:] = [(u.w_in, u.threshold, u.window, u.out) for u in brain._g9_actors[pid].units]
+
+    arm = G9Arm("A0", pose=pose_for(PID, SEED, 1), sleep_ticks=S, after_attempt=units)
     row = rr.run_row((PID,), arm, seed=SEED, twins=("A9", "A0-shuf", "A6"))
     assert row["void"] is None, row["void"]
+    # after the last lesson the units are as they were drawn: only the reader is trained
+    drawn = [u for batch, _ in _batches("column.v1") for u in batch]
+    assert [g[:3] for g in grown] == [(u.w_in, u.threshold, u.window) for u in drawn]
+    assert not any(any(g[3]) for g in grown)
     (intact,), twins = row["reads"], row["twin_reads"]
     assert twins["A6"] == {"refused": "G9RunRefused: G9_NOT_A_TWIN: A6 has no read switch"}
     did = {a: twins[a]["control"][PID] for a in ("A9", "A0-shuf")}
@@ -197,6 +226,7 @@ def test_the_twins_are_read_from_a0s_saved_brain_in_the_fresh_process():
     assert len({did["A9"]["twin"], did["A9"]["trained"], did["A0-shuf"]["twin"]}) == 3
     assert did["A0-shuf"]["stream"] == f"g9:a0-shuf:{SEED}:{PID}"
     for a in ("A9", "A0-shuf"):
+        assert 0 < did[a]["active_lines"] <= did[a]["lines"] and did[a]["undriven"] <= intact["n"]
         (read,) = twins[a]["reads"]
         assert (read["split"], read["n"]) == (intact["split"], intact["n"])
         assert read["answers"] != intact["answers"]

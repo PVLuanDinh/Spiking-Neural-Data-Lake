@@ -7,6 +7,8 @@ any data a planted hook with one known scaling must read different (section 3.4)
 
   path  hook                                                sham             planted
   A1    the pool's lines, on their way to the reader        "pass"           "half": every second line silent
+  A3c   the encoder rows the text enters the pool through    "pass"           "half": every second row silent
+  A3a   the text's code, as the encoder's inputs             "pass"           "half": every second input silent
   A4    the answer's arrivals, on their way to the units    "pass"           "half": arrivals at half weight
   A2    the growth source's units                           weights times 1  weights times 1/2
 
@@ -21,14 +23,14 @@ many the hook changed. It refuses by name:
 
 Whether a sham moves the arm's SCORE is the campaign's equivalence test, not this module's.
 
-Not built: A3c's and A3a's shams (their hook, the brain's drive, is not built) and the two workspaces'
-(`faculties/global_workspace.py`, `faculties/reentrant_workspace.py`: not on the posed path; the plan adds
-their rows only if they are). P3 DISPOSITION: dormant, off unless an arm names one; owner the G9 arms
+Not built: the two workspaces' (`faculties/global_workspace.py`, `faculties/reentrant_workspace.py`: not on
+the posed path; the plan adds their rows only if they are). P3 DISPOSITION: dormant, off unless an arm names one; owner the G9 arms
 thread; review and, without a use, deletion by 2027-02-28.
 """
 
 import contextlib
 import dataclasses
+import types
 import weakref
 
 from snn_data_lake.instruments import g9_path_arms
@@ -55,33 +57,57 @@ def path_pose(hook, change):
     return pose
 
 
+def _counted(tally, hook):
+    """`g9_path_arms`' own functions, each counting what passes it, for `hook` alone."""
+    real = g9_path_arms
+    pool_read, given, carried, arrivals = real.pool_read, real._input, real.carried, real.arrivals
+
+    def counted_read(factory, read, pool, feed, phi, text, lesson):
+        raw, inputs = [], []
+
+        def once():
+            raw[:] = read()
+            return list(raw)
+
+        def noted(*args):
+            inputs[:] = [given(*args)]
+            return inputs[0]
+
+        with _replaced(g9_path_arms, _input=noted):
+            out = pool_read(factory, once, pool, feed, phi, text, lesson)
+        if inputs:  # the drive hook fed the pool something of its own
+            _count(tally, real.code(text).tolist(), inputs[0].tolist())
+        else:  # the plain read ran: what it gave, against what the reader got
+            _count(tally, raw if any(raw) else [], list(out) if any(raw) else [])
+        return out
+
+    def counted_carried(factory, pool):
+        out = carried(factory, pool)
+        if not hasattr(
+            pool, "g9_weights"
+        ):  # a copy that carries the change already is not passed again
+            for before, after in zip(pool.w_in.tolist(), out.w_in.tolist(), strict=True):
+                _count(tally, before if any(before) else [], after if any(before) else [])
+        return out
+
+    def counted_arrivals(factory, afferents):
+        out = arrivals(factory, afferents)
+        for uid, got in afferents.items():
+            _count(tally, got, out[uid])
+        return out
+
+    if hook == "weights":
+        return {"carried": counted_carried}
+    return {"arrivals": counted_arrivals} if hook == "return" else {"pool_read": counted_read}
+
+
 def path_teach(hook):
     """Counts what passes `hook` of `g9_path_arms` while the arm is taught."""
 
     @contextlib.contextmanager
     def teach(brain, pid):
         tally = _seen[brain] = {"signals": 0, "changed": 0}
-        pool_read, arrivals = g9_path_arms.pool_read, g9_path_arms.arrivals
-
-        def counted_read(factory, read, n, phi):
-            raw = []
-
-            def once():
-                raw[:] = read()
-                return list(raw)
-
-            out = pool_read(factory, once, n, phi)
-            _count(tally, raw if any(raw) else [], out if any(raw) else [])
-            return out
-
-        def counted_arrivals(factory, afferents):
-            out = arrivals(factory, afferents)
-            for uid, got in afferents.items():
-                _count(tally, got, out[uid])
-            return out
-
-        new = {"pool_read": counted_read} if hook == "reservoir" else {"arrivals": counted_arrivals}
-        with _replaced(g9_path_arms, **new):
+        with _replaced(g9_path_arms, **_counted(tally, hook)):
             yield
 
     return teach
@@ -142,7 +168,7 @@ def check(planted):
     return verdict
 
 
-PATHS = {"A1": "reservoir", "A4": "return"}
+PATHS = {"A1": "reservoir", "A3c": "weights", "A3a": "drive", "A4": "return"}
 KINDS = {"sham": ("pass", 1.0), "planted": ("half", HALF)}
 CONTROLS = {
     **{
@@ -175,13 +201,14 @@ class _Stand:
 
 
 def planted_checks():
-    """(name, passed): each path hook on one signal, through the counters the arms use."""
+    """(name, passed): the two hooks that need no pool, on one signal, through the counters the arms use."""
 
     def run(hook, change, signal=True):
         brain, factory = _Stand(), {"path": {"hook": hook, "change": change}}
         with path_teach(hook)(brain, "c1d"):
             if hook == "reservoir":
-                g9_path_arms.pool_read(factory, lambda: [float(signal)] * 4, 4, [])
+                pool = types.SimpleNamespace(n=4)
+                g9_path_arms.pool_read(factory, lambda: [float(signal)] * 4, pool, [], [], "", 0)
             else:
                 g9_path_arms.arrivals(factory, {"u": [(1.0, 0.2)] if signal else []})
         return brain
@@ -194,7 +221,7 @@ def planted_checks():
         return None
 
     out = []
-    for hook in PATHS.values():
+    for hook in ("reservoir", "return"):
         out += [
             (f"{hook}: the sham passes", refusal(False, run(hook, "pass")) is None),
             (f"{hook}: the planted hook is seen", refusal(True, run(hook, "half")) is None),
