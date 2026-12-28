@@ -1,0 +1,20 @@
+"""G6 (c), design r2 section 4 step 3: oracle against clock, FLAT-SHORT at every night's onset. One seed and arm per call:
+  PYTHONPATH=src python run.py OUT SEED ARM [TOTAL]"""
+import json, os, sys, time
+from snn_data_lake.engine.staged_sleep_bout import run_night
+from snn_data_lake.instruments import sleep_length_arms as sla, sleep_pressure as sp
+from snn_data_lake.substrate.home import throwaway_home
+
+out, seed, arm, total = sys.argv[1], int(sys.argv[2]), sys.argv[3], int((sys.argv[4:] or [900])[0])
+nights, t0 = [], time.time()
+
+def night(brain, k):
+    reports, done, parts = run_night(brain, sla.stages_of("FLAT-SHORT", seed), rng_seed=seed * 1000 + k)
+    nights.append([k, brain._step, done, parts, sum(r.total_presentations() for r in reports)])
+
+with throwaway_home():
+    run, (right, n) = sp.run_seed_arm(seed, arm, total=total, night=night)
+rec = dict(seed=seed, arm=arm, total=total, right=right, n=n, nights=nights, retention=run.retention,
+           plan="".join("s" if s else "." for s in run.plan), advanced=run.advanced, absorbed=run.absorbed, wall_s=round(time.time() - t0, 1))
+json.dump(rec, open(os.path.join(out, f"{arm}_{seed}.json"), "w"))
+print(arm, seed, right, n, len(nights), rec["wall_s"], flush=True)

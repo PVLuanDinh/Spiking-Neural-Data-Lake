@@ -115,7 +115,7 @@ import zlib
 from pathlib import Path
 
 from snn_data_lake.brainstem import arm_config
-from snn_data_lake.infra._mathutils import clamp01, pearson, q95
+from snn_data_lake.infra._mathutils import clamp01, finite_nest, pearson, q95
 from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 from snn_data_lake.sensorimotor.afferent_boundary import proprioception_delta
 from snn_data_lake.sensorimotor.efferent_boundary import (
@@ -132,6 +132,11 @@ __version__ = "0.1.0"
 _clamp01 = clamp01
 
 
+#: One channel's numbers: the counts, and the five running averages.
+_COUNTS = ("n", "below", "high")
+_EMAS = ("ec", "ef", "ecf", "ecc", "eff")
+
+
 class AgencyMonitor:
     """Per-channel controllability / sense-of-agency monitor (learned-helplessness substrate).
 
@@ -142,6 +147,8 @@ class AgencyMonitor:
     only after recover_n consecutive readings >= high_thresh (hysteresis -- one good tick
     never revives it). agency() fuses channels into a mean agency_signal plus a route-around
     hint. Deterministic; per-instance random.Random(seed) breaks ties only."""
+
+    STATE_FORMAT = "agency.v1"
 
     def __init__(
         self,
@@ -212,6 +219,29 @@ class AgencyMonitor:
         return s
 
     # ---- fold one command/feedback pair --------------------------------------
+    def state_dict(self):
+        return {"fmt": self.STATE_FORMAT, "channels": [dict(s) for s in self._ch.values()]}
+
+    def load_state_dict(self, d):
+        """Restore `state_dict()`; False (unchanged) on another format or a bad channel."""
+        if not isinstance(d, dict) or d.get("fmt") != self.STATE_FORMAT:
+            return False
+        channels = {}
+        for s in d["channels"]:
+            if s.keys() != {"label", "status", *_COUNTS, *_EMAS}:
+                return False
+            if type(s["label"]) is not str or s["status"] not in ("ok", "lost"):
+                return False
+            if not all(type(s[k]) is int and s[k] >= 0 for k in _COUNTS):
+                return False
+            if not all(finite_nest(s[k]) for k in _EMAS):
+                return False
+            channels[self._key(s["label"])] = dict(s)
+        if len(channels) != len(d["channels"]):
+            return False
+        self._ch = channels
+        return True
+
     def observe(self, channel, cmd, fb):
         """Update `channel` with one (command, feedback) pair and advance its state.
 

@@ -949,7 +949,7 @@ re-read. The paragraph below records the defect as it was.
 
 **autonomous_brain_recovered.py** — Thin wrapper over `developmental_core.develop_cycles` (~95% online / ~98% sleep-refit) + regression asserts. Its own docstring records that `develop_cycles`' `lake=`/`emit=`/`reflector=` injection points have **zero in-tree callers** since `brain_loop` retired.
 
-**autonomous_enrich.py** — `AutonomousEnricher`: curiosity-picks a frontier topic, fetches via `web_ingest_gate.WebAccessGate`, writes one dedup'd durable fact to `substrate.home.KnowledgeLog`. `--once/--rounds/--forever`; offline `_BundledGate` self-check. Registered in `run_selfchecks`. Gotcha: `NORD_HOME` is save-and-**restore**, not set-and-pop — reverting breaks in-process gate runs.
+**autonomous_enrich.py** — `AutonomousEnricher`: curiosity-picks a frontier topic, fetches via `web_ingest_gate.WebAccessGate`, writes one dedup'd durable fact to `substrate.home.KnowledgeLog`. `--once/--rounds/--forever` REFUSE since 2026-12-27 (fetched text waits for a web record type); offline `_BundledGate` self-check. Registered in `run_selfchecks`. Gotcha: `NORD_HOME` is save-and-**restore**, not set-and-pop — reverting breaks in-process gate runs.
 
 **bayesian_snn.py** — Bernoulli weight-mask ensemble over a prototype readout; `bayesian_predict` returns (modal, disagreement) as calibrated uncertainty. Registered in `run_selfchecks`. Fully self-contained; nothing consumes its uncertainty.
 

@@ -217,12 +217,38 @@ LIVE_ONLY_CENSUS = {
         "FEED_COLUMN_LIVE",
         "test_g3_f5_feed_law::test_f5_the_boot_scan_reads_door_admitted_columns_not_only_binding_tables",
     ),
+    "_posed_answer chat line": (  # row P11b: a chat line that names a posed problem
+        "CHAT_POSED_LIVE",
+        "test_posed_chat_answer::test_chat_reads_no_posed_reader_on_the_live_home",
+    ),
+    "change_reservoir join or leave": (  # T117a: the first live join is Luan's
+        "RESERVOIR_CHANGE_LIVE",
+        "test_structure_roll_forward::test_the_step_never_runs_on_the_live_home",
+    ),
+    # dated 2026-12-28 (G5 correction rule, item step): no live caller yet
+    "correct_posed entry": (
+        "CORRECT_LIVE",
+        "test_g5_correction::test_what_is_refused_by_name_before_anything_is_written",
+    ),
+    # 2026-12-28 (G9 path arms): three sites, one refusal name, as reader_code's three
+    "_g9_trace_marker path bind": (
+        "G9_PATH_LIVE",
+        "test_g9_path_arms::test_the_live_home_refuses_a_changed_path",
+    ),
+    "_g9_replay_event path bind row": (
+        "G9_PATH_LIVE",
+        "test_g9_path_arms::test_a_changed_path_replayed_on_the_live_home_is_refused",
+    ),
+    "_g9_restore_carriers path carrier": (
+        "G9_PATH_LIVE",
+        "test_g9_path_arms::test_a_saved_changed_path_is_refused_alone_on_the_live_home",
+    ),
 }
 
 
 def test_the_live_predicate_census_is_complete_and_every_red_exists():
-    """B condition 1: src reads `_g9_on_live_home` at exactly 18 call sites in engine/brain.py (the
-    census's 20 lines name the refusals those sites gate), every refusal text exists in src, and
+    """B condition 1: src reads `_g9_on_live_home` at exactly 24 call sites in engine/brain.py (the
+    census's 26 lines name the refusals those sites gate), every refusal text exists in src, and
     every covering red exists as a test function. (growth_loop.py's two reads are pinned in
     test_only_tests_can_switch_the_live_predicate_off.)"""
     import ast
@@ -247,7 +273,11 @@ def test_the_live_predicate_census_is_complete_and_every_red_exists():
     # _g9_refuse_live_feed_columns (FEED_COLUMN_LIVE at boot); each is a census line above with
     # its red. PR 117 also moves this count (to 10): whichever lands second re-measures.
     # 2026-12-22, landing batch 4: both, measured on the merged tree: 14 + PR 102's four = 18.
-    assert len(calls) == 18, len(calls)
+    # RE-PIN dated 2026-12-27 (needs A+B to sign): 18 + `_posed_answer` = 19.
+    # RE-PIN dated 2026-12-28 (needs A+B to sign): 19 + `change_reservoir` = 20.
+    # 2026-12-28, G5 correction rule (landing batch 18): + correct_posed (CORRECT_LIVE) = 21.
+    # 2026-12-28 (landing batch 18): + G9_PATH_LIVE's three sites (G9 path arms) = 24.
+    assert len(calls) == 24, len(calls)
     for refusal, red in LIVE_ONLY_CENSUS.values():
         assert f"{refusal}:" in brain_src, refusal
         mod, fn = red.split("::")

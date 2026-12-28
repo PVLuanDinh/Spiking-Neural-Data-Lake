@@ -123,7 +123,7 @@ def sheet_size(record):
     raise Infeasible(f"no sheet of {SHEET_SIZES} units covers 6 x {sigma} um at {rho}/mm^2")
 
 
-def planted_world(record, *, seed, inside=0):
+def planted_world(record, *, seed, inside=0, problem=PROBLEM):
     """Label records of the planted sheet: witnesses 0 and 1 (plus `inside` decoys, the dilution series) in a
     disc at the site centre, and decoys filling a disc sheet of sheet_size(record) units at the same
     density. Every planted unit is an excitatory cortex unit (roles "E"); the two witnesses sit in
@@ -135,7 +135,7 @@ def planted_world(record, *, seed, inside=0):
         raise Infeasible(f"{n_in} cluster units do not fit a sheet of {n}")
     ids_in = list(range(n_in))  # 0 and 1 are the witnesses (G7 unit_ids are non-negative ints)
     # region stays a literal at each call so the growth coverage census can attribute the site
-    common = dict(site=SITE, problem_id=PROBLEM, centre_um=CENTRE_UM, density_per_mm2=rho)
+    common = dict(site=SITE, problem_id=problem, centre_um=CENTRE_UM, density_per_mm2=rho)
     cluster = place_labeled(
         n_in,
         unit_ids=ids_in,
@@ -161,7 +161,7 @@ def planted_world(record, *, seed, inside=0):
         u["position"] = (*u["position"][:4], (lo + hi) / 2.0)
     units = cluster + sheet
     require_admissible(
-        units, resolve_problem=_is_problem, known_unit=lambda uid: False
+        units, resolve_problem=problem.__eq__, known_unit=lambda uid: False
     )  # G7 admission
     return {"units": units, "witness": (0, 1)}
 
