@@ -186,7 +186,7 @@ def main():
     print(
         "self-check OK: off by default, two web facts give one marked answer, and taking one back"
     )
-    print("opens it again. The group here is a stand-in, and nothing calls this yet.")
+    print("opens it again. The group here is a stand-in, and only the picker calls this.")
 
 
 if __name__ == "__main__":
