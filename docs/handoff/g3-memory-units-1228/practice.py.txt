@@ -1,0 +1,116 @@
+"""PRACTICE on spent seeds (261003-261010): which neuron_zoo kinds, grown as a batch of nine, let the brain's own
+256-unit pool + vrls160 solve i.S1C0.f<F>? No brain, no lake; a throwaway copy of the posed read's arithmetic.
+usage: python practice.py PROBLEM SEED ARM[,ARM...]"""
+import itertools, json, random, sys, time
+import numpy as np
+from snn_data_lake.engine.brain import make_reservoir
+from snn_data_lake.growth.alif_neuron import ALIFNeuron
+from snn_data_lake.growth.autapse_neuron import AutapseNeuron
+from snn_data_lake.growth.dendritic_neuron import DendriticNeuron
+from snn_data_lake.growth.feed_law import JOIN_LAW_ORDINAL_V3, ordinal_law_column
+from snn_data_lake.growth.lif_neuron import LIFNeuron
+from snn_data_lake.instruments.g5_readout_cells import pool_features
+from snn_data_lake.readout import inseparable_problem as ip
+from snn_data_lake.readout import posed_problem as pp
+from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.readout.online_ridge import EPS, P0
+
+EPOCHS, COUNT = 60, 9
+KINDS = ("stateless", "lif", "alif", "autapse", "dendritic", "dend_cut")
+
+
+def make(kind):
+    return {"lif": LIFNeuron, "alif": ALIFNeuron, "autapse": lambda: AutapseNeuron((1,), (1.0,)),
+            "dendritic": DendriticNeuron, "dend_cut": DendriticNeuron}[kind]()
+
+
+def train(kind, words, ep, reset=False):
+    """0/1 per turn: one step per turn, current = how many of the unit's words the turn holds. The dendritic
+    kinds take context turns on the apical input, the probe turn on the basal one."""
+    if kind == "stateless":  # today's unit: all its words in this one turn
+        return [int(words <= set(t.text.split())) for t in ep]
+    n, out = make(kind), []
+    for t in ep:
+        if reset:
+            n = make(kind)
+        i = float(len(words & set(t.text.split())))
+        if kind in ("dendritic", "dend_cut"):
+            ctx = t.role != "probe"
+            out.append(n.step(0.0 if ctx else i, i if ctx and kind == "dendritic" else 0.0))
+        else:
+            out.append(n.step(i))
+    return out
+
+
+def contrib(f, y):  # Eq. 6 on a centred binary label: squared covariance over energy
+    f = np.asarray(f, float)
+    if (f == f[0]).all():
+        return 0.0
+    r = y - y.mean()
+    return float((f @ r) ** 2 / (f @ f))
+
+
+def grow(kind, fit, labels, seed, mode, reset):
+    words = sorted({w for ep in fit for t in ep for w in t.text.split()})
+    y = np.array([float(v == labels[0]) for v in (ep[-1].label for ep in fit)])
+    if mode == "shuffled":
+        y = np.random.default_rng(4000 + seed).permutation(y)
+    sets = [frozenset(c) for k in (1, 2, 3) for c in itertools.combinations(words, k)]
+    random.Random(f"mem:{seed}").shuffle(sets)
+    if mode == "random":
+        return sets[:COUNT], None
+    sc = [contrib([train(kind, s, ep, reset)[-1] for ep in fit], y) for s in sets]
+    order = sorted(range(len(sets)), key=lambda i: -sc[i])[:COUNT]
+    return [sets[i] for i in order], [round(sc[i], 3) for i in order]
+
+
+def reads(pool, eps, trains, cols):
+    out = []
+    for ep, tr in zip(eps, trains):
+        p = pp.reservoir_fork(pool)
+        for k, t in enumerate(ep):
+            pool_features(p, t.text, feed=cols @ tr[:, k] if len(tr) else np.zeros(pool.n))
+        out.append(np.array(p.v, float))
+    return np.array(out)
+
+
+def fit_read(X, y, H):
+    """vrls160: running z, RLS from P = I/160, one pass."""
+    n = X.shape[1]
+    m, m2, P, w = np.zeros(n), np.zeros(n), np.eye(n) * P0, np.zeros((2, n))
+    for t, (x, l) in enumerate(zip(X, y), 1):
+        d = x - m; m = m + d / t; m2 = m2 + d * (x - m)
+        z = (x - m) / (np.sqrt(m2 / t) + EPS)
+        u = P @ z; c = 1 + z @ u; e = -(w @ z); e[l] += 1
+        w += np.outer(e, u) / c; P -= np.outer(u, u) / c
+    return (((H - m) / (np.sqrt(m2 / len(X)) + EPS)) @ w.T).argmax(1)
+
+
+def main():
+    pid, seed = sys.argv[1], int(sys.argv[2])
+    assert seed in range(261003, 261011), "spent seeds only"
+    P = tp.PROBLEMS[pid]
+    teach = [ep for e in P.teach_epochs(seed, EPOCHS) for ep in e]
+    held = P.episodes(seed, "future")
+    labels = sorted({ep[-1].label for ep in teach})
+    y = [labels.index(ep[-1].label) for ep in teach]
+    for arm in sys.argv[3].split(","):
+        t0 = time.process_time()
+        kind, _, mode = arm.partition(":")
+        slow = {"frac": 0.25, "decay": 0.99} if kind == "slowpool" else None
+        pool = make_reservoir(seed, slow_units=slow)
+        sets = sc = None
+        if kind in KINDS:
+            sets, sc = grow(kind, teach[:64], labels, seed, mode, mode == "reset")
+            cols = np.array([ordinal_law_column(pool, seed, pid, k, COUNT, JOIN_LAW_ORDINAL_V3) for k in range(COUNT)]).T
+            tr = lambda eps: [np.array([train(kind, s, ep, mode == "reset") for s in sets], float) for ep in eps]
+        else:
+            cols, tr = None, lambda eps: [()] * len(eps)
+        X, H = reads(pool, teach, tr(teach), cols), reads(pool, held, tr(held), cols)
+        ans = fit_read(X, y, H)
+        right = sum(labels[a] == ep[-1].label for a, ep in zip(ans, held))
+        print(json.dumps({"pid": pid, "seed": seed, "arm": arm, "right": int(right), "of": len(held), "score": sc and sc[0:9:4],
+                          "sets": sets and [" ".join(sorted(s)) for s in sets[:3]], "cpu": round(time.process_time() - t0, 1)}), flush=True)
+
+
+main()
