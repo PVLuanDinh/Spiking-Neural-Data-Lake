@@ -32,6 +32,8 @@ distinct-from: faculties/astrocyte_modulation.py, gates/perf_baseline.py, growth
 """
 
 import copy
+import hashlib
+import json
 import math
 import struct
 import zlib
@@ -53,6 +55,15 @@ GRADIENT_CLAIM = {
 
 
 @dataclass(frozen=True)
+class MemoryCell:
+    """What a memory unit (G3, 2026-12-28) holds in `GrownUnit.pre` in place of links: it hears its own past
+    beside its words. Every one-turn reading of a unit already stops at a non-empty `pre`."""
+
+    cell: str
+    source = None  # no other unit
+
+
+@dataclass(frozen=True)
 class GrownUnit:
     unit_id: int  # minted at admission, never reused
     w_in: tuple  # one input weight per frozen-code synapse; frozen after admission
@@ -66,6 +77,11 @@ class GrownUnit:
     chain: int = (
         0  # stored at admission: 0 without links, else the earliest step its deepest chain can act
     )
+
+    @property
+    def cell(self):
+        """The neuron_zoo.MEMORY_KINDS name of a memory unit; "" for every other unit."""
+        return self.pre[0].cell if self.pre and type(self.pre[0]) is MemoryCell else ""
 
     def silenced(self):
         return replace(self, active=False)
@@ -175,7 +191,8 @@ def grown_version(units):
         blob += struct.pack(f"<{len(u.w_in)}d", *u.w_in) + struct.pack(f"<{len(u.out)}d", *u.out)
         if u.pre:  # packed only when non-empty: every unlinked segment's crc is unchanged
             blob += struct.pack("<qq", u.depth, u.chain)
-            for lk in u.pre:
+            blob += u.cell.encode("ascii")  # empty for a linked unit
+            for lk in () if u.cell else u.pre:
                 blob += struct.pack(
                     "<qbqdd", lk.source, lk.sign, lk.delay, lk.weight, lk.distance_um
                 )
@@ -265,6 +282,26 @@ def apply_unit_row(units, row):
     else:
         raise ValueError(f"unknown unit-row op {op!r}")
     return tuple(by_id[k] for k in sorted(by_id))
+
+
+def turns_digest(turns):
+    """sha256 over an episode's turns, text and role in order: what a memory unit's state is a function of."""
+    source = json.dumps([[t[0], t[1]] for t in turns], separators=(",", ":"))
+    return hashlib.sha256(source.encode()).hexdigest()
+
+
+def reconstruct_state(units, turns, digest):
+    """The state of every memory unit at the end of an episode, from its journaled row alone: the row's turns
+    and its `memory` digest. Refused as stale_state when the turns are not the ones that were stepped, also
+    where the state itself would come out the same (g3-growth-loop.md, amendments 2026-10-06 and 2026-12-28)."""
+    from snn_data_lake.growth.neuron_zoo import MemoryCells
+
+    if turns_digest(turns) != digest:
+        raise ValueError("stale_state: the turns are not the ones the memory units stepped")
+    cells = MemoryCells(units)
+    for text, role, *_ in turns:
+        cells.step(text, role)
+    return cells.state()
 
 
 def admit_rows(segment, units, label_rows, ticket):

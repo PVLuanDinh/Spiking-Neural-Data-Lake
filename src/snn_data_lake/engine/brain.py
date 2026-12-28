@@ -9226,6 +9226,13 @@ class Brain:
         value = self._g9_composite_fill(value, mode)
         value = self._g9_composite_solved(value)
         value = self._g9_trace_marker(value, mode)
+        if type(value) is dict and value.get("op") in (
+            "teach",
+            "read",
+        ):  # before the row is written
+            actor = (self._g9_actors or {}).get(value.get("problem_id"))
+            if actor is not None and type(value.get("turns")) is list:
+                value = {**value, **posed_problem.memory_key(actor.units, value["turns"])}
         if (
             mode == "live"
             and type(value) is dict

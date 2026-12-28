@@ -1,0 +1,46 @@
+import sys,time,copy,json
+sys.path.insert(0,"/tmp/mu/wt/tests")
+import test_g3_growth_fix as T
+from snn_data_lake.growth import growth_loop as gl, feed_readout as fr
+from snn_data_lake.readout import posed_problem as pp, taught_problems as tp
+from snn_data_lake.substrate import home
+pid,src,seed,epochs=sys.argv[1],sys.argv[2],int(sys.argv[3]),int(sys.argv[4])
+T.SEED=seed
+prob=tp.resolve(pid)
+
+
+t0=time.time()
+with home.throwaway_home():
+    b=T._brain()
+    labels=list(b.brain._ixn.responses)
+    f={"problem_id":pid,"labels":labels,"seed":seed,"arm":"RSTDP_D","population_origin":"born","units":[],"birth_rows":[],
+       "w_feed":[[] for _ in range(256)],"t_post_g":13.0,"source_signs":dict.fromkeys(labels,1),"attachments":[],"out_eligible":[],
+       "reader_code":pp.READER_CODE_VRLS}
+    back=[{"source":labels[-1],"sign":1,"weight":0.2,"delay":0}]
+    proj={str(i):{"feed":[0.0]*256,"return":back} for i in range(135)}
+    proj,law=fr.apply_feed_law(b.reservoir,seed,pid,9,proj,name=T.V3)
+    sched=tuple(tuple(tuple(e) for e in ep) for ep in prob.teach_epochs(seed,2*epochs))
+    print("epoch size",len(sched[0]),"n",len(sched),labels,flush=True)
+    loop=b.grower.pose_taught(b,prob,factory=f,teach_schedule=sched,projections=proj,unit_arm="BATCH9",k=8,diagnosis=False,epochs=epochs,
+      admission=T._admission(seed),growth_fix={"source":src,"restart":"start_weights.v1"},feed_law=law,attempt_first=True)
+    print("posed",time.time()-t0,flush=True)
+    c0=time.process_time()
+    real=loop._attempt
+    def att(*a):
+        t=time.process_time(); r=real(*a); print("attempt",r,round(time.process_time()-t,1),"units",len(b._g9_actors[pid].units),flush=True); 
+        if len(b._g9_actors[pid].units): loop.stop="enough"
+        return r
+    loop._attempt=att
+    import cProfile,pstats
+    P=cProfile.Profile() if "prof" in sys.argv else None
+    P and P.enable()
+    loop.run()
+    P and (P.disable(), pstats.Stats(P).sort_stats("tottime").print_stats(14))
+    a=b._g9_actors[pid]
+    ok=0;n=0
+    for e in prob.episodes(seed,"future"):
+        t=[[x.text,x.role,None] for x in e]
+        ok+= loop.learner._retention_read(pid,[*e])[0][0]==e[-1].label if False else (a.read_held([ [x.text,x.role,None] for x in e])==e[-1].label); n+=1
+    import resource
+    print(pid,src,seed,"lake MB",round(sum(__import__('os').path.getsize(__import__('os').path.join(d,f)) for d,_,fs in __import__('os').walk(str(home.nord_home() if hasattr(home,'nord_home') else '/nonexist')) for f in fs)/1e6,1),"rss MB",resource.getrusage(resource.RUSAGE_SELF).ru_maxrss//1024,"held",ok,n,"cpu",round(time.process_time()-c0,1))
+    b.close()

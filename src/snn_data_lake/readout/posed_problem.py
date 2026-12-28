@@ -1561,6 +1561,16 @@ def posed_source(value):
                 and value.get("read_v") == 2,  # a cold read only: the port is restored after it
                 "silenced: a sorted non-empty list of distinct unit ids, on a read_v 2 read",
             )
+        if "memory" in value:  # G3 memory units: the digest of the turns they step, before the step
+            from snn_data_lake.growth.grown_code import turns_digest
+
+            extra.add("memory")
+            need(
+                type(value["turns"]) is list
+                and all(type(t) is list and len(t) == 3 for t in value["turns"])
+                and value["memory"] == turns_digest(value["turns"]),
+                "stale_state: the row's turns are not the ones its memory units stepped",
+            )
         base = set(value) - extra
         need(
             base == pose
@@ -1897,6 +1907,14 @@ def posed_source(value):
 _UNIT_KEYS = frozenset({"unit_id", "w_in", "threshold", "window", "sign", "out", "active"})
 #: grown cascade, 2026-12-05: the link keys, written only for a unit with links
 _LINK_UNIT_KEYS = frozenset({"pre", "depth", "chain"})
+
+
+def memory_key(units, turns):
+    """What a teach or read of `turns` says beside them where a memory unit is among `units`: the digest of the
+    turns that unit will step (g3-growth-loop.md, amendment 2026-12-28). {} without one."""
+    from snn_data_lake.growth.grown_code import turns_digest
+
+    return {"memory": turns_digest(turns)} if any(u.cell for u in units) else {}
 
 
 def unit_rows(units):
@@ -3102,6 +3120,10 @@ class PosedActor:
             "FEED_LAW_PULSE: the birth rows and the binding name different feed laws",
         )
         self.population.equal_pulse = frozenset(v3)
+        _need(
+            all(u.unit_id in v3 for u in self.units if u.cell),
+            "MEMORY_PULSE: a memory unit is heard under join_law_ordinal.v3 only",
+        )
         feed = np.asarray(factory["w_feed"])
         _need(
             feed.dtype.kind in "fiu"
@@ -3283,6 +3305,7 @@ class PosedActor:
                             u.sign,
                             list(u.out),
                             u.active,
+                            *([u.cell] if u.cell else []),
                         ]
                         for u in sorted(self.units, key=lambda u: u.unit_id)
                     ]
@@ -3540,6 +3563,11 @@ class PosedActor:
         # The owner runs it BEFORE the common writer appends (a deterministic input error must
         # not become an immortal unreplayable event); replay runs it again through `_effect`.
         posed_source(value)
+        if value["op"] in ("teach", "read"):
+            _need(
+                ("memory" in value) == any(u.cell for u in self.units),
+                "MEMORY_ROW: a row names its turns' digest exactly when a memory unit is there",
+            )
         if self.reader.code is not None and value["op"] in ("teach", "read"):
             self._event_percept_check(value)
         if value["op"] == "solved":
@@ -3687,22 +3715,31 @@ class PosedActor:
         same order); None = `self.units`. Returns (the last turn's features, its ranks, its unit
         crossings)."""
         from snn_data_lake.growth.grown_code import latencies, segment_psp
+        from snn_data_lake.growth.neuron_zoo import MemoryCells
         from snn_data_lake.instruments import g5_readout_cells as cells
         from snn_data_lake.readout import inseparable_problem as ip
 
         units = self.units if units is None else units
+        memory = MemoryCells(units)  # new cells: their state starts with the episode
+        plain = [u for u in units if not u.cell]
         features, ranks, crossing = None, None, None
-        for text, _role, _target in turns:
+        for text, role, _target in turns:
             lesson = None if _target is None else self.teaches  # a read's turns carry no label
             ranks = ip.ranks(text)
             crossing = dict(
                 zip(
-                    (u.unit_id for u in units),
-                    latencies(units, ranks, tau, afferents=afferents),
+                    (u.unit_id for u in plain),
+                    latencies(plain, ranks, tau, afferents=afferents),
                     strict=True,
                 )
             )
-            phi = segment_psp(units, ranks, tau, self.factory["t_post_g"], afferents=afferents)
+            phi = segment_psp(plain, ranks, tau, self.factory["t_post_g"], afferents=afferents)
+            if memory.units:  # their one step of this turn; a spike is one equal pulse
+                heard = dict(zip(crossing, phi, strict=True))
+                fired = memory.step(text, role)
+                crossing |= {k: 1 if spike else None for k, spike in fired.items()}
+                heard |= {k: float(spike) for k, spike in fired.items()}
+                phi = [heard[u.unit_id] for u in units]
             flat = self.population.equal_pulse
             if flat:  # join_law_ordinal.v3: a unit that fired delivers 1, whatever its step
                 phi = [
@@ -4537,6 +4574,7 @@ class PosedActor:
         conditions (freeze_set's function; also step 2d-i's admission assertion: a second bind's
         units must be silent on every solved problem's taught texts)."""
         from snn_data_lake.growth.grown_code import latencies
+        from snn_data_lake.growth.neuron_zoo import MemoryCells
         from snn_data_lake.readout import inseparable_problem as ip
         from snn_data_lake.readout import taught_problems as tp
 
@@ -4546,10 +4584,13 @@ class PosedActor:
             self.factory["seed"], 1
         )
         tau, fired = self.reader.learner.tau, set()
+        plain = [u for u in units if not u.cell]
         for episode in epoch:
+            memory = MemoryCells(units)
             for turn in episode:
-                crossing = latencies(units, ip.ranks(turn.text), tau, afferents={})
-                fired |= {u.unit_id for u, t in zip(units, crossing, strict=True) if t is not None}
+                crossing = latencies(plain, ip.ranks(turn.text), tau, afferents={})
+                fired |= {u.unit_id for u, t in zip(plain, crossing, strict=True) if t is not None}
+                fired |= {k for k, spike in memory.step(turn.text, turn.role).items() if spike}
         return sorted(fired)
 
     def may_fire_on_taught(self, units, bound):
@@ -4557,6 +4598,7 @@ class PosedActor:
         drive plus `bound[unit_id]` (the most any carried afferents can add, `afferent_bound`) reaches
         threshold at some step of the window on some taught text of this problem. A superset of
         `fires_on_taught` (the bound is >= 0), so it covers cold (judged) and carried reads alike.
+        No afferent reaches a memory unit's cell, so `fires_on_taught` itself answers for one.
         Ranks are computed once per distinct text."""
         from snn_data_lake.growth.grown_code import _drive
         from snn_data_lake.readout import inseparable_problem as ip
@@ -4566,11 +4608,12 @@ class PosedActor:
             self.factory["seed"], 1
         )
         texts = dict.fromkeys(turn.text for episode in epoch for turn in episode)
-        tau, fired = self.reader.learner.tau, set()
+        tau = self.reader.learner.tau
+        fired = set(self.fires_on_taught([u for u in units if u.cell]))
         for text in texts:
             ranks = ip.ranks(text)
             for u in units:
-                if u.active and u.unit_id not in fired:
+                if u.active and not u.cell and u.unit_id not in fired:
                     if any(
                         _drive(u, ranks, tau, t) + bound[u.unit_id] >= u.threshold
                         for t in range(1, u.window + 1)
@@ -4666,6 +4709,7 @@ class PosedActor:
                 "neuron_mask": [True] * len(self.reader.learner.neurons),
                 "return_mask": [True] * (0 if self.port is None else len(self.port.rows)),
                 "return_neutered": return_neutered,
+                **memory_key(self.units, turns),
                 "read_v": 2,
             }
             comp = self.factory.get("composite")
@@ -5177,8 +5221,8 @@ def sync_actor_context(ixn, actors):
     _need(
         len(updated) == len(seg)
         and all(
-            (a.unit_id, a.w_in, a.threshold, a.window, a.sign, a.active)
-            == (b.unit_id, b.w_in, b.threshold, b.window, b.sign, b.active)
+            (a.unit_id, a.w_in, a.threshold, a.window, a.sign, a.active, a.cell)
+            == (b.unit_id, b.w_in, b.threshold, b.window, b.sign, b.active, b.cell)
             for a, b in zip(seg, updated, strict=True)
         ),
         "chat changed immutable population",

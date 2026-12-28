@@ -1739,11 +1739,13 @@ class Grower:
         from snn_data_lake.growth.growth_loop import (
             CONFIRM_PROBLEMS,
             FLAT_SHARED_RULE,
+            MEMORY_GROWTH_PROBLEMS,
             SEED_BLOCK,
             CanonicalGrowthAdapter,
             ConfirmGrowthAdapter,
             ExamGrowthAdapter,
             GeneratedGrowthAdapter,
+            MemoryGrowthAdapter,
             ScorerSchedule,
             ServedGrowthAdapter,
         )
@@ -1863,6 +1865,8 @@ class Grower:
             if problem.id in CONFIRM_PROBLEMS
             else ExamGrowthAdapter  # posed under exam.v1: gf and gs, closed lists
             if problem.id in EXAM_PROBLEMS
+            else MemoryGrowthAdapter  # G3 memory units: its own closed list
+            if problem.id in MEMORY_GROWTH_PROBLEMS
             else CanonicalGrowthAdapter
         )
         adapter = kind.for_brain(
