@@ -146,7 +146,9 @@ def _rows():
     }
     rows = {name: {"code": "c", "failed": 0, "read": copy.deepcopy(first)} for name in og.PHASES}
     rows["old"]["overlap"] = {pid: [64, 32] for pid in OLD}
-    rows["new"]["taught"] = {NEW: {"solved": True}}
+    rows["new"]["taught"] = {NEW: {"solved": True, "units": 99}}
+    rows["new"]["breadth"] = {pid: [99, 99, 352, 352] for pid in OLD}
+    rows["old"]["taught"] = {pid: {"solved": True, "units": 99} for pid in OLD}
     for x in rows["leak"]["read"].values():
         x["lines"] = dict.fromkeys(x["lines"], "leaked")
     _lose_one(rows, "retaught")
@@ -162,6 +164,26 @@ def _lose_one(rows, name, pid=OLD[0]):
 def test_an_unchanged_run_is_held():
     word = og.verdict(_rows(), SEED)[0]
     assert word.startswith("HELD: 3 solved problems") and f"0 of {OLD[0]}, 0 of {OLD[1]}" in word
+
+
+def test_a_new_problem_that_spent_its_whole_budget_is_read_and_named():
+    rows = _rows()
+    rows["new"]["taught"][NEW] = {"solved": False, "units": 135}
+    word = og.verdict(rows, SEED)[0]
+    assert word.startswith("HELD") and "NOT learned" in word
+    rows["new"]["taught"][NEW]["result"] = sh.CRASHED_TWICE
+    assert og.verdict(rows, SEED)[0].startswith("NOT READ")
+    del rows["new"]["taught"][NEW]["result"]
+    rows["new"]["breadth"] = {pid: [135, 0, 352, 0] for pid in OLD}  # no new unit fires on them
+    assert og.verdict(rows, SEED)[0].startswith("NOT READ")
+
+
+def test_a_change_is_told_beside_a_fault_of_the_training_core():
+    rows = _rows()
+    _lose_one(rows, "new")
+    rows["new"]["taught"][NEW]["result"] = sh.CORE_VOID
+    word = og.verdict(rows, SEED)[0]
+    assert word.startswith("DISTURBED") and "VOID" in word
 
 
 @pytest.mark.parametrize("name", ["new", "restart"])
@@ -198,7 +220,9 @@ def _one_old(rows):
         (_drop("retaught"), "not run: retaught"),
         (_one_old, "1 old problems solved"),
         (lambda r: r["old"]["overlap"].update({OLD[1]: [64, 0]}), "shares no sentence"),
-        (lambda r: r["new"]["taught"][NEW].update(solved=False), "not learned"),
+        (lambda r: r["new"]["taught"][NEW].update(solved=False), "neither learned nor taught to"),
+        (lambda r: r["new"]["taught"][NEW].update(result=sh.CORE_VOID), f"training core on {NEW}"),
+        (lambda r: r["old"]["taught"][OLD[2]].update(result=sh.CORE_VOID), f"core on {OLD[2]}"),
         (
             lambda r: r["leak"]["read"].update({OLD[1]: r["old"]["read"][OLD[1]]}),
             "`leak` moved no line pattern of a solved",
@@ -262,8 +286,13 @@ def test_the_new_problems_kept_lessons_are_the_engines_own(monkeypatch):
 
     monkeypatch.setattr(sh, "teach", teach)
     monkeypatch.setattr(sh, "outcome", lambda brain, pid: {"result": "passed", "restarts": []})
+    checks = [{}, {"taught_by": "core"}, {"taught_by": "core"}]
+    rows = [{"op": "attempt", "check": c} for c in checks] + [{"op": "spend"}]
+    ledger = SimpleNamespace(_problem_rows=lambda pid: rows)
+    brain = SimpleNamespace(grower=SimpleNamespace(ledger=ledger))
     for pid in (*OLD, NEW):
-        assert og.teach(None, pid, SEED, "five")["solved"]
+        out = og.teach(brain, pid, SEED, "five")
+        assert out["solved"] and out["taught_by"] == {"core": 2, "engine": 1}
     assert cores == {**dict.fromkeys(OLD, "many_brains.v2"), NEW: "many_brains.v1"}
 
 

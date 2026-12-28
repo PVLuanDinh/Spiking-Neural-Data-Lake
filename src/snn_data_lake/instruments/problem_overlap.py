@@ -35,6 +35,7 @@ import time
 import traceback
 
 from snn_data_lake.instruments import growth_confirm as gc
+from snn_data_lake.instruments import shared_home as sh
 from snn_data_lake.instruments.grow_on_failure import MACHINE_FAULT, _machine_fault
 
 FIXTURES = {
@@ -161,14 +162,14 @@ def leak(brain, old, new, seed):
 
 
 def retaught(brain, old, new, seed):
-    """The first solved reader gets one round of the new problem's lessons, as if both shared a reader.
+    """The first solved reader gets one attempt's lessons of the new problem, as if both shared a reader.
     The engine refuses a lesson to a solved reader (G9_SOLVED_FROZEN), so its solved mark is taken off."""
     from snn_data_lake.readout import taught_problems as tp
 
     actor = brain._g9_actors[old[0]]
     actor.reader.solved = None
-    (epoch,) = tp.resolve(new).teach_epochs(seed, 1)
-    for i, episode in enumerate(epoch):
+    epochs = tp.resolve(new).teach_epochs(seed, gc.EPOCHS)
+    for i, episode in enumerate(e for epoch in epochs for e in epoch):
         actor.effect(
             {
                 "op": "teach",
@@ -188,8 +189,6 @@ def retaught(brain, old, new, seed):
 
 def teach(brain, pid, seed, fixture):
     """Teach one problem; {solved, units, attempts, cpu_s, ...}."""
-    from snn_data_lake.instruments import shared_home as sh
-
     start = time.process_time()
     if fixture == "five":
         core = OLD_CORE if pid in FIXTURES["five"]["old"] else NEW_CORE
@@ -199,7 +198,10 @@ def teach(brain, pid, seed, fixture):
     else:
         rec = gc.teach(brain, pid, seed, FOUR_ARMS[pid], gc.EPOCHS)[1]
         more = {}
+    rows = brain.grower.ledger._problem_rows(pid)
+    by = [(r.get("check") or {}).get("taught_by", "engine") for r in rows if r["op"] == "attempt"]
     return {
+        "taught_by": {who: by.count(who) for who in sorted(set(by))},
         "solved": rec.state == "SOLVED",
         "attempts": rec.attempts,
         "units": rec.spend_units,
@@ -210,8 +212,6 @@ def teach(brain, pid, seed, fixture):
 
 def _open(brain, seed, fixture):
     """The ledger's budget marker, written once before the first problem."""
-    from snn_data_lake.instruments import shared_home as sh
-
     ledger = brain.grower.ledger
     if fixture == "four":
         gc.open_first(brain, seed, (*FIXTURES["four"]["old"], FIXTURES["four"]["new"]))
@@ -279,8 +279,13 @@ def verdict(rows, seed):
     hurt += [broken[name] for name in ("new", "restart") if name in broken]
     if any(code != codes[0] for code in codes):
         return "NOT READ: the phases ran on different code", found
+    taught = {p: t for n in ("old", "new") if n in rows for p, t in rows[n]["taught"].items()}
+    void = [pid for pid, t in taught.items() if t.get("result") == sh.CORE_VOID]
+    void = "".join(f"; VOID: a fault of the training core on {pid}" for pid in void)
     if hurt:
-        return "DISTURBED: " + "; ".join(hurt), found
+        return "DISTURBED: " + "; ".join(hurt) + void, found
+    if void:
+        return "NOT READ" + void, found
     missing = [name for name in PHASES if name not in rows]
     if missing:
         return f"NOT READ: not run: {', '.join(broken.get(n, n) for n in missing)}", found
@@ -288,15 +293,24 @@ def verdict(rows, seed):
         return f"NOT READ: {len(first)} old problems solved, {MIN_OLD} needed", found
     if not all(other for _, other in rows["old"]["overlap"].values()):
         return "NOT READ: a solved problem shares no sentence with another answer", found
-    if not all(t["solved"] for t in rows["new"]["taught"].values()):
-        return "NOT READ: the new problem was not learned", found
+    (new,) = rows["new"]["taught"].values()
+    spent = new["units"] >= gc.UNITS and new.get("result") not in (sh.CRASHED_TWICE, "not ended")
+    heard = any(firing for _, firing, *_ in rows["new"]["breadth"].values())
+    if not new["solved"] and not (spent and heard):
+        return (
+            "NOT READ: the new problem was neither learned nor taught to the end of its budget",
+            found,
+        )
     # one plant for each sensor (A and B, 2026-12-28): `leak` for the lines, `retaught` for the answers
     if not all(c["lines"] for c in found["leak"].values()):
         return "NOT READ: `leak` moved no line pattern of a solved problem", found
     if not any(c["lost"] for c in found["retaught"].values()):
         return "NOT READ: `retaught` took no right answer", found
     took = ", ".join(f"{c['lost']} of {pid}" for pid, c in found["leak"].items())
-    word = f"HELD: {len(first)} solved problems unchanged, also after a restart"
+    how = "learned" if new["solved"] else "NOT learned, its whole budget spent"
+    word = (
+        f"HELD: {len(first)} solved problems unchanged, also after a restart; the new one was {how}"
+    )
     word += f". The planted leak moved the lines of each and took these right answers: {took}"
     return word + "; A FIRST TRY FAILED, name the cause: " * bool(once) + "; ".join(once), found
 

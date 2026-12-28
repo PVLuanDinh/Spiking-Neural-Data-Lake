@@ -34,7 +34,7 @@ One seed is one brain, five phases, each in its own process, each on a throwaway
 2. **new**: one more problem is taught on a copy. The solved ones are read again.
 3. **restart**: the brain is opened from disk. The solved ones are read again.
 4. **leak**: on a copy, the solved readers are let hear the new problem's units.
-5. **retaught**: on a copy, one solved reader gets one round of the new problem's lessons.
+5. **retaught**: on a copy, one solved reader gets one attempt's lessons of the new problem (25 rounds).
 
 A reading covers every taught, exam and kept sentence of a solved problem and of the new one: the answer, the
 exact lines it drives in the solved reader, and all that reader learned (its weights, its solved mark, the
@@ -53,7 +53,9 @@ confirmation's freeze is kept. `four` holds two solved problems, not three. r1 h
 as the new one, but in practice gc.m1 spent its whole budget of 135 units unsolved (section "Practice lines"),
 so every such seed would have been NOT READ. In `five` the training core teaches the first three problems, for
 speed. For the new problem it teaches only the tries on a copy,
-which are thrown away. Every kept lesson is the engine's own, because those are what is being judged.
+which are thrown away. Every kept lesson is the engine's own, because those are what is being judged (A, 2026-12-28).
+Each problem's row lists how many attempts the core and the engine taught. A void end of the core is printed by
+name, beside any change found. It stops the run, A and B are told, and the seed is run again by the engine alone.
 
 **Breadth, report only.** For each solved problem: how many new units fire on one of its sentences or more,
 and on how many sentences. This is the owed "breadth" number: what the private lists hold back. Firing is not
@@ -66,7 +68,8 @@ Per seed and fixture, in this order:
   by itself twice, for example a brain that no longer opens. That stands until its cause is shown to lie in
   the instrument or the machine.
 - **NOT READ**: a phase is missing or ran on other code, fewer than two old problems were solved, the new one
-  was not learned, or a planted disturbance was not seen (section 5). Such a seed says nothing.
+  was neither learned nor taught to the end of its budget, the training core ended void, or a planted
+  disturbance was not seen (section 5). Such a seed says nothing.
 - **HELD**: everything else.
 
 **Phases that do not finish.** Stopped from outside means SIGINT, SIGKILL, SIGTERM, or memory or disk run
@@ -80,13 +83,23 @@ too. The seed may count as HELD, but MET is not called until the cause of each s
 B have seen it.
 
 For the row:
-- **MET**: 12 of 12 read seeds HELD on each fixture.
+- **MET**: 12 of 12 read seeds HELD on each fixture, and on at least 4 of the 12 the new problem was learned.
+  A new problem that spends its whole budget (135 units) unsolved may be read too, and the result says which it
+  was: more units are let in and more lessons taught, so it is the harder case for the solved problems.
+  "Taught to the end" means that the last attempt finished and was recorded, the new units are in the brain and
+  at least one fires on a solved sentence. A crash, a refusal or a void of the core is not that.
 - **NOT MET**: one DISTURBED seed on either fixture. The run stops there, no growth goes live, and the cause
   is traced first. No rerun on other seeds takes it back.
-- **OPEN**: fewer than 12 read seeds from the 16 named for a fixture. Seeds are used in the named order, and
-  a fixture stops at its twelfth read seed. NOT READ seeds are listed with their reasons. While the row is
+- **OPEN**: fewer than 12 read seeds from the 16 named for a fixture, or fewer than 4 of them with the new problem
+  learned. If the first 12 read seeds hold fewer than 4, the fixture goes on in the named order to the sixteenth
+  (B). At even odds that is still short after 12 about 7 times in 100. The result then says "held beside a problem
+  that was not learned; beside a learned one on N seeds only". No seed outside the 16 is added without A and B. Seeds are used in the named order, and
+  a fixture else stops at its twelfth read seed. NOT READ seeds are listed with their reasons. While the row is
   OPEN no growth goes live. More than 4 NOT READ seeds of a fixture's 16 go to A and B before the row is called
   OPEN or continued. More seeds need a new claim that A and B sign after reading those reasons.
+
+**Every result gives both numbers apart**: read seeds beside a learned problem, and beside one that spent its
+budget. "HELD on 12 seeds" alone is not to be quoted.
 
 **What 12 can see.** If the fault shows in one seed of eight, 12 seeds show it with probability 0.80. Zero of
 12 leaves room for a true rate of up to 22 % (95 %, one-sided), per fixture. So MET means "not a common
@@ -146,10 +159,21 @@ solved (9, 0 and 72 units). gc.m1 spent its whole budget, 135 units in 16 attemp
 weight had changed, also after a restart. With the private lists opened (`leak`), all 52 line patterns changed
 in each, and 3 answers of c1d, 0 of gc.easy and 4 of gc.u.
 - The swap to gc.u as the new problem was chosen after this run and the growth rehearsal, both on exposed seeds.
-- `four` therefore no longer covers a new problem that spends its whole budget and stays unsolved. This one
-  seed, on older code, is all there is for that case.
+- r2 as first signed did not cover a new problem that spends its whole budget and stays unsolved. Section 4 now
+  reads such seeds.
 
 **Seed 9900, `four` as it is now, 697f0ea9b.** c1d and gc.easy were solved at once (9 and 0 units), gc.u with 72
 units in 9 attempts. All 72 fired on all 52 sentences. Nothing had changed in the two solved problems, also after
 a restart. `leak` changed all 52 line patterns of each and took no answer. `retaught` took 10 right answers of
 c1d. By the rule of that day NOT READ, by the rule of section 5 HELD. About 13 core-minutes.
+
+**Seed 9901, `four` as it is now, 697f0ea9b.** gc.u was not learned: 135 units, 16 attempts. Nothing had changed
+in c1d and gc.easy, also after a restart. `leak` changed all 52 line patterns of each and took 2 right answers of
+c1d. `retaught` took none, because one round of 32 lessons was too weak. With one whole attempt (25 rounds) on the
+same homes it takes 21 of 51 right answers here and 26 of 52 on 9900. Two changes follow: 25 rounds, and a new problem that spent its whole budget may be read.
+
+**What practice changed.** The swap to gc.u, the rule for `leak`, the 25 rounds of `retaught` and the reading of a
+spent budget were all decided by A and B on exposed seeds 9900 and 9901, before any named seed. These were the last
+changes to the rules. After the cost, the plan and the instrument are frozen at one commit. A further weak spot in
+practice brings the whole design back to A and B. One on a named seed stops the run, and no rule changes between
+named seeds.
