@@ -38,3 +38,21 @@ Correction to the first note: the first problem's rows were compared for all fou
 6. 9923 first meets the bar at 16 lessons, misses it at 32 and holds it from 48 (B).
 
 No test of its own is asked for. A and B: the 20-brain test of old answers comes first. A short addition on its seeds, written before its verdict is read, would cost about 23 core-hours instead of 70 to 100.
+
+**2026-12-28 13:50Z, the near misses on the eight practice brains (ADDITION-r2.md, 7.2).** near_misses.py 235664052850, which E confirmed first, on tree 294fe16d; saved recipes, 48 lessons, spent seeds, never evidence. The whole print is in `NEAR-MISSES.txt`. Wrong of the 224 texts never taught, a table over the same answers in brackets:
+
+| Brain | Right answers | Near misses | One near miss | Other recipes |
+|---|---|---|---|---|
+| 9000 | 0 (0) | 16 (18) | 6 (10) | 66 (56) |
+| 9015 | 1 (1) | 20 (21) | 5 (6) | 54 (56) |
+| 9030 | 0 (0) | 14 (14) | 5 (4) | 59 (38) |
+| 9048 | 0 (0) | 13 (16) | 10 (10) | 65 (64) |
+| 9063 | 0 (0) | 12 (24) | 7 (12) | 67 (56) |
+| 9078 | 0 (0) | 18 (19) | 9 (10) | 66 (56) |
+| 9544 | 1 (1) | 27 (17) | 11 (11) | 57 (56) |
+| 9752 | 0 (0) | 17 (18) | 12 (8) | 71 (59) |
+
+- **The right answers meet the bar in 8 of 8, the near misses in 0 of 8.** So nothing comes back to A and B. All 16 near misses are what they were meant to be (72 or 73 of 864 wrong by the right step).
+- One near miss is enough to miss the bar (5 to 12 wrong, the bar is 4), but not by 20.
+- The group mends part of a slightly wrong answer from the words in some brains (9063: 12 against the table's 24) and adds mistakes of its own in others (9544: 27 against 17). It never mended enough.
+- After this run E's three changes went in: the saved file is tied to its brain, any brain but these eight is refused before part 2 says go, and an answer that is neither yes nor no is named. Brains 9048 and 9544 were run again with that version: the same figures.

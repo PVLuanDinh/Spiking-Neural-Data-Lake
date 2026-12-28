@@ -27,7 +27,7 @@ The bar is the practice's: at most 2 of 128 exam texts, 4 of 224 and 2 of 96 kep
 2. **Near misses miss the bar.** Not "20 more wrong": A's count with tables puts them at 14 to 24. A near miss that learned the right step (fewer than 36 of the 864 texts wrong by the right step; 72 is meant) counts as this line failed and is listed by name.
 3. Other recipes, twins and the never-learned brain each get at least 20 more of the 224 wrong than the right answers.
 
-**16 of 20 brains: shown.** 15 or fewer: not shown, and the report says which line failed how often. A brain that part 2 lost before its recipes were saved counts as not shown. A twin without its partner's number of neurons, or a growth broken off from outside, is run again from an empty home, once, and the report says so. With a true rate of 80% the chance of 16 or more is 63%, with 87.5% it is 90%.
+**16 of 20 brains: shown.** 15 or fewer: not shown, and the report says which line failed how often. A brain that part 2 lost before its recipes were saved counts as not shown. So does a brain in which one of the six recipes used here has a saved answer that is neither yes nor no; it is named (reviewer E). A twin without its partner's number of neurons, or a growth broken off from outside, is run again from an empty home, once, and the report says so. With a true rate of 80% the chance of 16 or more is 63%, with 87.5% it is 90%.
 
 If line 2 alone fails and no near miss learned the right step, the finding is "a similar old answer is enough", and that is said as a result, not as a fault.
 
