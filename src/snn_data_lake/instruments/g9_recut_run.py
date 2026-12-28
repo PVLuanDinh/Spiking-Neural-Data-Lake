@@ -88,10 +88,17 @@ def pool_width_row(pool):
     return row
 
 
+def _inputs(pool):
+    """crc32 of the pool's input rows, which `params_fingerprint` leaves out (reviewer C, 2026-12-28)."""
+    from snn_data_lake.reservoir.recurrent_pool import _crc_arrays
+
+    return None if pool.w_in is None else _crc_arrays({"w_in": pool.w_in})
+
+
 def pool_binding(brain):
-    """What E-RET's fresh process must match: the saved pool's size and params fingerprint."""
+    """What E-RET's fresh process must match: the saved pool's size, params fingerprint and inputs."""
     pool = brain.reservoir
-    return {"n": int(pool.n), "params": int(pool.params_fingerprint())}
+    return {"n": int(pool.n), "params": int(pool.params_fingerprint()), "inputs": _inputs(pool)}
 
 
 def eret_pool_void(saved, brain):
@@ -113,10 +120,10 @@ def _plain(obj):
 
 def learning_digest(brain):
     """sha256 of every posed reader's `state_mark` (its learner, solved stamp and return-port
-    weights), the chat learner's weights and the reservoir's size and params: what a teaching read
+    weights), the chat learner's weights and the reservoir's size, params and inputs: what a teaching read
     would move (a read's own counters, clock and port context are not in it)."""
     state = {
-        "reservoir": [int(brain.reservoir.n), int(brain.reservoir.params_fingerprint())],
+        "reservoir": list(pool_binding(brain).values()),
         "chat": brain.brain._ixn.weights(),
         "posed": {pid: a.reader.state_mark() for pid, a in sorted(brain._g9_actors.items())},
     }
@@ -282,7 +289,7 @@ def state_binding(brain):
     pools = {}
     for pid, actor in sorted(brain._g9_actors.items()):
         pool = actor.reader.drive._pool
-        pools[pid] = [int(pool.n), int(pool.n0), int(pool.params_fingerprint())]
+        pools[pid] = [int(pool.n), int(pool.n0), int(pool.params_fingerprint()), _inputs(pool)]
     return {"learning": learning_digest(brain), "actor_pools": pools}
 
 
@@ -381,7 +388,7 @@ def fresh_read(order, seed, saved, silence=None, control=None):
     try:
         width = pool_width_row(brain.reservoir)
         void = None if brain._r2_fault is None else f"E_RET_VOID_R2: {brain._r2_fault}"
-        void = void or eret_pool_void({k: saved[k] for k in ("n", "params")}, brain)
+        void = void or eret_pool_void({k: saved[k] for k in ("n", "params", "inputs")}, brain)
         if void is None:
             booted = state_binding(brain)
             if booted != {k: saved[k] for k in booted}:

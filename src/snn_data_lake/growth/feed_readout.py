@@ -1012,8 +1012,7 @@ RESERVOIR_READ_SITES = {
     ),
     "instruments/g9_recut_run.py::_Planted.__init__": "self-check stand-in: holds a pool; not live",
     "instruments/g9_recut_run.py::fresh_read": "G9 re-cut driver, fresh process: width row; not live",
-    "instruments/g9_recut_run.py::learning_digest": "G9 re-cut driver: size + params; not live",
-    "instruments/g9_recut_run.py::pool_binding": "G9 re-cut driver: size + params; not live",
+    "instruments/g9_recut_run.py::pool_binding": "G9 re-cut driver: size, params, inputs; not live",
     "instruments/g9_recut_run.py::run_row": "G9 re-cut driver on a throwaway home: width rows; not live",
     # 2026-12-17 PR 102 (F5 lift): bind's law check reads the pool's size + params fingerprint and
     # recomputes each ordinal's column from pool.w (read only); the live home refuses non-zero feed
