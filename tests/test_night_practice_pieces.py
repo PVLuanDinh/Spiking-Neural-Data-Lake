@@ -3,6 +3,10 @@
 Eight taught and eight exam texts per problem, exposed seed 9900: bookkeeping, not learning."""
 
 import json
+import os
+import shutil
+import tempfile
+from pathlib import Path
 
 import pytest
 from test_g3_shared_home import ONE, SEED, TWO, _exams, _small
@@ -49,6 +53,17 @@ def _posed(brain):
             if value["op"] == "trial_commit_open":
                 out.append(value["n_ops"])
     return out
+
+
+def _kill(brain):
+    """The process ends here: whatever closing it writes is taken back."""
+    where = Path(os.environ["NORD_HOME"])
+    with tempfile.TemporaryDirectory() as kept:
+        shutil.copytree(where, kept, dirs_exist_ok=True)
+        brain._night_practice.stop = lambda: None
+        _close_for_restart(brain)
+        shutil.rmtree(where)
+        shutil.copytree(kept, where)
 
 
 def _live(brain, until, limit=6000):
@@ -155,6 +170,7 @@ PLACES = {
     "a lesson of the first attempt": ("note", 3),
     "a lesson with new units in the trial": ("note", 37),
     "an exam": ("exam", 12),
+    "the judge of an admission": ("_g9_shared_admit_judge", 13),
     "a re-read of the solved problem": ("held_items", 5),
     "the re-execution at a commit": ("_g9_rehearse", 35),
     "the machine check": ("_machine_check", 4),
@@ -189,8 +205,7 @@ def test_a_stop_between_two_pieces_loses_nothing(monkeypatch, plain, place, kill
         _live(brain, lambda: practice.running)
         assert left[0] == 0
         if kill:
-            practice.stop = lambda: None
-            _close_for_restart(brain)
+            _kill(brain)
         else:
             brain.close()
             assert not practice.running
@@ -203,6 +218,38 @@ def test_a_stop_between_two_pieces_loses_nothing(monkeypatch, plain, place, kill
             assert out["batches_lost"] == 0 and out["result"] == "passed"
             started = name != "_machine_check"
             assert out["restarts"] == (["stopped" if kill else "paused"] if started else [])
+        finally:
+            brain.close()
+
+
+def test_a_brain_opened_from_its_journal_is_the_one_that_committed_in_pieces(monkeypatch):
+    _exams(monkeypatch, PASSES)
+
+    def whole(brain):
+        states = {p: a.state_dict() for p, a in brain._g9_actors.items()}
+        return json.dumps([states, brain._g9_population.state()], sort_keys=True, default=repr)
+
+    with home.throwaway_home():
+        brain = _made(None)
+        _solve_one_first(brain)
+        assert brain._flush_interaction_learner()
+        practice = brain._night_practice = _pieces(1)
+        real, done = Brain._g9_trial_commit, []
+        monkeypatch.setattr(Brain, "_flush_interaction_learner", lambda self, *a, **k: False)
+        monkeypatch.setattr(sh, "_save", lambda brain: None)
+        monkeypatch.setattr(
+            Brain,
+            "_g9_trial_commit",
+            lambda self, *a, **k: (real(self, *a, **k), done.append(1))[0],
+        )
+        _live(brain, lambda: done, limit=20000)
+        living = whole(brain)
+        monkeypatch.undo()
+        _small(monkeypatch)
+        _kill(brain)
+        brain = _made(None)
+        try:
+            assert whole(brain) == living
         finally:
             brain.close()
 
@@ -271,8 +318,7 @@ def test_a_kill_in_the_middle_of_a_first_growth_of_99_does_not_end_the_problem(m
         while len(born) < 5:
             brain.tick()
             assert brain._practice_fault is None
-        practice.stop = lambda: None
-        _close_for_restart(brain)
+        _kill(brain)
         practice = _pieces(50, **settings)
         brain = _made(practice)
         try:
@@ -292,3 +338,29 @@ def test_a_piece_is_a_positive_number_of_lessons(size):
 def test_the_training_core_does_not_teach_in_pieces():
     with pytest.raises(ValueError, match="engine alone"):
         _pieces(5, core="many_brains.v1")
+
+
+def test_a_stop_inside_a_judge_shows_the_brain_its_own_readers(monkeypatch):
+    _exams(monkeypatch, PASSES)
+    with home.throwaway_home():
+        brain = _made(None)
+        try:
+            _solve_one_first(brain)
+            practice = brain._night_practice = _pieces(1)
+            real, seen = Brain._g9_rest_inside, []
+
+            def inside(self):
+                seen.append(None)
+                real(self)
+
+            monkeypatch.setattr(Brain, "_g9_rest_inside", inside)
+            _live(brain, lambda: len(seen) > 2)
+            assert practice.running and brain._g9_aside is None
+            assert brain._g9_actors[TWO] is not brain._g9_trial["actors"][TWO]
+            before = brain._g9_chat_digest()
+            brain.correct("hello there", "GOAL")
+            assert brain._g9_chat_digest() != before
+            _live(brain, lambda: TWO in _solved(brain))
+            assert brain._r2_fault is None
+        finally:
+            brain.close()
