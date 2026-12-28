@@ -43,6 +43,9 @@ Reviewer A routed this never-forget finding to the sleep owner, which is this th
   - It waits on journal piece 2 (the journal-out-of-memory reader, PR 22) and an episode index.
   - The sampling rule gets its own prereg.
   - First live use goes on Luan's restart list.
+- BUILT 2026-12-28 (exploratory, in memory, wired to no brain): the sampler, `g6_mask_binding.lake_night` and
+  `lake_bout`, with the latest-answer red, the exact-redo red and (b)'s task-first rule. Its prereg draft is
+  docs/handoff/G6-LAKE-REPLAY-PREREG-DRAFT-1228.md. Not built: the on-disk index and the persistent payload.
 - (b) as (c)'s sampling rule: first pick a task, then pick an episode within it. Every taught task gets
   replay share regardless of age. A stratified ring is not built as a second store: at millions of labels it
   becomes a second store per learner.
