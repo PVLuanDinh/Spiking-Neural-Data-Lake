@@ -9,7 +9,14 @@ import json
 import numpy as np
 import pytest
 import test_module_home_isolation
-from test_g9_posed_actor import _bind, _close_for_restart, _private_brain, _restart, _semantic
+from test_g9_posed_actor import (
+    _bind,
+    _close_for_restart,
+    _private_brain,
+    _restart,
+    _saved_one_actor,
+    _semantic,
+)
 from test_one_grower_t6b import _owner, _pose_args
 
 from snn_data_lake.growth.grown_code import segment_psp
@@ -18,9 +25,11 @@ from snn_data_lake.instruments.g9_arms import G9Arm, G9ArmRefused
 from snn_data_lake.instruments.g9_recut_run import run_row
 from snn_data_lake.instruments.growth_confirm import RETURN_LABEL
 from snn_data_lake.readout import inseparable_problem as ip
+from snn_data_lake.readout import posed_path as path_of
 from snn_data_lake.readout import posed_problem as pp
 from snn_data_lake.readout.taught_problems import PROBLEMS, Turn
 from snn_data_lake.substrate import home
+from snn_data_lake.substrate.binlog import unpack_episode
 
 _post_test_homes = test_module_home_isolation.post_test_homes
 
@@ -89,14 +98,14 @@ def _factory(**path):
     ],
 )
 def test_a_malformed_path_refuses(path):
-    assert gp.check_path({"path": path})
+    assert path_of.check_path({"path": path})
 
 
 def test_a_path_refuses_the_readers_it_does_not_cover():
     path = {"hook": "reservoir", "change": "removed"}
-    assert gp.check_path({"path": path}) is None
-    assert gp.check_path({"path": path, "composite": {}})
-    assert gp.check_path({"path": path, "reader_code": pp.READER_CODE_VRLS})
+    assert path_of.check_path({"path": path}) is None
+    assert path_of.check_path({"path": path, "composite": {}})
+    assert path_of.check_path({"path": path, "reader_code": pp.READER_CODE_VRLS})
 
 
 def test_a1_reads_the_units_and_nothing_of_the_pool():
@@ -148,7 +157,7 @@ def test_the_shuffled_return_sends_each_answer_once_and_later():
     block, factory, sent = 4, _factory(hook="return", change="shuffled", seed=7, block=4), []
     answers = [f"a{i}" for i in range(200)]
     for i, answer in enumerate(answers):
-        out, held = gp.sent(factory, answer, i)
+        out, held = path_of.sent(factory, answer, i)
         factory = {**factory, "path_held": held}
         sent.append(out)
     assert sent[:block] == [None] * block
@@ -214,12 +223,55 @@ def test_a_changed_path_survives_a_restart(path, monkeypatch):
             assert restarted["semantic"] == expected
 
 
+def _bind_path(brain, monkeypatch, **fields):
+    real, path = brain.bind_part_d_reader, {"hook": "return", "change": "off"}
+    changed = lambda f: real({**f, "path": path, **fields})  # noqa: E731
+    monkeypatch.setattr(brain, "bind_part_d_reader", changed)
+
+
+@pytest.mark.pool
 def test_the_live_home_refuses_a_changed_path(monkeypatch):
-    with home.throwaway_home(), _owner() as brain:
+    with _private_brain() as (brain, _):
+        band = pp.canonical_out_w_max(len(brain.brain._ixn.responses), 0)
+        live = {"reader_band": {"form": pp.READER_BAND_FORM, "w_max": band}}
+        _bind_path(brain, monkeypatch, reader_teach=pp.READER_TEACH_RULE, **live)
         monkeypatch.setattr(type(brain), "_g9_on_live_home", lambda self: True)
-        path = {"hook": "return", "change": "off"}
-        with pytest.raises(Exception, match="_LIVE"):
-            _posed(brain, path)
+        with pytest.raises(pp.PosedRefused, match="G9_PATH_LIVE"):
+            _bind(brain)
+        assert PID not in brain._g9_actors
+
+
+@pytest.mark.pool
+def test_a_changed_path_replayed_on_the_live_home_is_refused(monkeypatch):
+    """The journaled bind row replayed onto an empty registry, as the boot does."""
+    with _private_brain() as (brain, _):
+        _bind_path(brain, monkeypatch)
+        _bind(brain)
+        rows = [unpack_episode(r[1:]) for r in home._log().replay() if r[:1] == home._T_EPISODE]
+        event = [e for e in rows if e["kind"] == "posed_problem"][-1]
+        assert json.loads(event["source"])["op"] == "bind"
+        monkeypatch.setattr(type(brain), "_g9_on_live_home", lambda self: True)
+        actors = {}
+        with pytest.raises(pp.PosedRefused, match="G9_PATH_LIVE"):
+            brain._g9_replay_event(brain.brain._ixn, actors, event, False)
+        assert actors == {}
+
+
+@pytest.mark.pool
+def test_a_saved_changed_path_is_refused_alone_on_the_live_home(monkeypatch):
+    from snn_data_lake.engine.brain import Brain, make_brain
+
+    with _private_brain() as (brain, _):
+        _bind_path(brain, monkeypatch)
+        _saved_one_actor(brain)
+        monkeypatch.setattr(Brain, "_g9_on_live_home", lambda self: True)
+        again = make_brain(seed=0, persist=True)
+        try:
+            entry = again._g9_refused[PID]
+            assert PID not in again._g9_actors
+            assert entry["reason"].startswith("G9_PATH_LIVE") and entry["carrier"]
+        finally:
+            again.close()
 
 
 # ---- the transport arms, through `g9_arms` (c1d: the arms' own problem) ------------
@@ -234,7 +286,7 @@ def _percept_units(brain, seed=0):
     from snn_data_lake.growth.ng_snn import NGSNN
 
     texts = [e[-1] for e in next(iter(PROBLEMS[C1D].teach_epochs(SEED, 1)))]
-    x = torch.tensor(np.stack([gp.code(t.text) for t in texts]), dtype=torch.float32)
+    x = torch.tensor(np.stack([path_of.code(t.text) for t in texts]), dtype=torch.float32)
     y = torch.tensor([int(t.label == texts[0].label) for t in texts])
     model = NGSNN(seed=seed, device="cpu", l_max=12)
     model.fit(x, y)
@@ -368,18 +420,18 @@ def test_the_units_rates_drive_the_pool_and_the_shuffle_breaks_their_label():
             row, path = _checked(brain, arm_id, kw), kw["factory"]["path"]
             assert row["units"] == len(model.W) and row["distinct"] > 1
             for text in {e[0][0] for e in kw["teach_schedule"][0]}:  # the units' own rates
-                assert np.allclose(gp.rates(path, text)[: len(model.W)], _rates(model, text))
+                assert np.allclose(path_of.rates(path, text)[: len(model.W)], _rates(model, text))
             if arm_id == "A3a":
                 assert abs(row["kept_label"] - row["chance"]) <= gp.CHANCE_SLACK
                 actor = brain._g9_actors[C1D]
                 texts = sorted({e[0][0] for e in kw["teach_schedule"][0]})
                 n = len(texts)
                 for epoch in range(EPOCHS):  # each epoch drives with the same texts, rearranged
-                    heard = [gp.heard_text(actor.factory, t, epoch * n) for t in texts]
+                    heard = [path_of.heard_text(actor.factory, t, epoch * n) for t in texts]
                     assert sorted(heard) == texts
                     assert all(a != b for a, b in zip(heard, texts, strict=True))
-                first = [gp.heard_text(actor.factory, t, 0) for t in texts]
-                assert first != [gp.heard_text(actor.factory, t, n) for t in texts]
+                first = [path_of.heard_text(actor.factory, t, 0) for t in texts]
+                assert first != [path_of.heard_text(actor.factory, t, n) for t in texts]
                 with pytest.raises(ValueError, match="^G9_A3A_TEXT"):
                     actor.read_held([["a text on no list", "probe", None]])
     assert len({json.dumps(v) for v in got.values()}) == 3
@@ -388,7 +440,7 @@ def test_the_units_rates_drive_the_pool_and_the_shuffle_breaks_their_label():
 def _rates(model, text):
     import torch
 
-    x = torch.tensor(gp.code(text), dtype=torch.float32)[None]
+    x = torch.tensor(path_of.code(text), dtype=torch.float32)[None]
     return model._rates(x, model.W, model.b)[0].numpy()
 
 
@@ -457,7 +509,7 @@ def test_every_kind_of_path_reads_the_same_in_a_fresh_process(arm_id, monkeypatc
     ],
 )
 def test_an_arm_whose_switch_does_nothing_refuses(monkeypatch, arm_id, name, does_nothing, refusal):
-    monkeypatch.setattr(gp, name, does_nothing)
+    monkeypatch.setattr(path_of, name, does_nothing)
     _two_attempts(monkeypatch)
     with home.throwaway_home(), _owner() as brain:
         _percept_units(brain)

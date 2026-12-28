@@ -7509,6 +7509,10 @@ class Brain:
                     "reader_code" not in actor.factory or not self._g9_on_live_home(),
                     "READER_CODE_LIVE: a reader_code carrier on the live home (dormant landing)",
                 )
+                _need(
+                    "path" not in actor.factory or not self._g9_on_live_home(),
+                    "G9_PATH_LIVE: a changed read path is a G9 arm's, never the live home's",
+                )
             except (MemoryError, OSError):
                 raise  # a fault of this boot, not of the carrier: close, refuse nothing
             except Exception as exc:
