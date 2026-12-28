@@ -1419,7 +1419,11 @@ def test_held_items_reads_each_taught_episode_through_the_given_pool_copy():
         def newest_label(self, episode):
             return episode[-1].label
 
-        def read_held(self, turns, *, pool=None, left_units=(), parts=None):
+        def snapshot(self):
+            return "its own"
+
+        def read_held(self, turns, *, pool=None, left_units=(), parts=None, snap=None):
+            assert snap == "its own"  # the parts read without it: they are other actors
             heard.append((left_units, parts))
 
     left.clear()
