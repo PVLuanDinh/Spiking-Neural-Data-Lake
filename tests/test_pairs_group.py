@@ -502,6 +502,10 @@ def test_a_group_hears_two_problems_that_were_grown_on_the_shared_population(sha
         for p in parts
     }
     assert brain._g9_composite_retire_check(GROUP, {}) == (len(questions), None)
+    # the solve row itself shows which pairs of part answers its probe covers: all four
+    own = [mark["held_out_records"][mark["parts"][p]["held_out"]]["items"] for p in parts]
+    seen_pairs = {tuple(o[i % len(o)][0] for o in own) for i in range(len(questions))}
+    assert seen_pairs == set(itertools.product(LABELS, repeat=2))
     # and a restart keeps the mark
     records = [brain.held_output_record(p) for p in (*parts, GROUP)]
     again = small._restarted(brain)
