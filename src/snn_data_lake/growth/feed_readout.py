@@ -1046,6 +1046,12 @@ RESERVOIR_READ_SITES = {
         "G9 screen driver on a throwaway run home: reads the pool's size only, for the zero feed of "
         "N0 and N0R; no held items; not live"
     ),
+    "instruments/g9_path_arms.py::_check_weights": (
+        "G9 path arms on a throwaway home: compares the fork's input rows with THE reservoir's; not live"
+    ),
+    "instruments/g9_wiring_freeze.py::engine_digest": (
+        "G9 whole-engine freeze on a throwaway home: a hash of the input rows; not live"
+    ),
     "instruments/g9_recut_run.py::_Planted.__init__": "self-check stand-in: holds a pool; not live",
     "instruments/g9_recut_run.py::fresh_read": "G9 re-cut driver, fresh process: width row; not live",
     "instruments/g9_recut_run.py::learning_digest": "G9 re-cut driver: size + params; not live",
