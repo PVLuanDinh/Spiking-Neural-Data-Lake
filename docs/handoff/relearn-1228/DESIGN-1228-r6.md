@@ -1,10 +1,10 @@
-# Learning a problem again when its saved reader could not be restored: text for reviewers A and B, r4
+# Learning a problem again when its saved reader could not be restored: text for reviewers A and B, r6
 
-2026-12-28, thread "Relearn answers that can't be restored". Replaces r2 (d88c67608c26), which A and B
-signed (17:39Z) with small changes; r3 (20bfdb32b87b) adds only those. **r4 adds what reviewers E and F found in the
-code (17:57Z to 18:02Z):** solved groups are asked under the lock (4), a night goes on to the next problem (3d), a second
-case that is not exact (section 4), and the saved texts of a problem that was taught fewer lessons (4). Holds B's six changes (17:32Z) and A's three points (17:35Z)
-too. Part 3 of UNBUILT-PARTS-1228-b22.md, on batch 22 (1efe6727a).
+2026-12-28, thread "Relearn answers that can't be restored". Replaces r4 (3bb09bbf832a), which A and B signed (18:10Z)
+and which is built at PR 282 head f1beb3c17 (in batch 23). **r5 adds part 8 of UNBUILT-PARTS-1228-b24.md: stops between
+the lessons, corrected problems and combined problems.** What is new is in section 6; sections 1 to 5 are r4, with B's
+sentence about the failed check (3d) and the lines of section 4 that no longer hold. **r6 is r5 (1d2151453e07) with the
+changes A (18:43Z) and B (18:44Z) signed it with;** 6.5 lists them.
 
 **Off.** `Brain.relearn_posed(problem_id)` refuses the live home by name (`RELEARN_LIVE`). The first live use is Luan's
 own yes. If it is not switched on or renewed by **2027-02-28**, the code is deleted. Counted runs keep it off.
@@ -67,9 +67,10 @@ texts are right now, and how many were right in the refused reader where that ca
   and can be learned again. Binds of other problems after that row replay, and the home starts.
 - **(c) Counts as lost.** The factory keeps `relearned: [event ids]`; `posed_port_report` lists them.
 - **(d) Night practice**, `night_practice(..., relearn=True)`, default False: a night that finds refused problems learns
-  one of them again and does nothing else. Not with `piece=`. It takes them in name order and goes on to the next one
-  when a problem is refused by name before any lesson (chat held, group, open, corrected, installed, same again), so
-  one that can't be learned doesn't hold up the others (F). A failed check ends the night.
+  one of them again and does nothing else. With `piece=` too (6.1). It takes them in name order and goes on to the next one
+  when a problem is refused by name before any lesson (chat held, group, parts, open, sets, installed, same again), so
+  one that can't be learned doesn't hold up the others (F). A failed check ends practice until the next start of the
+  brain, because the error stays as the practice fault (B). The same holds when none of the refused can be learned.
 - **A failed check writes `relearn_failed`** (B3): `{op, problem_id, check, attempts, saved, lost, groups, population,
   code}`. With the same population
   digest and the same code digest it is refused at once (`RELEARN_SAME_AGAIN`). Such a row changes nothing at boot: a
@@ -81,8 +82,9 @@ texts are right now, and how many were right in the refused reader where that ca
 |---|---|---|
 | `RELEARN_OPEN` | the journal holds no solve row of it | A's choice: its later admissions need its factory at boot. Owed |
 | `RELEARN_CHAT_HELD` | the refusal holds a chat context or a skipped chat sync | chat's own updates win |
-| `RELEARN_GROUP` | combined problems, web groups, pairs groups | their lessons also change units |
-| `RELEARN_CORRECTED` | a correction row was taken | repeating the lessons would bring the old answer back |
+| `RELEARN_GROUP` | a combined problem that is not a `pairs.v1` group (the older hand-placed form) | its lessons also change units |
+| `RELEARN_PARTS` | a group of problems, one of whose parts is refused or not solved | the part comes first |
+| `RELEARN_SETS` | it was given another problem's units (`grant`) | added when batch 23 was composed; owed |
 | `RELEARN_INSTALLED` | its weights came from the sleep install | they were not learned |
 | `RELEARN_POPULATION` | the shared population is missing, or the stand-in ends on other units | the neurons are missing, not the reader |
 
@@ -91,8 +93,9 @@ known only if that problem was solved before it or untaught. For one that was st
 weights. The same holds for another problem or group that was corrected after it was solved (B). (2) The lessons run
 on a fork of today's reservoir, so units that joined or left it since are heard differently than they were (F).
 
-**Owed before live use:** stops between lessons, so that an E-STOP never waits (night practice runs on the tick); open,
-grouped and corrected problems.
+**Owed before live use:** open problems (`RELEARN_OPEN`) and problems with another's units (`RELEARN_SETS`); the time of
+the two places without a stop (6.1) on a real brain; and 3d: a failed or refused try is reported and the night goes on,
+so that one lost problem can't keep the brain from practising. Only a fault after the `relearn` row stops practice (A).
 
 ## 5. Tests
 
@@ -104,3 +107,66 @@ a crash between row and checkpoint; population moved meanwhile; a damaged and a 
 the live home.
 
 **Words for Luan:** "learned again from its saved lessons", never "restored" or "remembered".
+
+## 6. New in r5
+
+### 6.1 Stops
+`night_practice(relearn=True, piece=n)` is allowed. The lessons then run inside `Pieces` as every other lesson of the
+night does: a stop after each journal row, each exam text, each saved text and each question to a group. At a stop the
+common lock is given up, so ticks, chat and an E-stop go on. All of that works on the stand-in or on copies, and a live
+group is only read, so nothing half done is ever visible.
+- **What the brain did between the pieces** is caught by the comparison that is there already: refusal, population,
+  readers and reservoir structure must be the same before the group questions and again just before the row. Between that
+  second comparison and the checkpoint there is no stop.
+- **`RELEARN_MOVED` is no fault of the night, and not silent.** It names what moved (population, which reader,
+  reservoir, refusal), writes nothing, and the next night tries again. `state()["night_practice"]["not_learned_again"]`
+  lists it for each night in a row. After three in a row the other refused problems go first.
+- **A brain that closes loses the try.** No row, nothing to clean up; the next process starts it from the first lesson.
+- **Two places have no stop:** the lessons of one correction, and the swap with its checkpoint. The stop after a
+  correction ends the piece. With `practice_live` (PR 280) an E-stop is served beside a piece, also there.
+
+### 6.2 Corrected problems
+The journal holds every correction with its words, so each is repeated in its place, by boot's own replay: it refuses if
+the text is not answered as the row says, or if it takes another number of lessons. Held corrections changed nothing and
+are left out. An undo is repeated too.
+- **The solve's own check is asked at the solve row**, before the first correction. After it the exam's labels are no
+  longer all the right ones.
+- **A corrected rule must meet all it was taken for again**, asked right after its row: every saved and every
+  never-taught text of the case gives the new answer, no other saved answer moves, and at most `RULE_REST` of the other
+  never-taught texts change. Else `RELEARN_RULE`. `correct_rule` and this take their texts from one function.
+- **The solve's exam texts are read twice more at the end**, on the stand-in and among today's units, and must be
+  answered alike (`RELEARN_JOINED`). No right answers are needed for that.
+- **At the end every corrected text must give its newest answer**, beside the saved texts of the solve snapshots. So the
+  old answer can't come back in silence, which was the reason for `RELEARN_CORRECTED`.
+- `same_as_solved` of a corrected problem is taken at the solve row, before its first correction.
+
+### 6.3 Combined problems (`pairs.v1`: groups of recipes and web groups)
+Lessons of this form change only the reader, never the group's 36 units. Each lesson's row holds what the two parts said,
+so the lessons don't ask the parts. **What is asked at the end, with today's parts, under the lock:**
+- its own solved mark, by `_g9_composite_retire_check`, corrections on top: every question answered as marked;
+- where a night built it (`combined_build` row): that night's exam again, at most 2 of its texts wrong, asked at the
+  solve if it was corrected later;
+- the solved groups that hear it, as for a plain problem.
+
+The digests of the parts belong to the `population` digest of a failed try, so a part that was learned again or corrected
+since makes a new try possible. A web group has no exam of its own to repeat: the mark on all its lessons decides.
+
+### 6.4 A try that ends before its check
+A refusal by name after the first lesson (`RELEARN_POPULATION`, a correction that can't be repeated, a changed list of web
+lessons) now writes a `relearn_failed` row too, with `check` and `saved` null and `why`. So it is not repeated every night
+(E, 18:11Z).
+
+### 6.5 What A and B changed in r5
+- Corrections (A1, B1): the four conditions of a rule instead of one; the exam texts read again among today's units;
+  `same_as_solved` at the solve row.
+- Groups (B2): the exam of a corrected group is asked at its solve row with **today's parts of the live brain**, read
+  under the lock, never with the stand-in's untaught ones. That is the copy B asked for, without keeping one. A part
+  that moves afterwards ends the try as `RELEARN_MOVED`.
+- `RELEARN_MOVED` (A2, B3): named, shown and counted as in 6.1.
+- 6.4 is for refusals by name only. Full memory, a stop or an unknown error writes no row (B).
+
+### 6.6 Tests of the new part
+On small homes: a corrected problem with and without an undo; a stricter limit refuses the rule and isn't asked again; a
+web group with and without a correction; a corrected group of recipes (with PR 283's `fixed` and `harmed`); a group that
+a night built, one whose part is missing, and one with a spoiled reader, which must fail its mark (A); pieces with the
+lock free between them, units that move meanwhile, and a brain that closes halfway.

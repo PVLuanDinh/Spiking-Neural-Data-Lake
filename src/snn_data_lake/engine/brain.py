@@ -769,6 +769,10 @@ GRADIENT_CLAIM = {
         "NOT_A_RULE",
         "Learning a refused problem again: replays the journal through `_g9_replay_event` and copies frozen return weights from today's population; the reader's own rule learns.",
     ),
+    "Brain._relearn_rule": (
+        "NOT_A_RULE",
+        "Learning a refused problem again: held reads before and after a repeated rule correction, compared with its limits; it moves no weight.",
+    ),
     "Brain._g9_replay_relearn": (
         "NOT_A_RULE",
         "Learning a refused problem again: the two journal rows at boot; it marks a problem refused and moves no weight.",
@@ -1100,6 +1104,7 @@ class Brain:
         # expires 2027-02-28. Adopted = Luan's yes to live taught growth, with a worker so the tick returns
         # fast; declined or lapsed = this argument and that function are removed.
         self._night_practice, self._practice_fault = night_practice, None
+        self._relearn_moved = {}
         self._practice_bytes = 0  # what this night's practice wrote (`_practice_wrote`)
         # `practice_live`: the three rules a living brain's practice needs (`_practice_start`): limits on what
         # it writes, pieces only, and a thread of its own, so the tick returns at once. P3 DISPOSITION, dated
@@ -5645,6 +5650,10 @@ class Brain:
             out["harness_settings"] = dict(self._harness_settings)
         if self._night_practice is not None:
             out["night_practice"] = {"fault": self._practice_fault}
+            if (
+                self._relearn_moved
+            ):  # {problem: what moved, each night in a row that it was not learned again}
+                out["night_practice"]["not_learned_again"] = dict(self._relearn_moved)
             if self._practice_live:
                 out["night_practice"] |= {
                     "waits": self._practice_waits,
@@ -8828,6 +8837,29 @@ class Brain:
         )
         return row, worse
 
+    @staticmethod
+    def _rule_asks(actor, words, said, say):
+        """What a corrected rule is judged on, each a text with its parts' answers (None: a plain problem): the
+        saved texts, the never-taught ones of its case, and the other never-taught ones. `said`: the parts of a
+        group on each saved text; `say`: on any text."""
+        saved = [
+            (ep, None if said is None else said[k]) for k, ep in enumerate(actor.saved_episodes())
+        ]
+        if said is None:
+            unseen = [(ep, None) for ep in actor.never_taught(("validation", "future"))]
+            case = [ask for ask in unseen if actor.in_case(words, ask[0])]
+        elif (
+            "web" not in actor.factory["composite"]
+        ):  # the never-taught texts with what its parts say
+            unseen = [(ep, say(ep)) for ep in actor.never_taught(("validation", "future"))]
+            case = [ask for ask in unseen if ask[1] == list(words)]
+        else:  # a web group's new questions: each saved text with every pair it was not taught with
+            pairs = sorted({tuple(pair) for pair in said})
+            unseen = [(ep, list(p)) for ep, pair in saved for p in pairs if list(p) != pair]
+            case = [ask for ask in unseen if ask[1] == list(words)]
+        rest = [ask for ask in unseen if ask not in case]
+        return saved, case, rest
+
     def correct_rule(self, problem_id, words, new, *, teacher, time):
         """CORRECTION RULE, rule step (docs/handoff/rule-correction-1228/DESIGN-1228-r2.md): `teacher` says that every
         text of the solved problem with all of `words` has the answer `new`. ONE transaction, tried on a copy as
@@ -8846,24 +8878,9 @@ class Brain:
                 _need(
                     lost is None, f"RULE_MOVED: the group doesn't meet its solved mark now: {lost}"
                 )
-            saved = [
-                (ep, None if said is None else said[k])
-                for k, ep in enumerate(actor.saved_episodes())
-            ]
-            if said is None:
-                unseen = [(ep, None) for ep in actor.never_taught(("validation", "future"))]
-                case = [ask for ask in unseen if actor.in_case(words, ask[0])]
-            elif recipes:  # the never-taught texts with what its parts say about them
-                unseen = [
-                    (ep, self._rule_pair(actor, ep))
-                    for ep in actor.never_taught(("validation", "future"))
-                ]
-                case = [ask for ask in unseen if ask[1] == list(words)]
-            else:  # a web group's new questions: each saved text with every pair it was not taught with
-                pairs = sorted({tuple(pair) for pair in said})
-                unseen = [(ep, list(p)) for ep, pair in saved for p in pairs if list(p) != pair]
-                case = [ask for ask in unseen if ask[1] == list(words)]
-            rest = [ask for ask in unseen if ask not in case]
+            saved, case, rest = self._rule_asks(
+                actor, words, said, lambda ep: self._rule_pair(actor, ep)
+            )
             _need(
                 len(case) >= RULE_SEEN[0] and len(rest) >= RULE_SEEN[1],
                 f"RULE_UNSEEN: {len(case)} never-taught texts in this case and {len(rest)} outside it; "
@@ -8911,15 +8928,19 @@ class Brain:
             return self._correct_apply(value | {"teacher": teacher, "time": time})
 
     def relearn_posed(self, problem_id):
-        """LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1228-r4.md): a solved plain problem whose saved reader was
+        """LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1228-r6.md): a solved problem whose saved reader was
         refused at a restart is taught its journaled lessons again, on the same units, and must pass the whole check
-        it was solved by. No unit is born or changed. The lessons run on a stand-in without the lock; the live brain is
-        touched only at the end, under the lock: the solved groups that hear the problem are asked, then the swap. A
+        it was solved by; its corrections are repeated after it. No unit is born or changed. The lessons run on a
+        stand-in without the lock; the live brain is touched only at the end, under the lock: the solved groups that
+        hear the problem are asked, then the swap. In practice in pieces there is a stop after each lesson and text. A
         failed check writes a `relearn_failed` row and raises, and the problem stays refused. Any no-forgetting claim
         goes on counting such a problem as lost. Returns the `relearn` row."""
+        from contextlib import nullcontext
+        from functools import partial
         from types import SimpleNamespace
 
-        from snn_data_lake.growth.growth_loop import held_items, level_passed
+        from snn_data_lake.growth.growth_loop import held_items, level_passed, practice_rest
+        from snn_data_lake.instruments.combined_skill import BUILD_KIND, WRONG
         from snn_data_lake.readout import posed_problem as pp
         from snn_data_lake.readout.posed_problem import _need
         from snn_data_lake.readout.taught_problems import growth_problem
@@ -8934,8 +8955,15 @@ class Brain:
             start, born, shared = self._relearn_state(), self._g9_birth_records(), None
             if self._g9_population is not None:
                 shared = self._g9_population.state()
+            comp = next(
+                v["factory"].get("composite")
+                for _, v in rows
+                if v["problem_id"] == problem_id and v["op"] == "bind"
+            )
+            parts = comp["parts"] if comp and "web" not in comp else ()
+            heard = [self._g9_actors[p].held_digest() for p in parts]
             at = {
-                "population": self._g9_sha([shared, start["pool"]]),
+                "population": self._g9_sha([shared, start["pool"], *heard]),
                 "code": self._g9_sha(pp._source_receipt()),
             }
             # the tries before this one: those that were taken, and how many failed since the last of them
@@ -8950,22 +8978,82 @@ class Brain:
                         "RELEARN_SAME_AGAIN: it failed its check on these units and this code before",
                     )
             stand = self._relearn_stand_in(born)
-        rights = stand._relearn_lessons(problem_id, rows, shared)
-        done = stand._g9_actors[problem_id]
-        today = None if shared is None else pp.GrownPopulation.from_state(shared)
-        _need(
-            (today is None) == (stand._g9_population is None)
-            and (
-                today is None
-                or [u.unit_id for u in today.units] == [u.unit_id for u in done.units]
-                and today.learned.rows == done.port.rows
-            ),
-            "RELEARN_POPULATION: today's shared units are not the ones the journal leads to",
-        )
-        state = done.state_dict(bind=True)
-        tried = pp.PosedActor.restore(state, born, stand._reservoir_of, population=today)
-        read, wrong = pp.relearn_check(tried)
-        rights, passed = [*rights, not wrong], not wrong
+            built = parts and any(
+                r.get("kind") == BUILD_KIND and r.get("problem_id") == problem_id
+                for r in self._g9_store.events()
+            )
+        rest = partial(practice_rest, stand)
+
+        def said(turns):  # by today's parts of a group; a read moves a live one for a moment
+            with self._r2_lock:
+                return [self._g9_actors[p].read_held(turns) for p in parts]
+
+        # a web group, or a group that no night built, was solved by its mark alone, asked below
+        exam = not comp or built
+
+        def check(actor):
+            return pp.relearn_check(actor, said if comp else None, rest) if exam else (0, 0)
+
+        def digest(actor):  # as of a solve snapshot, which is written just before the solved mark
+            if actor.shared:
+                items = []
+                for turns in actor.saved_episodes():
+                    items += actor.held_output([turns])
+                    rest()
+                with_it = {problem_id: actor}
+                return stand.held_output_record(problem_id, with_it, items)["digest"]
+            mark, actor.reader.solved = actor.reader.solved, None
+            now, actor.reader.solved = actor.held_digest(), mark
+            return now
+
+        solve = {}
+
+        def at_solve(actor):
+            solve["check"] = check(actor)
+            if digests and not comp:
+                solve["digest"] = digest(actor)
+
+        def unmoved():
+            now = self._relearn_state()
+            moved = sorted(k for k in {*now, *start} if now.get(k) != start.get(k))
+            moved += [] if self._relearn_entry(problem_id) is entry else ["refusal"]
+            _need(
+                not moved, f"RELEARN_MOVED: {moved} changed during the lessons; nothing was swapped"
+            )
+
+        try:
+            rights = stand._relearn_lessons(problem_id, rows, shared, check, said, at_solve)
+            done = stand._g9_actors[problem_id]
+            today = None if shared is None else pp.GrownPopulation.from_state(shared)
+            _need(
+                (today is None) == (stand._g9_population is None)
+                and (
+                    today is None
+                    or [u.unit_id for u in today.units] == [u.unit_id for u in done.units]
+                    and today.learned.rows == done.port.rows
+                ),
+                "RELEARN_POPULATION: today's shared units are not the ones the journal leads to",
+            )
+            state = done.state_dict(bind=True)
+            tried = pp.PosedActor.restore(state, born, stand._reservoir_of, population=today)
+            read, wrong = solve["check"] if solve else check(tried)
+            if solve and exam:  # corrected: its new texts are asked once more, now on today's units
+                there, here = (
+                    pp.relearn_reads(a, said if comp else None, rest) for a in (done, tried)
+                )
+                _need(
+                    [a for a, _ in there] == [a for a, _ in here],
+                    "RELEARN_JOINED: among today's units it answers new texts otherwise",
+                )
+        except pp.PosedRefused as exc:  # it would end so every night
+            with self._r2_lock:
+                unmoved()
+                value = {"op": "relearn_failed", "problem_id": problem_id, "check": None}
+                value |= {"attempts": [], "saved": None, "lost": [], "groups": []}
+                self._g9_mark_append({**value, "why": str(exc), **at})
+            raise pp.PosedRefused(f"RELEARN_FAILED: {exc}") from exc
+        good = wrong <= (WRONG if comp else 0)
+        rights, passed = [*rights, good], good
         if pp.growth_exam(tried.factory) == "exam.v2":
             try:
                 passed = level_passed(rights, fifth=len(rights) > 4) is True
@@ -8983,22 +9071,21 @@ class Brain:
                     [SimpleNamespace(text=t, role=r, label=y) for t, r, y in e] for e in schedule[0]
                 ]
                 problem = SimpleNamespace(id=problem_id, teach_epochs=lambda *_: (first,))
-            return held_items(stand, problem, seed, actors={problem_id: actor})
+            with self._r2_lock if comp else nullcontext():  # a group's parts are the live ones
+                held = {**(self._g9_actors if comp else {}), problem_id: actor}
+                return held_items(stand, problem, seed, actors=held)
 
-        saved = saved_texts(tried)
-        lost = [i for i, ok in enumerate(must) if ok and not (i < len(saved) and saved[i])]
+        saved, texts = saved_texts(tried), tried.saved_episodes()
+        fixed = [r["turns"] for r in tried.factory.get("corrections", ())]
+        must = {i for i, ok in enumerate(must) if ok}
+        must |= {i for i, turns in enumerate(texts) if turns in fixed}  # with its newest answer
+        lost = sorted(i for i in must if not (i < len(saved) and saved[i]))
         stand._g9_actors = {problem_id: tried}
-        value = {"problem_id": problem_id, "check": [wrong, read], "attempts": rights}
+        value = {"problem_id": problem_id, "attempts": rights}
         value["saved"] = [sum(saved), len(saved)]
         same = None
-        if digests:  # a solve snapshot is written just before the reader is marked solved
-            if tried.shared:
-                items = tried.held_output(tried.saved_episodes())
-                digest = stand.held_output_record(problem_id, items=items)["digest"]
-            else:
-                mark, tried.reader.solved = tried.reader.solved, None
-                digest, tried.reader.solved = tried.held_digest(), mark
-            same = digest in digests
+        if digests and not comp:
+            same = (solve["digest"] if solve else digest(tried)) in digests
         try:  # how many the refused reader had right, where it can still be read; no bar
             old = copy.deepcopy(entry["carrier"])
             old["reader"] |= {"source_receipt": pp._source_receipt(), "behaviour": None}
@@ -9011,11 +9098,9 @@ class Brain:
             was = None
 
         with self._r2_lock:
-            _need(
-                self._relearn_entry(problem_id) is entry and self._relearn_state() == start,
-                "RELEARN_MOVED: the brain changed during the lessons; nothing was swapped",
-            )
-            # a group and its other parts are the live ones, and a read moves them for a moment: under the lock
+            unmoved()
+            # a group and its other parts are the live ones, and a read moves them for a moment: under the lock,
+            # which a stop between two questions gives up
             stand._g9_actors = {**self._g9_actors, problem_id: tried}
             groups = [
                 c
@@ -9023,6 +9108,13 @@ class Brain:
                 if set(stand._g9_actors[c].factory["composite"]["parts"]) <= set(stand._g9_actors)
                 and stand._g9_composite_retire_check(c, {})[1] is not None
             ]
+            if comp:
+                asked, moved = stand._g9_composite_retire_check(problem_id, {})
+                groups += [problem_id] if moved else []
+                if not exam:  # its mark is the whole check
+                    read, wrong = max(asked, 1), len(moved[1].get("changed", [0])) if moved else 0
+            unmoved()
+            value["check"] = [wrong, read]
             if not passed or lost or groups:
                 value |= {"lost": lost, "groups": groups}
                 self._g9_mark_append({"op": "relearn_failed", **value, **at})
@@ -9047,7 +9139,7 @@ class Brain:
             value["failed_before"] = failed
             _need(  # chat may have learned during the lessons, but the try itself moves nothing
                 self._relearn_state() == start and self._g9_chat_digest() == chat,
-                "RELEARN_MOVED: today's units took the reader and something else changed",
+                "RELEARN_SWAP: today's units took the reader and something else changed",
             )
             eid = self._g9_mark_append(value)
             try:
@@ -9100,15 +9192,21 @@ class Brain:
         ]
         own = [v for _, v in rows if v["problem_id"] == problem_id]
         ops = {v["op"] for v in own}
+        groups = [v["factory"] for v in own if v["op"] == "bind" and "composite" in v["factory"]]
         _need(
-            not any("composite" in v["factory"] for v in own if v["op"] == "bind"),
-            "RELEARN_GROUP: the lessons of a combined problem change units too; plain problems only",
+            all(map(pp.is_pairs, groups)),
+            "RELEARN_GROUP: the lessons of this older form of a combined problem change units too",
         )
+        away = [
+            p
+            for f in groups
+            for p in f["composite"]["parts"]  # the parts of a web group are questions, never solved
+            if p not in self._g9_actors
+            or "web" not in f["composite"]
+            and self._g9_actors[p].reader.solved is None
+        ]
+        _need(not away, f"RELEARN_PARTS: {away} not here or not solved; they come first")
         _need("solved" in ops, "RELEARN_OPEN: only a problem that was solved is learned again")
-        _need(
-            not ops & {"correct", "correct_rule", "correct_rule_undo"},
-            "RELEARN_CORRECTED: the corrected answers would silently come back as they were taught",
-        )
         _need("consolidate" not in ops, "RELEARN_INSTALLED: this reader was installed, not taught")
         _need(
             "grant" not in ops, "RELEARN_SETS: a problem given another's units is not learned again"
@@ -9120,7 +9218,10 @@ class Brain:
         pop = self._g9_population
         return {
             "population": None if pop is None else self._g9_sha(pop.state()),
-            "readers": self._g9_slice_digest(self._g9_actors, None),
+            **{
+                f"reader {p}": self._g9_slice_digest({p: a}, None)
+                for p, a in self._g9_actors.items()
+            },
             "pool": self._g9_pool_structure(),
         }
 
@@ -9128,10 +9229,11 @@ class Brain:
         """A throwaway view of this brain with an empty posed registry and its own fork of THE reservoir:
         `_g9_replay_event` on it takes the journal exactly as a boot does, with the birth records `born` that were read
         under the lock. It never appends or saves: its mark append raises."""
+        from snn_data_lake.growth.growth_loop import practice_rest
         from snn_data_lake.readout.posed_problem import reservoir_fork
 
         stand = copy.copy(self)
-        stand._persist, stand._practice_rest = False, None
+        stand._persist = False
         stand.reservoir = reservoir_fork(self.reservoir)
         stand._g9_actors, stand._g9_population = {}, None
         stand._g9_refused, stand._g9_refused_logged = {}, set()
@@ -9141,15 +9243,25 @@ class Brain:
         stand._g9_carrier_map = lambda actors, bind=False: {}  # nothing is saved, so none is built
         stand._g9_birth_records = lambda: born
         stand._g9_mark_append = None  # not callable: a stand-in writes no row
+
+        def parts_say(*asked):  # a group's questions, with a stop after each answer
+            for pair in type(self)._g9_parts_say(stand, *asked):
+                yield pair
+                practice_rest(stand)
+
+        stand._g9_parts_say = parts_say
         return stand
 
-    def _relearn_lessons(self, problem_id, rows, today):
+    def _relearn_lessons(self, problem_id, rows, today, check=None, said=None, at_solve=None):
         """On a stand-in: the journal in its order, each lesson of `problem_id` on the population it was given
         on. Of every other problem only the units and the freeze row; its frozen return connections get their weights
         of `today` (a population state), which a freeze keeps. Returns, under exam.v2, whether each attempt since the
-        last new units was right, the last one left out."""
+        last new units was right, the last one left out. Where corrections follow, `at_solve` gets the reader as it stands at its solve
+        row. A correction is repeated by the row's own effect, which refuses if the text was answered otherwise or
+        takes another number of lessons, and a rule is asked its four conditions again (`_relearn_rule`)."""
         from types import SimpleNamespace
 
+        from snn_data_lake.growth.growth_loop import practice_rest
         from snn_data_lake.readout import posed_problem as pp
 
         actors, ixn = self._g9_actors, SimpleNamespace(_g9_context=None, _g9_carriers={})
@@ -9163,8 +9275,11 @@ class Brain:
             for k, (_, v) in enumerate(rows)
             if v["problem_id"] == problem_id and v["op"] in ("bind", "admit")
         )
+        fixes = ("correct", "correct_rule", "correct_rule_undo")
+        corrected = any(v["problem_id"] == problem_id and v["op"] in fixes for _, v in rows)
         rights, begun = [], False
         for k, (event, value) in enumerate(rows):
+            practice_rest(self)
             pid, op = value["problem_id"], value["op"]
             if op in pp.RELEARN_OPS:
                 continue
@@ -9181,17 +9296,61 @@ class Brain:
                         key = json.dumps(row, sort_keys=True)
                         if row["target"] in ids and key in weights:
                             back.weights[i] = weights[key]
+                elif op == "grant":
+                    people = self._g9_population
+                    people.scopes = pp.granted_scopes(people.scopes, value)
                 continue
+            if op in ("correct_held", "correct_rule_held"):  # nothing changed
+                actors[pid].last_event_id = event["event_id"]
+                continue
+            if op == "solved" and corrected and at_solve is not None:
+                at_solve(actors[pid])  # later the exam's own labels are not all right any more
             if op == "teach":
                 factory, taught = actors[pid].factory, actors[pid].teaches
                 exam = pp.growth_exam(factory) == "exam.v2" and k > units_at
                 if (
                     exam and begun and not taught % pp.exam_lessons(factory)
                 ):  # an attempt is over and another begins
-                    rights.append(not pp.relearn_check(actors[pid])[1])
+                    rights.append(not check(actors[pid])[1])
                 begun = exam
+            rule = (
+                self._relearn_rule(actors[pid], value, said) if op == "correct_rule" else iter(())
+            )
+            next(rule, None)
             self._g9_replay_event(ixn, actors, event, False)
+            next(rule, None)
+            if op in fixes:
+                practice_rest(self, long=True)
         return rights
+
+    def _relearn_rule(self, actor, value, say):
+        """Asks a rule correction again what it was taken for (`correct_rule`), in two steps: its texts before its
+        lessons are repeated, then after them. `say`: what a group's parts say about a text."""
+        from snn_data_lake.growth.growth_loop import practice_rest
+        from snn_data_lake.readout.posed_problem import RULE_REST, _need
+
+        def read(asks):
+            answers = []
+            for turns, parts in asks:
+                answers.append(actor.read_held(turns, parts=parts))
+                practice_rest(self)
+            return answers
+
+        new, texts = value["new"], value["texts"]
+        saved, case, rest = self._rule_asks(actor, value["words"], value.get("said"), say)
+        before, was = read(saved), read(rest)
+        yield
+        after = read(saved)
+        missed = sum(after[k] != new for k in texts) + sum(a != new for a in read(case))
+        moved = sum(
+            a != b for k, (a, b) in enumerate(zip(after, before, strict=True)) if k not in texts
+        )
+        changed = sum(a != b for a, b in zip(read(rest), was, strict=True))
+        _need(
+            not missed and not moved and changed <= RULE_REST * len(rest),
+            f"RELEARN_RULE: {value['words']} = {new} does not hold as when it was taken: {missed} texts of "
+            f"the case missed, {moved} other saved answers moved, {changed} of {len(rest)} new ones changed",
+        )
 
     def _relearn_snapshots(self, problem_id):
         """The problem's solve snapshots: per saved text, whether any of them had it right (a later pose

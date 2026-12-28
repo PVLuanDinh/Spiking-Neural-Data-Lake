@@ -889,7 +889,7 @@ class Pieces:
 #: `Brain.relearn_posed` refuses these about one problem, before any lesson
 NOT_LEARNABLE = tuple(
     f"RELEARN_{name}:"
-    for name in ("CHAT_HELD", "GROUP", "OPEN", "CORRECTED", "INSTALLED", "SAME_AGAIN")
+    for name in ("CHAT_HELD", "GROUP", "PARTS", "OPEN", "INSTALLED", "SETS", "SAME_AGAIN")
 )
 
 
@@ -926,16 +926,20 @@ def night_practice(
         if brain._append_budget is None:
             raise RuntimeError("NIGHT_NOT_READY: nothing counts what a night writes, so no limit")
         if relearn and brain._g9_refused:
-            for pid in sorted(brain._g9_refused):
+            moved = brain._relearn_moved
+            # one that the living brain disturbed three nights in a row holds up no other
+            for pid in sorted(brain._g9_refused, key=lambda p: (len(moved.get(p, ())) >= 3, p)):
                 try:
                     brain.relearn_posed(pid)
+                    moved.pop(pid, None)
                     return
-                except (
-                    PosedRefused
-                ) as exc:  # refused before any lesson: the next one may be learnable
+                except PosedRefused as exc:
+                    if str(exc).startswith("RELEARN_MOVED:"):  # no fault, and nothing was written
+                        moved.setdefault(pid, []).append(str(exc))
+                        return
                     if not str(exc).startswith(NOT_LEARNABLE):
                         raise
-                    refusal = exc
+                    refusal = exc  # refused before any lesson: the next one may be learnable
             raise refusal
         for name in ("_r2_fault", "_g9_refused", "_g9_unabandoned", "_g9_bracket", "_g9_trial"):
             if getattr(brain, name, None):  # `teach` would end a listed problem for good
@@ -984,8 +988,6 @@ def night_practice(
 
     if piece is not None and settings.get("core") is not None:
         raise ValueError("practice in pieces is taught by the engine alone, not by `core`")
-    if piece is not None and relearn:
-        raise ValueError("practice in pieces has no stops in the lessons of `relearn`")
     return night if piece is None else Pieces(night, piece)
 
 

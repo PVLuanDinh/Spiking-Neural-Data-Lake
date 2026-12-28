@@ -21,6 +21,10 @@ GRADIENT_CLAIM = {
         "NOT_A_RULE",
         "Checks the fields of a journal row; it reads no error signal and moves no weight.",
     ),
+    "relearn_reads": (
+        "NOT_A_RULE",
+        "A finished reader's held answers on its check texts beside the right ones; it moves no weight.",
+    ),
     "relearn_check": (
         "NOT_A_RULE",
         "Counts a finished reader's wrong answers on its check texts; it moves no weight.",
@@ -126,7 +130,7 @@ CORRECT_OPS = ("correct", "correct_held")
 #: the rule step (docs/handoff/rule-correction-1228/DESIGN-1228-r2.md): the teacher names a case by words, and every
 #: saved text of it gets the new answer in one row. Same expiry, same lock.
 RULE_OPS = ("correct_rule", "correct_rule_held", "correct_rule_undo")
-#: LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1228-r4.md): a problem whose saved reader was refused at a restart was
+#: LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1228-r6.md): a problem whose saved reader was refused at a restart was
 #: taught its journaled lessons again (`relearn`), or tried and failed its check (`relearn_failed`). Records, not
 #: recipes: boot never repeats the lessons. P3 DISPOSITION (2026-12-28): no live caller (RELEARN_LIVE); expires 2027-02-28.
 RELEARN_OPS = ("relearn", "relearn_failed")
@@ -332,6 +336,15 @@ def _relearn_ok(value):
         return type(v) is list and len(v) == 2 and all(map(_count, v)) and v[0] <= v[1] > 0
 
     keys = {"op", "problem_id", "check", "attempts", "saved"}
+    early = value["op"] == "relearn_failed" and "why" in value  # it ended before its check
+    if early:
+        value = dict(value)
+        if (
+            type(value.pop("why")) is not str
+            or [value.get("check"), value.get("saved")] != [None] * 2
+        ):
+            return False
+        value |= {"check": [0, 1], "saved": [0, 1]}
     if not (
         part(value.get("check"))
         and part(value.get("saved"))
@@ -5592,16 +5605,23 @@ def exam_lessons(factory):
     return sum(map(len, binding["schedule"][: binding["growth_fix"]["fit_epochs"]]))
 
 
-def relearn_check(actor):
-    """The check a plain problem was solved by, on `actor`'s held reads: (texts read, wrong ones). The growth exam
-    its binding names, else the validation split."""
+def relearn_reads(actor, said=None, rest=lambda: None):
+    """The texts of the check a problem was solved by, as `actor`'s held reads: [answer, right answer] each. The
+    growth exam its binding names, else the validation split. `said`: what the two parts of a group say about a
+    text; its exam is the validation texts, each once. `rest` is called after each text."""
     from snn_data_lake.readout import taught_problems as tp
 
     problem, seed = tp.growth_problem(actor.factory["problem_id"]), actor.factory["seed"]
-    if check := growth_exam(actor.factory):
+
+    def read(turns):
+        answer = actor.read_held(turns, parts=said(turns) if said else None)
+        rest()
+        return answer
+
+    if check := growth_exam(actor.factory) or (said and "exam.v1"):
         reads = [
             (
-                actor.read_held([[tp.combo_text(problem.family, item), "probe", None]]),
+                read([[tp.combo_text(problem.family, item), "probe", None]]),
                 problem.label(seed, item),
             )
             for item in tp.exam_items(problem, seed, check)
@@ -5612,12 +5632,16 @@ def relearn_check(actor):
             seed,
             "validation",
             lambda seen: (
-                actor.read_held([[t.text, t.role, None] for t in seen])
-                if seen[-1].role == "probe"
-                else None
+                read([[t.text, t.role, None] for t in seen]) if seen[-1].role == "probe" else None
             ),
         )
     _need(reads, "RELEARN_CHECK: no text to judge this problem on")
+    return reads
+
+
+def relearn_check(actor, said=None, rest=lambda: None):
+    """`relearn_reads`, counted: (texts read, wrong ones)."""
+    reads = relearn_reads(actor, said, rest)
     return len(reads), sum(answer != label for answer, label in reads)
 
 
