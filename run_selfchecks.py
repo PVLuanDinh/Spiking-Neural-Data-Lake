@@ -220,6 +220,7 @@ CORE = [
     "instruments.delayed_cue",  # G2 P1: the problem generators' construction checks (B1, B2, B2-A, B10, B13, B14, witnesses) on dev seed 8000 and all 17 constructed reds; no learner taught
     "instruments.g5_readout_cells",  # T113 (G5): deterministic runner, frozen generator, the reading's NOT MET cases (Part A deleted at 2.7a)
     "readout.g5_part_d_adaptors",  # T113 (G5) Part D D.2/PD-R3 (GAP7 c7: moved from instruments): the read-out-only DELTA/PC/SOM adaptors' reds (adopted rules, no widen, refusals, PC's twin, SOM0's BMU-only)
+    "readout.relational_readings",  # T113 (G5), 2026-12-28: each relational reading solves its planted case and fails its other one
     "instruments.g5_part_d_cells",  # T113 (G5) Part D D.1-D.5: the cell runner's halts, determinism, PRODNEUTER == NOTUNE and the seed-block refusal (fixture RNG seeds only)
     "instruments.g3_births_power_sim",  # promoted 2026-12-10 (P4c): the births rows' recorded power cells, seed 1208, stdlib only
     "instruments.readout_staleness",  # 022 L1b-STALE (T121): the R3 operator norm/INERT checks and a rotation, numpy only, no brain, < 1 s

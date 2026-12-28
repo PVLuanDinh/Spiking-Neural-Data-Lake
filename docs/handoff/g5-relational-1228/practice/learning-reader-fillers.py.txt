@@ -1,0 +1,36 @@
+"""PRACTICE (fixture seeds 20261003-10, never evidence): four answers = the pair (first bit, second bit) on the i-cells' texts, pool carried, delta reader."""
+import sys, json, torch
+torch.set_num_threads(1)
+from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.instruments import g5_part_d_cells as pc
+from snn_data_lake.readout.relational_readings import *
+F=int(sys.argv[3])
+def both(a,b):
+    out=[]
+    for ea,eb in zip(a,b,strict=True):
+        assert [t.text for t in ea]==[t.text for t in eb]
+        out.append((ea,f"{ea[-1].label}+{eb[-1].label}"))
+    return out
+def main(seed,epochs):
+    pa,pb=[tp.Problem(f"i.{c}.f{F}","if",cell=c,delay_turns=F) for c in ("S1C0","S0C0")]
+    teach=[x for ka,kb in zip(pa.teach_epochs(seed,epochs),pb.teach_epochs(seed,epochs)) for x in both(ka,kb)]
+    held=both(pa.episodes(seed,"future"),pb.episodes(seed,"future"))
+    d=pc._Drive(seed,"carry",pa); cache={}
+    def f(ep):
+        k=tuple(t.text for t in ep)
+        if k not in cache: cache[k]=d.walk(ep)[-1].x
+        return cache[k]
+    T=[(f(e),y) for e,y in teach]; H=[(f(e),y) for e,y in held]
+    labs=sorted({y for _,y in T}); n=len(T[0][0])
+    R={"delta":DeltaAdaptor(labs,n),"full":CoupledReading(labs,n),"marg":CoupledReading(labs,n,"marg")}
+    half=CoupledReading(labs,n); half2=CoupledReading(labs,n,"marg")
+    cut=len(T)//2
+    for i,(x,y) in enumerate(T):
+        for r in R.values(): r.learn(x,y)
+        for r in (half,half2):
+            if i==cut: r.counts.zero_()
+            r.learn(x,y)
+    R["full.late"]=half; R["marg.late"]=half2
+    print(json.dumps({"seed":seed,"epochs":epochs,"teach":len(T),"distinct":len(cache),"held":len(H),"labels":len(labs),**{k:round(score(r,H),3) for k,r in R.items()},"counts":[[int(v) for v in row] for row in half.counts.tolist()]}),flush=True)
+for s in range(int(sys.argv[1]),int(sys.argv[2])):
+    for e in ((30,) if F>16 else (30,60)): main(s,e)
