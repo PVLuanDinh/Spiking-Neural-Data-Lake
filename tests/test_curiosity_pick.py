@@ -280,6 +280,14 @@ def test_two_held_recipes_need_their_own_number_and_all_four_pairs_of_answers():
     assert cp.beyond_luck(both, [a, a], grown=99, combined=8) is None
 
 
+def test_an_idea_that_luck_could_fit_is_not_ready():
+    texts = [(p, 0, r, 0, 0) for p in (0, 1) for r in range(6)]  # each of p's twelve cells once
+    bits = cp.beyond_luck([(i, i[0]) for i in texts], [], grown=12)
+    assert -3 < bits < 0
+    assert cp.choose({0: (bits, False)}) is None
+    assert cp.choose({0: (bits, False), 1: (None, True)}) == (1, "all lessons")
+
+
 def test_the_look_is_told_no_exam_text(small, monkeypatch):
     asked = []
     real = tp.Problem._items
