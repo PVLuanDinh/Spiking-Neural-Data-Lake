@@ -254,3 +254,43 @@ E6.7 reads B, then stops OWED.
 Section 23's forms carry the AFFORDABLE verdict and need both co-primary rows. B's folds: root and merge commits
 refuse, the diff's return code is checked, and the correlation is not printed when an SD is rounding noise.
 36 reds; every mutation tried in both rounds is killed.
+
+
+## 10. Slice 3 as built (2026-12-28; NOT RUN: written while no test runs were allowed; for code review)
+
+The three instruments that `read` waited for. No reading rule changes; no seed is spent; `E5_SHOWN` stays False.
+
+**E8, the run half (E6.3).** `e8_run` sits one key's sittings (N35.1, N35.9) through `EngineBinder.fresh_home`: a
+home nothing has used, booted, slept and closed, then one problem on a copy at the rate's start value. An error
+while the home is made ready is the setup's: nothing is written. A dead examinee is a fault, never unsolved. An
+append-only log holds each sitting's start and row: a start without a row is a machine stop, rerun once and
+counted; a second miss refuses; a sitting that raises is a fault, ends the run and is never rerun (N35.7). The
+log names the source digest, so no other code continues it. A reserve key refuses unless N35.8's trigger is met.
+`step_crossed` reads each main key; FAIL, VOID or REFUSED on either phase suppresses every EXAM-based SD, and NOT
+READABLE on any main key stops the read. The null p of the cap plant is now printed per world (N35.5).
+
+**LIVENESS (E6.4).** `LiveReads` compares 0.02 with 0.20 on the KEEP problems of every generation but the last, on
+the arm's closed state, fork kind "live". On `cap4d` nothing runs: the step prints BLOCKED (N40.6 item 4).
+
+**PRICE (E6.1).** Every generation has a price row (wall and CPU of TRAIN and EXAM, copy, hash, home size, peak
+memory, brain ticks and replay steps with their CPU, replay asked). Fork CPU, the wall time of a sitting and of a
+comparison, and the examinee's peak memory are kept. E6.8 prints the seed-to-seed SDs that A2 asked for.
+**Still owed:** 13c's two prices, since no engine path runs a SHUFFLED-TWIN generation or a silencing sitting, so
+`PRICE_BUILT` stays False and real rows still refuse.
+
+**Author's readings, for the reviewers to confirm or replace.**
+1. LIVENESS is read on FROZEN's state: no selection shaped it, and FROZEN sits no KEEP problem otherwise.
+2. A seed's move is the size of the difference between its mean KEEP costs at the two ends over its generations
+   (not the mean of the sizes, which noise alone would raise); LIVE needs more than half of the seeds.
+3. NOT READABLE on one main key stops the read even if another key FAILS (the stricter of the two).
+4. The campaign price multiplies the pilot's four arms by `g10_design`'s cap at that file's own worked inputs and
+   says so: the claimed effect is owed (14b), so the campaign's own cap doesn't exist yet.
+5. The runner's peak memory is the process's so far, so it never falls from one arm to the next.
+6. Any exception in an E8 sitting is a fault, running out of memory included.
+
+**Answers of A and B, joint (2026-12-28, 17:49Z and 17:52Z).** Readings 2, 3 and 6: yes. In the code: each
+generation's difference is printed with its sign (2); a FAIL keeps its stop beside a key that is NOT READABLE (3); a
+`MemoryError` that Python raised is a miss like a machine stop, rerun once in a new process, counted by itself (6,
+N35.7's dated line). A dead examinee is a fault in an E8 sitting and in an arm's own EXAM sitting.
+
+**Owed before any E8 seed (F):** one practice sitting on a fresh home with a served `cap4d` id.

@@ -44,6 +44,7 @@ import inspect
 import json
 import math
 import os
+import time
 from pathlib import Path
 
 from snn_data_lake.infra import brain_native_selfbuild as sb
@@ -997,7 +998,8 @@ class EngineBinder:
     is the scorer's fixed presentation cap; `tag` names the arm and run; `initial` is written to `archive`
     (pass `str(binder.archive)` to run_arm as its lake). Rows kept: `sittings` (one per sealed sitting, with
     the driver's CPU reads), `training` (the runner's row per taught TRAIN problem), `forks` (ticks by kind
-    per forked mini-generation), `decisions` (one per keep or A/A comparison)."""
+    and CPU per forked mini-generation), `decisions` (one per keep, A/A, redraw or live comparison), `prices`
+    (one per generation begun: E6.1's wall, CPU, copy, hash, size and memory reads)."""
 
     def __init__(
         self,
@@ -1029,6 +1031,7 @@ class EngineBinder:
         }
         self._used, self._ran, self._exam = {}, -1, {}
         self.sittings, self.training, self.forks, self.decisions = [], [], [], []
+        self.prices = []  # E6.1 PRICE (design 7 B3): one row per generation begun
         self.judged = judged  # False only for an arm whose verdicts are never applied (SHAM-RANDOM)
         # G3 (m) adopted (2026-12-15): a dense id sits SERVED with G10's pose ("module:function"); the job
         # key is random, held only by this driver, and never on the examinee's argv (only its HMAC)
@@ -1080,7 +1083,7 @@ class EngineBinder:
             )
         port = mine.get("port_rule_lr")
         if self._port_rule_lr is _UNPINNED:
-            if (role, g) != ("exam", 0):
+            if (role, g) not in (("exam", 0), ("e8", 0)):  # an E8 sitting has its own fresh home
                 raise BinderRefused(
                     f"SEED VOID: {problem}: no generation-0 port rate before a {role} sitting"
                 )
@@ -1168,7 +1171,9 @@ class EngineBinder:
         raw = (
             {} if raw is None else raw
         )  # the examinee's stderr holds its own receipt (the witness)
+        wall0 = time.perf_counter()
         _, receipt = se.administer(self.store, self.engine.scorer_homes(), job, argv, raw=raw)
+        wall = time.perf_counter() - wall0
         mine = {}
         # a non-served VOID or crash is classified as it always was; a served one is a SEED VOID here
         if raw["returncode"] == 0 or served:
@@ -1207,7 +1212,9 @@ class EngineBinder:
         row.update({k: receipt[k] for k in receipt if k.startswith("examinee_")})
         # the driver's selection totals: counted OUTSIDE the examinee (scorer's taught count, psutil's CPU)
         row.update(
-            ticks=closed["taught"] * self.engine.teach_ticks, cpu_s=receipt["examinee_cpu_s"]
+            ticks=closed["taught"] * self.engine.teach_ticks,
+            cpu_s=receipt["examinee_cpu_s"],
+            wall_s=wall,
         )
         if served:  # reported beside; growth_evals is never charged to B or to ticks (N37.3, G3 R8)
             kind = "exam" if role == "exam" else "selection"  # N37.3a: KEEP growth is selection
@@ -1226,13 +1233,16 @@ class EngineBinder:
 
     def _sit_exam(self, g, values):
         """EXAM sittings of generation g, one fresh copy each. Refuses a copy whose record does not fold to
-        `values`: the copy was taken after the decision was written."""
+        `values`: the copy was taken after the decision was written. A dead examinee is refused too: its row
+        reads abandoned at the cap."""
         rows = []
         for p in self._ids("exam", g):
             with self.engine.exam_copy(g) as copy:
                 if recorded(copy) != values:
                     raise BinderRefused(f"generation {g}: the exam copy holds a later decision")
-                row = self._sit("exam", g, p, copy, {FROM_RECORD: True, **values})
+                raw = {}
+                row = self._sit("exam", g, p, copy, {FROM_RECORD: True, **values}, raw=raw)
+                eg.examinee_result(raw["returncode"], raw["stderr"])
                 row.update(trained_under=dict(values), examined_under=dict(values))
                 self.engine._count_sitting(row)
                 rows.append(row)
@@ -1265,6 +1275,7 @@ class EngineBinder:
             self.n40_path = n40
         if n40 and generation == 0 and len(train) != 1:  # N40.5 item 2: one founder per home
             raise BinderRefused(f"N40: generation 0 founds with ONE TRAIN id, got {train}")
+        started, meter = (time.perf_counter(), time.process_time()), dict(e.meter)
         e.settings = {FROM_RECORD: True, **values}
         self._train_rate[generation] = values.get(RATE)
         ixn = e.make_learner()
@@ -1314,8 +1325,66 @@ class EngineBinder:
             founder = e.brain._g9_actors[train[0]].population  # before finish closes the brain
             self.gen0_population_digest = population_digest(founder.state())
         e.finish()
+        trained = (time.perf_counter(), time.process_time())
         self._ran = generation
         self._exam[generation] = self._sit_exam(generation, dict(values))
+        self.prices.append(self._price(generation, started, trained, meter))
+
+    def _price(self, g, started, trained, meter):
+        """E6.1 PRICE (design 7 B3) of the generation just begun; reads only, nothing here steers a run.
+        TRAIN is boot, wake, the TRAIN problems, sleep and close; EXAM the sealed sittings and their copies.
+        `*_cpu_s` is this process's CPU (an examinee's own is on its sitting row; the scorer's is not read).
+        The home is hashed once and copied once more (`exam_copy`: one copy, two hashes, the removal)."""
+        exam, e = (time.perf_counter(), time.process_time()), self.engine
+        home = e.home(g)
+        t0 = time.perf_counter()
+        eg.home_digest(home)
+        t1 = time.perf_counter()
+        with e.exam_copy(g):
+            pass
+        t2 = time.perf_counter()
+        closed = e.receipts[-1]
+        refused = sum(r["steps"] for r in closed["replay_refused"])
+        return {
+            "generation": g,
+            "train_wall_s": trained[0] - started[0],
+            "train_cpu_s": trained[1] - started[1],
+            "exam_wall_s": exam[0] - trained[0],
+            "exam_cpu_s": exam[1] - trained[1],
+            "hash_s": t1 - t0,
+            "copy_and_two_hashes_s": t2 - t1,
+            "home_bytes": sum(f.stat().st_size for f in home.rglob("*") if f.is_file()),
+            "peak_rss": se.peak_rss(os.getpid()),  # of the process so far: never falls between arms
+            "replay_asked": closed["gen_ticks"].get("replay", 0) + refused,
+            **{k: e.meter[k] - meter[k] for k in meter},
+        }
+
+    def fresh_home(self, problem, values):
+        """Make this binder's untaught home ready for ONE E8 sitting of `problem` at `values` (N35.1): booted,
+        put to sleep and closed like any generation. Returns the sitting, to be called once. A binder that has
+        run anything refuses: every E8 sitting has its own home."""
+        self._live()
+        if self._ran != -1 or self.sittings or self.training:
+            raise BinderRefused("an E8 sitting needs a binder and a home of its own")
+        self._problems["e8"] = lambda g: [problem]
+        self._ids("e8", 0)
+        self._frozen(values)
+        e = self.engine
+        e.settings = {FROM_RECORD: True, **values}
+        e.make_learner()
+        e.finish()
+        self._ran = 0
+
+        def sit():
+            raw = {}
+            with e.exam_copy(0) as copy:
+                row = self._sit("e8", 0, problem, copy, {FROM_RECORD: True, **values}, raw=raw)
+                # a dead examinee's row reads abandoned at the cap: refused here, never an unsolved sitting
+                eg.examinee_result(raw["returncode"], raw["stderr"])
+                e._count_sitting(row)
+            return row
+
+        return sit
 
     def _compare(self, kind, before, after, g, role="keep"):
         self._live()
@@ -1338,7 +1407,7 @@ class EngineBinder:
             scored[state["side"]].append(row)
             return raw["returncode"], "", raw["stderr"]
 
-        mini = [(p, e.seed) for p in self._ids("train", g + 1)]
+        mini, wall0 = [(p, e.seed) for p in self._ids("train", g + 1)], time.perf_counter()
         try:
             got = e.keep(g, self._ids(role, g), before, after, sit, mini=mini)
         except Exception as why:  # N40.8 item 3 (O4, named) and reviewer C O1 (the engine's VOID)
@@ -1349,11 +1418,13 @@ class EngineBinder:
             raise BinderRefused(self.void) from why
         for side, fork in got["fork"].items():
             ticks = fork["receipt"]["gen_ticks"]
-            self.forks.append({"generation": g, "kind": kind, "side": side, "ticks": ticks})
+            row = {"generation": g, "kind": kind, "side": side, "ticks": ticks}
+            self.forks.append(dict(row, cpu_s=fork["cpu_s"]))
         cost = {s: _mean([r["presentations"] for r in scored[s]]) for s in SIDES}
         solved = {s: sum(r["solved"] for r in scored[s]) for s in SIDES}
         kept = cost["before"] - cost["after"] > self.margin and solved["after"] >= solved["before"]
         row = {"generation": g, "kind": kind, "cost": cost, "solved": solved, "kept": kept}
+        row["wall_s"] = time.perf_counter() - wall0  # both forks and every sitting of both sides
         self.decisions.append(row)
         return row
 
@@ -1387,6 +1458,11 @@ class EngineBinder:
             raise BinderRefused(f"generation {generation} has no single keep decision to redraw")
         again = self._compare("redraw", before, after, generation, role="redraw")
         return again["kept"] != first[0]["kept"]
+
+    def live_read(self, low, high, generation):
+        """Pilot only, E6.4: the same comparison between the two ends of a setting's range (`before` = low),
+        on the arm's own closed state and the generation's KEEP problems. A report: no verdict is written."""
+        return self._compare("live", low, high, generation)
 
     def cost(self, values, generation):
         """Mean presentations (unsolved censored at the cap) on the generation's EXAM, as sat at `begin`."""
