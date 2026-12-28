@@ -221,12 +221,16 @@ LIVE_ONLY_CENSUS = {
         "CHAT_POSED_LIVE",
         "test_posed_chat_answer::test_chat_reads_no_posed_reader_on_the_live_home",
     ),
+    "change_reservoir join or leave": (  # T117a: the first live join is Luan's
+        "RESERVOIR_CHANGE_LIVE",
+        "test_structure_roll_forward::test_the_step_never_runs_on_the_live_home",
+    ),
 }
 
 
 def test_the_live_predicate_census_is_complete_and_every_red_exists():
-    """B condition 1: src reads `_g9_on_live_home` at exactly 19 call sites in engine/brain.py (the
-    census's 21 lines name the refusals those sites gate), every refusal text exists in src, and
+    """B condition 1: src reads `_g9_on_live_home` at exactly 20 call sites in engine/brain.py (the
+    census's 22 lines name the refusals those sites gate), every refusal text exists in src, and
     every covering red exists as a test function. (growth_loop.py's two reads are pinned in
     test_only_tests_can_switch_the_live_predicate_off.)"""
     import ast
@@ -252,7 +256,8 @@ def test_the_live_predicate_census_is_complete_and_every_red_exists():
     # its red. PR 117 also moves this count (to 10): whichever lands second re-measures.
     # 2026-12-22, landing batch 4: both, measured on the merged tree: 14 + PR 102's four = 18.
     # RE-PIN dated 2026-12-27 (needs A+B to sign): 18 + `_posed_answer` = 19.
-    assert len(calls) == 19, len(calls)
+    # RE-PIN dated 2026-12-28 (needs A+B to sign): 19 + `change_reservoir` = 20.
+    assert len(calls) == 20, len(calls)
     for refusal, red in LIVE_ONLY_CENSUS.values():
         assert f"{refusal}:" in brain_src, refusal
         mod, fn = red.split("::")

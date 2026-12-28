@@ -276,6 +276,8 @@ def join_fed_unit(
         raise ValueError("REFUSED: G1(c)'s hosted KernelLsmPool required")
     if not ledger.known_unit(unit_id):
         raise ValueError(f"REFUSED: unit {unit_id!r} has no birth row; a join follows admission")
+    if unit_id in pool._unit_ids.values():  # C+D 2026-12-22: one join row per unit
+        raise ValueError(f"REFUSED: unit {unit_id!r} is already in the pool")
     w, fed, j = _feed_column(pool, w_feed, units, unit_id)
     record = pool.draw_join(fed[j].sign, unit_id, encoder_row, coin=coin)
     params = pool.apply_join(record, dry=True)
@@ -935,6 +937,16 @@ RESERVOIR_READ_SITES = {
     "engine/brain.py::Brain._reservoir_structure": (
         "persistence: counts THE reservoir's join and leave rows so the posed carriers never reach "
         "the lake ahead of its record; no held items"
+    ),
+    "engine/brain.py::Brain._roll_forward_reservoir": (
+        "restore: applies the ledger's unsaved join and leave rows before any posed reader restores; "
+        "no held items"
+    ),
+    "engine/brain.py::Brain.change_reservoir": (
+        "owner: the one step a join or leave goes through; the change it is handed judges the readers"
+    ),
+    "engine/brain.py::Brain._settle_structure": (
+        "persistence: compares THE reservoir's join and leave rows with the ledger's; no held items"
     ),
     "engine/brain.py::Brain._reservoir_left_units": (
         "restore: reads the restored pool's left unit ids for the posed leave replay "

@@ -151,6 +151,8 @@ _RESERVOIR_STATE_KEYS = {"ticks", "count", "boundary", "fired", "kernel_hex", "f
 #: a structure the lake does not hold; it is the common all-learning latch (everything stops until
 #: restart, not only widening)
 RESERVOIR_DEFER_LATCH = 1
+#: The pool tag THE reservoir's join and leave rows carry on the brain's ledger.
+RESERVOIR_POOL_TAG = "brain.reservoir"
 #: Ported from claude/d14-build (its PREREG A1.5): the reservoir's recording seed is the brain
 #: seed offset into [RESERVOIR_SEED_BASE, RESERVOIR_SEED_BASE + RESERVOIR_SEED_MAX], a range above
 #: every seed constant in src (tests/test_reservoir_default_tick.py enumerates them), so the brain's
@@ -530,6 +532,52 @@ def _check_record_joins(carried, rows, pool_tag, later=()):
                 f"REFUSED: journal join row {i} of pool {pool_tag!r} disagrees with the record's "
                 f"join row ({bad})"
             )
+
+
+_LEDGER_LEAVE_KEYS = ("schema", "n", "unit", "restored", "params", "unit_id", "pool")
+
+
+def unsaved_structure_rows(pool, rows):
+    """T117a (owed since 2026-12-21, lens B; C+D 2026-12-22): the join and leave rows of the ledger
+    `rows` that THE reservoir `pool` does not hold, in lake order. A row is journaled before the pool
+    is saved, so a kill between the two leaves it here. ValueError when the pool's own history is not
+    the start of the ledger's: a pool ahead of its journal, or another pool's."""
+    want = [
+        r
+        for r in rows
+        if r.get("kind") in ("join", "leave") and r.get("pool") in (RESERVOIR_POOL_TAG, None)
+    ]
+    # a leave does not change n: at one n every leave came before the join that makes unit n
+    have = [("leave", r, _LEDGER_LEAVE_KEYS) for r in pool.leaves]
+    have += [("join", r, _RECORD_JOIN_KEYS) for r in pool.joins]
+    have.sort(key=lambda h: h[1]["n"])
+    for i, (kind, row, keys) in enumerate(have):
+        led = want[i] if i < len(want) else {}
+        bad = [k for k in keys if led.get(k) != row.get(k)]
+        if led.get("kind") != kind or bad:
+            raise ValueError(
+                f"REFUSED: THE reservoir's structure row {i} ({kind}, unit {row.get('unit_id')}) is "
+                f"not the ledger's ({led.get('kind')}, unit {led.get('unit_id')}; {bad})"
+            )
+    return want[len(have) :]
+
+
+def _posed_row_between(cursor, row):
+    """True when the lake holds a posed-problem row after the learner checkpoint's `cursor` and before
+    the ledger's `row`. Walks the lake up to that row: a boot calls it only after a kill."""
+    from snn_data_lake.substrate.binlog import unpack_episode
+    from snn_data_lake.substrate.home import _T_EPISODE, _T_GOAL, _log
+
+    for _, payload in _log().replay_located():
+        if payload[:1] == _T_GOAL and json.loads(payload[1:]) == row:
+            return False
+        if payload[:1] == _T_EPISODE:
+            event = unpack_episode(payload[1:])
+            if event.get("kind") == "posed_problem" and (
+                cursor is None or (int(event["session"]), int(event["seq"])) > tuple(cursor)
+            ):
+                return True
+    raise ValueError("REFUSED: the ledger's structure row is not in the lake")
 
 
 def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None, slow_units=None):
@@ -6854,6 +6902,71 @@ class Brain:
         pool = self.reservoir
         return len(getattr(pool, "joins", ())), len(getattr(pool, "leaves", ()))
 
+    def _roll_forward_reservoir(self, cursor):
+        """T117a: the boot applies the ledger's join and leave rows that THE reservoir's record lacks
+        (unsaved_structure_rows), on a copy, before any posed actor restores or any lesson replays.
+        Raises, so R2 closes by name, when the two histories disagree, a row does not apply, or a
+        posed row lies between the checkpoint's `cursor` and the first such row (that lesson was
+        taught on the pool without the change; change_reservoir checkpoints first, so never does).
+        Writes nothing: the next checkpoint saves the pool first, and until then a boot repeats this.
+        Not rebuilt here: the born feed a joined unit left (the record's restore does not either)."""
+        rows = unsaved_structure_rows(self.reservoir, self._g9_store.events())
+        if not rows:
+            return
+        if _posed_row_between(cursor, rows[0]):
+            raise ValueError(
+                f"REFUSED: a posed problem was taught after the last checkpoint and before the "
+                f"unsaved {rows[0]['kind']} row of unit {rows[0].get('unit_id')}"
+            )
+        pool = copy.deepcopy(self.reservoir)
+        # row by row: a batched replay appends nothing to the histories the record carries
+        pool.replay_structure(rows, pool_tag=RESERVOIR_POOL_TAG, batch=False)
+        self.reservoir = pool
+        done = ", ".join(f"{r['kind']} {r.get('unit_id')}" for r in rows)
+        note = f"applied {len(rows)} unsaved structure row(s) from the ledger: {done}"
+        was = self._reservoir_restore_note
+        self._reservoir_restore_note = note if was is None else f"{was}; {note}"
+
+    def change_reservoir(self, change):
+        """T117a: the one step that may join a unit to THE reservoir or let one leave.
+        `change(pool, ledger)` journals its rows and applies them (feed_readout's join_sleep_batch or
+        leave_joined_unit); its result is returned. The learner checkpoint is written first and the
+        reservoir after, so no lesson lies between a structure row and the save (lens B, 2026-12-21).
+        When a row was written and not applied, or the save fails, learning closes until a restart,
+        whose boot applies the row (_roll_forward_reservoir). RuntimeError, nothing written: learning
+        already closed, an open posed trial, a checkpoint that does not save, or the live home (the
+        first live join is Luan's). No src caller yet: T117a's own caller is the next build."""
+        from snn_data_lake.growth.growth_loop import Ledger
+
+        with self._r2_lock:
+            if self._r2_fault is not None:
+                raise RuntimeError(f"REFUSED: learning is closed ({self._r2_fault})")
+            if self._g9_on_live_home():
+                raise RuntimeError(
+                    "RESERVOIR_CHANGE_LIVE: no reservoir join or leave on the live home yet"
+                )
+            if self._g9_trial is not None or not self._flush_interaction_learner():
+                raise RuntimeError("REFUSED: an open posed trial, or the checkpoint did not save")
+            try:
+                out = change(self.reservoir, Ledger._over_owner_store(self._g9_store, None))
+            finally:
+                self._settle_structure()
+            self.rebind_grid_held(None)  # held grid readers are bound to the pool's size
+            return out
+
+    def _settle_structure(self):
+        """change_reservoir's end: every structure row applied and saved, or learning closed."""
+        try:
+            if unsaved_structure_rows(self.reservoir, self._g9_store.events()):
+                raise RuntimeError("a journaled structure row was not applied to THE reservoir")
+            if self._reservoir_structure() != self._reservoir_flushed_structure:
+                self._flush_reservoir()  # its return is False for an unchanged input map too
+            if self._reservoir_structure() != self._reservoir_flushed_structure:
+                raise RuntimeError("THE reservoir's changed structure did not save")
+        except Exception as exc:
+            self._r2_close("reservoir_structure", exc)
+            raise
+
     def _restore_reservoir(self):
         """D14 / P4d "reservoir state in the lake, rebuilt at start": adopt the lake's
         `reservoir_pool.json` record through `restore_reservoir`. None = restored; else a note on
@@ -10217,6 +10330,7 @@ class Brain:
                     saved_observations = self._r2_validate_observations(
                         checkpoint["sleep_observations"]
                     )
+                self._roll_forward_reservoir(staged._cursor)
                 from snn_data_lake.readout.posed_problem import BracketScan
 
                 # fork r1 change 4: membership by TAG, decided over the whole list first. The scan
