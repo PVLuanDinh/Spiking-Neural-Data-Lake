@@ -29,7 +29,9 @@ import hashlib
 import json
 import os
 import platform
+import subprocess
 import sys
+import tempfile
 
 from snn_data_lake.instruments.g9_arms import G9Arm, G9ArmRefused
 
@@ -84,6 +86,18 @@ MATH = {
 CLOCKS = ("cost", "cpu_s", "code")  # what may differ between a cut run and its repeat
 
 
+#: the files a brain perceives with, the same four in every container (reviewer A, 2026-12-28)
+PERCEPTION = {
+    "SNN_EPROP_CKPT": "9b471619e39acfa03731b5817e324218ec2eac525844ab9dd528dc2f872cf9d3",
+    "SNN_PERCEPTION_PACK": "9863a50ead6190ae94673c9687284b834a3e2de8aea2cb0c2c8d60faf06d385d",
+    "SNN_EPROP_AUDIO_CKPT": "6b32f9eb38beeca391e8e95cfa3f3821f1213e1a286f2301066d6816f04b97d5",
+    "SNN_SHD_PACK": "295eef1755e2993ab5a77dcfb8f7f8cf3624181b50772d1fe4ca1bfc66e87c3a",
+}
+#: `fixture_digest` of the reference run (reviewer B, 2026-12-28): a container whose rehearsal rows
+#: differ from it runs no claimed seed
+FIXTURE = "bf06f7b03a7da9d8692c215235d4d678dd0b5b5a6ef0fa3b2ebe210dc0ff44c8"
+
+
 class ScreenRefused(ValueError):
     """A run or a reading refused by name (the message starts with the name)."""
 
@@ -124,8 +138,9 @@ def check_run(seed, problem_id, epochs):
     _need(epochs == EPOCHS, f"EPOCHS: a claimed seed runs {EPOCHS}")
     _need(code_identity()["clean"], "CODE: a claimed seed runs on committed code only")
     _need({k: os.environ.get(k) for k in MATH} == MATH, f"MATH: a claimed seed runs under {MATH}")
-    lacks = [k for k, sha in perception()["assets"].items() if sha is None]
-    _need(not lacks, f"PERCEPTION: {lacks} missing from models/")
+    assets = perception()["assets"]
+    other = [k for k, sha in PERCEPTION.items() if assets.get(k) != sha]
+    _need(not other, f"PERCEPTION: {other} in models/ missing or not the registered file")
 
 
 def pose_for(problem_id, seed, epochs):
@@ -343,6 +358,26 @@ def compare(path):
                 _need(same, f"REPEAT: {part} and {name} differ on {row['arm']}")
 
 
+def fixture_digest():
+    """The rehearsal's four rows, run here in a process of its own, as one hash, clocks aside."""
+    with tempfile.TemporaryDirectory() as out:
+        command = [sys.executable, "-m", "snn_data_lake.instruments.g9_screen"]
+        command += ["--seed", str(REHEARSAL_SEED), "--epochs", "1", "--out", out]
+        subprocess.run(command, check=True)
+        rows = load(os.path.join(out, f"{REHEARSAL_PROBLEM}-{REHEARSAL_SEED}.jsonl"))
+    return hashlib.sha256(json.dumps(_timeless(rows), sort_keys=True).encode()).hexdigest()
+
+
+def machine_alarm(learned):
+    """The most A0 seeds right of 8 that still has under 5% chance at A0's planned rate, the one-sided
+    80% lower limit of the confirmation's `learned` of 84 (S7). At or under it, the machine is the first
+    suspect, and the screen goes to A and B before any size is fixed (reviewer A, 2026-12-28)."""
+    from snn_data_lake.instruments.aii_o6_design import cp_lower, tail_ge
+
+    p = cp_lower(learned, 84, 0.8)
+    return max(k for k in range(-1, SEEDS_WANTED) if 1 - tail_ge(SEEDS_WANTED, p, k + 1) < 0.05)
+
+
 def _reached(row):
     """Silencing the grown units lowers the right count."""
     return row["silenced"]["right"] < row["read"]["right"]
@@ -382,12 +417,14 @@ def reading(rows):
         name = "STOP: growth did not reach the answers"
     else:
         name = "GO"
+    learned = VERDICT["learned"]
     return {
         "reading": name,
         "solved": solved,
         "valid": {a: len(valid[a]) for a in ARMS},
         "void": [[r["seed"], r["arm"], r["void"]] for r in rows if r["void"] is not None],
         "a0_solved_and_reached": reach,
+        "machine_suspect": None if learned is None else solved["A0"] <= machine_alarm(learned),
         # right on all 12 at first, not on all 48 at the end: one slip in 48 answers counts as harm
         "harm_by_growth": sum(r["first_right"] and not r["solved"] for r in valid["A0"]),
         "first_attempt_right": {a: sum(r["first_right"] for r in valid[a]) for a in ARMS},
@@ -447,6 +484,10 @@ def main(argv=None):
         f"OUT: a claimed seed's file goes to {OUT}",
     )
     path = os.path.join(args.out, f"{problem_id}-{args.seed}.jsonl")
+    if args.seed != REHEARSAL_SEED:
+        _need(
+            fixture_digest() == FIXTURE, "FIXTURE: seed 9900 reads differently here; A and B first"
+        )
     start = 1 if args.again is None else set_aside(path)
     _need(not os.path.exists(path), f"DONE: {path} exists; a seed is read once")
 
