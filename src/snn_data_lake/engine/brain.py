@@ -211,10 +211,6 @@ def _reservoir_binding(pool, seed):
         "params_crc": pool.params_fingerprint(),
         "input_crc": _crc_arrays({"w_in": pool.w_in}),
         "host": [pool.frac_bits, pool.p_parts, pool.threads],
-        # D3 twin (reviewer C): the threshold rule is part of what the pool is; bound only when set,
-        # so every constant-host record is unchanged
-        **({} if getattr(pool, "thr_ext_c_q", None) is None else {"thr_ext_c_q": pool.thr_ext_c_q}),
-        **({} if getattr(pool, "thr_c_q", None) is None else {"thr_c_q": pool.thr_c_q}),
         "models": pool._spec.record(pool.lam),
     }
     if pool.n0 != N:  # a pool born at 256 keeps the record it always had
@@ -622,7 +618,7 @@ def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None)
         point = {k: plan[k] for k in ("until_n", "until_rows") if k in plan}
         later = pool.replay_structure(joins, pool_tag=pool_tag, **point)
     binding = _reservoir_binding(pool, seed)
-    for key in ("thr_ext_c_q", "thr_c_q"):  # this build restores the constant host only
+    for key in ("thr_ext_c_q", "thr_c_q"):  # D3's two deleted rules: no build restores them
         if key in rec:
             raise ValueError(f"REFUSED: reservoir record bound to {key} {rec[key]!r}")
     if rec.get("schema") == RESERVOIR_SCHEMA_V4:
@@ -3575,8 +3571,8 @@ class Brain:
         """One wake percept into the liquid reservoir. The pool's own encoder refuses a wrong
         width but casts a NaN into garbage drive (measured), so the percept is checked here first.
         Every refusal is counted at `state()["reservoir_refusals"]` and its reason named at
-        `state()["reservoir_last_refusal"]` (a pool-raised refusal such as D3's float-bound one is
-        not hidden inside a count), never swallowed silently; a
+        `state()["reservoir_last_refusal"]` (a pool-raised refusal is not hidden
+        inside a count), never swallowed silently; a
         percept whose width is not N_IN (64) is also named there, at `reservoir_width_refusals` and
         `reservoir_width_refused` (the last refused shape). No pad is applied; a CI-IN brain maps its raw frame first (input map)."""
         import numpy as np

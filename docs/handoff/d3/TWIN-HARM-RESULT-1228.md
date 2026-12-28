@@ -1,4 +1,4 @@
-# Result of the ext-only twin's harm read, 2026-12-28 (with A, B, C and D; nothing deleted yet)
+# Result of the ext-only twin's harm read, 2026-12-28 (signed by A and B, confirmed by D)
 
 Plan: `TWIN-HARM-PREDATA-1228.md` r1, signed by A and B, code confirmed by C, run at PR 34 adc26bdc9 in one cloud container,
 04:26Z to 04:28Z, 4 processes. Seeds 54500-54515, now SPENT. Every seed started once and finished; none was repeated. The
@@ -26,6 +26,8 @@ after the result was open. So they stand here, and A and B decide on the deletio
   -1.01. So at gain 1 the four seeds' small plus became -0.189 [-0.306, -0.072].
 - C and D ruled then that memory on this stream reads the input passing through, not memory: with all recurrence zeroed the
   score rises by 0.57. It is evidence neither of help nor of harm.
+- The large plus at low gain comes from the threshold's level, not from adapting (A). In the four-seed file a fixed threshold
+  matched to the twin's firing rate does as well: 14.3 and 15.7 at gains 0.1 and 0.3, against 14.1 and 15.9 for the twin.
 
 **Why it loses (C).** The loss belongs to the threshold's level, not to the adapting: in the re-test a fixed threshold at the
 twin's mean (5.09) lost as much (1.053 against 2.395).
@@ -33,6 +35,6 @@ twin's mean (5.09) lost as much (1.053 against 2.395).
 **It reopens** on real recorded input whose strength carries information, or with another constant. Another constant needs its
 own text, which says why that constant and names the plain fixed threshold at the same level as the rival (B).
 
-**What follows, once A and B have signed this:** both rules go in one commit, by the full list in section 4 of
+**What follows (A and B signed with the wake numbers in front of them):** both rules go in one commit, by the full list in section 4 of
 `RETEST-2560-PREDATA-1228.md`: the per-tick rule on its repeated null, the twin on this harm (P8 amendment item 4). The restore
 refusal in `engine/brain.py` stays. C and D read that commit.

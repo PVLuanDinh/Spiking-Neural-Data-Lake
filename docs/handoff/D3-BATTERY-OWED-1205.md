@@ -30,3 +30,6 @@ cloud (py3.14t) only to see red then green; they are not a battery.
 - 2026-12-05 (D2): the D2 criticality-mask re-test at >= 2,560 units joins the same campaign as both D3 rules,
   under one pre-registration, with the same reds and reader as the 256-unit re-probe (predicted null).
   Record: specs/022-unified-brain-arc/evidence/d2-criticality-mask-null-record.md.
+- 2026-12-28: the campaign above is CLOSED. Per-tick rule and mask: null repeated. Twin: measured harm. Both rules deleted; see the
+  closing records in the two null records. Owed in the landing battery: the D3 rows above that name the deleted tests now mean
+  tests/test_d3_legacy_reservoir.py and tests/test_d3_gate_arms.py.
