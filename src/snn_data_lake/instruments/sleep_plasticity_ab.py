@@ -610,11 +610,11 @@ def run_evaluate(seed, red=None):
 
 
 # --------------------------------------------------------------------------------- the parent orchestrator
-def _child(args, home, timeout=CHILD_TIMEOUT_S, err_path=None):
+def _child(args, home, timeout=CHILD_TIMEOUT_S, err_path=None, module="sleep_plasticity_ab"):
     env = dict(os.environ)
     env.update({"NORD_HOME": home, "NORD_PERSIST": "1", "PYTHONUTF8": "1"})
     env.pop("NORD_SELFMOD", None)
-    cmd = [sys.executable, "-m", "snn_data_lake.instruments.sleep_plasticity_ab", *args]
+    cmd = [sys.executable, "-m", f"snn_data_lake.instruments.{module}", *args]
     proc = subprocess.run(
         cmd, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout
     )

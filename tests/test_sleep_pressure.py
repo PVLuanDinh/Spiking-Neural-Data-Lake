@@ -4,6 +4,8 @@ Pre-registration: evidence/g6-sleep-durable-memory.md (2.5, 2.11, 2.16 A6, A7), 
 Brain-backed cases build one short scratch brain each under throwaway_home (never the live lake).
 """
 
+import itertools
+
 import pytest
 
 from snn_data_lake.instruments import sleep_pressure as sp
@@ -243,9 +245,9 @@ def test_a_restored_row_without_a_bound_reader_refuses_pressure():
 def _fake_runner(calls, totals=None):
     """Stands in for run_seed_arm: records each call; pressure carries an `advanced` map."""
 
-    def run(seed, arm, *, total=900, shuffle_from=None, solve_requests=None):
+    def run(seed, arm, *, total=900, shuffle_from=None):
         calls.append((seed, arm, shuffle_from))
-        base = {"clock": 5, "oracle": 7, "pressure": 6, "shuffled": 5}[arm]
+        base = {"clock": 5, "oracle": 7, "pressure": 6, "shuffled": 5, "solve": 6}[arm]
         r = sp.PressureRun(seed=seed, arm=arm)
         r.advanced = {2: 3} if arm == "pressure" else {}
         return r, [base + seed % 3, (totals or {}).get(arm, 10)]
@@ -269,3 +271,122 @@ def test_campaign_c_refuses_an_arm_that_read_nothing():
     """A zero-item read is no rate: dividing it would hide a dead workload as a 0 or a crash."""
     with pytest.raises(ValueError, match="read nothing"):
         sp.campaign_c([12001], runner=_fake_runner([], {"clock": 0}))
+
+
+def test_campaign_c_runs_the_solve_arm_only_when_asked():
+    calls = []
+    rows = sp.campaign_c([12001], runner=_fake_runner(calls), solve=True)
+    assert set(rows[0]) == {"clock", "oracle", "pressure", "shuffled", "solve"}
+    assert calls[-1][:2] == (12001, "solve")
+
+
+def test_a_real_solve_makes_the_solve_arms_request_tick_and_no_solve_is_refused(monkeypatch):
+    """G3's own event, not a list: solved after tick 11, so tick 12 is asked for; C12 holds."""
+    from test_g3_shared_home import _small, _solve_first
+
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.instruments import shared_home as sh
+    from snn_data_lake.substrate.home import throwaway_home
+
+    _small(monkeypatch)
+
+    def lessons(brain, t):
+        if t == 11:
+            sh.mark(brain.grower.ledger)
+            _solve_first(brain, monkeypatch)
+
+    with throwaway_home():
+        brain = make_brain(seed=9900, persist=True, multi_problem_port=True)
+        with pytest.raises(ValueError, match="no solve"):
+            sp.run_pressure_arm(brain, "solve", 1, lambda b, t: None, requests=sp.SolveRequests())
+        brain.close()
+    with throwaway_home():
+        brain = make_brain(seed=9900, persist=True, multi_problem_port=True)
+        gate, solves = sp.clock_gate(brain, 40), sp.SolveRequests()
+        brain.grower.solved_sink = solves.sink
+        run = sp.run_pressure_arm(brain, "solve", 40, lessons, requests=solves, seed=9900)
+        brain.close()
+    assert {t: len(ids) for t, ids in solves.at.items()} == {12: 1}
+    assert gate[21:34] == [True] * 13 and run.plan[12:25] == [True] * 13
+    assert not any(run.plan[25:]) and not any(run.plan[8:12])
+    assert sp.check_budgets({"clock": gate, "solve": run.plan})[0]
+
+
+# ---- the lesson plan (A and B, 2026-12-28: `learn_turn`, for a saving brain refuses `interact`)
+GATE_900 = ([True] * 12 + [False] * 13) * 36
+
+
+def _lessons(plan):
+    """The lesson plan over `plan`'s wake ticks on a stand-in brain: [(text, label)] as taught."""
+    from types import SimpleNamespace as NS
+
+    taught = []
+    ixn = NS(learn_turn=lambda text, firewall_intent: taught.append((text, firewall_intent)))
+    brain = NS(brain=NS(_ixn=ixn, route=lambda text: None))
+    lessons = sp.BurstWorkload(12201, sp.cycles_from_gate(GATE_900), ["A", "B", "C"], len(plan))
+    for t, asleep in enumerate(plan):
+        if not asleep:
+            lessons(brain, t)
+    return taught, lessons
+
+
+def test_every_arms_plan_gives_the_registered_lessons_in_the_registered_order():
+    cycles = sp.cycles_from_gate(GATE_900)
+    clock, lessons = _lessons(GATE_900)
+    bursts = len(range(2, len(cycles), sp.BURST_EVERY))
+    assert len(clock) == bursts * sp.BURST_ITEMS * (sp.BURST_REPS + 1)
+    plans = {}
+    for arm, asks in (("oracle", lessons.ends()), ("solve", [192, 465]), ("pressure", [90, 592])):
+        sched = sp.Rescheduler(cycles, len(GATE_900))
+        for t in asks:
+            assert sched.request(t)
+        plans[arm] = sched.plan()
+    plans["shuffled"] = sp.shuffled_plan(cycles, len(GATE_900), sched.advanced, 12201)
+    for arm, plan in plans.items():
+        assert plan != GATE_900 and _lessons(plan)[0] == clock, arm
+
+
+def test_both_doors_teach_the_same_and_every_repeat_of_a_burst_still_teaches():
+    """On a brain that saves nothing both doors work: the same lessons leave the same weights."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.readout.interaction_learning import text_features
+    from snn_data_lake.substrate.home import throwaway_home
+
+    ended = []
+    for door in ("learn_turn", "interact"):
+        with throwaway_home():
+            brain = make_brain(seed=12201, persist=False)
+            ixn, label = brain.brain._ixn, brain.brain._ixn.responses[1]
+            weights = [ixn.weights()]
+            for _ in range(sp.BURST_REPS):
+                for text in ("w1 w2 w3", "w4 w5 w6"):
+                    if door == "learn_turn":
+                        ixn.learn_turn(text, firewall_intent=label)
+                    else:
+                        ixn.interact(text_features(text, ixn.n_in), label)
+                weights.append(ixn.weights())
+            assert all(a != b for a, b in itertools.pairwise(weights)), door
+            ended.append(weights[-1])
+            brain.close()
+    assert ended[0] == ended[1]
+
+
+def test_a_burst_teaches_a_saving_brain_and_its_retention_read_writes_nothing():
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.instruments.sleep_plasticity_ab import state_digest
+    from snn_data_lake.substrate.home import iter_episodes, throwaway_home
+
+    with throwaway_home():
+        brain = make_brain(seed=12201, persist=True)
+        lessons = sp.BurstWorkload(
+            12201, sp.cycles_from_gate(GATE_900), list(brain.brain._ixn.responses), 900
+        )
+        start = brain.brain._ixn.weights()
+        assert lessons(brain, lessons.order[0]) is None
+        assert brain.brain._ixn.weights() != start
+        assert len(list(iter_episodes(kinds={"turn"}))) == sp.BURST_ITEMS * sp.BURST_REPS
+        before = state_digest(brain), len(list(iter_episodes()))
+        right, n = sp.BurstWorkload._read(brain, lessons.items[lessons.order[0]])
+        assert n == sp.BURST_ITEMS and right > 0
+        assert (state_digest(brain), len(list(iter_episodes()))) == before
+        brain.close()
