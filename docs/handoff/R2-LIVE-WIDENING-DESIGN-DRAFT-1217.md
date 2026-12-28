@@ -401,3 +401,4 @@ params of a leave that another structure row follows, which only the audit route
 for an open posed reader with a `reader_code` (event.v1, event.v2). It has no block form and refuses `widen_for_join`
 in the dry run, before any write, so one such reader stops every join (growth) until it is solved. The refusal is
 `PosedRefused`, not the counted `JoinWaits`.
+Built 2026-12-28 behind the hold, for A and B to rule on: R2-CODED-READER-WIDENING-1228.md.

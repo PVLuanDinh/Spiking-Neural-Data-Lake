@@ -22,6 +22,7 @@ import math
 
 import numpy as np
 
+from snn_data_lake.readout.block_rank import append_zero_lines
 from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner, _merge_state
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
@@ -33,6 +34,11 @@ GRADIENT_CLAIM = {
         "No error is propagated through any network and no pool weight is touched; P and W are the solve's own "
         "state, updated by the Sherman-Morrison identity (the disposition of growth/feed_readout.py::e1_fit, "
         "online instead of batch)",
+    ),
+    "VrlsLearner.widen": (
+        "NOT_A_RULE",
+        "Structural widening (R2): appends k lines in their start state (zero weight, zero mean and m2, P0 on "
+        "the diagonal); no error, gradient or activity is read and no existing term changes",
     ),
     "main": (
         "DIRECT_SOLVE",
@@ -106,13 +112,35 @@ class VrlsLearner(SpikingInteractionLearner):
             raise ValueError("VRLS_PERCEPT: a membrane value is not finite")
         return x
 
+    def widen(self, k):
+        """R2 for the ridge read (docs/handoff/R2-CODED-READER-WIDENING-1228.md): k lines at the end, each as a
+        born line starts (P0 on its own diagonal, every other new term 0), with its running mean and sd counted
+        from its own first teach (`since`). Its weight is 0, so no score changes until it is taught."""
+        self.born = getattr(self, "born", self.n_in)
+        n, v = self.n_in, self._vrls
+        append_zero_lines(self, k)
+        p = np.eye(n + k) * P0
+        p[:n, :n] = v["p"]
+        zeros = [0.0] * k
+        v.update(
+            mean=v["mean"] + zeros,
+            m2=v["m2"] + zeros,
+            p=p.tolist(),
+            w=[row + zeros for row in v["w"]],
+            since=v.get("since", [0] * n) + [sum(v["taught"])] * k,
+        )
+
+    def _counts(self):
+        """Teach percepts each line has seen: all of them, or since its join for a widened line."""
+        n = sum(self._vrls["taught"])
+        since = self._vrls.get("since")
+        return n if since is None else n - np.array(since)
+
     def _stats(self):
         """The running mean and population sd over the teach percepts (0 and 0 before the first teach)."""
         v = self._vrls
-        n = sum(v["taught"])
-        mean = np.array(v["mean"])
-        sd = np.sqrt(np.array(v["m2"]) / n) if n else np.zeros(self.n_in)
-        return mean, sd
+        sd = np.sqrt(np.array(v["m2"]) / np.maximum(self._counts(), 1))
+        return np.array(v["mean"]), sd
 
     def _label_drives(self, code):
         """Every label's score on the standardized percept; taught labels within the tie tolerance of the top
@@ -156,7 +184,7 @@ class VrlsLearner(SpikingInteractionLearner):
             self._remember(x.tolist(), feedback, _key, _event_id)
         v, li = self._vrls, self.responses.index(feedback)
         v["taught"][li] += 1
-        n = sum(v["taught"])
+        n = self._counts()
         mean, m2 = np.array(v["mean"]), np.array(v["m2"])
         d = x - mean
         mean = mean + d / n  # counted first (r0)
@@ -200,7 +228,8 @@ class VrlsLearner(SpikingInteractionLearner):
 
         ok = (
             type(b) is dict
-            and set(b) == {"taught", "mean", "m2", "p", "w"}
+            and set(b)
+            == {"taught", "mean", "m2", "p", "w"} | ({"since"} if hasattr(self, "born") else set())
             and type(b["taught"]) is list
             and len(b["taught"]) == k
             and all(type(c) is int and c >= 0 for c in b["taught"])
@@ -214,6 +243,15 @@ class VrlsLearner(SpikingInteractionLearner):
             and len(b["w"]) == k
             and all(floats(row, n) for row in b["w"])
         )
+        if ok and "since" in b:  # a widened reader: 0 for a born line, then never falling
+            s, total = b["since"], sum(b["taught"])
+            ok = (
+                type(s) is list
+                and len(s) == n
+                and all(type(c) is int and 0 <= c <= total for c in s)
+                and not any(s[: self.born])
+                and s == sorted(s)
+            )
         if ok:
             p = np.array(b["p"])
             # each teach subtracts u_i u_i / c >= 0, so no diagonal entry ever rises above the start

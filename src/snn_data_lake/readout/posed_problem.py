@@ -464,12 +464,13 @@ def behaviour_digest(reader):
     # PD_H for every one-tick reader (the draws are unchanged); PD_H x K for the order code
     width, k = twin.n_in, 0
     if hasattr(reader.learner, "born"):  # R2 live widening r1: the twin takes the block form too
-        from snn_data_lake.readout.block_rank import adopt_block_rank
+        from snn_data_lake.readout.block_rank import adopt_block_rank, widen_learner
 
-        adopt_block_rank(twin)
         k = reader.learner.n_in - reader.learner.born
         if k:
-            twin.widen(k)
+            widen_learner(twin, k)
+        else:
+            adopt_block_rank(twin)
     twin._restore_snapshot(reader.learner._snapshot())
     producer = copy.deepcopy(reader.producer)
     rng = random.Random(f"g9.probe.v3.{cells.PD_H}")
@@ -518,7 +519,8 @@ def behaviour_digest(reader):
     out.append([[float(w) for w in n.w] for n in twin.neurons])
     if vrls:  # the solve's whole state after the two teaches, in a fixed key order (a restored
         # block's dict order is the saved file's, so the dict itself is never dumped)
-        out.append([twin._vrls[k] for k in ("taught", "mean", "m2", "p", "w")])
+        keys = ("taught", "mean", "m2", "p", "w", "since")  # `since`: a widened reader only
+        out.append([twin._vrls[k] for k in keys if k in twin._vrls])
     return hashlib.sha256(json.dumps(out, separators=(",", ":")).encode()).hexdigest()
 
 
@@ -620,7 +622,7 @@ class OwnedPartDReader:
             "born": n,
             "joined": joined,
             "t_post": float(self.learner.t_post),
-            "rule": BLOCK_RULE if joined else rule,
+            "rule": BLOCK_RULE if joined and self.code is None else rule,
         }
         if self.ticks > 1:  # order code: the born width per tick and the tick count
             stamp["ticks"] = self.ticks
@@ -630,11 +632,12 @@ class OwnedPartDReader:
         """R2 live widening r1 (HELD while R2_LIVE is False): unit `unit_id`, grown by problem
         `owner`, joined the pool. An open learner takes one line for it in the block form (born
         lines ranked among born, joined among joined), so no old drive moves for any value of the
-        new line (red W-R5). A solved learner keeps its line set (R1): False. A problem's learner
+        new line (red W-R5). A coded reader ranks nothing and takes one zero line per tick
+        (R2-CODED-READER-WIDENING-1228.md). A solved learner keeps its line set (R1): False. A problem's learner
         takes no line for its own units (R3): recorded in `masked`, False. True when a line was
         added. `dry=True` (build review A1/B1): every refusal, no change; the join site runs it on
         every open reader BEFORE its commit, so nothing can refuse after the commit."""
-        from snn_data_lake.readout.block_rank import BlockRankLearner, adopt_block_rank
+        from snn_data_lake.readout.block_rank import BlockRankLearner, widen_learner
         from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
 
         _need(R2_LIVE, "R2_HELD: live readout widening is held (R7); the join waits")
@@ -648,12 +651,16 @@ class OwnedPartDReader:
         )
         lr = self.learner
         _need(
-            type(lr) in (SpikingInteractionLearner, BlockRankLearner)  # identity, as adopt
+            (
+                getattr(lr, "CODE_RULE", None) == self.code
+                if self.code is not None
+                else type(lr) in (SpikingInteractionLearner, BlockRankLearner)  # identity, as adopt
+                and float(lr.t_post) == float(self.born)
+            )
             and lr.stack is None
             and lr.naca is None
             and lr.delta_sink is None
-            and lr._syn_delta is None
-            and float(lr.t_post) == float(self.born),
+            and lr._syn_delta is None,
             "widen: no block-form widening for this learner's state",
         )
         if dry:
@@ -661,7 +668,7 @@ class OwnedPartDReader:
         if owner == self.problem_id:
             self.masked.append(unit_id)
             return False
-        adopt_block_rank(lr).widen(1)
+        widen_learner(lr, self.ticks)
         self.joined.append([unit_id, "live"])
         return True
 
@@ -747,9 +754,11 @@ class OwnedPartDReader:
 
     def tick_lines(self, ticks):
         """The order code's read: each tick's features cut to the born lines (as `lines`), then
-        concatenated in tick order."""
+        concatenated in tick order; then each joined unit's ticks, in join order."""
         _need(len(ticks) == self.ticks, "the order code reads exactly its own tick count")
-        return [v for t in ticks for v in self.lines(t)]
+        n, cut = self.born, [self.lines(t) for t in ticks]
+        born = [v for row in cut for v in row[:n]]
+        return born + [row[j] for j in range(n, len(cut[0])) for row in cut]
 
     def lines(self, features):
         """`features` (one value per pool unit) cut to this learner's line set. A pool wider than
@@ -872,7 +881,7 @@ class OwnedPartDReader:
         `owner_of(unit_id)` (R2 live widening r1, W-R2): the problem that grew a unit, so an open
         learner saved before later joins widens over them in pool order at restore."""
         from snn_data_lake.readout import taught_problems as tp
-        from snn_data_lake.readout.block_rank import adopt_block_rank
+        from snn_data_lake.readout.block_rank import widen_learner
         from snn_data_lake.readout.interaction_learning import _merge_state
         from snn_data_lake.reservoir.recurrent_pool import _crc_arrays
 
@@ -961,8 +970,7 @@ class OwnedPartDReader:
         if v5:  # the block form, as wide as it was saved, before its weights are restored
             _need(lines["born"] == staged.born, "READOUT_LINE_MAP_MISMATCH: born width")
             if lines["joined"]:
-                adopt_block_rank(staged.learner)
-                staged.learner.widen(len(lines["joined"]))
+                widen_learner(staged.learner, len(lines["joined"]) * staged.ticks)
             staged.joined = copy.deepcopy(lines["joined"])
             staged.masked = list(lines["masked"])
         staged.learner._restore_snapshot(saved["learner"])

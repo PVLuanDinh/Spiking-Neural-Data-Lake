@@ -25,6 +25,7 @@ Port differences from PR 46 (each so the incumbent's hooks keep working, none mo
 
 import math
 
+from snn_data_lake.readout.block_rank import append_zero_lines
 from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
 
 #: the code rule a posed line stamp records for this reader (the incumbent's is posed_problem.RANK_RULE)
@@ -62,6 +63,12 @@ class EventCodeLearner(SpikingInteractionLearner):
         if all(t is None for t in code):
             raise ZeroSpikePercept("EVENT_CODE: no line fired and this reader has no bias line")
         return code
+
+    def widen(self, k):
+        """R2 for the event code (docs/handoff/R2-CODED-READER-WIDENING-1228.md): k zero lines at the end. A line
+        that is not ranked moves no other line's time, so no drive on any percept changes until a line is taught."""
+        self.born = getattr(self, "born", self.n_in)
+        append_zero_lines(self, k)
 
     def _label_drives(self, code):
         """Every label neuron's drive for one encoded percept: the correctly rounded sum over its spikes."""
