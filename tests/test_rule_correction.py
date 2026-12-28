@@ -285,6 +285,35 @@ def test_a_stop_while_a_waiting_rule_is_taken_back_leaves_no_rule_behind(awake, 
         assert not list(corrections.folder().glob("*.json")) and _answers(brain, PID) == before
 
 
+def test_a_line_that_ran_before_a_stop_is_known_and_the_undo_takes_it_back(awake, monkeypatch):
+    """The stop comes after the record is written and before the file goes: a rule, then an undo."""
+    brain, before = awake, _answers(awake, PID)
+
+    def stop_before_the_file_goes(asleep):
+        def unlink(self, *a):
+            raise KeyboardInterrupt
+
+        with monkeypatch.context() as m:
+            m.setattr(brain, "_asleep", asleep)
+            m.setattr(Path, "unlink", unlink)
+            with pytest.raises(KeyboardInterrupt):
+                corrections.step(brain)
+
+    rule = corrections.say(f"correct {PID}: every {' '.join(RULE)} = {_new(brain)}")
+    stop_before_the_file_goes(asleep=True)
+    assert rule.exists() and _answers(brain, PID) != before
+    undo = corrections.say(f"correct {PID}: undo")
+    told = corrections.step(brain)  # by day
+    assert told[rule.name].startswith("done: it was in effect already")
+    assert "exactly as it was" in told[undo.name] and _answers(brain, PID) == before
+    brain.correct_rule(PID, RULE, _new(brain), **WHO)
+    undo = corrections.say(f"correct {PID}: undo")
+    stop_before_the_file_goes(asleep=False)
+    assert undo.exists() and _answers(brain, PID) == before
+    assert corrections.step(brain)[undo.name].startswith("done: it was in effect already")
+    assert not list(corrections.folder().glob("*.json")) and _answers(brain, PID) == before
+
+
 def test_a_later_line_waits_behind_a_rule_and_counts_last(awake, monkeypatch):
     brain, before, new = awake, _answers(awake, PID), _new(awake)
     one = _case(brain)[0]

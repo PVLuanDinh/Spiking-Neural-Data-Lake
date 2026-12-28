@@ -64,8 +64,11 @@ def say(line, teacher=TEACHERS[1]):
         raise ValueError(
             'a correction is "correct <problem>: <text> = <answer>", "every <words> = <answer>" or "undo"'
         )
-    at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    path = folder() / f"{time.time_ns()}-{uuid.uuid4().hex[:8]}.json"
+    ns = (
+        time.time_ns()
+    )  # `at` to the nanosecond: it is how `step` knows its own line in the brain's record
+    at = f"{time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime(ns // 10**9))}.{ns % 10**9:09}Z"
+    path = folder() / f"{ns}-{uuid.uuid4().hex[:8]}.json"
     _write(path, {"line": line, "at": at, "teacher": teacher})
     return path
 
@@ -116,6 +119,13 @@ def _read(path):
     return held, said
 
 
+def _ran(brain, held, said):
+    """Whether this line is in the brain's record already: the process stopped before its file was removed."""
+    actor = (brain._g9_actors or {}).get(said["problem"])
+    rows = () if actor is None else actor.factory.get("corrections", ())
+    return any(r["time"] == held["at"] and r["teacher"] == held["teacher"] for r in rows)
+
+
 def step(brain):
     """Take the lines that wait. Returns {file name: what came of it} for those that are settled."""
     from snn_data_lake.readout.posed_problem import PosedRefused
@@ -136,6 +146,9 @@ def step(brain):
             held, said = _read(path)
         except (ValueError, TypeError, KeyError) as exc:
             settle(path, {"line": path.name, "at": None}, f"thrown away, a broken file: {exc}")
+            continue
+        if _ran(brain, held, said):  # so an undo after it takes back what is in effect
+            settle(path, held, "done: it was in effect already when I stopped")
             continue
         waiting = rules.setdefault(said["problem"], [])
         if "new" not in said and (waiting or "takes" in held):
