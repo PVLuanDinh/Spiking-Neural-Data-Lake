@@ -1,8 +1,7 @@
 # The check of saved answers, limited to what a change can touch (G11, decision 2)
 
-Status: r3, 2026-12-28. B signed r1 as a design with four conditions (in since r2). A signs once points a to d
-are in: b, c and d are in here, a is answered in section 4. Nothing in the engine calls it. The prototype is `SavedReads` in
-`instruments/g11_cost.py`; it is built into the engine only after both signatures.
+Status: r4, 2026-12-28. SIGNED as a design by A (07:45Z) and B (07:44Z); their edits are in. The build may start.
+Nothing in the engine calls it yet. The prototype is `SavedReads` in `instruments/g11_cost.py`.
 Times are cloud times (Xeon 2.10 GHz, 4 cores, 1 thread per process, Python 3.15.3t), practice brains of the
 exposed seed 9900 only.
 
@@ -58,8 +57,8 @@ For each solved problem the check keeps the outputs of its last real reads (answ
   happened once already: draft batch 17 (PR 252) adds a list the mark cannot see into, and the check read
   everything until that name was looked at.
 - (b) **The return port's weights and rows are in no mark**, because a held read empties the return context first
-  and one event takes its arrivals once. At each real read the check compares what the read recorded
-  (`last_held_afferents`) with the digest of the empty context; if it is another, it reads all and keeps nothing.
+  and one event takes its arrivals once. After each batch of real reads the check compares what the last one
+  recorded (`last_held_afferents`) with the digest of the empty context; if it is another, it reads all and keeps nothing.
 - (c) **Units are compared one by one**: input weights, feed column, threshold, window, sign, scope, pulse and
   every other field but `out`. An item is read again when a unit that differs, was added or is gone may fire
   on one of its texts, as it was or as it is now. "May fire" compares the drive with a threshold lowered
@@ -70,9 +69,10 @@ For each solved problem the check keeps the outputs of its last real reads (answ
   of them differs from its kept value the check raises `SAVED_READS_MISSED` and forgets everything it kept.
   In the engine this closes the learning latches and writes no row; one full check runs for the report, and
   the limited check stays off in that brain until A and B have seen it.
-- (f) **One full read of all solved problems before each commit of a growth**, at its last admission. A fault in
-  one item therefore never waits for its turn in (e) past a commit, and a difference stops the commit. B asked
-  for this at each first growth, A at commits; one rule covers both.
+- (f) **One full read of all solved problems per growth, after its last lesson and its last change of units and
+  before the commit**, wherever the growth ends. Nothing changes the brain between that read and the commit, and a
+  difference stops the commit. Lessons move the return port's weights, which no mark covers, so the read has to
+  stand after them. A fault in one item therefore never waits for its turn in (e) past a commit.
 - (g) After a restart nothing is kept, so the first check is the full one. Nothing is written to disk.
 
 The check never asks a change what it says about itself.
@@ -80,8 +80,9 @@ The check never asks a change what it says about itself.
 **Read in full, always (named limits):** composite problems, grown units linked to grown units, every
 change of the pool (join, leave, prune, a learned pool weight). If the live pool learns between two checks,
 the limited check is as slow as the full one.
-**After a restart** the first check is the full one, near 50 minutes at 25 problems by the estimate above. Before live
-use it must run in pieces, not inside one admission.
+**After a restart** the first check is the full one, near 50 minutes at 25 problems by the estimate above, and so
+is (f). Before live use both must run in pieces, not inside one admission. If anything a mark covers moves between
+two pieces, it starts again.
 **Memory and copying**: each check copies every unit's weights and feed column, about 50 MB at 2,400 units and 2 GB at
 100,000. A version that looks only at what was added is owed by 2027-02-28 (this thread).
 **Not seen by the marks:** code, environment switches and module constants changed inside a running process.
@@ -125,7 +126,10 @@ Only (e) and (f) could catch them.
   prototype of 947e97e8f; later commits changed only what the mark refuses to see into, and the port's
   per-unit list and the empty-context test.
 - **Tests**: `tests/test_saved_reads.py`. Each case also asserts whether the full check moves, so a change
-  that does nothing does not count as a catch.
+  that does nothing does not count as a catch. A name left out of the mark is changed by itself and must move
+  no answer. Four names are used by a read, so every planted value is refused aloud; the test holds that list:
+  `drive` (a read first puts its own pool fork there), `reservoir_of` (gives the pool, which is marked),
+  `targets` and `birth_rows` (every read checks them whole).
 
 ## 5. Where it goes after the signatures
 
@@ -154,5 +158,12 @@ cannot change the rounding.
 2. Are eight reads per check enough? B: only together with (f). A: yes, as an alarm, not as proof.
 3. Is the side-by-side start wanted? B: yes, counted as in section 5. A: at commits, which (f) does.
 
-**Before it is built in** (B): the shadow run through one whole first growth (99 units) with lessons, commit and
-solve, no difference, and one planted loss that both checks refuse.
+## 7. Due with the build, before the limited check may decide anything
+
+1. A batch refused by the judge itself: the same loud unit through a real admission, once with the full check and once
+   with the limited one. Same refusal, same problem and items named, the brain afterwards equal bit for bit.
+2. The shadow run once more on the final code over one whole growth. Each row says which problem was read again and
+   why; the last 128 items of the first run have only a likely reason.
+3. Several solved problems in one check, as the engine will call it. The shadow run asked one at a time.
+4. The "eleventh admission" wording goes in the same change.
+5. The build goes to C and D, on this branch, not into batch 15.

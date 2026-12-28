@@ -269,24 +269,31 @@ def test_what_only_teaching_reads_moves_no_answer(kept, monkeypatch):
         assert actor.held_output(texts) == before, name
 
 
+#: left-out names that a read does use, so that every planted value is refused aloud. Safe because:
+#: `drive`: a read first puts a pool fork of its own there; `reservoir_of`: gives the pool, and that
+#: is marked; `targets`, `birth_rows`: every read checks them whole, so the one at every check does
+REFUSED = {"drive", "reservoir_of", "targets", "birth_rows"}
+
+
 def test_what_the_mark_leaves_out_moves_no_answer(kept):
     """If a read ever starts to use one of these names, this fails and the name has to go (A)."""
     actor, texts, before, _ = kept
-    tried = []
+    tried, answered = set(), set()
     for held, name in _left_out(actor):
         was = held[name]
-        for other in (None, not was, 7):
+        for other in (None, not was, 7, frozenset({99})):
             held[name] = other
             try:
-                assert actor.held_output(texts) == before, name
-            except AssertionError:
-                raise
-            except Exception:  # refused aloud, which the read made at every check would meet too
-                pass
+                now = actor.held_output(texts)
+            except Exception:
+                continue
             finally:
                 held[name] = was
-        tried.append(name)
-    assert {"learned", "frozen_by", "_out_band", "probe", "drive", "birth_rows"} <= set(tried)
+            assert now == before, name
+            answered.add(name)
+        tried.add(name)
+    assert {"frozen_by", "_out_band", "probe", "birth_rows"} <= tried
+    assert tried - answered == REFUSED
 
 
 def test_a_kept_answer_that_is_not_what_a_read_gives_is_loud(kept):
