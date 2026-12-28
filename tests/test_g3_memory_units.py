@@ -6,8 +6,10 @@ Exposed fixture seed 9900 and throwaway homes only; nothing here is a measuremen
 import copy
 import hashlib
 import json
+from types import SimpleNamespace
 
 import pytest
+import test_g3_growth_fix as plain
 from test_g3_growth_fix import SEED, V1, V3, _brain
 from test_one_grower_t6b import _admission
 
@@ -303,6 +305,65 @@ def test_a_row_without_its_digest_or_with_another_is_refused(brain):
         actor.validate_effect(bare)
     with pytest.raises(pp.PosedRefused, match="stale_state"):
         actor.validate_effect({**row, "turns": row["turns"][1:]})
+
+
+def test_the_retention_read_names_its_turns_and_leaves_no_trace(brain):
+    """Learning off on a solved problem: this read goes past the door that adds the key."""
+    loop, actor, lessons = _grown(brain, pid="i.S1C0.f16")
+    before = actor.held_output([_asked(lessons[0])])
+    ((answer, label),) = loop.learner._retention_read("i.S1C0.f16", lessons[0])
+    assert answer in actor.reader.labels and label == lessons[0][-1].label
+    assert actor.held_output([_asked(lessons[0])]) == before
+
+
+def test_the_chat_write_back_refuses_another_memory(brain):
+    _loop, actor, _lessons = _grown(brain, pid="i.S1C0.f16")
+    rows = pp.unit_rows(actor.segment_units())
+    context = {"problem_id": "i.S1C0.f16", "units": rows}
+    ixn = SimpleNamespace(_g9_context=context, responses=actor.reader.labels)
+    pp.sync_actor_context(ixn, brain._g9_actors)
+    context["units"] = json.loads(json.dumps(rows).replace('"alif"', '"lif"'))
+    assert context["units"] != rows
+    with pytest.raises(pp.PosedRefused, match="chat changed immutable population"):
+        pp.sync_actor_context(ixn, brain._g9_actors)
+
+
+@pytest.mark.parametrize("kind", ["alif", "dendritic"])
+def test_another_problem_on_the_shared_pool_and_a_restart(kind):
+    """Reviewer E's probe: c1d grows plain units, then f16 memory units beside them. c1d's rows name
+    their digest from that admission on; both answer the same after a restart, and rows rebuild."""
+    pid = "i.S1C0.f16"
+    with home.throwaway_home():
+        b = _brain(port=True)
+        problem, kw = plain._pose(b, "c1d", t_post_g=15.0)
+        first = b.grower.pose_taught(b, problem, **kw)
+        first._ran = True
+        first.ledger.open_problem("c1d", first.n_codes)
+        assert first._grow()
+        other = [e for epoch in kw["teach_schedule"] for e in epoch]
+        _teach(b, "c1d", other[:4])
+        problem, kw = _pose(b, kind, pid)
+        kw["factory"]["t_post_g"] = 15.0
+        loop = b.grower.pose_taught(b, problem, **kw)
+        loop._ran = True
+        loop.ledger.open_problem(pid, loop.n_codes)
+        lessons = [e for epoch in kw["teach_schedule"] for e in epoch]
+        _teach(b, pid, lessons[:8])
+        assert loop._grow()
+        _teach(b, pid, lessons[8:10])
+        _teach(b, "c1d", other[4:6])
+        assert ["memory" in r for r in _rows("c1d")] == [False] * 4 + [True] * 2
+        asked = {pid: [_asked(e) for e in lessons[:4]], "c1d": [_asked(e) for e in other[:8]]}
+        answers = {p: b._g9_actors[p].held_output(t) for p, t in asked.items()}
+        b.close()
+        b = _brain(port=True)
+        try:
+            assert {p: b._g9_actors[p].held_output(t) for p, t in asked.items()} == answers
+            _teach(b, "c1d", other[6:7])
+            for row in _rows(pid)[8:] + _rows("c1d")[4:]:
+                gc.reconstruct_state(b._g9_actors[pid].units, row["turns"], row["memory"])
+        finally:
+            b.close()
 
 
 def test_what_fires_on_the_taught_texts_is_read_with_the_memory(brain):

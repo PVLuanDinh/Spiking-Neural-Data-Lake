@@ -1,10 +1,12 @@
-# G3: grown units with memory, test arms (design r4, SIGNED by A 07:13Z and B 07:27Z, 2026-12-28)
+# G3: grown units with memory, test arms (design r5, 2026-12-28; r4 52a0d6172084 SIGNED by A 07:13Z and B 07:27Z)
 
 Part 11 of UNBUILT-PARTS-1228.md. For reviewers A and B. Nothing in `src/` is written yet.
 r2 answers A's points of 06:58Z on r1 (8ea76e88aece): shuffled arm and its sentence (4.1, 5), the real cleared-state check
 (4, P4), a longer gap (4.2, now the main problem), the October rule (3a), what a latch can't do (4.3), dates and splits.
 r3 answers A's two points of 07:13Z on r2 (18548e1a789e): the fairest slow pool (4.2, P5, more seeds) and the digest in the row (3a).
 r4 adds B's lines of 07:27Z: what the dendritic kind is told (3, 5), the plain rival (5), what comes before seeds (5).
+r5 adds what A and B set at 08:03Z and 08:04Z for the counted run: the second attempt's lessons (3), one rule for solved, what a miss
+of P5 may say, f64 out, reported arms on eight seeds, and two checks before seeds (5).
 Basis: `g3-growth-loop.md` 2.4 ("state deficit: neuron_zoo memory kinds, selected the same way"), 2.7 (matched arms),
 2.9 C5, amendment 2026-10-06 (state branch). Base code: a7c01ed0c (batch 19, PR 255).
 
@@ -51,7 +53,8 @@ The 32 judged episodes (split `future`) are never read by the source or by the a
 split `validation`.
 
 **The run.** One attempt without units, nine units on failure, the reader starts over (`start_weights.v1`), one attempt
-of the same 480 lessons. A seed solved by the first attempt grows nothing and counts as solved in every arm.
+of the next 480 lessons. Every arm gets that second attempt with the same fresh reader: `none`, the slow pool, the partners and the
+cleared arm too, so no arm wins by having had more lessons. A seed that passes the first attempt grows nothing.
 
 ## 3a. The step, as a dated amendment (unparks 2026-10-06 (f); goes into g3-growth-loop.md with the build)
 
@@ -114,6 +117,9 @@ Three things to know before signing:
 
 ## 5. Pass mark (a later counted run, 28 fresh seeds, not claimed)
 
+**Solved**, in every arm: at least 29 of the 32 held-out questions (split `future`) right, asked after the last attempt that was taught.
+Whether the first attempt passed is decided by the read of split `validation`, another set. Both are printed for each seed.
+
 Each kind is judged alone at 0.05 / 3. A kind PASSES when all five hold:
 
 - P1: at f256 it solves at least 23 of 28 seeds, and its mean is at least 0.90;
@@ -121,16 +127,21 @@ Each kind is judged alone at 0.05 / 3. A kind PASSES when all five hold:
 - P3: at f16 its mean is no more than 0.02 below `none`;
 - P4: at f256 the very units the kind grew, taught and read with their state cleared every turn, solve at most the partner's
   count plus two;
-- P5: at f256 the same sign test against the slow pool at decay 0.999 gives p <= 0.0167. If only P5 fails, the text says that growth has no
-  job here yet.
+- P5: at f256 the same sign test against the slow pool at decay 0.999 gives p <= 0.0167. If only P5 fails, the text says
+  "not shown to beat a slower pool". It says that growth has no job here yet only when the pool solves at least as many seeds as the kind.
 
-Reported, never a gate: the shuffled source for each kind, random word sets, static, f64, steps and stored numbers per unit.
+Reported, never a gate: the shuffled source for each kind, random word sets, static (these seven arms on the first eight
+of the claimed seeds, named before the start: counts only, no sentence about growth choosing its units), steps and stored numbers per
+unit. f64 is not run: practice has it.
 No kind is called best. All three failing is reported as fully as a pass. A pass turns nothing on.
 The first line of any result is the sentence of section 4 point 1. Beside it stand what the dendritic kind is told, what a latch
 can't do, the slow pool, and the plain rival: a program that keeps one stored word solves this at any gap.
 
 Before seeds are asked for: the four decays printed (4.2), the units really grown through the engine's own path on two or three
 spent seeds (practice placed them from the first lesson), the rebuild test landed, and the measured cost.
+Then the run's program goes to A and B with its sha, after one whole run on one spent seed with every arm, f16 included. On that seed a
+kind started from the shared first 480 lessons and the same kind started from nothing must give the same units, weights and 32 answers,
+bit for bit. If they differ, every arm starts from nothing.
 
 **Sample size (P1).** 28 seeds, up from 16 because the slow pool at 0.999 solves about half. If a kind truly solves 95% of
 seeds, P1's count passes with chance 0.998 (0.945 at 90%). P5 passes with chance 0.944 against a pool that solves 50% and 0.787
