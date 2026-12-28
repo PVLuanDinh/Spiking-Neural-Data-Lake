@@ -236,12 +236,6 @@ EXEMPT = {
         "throwaway homes and counts right and wrong first growth decisions. A governed measurement instrument, not a "
         "mechanism, never reached from a live root. Consumers: tests/test_g3_grow_on_failure.py and run_selfchecks.",
     ),
-    "many_brains": (
-        "permanent",
-        "Training core (2026-12-27, Luan's order: a separate core, the engine stays as it is): the posed reader's lessons "
-        "for many small brains in one batch. Nothing calls it until reviewers A+B sign its wiring; no wiring by 2027-02-28 "
-        "retires it. Consumers: tests/test_many_brains.py and run_selfchecks.",
-    ),
     "shared_home": (
         "permanent",
         "G3's shared-brain driver (g3-five-word-shared-home-DESIGN-1223.md r3): marks a throwaway home's ledger under "
@@ -1218,6 +1212,16 @@ EXEMPT = {
         "invocation is a 0.07 s wiring check over synthetic series), never from a tick. Wiring it "
         "into a live path would be the dead consumer P3's own honesty guard forbids -- it OBSERVES "
         "the two curiosity chains and must not perturb them",
+    ),
+    "web_records": (
+        "wire",
+        "the web lookup's record type, 2026-12-27, first slice of the row A and B signed "
+        "(evidence/web-lookup-ROW-1227.md, section 3). It reads and writes one tag of the lake and has no "
+        "live caller by design: the fetcher, the inbox and the port into a problem are later slices, and "
+        "the lookup stays off until its test has passed and the owner says yes. Consumers today: "
+        "run_selfchecks and tests/test_web_records.py. OWNER: the web lookup row. RETIRE CONDITION: the "
+        "inbox slice calls save_web_record from a live path (reachability then replaces this row), or the "
+        "row is withdrawn and the module, its tag and its tests are deleted. Decided by 2027-02-28.",
     ),
     "everyday_battery": (
         "wire",

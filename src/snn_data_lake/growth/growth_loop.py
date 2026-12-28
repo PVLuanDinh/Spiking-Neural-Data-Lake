@@ -29,6 +29,7 @@ with the grown-segment port after R2's P1.
 """
 
 import copy
+import errno
 import hashlib
 import itertools
 import json
@@ -1416,6 +1417,9 @@ def candidate_stream_key(seed, problem_id, ordinal):
     return f"g9:candidate:{seed}:{problem_id}:{ordinal}"
 
 
+#: with MemoryError the closed list of a full machine: a fault of the machine, not of the brain
+MACHINE_ERRNO = (errno.ENOSPC, errno.EDQUOT, errno.ENOMEM)
+
 #: G3 growth fix (2026-12-23, plan r2 section 10): the pose settings, each off unless named.
 #: P3 DISPOSITION (reviewer C, 2026-12-23): `growth_fix`, join_law_ordinal.v3 and `attempt_first` are
 #: named in src only by the test instrument `instruments/growth_confirm.py`, no live caller, and
@@ -1432,6 +1436,10 @@ GROWTH_FIXES = {
     "fit_epochs": range(1, 401),  # the exams only: the epochs of one attempt, each a new fit
     "quiet": ("quiet.v1",),  # amendment (p) 13: posed_problem.QUIET_RULE, `gs.` problems only
     "floor": ("floor99.v1",),  # amendment (p) 14: the first growth is FLOOR_UNITS, `gs.` only
+    # WIRING-NOTE-r2 (A+B 2026-12-27) step 1: training/many_brains.py teaches the trials, `gs.` only
+    # P3 DISPOSITION (2026-12-27): no live caller; expires 2027-02-28 unless a counted run uses it
+    # v2 = STEP-2-r2 (A+B 2026-12-27): the live attempts too, compared with the engine once a level
+    "core": ("many_brains.v1", "many_brains.v2"),
 }
 FLOOR_UNITS = 99
 FLOOR_SOURCES = ("column.v2", "column.shuffled.v2", "column.shuffled.v3")
@@ -1501,6 +1509,10 @@ def check_growth_fix(fix, problem):
         "floor" not in fix
         or (fix.get("check") == "exam.v2" and fix.get("source") in FLOOR_SOURCES),
         "GROWTH_FIX_FLOOR: a first growth of 99 units needs exam.v2 and column.v2 or its twins",
+    )
+    _need(
+        "core" not in fix or fix.get("check") == "exam.v2" and "quiet" not in fix,
+        "GROWTH_FIX_CORE: the training core teaches under exam.v2, without an early end",
     )
     _need(
         "check" not in fix or problem.kind == "combo",
@@ -2326,11 +2338,11 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
     for episode in epoch:
         turns = [[turn.text, turn.role, None] for turn in episode]
         right.append(actor.read_held(turns, pool=pool, **kw) == episode[-1].label)
-        rest(owner)
+        practice_rest(owner)
     return tuple(right)
 
 
-def rest(owner):
+def practice_rest(owner):
     """Night practice in pieces (`shared_home.Pieces`) may stop here for a tick. Else nothing."""
     stop = getattr(owner, "_practice_rest", None)
     if stop is not None:
@@ -2813,7 +2825,7 @@ class CanonicalGrowthAdapter:
                 rows, resolve_problem=lambda p: p == self.problem.id, known_unit=lambda uid: False
             )
             self.admit([unit_from_birth_row(r) for r in rows], rows, ticket)
-            rest(self._engine_binding["owner"])
+            practice_rest(self._engine_binding["owner"])
 
     def trial_fault(self):
         """None, or (side, why) as the door names it. A trial the door already dropped is a
@@ -2867,6 +2879,11 @@ class CanonicalGrowthAdapter:
         if not all(h["ticket"].consumed for h in held):
             raise LedgerError("G9_TICKET_HELD: the bracket committed without paying the ticket")
         return closed
+
+    def trial_recheck(self):
+        """Before a refusal is written: the engine repeats what the training core taught (WIRING-NOTE-r2)."""
+        if self._trial_open_here():
+            self._engine_binding["owner"]._g9_trial_recheck()
 
     def trial_discard(self):
         """The trial registry is dropped (nothing was journaled); a held ticket is consumed with
@@ -3404,7 +3421,29 @@ class CanonicalGrowthAdapter:
             taught = actor.teaches
             note = None if self.lesson_notes is None else self.lesson_notes()
             quiet, heard = "quiet" in self.growth_fix(), None
-            for epoch in schedule[completed : completed + epochs]:
+            due, by = schedule[completed : completed + epochs], self.growth_fix().get("core")
+            core = by
+            if by is not None:  # WIRING-NOTE-r2: v1 trials only; the row names who taught
+                rest = [e for epoch in due for e in epoch][offset:]
+                why, repeated = "a live attempt", False
+                if trial and rest:
+                    why = owner._g9_trial_core([self._trial_lesson(actor, e) for e in rest])
+                elif by == "many_brains.v2" and (
+                    offset or epochs != self.growth_fix()["fit_epochs"] or completed % epochs
+                ):
+                    why = "a cut attempt"
+                elif by == "many_brains.v2":
+                    fourth = len(owner.grower.ledger._level_rights(self.problem.id)) == 3
+                    why, repeated = owner._g9_live_core(
+                        [self._trial_lesson(actor, e) for e in rest], fourth
+                    )
+                if why is None:
+                    due, by = (), f"{by}, cpu" + ", repeated by the engine" * repeated
+                    if note is not None:
+                        note(taught + len(rest))
+                else:
+                    by = f"engine: {why}"
+            for epoch in due:
                 if quiet:  # amendment (p) 13
                     _, actor = self._require_engine()
                     before, heard = heard, actor.hearing()
@@ -3416,18 +3455,7 @@ class CanonicalGrowthAdapter:
                         break
                 for episode in epoch[offset:]:
                     if trial:  # the trial door: the trial registry only, nothing journaled
-                        owner._g9_trial_apply(
-                            {
-                                "op": "teach",
-                                "problem_id": self.problem.id,
-                                "turns": [[t.text, t.role, t.label] for t in episode],
-                                "shifted_label": None,
-                                "neuron_mask": [True] * len(actor.reader.learner.neurons),
-                                "return_mask": [True]
-                                * (0 if actor.port is None else len(actor.port.rows)),
-                                "return_neutered": False,
-                            }
-                        )
+                        owner._g9_trial_apply(self._trial_lesson(actor, episode))
                     else:
                         owner.learn_part_d_episode(
                             self.problem.id,
@@ -3443,6 +3471,11 @@ class CanonicalGrowthAdapter:
                 offset = 0
             if exam:
                 self.last_check = self.exam()
+                if by is not None:
+                    self.last_check["taught_by"] = by
+                if core == "many_brains.v2":
+                    _, actor = self._require_engine()
+                    self.last_check["clipped"] = actor.reader.learner._g9_reader_clipped
                 if quiet:
                     _, actor = self._require_engine()
                     fit = sum(map(len, schedule[: self.growth_fix()["fit_epochs"]]))
@@ -3480,6 +3513,17 @@ class CanonicalGrowthAdapter:
             self.last_check = {"validation": right, "refits": refits}
             return right and sum(refits) == len(self._texts)
 
+    def _trial_lesson(self, actor, episode):
+        return {
+            "op": "teach",
+            "problem_id": self.problem.id,
+            "turns": [[t.text, t.role, t.label] for t in episode],
+            "shifted_label": None,
+            "neuron_mask": [True] * len(actor.reader.learner.neurons),
+            "return_mask": [True] * (0 if actor.port is None else len(actor.port.rows)),
+            "return_neutered": False,
+        }
+
     def exam(self):
         """exam.v1, exam.v2: this reader's answer to every text of the exam, once, learning off, each from a
         reset state. No event, no journal row. Returns the exam's size and each wrong answer as [text,
@@ -3505,7 +3549,7 @@ class CanonicalGrowthAdapter:
                     label = self.problem.label(self.seed, item)
                     if answer != label:
                         wrong.append([text, answer, label])
-                    rest(owner)
+                    practice_rest(owner)
             finally:
                 ids[:] = kept
         rule = {"rule": check} if check == "exam.v2" else {}

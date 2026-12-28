@@ -6,7 +6,7 @@ import json
 
 import pytest
 from test_g3_shared_home import ONE, SEED, TWO, _exams, _small
-from test_night_practice import OLD, PASSES, _made, _night, _result, _solved, _solved_one
+from test_night_practice import OLD, PASSES, _made, _night, _result, _solved_one
 from test_r2_replay_hydration import _close_for_restart
 
 from snn_data_lake.engine.brain import Brain
@@ -23,6 +23,15 @@ def small(monkeypatch):
 
 def _pieces(size, problems=(ONE, TWO), **settings):
     return sh.night_practice(list(problems), SEED, piece=size, **{**OLD, **settings})
+
+
+def _solved(brain):
+    ledger = brain.grower.ledger
+    return [p for p in (ONE, TWO) if p in ledger.problem_ids() and _state(ledger, p) == "SOLVED"]
+
+
+def _state(ledger, problem_id):
+    return ledger.ledger(problem_id).state
 
 
 def _posed(brain):
@@ -271,3 +280,8 @@ def test_a_kill_in_the_middle_of_a_first_growth_of_99_does_not_end_the_problem(m
 def test_a_piece_is_a_positive_number_of_lessons(size):
     with pytest.raises(ValueError, match="a piece is a positive number"):
         _pieces(size)
+
+
+def test_the_training_core_does_not_teach_in_pieces():
+    with pytest.raises(ValueError, match="engine alone"):
+        _pieces(5, core="many_brains.v1")

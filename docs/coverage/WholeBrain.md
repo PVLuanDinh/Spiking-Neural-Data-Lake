@@ -290,8 +290,8 @@ matches, and no caller persists `grown_units` either. Growth is real and does no
 `knowledge_acquisition_web_ingest` is **12**. P0 names knowledge acquisition as a self-improvement
 avenue, so omitting it would understate the category, but it is not on the brain's path: neither
 `engine/brain.py` nor `infra/cockpit.py` references `spike_chat_lake` or the ingest gate at all.
-Its live entrypoints are separate processes (`autonomous_enrich.py --forever`) and offline corpus
-trainers. The sleep tick does write durable knowledge (schema induction, `brain.py:2420-2448`), but
+Its entrypoints are offline corpus trainers; the live enricher (`autonomous_enrich.py`) has refused
+since 2026-12-27, because fetched text may not become a lake fact. The sleep tick does write durable knowledge (schema induction, `brain.py:2420-2448`), but
 that is internal consolidation of episodes the brain already had, not acquisition, and it belongs to
 Memory's roster rather than being double-counted here.
 
