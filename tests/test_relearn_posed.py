@@ -1,4 +1,4 @@
-"""LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1228-r4.md): a solved problem whose saved reader
+"""LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1228-r6.md): a solved problem whose saved reader
 was refused at a restart is taught its journaled lessons again and swapped in. Constructed homes
 only (seed 0); refused on the live home (RELEARN_LIVE). In the two-problem homes the fixture marks
 its readers solved after a few lessons, so the check is planted there; the single-problem home is
@@ -57,7 +57,7 @@ def _ops(pid):
 
 
 def _plant(monkeypatch, wrong=0):
-    monkeypatch.setattr(pp, "relearn_check", lambda actor: (32, wrong))
+    monkeypatch.setattr(pp, "relearn_check", lambda actor, *_: (32, wrong))
 
 
 @pytest.fixture
@@ -194,12 +194,12 @@ def test_a_checkpoint_that_fails_after_the_row_closes_learning(one, monkeypatch)
 def test_a_brain_that_changed_meanwhile_is_left_alone(two, monkeypatch):
     brain, _ = two  # chat may learn meanwhile (A 17:39Z change 2); the units may not
 
-    def check(actor):
+    def check(actor, *_):
         brain._g9_population.learned.weights[0] += 0.5
         return 32, 0
 
     monkeypatch.setattr(pp, "relearn_check", check)
-    with pytest.raises(PosedRefused, match="RELEARN_MOVED"):
+    with pytest.raises(PosedRefused, match=r"RELEARN_MOVED: \['population'\]"):
         brain.relearn_posed(A)
     assert list(brain._g9_refused) == [A] and "relearn" not in _ops(A)
 
@@ -215,7 +215,7 @@ def test_what_can_not_simply_be_repeated_is_refused_by_name(one, monkeypatch):
     from snn_data_lake.substrate import learner_events
 
     scan, n = learner_events.scan_learner_events, len(_ops(PID))
-    named = {"correct": "CORRECTED", "consolidate": "INSTALLED", "grant": "SETS", None: "OPEN"}
+    named = {"consolidate": "INSTALLED", "grant": "SETS", None: "OPEN"}
     for op, name in named.items():
 
         def other(kinds, op=op):
@@ -264,6 +264,7 @@ def test_a_night_learns_one_refused_problem_and_nothing_else(monkeypatch):
         _append_budget=1,
         _g9_refused={"b": 1, "a": 1},
         relearn_posed=done.append,
+        _relearn_moved={},
     )
     shared_home.night_practice([], 0, relearn=True)(brain)
     assert done == ["a"]
@@ -291,8 +292,17 @@ def test_a_night_learns_one_refused_problem_and_nothing_else(monkeypatch):
         shared_home.night_practice([], 0, relearn=True)(brain)
     with pytest.raises(RuntimeError, match="_g9_refused is set"):  # off, as before
         shared_home.night_practice([], 0)(brain)
-    with pytest.raises(ValueError, match="relearn"):
-        shared_home.night_practice([], 0, piece=8, relearn=True)
+    # what the living brain disturbed is no fault; after three nights in a row it holds up no other
+    brain._g9_refused, brain.relearn_posed = {"b": 1, "a": 1}, named("MOVED")
+    done.clear()
+    for _ in range(3):
+        shared_home.night_practice([], 0, relearn=True)(brain)
+    assert done == ["a"] * 3 and len(brain._relearn_moved["a"]) == 3
+    shared_home.night_practice([], 0, relearn=True)(brain)
+    assert done[3:] == ["b"]
+    brain._g9_refused, brain.relearn_posed = {"a": 1}, done.append
+    shared_home.night_practice([], 0, relearn=True)(brain)
+    assert not brain._relearn_moved
 
 
 def test_an_exam_v2_problem_needs_three_of_four_with_the_fourth(two, monkeypatch):
@@ -301,7 +311,9 @@ def test_an_exam_v2_problem_needs_three_of_four_with_the_fourth(two, monkeypatch
     seen = []
     monkeypatch.setattr(pp, "growth_exam", lambda factory: "exam.v2")
     monkeypatch.setattr(pp, "exam_lessons", lambda factory: 1)
-    monkeypatch.setattr(pp, "relearn_check", lambda actor: seen.append(actor.teaches) or (32, 0))
+    monkeypatch.setattr(
+        pp, "relearn_check", lambda actor, *_: seen.append(actor.teaches) or (32, 0)
+    )
     with pytest.raises(PosedRefused, match=r"RELEARN_FAILED.*attempts right: \[True\]"):
         brain.relearn_posed(A)  # one lesson, so one attempt: never the four that the exam asks
     assert seen == [1] and _rows(A)[-1]["attempts"] == [True]
@@ -322,7 +334,9 @@ def test_the_rule_of_exam_v2_decides_with_its_fifth_attempt(
         brain = _refused(brain, A, multi_problem_port=True)
         monkeypatch.setattr(pp, "growth_exam", lambda factory: "exam.v2")
         monkeypatch.setattr(pp, "exam_lessons", lambda factory: 1)
-        monkeypatch.setattr(pp, "relearn_check", lambda actor: (32, int(actor.teaches in wrong_at)))
+        monkeypatch.setattr(
+            pp, "relearn_check", lambda actor, *_: (32, int(actor.teaches in wrong_at))
+        )
         if passes:
             brain.relearn_posed(A)
         else:

@@ -206,7 +206,7 @@ LABEL_READS = {
     "growth/set_steps.py": {"check_real": OPEN},
     "readout/posed_problem.py": {
         "PosedActor.newest_label": "the rule itself",
-        "relearn_check": "a corrected problem is refused first (RELEARN_CORRECTED)",
+        "relearn_reads": "a corrected problem is judged at its solve row, before any correction",
     },
     "instruments/engine_generation.py": {
         "examinee_session.teach": OWN,
