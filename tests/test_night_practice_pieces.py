@@ -218,6 +218,9 @@ def test_a_stop_between_two_pieces_loses_nothing(monkeypatch, plain, place, kill
             assert out["batches_lost"] == 0 and out["result"] == "passed"
             started = name != "_machine_check"
             assert out["restarts"] == (["stopped" if kill else "paused"] if started else [])
+            in_trial = {"a lesson of the first attempt", "the machine check"}.isdisjoint([place])
+            if place not in ("an exam", "a re-read of the solved problem"):  # those may be either
+                assert out.get("pauses_in_one_trial") == (1 if in_trial and not kill else None)
         finally:
             brain.close()
 
@@ -233,19 +236,20 @@ def test_a_brain_opened_from_its_journal_is_the_one_that_committed_in_pieces(mon
         brain = _made(None)
         _solve_one_first(brain)
         assert brain._flush_interaction_learner()
-        practice = brain._night_practice = _pieces(1)
+        brain._night_practice = _pieces(1)
         real, done = Brain._g9_trial_commit, []
-        monkeypatch.setattr(Brain, "_flush_interaction_learner", lambda self, *a, **k: False)
-        monkeypatch.setattr(sh, "_save", lambda brain: None)
-        monkeypatch.setattr(
-            Brain,
-            "_g9_trial_commit",
-            lambda self, *a, **k: (real(self, *a, **k), done.append(1))[0],
-        )
-        _live(brain, lambda: done, limit=20000)
+        with monkeypatch.context() as m:
+            m.setattr(Brain, "_flush_interaction_learner", lambda self, *a, **k: False)
+            m.setattr(sh, "_save", lambda brain: None)
+
+            def commit(self, *a, **k):
+                closed = real(self, *a, **k)
+                done.append(closed)
+                return closed
+
+            m.setattr(Brain, "_g9_trial_commit", commit)
+            _live(brain, lambda: done, limit=20000)
         living = whole(brain)
-        monkeypatch.undo()
-        _small(monkeypatch)
         _kill(brain)
         brain = _made(None)
         try:

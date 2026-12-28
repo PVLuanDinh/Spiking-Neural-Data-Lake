@@ -350,6 +350,7 @@ def outcome(brain, problem_id):
         for r in _rows(ledger, problem_id, TRIAL_KIND)
         if r["reason"].startswith("unfinished trial")
     ]
+    paused = [r["attempts"] for r in _rows(ledger, problem_id, PAUSE_KIND) if r["in_trial"]]
     crashes = sum(r["cause"] == CRASH for r in _rows(ledger, problem_id, FAULT_KIND))
     ends = [r.get("reason") for r in ledger._problem_rows(problem_id) if r["op"] == "state"]
     if rec.state == "SOLVED":
@@ -372,6 +373,8 @@ def outcome(brain, problem_id):
             r["problem_id"] == problem_id and r["unit_id"] in held for r in ledger.units()
         ),
         "batches_lost": len(lost),
+        # more than five in one trial, so with no attempt between, are for A and B to see; no end
+        **({"pauses_in_one_trial": max(map(paused.count, paused))} if paused else {}),
         **_exam_counts(ledger, problem_id),
     }
 
@@ -506,7 +509,9 @@ def teach(
         return ended(REFUSED if posed else BRAIN_LOST, refusal=f"{type(exc).__name__}: {exc}")
     except Paused:
         start = len(_rows(ledger, problem_id, START_KIND))
-        ledger.record_event({"kind": PAUSE_KIND, "problem_id": problem_id, "start": start})
+        row = {"kind": PAUSE_KIND, "problem_id": problem_id, "start": start}
+        row["attempts"] = ledger.ledger(problem_id).attempts if posed else None
+        ledger.record_event({**row, "in_trial": brain._g9_trial is not None})
         raise
     except Exception as exc:
         full = isinstance(exc, OSError) and exc.errno in MACHINE_ERRNO
