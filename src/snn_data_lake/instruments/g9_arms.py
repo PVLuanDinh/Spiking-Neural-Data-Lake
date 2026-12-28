@@ -223,6 +223,25 @@ class G9Arm:
             _check_return_rows(kw["projections"])
         return kw
 
+    def check_batches(self, brain, order):
+        """Before the first teach on a seed of G9's block: the batches this brain could need, over all
+        its problems and each one's own budget, stay under the 64 numbers its seed holds."""
+        from snn_data_lake.growth.grower import taught_values, unit_batch
+        from snn_data_lake.growth.growth_loop import G9_BLOCK, G9_SPACING
+        from snn_data_lake.readout.taught_problems import PROBLEMS
+
+        ledger, values = brain.grower.ledger, taught_values()
+        most = ledger.next_batch_id()
+        for pid in order:
+            kw = self._pose(brain, PROBLEMS[pid])
+            if kw.get("allowed_block") != G9_BLOCK:
+                return
+            codes = PROBLEMS[pid].n_teach_codes(kw["factory"]["seed"])
+            budget = ledger.budget_for(pid, codes, values)
+            most += values.k_max * int(budget // unit_batch(kw["unit_arm"], kw["k"]))
+        if most >= G9_SPACING:
+            raise G9ArmRefused(f"G9_BLOCK_BATCHES: {most} batches possible, under {G9_SPACING} fit")
+
     def teach(self, brain, pid):
         from snn_data_lake.readout.taught_problems import PROBLEMS
 

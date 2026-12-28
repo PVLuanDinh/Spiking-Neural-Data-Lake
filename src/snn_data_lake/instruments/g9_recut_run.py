@@ -22,8 +22,8 @@ An instrument, not a mechanism. Three pieces, each owed by the lifting amendment
     arms are `instruments/g9_arms.py` (prereg section 6 item 1, partly).
 
 Seeds: no seed is read before the campaign pre-registration carries it (the retention note). This
-driver accepts two nondeciding fixture seeds (`SEEDS`): make_brain's default 0 and 9900 from
-`growth_campaign.RED_SEEDS` (the real arms need a seed in G3's block); the freeze adds its blocks
+driver accepts three nondeciding seeds (`SEEDS`): make_brain's default 0, 9900 from
+`growth_campaign.RED_SEEDS` and 672000, G9's own block's test seed; the freeze adds its seeds
 by a dated line, never here by hand.
 
 Bare invocation is the self-check: a born pool passes the width row, the same pool after one real join
@@ -44,8 +44,10 @@ BORN_N = 256  # the joins-off pilot pool (amendment section 4: "born 256 pool")
 SEEDS = {
     0: "make_brain's nondeciding fixture default; no campaign seed before the freeze",
     9900: "first of growth_campaign.RED_SEEDS (9900-9999, constructed reds and fixtures, never "
-    "confirmatory), inside R1.9 C4's 9000-9999: the real arms (instruments/g9_arms) pose on the "
-    "canonical adapter, which refuses seeds outside G3's block",
+    "confirmatory): the real arms (instruments/g9_arms) pose on the canonical adapter, which "
+    "takes G3's block by default and G9's own (`growth_loop.G9_BLOCK`) by name",
+    672000: "tests only: first number of G9's block, not on its clean list, never claimed for a run. "
+    "It is no fixture seed to the arms, so their checks for a counted seed apply",
 }
 ROW_PREFIX = "G9 ERET "
 MODULE = "snn_data_lake.instruments.g9_recut_run"
@@ -293,6 +295,7 @@ def run_row(order, arm, *, seed=0, timeout=1200):
     the width row at birth and after every sleep (every posed actor's pool is checked too), the
     saved binding, the fresh process's VOID reason (or None) and its reads, first problem first."""
     from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.growth.growth_loop import G9_BLOCK
     from snn_data_lake.instruments.growth_confirm import return_signals
     from snn_data_lake.substrate import home
 
@@ -305,6 +308,8 @@ def run_row(order, arm, *, seed=0, timeout=1200):
         brain = make_brain(seed=seed, persist=True)
         try:
             widths = [pool_width_row(brain.reservoir)]
+            if seed >= G9_BLOCK[0]:  # its seeds hold a limited count of batches
+                arm.check_batches(brain, order)
             for pid in order:
                 arm.teach(brain, pid)
                 arm.sleep(brain)

@@ -45,6 +45,7 @@ SHORT = (
     "G9_N0_SHORT",
     "G9_A5_SHORT",
     "G9_A5_GREW",
+    "G9_BLOCK_BATCH:",  # a brain that ran past its seed's own numbers midway
 )
 
 
@@ -76,10 +77,14 @@ def check_run(seed, problem_id, epochs):
 
 def pose_for(problem_id, seed, epochs):
     """`G9Arm`'s pose (S1, S4, Q5): the growth confirmation's `learned` arm on G9's schedule."""
+    from snn_data_lake.growth.growth_loop import G9_BLOCK
     from snn_data_lake.instruments import growth_confirm as gc
 
+    block = None if seed == REHEARSAL_SEED else G9_BLOCK
+
     def pose(brain, problem, arm_id):
-        _, kw = gc.pose(brain, problem_id, seed, "start" if arm_id == "A5" else "learned", epochs)
+        arm = "start" if arm_id == "A5" else "learned"
+        _, kw = gc.pose(brain, problem_id, seed, arm, epochs, allowed_block=block)
         kw.pop("scope", None)  # one problem, on a brain without the multi-problem port
         fix = {"source": kw["growth_fix"]["source"]}  # the engine's own check: S4 names no other
         if arm_id not in ("N0", "A5"):
@@ -96,6 +101,7 @@ def pose_for(problem_id, seed, epochs):
 
 def run_arm(seed, problem_id, arm_id, epochs, size=None):
     """One arm's row. `size`: A5's presize, the units A0 ended with on this seed."""
+    from snn_data_lake.growth.growth_loop import SeedBlockSpent
     from snn_data_lake.instruments import g9_recut_run as rr
     from snn_data_lake.instruments.growth_confirm import held_answers
     from snn_data_lake.readout.taught_problems import PROBLEMS
@@ -120,7 +126,7 @@ def run_arm(seed, problem_id, arm_id, epochs, size=None):
     row["rehearsal"] = seed == REHEARSAL_SEED
     try:
         run = rr.run_row((problem_id,), arm, seed=seed)
-    except (G9ArmRefused, rr.G9RunRefused) as e:
+    except (G9ArmRefused, rr.G9RunRefused, SeedBlockSpent) as e:
         if not str(e).startswith(SHORT):
             raise
         return {**row, "void": str(e)}

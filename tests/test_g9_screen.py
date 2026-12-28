@@ -204,7 +204,7 @@ def test_code_that_changes_during_a_seed_stops_it_before_the_row_is_kept(monkeyp
 
 def test_a_non_fixture_seeds_poses_pass_the_arms_own_checks():
     """9900 is a fixture seed, where those checks are off (reviewer D). Posed here, never taught."""
-    seed = 9899  # constructed, outside every proposed block
+    seed = 672000  # G9's block, tests only: never claimed for a run
     pose = sc.pose_for("c1d", seed, 1)
     with home.throwaway_home():
         brain = make_brain(seed=seed, persist=True)
