@@ -12,7 +12,7 @@ import pytest
 from test_g3_shared_home import SEED, _exams, _small
 
 from snn_data_lake.instruments import growth_confirm as gc
-from snn_data_lake.instruments import overlap_guard as og
+from snn_data_lake.instruments import problem_overlap as og
 from snn_data_lake.instruments import shared_home as sh
 from snn_data_lake.readout import posed_problem as pp
 from snn_data_lake.substrate import home
@@ -45,7 +45,7 @@ def _changes(brain, first):
     return {p: og.compare(first[p], now[p], og.sentences(p, SEED)) for p in OLD}
 
 
-@pytest.mark.xdist_group("overlap_guard_brain")
+@pytest.mark.xdist_group("problem_overlap_brain")
 class TestOnABrain:
     def test_a_new_problem_leaves_three_solved_ones_as_they_were(self, held):
         assert not any(any(c.values()) for c in _changes(*held).values())

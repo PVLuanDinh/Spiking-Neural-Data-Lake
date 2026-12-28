@@ -1,7 +1,7 @@
 # The guard across problems (row P5b): plan r1, 2026-12-28
 
 Status: DRAFT for reviewers A and B. No fresh seed is claimed or drawn. Practice on exposed seeds only.
-Code: `instruments/overlap_guard.py`, `tests/test_overlap_guard.py`, off every live path.
+Code: `instruments/problem_overlap.py`, `tests/test_problem_overlap.py`, off every live path.
 
 ## 1. What was owed, and what was already there
 Owed "before any live use" (g3-filtered-births-DESIGN-1208.md r2 and r3; engine design row P5b): "the

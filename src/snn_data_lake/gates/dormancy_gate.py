@@ -242,11 +242,11 @@ EXEMPT = {
         "amendment (p). A governed measurement instrument, not a mechanism, never reached from a live root. "
         "Consumers: tests/test_g3_shared_budget.py and run_selfchecks.",
     ),
-    "overlap_guard": (
+    "problem_overlap": (
         "permanent",
         "The guard across problems (overlap-guard-PLAN-1228.md, row P5b): teaches one problem beside solved ones that share "
         "its sentences, in throwaway homes only, and reads what changed. A governed measurement instrument, not a mechanism, "
-        "never reached from a live root. Consumers: tests/test_overlap_guard.py and run_selfchecks.",
+        "never reached from a live root. Consumers: tests/test_problem_overlap.py and run_selfchecks.",
     ),
     "training_core_check": (
         "permanent",
