@@ -141,7 +141,8 @@ CORRECT_LESSONS, CORRECT_PASSES = 1600, 50
 #: who may correct: "person:<name>" or "test:<name>". A looked-up page is no teacher until the web test has passed.
 CORRECT_TEACHERS = ("person", "test")
 #: kinds whose label or text differs by epoch: their first teach epoch is not what was taught
-CORRECT_KINDS_REFUSED = ("u", "us", "if")
+#: ("back": the same text is taught under both labels)
+CORRECT_KINDS_REFUSED = ("u", "us", "if", "back")
 RANK_RULE = "rank_code v1"
 #: R2 live widening (docs/handoff/R2-LIVE-WIDENING-DESIGN-DRAFT-1217.md r1, lenses A+B 2026-12-17): an
 #: open reader widens by one line per join, ranked in the block form (born block, joined block). HELD
@@ -3299,6 +3300,9 @@ class PosedActor:
     #: Set only by `_cold_pass_only` / `_warm_pass_only` for the duration of one `_effect`.
     _teach_pass = None
 
+    #: G9 A4-shuf: True while `read_pair` reads a first text whose answer goes back as its opposite.
+    _send_opposite = False
+
     # the actor's units and feed live in its GrownPopulation (port build step 1); its return
     # port is its own EPISODE view whose learned half is `population.learned` (step 2a)
     units = _population_field("units")
@@ -4901,6 +4905,8 @@ class PosedActor:
                     self.factory = {**self.factory, "path_held": held}
                 if source is None:  # nothing to send yet
                     neutered, source = True, answer
+        if self._send_opposite:
+            source = self._opposite(answer)
         packet = (source, self.clock + float(neuron.t_post))
         delay = max((r["delay"] for r in self.port.rows), default=0) if self.port else 0
         end = (
@@ -5129,6 +5135,46 @@ class PosedActor:
             self.reader._staged_read = frozenset()
             self.rollback(snap)
             self.last_held_afferents = afferents
+
+    def _opposite(self, answer):
+        """The other of the problem's two labels; an answer that is neither goes back as it is."""
+        from snn_data_lake.readout.taught_problems import growth_problem
+
+        a, b = growth_problem(self.factory["problem_id"]).intents
+        return {a: b, b: a}.get(answer, answer)
+
+    def read_pair(self, first, second, *, silenced=(), opposite=False):
+        """The answers to two label-free texts in a row, learning off: the first from a reset state, the
+        second at once after it, with the first answer still on its way back to the units. Like
+        `read_held`: no event, no journal row, all rolled back. `silenced`: these grown units are
+        silent for both reads. `opposite` (A4-shuf): the first answer goes back as the other label."""
+        ids = {u.unit_id for u in self.units}
+        _need(set(silenced) <= ids, "G9_SILENCED_OUTSIDE_SEGMENT: this actor's own units only")
+        snap, units, answers = self.snapshot(), self.units, []
+        try:
+            self.reader.drive._pool = reservoir_fork(self.reader.reservoir_of())
+            if self.port is not None:
+                self.port.reset_context()
+            if silenced:
+                self.units = tuple(u.silenced() if u.unit_id in silenced else u for u in units)
+            for n, turns in enumerate((first, second)):
+                self._send_opposite = opposite and n == 0
+                value = {  # no `read_v`: that one empties the port, and the second read must hear it
+                    "op": "read",
+                    "problem_id": self.factory["problem_id"],
+                    "turns": [list(t) for t in turns],
+                    "shifted_label": None,
+                    "neuron_mask": [True] * len(self.reader.learner.neurons),
+                    "return_mask": [True] * (0 if self.port is None else len(self.port.rows)),
+                    "return_neutered": False,
+                }
+                answers.append(self._effect(value, event_id=f"pair-read {n} after {snap['event']}"))
+            return tuple(answers)
+        finally:
+            self.__dict__.pop("_send_opposite", None)
+            if silenced:  # a shared population's units are not in the snapshot
+                self.units = units
+            self.rollback(snap)
 
     def state_dict(self, bind=False):
         if self.shared:  # step 2d-i P1: segment + episode view; the population rides once beside
@@ -5592,6 +5638,36 @@ def exam_lessons(factory):
     return sum(map(len, binding["schedule"][: binding["growth_fix"]["fit_epochs"]]))
 
 
+def pair_reads(actor, silenced=()):
+    """Every pair of a "back" problem read once (`PosedActor.read_pair`), learning off: a row per pair with
+    its item, both answers, both right answers, and whether A4-shuf's mask turned the answer sent back.
+    A pair is right when both answers are."""
+    from snn_data_lake.readout import posed_path
+    from snn_data_lake.readout.taught_problems import growth_problem
+
+    problem, seed = growth_problem(actor.factory["problem_id"]), actor.factory["seed"]
+    items = problem.items(seed, "validation")
+    mask, rows = posed_path.turned(actor.factory, items), []
+    for item in items:
+        pair = problem.pair(item)
+        said = actor.read_pair(
+            *([[t.text, t.role, None] for t in episode] for episode in pair),
+            silenced=silenced,
+            opposite=item in mask,
+        )
+        truth = tuple(episode[-1].label for episode in pair)
+        rows.append(
+            {
+                "item": item,
+                "said": said,
+                "truth": truth,
+                "turned": item in mask,
+                "right": said == truth,
+            }
+        )
+    return rows
+
+
 def relearn_check(actor):
     """The check a plain problem was solved by, on `actor`'s held reads: (texts read, wrong ones). The growth exam
     its binding names, else the validation split."""
@@ -5606,6 +5682,8 @@ def relearn_check(actor):
             )
             for item in tp.exam_items(problem, seed, check)
         ]
+    elif problem.kind == "back":
+        reads = [(row["said"], row["truth"]) for row in pair_reads(actor)]
     else:
         reads = tp.read_split(
             problem,

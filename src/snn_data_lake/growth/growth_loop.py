@@ -2483,8 +2483,13 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
     # `actors`: a posed trial's registry (the adapter's `held_items_of`); None = the committed one
     registry = owner._g9_actors if actors is None else actors
     actor = registry[problem.id]
-    from snn_data_lake.readout.posed_problem import stated_answers
+    from snn_data_lake.readout.posed_problem import pair_reads, stated_answers
+    from snn_data_lake.readout.taught_problems import BACK_PROBLEMS
 
+    if problem.id in BACK_PROBLEMS:  # one bool per pair; a pair is read on the live reservoir only
+        if pool is not None or left_units:
+            raise LedgerError(f"BACK_POOL: {problem.id!r} is read in pairs, on no copy of the pool")
+        return tuple(row["right"] for row in pair_reads(actor))
     parts = said = []
     comp = actor.factory.get("composite")
     if comp and "web" in comp:  # its lessons state what its two parts say
@@ -2671,8 +2676,7 @@ class CanonicalGrowthAdapter:
         if (
             not texts
             or len(texts) != len(labels)
-            or len(texts) != problem.n_teach_codes(seed)
-            or len(set(texts)) != len(texts)
+            or not self._whole_set(problem, seed, texts)
             or any(label not in learner.responses for label in labels)
         ):
             raise ValueError("complete canonical construction item set required")
@@ -2680,6 +2684,11 @@ class CanonicalGrowthAdapter:
         self._reader, self._texts, self._labels = reader, texts, labels
         self._episodes = tuple(tuple((t.text, t.role) for t in episode) for episode in epoch)
         self.last_diagnosis = None
+
+    @staticmethod
+    def _whole_set(problem, seed, texts):
+        """Whether one epoch's `texts` are the problem's taught items, each once."""
+        return len(texts) == problem.n_teach_codes(seed) == len(set(texts))
 
     @staticmethod
     def _item_text(reader, episode):
@@ -2850,6 +2859,10 @@ class CanonicalGrowthAdapter:
                 and (feed_law or {}).get("name") == JOIN_LAW_ORDINAL_V3,
                 "MEMORY_POSE: a memory problem is posed with a memory source and join_law_ordinal.v3",
             )
+        _need(
+            self.problem.kind != "back" or "teach_key" not in factory,
+            "BACK_COLD_TEACH: a cold lesson never hears the answer before it",
+        )
         if scope is not None:
             _check_o4_scope(owner, self.problem.id, scope, served=self.served)
         if self.served and owner._g9_port_mode:  # O4 served pin (design r0 item 5)
@@ -3770,6 +3783,11 @@ class CanonicalGrowthAdapter:
                     self.last_check["epochs"] = actor.quiet_epochs(actor.teaches - fit)
                 return not self.last_check["wrong"]
 
+            if self.problem.kind == "back":  # judged in pairs: a text alone has no right answer
+                if trial:
+                    raise LedgerError("BACK_TRIAL: a pair is not read in a trial")
+                return all(held_items(owner, self.problem, self.seed))
+
             def read(episode):
                 if self.problem.id in MEMORY_GROWTH_PROBLEMS and episode[-1].role != "probe":
                     return None  # its answer would go unread: the probe's read holds every turn
@@ -4016,6 +4034,24 @@ class MemoryGrowthAdapter(CanonicalGrowthAdapter):
         if not taught:
             raise LedgerError(f"MEMORY_UNTAUGHT: {self.problem.id!r}: no lesson to read yet")
         return [[(t.text, t.role) for t in e] for e in taught], [e[-1].label for e in taught]
+
+
+class BackGrowthAdapter(CanonicalGrowthAdapter):
+    """The canonical adapter for `taught_problems.BACK_PROBLEMS`, a closed list. Its taught items are lessons,
+    not texts: a second text stands under both labels, so the source gets all 16 lessons of an epoch."""
+
+    @staticmethod
+    def _identity_check(problem):
+        from snn_data_lake.readout import taught_problems as tp
+
+        if type(problem) is not tp.Problem or tp.BACK_PROBLEMS.get(problem.id) is not problem:
+            raise ValueError(f"a problem read in pairs is required: {problem.id!r}")
+        return problem
+
+    @staticmethod
+    def _whole_set(problem, seed, texts):
+        pairs = [tuple(e[-1].text for e in problem.pair(i)) for i in problem.items(seed, "teach")]
+        return sorted(zip(texts[::2], texts[1::2], strict=True)) == sorted(pairs)
 
 
 @dataclass(frozen=True)
