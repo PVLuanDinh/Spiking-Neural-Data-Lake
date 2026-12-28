@@ -104,3 +104,23 @@ limit is 1.8e-4, six times under the bound (`null256-200k.json`).
 5. Whether r5's stop rule (DESIGN-PCX 15.2, "no r6 on 10584-10591") leaves only fresh seeds for a practice reading.
 Then: C and D on the code, a keeper's claim for seeds (the counted block 10410-10417 is registered and unspent), and
 the counted run in the cloud.
+
+## 9. What A and B asked for, and the practice reading (written 2026-12-28, before that reading ran)
+Both sign with changes. Built in this commit:
+- **After an adoption, probation epochs count** (B). The reader is then no longer the frozen code, so ten solved reads
+  in a row are a solve at that unit. Before any adoption, the same reads void the run, and so does a solve by the
+  ungrown learner's own 40-epoch attempt (A). That attempt is run once a seed (`FROZEN`), because the ungrown learner
+  is the same object state in every cell of a seed.
+- **The sham** gets three windows, like the other cells. REFUSED if it adopts on 2 or more seeds (A, B), if it kept a
+  witness on fewer than 6 (A), or if it solves on any seed (B). Every closed window records its label purity (A).
+- **One reading function and one resumable runner** (`reading_wide`, `wide_campaign`). Seven cells a seed.
+- **The rank check** compares all 768 texts, not every seventh (B).
+
+**The practice reading.** All seven cells on seeds 10500-10507, once. Those seeds were exposed for wiring only, and
+the sample size above used them. Two rules, both needed before anything counted:
+1. B: the reading is SEPARATES. If not, this goes back to A and B, and 10410-10417 stay unspent.
+2. A: CORRECT solves on at least 6 of these 8: 10580-10583 and 10500-10503.
+If both hold, nothing in the code moves before the counted run.
+
+*Disclosed:* CORRECT on 10500 was started at the earlier code (79a02f9ac) and stopped by me after 12 unsolved units,
+before B's changes were built. 10580-10583 ran CORRECT at that earlier code.

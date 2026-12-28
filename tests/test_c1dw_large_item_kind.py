@@ -126,8 +126,7 @@ def test_exact_farkas_reds():
 def test_exact_ranks_are_the_canonical_learners():
     """The certified code is the one the taught reader reads (52 lines), not a second copy."""
     learner = tp.canonical_incumbent(8000)
-    texts = TEXTS[::7]
-    assert cc.item_ranks(learner, texts) == [tuple(dc.ranks(t)) for t in texts]
+    assert cc.item_ranks(learner, TEXTS) == [tuple(dc.ranks(t)) for t in TEXTS]
 
 
 def test_label_is_p_xor_q():

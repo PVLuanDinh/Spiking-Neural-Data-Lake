@@ -320,6 +320,12 @@ O2_MIN_ITEMS = None
 WIDE = "c1dw.t64"
 #: power design r2 section 12.3: the floor is W = 64 distinct items, the cap one epoch
 WIDE_O2 = {"o2_cap_epochs": 1, "o2_min_items": 64}
+#: r7's cells (A + B, 2026-12-28): the five, CORRECT under the sham, and the ungrown learner's one attempt (the
+#: certificate says it cannot solve: a solve voids the run)
+SHAM, FROZEN = "CORRECT-SHAM", "FROZEN"
+WIDE_CELLS = (*CELLS, SHAM, FROZEN)
+SHAM_BAR = 7  # the sham must adopt nothing on at least 7 of the 8 seeds, and solve on none
+SHAM_LIVE = 6  # ... and must have kept a witness on at least 6, else it had nothing to fail on
 
 
 class O2Refused(ValueError):
@@ -377,6 +383,7 @@ class O2Gate:
         self.drift = [0.0] * self.n_labels  # lens A fold 3: sum of e - ebar since the last review
         self.drift_n = 0
         self.reviews = []
+        self.mark = 0  # r7: index in the arm's attempts of the first one read with an adopted unit
         self._orig = reader.teach
         reader.teach = self._teach  # this reader's instance attribute: no process-wide switch
 
@@ -384,6 +391,7 @@ class O2Gate:
         self.units[unit_id] = {
             "r": [0.0] * self.n_labels,
             "n": 0,  # spikes traced in this window
+            "targets": [0] * self.n_labels,  # those spikes by the target they were paired with
             "items": set(),  # distinct items traced in this window
             "crossed": [False] * self.n_labels,
             "window": 1,
@@ -403,6 +411,9 @@ class O2Gate:
 
     def probation(self):
         return [uid for uid, u in self.units.items() if u["state"] == "probation"]
+
+    def adopted(self):
+        return [uid for uid, u in self.units.items() if u["state"] == "adopted"]
 
     def _spikes(self, learner, code):
         from snn_data_lake.growth.grown_code import latencies
@@ -466,6 +477,7 @@ class O2Gate:
                 u["start_turn"] = self.turns
             u["n"] += 1
             u["items"].add(item)
+            u["targets"][target] += 1
             for k in range(self.n_labels):
                 u["r"][k] = (1 - 1 / O2_T) * u["r"][k] + centred[k] / O2_T
                 if u["n"] >= O2_T and u["r"][k] >= self.theta:  # E units: sign +1 (O2 6.1)
@@ -500,6 +512,10 @@ class O2Gate:
             if any(self.units[uid]["crossed"]) and len(self.units[uid]["items"]) >= self.min_items
         ]
         items = {uid: len(self.units[uid]["items"]) for uid in closed}
+        purity = {
+            uid: round(max(self.units[uid]["targets"]) / max(self.units[uid]["n"], 1), 4)
+            for uid in closed
+        }
         for uid in adopted:
             u = self.units[uid]
             u["state"], u["earned"] = "adopted", [k for k, c in enumerate(u["crossed"]) if c]
@@ -513,6 +529,7 @@ class O2Gate:
                 u.update(  # the new window is judged on its own spikes and items
                     r=[0.0] * self.n_labels,
                     n=0,
+                    targets=[0] * self.n_labels,
                     items=set(),
                     crossed=[False] * self.n_labels,
                     start_turn=None,
@@ -531,6 +548,7 @@ class O2Gate:
             "extended": extended,
             "pruned": pruned,
             "items": items,  # lens A fold 7: distinct items of each closed unit
+            "purity": purity,  # r7: label purity of each closed window as the gate paired it (sham included)
             "drift": [round(d / max(self.drift_n, 1), 4) for d in self.drift],  # lens A fold 3
         }
         self.drift, self.drift_n = [0.0] * self.n_labels, 0
@@ -719,6 +737,10 @@ def run_cell(
             gate.admit(g["unit_id"])
             if problem == WIDE:
                 solved = _wide_attempt(arm, gate, g["unit_id"], epochs, attempts)
+                if solved and not gate.adopted():
+                    return done(
+                        u=None, censored=None, state="VOID", why="solved on the frozen code"
+                    )
             else:
                 solved = _o2_attempts(arm, gate, epochs, attempts, budget)
         if log is not None:
@@ -754,11 +776,17 @@ def _wide_attempt(arm, gate, uid, epochs, attempts):
     when the warm-up is running), its outputs masked; then, only if it was adopted, one attempt of `epochs`.
     Every epoch teaches each item once and every window opens at an epoch's start, so a window holds 64
     distinct items when the unit fires on 64 or more. attempts = [attempts bought by an adoption, probation
-    epochs]. Returns whether the attempt solved."""
+    epochs]. Returns whether the arm solves stably, probation epochs included: after an adoption the reader is
+    no longer the frozen code (lens B); before one, a solve contradicts the certificate (run_cell: VOID)."""
+    from snn_data_lake.instruments.growth_campaign import _stable_run
+
+    before = bool(gate.adopted())
     _o2_mask(arm, gate)
     for _ in range(O2_WINDOWS + (gate.seen < O2_WARM)):
         arm.attempt(1)
         attempts[1] += 1
+        if _stable_run([ok for a in arm.attempts[gate.mark :] for ok in a["reads"]]):
+            return True
         gate.review(retry=True)
         if not gate.probation():
             break
@@ -766,6 +794,8 @@ def _wide_attempt(arm, gate, uid, epochs, attempts):
         gate.prune(uid)
     if gate.units[uid]["state"] != "adopted":
         return False
+    if not before:
+        gate.mark = len(arm.attempts)
     _o2_mask(arm, gate)
     attempts[0] += 1
     return arm.attempt(epochs)
@@ -858,8 +888,94 @@ def campaign(seeds, *, go=False, record=None, out=None):
     return {"rows": rows, **reading(rows)}
 
 
+def frozen_attempt(seed, *, go=False):
+    """r7: the ungrown learner's one attempt on WIDE. It is the same learner in every cell of the seed."""
+    from snn_data_lake.instruments import growth_campaign as gc
+    from snn_data_lake.readout import taught_problems as tp
+
+    check_seed(seed, go)
+    learner = tp.canonical_incumbent(seed)
+    learner.stack = None
+    solved = gc.ArmLearner(learner, tp.resolve(WIDE), seed, allowed_block=G4_BLOCK).attempt(EPOCHS)
+    state = "VOID" if solved else "CENSORED"
+    return {"seed": seed, "cell": FROZEN, "problem": WIDE, "state": state, "censored": not solved}
+
+
+def wide_row(seed, cell, *, go=False):
+    if cell == FROZEN:
+        return frozen_attempt(seed, go=go)
+    base, mode = ("CORRECT", "o2_sham") if cell == SHAM else (cell, "o2")
+    row = run_cell(seed, base, planted_record(), go=go, readout=mode, problem=WIDE)
+    return {**row, "cell": cell}
+
+
+def reading_wide(rows):
+    """r7's reading: VOID on any frozen-code solve; then the five cells by `reading`; then the sham."""
+    if any(r["state"] == "VOID" for r in rows):
+        return {"reading": "VOID", "why": "the frozen code solved: the certificate is contradicted"}
+    got = {(r["seed"], r["cell"]) for r in rows}
+    seeds = {r["seed"] for r in rows}
+    if len(got) != len(rows) or got != {(s, c) for s in seeds for c in WIDE_CELLS}:
+        return {"reading": "INCOMPLETE"}
+    out = reading([r for r in rows if r["cell"] in CELLS])
+    sham = [r for r in rows if r["cell"] == SHAM]
+    out["sham"] = {
+        "no_adoption": sum(r["state"] != "REFUSED" and r["o2"]["adopted"] == 0 for r in sham),
+        "witness_kept": sum(any(r["witness_kept"]) for r in sham),
+        "solved": sum(r["state"] == "SOLVED" for r in sham),
+    }
+    n = out["sham"]
+    if out["reading"] == SEPARATES and (
+        n["no_adoption"] < SHAM_BAR or n["witness_kept"] < SHAM_LIVE or n["solved"]
+    ):
+        out.update(reading=REFUSED, why=f"sham {n}")
+    return out
+
+
+def _wide_job(job):
+    seed, cell, go, path, code = job
+    if path.exists():
+        row = json.loads(path.read_text(encoding="utf-8"))
+        if row["code"] != code:
+            raise ValueError(f"{path} was written by other code: use a fresh folder")
+        return row
+    # a JSON round trip, so a fresh row reads as a resumed one
+    row = json.loads(json.dumps({**wide_row(seed, cell, go=go), "code": code}, sort_keys=True))
+    part = path.with_suffix(".part")
+    part.write_text(json.dumps(row, sort_keys=True), encoding="utf-8")
+    part.replace(path)
+    print(f"{seed} {cell} {row['state']} {row.get('u')}\n", end="", flush=True)
+    return row
+
+
+def wide_campaign(seeds, folder, *, go=False, workers=4):
+    """Every WIDE cell on every seed, one file a row in `folder` (a second call resumes), then the reading."""
+    from concurrent.futures import ProcessPoolExecutor
+    from hashlib import sha256
+    from pathlib import Path
+
+    seeds = tuple(seeds)
+    if len(set(seeds)) != PAIRS:
+        raise SeedRefused(f"a reading needs exactly {PAIRS} paired seeds, got {seeds}")
+    for s in seeds:
+        check_seed(s, go)
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    code = sha256(Path(__file__).read_bytes()).hexdigest()
+    jobs = [(s, c, go, folder / f"{s}-{c}.json", code) for s in seeds for c in WIDE_CELLS]
+    with ProcessPoolExecutor(workers) as pool:
+        rows = list(pool.map(_wide_job, jobs))
+    return {"rows": rows, **reading_wide(rows)}
+
+
 def main(argv=None):
-    """Self-check: the planted record's refusals and the delay rule on its numbers (no learner run)."""
+    """Self-check: the planted record's refusals and the delay rule on its numbers (no learner run).
+    `wide FOLDER FIRST_SEED [go]` runs r7 on eight seeds (`go` = the written go for registered seeds)."""
+    if argv and argv[0] == "wide":
+        first = int(argv[2])
+        out = wide_campaign(range(first, first + PAIRS), argv[1], go=argv[3:] == ["go"])
+        print(json.dumps({k: v for k, v in out.items() if k != "rows"}, sort_keys=True))
+        return 0
     rec = planted_record()
     assert um_per_step(rec) == PLANTED_UM_PER_STEP
     for bad in (None, 0.0, -1.0, float("inf"), 300):

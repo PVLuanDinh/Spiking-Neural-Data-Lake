@@ -404,6 +404,101 @@ def test_r7_port_earns_and_solves_and_its_sham_buys_no_attempt():
     assert (sham["censored"], sham["attempts"], sham["o2"]["adopted"]) == (True, 0, 0)
 
 
+class _Arm:
+    """An arm with scripted epoch-end reads; `earn` = the unit the gate adopts in that epoch."""
+
+    def __init__(self, gate, reads, earn=()):
+        self.gate, self.script, self.earn = gate, list(reads), dict(earn)
+        self.attempts, self.n = [], 0
+
+    def attempt(self, epochs):
+        reads = [self.script.pop(0) for _ in range(epochs)]
+        self.n += epochs
+        self.gate.seen = x.O2_WARM
+        uid = self.earn.get(self.n)
+        if uid is not None:
+            u = self.gate.units[uid]
+            u.update(n=x.O2_W, crossed=[True, False], items=set(range(64)))
+        self.attempts.append({"reads": reads})
+        return epochs > 1 and all(reads)
+
+
+def test_r7_a_solve_in_probation_counts_only_through_an_adoption(monkeypatch):
+    """Lens B: after an adoption, ten solved reads in a row over probation epochs are a solve.
+    Before any adoption the same reads contradict the certificate, and run_cell voids the row."""
+    monkeypatch.setattr(x, "_o2_mask", lambda arm, gate: None)
+
+    def first_solve(reads, earn):
+        g = _gate()
+        g.seen = x.O2_WARM
+        arm = _Arm(g, reads, earn)
+        for uid in range(6):
+            g.admit(uid)
+            if x._wide_attempt(arm, g, uid, 2, [0, 0]):
+                return uid, bool(g.adopted())
+        return None
+
+    no, yes = [False] * 3, [True] * 40
+    assert first_solve(no + yes, {1: 0}) == (4, True)  # adopted in epoch 1, attempt = epochs 2-3
+    assert first_solve(no + yes, {}) == (4, False)
+    assert first_solve([True] * 9 + [False] * 40, {}) is None
+
+
+def _wide_rows():
+    rows = []
+    for s in range(8):
+        for c in x.WIDE_CELLS:
+            ok = c in ("PORT", "CORRECT")
+            kept = [[s % 2]] if ok or c == x.SHAM else [[]]
+            u = {"PORT": 1, "CORRECT": 10 + s}.get(c, 65)
+            rows.append(
+                dict(seed=s, cell=c, u=u, censored=not ok, future_solved=ok, witness_kept=kept)
+                | dict(state="SOLVED" if ok else "CENSORED", link_rule="keep1", links=[1])
+                | dict(sources=[[0]], o2={"adopted": int(ok)})
+            )
+    return rows
+
+
+def test_r7_the_reading_and_each_of_its_reds():
+    def read(cell=None, n=0, **change):
+        rows = _wide_rows()
+        for r in [r for r in rows if r["cell"] == cell][:n]:
+            r.update(change)
+        return x.reading_wide(rows)["reading"]
+
+    assert read() == x.SEPARATES
+    assert read(x.FROZEN, 1, state="VOID") == "VOID"
+    assert read(x.SHAM, 1, o2={"adopted": 1}) == x.SEPARATES
+    assert read(x.SHAM, 2, o2={"adopted": 1}) == x.REFUSED
+    assert read(x.SHAM, 2, witness_kept=[[]]) == x.SEPARATES
+    assert read(x.SHAM, 3, witness_kept=[[]]) == x.REFUSED
+    assert read(x.SHAM, 1, state="SOLVED", o2={"adopted": 1}) == x.REFUSED
+    assert read("INCAPABLE", 1, censored=False) == x.REFUSED
+    assert read("PORT", 2, censored=True) == x.REFUSED
+    assert x.reading_wide(_wide_rows()[1:])["reading"] == "INCOMPLETE"
+
+
+def test_r7_the_runner_resumes_and_refuses_other_code_and_registered_seeds(tmp_path, monkeypatch):
+    rows_dir = tmp_path / "rows"
+    monkeypatch.setattr(
+        x,
+        "wide_row",
+        lambda s, c, go: _wide_rows()[s % 10 * 7 + x.WIDE_CELLS.index(c)] | {"seed": s},
+    )
+    out = x.wide_campaign(range(10500, 10508), rows_dir)
+    assert out["reading"] == x.SEPARATES and len(list(rows_dir.iterdir())) == 56
+    monkeypatch.setattr(x, "wide_row", None)  # nothing is run again
+    assert x.wide_campaign(range(10500, 10508), rows_dir) == out
+    with pytest.raises(x.SeedRefused):
+        x.wide_campaign(x.POSITIVE_CONTROL_SEEDS, rows_dir)
+    with pytest.raises(x.SeedRefused):
+        x.wide_campaign(x.T2_SEEDS, rows_dir, go=True)
+    one = next(rows_dir.iterdir())
+    one.write_text(one.read_text().replace('"code": "', '"code": "0'))
+    with pytest.raises(ValueError):
+        x.wide_campaign(range(10500, 10508), rows_dir)
+
+
 def test_r7_the_quick_decoy_stream_is_g2s_decoy_stream():
     """The array skip never drops a decoy c16_embed would build, on either problem."""
     from snn_data_lake.instruments import delayed_cue as dc
