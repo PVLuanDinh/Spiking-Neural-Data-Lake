@@ -1,0 +1,56 @@
+# The slow leak read again with the repaired reader: the counted row (G5, 2026-12-28)
+
+DRAFT r0, for reviewers A and B. Not frozen: no block is claimed, and the scripts refuse every block seed until it is.
+It answers row 3 of docs/handoff/G5-LEAK-MASK-OWED-1224.md. A pass does not turn the mask on; that needs row 2's refusals and
+the owner's own yes.
+
+## Question
+With a quarter of the pool's units at decay 0.99, does `event.v3/vrls160` (the reader kept by the signed test) still gain at 64
+fillers, and lose nothing at 16?
+
+## What runs
+`row.py.txt`: the practice look's script at 480 lessons. For each seed and arm the brain is killed and restarted, then taught.
+Arms: base (no mask) and slow. 16 fresh seeds x 3 configs = 48 jobs, about 15 minutes in the cloud.
+
+| Config | Problem | Role |
+|---|---|---|
+| gain.f64 | i.S1C0, 64 fillers | judged: gain |
+| noharm.f16 | i.S1C0, 16 fillers | judged: no harm |
+| shuf.f64 | i.S1C0, 64 fillers, shuffled answers | control |
+
+## Bars (the signed row's, unchanged)
+1. Slow mean at 64 fillers at least 0.90.
+2. Mean gain at least 0.10.
+3. One-sided sign test on the seeds that differ, p below 0.05.
+4. No harm: slow mean at 16 fillers at least the lower of 0.95 and base minus 0.03. If base is below 0.90 there: NOT TESTED.
+5. The control's mean is at most 0.625 in both arms, or the row is VOID.
+
+Order: VOID, NOT MET (names every failing bar), UNINFORMATIVE (base at 64 fillers at 0.90 or more, fewer than 6 seeds differ, or
+bar 4 not tested), MET. `read.py.txt` reads the block once. Its `--selftest` plants each fault and each verdict.
+
+## What a verdict may say
+MET: "the slow leak's gain and no-harm, on i.S1C0 with a 256-unit pool after a restart, hold for vrls160 at 480 lessons". Nothing
+about other problems, larger pools, other readers or a live home. NOT MET: row 3 becomes a named failure for vrls160 and the mask
+stays off wherever it is bound.
+
+## Changes from the signed row, with the reason
+- 480 lessons, not 240: PLAN-1228.md's rule, RESULT-1228.md's numbers.
+- Only the reader in question runs. The other readers' reads stand as they were signed (or parked).
+- No coverage script: it asks whether the row names every reader kind on main, and this row speaks for one reader.
+- Item streams are compared between arms, not with the first fixture row's tree. That tie was proved once by the signed row, on
+  the same problem code. Checked 2026-12-28 on this tree: all 32 streams of the signed block still hash to its pins.
+
+## Sample size (P1)
+n = 16 seeds. From the 8 practice seeds at 480 lessons: base 0.672, slow 0.965 (SD 0.054), gain 0.293 (SD 0.211), 7 up, 0 down.
+With the signed row's floors (slow mean 0.949, sign share 0.9, 14 of 16 seeds differing) the chance to pass bars 1 to 3 together is
+at least 0.95. The chance of a false no-harm failure is below 0.001 (paired SD 0.016, times 1.353). No smaller n is proposed: 16
+is the signed row's minimum. Boundary: one read, no early stop, no added seeds.
+
+## Rehearsed
+`row.py.txt` ran all three configs on the 8 used seeds (rows/rehearsal.jsonl): 24 of 24 ended clean, and every score at 64 and 16
+fillers equals the practice look's at 480 lessons. The shuffled control read 0.504 (base) and 0.520 (slow), under its 0.625 bar.
+canary/ holds the fixture seed's three rows; the run repeats them byte for byte before any block seed. `read.py.txt --selftest` passes.
+
+## Order
+1. A and B on this text. 2. The seed keeper claims 16 seeds (proposed: 261401-261416). 3. Freeze: BLOCK, SLOW_COUNT, SEEDS, PINS
+and SRC_TREE filled and nothing else changed. 4. A and B sign the freeze. 5. One run, one read, both sign the result.
