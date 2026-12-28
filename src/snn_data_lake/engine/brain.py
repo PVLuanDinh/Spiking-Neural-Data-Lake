@@ -7604,6 +7604,8 @@ class Brain:
         after the append (`sync_actor_context`) it would latch all learning until a restart."""
         from snn_data_lake.readout.posed_problem import _need
 
+        if self._g9_bracket is not None:  # inside a trial's commit the append itself refuses chat
+            return
         self._g9_guard_is_on()
         context = self.brain._ixn._g9_context
         actor = self._g9_actors.get(context["problem_id"]) if context else None

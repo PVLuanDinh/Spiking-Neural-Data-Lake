@@ -13,6 +13,7 @@ import math
 import re
 from contextlib import contextmanager
 from pathlib import Path
+from weakref import WeakValueDictionary
 
 GRADIENT_CLAIM = {
     "_reader_learner": (
@@ -2492,8 +2493,9 @@ class GrownPopulation:
 
     def __init__(self):
         self._units, self.feed, self.learned = (), [], None
-        #: {problem_id: actor} reading this population, so a solved one's units are known. Never saved
-        self.holders = {}
+        #: {problem_id: actor} reading this population, so a solved one's units are known. Never
+        #: saved; weak, so a copy of the population does not copy its actors
+        self.holders = WeakValueDictionary()
         #: unit ids frozen by solve rows (port step 2b; flag-on Brains only, empty otherwise)
         self.frozen = frozenset()
         #: {problem_id: [ids]} per solve row (step 2d-i); `frozen` is their union
