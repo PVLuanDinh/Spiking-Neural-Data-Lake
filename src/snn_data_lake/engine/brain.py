@@ -111,6 +111,8 @@ SLEEP_FAULT_TEXT_MAX = 200
 
 #: the ONE named-state record for the brain's prototype learners (rank 2b, 2026-09-02)
 PROTOTYPES_STATE = "growing_learners.json"
+#: Its sub-records keyed by the arm's unit ids: held, superseded and refused with the arm's.
+ARM_IDS = ("q", "arm_gains", "curiosity", "day_buffer")
 #: the named sub-record (under _T_STATE) for the circadian clock: the light-schedule step, the
 #: phase and the jitter rng's state, bound to the seed, day period and clock constants (P4b, iii)
 CIRCADIAN_STATE = "circadian_clock.json"
@@ -2332,8 +2334,9 @@ class Brain:
         if self._persist:
             from snn_data_lake.engine.learner_records import NAMES, LearnerRecords
 
+            _assets = self._perception_used()["assets"]
             self._learner_records = LearnerRecords(
-                self, self._perception_used()["assets"].get("SNN_EPROP_CKPT")
+                self, _assets.get("SNN_EPROP_CKPT"), _assets.get("SNN_EPROP_AUDIO_CKPT")
             )
             self.brain.arm.on_built = self._record_ready
             for _name in NAMES:
@@ -2834,6 +2837,7 @@ class Brain:
                     )
 
                     self._lp = LearningProgress()
+                    self._record_ready("surprise_progress")
                 _s = self._surprise_signal
                 if math.isfinite(_s):
                     self._lp.consume_surprise(min(1.0, max(0.0, _s)))
@@ -3570,7 +3574,9 @@ class Brain:
         pcs = float(res.get("pc_surprise", 0.0) or 0.0)  # live generative-percept prediction-error
         self._pc_surprise = round(pcs, 4)
         self._pc_surprise_ema = (
-            pcs if self._wake_ticks == 0 else 0.95 * self._pc_surprise_ema + 0.05 * pcs
+            pcs
+            if self._wake_ticks == 0 and not self._pc_surprise_ema  # else a restart brought it back
+            else 0.95 * self._pc_surprise_ema + 0.05 * pcs
         )
         if res.get("reflex"):
             self._reflex_ever = True
@@ -6516,12 +6522,12 @@ class Brain:
 
                 for name in NAMES:
                     builders[name] = lambda n=name: self._learner_records.record(
-                        n, _record_id(stores["arm"][0]) if n == "arm_gains" else None
+                        n, _record_id(stores["arm"][0]) if n in ARM_IDS else None
                     )
             for k, build in builders.items():
                 try:
                     # the ids in these name the arm record written with them
-                    if k in ("q", "arm_gains") and "arm" in faults:
+                    if k in ARM_IDS and "arm" in faults:
                         raise ValueError("held with the arm record")
                     state, learned = build()
                     json.dumps(state, allow_nan=False)  # NaN or inf raises
@@ -6529,8 +6535,8 @@ class Brain:
                 except Exception as e:
                     faults.append(k)
                     why.append(f"{k}: {e}")
-            if {"q", "arm_gains"} & set(faults):  # a kept one names the kept arm record
-                faults += [k for k in ("arm", "q", "arm_gains") if k not in faults]
+            if set(ARM_IDS) & set(faults):  # a kept one names the kept arm record
+                faults += [k for k in ("arm", *ARM_IDS) if k not in faults]
             self._prototypes_flush_faults = faults
             self._prototypes_flushes_held = self._prototypes_flushes_held + 1 if faults else 0
             # only the latest flush's faults stay in the note
@@ -6550,7 +6556,7 @@ class Brain:
             carried = self._prototypes_carried
             superseded = {k for k in carried if k in stores and stores[k][1]}
             if "arm" in superseded:
-                superseded.update({"q", "arm_gains"} & carried.keys())
+                superseded.update(set(ARM_IDS) & carried.keys())
             kept = []
             for k in sorted(superseded):
                 if self._keep_refused(k, carried[k]):  # writes the lake

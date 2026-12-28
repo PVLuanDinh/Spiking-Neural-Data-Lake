@@ -1,8 +1,8 @@
 """
-Which of the live brain's learners a restart gives back, beyond the prototype stores (P4b, section 7.2
-of specs/022-unified-brain-arc/evidence/p4b-learner-persistence-DRAFT.md).
+Which of the live brain's learners a restart gives back, beyond the prototype stores (P4b, sections 7.2
+and 7.3 of specs/022-unified-brain-arc/evidence/p4b-learner-persistence-DRAFT.md).
 
-Eighteen named sub-records of `growing_learners.json`. `Brain._flush_prototypes` writes them beside the
+Twenty-eight named sub-records of `growing_learners.json`. `Brain._flush_prototypes` writes them beside the
 prototype stores and carries, keeps and supersedes them by the same rules; `Brain._restore_record`
 reads them back. Each is `{"bind": ..., "state": ...}`: `state` comes from the learner's own
 `state_dict()`, `bind` names what the learner cannot check by itself (the perception encoder its input
@@ -22,6 +22,7 @@ from snn_data_lake.engine.autonomous_loop import ACTIONS
 from snn_data_lake.faculties.affective_memory import AffectiveEpisodicStore
 from snn_data_lake.faculties.allocentric_map import AllocentricMap
 from snn_data_lake.infra._mathutils import finite_nest
+from snn_data_lake.substrate.signal_calibrator import SignalCalibrator
 
 #: The plain numbers and tables of the `policy` and `arm_gains` records.
 POLICY_TABLES = ("_drive_value", "_percept_value", "_recall_value")
@@ -41,11 +42,32 @@ GAINS = {
     "_conflict_base": (0.0, INF),
 }
 GAIN_COUNTS = ("_n_ovr", "_n_hab")
+#: The `baselines` record's running averages: name -> its range. The first two are None until their
+#: first sample.
+BASELINES = {
+    "_lc_base": (0.0, INF),
+    "_margin_base": (0.0, INF),
+    "_lg_base": (0.0, INF),
+    "_nov_base": (0.0, INF),
+    "_pc_surprise_ema": (0.0, INF),
+    "_access_ema": (0.0, 1.0),
+}
 
 #: Records whose learner reads the perception encoder's output.
-ENCODER_BOUND = ("attention", "percept_readout", "percept_surprise")
+ENCODER_BOUND = ("attention", "percept_readout", "percept_surprise", "baselines", "crossmodal")
+#: Records keyed by the arm's unit ids: each names the arm record written with it.
+ARM_BOUND = ("arm_gains", "curiosity", "day_buffer")
 #: Records whose learner is built by the first tick that needs it, at a width only that tick knows.
-LAZY = ("jepa", "valence", "percept_readout", "percept_surprise", "predictive_coding", "amygdala")
+LAZY = (
+    "jepa",
+    "valence",
+    "percept_readout",
+    "percept_surprise",
+    "predictive_coding",
+    "amygdala",
+    "agency",
+    "surprise_progress",
+)
 
 NAMES = (
     "jepa",
@@ -66,6 +88,16 @@ NAMES = (
     "place",
     "affective_memory",
     "novelty",
+    "baselines",
+    "curiosity",
+    "day_buffer",
+    "crossmodal",
+    "links",
+    "interoception",
+    "agency",
+    "surprise_progress",
+    "criticality",
+    "climb",
 )
 
 
@@ -102,12 +134,12 @@ def digest(state):
 
 
 class LearnerRecords:
-    """The eighteen records of one brain. `encoder` identifies its perception encoder (None without
-    one)."""
+    """The records of one brain. `encoder` and `audio` identify its two perception encoders (None
+    without one)."""
 
-    def __init__(self, brain, encoder):
+    def __init__(self, brain, encoder, audio=None):
         self._b = brain
-        self._encoder = encoder
+        self._encoder, self._audio = encoder, audio
         self._fresh = {}  # name -> digest of the learner's state before it learned or loaded anything
         for name in NAMES:
             self.note_fresh(name)
@@ -136,10 +168,22 @@ class LearnerRecords:
             "place": arm._allo if b._grid_place is not None and b._grid_can is not None else None,
             "affective_memory": arm._affmem,
             "novelty": b._novelty,
+            "baselines": b,
+            "curiosity": arm.curiosity,
+            "day_buffer": b.buffer,
+            "crossmodal": b._xmodal,
+            "links": b._reentrant,
+            "interoception": b._insula if b._thal_relay is not None else None,
+            "agency": arm._agency,
+            "surprise_progress": b._lp,
+            "criticality": b._critic,
+            "climb": arm,
         }[name]
 
     def _bind(self, name, arm_id):
         arm = self._b.brain.arm
+        if name == "crossmodal":  # an object is a sight and a sound
+            return {"encoder": self._encoder, "audio": self._audio}
         if name in ENCODER_BOUND:
             return {"encoder": self._encoder}
         if name in ("simulator", "place"):
@@ -148,9 +192,9 @@ class LearnerRecords:
             return {"seed": self._b._seed}
         if name == "policy":
             return {"actions": list(ACTIONS), "drives": sorted(self._b._drive_w)}
-        if name == "forward_model":
+        if name in ("forward_model", "climb"):
             return {"body": type(arm.arm).__name__}
-        if name == "arm_gains":
+        if name in ARM_BOUND:
             return {"arm": arm_id}
         return {}
 
@@ -183,6 +227,26 @@ class LearnerRecords:
                 "grid_xy": self._b._grid_can_xy and list(self._b._grid_can_xy),
                 "grid_prev": self._b._grid_can_prev and list(self._b._grid_can_prev),
             }
+        if name == "baselines":
+            arm, mood = self._b.brain.arm, self._b._affect_int
+            return {
+                **{k: getattr(live, k) for k in BASELINES},
+                "conflict": live._metacog._conf_base,
+                "reliability": live._metacog._rel_q.snapshot(),
+                "mood": None if mood is None else mood._mood_slow,
+                "percept": None if arm._sal_ema is None else list(arm._sal_ema),
+                "salience": [arm._sal_base, arm._sal_n],
+            }
+        if name == "links":
+            return {t: [[w, *k] for k, w in getattr(live, t).items()] for t in ("_assoc", "_use")}
+        if name == "interoception":
+            relay = self._b._thal_relay
+            return {
+                "insula": [live._mean, live._var, live._seen],
+                "relay": [relay._mean, relay._rise, relay._seen],
+            }
+        if name == "climb":
+            return dict(live._climb)
         return live.state_dict()
 
     def _place_parts(self):
@@ -273,8 +337,7 @@ class LearnerRecords:
             type(n) is int and n >= 0 for n in (*(d[k] for k in GAIN_COUNTS), *visits.values())
         ):
             return False
-        units = arm.learner.n_units
-        if not all(type(u) is int and 0 <= u < units for u in (*rext, *(u for u, _ in visits))):
+        if not self._arm_units((*rext, *(u for u, _ in visits))):
             return False
         if not all(_within(v, -1.0, 1.0) for v in rext.values()):
             return False
@@ -306,6 +369,100 @@ class LearnerRecords:
         self._b._grid_can_prev = prev and tuple(prev)
         return True
 
+    def _load_baselines(self, brain, d):
+        arm, metacog, mood = self._b.brain.arm, brain._metacog, brain._affect_int
+        for k, span in BASELINES.items():
+            if not (_within(d[k], *span) or (d[k] is None and getattr(brain, k) is None)):
+                return False
+        percept, (base, n) = d["percept"], d["salience"]
+        if percept is not None and not finite_nest(percept, len(percept)):
+            return False
+        if not (_within(base, 0.0, INF) and type(n) is int and n >= 0):
+            return False
+        if not (d["conflict"] is None or finite_nest(d["conflict"])):
+            return False
+        if (d["mood"] is None) != (mood is None) or not (mood is None or finite_nest(d["mood"])):
+            return False
+        reliability = _quantile(d["reliability"], metacog._rel_q.q.p)
+        if reliability is None:
+            return False
+        for k in BASELINES:
+            setattr(brain, k, d[k])
+        metacog._conf_base, metacog._rel_q.q = d["conflict"], reliability
+        if mood is not None:
+            mood._mood_slow = d["mood"]
+        arm._sal_ema, arm._sal_base, arm._sal_n = percept, base, n
+        return True
+
+    def _load_curiosity(self, drive, d):
+        return self._arm_units(row[0] for row in d["ctx"]) and drive.load_state_dict(d)
+
+    def _load_day_buffer(self, buffer, d):
+        return self._arm_units(row[0] for row in d["rows"]) and buffer.load_state_dict(d)
+
+    def _arm_units(self, ids):
+        units = self._b.brain.arm.learner.n_units
+        return all(type(u) is int and 0 <= u < units for u in ids)
+
+    def _load_crossmodal(self, binder, d):
+        if not binder.load_state_dict(d):
+            return False
+        self._b._xmodal_known = set(binder.objects)
+        return True
+
+    def _load_links(self, workspace, d):
+        tables = {}
+        for t in ("_assoc", "_use"):
+            tables[t] = {(who, _tuples(content)): w for w, who, content in d[t]}
+            if len(tables[t]) != len(d[t]) or not all(type(who) is str for who, _ in tables[t]):
+                return False
+            if not all(_within(w, 0.0, 1.0) for w in tables[t].values()):
+                return False
+        workspace._assoc, workspace._use = tables["_assoc"], tables["_use"]
+        return True
+
+    def _load_interoception(self, insula, d):
+        relay = self._b._thal_relay
+        (mean, var, seen), (relay_mean, rise, relay_seen) = d["insula"], d["relay"]
+        for live, table in (
+            (insula._mean, mean),
+            (insula._var, var),
+            (relay._mean, relay_mean),
+            (relay._rise, rise),
+        ):
+            if live.keys() != table.keys() or not all(finite_nest(v) for v in table.values()):
+                return False
+        if not all(type(n) is int and n >= 0 for n in (seen, relay_seen)):
+            return False
+        if min(var.values()) < 0.0:
+            return False
+        # in the live order: the lake sorts keys, and a sum over channels follows the order
+        insula._mean = {k: mean[k] for k in insula._mean}
+        insula._var = {k: var[k] for k in insula._var}
+        relay._mean = {k: relay_mean[k] for k in relay._mean}
+        relay._rise = {k: rise[k] for k in relay._rise}
+        insula._seen, relay._seen = seen, relay_seen
+        return True
+
+    def _load_climb(self, arm, d):
+        if not all(command in ACTIONS and finite_nest(dz) for command, dz in d.items()):
+            return False
+        arm._climb = dict(d)
+        return True
+
+
+def _quantile(d, p):
+    """A `SignalCalibrator.snapshot()` as its running quantile, or None if it is not one for `p`."""
+    if d["p"] != p or type(d["_n_seen"]) is not int or d["_n_seen"] < 0:
+        return None
+    filled = d["_n_seen"] >= 5
+    for k in ("_q", "_np", "_npd", "_dnp"):
+        if not (finite_nest(d[k], 5) if filled else d[k] is None):
+            return None
+    if not (d["_buf"] is None if filled else finite_nest(d["_buf"], d["_n_seen"])):
+        return None
+    return SignalCalibrator("", p=p).load(d).q
+
 
 def main():
     table = {(3, "HOLD"): 0.5, (("w", "door"), "ENGAGE"): -0.25, ("7@1", "RELEASE"): 1.0}
@@ -316,8 +473,8 @@ def main():
         except ValueError:
             continue
         raise AssertionError(f"accepted {bad!r}")
-    assert len(NAMES) == 18 and set(LAZY) | set(ENCODER_BOUND) <= set(NAMES)
-    print("learner_records: 18 records; integer, text and pair keys come back as they were: OK")
+    assert len(NAMES) == 28 and {*LAZY, *ENCODER_BOUND, *ARM_BOUND} <= set(NAMES)
+    print("learner_records: 28 records; integer, text and pair keys come back as they were: OK")
     return 0
 
 

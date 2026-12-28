@@ -59,7 +59,7 @@ Deps: random, infra._mathutils.mean (numpy/torch allowed project-wide); ASCII-on
 
 import random
 
-from snn_data_lake.infra._mathutils import mean
+from snn_data_lake.infra._mathutils import finite_nest, mean
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
 GRADIENT_CLAIM = {
@@ -86,6 +86,8 @@ class CuriosityDrive:
     observes THEN returns the curiosity reward the loop adds to any extrinsic reward; curiosity_value(k)
     is the expected-reward heuristic (learning progress + a bootstrapping novelty bonus) that drives a
     curiosity-greedy explorer. Deterministic; per-instance random.Random(seed)."""
+
+    STATE_FORMAT = "curiosity_drive.v1"
 
     def __init__(
         self,
@@ -125,6 +127,28 @@ class CuriosityDrive:
         st["n"] += 1
         st["fast"] += self.alpha * (e - st["fast"])
         st["slow"] += self.alpha_slow * (e - st["slow"])
+
+    def state_dict(self):
+        """Each context's visit count and its two error averages, as rows: JSON makes an integer key
+        a text."""
+        return {
+            "fmt": self.STATE_FORMAT,
+            "ctx": [[k, s["n"], s["fast"], s["slow"]] for k, s in self._ctx.items()],
+        }
+
+    def load_state_dict(self, d):
+        """Restore `state_dict()`; False (unchanged) on another format or a bad row."""
+        if not isinstance(d, dict) or d.get("fmt") != self.STATE_FORMAT:
+            return False
+        ctx = {}
+        for key, n, fast, slow in d["ctx"]:
+            if type(key) not in (int, str) or not (type(n) is int and n > 0) or key in ctx:
+                return False
+            if not finite_nest([fast, slow], 2):
+                return False
+            ctx[key] = {"n": n, "fast": fast, "slow": slow}
+        self._ctx = ctx
+        return True
 
     def novelty(self, context_key):
         """Novelty in [0,1]: 1.0 for a never-seen context, HABITUATES as novelty_decay**count with each
