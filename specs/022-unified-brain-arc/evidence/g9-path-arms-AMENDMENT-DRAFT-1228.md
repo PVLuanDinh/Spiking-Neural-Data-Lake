@@ -50,6 +50,9 @@ Code: `readout/posed_path.py` (the changed signal), `instruments/g9_path_arms.py
    and stores its own in that place, so each answer is sent once. It arrives 32 lessons late on average,
    and some arrive much later. The first 32 lessons send nothing, and the 32 answers in the store at the
    end are never sent. (Wording corrected after reviewer E's reading; the code did not change.)
+   The answers sent lag the reader's progress by about 32 lessons, so early in teaching they are a little
+   worse than the current ones. If A4-shuf falls short of A4 only in the first rounds, that is not read as
+   an effect of the return (B).
 
 ## What each arm refuses
 
