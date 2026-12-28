@@ -349,8 +349,8 @@ def from_actor(actor, lessons_, more=()):
     _need(reader.code == pp.READER_CODE_EVENT, f"READER: {reader.code!r}")
     _need(f.get("reader_teach") == pp.READER_TEACH_RULE, f"READER_TEACH: {f.get('reader_teach')!r}")
     _need(
-        not {"teach_key", "composite", "answer"} & set(f),
-        "FACTORY: a composite or cold-taught reader",
+        not {"teach_key", "composite", "answer", "path"} & set(f),
+        "FACTORY: a composite or cold-taught reader, or a changed path",
     )
     _need(reader.arm == "RSTDP_BRAIN", f"READER: arm {reader.arm!r}")
     _need(learner.naca is None and learner.stack is None, "LEARNER: naca or stack")
