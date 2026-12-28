@@ -12,8 +12,13 @@ One seed on one fixture, each phase in a process of its own, throwaway homes onl
   retaught on a copy, in memory only: one solved reader is taught the new problem's answers.
 The last two are planted disturbances. A run whose reading does not see both of them says nothing.
 
-Fixtures: `five`, the five-word family of the shared brain (each held problem is checked before a change is
-kept); `four`, the growth confirmation's four-word family (nothing checks the held ones; the last two problems grow units written by hand, which read no label).
+The engine has guards of its own: it reads every solved problem's taught sentences when units are admitted,
+and a solved reader takes no lesson. This reading is apart from them: the exam and kept sentences too, after
+the lessons, and after a restart.
+
+Fixtures: `five`, the five-word family of the shared brain (every kept lesson was tried on a copy first and
+the held problems read there); `four`, the growth confirmation's four-word family (lessons are not tried on
+a copy; its last two problems grow units written by hand, which read no label).
 
 `--seed N --fixture F --out DIR` runs every phase not yet written and prints the verdict; `--read` only
 prints it. The bare module is the self-check. Practice seeds only: no seed is claimed here."""
@@ -34,12 +39,10 @@ FIXTURES = {
     "four": {"old": ("c1d", "gc.easy", "gc.u"), "new": "gc.m1"},
 }
 FOUR_ARMS = {"c1d": "learned", "gc.easy": "bare", "gc.u": "planted", "gc.m1": "planted"}
-FIVE_SETTING = {
-    "exam": "exam.v2",
-    "source": "column.v2",
-    "floor": "floor99.v1",
-    "core": "many_brains.v2",
-}
+FIVE_SETTING = {"exam": "exam.v2", "source": "column.v2", "floor": "floor99.v1"}
+#: the training core teaches the first problems, for speed. The new one gets the engine's own lessons:
+#: what those do to the solved problems is the question
+OLD_CORE = "many_brains.v2"
 SPLITS = ("teach", "validation", "future")
 PLANTS = ("leak", "retaught")
 PHASES = ("old", "new", "restart", *PLANTS)
@@ -141,10 +144,12 @@ def leak(brain, old, new, seed):
 
 
 def retaught(brain, old, new, seed):
-    """The first solved reader gets one round of the new problem's lessons, as if both shared a reader."""
+    """The first solved reader gets one round of the new problem's lessons, as if both shared a reader.
+    The engine refuses a lesson to a solved reader (G9_SOLVED_FROZEN), so its solved mark is taken off."""
     from snn_data_lake.readout import taught_problems as tp
 
     actor = brain._g9_actors[old[0]]
+    actor.reader.solved = None
     (epoch,) = tp.resolve(new).teach_epochs(seed, 1)
     for i, episode in enumerate(epoch):
         actor.effect(
@@ -157,7 +162,7 @@ def retaught(brain, old, new, seed):
                 "return_mask": [True] * (0 if actor.port is None else len(actor.port.rows)),
                 "return_neutered": False,
             },
-            event_id=f"overlap-guard-{i}",
+            event_id=f"{10**15}-{i}",
         )
 
 
@@ -170,7 +175,8 @@ def teach(brain, pid, seed, fixture):
 
     start = time.process_time()
     if fixture == "five":
-        rec = sh.teach(brain, pid, seed, **FIVE_SETTING)
+        core = OLD_CORE if pid in FIXTURES["five"]["old"] else None
+        rec = sh.teach(brain, pid, seed, core=core, **FIVE_SETTING)
         out = sh.outcome(brain, pid)
         more = {k: out[k] for k in ("result", "restarts")}
     else:
@@ -320,7 +326,9 @@ def self_check():
     assert not any(compare(base, base, truth).values())
     now = {**base, "answers": {"a": "y", "b": "y"}}
     assert compare(base, now, truth) == {"lost": 1, "answers": 2, "lines": 0, "weights": False}
-    for f in FIXTURES.values():  # every held problem meets the new one on a sentence with another answer
+    for f in (
+        FIXTURES.values()
+    ):  # every held problem meets the new one on a sentence with another answer
         assert all(overlap(pid, f["new"], 9900)[1] for pid in f["old"])
     print("self-check OK: one lost answer is told from one that was wrong, every fixture overlaps")
     return 0
