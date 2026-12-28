@@ -91,3 +91,19 @@ RETEST-RECORD: d3-per-tick-threshold | axis=units | units=2560 | result=null | o
   `retest2560_twin.py` run there and not after it.
 - **Scripts:** the 22 finished D2 and D3 scripts under `docs/handoff/d2/` and `docs/handoff/d3/` left the tree the same day (P4c:
   no build outside the brain's tree). Commit 423ed712bd44eb3ed5c4d1f2f96cbb0128ef80ea holds all of them. Rows, outputs and texts stay.
+
+## Sample size (P1)
+
+Added 2026-12-28 for landing batch 19 (`sample_size_gate` R-NO-SECTION), after every read named here. DISCLOSED P1 OMISSION: this
+section was owed before the seeds ran. It records the sizing that was used and changes no count, line or reading.
+
+The first runs (256 units) are sized in the same section of `docs/handoff/d3/D3-A14-DRAFT-1205.md`: a sequential campaign with
+looks, O'Brien-Fleming spending, non-binding futility and a cap of 106 seeds. The two runs at 2,560 units:
+
+- Re-test, a one-shot fixed block of 32 seeds, read once. The count was the twin's first control's (32), not derived from an SD at
+  this size. Measured SD at 256 units: 0.0519 (rank1) and 0.0460 (multi) for per-tick minus twin, 0.085 for twin minus its fixed
+  threshold. Effect 0.10. Target power 0.8, checked after the run: the detectable effects were 0.016 and 0.025 for the
+  per-tick rule. For the twin the SD came out larger, and that read was INCONCLUSIVE.
+- Harm read, a one-shot fixed block of 16 seeds, read once. Measured SD 0.278 (the re-test's 32 seeds, twin minus constant 1.0 at W).
+  Effect: a loss beyond 0.10. No target power was written in its text; at a true loss of 1.257 and that SD, 16 seeds are far more
+  than enough (the 95% half width is 0.15).
