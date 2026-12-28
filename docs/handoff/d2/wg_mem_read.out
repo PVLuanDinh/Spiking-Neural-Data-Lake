@@ -1,0 +1,14 @@
+== rank1: in-order prefix 62
+look 1 n 16 bound 7.544 C1 mean +0.8756 t 23.240
+look 1 n 16 bound 7.544 C2 mean +0.8761 t 23.677
+look 1 RATE UNMATCHED 0/16 (C2 read)
+  C1: mean +0.8756 naive one-sided LB +0.7818 UB +0.9694
+  C2: mean +0.8761 naive one-sided LB +0.7840 UB +0.9682
+rank1 OUTCOME: CLAIM (w* 0.8125 NEAR-BAND, N 256, k 8)
+== multi: in-order prefix 62
+look 1 n 16 bound 7.544 C1 mean +0.4220 t 8.441
+look 1 n 16 bound 7.544 C2 mean +0.4193 t 9.280
+look 1 RATE UNMATCHED 0/16 (C2 read)
+  C1: mean +0.4220 naive one-sided LB +0.2975 UB +0.5465
+  C2: mean +0.4193 naive one-sided LB +0.3068 UB +0.5318
+multi OUTCOME: CLAIM (w* 0.8125 NEAR-BAND, N 256, k 8)
