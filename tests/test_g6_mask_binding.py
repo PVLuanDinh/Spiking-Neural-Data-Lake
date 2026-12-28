@@ -396,6 +396,45 @@ def test_home_ring_census_reads_the_ring_a_real_brain_holds(monkeypatch):
         assert got["GOAL"]["inputs"] == 4 and got["GOAL"]["last_age"] == 0
 
 
+@pytest.mark.pool
+def test_the_rebuilt_ring_is_the_brains_own_at_every_length_and_after_a_night(monkeypatch):
+    """Reviewer D, 2026-12-28: below, at and one past the cap; a refused lesson; a night."""
+    from test_r2_replay_hydration import _private_brain
+    from test_r2_sleep_bout import STAGES
+
+    from snn_data_lake.engine.staged_sleep_bout import run_bout
+    from snn_data_lake.readout import interaction_learning as il
+    from snn_data_lake.substrate import home
+
+    lines = [f"line number {i}" for i in range(5)]
+
+    def same(brain):
+        assert brain._flush_interaction_learner()
+        saved = home.load_state("interaction_learner.json")
+        got = g.home_ring_census(saved, {k: {k} for k in lines})
+        ring = [key for *_, key in brain.brain._ixn._replay]
+        assert {k: got[k]["ring_entries"] for k in lines} == {k: ring.count(k) for k in lines}
+        return len(ring)
+
+    with _private_brain() as (brain, _):
+        monkeypatch.setattr(il, "_REPLAY_CAP", 3)
+        lengths = []
+        for i, line in enumerate(lines[:4]):
+            if i % 2:
+                brain.brain.teach(line, "GREET")
+            else:
+                brain.brain._ixn.learn_turn(line, "GOAL")
+            lengths.append(same(brain))
+        assert lengths == [1, 2, 3, 3]
+        with pytest.raises(ValueError, match="unknown response label"):
+            brain.brain._ixn.learn_turn(lines[4], "GOAL", feedback="no such label")
+        same(brain)
+        run_bout(brain, STAGES, rng_seed=0)
+        same(brain)
+        brain.brain.teach(lines[1], "GOAL")  # an input already in the ring
+        same(brain)
+
+
 def _census(home):
     return g.home_ring_census(home.load_state("interaction_learner.json"))
 
