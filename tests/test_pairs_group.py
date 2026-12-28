@@ -385,7 +385,7 @@ def shared(monkeypatch):
     units, and two problems open for groups. Its limits: the texts are small, the test sets the
     exam's verdict, and the parts are marked solved by hand."""
     small._small(monkeypatch)
-    passes = {small.ONE: 9, small.TWO: 18, AFTER: 9}
+    passes = {small.ONE: 9, small.TWO: 18, AFTER: 9, NEW: 9}
     with home.throwaway_home():
         brain = small.gc.make(small.SEED)
         try:
@@ -675,19 +675,38 @@ def test_a_later_problem_is_learned_beside_a_marked_group_and_the_group_answers_
         again.close()
 
 
+def refused_after_new(brain, pid):
+    """`pid` can't be posed: NEW holds the home's last block."""
+    assert small.sh.teach(brain, pid, small.SEED).state == "UNSOLVED"
+    (why,) = [r["refusal"] for r in brain.grower.ledger._problem_rows(pid) if "refusal" in r]
+    assert why.startswith("AdmissionRefused: SOLO_HOME: ") and NEW in why
+
+
 def test_a_problem_after_a_group_in_the_new_problem_s_block_waits_for_the_group_s_mark(shared):
     """The block of the new problem is the last one of a home, unless a marked group holds it."""
     brain, ledger_ = shared, shared.grower.ledger
     ledger_.open_problem(NEW, 32, exam=True)
     grow_shared(brain, NEW)
-    assert small.sh.teach(brain, "gs.t5.p5.4", small.SEED).state == "UNSOLVED"
-    (why,) = [r["refusal"] for r in ledger_._problem_rows("gs.t5.p5.4") if "refusal" in r]
-    assert why.startswith("AdmissionRefused: SOLO_HOME: ") and NEW in why
+    refused_after_new(brain, "gs.t5.p5.4")
     brain._g9_apply_source({"op": "solved", "problem_id": NEW})
     ledger_.set_state(NEW, "SOLVED")
     before = group_state(brain, NEW)
     assert small.sh.teach(brain, AFTER, small.SEED).state == "SOLVED"
     assert group_state(brain, NEW) == before
+
+
+def test_a_group_that_only_the_ledger_calls_solved_keeps_the_last_block_shut(shared):
+    shared.grower.ledger.open_problem(NEW, 32, exam=True)
+    grow_shared(shared, NEW)
+    shared.grower.ledger.set_state(NEW, "SOLVED")
+    refused_after_new(shared, AFTER)
+
+
+def test_a_new_problem_learned_alone_stays_the_last_one(shared):
+    """G3's order: its new problem is a single one, and nothing comes after it."""
+    assert small.sh.teach(shared, NEW, small.SEED).state == "SOLVED"
+    assert shared._g9_actors[NEW].reader.solved is not None
+    refused_after_new(shared, AFTER)
 
 
 def test_a_group_that_lost_an_answer_before_the_trial_stops_growth_before_a_try(marked):
