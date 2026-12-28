@@ -42,7 +42,7 @@ def test_every_arm_the_plan_names_is_built_or_refused_by_name():
     assert len({*BUILT, *UNBUILT, *CONTROL_MODULES}) == sum(
         map(len, (BUILT, UNBUILT, CONTROL_MODULES))
     )
-    assert {*BUILT, *UNBUILT, *CONTROL_MODULES} == plan | {"A0", "A10T", "N0", "N0R"}
+    assert {*BUILT, *UNBUILT, *CONTROL_MODULES} == plan | {"A0", "A10T", "A4-shuf", "N0", "N0R"}
     for arm_id in UNBUILT:
         with pytest.raises(G9ArmRefused, match=f"^G9_ARM_UNBUILT: {arm_id}:"):
             G9Arm(arm_id, pose=_pose(), sleep_ticks=S)

@@ -2777,6 +2777,8 @@ class PosedActor:
         _need(tp.growth_refusal(factory["problem_id"]) is None, "registered problem")
         compose_bind_check(factory)
         self.factory = copy.deepcopy(factory)
+        if self._path() is not None:  # a G9 path arm may change this problem's encoder
+            reservoir_of = self._path().carrying(self.factory, reservoir_of)
         self.reader = OwnedPartDReader(
             tp.growth_problem(factory["problem_id"]),
             tuple(factory["labels"]),
@@ -3413,6 +3415,7 @@ class PosedActor:
         units = self.units if units is None else units
         features, ranks, crossing = None, None, None
         for text, _role, _target in turns:
+            lesson = None if _target is None else self.teaches  # a read's turns carry no label
             ranks = ip.ranks(text)
             crossing = dict(
                 zip(
@@ -3439,13 +3442,15 @@ class PosedActor:
             feed += [0.0] * (pool.n - len(feed))
 
             def read(
-                p, text=text, feed=feed, phi=phi
+                p, text=text, feed=feed, phi=phi, lesson=lesson
             ):  # the one feed into Q's features (G10 R-FEED)
                 def fed():
                     return cells.pool_features(p, text, feed=feed).tolist()
 
                 path = self._path()
-                return fed() if path is None else path.pool_read(self.factory, fed, p.n, phi)
+                if path is None:
+                    return fed()
+                return path.pool_read(self.factory, fed, p, feed, phi, text, lesson)
 
             raw = read(pool)
             # vrls r1: the reader's percept is the membrane v after this turn's read (G5 need 1)
@@ -4073,6 +4078,8 @@ class PosedActor:
         parts = [self.reader.state_mark(), unit_rows(self.units), self.feed, pool.fingerprint()]
         if self.factory.get("answer") == COMPOSITE_ANSWER:  # path piece 2: learned 1b sums
             parts.append(self.out_stats)
+        if self._path() is not None:  # a G9 path arm: the read's changed path
+            parts.append(self.factory["path"])
         blob = json.dumps(parts, sort_keys=True)
         return hashlib.sha256(blob.encode()).hexdigest()
 
@@ -4118,6 +4125,8 @@ class PosedActor:
             )
             for unit_id in left_units:
                 self.reader.mark_left(unit_id)
+            if pool is not None and self._path() is not None:
+                pool = self._path().carried(self.factory, pool)
             self.reader.drive._pool = reservoir_fork(
                 self.reader.reservoir_of() if pool is None else pool
             )
