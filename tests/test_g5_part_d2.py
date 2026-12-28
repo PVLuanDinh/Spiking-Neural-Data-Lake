@@ -660,6 +660,8 @@ def test_a_vrls_part_reads_its_lead_among_taught_labels_only():
     assert sum(c > 0 for c in taught) == 2 < len(taught)
     # the wrong label scores below 0 here, so against an untaught 0 the lead would come out smaller
     assert min(margins) > 0.5
+    signed = d2._part_held.last_signed_margins
+    assert len(signed) == 16 and all(a < b for a, b in zip(signed, margins, strict=True))
 
 
 def test_posed_control_block_is_refused_at_any_head_but_the_pin(tmp_path, monkeypatch):

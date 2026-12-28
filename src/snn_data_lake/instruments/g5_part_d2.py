@@ -982,11 +982,13 @@ def pooled_shuffled(records):
 def _part_held(brain, seed, problem_id):
     """One part's cold held reads over its own future split's probes (label-free prefixes) -> (answers,
     labels, top-two drive margins). Drives come from the learner's capture seam, set per read (the
-    reader's rollback clears it)."""
+    reader's rollback clears it). `last_signed_margins`: the same margins over every label, as signed on
+    2026-12-15; they differ for vrls160 only (A+B 2026-12-28: reported beside the lead, never judged)."""
     from snn_data_lake.readout.taught_problems import PROBLEMS, Turn
 
     part = brain._g9_actors[problem_id]
     answers, labels, margins = [], [], []
+    signed = _part_held.last_signed_margins = []
     for ep in PROBLEMS[problem_id].episodes(seed, "future"):
         seen = []
         for t in ep:
@@ -1006,6 +1008,8 @@ def _part_held(brain, seed, problem_id):
             learner = part.reader.learner
             if learner.responses[learner._pick(drives)] != answers[-1]:
                 raise D2Refused(f"seed {seed}: {problem_id} captured drives do not give the answer")
+            top = sorted(drives)
+            signed.append(top[-1] - top[-2])
             if part.reader.code == VRLS_CODE:  # an untaught label is never picked
                 drives = [d for d, c in zip(drives, learner._vrls["taught"], strict=True) if c]
             top = sorted(drives)
@@ -1455,6 +1459,7 @@ def compose_dev(
     born units, taught by item, and read in four arms by item -> a record with `cq_seed_met` (cq.and) or
     the null's signatures + LEAK (cq.null)."""
     import gc
+    import statistics
     import time
 
     from snn_data_lake.engine.brain import make_brain
@@ -1518,10 +1523,18 @@ def compose_dev(
                 state = _pose_part(
                     brain, p, seed, units=units, epochs=epochs, reader_code=reader_code
                 )
-                rec["parts"][p] = {"state": state.state, "units": len(brain._g9_actors[p].units)}
+                actor = brain._g9_actors[p]
+                rec["parts"][p] = {
+                    "state": state.state,
+                    "units": len(actor.units),
+                    "lessons": actor.teaches,
+                }
             for p in [] if planted else Q_PARTS:
                 answers, labels, margins = _part_held(brain, seed, p)
                 rec["part_release"][p] = part_release(answers, labels, margins, twins[p][0])
+                rec["part_release"][p]["signed_form_lead"] = statistics.median(
+                    _part_held.last_signed_margins
+                )
                 rec["part_release"][p]["shuffled_outside_share"] = twins[p][1]
             rec["parts_exact_before"] = cq_parts_exact(brain, seed, problem)
             q = _bind_q(

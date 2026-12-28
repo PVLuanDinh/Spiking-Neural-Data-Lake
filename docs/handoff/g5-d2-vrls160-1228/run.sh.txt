@@ -25,6 +25,11 @@ whole() {  # DIR SEED...: every half must have its file, else stop here (start a
     [ -e "$d/${s}_$p.json" ] || { echo "STOPPED: $s $p has no record" >&2; exit 5; }
   done; done
 }
+sound() {  # A+B 2026-12-28: a half that ended in an error, a refusal or a void stops the run; only its text goes to A and B.
+  # They say what it was. From outside: rename its .json and start again. The reader's or the instrument's own: add
+  # "SEED PROBLEM" to OUT/ACCEPTED.txt and start again; it then counts as a seed that wasn't READ.
+  $PY -P $D/read.py.txt "$OUT" --faults >&2 || { echo "STOPPED: see the texts above" >&2; exit 6; }
+}
 printf '9528 cq.and\n9528 cq.null\n' | half 8 "$OUT/canary"
 whole "$OUT/canary" 9528
 $PY - "$OUT/canary" $D/canary <<'P' || { echo "CANARY MISMATCH: no block seed runs" >&2; exit 3; }
@@ -37,6 +42,7 @@ for p in ("cq.and", "cq.null"):
 P
 for s in $(seq 9520 9527); do echo "$s cq.and"; echo "$s cq.null"; done | half 2048 "$OUT"
 whole "$OUT" $(seq 9520 9527)
+sound
 for s in 9537 9538 9540 9541 9542 9543; do  # the reserve: one seed at a time, only until 8 are READ
   if [ ! -e "$OUT/${s}_cq.and.json" ] && [ ! -e "$OUT/${s}_cq.null.json" ]; then  # a started seed is finished first
     N=$($PY -P $D/read.py.txt "$OUT" --count 2>/dev/null) || exit 4
@@ -44,5 +50,6 @@ for s in 9537 9538 9540 9541 9542 9543; do  # the reserve: one seed at a time, o
   fi
   printf "$s cq.and\n$s cq.null\n" | half 2048 "$OUT"
   whole "$OUT" "$s"
+  sound
 done
 echo "DONE $(date -u +%FT%TZ)" | tee -a "$OUT/ENV.txt" > "$OUT/DONE"
