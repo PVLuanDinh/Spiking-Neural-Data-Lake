@@ -80,3 +80,29 @@ Parked means: owner the G6 thread, 2027-02-28, and then `lake_night` is deleted 
 
 Nothing in the living brain waits for this. Automatic replay is off there, and its first live use is on Luan's restart
 list. This work stands behind anything a build needs.
+
+## Result of the practice: PARKED (2026-12-28, 12041-12048, records in docs/handoff/g6-lake-replay-1228/small-practice/)
+
+| arm | D of 6 | S corrected of 2 | C of 6 | right of 14 |
+|---|---|---|---|---|
+| none | 0.00 | 0.00 | 6.00 | 6.00 |
+| ring | 3.12 | 0.75 | 6.00 | 9.88 |
+| ring_flat | 2.88 | 1.12 | 6.00 | 10.00 |
+| twin | 2.88 | 0.75 | 6.00 | 9.62 |
+| lake | 4.25 | 1.88 | 3.62 | 9.75 |
+| lake_flat | 4.25 | 2.00 | 3.00 | 9.25 |
+| lake_uniform | 4.00 | 1.62 | 4.00 | 9.62 |
+
+Both candidates are out, each on both of its bars:
+
+- `lake`: D gains 4.25 over no night but 1.12 over the ring (bar 1.5), and C loses 2.38 (bar 0.75).
+- `lake_flat`: D gains 4.25 over no night but 1.38 over its ring (bar 1.5), and C loses 3.00.
+
+So there is no counted read. 12011-12018 were not run and no fresh seed was claimed. Nothing is adopted. The seeds that
+hold least awake (12046 at 0.83, 12047 at 0.71) lose 1 and 2 C lines under `lake`, no more than the others.
+
+Seen here and not tested: a night on the ring alone, which held only C, brought back about half of D and cost C
+nothing. In the first text's fixture the same night brought back 0.5 of 16. A guess is that the learner's slow weights
+still hold D and the night lets them show. Anyone who wants to claim it needs their own text.
+
+Parked: owner the G6 thread, 2027-02-28. `lake_night` and `lake_bout` are then deleted unless something uses them.

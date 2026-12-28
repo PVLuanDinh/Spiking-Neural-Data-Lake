@@ -78,6 +78,11 @@ Reviewer A routed this never-forget finding to the sleep owner, which is this th
   not fall by more than one code (1/16) on any seed" becomes "the one-sided 95% bound on the newest task's mean
   loss is under 2 of 16", because one noisy seed should not decide. The number of seeds losing 2 or more is reported.
 
+- PARKED 2026-12-28 (reviewers A+B's rule), after practice only, no counted read. Lake replay brings old lessons back but
+  costs the newest one too much, at 56 inputs (four times what the learner holds) and at 14. Endings:
+  docs/handoff/G6-LAKE-REPLAY-PREREG-DRAFT-1228.md and docs/handoff/G6-LAKE-REPLAY-PREREG-2-DRAFT-1228.md. Owner: the G6
+  thread, 2027-02-28; the sampler is then deleted unless something uses it. There is no third text.
+
 ## When the bound bites
 
 Only once staged sleep runs live. The live sleep tick's consolidator, value replay and structural step do not
