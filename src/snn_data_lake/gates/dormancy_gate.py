@@ -271,7 +271,7 @@ EXEMPT = {
     "curiosity_pick": (
         "wire",
         "Curiosity's picker (curiosity-pick-DESIGN-1228-r3.md, signed by A and B 2026-12-28): which unsolved problem of a "
-        "list night practice teaches next. Off by default, throwaway homes only; its one caller, shared_home.night_practice, "
+        "list night practice teaches next, after the web questions that are due. Off by default, throwaway homes only; its one caller, shared_home.night_practice, "
         "is itself never reached from a live root. Consumers: tests/test_curiosity_pick.py and run_selfchecks. Goes by "
         "2027-02-28 unless a list run uses it.",
     ),
@@ -1283,7 +1283,7 @@ EXEMPT = {
         "wire",
         "two web facts through a rule that a group of neurons learned, 2026-12-27, fourth slice of the same "
         "row as web_lookup (which see; evidence/two-answers-group-DESIGN-1227.md and "
-        "web-again-and-corrections-DESIGN-1227.md). No live caller by "
+        "web-again-and-corrections-DESIGN-1227.md). Called by curiosity_pick, in scratch homes only. No live caller by "
         "design: the living brain refuses such a group. Consumers today: run_selfchecks and "
         "tests/test_web_think.py. OWNER: the web lookup row. RETIRE CONDITION: work_out and look_again are called from a "
         "live path after the row's test and the owner's yes, or the row is withdrawn and the module and its "
