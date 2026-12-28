@@ -495,6 +495,7 @@ def teach(
     from snn_data_lake.growth.batch_reconciler import reconcile_batches
     from snn_data_lake.readout import taught_problems as tp
     from snn_data_lake.readout.posed_problem import PosedRefused
+    from snn_data_lake.readout.saved_reads import SavedReadsMissed
 
     ledger, rec = brain.grower.ledger, None
     actor = brain._g9_actors.get(problem_id)
@@ -545,6 +546,17 @@ def teach(
 
         return note
 
+    def crashed(exc, cause=CRASH):
+        row = {
+            "kind": FAULT_KIND,
+            "problem_id": problem_id,
+            "start": len(_rows(ledger, problem_id, START_KIND)),
+            "cause": cause,
+            "error": f"{type(exc).__name__}: {exc}",
+        }
+        with contextlib.suppress(Exception):  # a row that can't be written: a stop
+            ledger.record_event(row)
+
     if ledger.run_ended(problem_id) and not next_draw():
         return ledger.ledger(problem_id)
     if problem_id in brain.grower.problems:  # after an error in this process: write nothing
@@ -557,6 +569,7 @@ def teach(
         brain.saved_reads_on()
     if not saved and brain._g9_saved is not None:
         raise LedgerError("SHARED_SAVED: the limited check is on in this brain, say saved=True")
+    brain.saved_reads_settle()
     if piece is not None:
         _pieces_too_small(ledger, problem_id, _point(brain, problem_id)[1], piece)
     end = _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core, piece, saved)
@@ -587,6 +600,11 @@ def teach(
             return ended(CORE_VOID, refusal=f"{problem_id}: {cause}")
         # `keep`: its trial was refused as it was taken up, after the pose
         posed = posed or (keep and problem_id in brain.grower.problems)
+        try:
+            brain.saved_reads_settle()
+        except SavedReadsMissed as miss:  # no end: the row says what was found
+            crashed(miss)
+            raise
         return ended(REFUSED if posed else BRAIN_LOST, refusal=f"{type(exc).__name__}: {exc}")
     except Paused as pause:
         start = len(_rows(ledger, problem_id, START_KIND))
@@ -600,15 +618,7 @@ def teach(
         if core is not None and not machine and _raised_in_core(exc):
             brain._r2_close("training core", exc)
             return ended(CORE_VOID, refusal=f"{problem_id}: {type(exc).__name__}: {exc}")
-        row = {
-            "kind": FAULT_KIND,
-            "problem_id": problem_id,
-            "start": len(_rows(ledger, problem_id, START_KIND)),
-            "cause": MACHINE_FAULT if machine else CRASH,
-            "error": f"{type(exc).__name__}: {exc}",
-        }
-        with contextlib.suppress(Exception):  # a row that can't be written: a stop
-            ledger.record_event(row)
+        crashed(exc, MACHINE_FAULT if machine else CRASH)
         raise
     return rec
 

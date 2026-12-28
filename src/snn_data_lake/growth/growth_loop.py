@@ -1825,6 +1825,7 @@ class GrowthLoop:
         # the attempt row is written; False = the trial was discarded. None: no held problem named
         self.after_attempt = after_attempt
         self.before_attempt = None  # set by the grower beside after_attempt: the trial opens here
+        self.before_end = None  # set there too: the last full read of old answers (row G11)
         # set by the grower (A+B 2026-12-06 00:39Z): called once a solve is final (after the commit,
         # if any) and BEFORE the attempt row; writes the solve snapshot of the held items
         self.on_solve = None
@@ -2236,6 +2237,8 @@ class GrowthLoop:
                 return self._paused()
 
     def _report(self):
+        if self.before_end is not None:
+            self.before_end()
         report = {} if self.terminal_report is None else dict(self.terminal_report())
         report.update(self._band_row())
         return report
@@ -3002,6 +3005,11 @@ class CanonicalGrowthAdapter:
             return None
         read = owner._g9_saved_outputs(actors, [p for p, _ in held], full=full)
         return {p: right for p, (_, right) in read.items()}
+
+    def saved_reads(self, committed):
+        """The limited check's full reads: after a commit, else before the problem's end is written."""
+        owner = self._require_engine()[0]["owner"]
+        (owner.saved_reads_committed if committed else owner.saved_reads_settle)()
 
     def as_held(self):
         """This (solved) problem as another posed problem holds it."""

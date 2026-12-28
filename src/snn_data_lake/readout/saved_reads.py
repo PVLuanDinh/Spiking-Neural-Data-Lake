@@ -204,12 +204,18 @@ class SavedReads:
 
     def __init__(self, always=8, beside=25):
         self.kept, self.always, self.turn, self.beside = {}, always, 0, beside
-        self.last = None  # the last check's {"items", "touched", "read", "why": {problem: reason}}
+        # the last check's {"items", "touched", "read", "why": {problem: reason}, "full": why all was read}
+        self.last = None
+        # why the next commit needs a full read, the return port's weights and rows when the last one was
+        # committed, and whether one passed whose commit is still to come
+        self.owed, self.port, self.passed = "", None, False
 
     def check(self, actors, episodes, *, full=False):
         """{problem_id: held_output items} for `actors` {problem_id: actor} on `episodes`
         {problem_id: [turns, ...]}. Composite actors are refused: their reads take other actors' answers.
-        `full`: read everything, and hold it against what this check would have kept."""
+        `full`: True reads everything, and holds it against what this check would have kept; "commit" does so
+        when anything here moved since the last full read that was committed (`committed`), or the
+        return port's weights or rows are not bit for bit what they were then."""
         out, plan, why, pools, populations = {}, {}, {}, {}, {}
         for pid, actor in actors.items():
             if "composite" in actor.factory:
@@ -227,12 +233,19 @@ class SavedReads:
             touched, why[pid] = self._touched(name, actor, keys, old, own, pools[id(pool)], units)
             plan[pid] = (keys, touched, own, pools[id(pool)], units)
         due, missed, read, before = self._due(plan), {}, 0, dict(self.kept)
-        full = full or self.beside > 0
+        self.owed = self.owed or next(filter(None, why.values()), "")
+        reason = "side by side" if self.beside > 0 else ""
+        if full:
+            port = _mark(lambda: _port_content(actors))
+            still = port is not None and port == self.port
+            reason = "asked" if full is True else self.owed or reason
+            reason = reason or ("" if still else "the return port")
+            self.passed = False
         for pid, (keys, touched, own, pool, units) in plan.items():
             items = self.kept[pid]["items"] if pid in self.kept else {}
             every = list(range(len(keys)))
             some = sorted(set(np.flatnonzero(touched).tolist()) | due.get(pid, set()))
-            todo = every if full else some
+            todo = every if reason else some
             got = actors[pid].held_output([episodes[pid][k] for k in todo]) if todo else []
             if todo and not _read_cold(
                 actors[pid]
@@ -256,6 +269,7 @@ class SavedReads:
             "touched": int(sum(p[1].sum() for p in plan.values())),
             "read": read,
             "why": why,
+            "full": reason,
         }
         if missed:
             self.kept.clear()
@@ -269,7 +283,16 @@ class SavedReads:
         self.beside -= self.beside > 0 and any(
             w.endswith(" units") and w != "all units" for w in why.values()
         )
+        self.passed = self.passed or bool(full and reason)
         return out
+
+    def committed(self, actors):
+        """What the last commit's check read is in, as `actors` (the port's rows name the events of the trial or
+        of the lake, so it is marked here). True if that check read everything."""
+        if not self.passed:
+            return False
+        self.port, self.owed, self.passed = _mark(lambda: _port_content(actors)), "", False
+        return True
 
     def _touched(self, pid, actor, keys, old, own, pool, units):
         everything = np.ones(len(keys), dtype=bool)
@@ -327,7 +350,16 @@ def _fork_content(pool):
     return content(reservoir_fork(pool))
 
 
+def _port_content(actors):
+    """The return weights and rows, which lessons move and no mark holds. Not the episode's half: a held read
+    empties that."""
+    learned = {id(a.population): a.population.learned for a in actors.values()}
+    return content([None if x is None else [x.rows, x.weights] for x in learned.values()])
+
+
 def _actor_content(actor):
+    if "path" in actor.factory:  # G9's path arms change what a read uses, so no mark speaks for it
+        raise TypeError("content: a changed path is always read in full")
     factory = dict(actor.factory)
     bound = factory.get("engine_binding")
     if type(bound) is dict:

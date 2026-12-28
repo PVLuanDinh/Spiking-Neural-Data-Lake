@@ -1101,6 +1101,7 @@ class Brain:
         # adoption and the migration stay Luan's own yes.
         self._g9_port_mode = multi_problem_port is True
         self._g9_saved = None  # the limited check of saved answers: off (`saved_reads_on`)
+        self._g9_saved_digests = {}  # its last full read's held_out.v1 digests, for the ledger's row
         # one-grower T2 (record one-grower-t2t3-admission-1205.md r3, section 7): the owner's explicit
         # go for the ONE-TIME migration of pre-ledger percept growth into the lake. HARD STOP: it writes
         # permanent rows once; the first live-lake run needs the owner's go-ahead and a backup of
@@ -8935,10 +8936,12 @@ class Brain:
         try:
             out = self._g9_saved.check(actors, bare, full=full)
         except SavedReadsMissed as exc:
-            self._g9_saved = None
-            self._r2_close("g9_saved_reads", exc)
-            self._g9_saved_report().write_text(json.dumps(exc.items), encoding="ascii")
+            self._g9_saved_miss(exc)
             raise
+        if full and self._g9_saved.last["full"]:
+            self._g9_saved_digests = {
+                p: self.held_output_record(p, registry, items)["digest"] for p, items in out.items()
+            }
         return {
             p: (
                 items,
@@ -8949,6 +8952,59 @@ class Brain:
             )
             for p, items in out.items()
         }
+
+    def _g9_saved_miss(self, exc):
+        self._g9_saved = None
+        self._r2_close("g9_saved_reads", exc)
+        self._g9_saved_report().write_text(json.dumps(exc.items), encoding="ascii")
+
+    def _g9_saved_commits(self):
+        return {p: len(c) for p, c in sorted(self._g9_closed_commits.items())}
+
+    def saved_reads_committed(self):
+        """After a commit, or a full read outside one: a full read's digest per old problem goes into the
+        ledger, with the commits it stands behind. After a restart the next one is held against it."""
+        from snn_data_lake.readout.posed_problem import platform_key
+
+        if self._g9_saved is not None and self._g9_saved.committed(self._g9_actors):
+            self.grower.ledger.record_event(
+                {
+                    "kind": "saved_full_read",
+                    "key": platform_key(),
+                    "commits": self._g9_saved_commits(),
+                    "held": self._g9_saved_digests,
+                }
+            )
+
+    def saved_reads_settle(self):
+        """Before a problem starts and before its end is written: if commits stand after the last full
+        read, everything is read now. A new process has nothing kept to hold it against, so it is held
+        against the ledger's row; an answer that moved before the stop is found there (A+B 2026-12-28)."""
+        from snn_data_lake.readout.posed_problem import _need, platform_key
+        from snn_data_lake.readout.saved_reads import SavedReadsMissed
+
+        if self._g9_saved is None:
+            return
+        rows = [r for r in self.grower.ledger.events() if r.get("kind") == "saved_full_read"]
+        last = rows[-1] if rows else {"key": platform_key(), "commits": {}, "held": {}}
+        if last["commits"] == self._g9_saved_commits():
+            return
+        _need(
+            last["key"] == platform_key(), "SAVED_READS_KEY: go on on the last full read's machine"
+        )
+        solved = sorted(
+            p
+            for p, a in self._g9_actors.items()
+            if a.reader.solved is not None and "composite" not in a.factory
+        )
+        fresh = not self._g9_saved.kept
+        self._g9_saved_outputs(self._g9_actors, solved, full=True)
+        moved = [p for p, d in last["held"].items() if self._g9_saved_digests.get(p) != d]
+        if fresh and moved:
+            exc = SavedReadsMissed(dict.fromkeys(moved, "not the answers of the last full read"))
+            self._g9_saved_miss(exc)
+            raise exc
+        self.saved_reads_committed()
 
     def held_output_record(self, problem_id, actors=None, items=None):
         """SRC DIGEST ROW (A+B 2026-12-07 07:49Z): the held_out.v1 record of one actor: its held

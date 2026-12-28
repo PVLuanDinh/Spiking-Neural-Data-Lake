@@ -71,22 +71,31 @@ For each solved problem the check keeps the outputs of its last real reads (answ
   of them differs from its kept value the check raises `SAVED_READS_MISSED` and forgets everything it kept.
   In the engine this closes the learning latches and writes no row; one full check runs for the report, and
   the limited check stays off in that brain until A and B have seen it.
-- (f) **One full read of all solved problems per growth, after its last lesson and its last change of units and
-  before the commit**, wherever the growth ends. Nothing changes the brain between that read and the commit, and a
-  difference stops the commit. Lessons move the return port's weights, which no mark covers, so the read has to
-  stand after them. A fault in one item therefore never waits for its turn in (e) past a commit.
-- (g) After a restart nothing is kept, so the first check is the full one. Nothing is written to disk.
+- (f) **One full read of all solved problems before a commit**, after its last lesson and its last change of units, as
+  A and B ruled on 2026-12-28 09:09Z (it replaces their signed line of one per growth; practice homes only):
+  - a commit is read in full if it solves the problem, or if since the last full read that was committed any unit was
+    born, removed or changed (a refused batch too), an old problem's own state or the pool moved, or the return
+    port's weights or rows are not bit for bit the same. The check's log says which (`last["full"]`);
+  - a commit of lessons alone may be limited. Before the run's end is written, and before another problem starts, everything is
+    read in full if such commits stand after the last full read. That read comes after those commits: a miss there
+    closes learning and is reported, and the row says so in place of an end, but the lessons are saved;
+  - each full read writes a `saved_full_read` row: the commits it stands behind and one digest per old problem. A start that finds
+    commits after the last row reads in full and holds it against that row, so a stop hides nothing.
+  Before any live use this comes back to A and B.
+- (g) After a restart nothing is kept, so the first check is the full one. Only the digests of (f) are in the ledger.
 
 The check never asks a change what it says about itself.
 
-**Read in full, always (named limits):** composite problems, grown units linked to grown units, every
+**Read in full, always (named limits):** composite problems, problems with a changed path (`factory["path"]`, G9's path
+arms: found by D, a unit outside the problem's scope can move its answers there), grown units linked to grown units, every
 change of the pool (join, leave, prune, a learned pool weight). If the live pool learns between two checks,
 the limited check is as slow as the full one.
 **After a restart** the first check is the full one, near 50 minutes at 25 problems by the estimate above, and so
 is (f). Before live use both must run in pieces, not inside one admission. If anything a mark covers moves between
 two pieces, it starts again.
 **Memory and copying**: each check copies every unit's weights and feed column, about 50 MB at 2,400 units and 2 GB at
-100,000. A version that looks only at what was added is owed by 2027-02-28 (this thread).
+100,000. A version that looks only at what was added is owed by 2027-02-28 (this thread); it
+has to answer for the cost of (f) too, not only for the marks (A).
 **Not seen by the marks:** code, environment switches and module constants changed inside a running process.
 Only (e) and (f) could catch them.
 **Still grows:** about 18 ms per solved problem and check for its mark, whatever moved.
@@ -163,10 +172,8 @@ cannot change the rounding.
 
 ## 7. The build
 
-- **Rule 3 (f)** sits in `Grower._guard_retention`, and is stricter than the signed line: EVERY read that decides a commit is
-  full, also when the trial holds no new units and solves nothing (D: a growth can pause after such a commit). It comes
-  after the last lesson of that trial; the commit then replays the trial and must reach the same state digest. The
-  cost is one full read per attempt instead of one per growth.
+- **Rule 3 (f)** sits in `Grower._guard_retention` (the commit), `GrowthLoop._report` (before any end but a solve),
+  `Brain.saved_reads_settle` (the start, and the last read) and `Brain.saved_reads_committed` (the row).
 - **A missed change**: the learning latches close, `saved_reads_missed.json` with every item that differs goes beside
   the lake, no row is written by the check, and the brain is back on full reads. `saved_reads_on` refuses that
   home until the file is gone, which is for A and B to say. A run by `shared_home.teach` that dies of it, in a trial or
@@ -183,14 +190,21 @@ cannot change the rounding.
   problems at once, 23 after a change of units, every one held against full reads: **0 differences**. Outside the
   full reads of rule (f): 17,664 answers in full, 1,737 s; limited 76 s. Only the first check read everything
   ("nothing kept"). All others found nothing touched and read the 8 of rule (e); each row names its reason (shadow2.log).
-- **What rule (f) costs, OPEN for A and B.** Built: full before every commit. That problem had 8 attempts, so 8 full
-  reads, of which 2 had new units or the solve. Reviewer C's problem that stayed unsolved: 64 against 15. At 25 problems, at up to
-  50 minutes a full read (estimate), that is 53 hours against 13 for one such problem. C's cheaper form: full with
-  new units or a solve, and once more when a run ends on a commit that was not. Its limit: that last read comes after the
-  commit, so a miss there closes learning and is reported, but the lessons are already saved.
+- **What rule (f) costs** (C's problem that stays unsolved, small texts, seed 9900: 64 commits, 135 units, 206 checks): 19 full reads,
+  not 64. The first commit after a start, 15 with new units, and 3 at the ends of its runs. The other 48 commits held
+  lessons only and were limited; the return port moved at none of them. At 25 problems, at up to 50 minutes a full read
+  (estimate), that is about 16 hours for one such problem, against 53. A solved problem of 8 attempts takes 2 to 3.
+- **Tests of rule (f)**: a commit after a return weight moved by one ulp is full, the same commit with nothing moved reads only
+  the items of (e); a batch that came and was refused makes the next commit full; an old problem that reads otherwise after a stop behind a
+  limited commit is found at the next start, and is let through when the ledger's row is taken away.
+- **Named limits of (f)**: the port's rows carry the ids of their events, which differ between a trial and the lake, so
+  the port is marked from the committed brain right after the commit, whose state digest was checked against the trial's. An old answer
+  that is corrected between a stop and the next start reads as moved there: loud, and only in a home stopped
+  behind a limited commit. A start on another machine than the last full read's is refused by name (`SAVED_READS_KEY`).
 - **"Eleventh admission"**: no such code exists in the engine. The wording stands only in the threads of A and B and is
   replaced by this text.
 - **Joined with batches 16 to 20** (275da228d): a corrected answer counts as right (`newest_label`), with a test. Night practice
   in pieces refuses `saved`: its judge stops after each text and the limited check has no stop inside.
 - **Off switch** (P3): owner this thread, expires 2027-02-28.
-- C and D confirmed the build on batch 15 (fb26c94e5; D with nothing open, C with three folds, made here). The join needs their word.
+- C and D confirmed the build on batch 15 (fb26c94e5; D with nothing open, C with three folds, made here).
+  D read the join at 4c0041fd4 and found the changed path. The path rule and the new rule (f) need their word.

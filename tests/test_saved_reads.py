@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from test_g3_shared_home import ONE, TWO, _exams, _restarted, _run_all, _small
+from test_g3_shared_home import ONE, TWO, Stop, _exams, _restarted, _run_all, _small
 from test_g9_posed_actor import _bind
 from test_g10_shared_admit import _carriers, _counts, _pop, _value_and_ticket
 from test_g10_shared_admit import _unit as _new_unit
@@ -26,7 +26,7 @@ from snn_data_lake.instruments import g11_cost as g
 from snn_data_lake.instruments import growth_confirm, shared_home
 from snn_data_lake.readout import posed_problem
 from snn_data_lake.readout import saved_reads as sr
-from snn_data_lake.readout.posed_problem import PosedRefused
+from snn_data_lake.readout.posed_problem import PosedActor, PosedRefused
 from snn_data_lake.readout.taught_problems import PROBLEMS, growth_problem
 from snn_data_lake.substrate import home
 
@@ -467,9 +467,7 @@ def test_two_problems_grow_into_the_same_brain_with_and_without_it(monkeypatch):
             runs.append(_run_all(m, {ONE: 9, TWO: 9}))
         assert saved or not reads  # off by default
     assert runs[0] == runs[1]
-    rows = [r for r in runs[1][0][1][2] if isinstance(r, dict)]
-    commits = [r for r in rows if r["op"] == "attempt"]  # none of its trials is refused here
-    assert reads.count(True) == len(commits)  # one before every commit beside a solved problem
+    assert True in reads and "commit" in reads  # the solve, and the commits before it
     assert False in reads  # the limited ones between
 
 
@@ -539,3 +537,103 @@ def test_the_live_home_refuses_the_limited_check(monkeypatch):
         with pytest.raises(PosedRefused, match="SAVED_READS: never on the live home"):
             brain.saved_reads_on()
         assert brain._g9_saved is None
+
+
+def test_a_problem_with_a_changed_path_is_always_read_in_full(placed):
+    """D 2026-12-28: the pool removed, each line is one unit's firing, also out of scope."""
+    actor, texts, _ = placed
+    pop, port, bound = actor.population, actor.population.learned, actor.factory
+    held = (pop.units, [r[:] for r in pop.feed], dict(pop.scopes), pop.equal_pulse, port.factory)
+    saved = sr.SavedReads(beside=0)
+    try:
+        actor.factory = {**bound, "path": {"hook": "reservoir", "change": "removed"}}
+        before = actor.held_output(texts)
+        assert saved.check({PID: actor}, {PID: texts}) == {PID: before}
+        g.add_units(pop, 1, ("another",))
+        pop.units = (*pop.units[:-1], replace(pop.units[-1], threshold=1e-6))
+        born = dict(port.factory["birth_rows"])
+        born[pop.units[-1].unit_id] = {**born[pop.units[-1].unit_id], "threshold": 1e-6}
+        port.factory = {**port.factory, "birth_rows": [list(b) for b in born.items()]}
+        after = actor.held_output(texts)
+        assert after != before
+        assert saved.check({PID: actor}, {PID: texts}) == {PID: after}
+        assert saved.last["read"] == len(texts)
+    finally:
+        actor.factory = bound
+        pop.units, pop.feed, pop.scopes, pop.equal_pulse, port.factory = held
+
+
+def test_a_commit_is_read_in_full_when_anything_but_a_lesson_happened(placed):
+    """A and B 2026-12-28: since the last full read that was committed."""
+    actor, texts, _ = placed
+    pop, port = actor.population, actor.population.learned
+    held = (pop.units, [r[:] for r in pop.feed], dict(pop.scopes), pop.equal_pulse, port.factory)
+    saved, weight = sr.SavedReads(always=1, beside=0), port.weights[0]
+
+    def commit():
+        saved.check({PID: actor}, {PID: texts}, full="commit")
+        return saved.last["full"], saved.last["read"], saved.committed({PID: actor})
+
+    try:
+        assert commit() == ("nothing kept", len(texts), True)
+        assert commit() == ("", 1, False)  # lessons only
+        port.weights[0] = float(np.nextafter(weight, np.inf))
+        assert commit() == ("the return port", len(texts), True)
+        assert commit() == ("", 1, False)
+        g.add_units(pop, 1, ("another",))  # a batch that comes and is refused
+        saved.check({PID: actor}, {PID: texts})
+        pop.units, pop.feed, pop.scopes, pop.equal_pulse, port.factory = held
+        saved.check({PID: actor}, {PID: texts})
+        saved.check({PID: actor}, {PID: texts}, full="commit")  # its commit fails
+        assert saved.last["full"] == "1 units"
+        assert commit() == ("1 units", len(texts), True)
+        assert commit() == ("", 1, False)
+    finally:
+        port.weights[0] = weight
+        pop.units, pop.feed, pop.scopes, pop.equal_pulse, port.factory = held
+
+
+@pytest.mark.parametrize("compared", [True, False])
+def test_an_answer_that_moved_before_a_stop_is_found_at_the_next_start(monkeypatch, compared):
+    """B 2026-12-28. PLANTED: the stop, right after a commit that was not read in full, and a
+    new process that reads one old problem otherwise. Without the row that is the new `before`."""
+    _small(monkeypatch)
+    with home.throwaway_home():
+        brain = growth_confirm.make(9900)
+        shared_home.mark(brain.grower.ledger)
+        _exams(monkeypatch, {ONE: 9, TWO: 10**6})
+        shared_home.teach(brain, ONE, 9900, saved=True)
+        brain._g9_saved.beside = 0
+        full, committed = [], type(brain).saved_reads_committed
+
+        def stop(self):
+            full.append(self._g9_saved.passed)
+            committed(self)
+            if len(full) == 2:
+                raise Stop
+
+        with monkeypatch.context() as m, pytest.raises(Stop):
+            m.setattr(type(brain), "saved_reads_committed", stop)
+            shared_home.teach(brain, TWO, 9900, saved=True)
+        assert full == [True, False]  # the second commit held lessons only
+        brain = _restarted(brain)
+        try:
+            read = PosedActor.held_output
+
+            def moved(self, episodes, *a):
+                out = read(self, episodes, *a)
+                return [["wrong", d] for _, d in out] if self.factory["problem_id"] == ONE else out
+
+            monkeypatch.setattr(PosedActor, "held_output", moved)
+            if compared:
+                with pytest.raises(sr.SavedReadsMissed):
+                    shared_home.teach(brain, TWO, 9900, saved=True)
+                assert ONE in json.loads(brain._g9_saved_report().read_text())
+            else:
+                brain.saved_reads_on()
+                rows = brain.grower.ledger.events
+                kept = [r for r in rows() if r.get("kind") != "saved_full_read"]
+                monkeypatch.setattr(brain.grower.ledger, "events", lambda: kept)
+                brain.saved_reads_settle()  # lets it through
+        finally:
+            brain.close()

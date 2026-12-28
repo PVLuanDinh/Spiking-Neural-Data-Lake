@@ -1669,6 +1669,8 @@ class Grower:
             built.on_solve = self._solve_snapshot
         if held:
             built.before_attempt = self._open_trial
+            if hasattr(learner, "saved_reads"):
+                built.before_end = lambda: learner.saved_reads(False)
             built.terminal_report = lambda: {"concurrent_discards": self._concurrent(problem_id)}
             inner = built.run
 
@@ -2167,8 +2169,9 @@ class Grower:
         if fault is not None and fault[0] == "committed":
             learner.trial_discard()
             self._refuse_taught(pid, units, f"trial fork: {fault[1]}", False, "taught trial fork")
-        # before every commit: a growth may end after any of them (row G11, rule 3 (f))
-        held["full"] = True
+        # row G11, rule 3 (f): everything before a solve, and before a commit if anything but a lesson
+        # happened since the last full read; a run that ends reads the rest (`before_end`)
+        held["full"] = True if solved else "commit"
         try:
             lost = None if fault is not None else self._retention_loss(pid)
         finally:
@@ -2224,6 +2227,8 @@ class Grower:
                             "taught commit",
                         )
                     self.ledger.record_event({"kind": COMMIT_KIND, **body, **row})
+                    if hasattr(learner, "saved_reads"):
+                        learner.saved_reads(True)
             else:
                 self.ledger.record_event({"kind": COMMIT_KIND, **body, **row})
                 try:
