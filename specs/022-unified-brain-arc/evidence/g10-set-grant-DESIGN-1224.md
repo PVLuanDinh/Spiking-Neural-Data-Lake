@@ -127,6 +127,13 @@ In the recount this happened on 1 of 48 tries with 135 units and 8 of 48 with 45
 - The row goes to the grower's own record, which a commit mismatch does not close. The build shows this with a test.
 - That seed and arm stay in the count as not passed. They are listed with the end's name and never dropped or replaced (A, B).
 
+**Dated line, 2026-12-28: a stop from outside during the first 99 units** (A 13:30Z, B 13:38Z). `floor99.v1` ends such a problem for good, as "first growth undone" (amendment (p) 14, point 6). **In the home where it happened that holds.** The exam's run goes on by starting that arm's Q again from the saved copy of the start, with the same seed, code, libraries and lesson blocks. Every result row from before the stop must come out equal, start rows and times aside; a difference is a fault and goes to A and B before anything more is read.
+1. Only for this one name, and only when the stop came from outside: signals 1, 2, 9 and 15, full memory or disk, a lost machine. A crash of the program counts as a crash as above: after the first one the same fresh start is allowed, the second ends the run as not passed. If the record doesn't tell the cause, it is the brain's.
+2. Stops, faults and crashes are counted on from the stopped home. After five stops or faults the run is held.
+3. Every fresh start is listed with its seed, arm, kind of Q and cause, and the result says how many there were in which arm. While a run is held, A and B see only the list of stops.
+4. A run that can't be finished is "held, could not be finished": not passed for PICK, never a help to the claim in another arm, never dropped or replaced.
+5. The stopped home is kept until the result is signed. G3's thread sees this line before the exam is frozen.
+
 **5.3 Keep the try that passed.**
 - The commit runs the same operations again on the saved brain's staged copy and compares the result with the trial's, digest for digest. This is today's commit with one more operation.
 - **A mismatch keeps nothing, and closes all learning in that brain,** not only this run. That is today's rule and it stays. It is a fault, not a failed exam.

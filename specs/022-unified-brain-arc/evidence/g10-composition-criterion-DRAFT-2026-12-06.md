@@ -1045,6 +1045,7 @@ The number claimed is fixed from the practice's rate per try, before the exam's 
 - 84 judged and part 2's bars, as above. **The .80 sentence in 4.5** is replaced by the practice plan's section 5: the list of allowed misses in the practice starts, with the lower-bound figure printed beside it for the owner.
 - **Practice seeds with new numbers** are allowed in 4.5 and 4.6, marked "practice only" before they are drawn and never judged.
 - **A fault in the machinery never helps the claim:** the practice plan's section 5, arm by arm.
+- **A stop from outside during the first 99 units** (dated line of 2026-12-28, A 13:30Z, B 13:38Z): that arm's Q starts again from the saved copy of the start. The terms are in `g10-set-grant-DESIGN-1224.md`, 5.2.
 
 ### 5.5 What may be said
 `column.v2` searches exactly the form this family is built from. A win here is no evidence about discovery in general, or about sets grown by another rule. The uncovered problem is a kind the brain has no set for; it is never called "cannot be solved with existing neurons".
@@ -1109,6 +1110,15 @@ The number claimed is fixed from the practice's rate per try, before the exam's 
 - The figure is always quoted as "measured on 4f9157675". If a loaded file changes before landing, A and B say whether it still holds. The round is not run again for that.
 - **Started 2026-12-28 05:10Z** on 4f9157675, seed 9000, start.py 1af8ac24 (78f5af13 with GO on), limit 17.4 core-hours, alone on its machine.
 - **The owner allowed up to 120 core-hours in all (card, 2026-12-28 08:40Z).** The round's limit becomes 34.8: 120 less 79.4 used, 2.8 for 9030 on main's head and 3 left over. The running process keeps 17.4. If it stops there, it goes on from its kept parts with 34.8.
+
+**Dated line, 2026-12-28 14:03Z: the round goes on with faster code** (no objection from A and B, 14:03Z). This overrules two sentences above: "the round is not run again for that", and 4f9157675 as its head.
+- **Why.** The old round's first four earlier problems took 879, 3,943, 8,284 and 15,765 s, all passed with 99 units. A problem got slower with every one solved before it. That is repaired in PRs 256, 260 and 220, which landing batch 21 holds (PR 265). The exam will run on such code, so a cost on the old one answers the wrong question. Only times had been seen when this was decided.
+- **What runs.** The same program (start.py 1af8ac24) and seed 9000 from the beginning on **de0901e34**, in a fresh home, since 14:02Z. The old run is paused at 8.8 core-hours, inside its fifth problem. Its process keeps 2 GB of memory and no processor time; it is named beside "alone on its machine".
+- **The first four problems must equal the old run's** in units, exams, answers, held-out counts and weights. If one differs, the new run stops, the first row that differs goes to A and B, and the old run goes on with what is left. Its home stays until then.
+- **Limit:** 26 for the new run, 34.8 for both.
+- **The equality covers four problems.** The fifth, the sets that are read and the growth for the sixth kind have no old rows beside them. The check of the early end, both ways, stays as signed.
+- **The figure is quoted as** "measured on de0901e34, not yet on main, without the ranking and the set grant (PRs 267, 269), with the limited check of saved answers off (PR 258)". If a loaded file changes before landing, A and B say whether it still holds.
+- **This is the last change of code for the round** (B). Whatever gets faster later is said beside the figure and not measured again.
 
 ### 5.8 Two cuts that change no verdict (A's proposal, B's conditions, 2026-12-27 01:23Z; replaces the same points of 4.3, 4.4 and 5.2)
 **1. A step ends at its second failure.** Passing takes 3 of 4, so nothing after two failures can pass it.
