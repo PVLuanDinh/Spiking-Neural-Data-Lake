@@ -1,0 +1,427 @@
+"""G3 memory units (design r4, docs/handoff/g3-memory-units-1228/, signed by A and B 2026-12-28):
+grown units that keep something across the turns of an episode, as test arms, off by default.
+
+Exposed fixture seed 9900 and throwaway homes only; nothing here is a measurement."""
+
+import copy
+import hashlib
+import json
+
+import pytest
+from test_g3_growth_fix import SEED, V1, V3, _brain
+from test_one_grower_t6b import _admission
+
+from snn_data_lake.growth import feed_readout as fr
+from snn_data_lake.growth import grower as gr
+from snn_data_lake.growth import grown_code as gc
+from snn_data_lake.growth import growth_loop as gl
+from snn_data_lake.growth import neuron_zoo as nz
+from snn_data_lake.growth.grown_cascade import unit_from_birth_row
+from snn_data_lake.readout import inseparable_problem as ip
+from snn_data_lake.readout import posed_problem as pp
+from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.substrate import home
+from snn_data_lake.substrate.binlog import unpack_episode
+
+PID = "i.S1C0.f64"
+KINDS = {"alif": "lif", "autapse": "autapse.cut", "dendritic": "dendritic.cut"}
+JAR = [("jar", "context"), ("elm", "context"), ("fig", "context"), ("which kept", "probe")]
+
+
+@pytest.fixture
+def brain():
+    with home.throwaway_home():
+        b = _brain()
+        try:
+            yield b
+        finally:
+            if not getattr(b, "_r2_draft_closed", False):
+                b.close()
+
+
+def _pose(brain, kind="alif", pid=PID, law=V3, fix=None, **loop):
+    problem, labels = tp.resolve(pid), list(brain.brain._ixn.responses)
+    factory = {
+        "problem_id": pid,
+        "labels": labels,
+        "seed": SEED,
+        "arm": "RSTDP_D",
+        "population_origin": "born",
+        "units": [],
+        "birth_rows": [],
+        "w_feed": [[] for _ in range(256)],
+        "t_post_g": 13.0,
+        "source_signs": dict.fromkeys(labels, 1),
+        "attachments": [],
+        "out_eligible": [],
+        "reader_code": pp.READER_CODE_VRLS,
+    }
+    back = [{"source": labels[-1], "sign": 1, "weight": 0.2, "delay": 0}]
+    projections = {str(i): {"feed": [0.0] * 256, "return": back} for i in range(135)}
+    projections, block = fr.apply_feed_law(
+        brain.reservoir, SEED, pid, 9, projections, **({} if law == V1 else {"name": law})
+    )
+    return problem, {
+        "factory": factory,
+        "teach_schedule": tuple(
+            tuple(tuple(e) for e in epoch) for epoch in problem.teach_epochs(SEED, 4)
+        ),
+        "projections": projections,
+        "unit_arm": "BATCH9",
+        "k": 8,
+        "diagnosis": False,
+        "epochs": 1,
+        "attempt_first": True,
+        "admission": _admission(SEED),
+        "feed_law": block,
+        "growth_fix": {"source": f"memory.{kind}.v1", "restart": "start_weights.v1"}
+        if fix is None
+        else fix,
+        **loop,
+    }
+
+
+def _teach(brain, pid, episodes):
+    actor = brain._g9_actors[pid]
+    for episode in episodes:
+        brain.learn_part_d_episode(
+            pid,
+            episode,
+            neuron_mask=[True] * len(actor.reader.learner.neurons),
+            return_mask=[True] * (0 if actor.port is None else len(actor.port.rows)),
+            return_neutered=False,
+        )
+
+
+def _grown(brain, kind="alif", pid=PID, before=8):
+    """`pid` posed, `before` episodes taught without units, then one batch grown."""
+    problem, kw = _pose(brain, kind, pid)
+    loop = brain.grower.pose_taught(brain, problem, **kw)
+    loop._ran = True
+    loop.ledger.open_problem(pid, loop.n_codes)
+    lessons = [e for epoch in kw["teach_schedule"] for e in epoch]
+    _teach(brain, pid, lessons[:before])
+    assert loop._grow()
+    return loop, brain._g9_actors[pid], lessons[before:]
+
+
+def _asked(episode):
+    return [[t.text, t.role, None] for t in episode]
+
+
+def _rows(pid=PID):
+    """The posed teach and read rows of `pid`, as the lake holds them."""
+    log = [unpack_episode(r[1:]) for r in home._log().replay() if r[:1] == home._T_EPISODE]
+    rows = [json.loads(e["source"]) for e in log if e.get("kind") == "posed_problem"]
+    return [r for r in rows if r.get("op") in ("teach", "read") and r.get("problem_id") == pid]
+
+
+# ---- what the units do ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("kind", [*KINDS, *KINDS.values()])
+def test_the_posed_brain_holds_the_cue_with_each_kind_and_not_with_its_partner(brain, kind):
+    _, actor, lessons = _grown(brain, kind)
+    assert [u.cell for u in actor.units] == [kind] * 9
+    assert [u.sign for u in actor.units] == [1] * 8 + [-1]
+    _teach(brain, PID, lessons[:16])
+    episodes = tuple(tp.resolve(PID).episodes(SEED, "future"))[:16]
+    right = sum(actor.read_held(_asked(e)) == e[-1].label for e in episodes)
+    assert right == 16 if kind in KINDS else right <= 12
+
+
+def test_the_state_starts_with_the_episode_and_steps_once_per_turn(brain, monkeypatch):
+    _, actor, lessons = _grown(brain)
+    made, real = [], nz.MemoryCells
+
+    class Spy(real):
+        def __init__(self, units):
+            super().__init__(units)
+            self.steps = []
+            made.append(self)
+
+        def step(self, text, role):
+            self.steps.append((text, role))
+            return super().step(text, role)
+
+    monkeypatch.setattr(nz, "MemoryCells", Spy)
+    turns = _asked(lessons[0])
+    others = _asked(lessons[1])
+    answers = [actor.read_held(t) for t in (turns, others, turns, others)]
+    assert answers[:2] == answers[2:]
+    # the door checks a row's features before it takes them, so an event has two passes, each fresh
+    passes = len(made) // 4
+    assert len(made) == 4 * passes and passes in (1, 2)
+    for k, cells in enumerate(made):
+        asked = (turns, others)[k // passes % 2]
+        assert cells.steps == [(text, role) for text, role, _ in asked]
+        assert cells.state() == made[k // passes % 2 * passes].state()
+    assert made[0].state() != made[-1].state()
+
+
+@pytest.mark.parametrize("kind", nz.MEMORY_KINDS)
+def test_a_cell_is_its_neuron_zoo_class_stepped_by_the_words_of_the_turn(kind):
+    """Three of its words at the first turn, then none, then one at the probe."""
+    unit = _unit(kind, words=("jar", "pen", "which"))
+    turns = [("jar pen which", "context"), ("elm", "context"), ("which kept", "probe")]
+    cells, alone = nz.MemoryCells((unit,)), nz.MEMORY_KINDS[kind]()
+    for (text, role), current in zip(turns, (3.0, 0.0, 1.0), strict=True):
+        if kind == "dendritic":
+            spike = alone.step(*((0.0, current) if role == "context" else (current, 0.0)))
+        elif kind == "dendritic.cut":
+            spike = alone.step(0.0 if role == "context" else current, 0.0)
+        else:
+            spike = alone.step(current)
+        assert cells.step(text, role) == {0: bool(spike)}
+    silent = nz.MemoryCells((_unit(kind, words=("jar",), active=False),))
+    assert not any(silent.step("jar", "probe")[0] for _ in range(3))
+
+
+def _unit(cell="alif", uid=0, words=("jar",), n_out=1, **kw):
+    on = {ip._bucket(w) for w in words}
+    w_in = tuple(float(i in on) for i in range(ip.N_IN))
+    kw = {"threshold": 1.0, "window": 1, "sign": 1, "out": (0.0,) * n_out, **kw}
+    return gc.GrownUnit(
+        uid, w_in, kw.pop("threshold"), kw.pop("window"), kw.pop("sign"), **kw, cell=cell
+    )
+
+
+# ---- the source ----------------------------------------------------------------------------------
+
+
+def _taught(n=16):
+    lessons = [e for epoch in tp.resolve(PID).teach_epochs(SEED, 2) for e in epoch][:n]
+    return [[(t.text, t.role) for t in e] for e in lessons], [e[-1].label for e in lessons]
+
+
+def test_the_source_reads_the_taught_episodes_and_their_labels_only():
+    episodes, labels = _taught()
+    kept, evals = gl.memory_batch(episodes, labels, SEED, PID, 0, 9, "memory.autapse.v1", 9, 5)
+    assert [u.unit_id for u in kept] == list(range(5, 14)) and evals
+    assert gl.memory_batch(episodes, labels, SEED, PID, 0, 9, "memory.autapse.v1", 9, 5)[0] == kept
+    met = {ip._bucket(w) for e in episodes for t, _ in e for w in t.split()}
+    for u in kept:
+        on = {i for i, w in enumerate(u.w_in) if w}
+        assert 1 <= len(on) <= gl.MEMORY_WORDS and on <= met and set(u.w_in) <= {0.0, 1.0}
+    flipped = [labels[0] if y != labels[0] else "other" for y in labels]
+
+    def sets(kind, y):
+        return [u.w_in for u in gl.memory_batch(episodes, y, SEED, PID, 0, 9, kind, 9)[0]]
+
+    mixed = labels[8:] + labels[:8]
+    assert sets("memory.autapse.random.v1", labels) == sets("memory.autapse.random.v1", mixed)
+    assert sets("memory.autapse.v1", labels) != sets("memory.autapse.shuffled.v1", labels)
+    assert sets("memory.autapse.v1", labels) != sets("memory.autapse.random.v1", labels)
+    assert sets("memory.autapse.v1", labels) == sets("memory.autapse.v1", flipped)
+
+
+def test_every_arm_gives_nine_units_and_static_gives_todays_kind():
+    episodes, labels = _taught(8)
+    for kind, (cell, _) in gl.MEMORY_SOURCES.items():
+        units, _ = gl.memory_batch(episodes, labels, SEED, PID, 0, 9, kind, 9)
+        assert len(units) == 9 and {u.cell for u in units} == {"" if cell == "static" else cell}
+
+
+def test_the_source_reads_no_more_than_was_taught(brain, monkeypatch):
+    seen, real = [], gl.memory_batch
+    monkeypatch.setattr(
+        gl, "memory_batch", lambda eps, y, *a, **k: seen.append((eps, y)) or real(eps, y, *a, **k)
+    )
+    _, _, _ = _grown(brain, before=3)
+    lessons = [e for epoch in tp.resolve(PID).teach_epochs(SEED, 1) for e in epoch][:3]
+    assert seen == [
+        ([[(t.text, t.role) for t in e] for e in lessons], [e[-1].label for e in lessons])
+    ]
+
+
+def test_nothing_grows_before_a_lesson(brain):
+    with pytest.raises(gl.LedgerError, match="MEMORY_UNTAUGHT"):
+        _grown(brain, before=0)
+
+
+# ---- the journal, the rebuild, the restart -------------------------------------------------------
+
+
+def _live_state(monkeypatch, brain, episode):
+    """The memory state at the end of `episode`, taken from the engine's own teach."""
+    got, real = [], nz.MemoryCells
+
+    class Spy(real):
+        def __init__(self, units):
+            super().__init__(units)
+            got.append(self)
+
+    with monkeypatch.context() as m:
+        m.setattr(nz, "MemoryCells", Spy)
+        _teach(brain, PID, [episode])
+    return got[-1].state()
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_the_state_is_rebuilt_from_its_row_alone_also_after_a_restart(monkeypatch, kind):
+    with home.throwaway_home():
+        b = _brain()
+        _, actor, lessons = _grown(b, kind)
+        assert all("memory" not in r for r in _rows())  # taught before a memory unit was there
+        live = _live_state(monkeypatch, b, lessons[0])
+        turns = _asked(lessons[1])
+        saved, answer = pp.unit_rows(actor.units), actor.read_held(turns)
+        b.close()
+        b = _brain()
+        try:
+            again = b._g9_actors[PID]
+            assert pp.unit_rows(again.units) == saved and again.read_held(turns) == answer
+            row = _rows()[-1]
+            assert gc.reconstruct_state(again.units, row["turns"], row["memory"]) == live
+            dropped = row["turns"][:5] + row["turns"][6:]
+            swapped = [*row["turns"][:5], row["turns"][6], row["turns"][5], *row["turns"][7:]]
+            changed = copy.deepcopy(row["turns"])
+            changed[5][0] = "zzz"
+            for red in (dropped, swapped, changed):
+                with pytest.raises(ValueError, match="stale_state"):
+                    gc.reconstruct_state(again.units, red, row["memory"])
+        finally:
+            b.close()
+
+
+def test_turns_that_leave_the_state_the_same_are_still_refused():
+    """The unit hears no filler, so only the digest can see that two of them were swapped."""
+    units, swapped = (_unit(words=("jar",)),), [JAR[0], JAR[2], JAR[1], JAR[3]]
+    digest = gc.turns_digest(JAR)
+    same = gc.reconstruct_state(units, swapped, gc.turns_digest(swapped))
+    assert gc.reconstruct_state(units, JAR, digest) == same
+    with pytest.raises(ValueError, match="stale_state"):
+        gc.reconstruct_state(units, swapped, digest)
+
+
+def test_a_row_without_its_digest_or_with_another_is_refused(brain):
+    _, actor, lessons = _grown(brain)
+    _teach(brain, PID, lessons[:1])
+    row = _rows()[-1]
+    assert row["memory"] == gc.turns_digest(row["turns"])
+    actor.validate_effect(row)
+    bare = {k: v for k, v in row.items() if k != "memory"}
+    with pytest.raises(pp.PosedRefused, match="MEMORY_ROW"):
+        actor.validate_effect(bare)
+    with pytest.raises(pp.PosedRefused, match="stale_state"):
+        actor.validate_effect({**row, "turns": row["turns"][1:]})
+
+
+# ---- nothing old moves ---------------------------------------------------------------------------
+
+#: taken at a7c01ed0c, before a unit could name a cell
+OLD = "3e796e8ab4e019856f4763400a84ec1246c33838fe0f84f9c16f0301301167a2"
+
+
+def _old_bytes():
+    unit = gc.GrownUnit(3, (1.0, 0.0) * 26, 0.5, 12, -1, (-0.25, 0.0))
+    label = dict.fromkeys(gl.LABEL_FIELDS, 0) | {"position": (0.5, 0.5)}
+    row = gl.Ledger._birth_row(None, unit, label, "p", 0)
+    parts = [
+        json.dumps(pp.unit_rows([unit])),
+        json.dumps(row, sort_keys=True),
+        str(gc.grown_version([unit])),
+        repr(gr._birth_bytes(row)),
+        repr(pp._unit_bits(unit)),
+    ]
+    return hashlib.sha256("\n".join(parts).encode()).hexdigest()
+
+
+def test_an_old_units_saved_bytes_and_digests_do_not_move():
+    assert _old_bytes() == OLD
+
+
+def test_a_cell_is_in_every_saved_form_and_digest():
+    lif, alif = _unit("lif"), _unit("alif")
+    label = dict.fromkeys(gl.LABEL_FIELDS, 0) | {"position": (0.5, 0.5), "sign": 1}
+    rows = [gl.Ledger._birth_row(None, u, label, "p", 0) for u in (lif, alif)]
+    assert rows[0]["digest"] != rows[1]["digest"]
+    assert gr._birth_bytes(rows[0]) != gr._birth_bytes(rows[1])
+    assert gr._birth_bytes(rows[1]) == gr._birth_bytes(gr._unit_fields(alif))
+    assert unit_from_birth_row(rows[1]) == alif
+    assert pp.units_from_rows(pp.unit_rows([alif]), 1) == (alif,)
+    assert gc.grown_version([lif]) != gc.grown_version([alif])
+    assert pp._unit_bits(lif) != pp._unit_bits(alif)
+
+
+# ---- the refusals --------------------------------------------------------------------------------
+
+
+def test_a_memory_unit_has_no_one_turn_reading():
+    ranks = ip.ranks("jar")
+    for call in (
+        lambda u: gc.latency(u, ranks, 8.0),
+        lambda u: gc.latencies([u], ranks, 8.0),
+        lambda u: gc.segment_psp([u], ranks, 8.0, 13.0),
+    ):
+        with pytest.raises(ValueError, match="MEMORY_UNIT"):
+            call(_unit())
+
+
+@pytest.mark.parametrize("bad", [{"cell": "srm"}, {"threshold": 0.5}, {"window": 12}, "links"])
+def test_a_memory_unit_that_says_more_than_its_kind_is_refused(bad):
+    from snn_data_lake.growth.grown_cascade import Link
+
+    if bad == "links":
+        bad = {
+            "pre": (Link(source=9, sign=1, weight=1.0, delay=1, distance_um=1.0, um_per_step=1.0),)
+        }
+    with pytest.raises(ValueError, match="MEMORY_UNIT"):
+        gc.apply_unit_row((), {"op": "admit", "unit": _unit(**bad)})
+    gc.apply_unit_row((), {"op": "admit", "unit": _unit()})
+
+
+@pytest.mark.parametrize(
+    "how, name",
+    [
+        ("other problem", "GROWTH_FIX_MEMORY"),
+        ("other source", "GROWTH_FIX_MEMORY"),
+        ("no source", "GROWTH_FIX_MEMORY"),
+        ("fading law", "MEMORY_POSE"),
+        ("no fix", "MEMORY_POSE"),
+    ],
+)
+def test_a_wrong_pose_is_refused_before_anything_is_bound(brain, how, name):
+    pid = "c1d" if how == "other problem" else PID
+    fix = {"other source": {"source": "column.v1"}, "no source": {"restart": "start_weights.v1"}}
+    problem, kw = _pose(brain, pid=pid, fix=fix.get(how), law=V1 if how == "fading law" else V3)
+    if how == "no fix":
+        kw["growth_fix"] = None
+    with pytest.raises(pp.PosedRefused, match=name):
+        brain.grower.pose_taught(brain, problem, **kw)
+    assert pid not in brain._g9_actors
+
+
+def test_the_live_home_refuses_a_memory_source(brain, monkeypatch):
+    from snn_data_lake.engine.brain import Brain
+
+    problem, kw = _pose(brain)
+    monkeypatch.setattr(Brain, "_g9_on_live_home", lambda self: True)
+    monkeypatch.setattr(gl, "FEED_COLUMNS_LIVE_REFUSED", False)
+    with pytest.raises(pp.PosedRefused, match="GROWTH_FIX_LIVE"):
+        gl.MemoryGrowthAdapter.for_brain(
+            brain,
+            problem,
+            **{k: kw[k] for k in ("factory", "teach_schedule", "projections", "feed_law")},
+            growth_fix=kw["growth_fix"],
+            lifetime_batch=9,
+        )
+
+
+def test_the_long_problem_is_a_closed_list_beside_the_registry():
+    pid = "i.S1C0.f256"
+    assert pid not in tp.PROBLEMS and tp.resolve(pid) is tp.MEMORY_PROBLEMS[pid]
+    assert len(next(iter(tp.resolve(pid).episodes(SEED, "validation")))) == 258
+    assert tp.growth_refusal(pid) is None and tp.is_growth_problem(tp.resolve(pid))
+    assert set(tp.MEMORY_PROBLEMS) < set(gl.MEMORY_GROWTH_PROBLEMS)
+    with pytest.raises(ValueError, match="memory problem required"):
+        gl.MemoryGrowthAdapter._identity_check(copy.copy(tp.resolve(pid)))
+
+
+def test_no_module_in_src_names_a_memory_source():
+    """Off by default: growth_loop builds the names, and nothing in src asks for one."""
+    from pathlib import Path
+
+    code = [p.read_text(encoding="utf-8") for p in Path(gl.__file__).parents[1].rglob("*.py")]
+    assert len(gl.MEMORY_SOURCES) == 13
+    assert not [name for name in gl.MEMORY_SOURCES for text in code if name in text]
