@@ -3405,7 +3405,12 @@ class CanonicalGrowthAdapter:
                 rest = [e for epoch in due for e in epoch][offset:]
                 why, repeated = "a live attempt", False
                 if trial and rest:
-                    why = owner._g9_trial_core([self._trial_lesson(actor, e) for e in rest])
+                    fourth = len(owner.grower.ledger._level_rights(self.problem.id)) == 3
+                    v3 = by == "many_brains.v3"
+                    why = owner._g9_trial_core(
+                        [self._trial_lesson(actor, e) for e in rest], fourth or not v3
+                    )
+                    repeated = v3 and why is None and "core_commits" not in owner._g9_trial
                 elif by != "many_brains.v1" and (
                     offset or epochs != self.growth_fix()["fit_epochs"] or completed % epochs
                 ):

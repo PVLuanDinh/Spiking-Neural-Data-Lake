@@ -1,12 +1,15 @@
 """The training core reads the exams (STEP-3 draft, many_brains.v3): every answer is the engine's.
 Tiny problems, throwaway homes and the exposed seed 9900: no measurement."""
 
+import errno
+
 import pytest
 import test_g3_shared_home as base
 from test_g3_shared_home import ONE, SEED, TWO
 from test_g3_shared_home import brain as brain  # noqa: PLC0414
 from test_g3_shared_home import small as small  # noqa: PLC0414
 from test_live_core import _differ, _end, _rows, _spare, teach
+from test_r2_replay_hydration import _close_for_restart
 
 from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter as Adapter
 from snn_data_lake.instruments import shared_home as sh
@@ -176,3 +179,111 @@ def test_two_nights_of_practice_are_taught_as_the_engine_teaches_them(small, mon
     # all but the second problem's eight trial digests, which hold the setting's name
     moved = [at.split("/")[-1] for at, *_ in _differ(engine[0], core[0])]
     assert moved == ["trial_digest_masked"] * 8
+
+
+# ---- the commit of a later problem's trials ----
+def _both(m, core):
+    """ONE, then TWO in trials; how many commits were the core's, and all the brain ends with."""
+    count = []
+    base._exams(m, {ONE: 9, TWO: 9})
+    with base.home.throwaway_home():
+        made = base.gc.make(SEED)
+        Brain = type(made)
+        real = Brain._g9_core_bracket
+        m.setattr(Brain, "_g9_core_bracket", lambda self, *a: (count.append(1), real(self, *a))[1])
+        sh.mark(made.grower.ledger)
+        made._session = "0" * len(made._session)
+        try:
+            for pid in (ONE, TWO):
+                assert teach(made, pid, SEED, core=core).state == "SOLVED"
+            by = [r["check"].get("taught_by") for r in _rows(made, TWO)]
+            state = made._g9_actors[TWO].state_dict()
+            end = _end(made)
+        finally:
+            _close_for_restart(made)
+        again = base.gc.make(SEED)  # the rows and the save are the ones the next start accepts
+        try:
+            assert again._r2_fault is None and not again._g9_unabandoned
+            assert again._g9_actors[TWO].state_dict() == state
+        finally:
+            again.close()
+    return end, by, len(count)
+
+
+def test_the_core_commits_a_trial_as_the_engine_does(small, monkeypatch):
+    with monkeypatch.context() as m:
+        engine, _, none = _both(m, None)
+    with monkeypatch.context() as m:
+        core, by, count = _both(m, CORE)
+    assert (none, count) == (0, 6) and by == ([BY] * 3 + [WHOLE]) * 2
+    moved = [at.split("/")[-1] for at, *_ in _differ(engine, core)]
+    assert moved == ["trial_digest_masked"] * 8
+
+
+@pytest.fixture
+def ready(brain, monkeypatch):
+    base._exams(monkeypatch, {ONE: 9, TWO: 9})
+    assert teach(brain, ONE, SEED, core=CORE).state == "SOLVED"
+    return brain
+
+
+@pytest.mark.parametrize(
+    "fault",
+    ["a wrong weight", "a wrong install", "an error in the install", "a row refused", "no disk"],
+)
+def test_a_fault_in_the_cores_commit(ready, monkeypatch, fault):
+    """A wrong weight is seen before a row, a wrong install at the masked digest; either is void."""
+    Brain, attempt, install = type(ready), mb.attempt, mb.install
+    before = len(ready.brain._ixn._g9_carriers)
+    if fault == "a wrong weight":
+
+        def wrong(actor, lessons):
+            w, trace, heard = attempt(actor, lessons)
+            w[0, 0, 0] += 2.0**-40
+            return w, trace, heard
+
+        monkeypatch.setattr(mb, "attempt", wrong)
+    elif "install" in fault:
+
+        def wrong(actor, lessons, ids, done):
+            install(actor, lessons, ids, done)
+            if not ids[0].startswith("trial:"):
+                actor.clock += 1.0
+                if fault == "an error in the install":
+                    raise ValueError("planted")
+
+        monkeypatch.setattr(mb, "install", wrong)
+    else:
+        real = Brain._g9_core_bracket
+
+        def broken(self, kind, slots):
+            if fault == "no disk":
+                raise OSError(errno.ENOSPC, "full")
+            return None
+
+        def bracket(self, *a):
+            with monkeypatch.context() as m:
+                m.setattr(Brain, "_append_learner_event", broken)
+                return real(self, *a)
+
+        monkeypatch.setattr(Brain, "_g9_core_bracket", bracket)
+    assert teach(ready, TWO, SEED, core=CORE).state == "UNSOLVED"
+    void = sh.outcome(ready, TWO)["result"] == sh.CORE_VOID
+    assert void == (fault not in ("a row refused", "no disk"))  # the writer's, as in any commit
+    assert ready._r2_fault is not None and not _rows(ready, TWO)
+    assert ready._g9_bracket is None and len(ready.brain._ixn._g9_carriers) >= before
+    assert ready._g9_actors[TWO].teaches == 0
+
+
+def test_a_commit_that_met_the_band_with_units_is_the_engines(brain, monkeypatch):
+    from snn_data_lake.readout import posed_problem as pp
+    from snn_data_lake.readout import taught_problems as tp
+
+    monkeypatch.setattr(pp, "canonical_out_w_max", lambda *a, **k: 0.31)
+    monkeypatch.setattr(tp, "GS_FIT_EPOCHS", 3)
+    base._exams(monkeypatch, {ONE: 9, TWO: 9})
+    assert teach(brain, ONE, SEED, core=CORE).state == "SOLVED"
+    assert teach(brain, TWO, SEED, core=CORE).state == "SOLVED"
+    rows = [r["check"] for r in _rows(brain, TWO)]
+    assert all(r["clipped"] > 0 for r in rows)
+    assert [r["taught_by"] for r in rows] == [WHOLE] * 8  # it hears ONE's units
