@@ -228,7 +228,6 @@ LABEL_READS = {
     "instruments/problem_overlap.py": {"sentences": OWN, "retaught": OWN},
     "instruments/shared_home.py": {
         "_machine_check": OWN,
-        "join_solved.read_held": "newest_label for every text",
     },
 }
 POSED = ("read_held", "_g9_actors", "learn_part_d_episode", "read_part_d_episode")

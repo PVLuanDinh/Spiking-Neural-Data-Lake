@@ -187,10 +187,8 @@ def compose_bind_check(factory):
     )
 
 
-def _reader_learner(labels, seed, code, given=0):
-    """The posed reader's label learner: the incumbent (code None), an E.S1 event reader or the online ridge read.
-    `given`: the joined lines an event reader is born with, after the pool's born ones, whose start weights
-    they do not move."""
+def _reader_learner(labels, seed, code):
+    """The posed reader's label learner: the incumbent (code None), an E.S1 event reader or the online ridge read."""
     from snn_data_lake.instruments import g5_part_d_cells as cells
 
     if code is None:
@@ -205,7 +203,7 @@ def _reader_learner(labels, seed, code, given=0):
         READER_CODE_TICKS4: Tick4CodeLearner,
         READER_CODE_VRLS: VrlsLearner,
     }[code]
-    return cls(list(labels), cells.PD_H * READER_CODES[code] + given, seed=seed)
+    return cls(list(labels), cells.PD_H * READER_CODES[code], seed=seed)
 
 
 #: the `trial` of a retire on an UNSOLVED owner (retire guard, C+D 2026-12-05 20:56Z): the retire is
@@ -491,8 +489,7 @@ def behaviour_digest(reader):
     from snn_data_lake.instruments import g5_part_d_cells as cells
     from snn_data_lake.instruments.g5_readout_cells import PD_OUTCOME
 
-    given = len(getattr(reader, "given", ()))
-    twin = _reader_learner(reader.labels, reader.seed, getattr(reader, "code", None), given)
+    twin = _reader_learner(reader.labels, reader.seed, getattr(reader, "code", None))
     # PD_H for every one-tick reader (the draws are unchanged); PD_H x K for the order code
     width, k = twin.n_in, 0
     if hasattr(reader.learner, "born"):  # R2 live widening r1: the twin takes the block form too
@@ -564,7 +561,7 @@ class OwnedPartDReader:
     DELTA comparators stay in pd_cell until their OWN full carriers are provided.
     """
 
-    def __init__(self, problem, labels, seed, arm, reservoir_of, code=None, given=()):
+    def __init__(self, problem, labels, seed, arm, reservoir_of, code=None):
         from snn_data_lake.instruments import g5_part_d_cells as cells
         from snn_data_lake.instruments.g5_readout_cells import PD_POOL_MODES, BrainProducer
         from snn_data_lake.readout import taught_problems as tp
@@ -607,10 +604,7 @@ class OwnedPartDReader:
             "noncanonical pool host",
         )
         self.code = code  # T131 reader_code marker: None = the incumbent rank reader
-        #: the joined units whose pool lines this reader was BORN with (the bind row's `pool_lines`,
-        #: JOIN-TEST-BRAIN-DESIGN-1228.md r2): lines 256 on, in this order. Not a widening (R2)
-        self.given = tuple(given)
-        self.learner = _reader_learner(self.labels, self.seed, code, len(self.given))
+        self.learner = _reader_learner(self.labels, self.seed, code)
         # restores that found the reservoir's structure changed since the save (carrier design
         # note item 3): the actor resumed on a fresh reset fork instead of being refused
         self.structure_resumes = 0
@@ -626,9 +620,8 @@ class OwnedPartDReader:
         self.code_crossings = 0
         #: None while the problem is open; the line set it was solved at, once solved (R1)
         self.solved = None
-        #: the joined lines, [unit_id, "live" | "left"] in order: the `given` ones, or an open
-        #: learner's in join order (R2, held)
-        self.joined = [[u, "live"] for u in self.given]
+        #: an open learner's joined lines, [unit_id, "live" | "left"] in join order (R2, held)
+        self.joined = []
         #: an open learner's OWN units that joined (R3 owner mask: no line), in join order
         self.masked = []
         #: True only inside read_held on a staged pool copy (a join's or leave's trial read): the
@@ -696,8 +689,7 @@ class OwnedPartDReader:
             and lr.stack is None
             and lr.naca is None
             and lr.delta_sink is None
-            and lr._syn_delta is None
-            and not self.given,  # born with the joined lines of its pose: it never widens
+            and lr._syn_delta is None,
             "widen: no block-form widening for this learner's state",
         )
         if dry:
@@ -719,9 +711,6 @@ class OwnedPartDReader:
         pool = self.drive._pool
         if pool.n == self.born and not self.joined and not self.masked:
             return True
-        if self.given:  # exactly the pool it was born on
-            later = [pool._unit_ids.get(i) for i in range(self.born, pool.n)]
-            return sorted(later) == sorted(self.given)
         if not R2_LIVE:
             return False
         held = {u for u, _ in self.joined} | set(self.masked) | set(self._staged_read or ())
@@ -788,7 +777,7 @@ class OwnedPartDReader:
     def born(self):
         """The pool lines one tick gives this learner: the block form's `born`, else its n_in for
         every one-tick code."""
-        width = getattr(self.learner, "born", self.learner.n_in - len(self.given))
+        width = getattr(self.learner, "born", self.learner.n_in)
         _need(width % self.ticks == 0, "the order code's width is born x ticks")
         return width // self.ticks
 
@@ -806,8 +795,7 @@ class OwnedPartDReader:
         is refused (R2, the widened learning learner, is held)."""
         n = self.born
         joined = self.joined if self.solved is None else self.solved["joined"]
-        # neither the block form nor born with joined lines: its first n_in lines, as R1
-        if not hasattr(self.learner, "born") and not self.given:
+        if not hasattr(self.learner, "born"):  # the incumbent form: its first n_in lines, as R1
             joined = ()
         _need(
             self.solved is not None or self.open_width_ok(),
@@ -852,7 +840,7 @@ class OwnedPartDReader:
         )
         # R2 live widening r1: a learner in the block form writes v5 with its line set; an older
         # build refuses v5 by schema (the one-way door). Every other learner writes v4 unchanged.
-        block = hasattr(self.learner, "born") or bool(self.masked) or bool(self.given)
+        block = hasattr(self.learner, "born") or bool(self.masked)
         v5 = (
             {
                 "lines": {
@@ -1005,17 +993,12 @@ class OwnedPartDReader:
             self.arm,
             self.reservoir_of,
             code=self.code,
-            given=self.given,
-        )
-        _need(
-            not self.given or v5 and [r[0] for r in lines["joined"]] == list(self.given),
-            "READOUT_LINE_MAP_MISMATCH: not the lines this reader was born with",
         )
         staged.rule = self.rule  # the bound rule picks the probe's form (behaviour_digest)
         staged.learner._g9_reader_band = self.learner._g9_reader_band  # band row: the probe too
         if v5:  # the block form, as wide as it was saved, before its weights are restored
             _need(lines["born"] == staged.born, "READOUT_LINE_MAP_MISMATCH: born width")
-            if lines["joined"] and not self.given:
+            if lines["joined"]:
                 widen_learner(staged.learner, len(lines["joined"]) * staged.ticks)
             staged.joined = copy.deepcopy(lines["joined"])
             staged.masked = list(lines["masked"])
@@ -1294,7 +1277,6 @@ def posed_source(value):
                 "reader_code",
                 "out_step",
                 "reader_lr",
-                "pool_lines",
                 "path",
             }
             == {
@@ -1315,16 +1297,6 @@ def posed_source(value):
         )
         need(f["population_origin"] in {"born", "constructed"}, "named real population origin")
         check_reader_lr(f)  # G3 N37.0: the bound reader rate, typed (a one-way door)
-        # JOIN-TEST-BRAIN-DESIGN-1228.md r2: a reader born with the pool's joined lines (one-way door)
-        given = f.get("pool_lines", [0])
-        need(
-            type(given) is list
-            and given
-            and all(type(u) is int and u >= 0 for u in given)
-            and given == sorted(set(given))
-            and ("pool_lines" not in f or f.get("reader_code") == READER_CODE_EVENT),
-            f"pool_lines: the joined unit ids, ascending, on a {READER_CODE_EVENT} reader only",
-        )
         if "path" in f:  # a G9 path arm: one path of this problem's read is changed
             from snn_data_lake.readout.posed_path import check_path
 
@@ -3194,7 +3166,6 @@ class PosedActor:
             factory["arm"],
             reservoir_of,
             code=factory.get("reader_code"),
-            given=factory.get("pool_lines", ()),
         )
         self.population.holders[factory["problem_id"]] = self
         _need(self.reader.labels == tuple(_IXN_INTENTS), "canonical ordered output vocabulary")
@@ -3257,7 +3228,6 @@ class PosedActor:
         refuse_scoped_cascade(
             self.population.scopes, [u.unit_id for u in self.units], factory["attachments"]
         )
-        self.check_heard_once()
         # G3 growth fix: v3 is a gain AND a pulse; a binding with one and births with the other
         # (either way round) would read under neither law
         law = (factory.get("engine_binding") or {}).get("feed_law") or {}
@@ -3587,20 +3557,9 @@ class PosedActor:
                     sl.factory["sources"].append(x)
                     sl.factory["signs"][x] = ol.factory["signs"][x]
         self.population = shared
-        self.check_heard_once()
         shared.holders[self.factory["problem_id"]] = self
         self.port = own.view_on(sl) if own is not None else GrownReturnPort.episode_view(sl)
         self.shared = True
-
-    def check_heard_once(self):
-        """No reader hears one unit twice (JOIN-TEST-BRAIN-DESIGN-1228.md r2, 3.3): a unit whose pool
-        line this reader was born with has no feed column that reaches it."""
-        pid, scopes = self.factory["problem_id"], self.population.scopes
-        held = {u.unit_id for u in self.population.units} | {u.unit_id for u in self.units}
-        twice = sorted(
-            u for u in held & set(self.reader.given) if scopes.get(u) is None or pid in scopes[u]
-        )
-        _need(not twice, f"HEARD_TWICE: {pid!r} hears units {twice} by pool line and feed column")
 
     def grow_view(self):
         """After an append, this actor's episode view spans the new rows (sparse: no memory)."""
@@ -5032,7 +4991,7 @@ class PosedActor:
         if self.teaches % sum(map(len, binding["schedule"][:fit])):
             return
         _need(
-            len(self.reader.joined) == len(self.reader.given) and not self.reader.masked,
+            not self.reader.joined and not self.reader.masked,
             "GROWTH_FIX_EXAM: a reader widened over joined lines has no start weights",
         )
         self.reader.learner = self._start_learner()
@@ -5040,8 +4999,7 @@ class PosedActor:
     def _start_learner(self):
         """This actor's label learner with its start weights, as its factory names it."""
         f = self.factory
-        given = len(self.reader.given)
-        learner = _reader_learner(self.reader.labels, f["seed"], f.get("reader_code"), given)
+        learner = _reader_learner(self.reader.labels, f["seed"], f.get("reader_code"))
         if "reader_band" in f:
             learner._g9_reader_band = self.reader.learner._g9_reader_band
         if "reader_lr" in f:
@@ -5056,7 +5014,7 @@ class PosedActor:
         start = None
         if admitting and "restart" in fix and self.reader.solved is None:
             _need(
-                len(self.reader.joined) == len(self.reader.given) and not self.reader.masked,
+                not self.reader.joined and not self.reader.masked,
                 "GROWTH_FIX_RESTART: a reader widened over joined lines has no start weights",
             )
             start = staged.reader.learner
