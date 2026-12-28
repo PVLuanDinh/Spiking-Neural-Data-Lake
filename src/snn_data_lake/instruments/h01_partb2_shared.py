@@ -45,7 +45,7 @@ CUTS = (0.5, 0.75, 0.9, 0.95, 0.98, 0.99, 0.995, 0.998)  # quantiles of s inside
 N_STRATA = len(CUTS) + 1
 FOLDS = 5  # A12
 SWEEPS = 60  # hitting it reads REFUSED
-TOL = 1e-3  # largest change of beta, log gamma shapes and log A, R per sweep at convergence
+TOL = 3e-4  # largest change per sweep at convergence: beta, log gamma shapes, log R, link-weighted log A
 CHUNK = 2_000_000  # pairs per block of a positions pass
 P_CAP = 0.9  # a planted pair's largest probability
 KERNEL = (21.219, 54.104, 2.832)  # RECORD-f4-h01.json: sigma, lambda, rho (planted worlds only)
@@ -227,6 +227,7 @@ def fit_rate(i, j, base, k_bin, n_k, edges, n, m=None, start=None):
     factors; `beta` is 0 unless m is given. `start` = an earlier fit's factors (speed only)."""
     nb = pb.N_CELL * pb.F4_NR
     flat = base.astype(np.int64) * n_k + k_bin
+    row_ptr = np.searchsorted(i, np.arange(n + 1))  # pairs come sorted by i
     out = np.bincount(i[edges], minlength=n).astype(float)
     inn = np.bincount(j[edges], minlength=n).astype(float)
     kb = np.bincount(base[edges], minlength=nb).reshape(pb.N_CELL, pb.F4_NR).astype(float)
@@ -262,17 +263,18 @@ def fit_rate(i, j, base, k_bin, n_k, edges, n, m=None, start=None):
         g = h if m is None else h.copy()
         if m is not None:
             g[nz] *= 1.0 + beta * m[nz]
-        e = np.bincount(i, weights=g * ph[j], minlength=n)
+        pair = sp.csr_matrix((g, j, row_ptr), shape=(n, n))
+        e = (pair @ ph).astype(float)
         sh_out = gamma_shape(out, e)
         th = ((out + sh_out) / (e + sh_out)).astype(np.float32)
-        e = np.bincount(j, weights=g * th[i], minlength=n)
+        e = (pair.T @ th).astype(float)
         sh_in = gamma_shape(inn, e)
         ph = ((inn + sh_in) / (e + sh_in)).astype(np.float32)
         if m is not None:
             lam = th[i[nz]] * ph[j[nz]] * h[nz]
             beta = _newton_beta(float(np.dot(lam.astype(float), m[nz])), m_e, m_max, beta)
-        cur = np.r_[beta, math.log(sh_out), math.log(sh_in), np.log(np.maximum(np.r_[a, r], 1e-12))]
-        if prev is not None and np.abs(cur - prev).max() < TOL:
+        cur = beta, sh_out, sh_in, a, r
+        if prev is not None and _moved(cur, prev, ka) < TOL:
             return {
                 "out": th,
                 "in": ph,
@@ -286,6 +288,13 @@ def fit_rate(i, j, base, k_bin, n_k, edges, n, m=None, start=None):
             }
         prev = cur
     raise NotConverged(f"no convergence in {SWEEPS} sweeps")
+
+
+def _moved(cur, prev, links):
+    (b, *s, a, r), (b0, *s0, a0, r0) = cur, prev
+    log = lambda x, y: np.abs(np.log(np.maximum(x, 1e-12) / np.maximum(y, 1e-12)))  # noqa: E731
+    a_move = float((log(a, a0) * links).sum() / max(links.sum(), 1))
+    return max(abs(b - b0), log(np.array(s), np.array(s0)).max(), log(r, r0).max(), a_move)
 
 
 def rate(f, i, j, base, k_bin, m):
