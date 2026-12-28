@@ -894,6 +894,31 @@ def test_red_a_restart_that_changed_the_learner_ends_the_stream(root, monkeypatc
             eg.grow_stream(e, [[one], [two]])
 
 
+def test_red_a_fresh_process_that_reads_another_brain_ends_the_stream(root, monkeypatch):
+    """Found at the close: a run that goes on may not turn it into a normal row (E, 2026-12-28)."""
+    one, two = _ids()
+    stream = [[one], [two]]
+    with _growing(root, monkeypatch, {one: 9, two: 9}, fresh_process=True) as e:
+        child = {"learner": "another learner", "posed": "", "fault": None, "crossing": {}}
+        monkeypatch.setattr(eg, "fresh_process_read", lambda *a, **k: child)
+        monkeypatch.setattr(eg, "void_on_crossing_facts", lambda *a: None)
+        with pytest.raises(eg.StreamEnded, match="fresh process differs"):
+            eg.grow_stream(e, stream)
+        assert len(_log(e, "ended")) == 1 and not _log(e, "row")
+    with _growing(root, monkeypatch, {one: 9, two: 9}, fresh_process=True, resume=True) as e:
+        with pytest.raises(eg.StreamEnded, match="is over"):
+            eg.grow_stream(e, stream)
+
+
+def test_red_a_stream_goes_on_with_its_own_ticks_only(root, monkeypatch):
+    one, two = _ids()
+    with _growing(root, monkeypatch, {one: 9, two: 9}) as e:
+        eg.grow_stream(e, [[one]])
+    with _growing(root, monkeypatch, {one: 9, two: 9}, resume=True, B=20_000) as e:
+        with pytest.raises(eg.EngineRefused, match="another stream"):
+            eg.grow_stream(e, [[one]])
+
+
 def test_red_a_lost_brain_is_taught_no_further_problem(root, monkeypatch):
     from snn_data_lake.instruments import shared_home as sh
 

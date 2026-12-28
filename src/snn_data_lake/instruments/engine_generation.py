@@ -135,7 +135,8 @@ class EngineRefused(RuntimeError):
 
 
 class StreamEnded(EngineRefused):
-    """This brain's stream is over (`grow_stream`): it forgot, it was lost or it is void. Never run on."""
+    """This brain's stream is over (`grow_stream`): it forgot, a fresh process read it otherwise, it was
+    lost or it is void. Never run on."""
 
 
 class TickBudget:
@@ -809,8 +810,13 @@ def grow_stream(engine, stream):
 
     The brain must keep what it learned. Every problem it ever solved is compared at each boot and before each
     close: solved, on the same units, with the same answers to its saved texts. And a generation's first boot
-    must have the learner and the posed readers of the last close, digest for digest (`between`'s rule).
-    Otherwise a row "ended" names what was lost and the stream is over: that brain failed, it is not left out.
+    must have the learner and the posed readers of the last close, digest for digest (`between`'s rule), as
+    must the fresh process that reads each closed home. Otherwise a row "ended" names what was lost and the
+    stream is over: that brain failed, it is not left out. Nor is one whose boot is refused, at every start
+    alike: that leaves a "start" row and no "ended" one. A stop between a failed comparison of a first boot and
+    its "ended" row loses that finding: the next start has "reboot_same" None. A problem solved in a start that
+    was then lost is in no row, so its answers are not compared at the next boot; `teach` tells a reader again
+    that it is solved (a stop may have come before that) and writes what its exam says then ("solved_exam").
 
     GENERATIONS_FILE holds the stream, one row before every start and the rows. A run that was stopped goes on
     with an engine built with `resume=True`: the open generation starts again, with one more wake, and after a
@@ -828,6 +834,8 @@ def grow_stream(engine, stream):
     path = engine.root / GENERATIONS_FILE
     setting = dict(engine._bind_arg.setting)
     seen = setting.pop("seen", 0)
+    ticks = ("B", "G", "teach_ticks", "wake_ticks", "sleep_ticks")
+    setting.update({k: getattr(engine, k) for k in ticks})
     head = {"what": "stream", "stream": stream, "seed": engine.seed, "setting": setting}
     log = _stream_log(path)
     if not log and (engine.root / "carried").exists():
@@ -879,14 +887,19 @@ def grow_stream(engine, stream):
                     for p in stream[g]
                 ]
                 after = grown(engine.brain)
-                if gone := held(after):
+                gone = held(after)  # and what the ledger calls solved, but no reader is
+                gone += [
+                    p for p in stream[g] if ledger.ledger(p).state == "SOLVED" and p not in ever
+                ]
+                if gone:
                     raise StreamEnded(f"generation {g}: {gone} did not stay while it learned")
+                receipt = engine._close_generation(g)
             except StreamEnded as exc:
                 keep("ended", generation=g, why=str(exc))
                 raise
             row = {"generation": g, "problems": stream[g], "carried": carried, "rows": taught}
             row.update(after=after, starts=starts, reboot_same=same)
-            rows.append(keep("row", **row, receipt=engine._close_generation(g)))
+            rows.append(keep("row", **row, receipt=receipt))
     return rows
 
 
@@ -1576,7 +1589,7 @@ class CarriedLakeEngine:
             )
             receipt["child"], receipt["child_posed"] = child["learner"], child["posed"]
             if child["fault"] is not None or (child["learner"], child["posed"]) != (closed, posed):
-                raise EngineRefused(f"generation {g}: fresh process differs: {child}")
+                raise StreamEnded(f"generation {g}: fresh process differs: {child}")
         off = set(NOT_ON_PATH) - ({"grown_segment_carry"} if self._shared else set())
         receipt["not_on_path"] = sorted(off)
         self.receipts.append(receipt)
