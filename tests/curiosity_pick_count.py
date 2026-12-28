@@ -1,6 +1,6 @@
 """The counting program that curiosity's picker is compared with, cut from the design's own files
-(curiosity_pick_count_r2.py and _r3.py, project files architecture-1226/code): made-up lists, the look
-and the rule, no brain. Nothing in it comes from instruments/curiosity_pick.py, so the two can
+(curiosity_pick_count_r2.py and _r3.py, project files architecture-1226/code): made-up lists, the
+look and the rule, no brain. Nothing in it comes from instruments/curiosity_pick.py, so the two can
 disagree."""
 
 import itertools

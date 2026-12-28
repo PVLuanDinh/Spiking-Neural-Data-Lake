@@ -69,7 +69,7 @@ def _opened(brain):
     return [p for p in brain.grower.ledger.problem_ids() if p in tp.GS_PROBLEMS]
 
 
-@pytest.mark.parametrize("arrive, first", itertools.product((8, 48), (1000, 1050)))
+@pytest.mark.parametrize("arrive, first", [(8, 1000), (8, 1050), (48, 1000), (48, 1050)])
 def test_on_200_lists_it_names_the_problem_the_count_names_every_evening(arrive, first):
     evenings = named = 0
     for seed in range(first, first + 50):
@@ -98,9 +98,9 @@ def test_on_200_lists_it_names_the_problem_the_count_names_every_evening(arrive,
 
 def test_the_list_waits_for_lessons_that_make_sense_and_for_enough_of_them(small):
     with home.throwaway_home():
-        brain = _made(_nightly(grown=24))
+        brain = _made(_nightly(grown=28))
         try:
-            _arrive(brain, ONE, 20)  # one idea fits, but too few
+            _arrive(brain, ONE, 27)  # an idea fits and all its cells were seen, one lesson too few
             _arrive(brain, TWO, 28)
             _night(brain)
             assert _opened(brain) == [TWO]
@@ -112,7 +112,7 @@ def test_the_list_waits_for_lessons_that_make_sense_and_for_enough_of_them(small
             rows = len(brain.grower.ledger.rows())
             _night(brain)  # nothing new at all: nothing is looked at or written
             assert not [r for r in brain.grower.ledger.rows()[rows:] if r["kind"] == cp.LOOK_KIND]
-            assert _arrive(brain, ONE, 24) == 4
+            assert _arrive(brain, ONE, 28) == 1
             _night(brain)
             assert _opened(brain) == [TWO, ONE]
             assert brain.state()["night_practice"] == {"fault": None}
@@ -121,7 +121,6 @@ def test_the_list_waits_for_lessons_that_make_sense_and_for_enough_of_them(small
 
 
 def test_enough_lessons_that_make_no_sense_wait_until_all_are_there(small):
-    """Twelve cells are never all seen in the first lessons of one word group after another."""
     with home.throwaway_home():
         brain = _made(_nightly(grown=4))
         try:
@@ -220,7 +219,8 @@ def test_after_a_restart_a_picked_problem_goes_on_with_the_lessons_it_had(
                 _night(brain)
                 assert _opened(brain) == ([TWO, ONE] if cut and where == "after it" else [TWO])
                 assert len(tp.GS_PROBLEMS[TWO].items(SEED, "teach")) == 26
-                ends.append(_result(brain, TWO))
+                rows, units, *rest = _result(brain, TWO)
+                ends.append((rows, units[:9], *rest))  # ONE's nine come after TWO's
                 assert brain.state()["night_practice"] == {"fault": None}
             finally:
                 brain.close()
