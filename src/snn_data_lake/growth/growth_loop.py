@@ -1521,6 +1521,24 @@ def check_growth_fix(fix, problem):
     )
 
 
+def column_unit(on, ranks, unit_id, sign, n_out):
+    """The unit the column source makes for the input lines `on` of one text (its `ranks`): it fires only
+    when all their words are present."""
+    from snn_data_lake.growth.grown_code import GrownUnit, _psp
+    from snn_data_lake.readout.inseparable_problem import N_IN
+
+    window = max(ranks[i] for i in on) + 1
+    drive = [_psp(window - ranks[i], COLUMN_TAU) for i in on]
+    return GrownUnit(
+        unit_id,
+        tuple(1.0 if i in on else 0.0 for i in range(N_IN)),
+        sum(drive) - min(drive) / 2,
+        window,
+        sign,
+        (0.0,) * n_out,
+    )
+
+
 def column_batch(texts, labels, seed, problem_id, ordinal, count, kind, n_out, first_id=0):
     """G3 growth fix 2: one batch of `count` units that share their word positions. A candidate batch
     draws a random non-empty set of positions; its units are the word combinations met there in the
@@ -1533,7 +1551,7 @@ def column_batch(texts, labels, seed, problem_id, ordinal, count, kind, n_out, f
     twin with the labels shuffled afresh for every batch. The last unit is
     inhibitory. Returns (units, unit-by-text evaluations), the search's cost as `trace_train`'s."""
     from snn_data_lake.growth.candidate_lifecycle import contribution
-    from snn_data_lake.growth.grown_code import GrownUnit, _psp, latency
+    from snn_data_lake.growth.grown_code import latency
     from snn_data_lake.readout import inseparable_problem as ip
     from snn_data_lake.readout.interaction_learning import text_features
 
@@ -1548,16 +1566,7 @@ def column_batch(texts, labels, seed, problem_id, ordinal, count, kind, n_out, f
 
     def unit(n, positions, k):
         on = [lines[n][j] for j in positions]
-        window = max(ranks[n][i] for i in on) + 1
-        drive = [_psp(window - ranks[n][i], COLUMN_TAU) for i in on]
-        return GrownUnit(
-            first_id + k,
-            tuple(1.0 if i in on else 0.0 for i in range(ip.N_IN)),
-            sum(drive) - min(drive) / 2,
-            window,
-            1 if k < count - 1 else -1,
-            (0.0,) * n_out,
-        )
+        return column_unit(on, ranks[n], first_id + k, 1 if k < count - 1 else -1, n_out)
 
     every = kind in ("column.v2", "column.shuffled.v2", "column.shuffled.v3")
     if every and m > COLUMN_V2_WORDS:

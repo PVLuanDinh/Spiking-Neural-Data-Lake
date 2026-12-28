@@ -26,6 +26,7 @@ from snn_data_lake.instruments.growth_confirm import BUDGET_KIND, K_MAX
 #: amendment (p) 9: one row for each start of a problem's teaching, and the two ends it adds
 START_KIND = "shared_start"
 JOIN_KIND = "shared_join"  # one join step (`join_solved`)
+SHUFFLE_KEY = "join.shuffled"  # the control arm's one draw, with the seed after it
 FAULT_KIND = "shared_fault"  # an error the program raised, written before it ends
 CRASH, MACHINE_FAULT = "crash", "machine fault"
 BRAIN_LOST, REFUSED = "brain lost", "refused"
@@ -494,26 +495,35 @@ def teach(
     return rec
 
 
-def _other_places(rows, texts, seed):
-    """The SHUFFLED arm's encoder rows (design r2, section 4): each row's weights on other inputs, ones
-    that stand together in one of the taught `texts`, never those of a real row, no two alike."""
+def _other_units(units, texts, seed):
+    """The SHUFFLED arm (design r2, section 4, as changed 2026-12-28): for each of the `units` one that
+    growth's own rule makes for other words, drawn from those that stand together in as many of the
+    taught `texts` as the real ones do; never a real set, no set twice. One draw, keyed by the seed."""
+    import collections
     import itertools
     import random
 
+    from snn_data_lake.growth.growth_loop import column_unit
     from snn_data_lake.readout import inseparable_problem as ip
 
-    together = [sorted({ip._bucket(w) for w in t.split()}) for t in texts]
-    used = {tuple(row.nonzero()[0].tolist()) for row in rows.values()}
-    rng, out = random.Random(f"join.shuffled:{seed}"), {}
-    for uid, row in sorted(rows.items()):
-        on = row.nonzero()[0]
-        free = sorted({c for t in together for c in itertools.combinations(t, len(on))} - used)
-        if not free:
-            raise ValueError(f"JOIN_SHUFFLED: no other {len(on)} words stand together for {uid}")
-        places = rng.choice(free)
-        used.add(places)
-        out[uid] = row * 0.0
-        out[uid][list(places)] = row[on]
+    def places(u):
+        return tuple(i for i, w in enumerate(u.w_in) if w)
+
+    lines = [sorted({ip._bucket(w) for w in t.split()}) for t in texts]
+    sizes = {len(places(u)) for u in units.values()}
+    met = collections.Counter(c for x in lines for k in sizes for c in itertools.combinations(x, k))
+    real = {places(u) for u in units.values()}
+    low, high = min(met[c] for c in real), max(met[c] for c in real)
+    free = sorted(c for c, n in met.items() if low <= n <= high and c not in real)
+    rng, out = random.Random(f"{SHUFFLE_KEY}:{seed}"), {}
+    for uid, u in sorted(units.items()):
+        fit = [c for c in free if len(c) == len(places(u))]
+        if not fit:
+            raise ValueError(f"JOIN_SHUFFLED: no other words left for unit {uid}")
+        on = rng.choice(fit)
+        free.remove(on)
+        text = next(t for t, x in zip(texts, lines, strict=True) if set(on) <= set(x))
+        out[uid] = column_unit(on, ip.ranks(text), uid, u.sign, len(u.out))
     return out
 
 
@@ -523,7 +533,7 @@ def join_solved(brain, problem_id, seed, shuffled=False):
     id; the next problem's reader is born with their lines. Each keeps its feed column with its own
     problem. Held, with a `join_hold` row, unless on a copy of the pool, from rest, the pool unit fires
     on exactly the taught texts its grown unit fires on, no born line changes on them, and no solved
-    problem loses a right answer. `shuffled`: the control arm, the same weights on other word places.
+    problem loses a right answer. `shuffled`: the control arm, units made for other words (`_other_units`).
     Throwaway homes only, and only when a run calls it: off by default, expires 2027-02-28 (A + B then
     keep this or G10's given sets, not both). Returns the step's row."""
     import numpy as np
@@ -553,18 +563,19 @@ def join_solved(brain, problem_id, seed, shuffled=False):
         return tuple(w / u.threshold for w in u.w_in)
 
     inputs = {heard(known[u]) for u in pool._unit_ids.values()}
-    joins, skipped = {}, []
+    chosen, skipped = {}, []
     for u in units:
         if heard(u) in inputs:
             skipped.append(u.unit_id)
             continue
         inputs.add(heard(u))
-        joins[u.unit_id] = fr.inherited_encoder_row(u, pool)
-    if shuffled:
-        joins = _other_places(joins, taught, seed)
+        chosen[u.unit_id] = u
+    if shuffled and chosen:
+        chosen = _other_units(chosen, taught, seed)
+    joins = {uid: fr.inherited_encoder_row(u, pool) for uid, u in chosen.items()}
     tau = actor.reader.learner.tau
     grown = {
-        uid: [latency(known[uid], ip.ranks(t), tau) is not None for t in taught] for uid in joins
+        uid: [latency(u, ip.ranks(t), tau) is not None for t in taught] for uid, u in chosen.items()
     }
 
     def raster(p):
@@ -581,11 +592,10 @@ def join_solved(brain, problem_id, seed, shuffled=False):
                 for a, b in zip(lines, before, strict=True)
             )
         }
-        if not shuffled:
-            out["the unit as grown"] = tuple(
-                all(bool(x[at[u]]) == grown[u][k] for u in joins if u in at)
-                for k, x in enumerate(lines)
-            )
+        out["the unit as grown"] = tuple(
+            all(bool(x[at[u]]) == grown[u][k] for u in joins if u in at)
+            for k, x in enumerate(lines)
+        )
         for pid, a in actors.items():
             problem = tp.GS_PROBLEMS[pid]
             out[pid] = tuple(
@@ -621,6 +631,8 @@ def join_solved(brain, problem_id, seed, shuffled=False):
             "joined": joined,
             "held": held,
             "skipped": skipped,
+            "draw": f"{SHUFFLE_KEY}:{seed}" if shuffled else None,
+            "places": [[i for i, w in enumerate(chosen[u].w_in) if w] for u in joined],
             # the share of taught texts a joined line fires on, and its grown unit
             "rate": float(np.mean(rate)) if joined else None,
             "grown_rate": float(np.mean([grown[u] for u in joined])) if joined else None,

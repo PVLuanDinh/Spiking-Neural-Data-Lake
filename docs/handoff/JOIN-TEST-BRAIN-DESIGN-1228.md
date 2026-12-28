@@ -127,3 +127,21 @@ for records with leaves; neither is needed here.
 | "go on" needs 2 of the 3 brains other than 9968; table brain by brain | B |
 | whether a joined unit sends anything back | B |
 | what frees a place; one of join and grant kept by 2027-02-28 | A, B |
+
+## 9. Changed on 2026-12-28, before any second problem was read (A and B signed both)
+
+1. **SHUFFLED (section 4).** New text: as many joins, each a unit made by growth's own rule (column.v2: both words must be there) for
+   another pair of words, drawn from the pairs that stand together in as many of the 128 taught sentences as the real pairs do (10 to 12);
+   never a real pair, no pair twice. Reason: on brain 9968 the signed arm's lines fired on 1.3% of the taught sentences against JOIN's
+   8.3%, because a unit's threshold is made for the places its own words have. That arm was dropped. One draw, keyed `join.shuffled:SEED` and named in the row with the
+   pairs drawn. Check 5a now holds for this arm too. Printed for each brain: how many drawn pairs the other-kind problem uses; if SHUFFLED
+   helps there, that is the likely reason, and it is no point against JOIN. "Less than half of JOIN's rate says nothing" stays.
+2. **The row (sections 1 and 3).** The row is `w_in x exp((T_POST - window) / 8) x THR / (threshold x g)`. The signed row left out the fade
+   of the word code between the unit's window and step 6 (T_POST), where the pool reads it. It was wrong for 24 of 36 word pairs with
+   window 4 and for all with window 2 or 3, on each of the four seeds; the new one for none. Check 5a held the wrong unit back. The row is exact for one tick from
+   rest, and only because every word has one fixed place in this family, so nothing a unit listens to comes after its window (the pool would
+   hear it, the grown unit would not). Each SHUFFLED unit uses its own window. Printed for both arms: sentences of the exam and the kept questions
+   where a pool unit and its grown unit differ; any goes to A and B. Another family needs its own check before a join there.
+3. **Rows.** Everything made on commit 24f44424f is a look and never counts; brain 9968 is made again. These rules don't move again before all four brains are
+   read. If something else breaks, the run stops and A and B are told.
+4. **A first problem that isn't solved** can't join (`JOIN_UNSOLVED`), so that brain can't end; it goes to A and B (reviewer F).

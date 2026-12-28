@@ -258,11 +258,12 @@ def test_inherited_encoder_row_fires_the_pool_unit_exactly_where_the_grown_unit_
     """JOIN-TEST-BRAIN-DESIGN-1228.md r2: the unit's 52 input weights zero-padded to 64 and scaled
     so that the pool's threshold is the unit's; from rest, one tick, both fire alike."""
     from snn_data_lake.growth.feed_readout import inherited_encoder_row
+    from snn_data_lake.readout import inseparable_problem as ip
 
     pool = _born()
     weights = [0.0] * 52
     weights[3], weights[7], weights[51] = 2.0, 1.5, -1.0
-    unit = GrownUnit(7, tuple(weights), 2.5, 12, 1, (0.0,))
+    unit = GrownUnit(7, tuple(weights), 2.5, ip.T_POST, 1, (0.0,))  # judged when the code is read
     row = inherited_encoder_row(unit, pool)
     assert row.shape == (64,) and not np.any(row[52:])
     pool.join(1, 7, row)
@@ -280,6 +281,31 @@ def test_inherited_encoder_row_fires_the_pool_unit_exactly_where_the_grown_unit_
     ):
         with pytest.raises(ValueError, match="REFUSED"):
             inherited_encoder_row(bad, pool)
+
+
+def test_a_unit_whose_words_come_early_still_fires_in_the_pool():
+    """The code is read at T_POST; a unit is judged at its own window, the step after the last of its
+    words in rank order. Every pair of the five word places: the pool unit fires where it does."""
+    import itertools
+
+    from snn_data_lake.growth.feed_readout import inherited_encoder_row
+    from snn_data_lake.growth.grown_code import latency
+    from snn_data_lake.growth.growth_loop import COLUMN_TAU, column_unit
+    from snn_data_lake.instruments.g5_readout_cells import pool_features
+    from snn_data_lake.readout import inseparable_problem as ip
+
+    texts = ["ace add axe bow den", "act ape arc bet dig"]
+    ranks = [ip.ranks(t) for t in texts]
+    for pair in itertools.combinations(texts[0].split(), 2):
+        unit = column_unit([ip._bucket(w) for w in pair], ranks[0], 7, 1, 1)
+        pool = _born()
+        pool.join(1, 7, inherited_encoder_row(unit, pool))
+        fires = []
+        for t in texts:
+            pool.reset_carriers()
+            fires.append(bool(pool_features(pool, t)[rp.N] > 0))
+        grown = [latency(unit, r, COLUMN_TAU) is not None for r in ranks]
+        assert fires == grown == [True, False], pair
 
 
 def test_a_join_commits_only_if_no_held_item_is_lost(tmp_path):

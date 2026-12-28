@@ -85,6 +85,23 @@ def test_a_unit_that_changed_on_its_way_is_held_and_nothing_joins(solved, monkey
     assert not _kinds(solved, "join") and solved._r2_fault is None
 
 
+def test_a_change_that_raises_after_its_rows_are_saved_is_still_taken_up(solved, monkeypatch):
+    """Learning stays open, so solved readers and held grid readers go on with the grown pool."""
+    before, real, bound = _answers(solved, ONE), fr.join_sleep_batch, []
+
+    def late(*a, **kw):
+        real(*a, **kw)
+        raise RuntimeError("after the joins")
+
+    monkeypatch.setattr(fr, "join_sleep_batch", late)
+    monkeypatch.setattr(solved, "rebind_grid_held", bound.append)
+    with pytest.raises(RuntimeError, match="after the joins"):
+        sh.join_solved(solved, ONE, SEED)
+    assert solved.reservoir.n > 256 and solved._r2_fault is None and bound == [None]
+    _script(monkeypatch, sh.pose(solved, TWO, SEED), [*FOUR, "pass"])
+    assert solved.grower.run(TWO).state == "SOLVED" and _answers(solved, ONE) == before
+
+
 def test_an_open_problem_and_an_open_reader_let_nothing_join(solved, monkeypatch):
     loop = sh.pose(solved, TWO, SEED)
     _script(monkeypatch, loop, FOUR)
@@ -96,8 +113,9 @@ def test_an_open_problem_and_an_open_reader_let_nothing_join(solved, monkeypatch
     assert not _kinds(solved, sh.JOIN_KIND) and solved._r2_fault is None
 
 
-def test_the_shuffled_twin_joins_as_many_on_other_word_pairs(solved):
-    """Same weights on other places that stand together in a taught sentence, never a real set."""
+def test_the_shuffled_twin_joins_as_many_units_made_for_other_words(solved):
+    """Each is a unit growth's own rule makes for other words, which stand together in as many
+    taught sentences as the real ones do; never a real set, no set twice."""
     before, actor = _answers(solved, ONE), solved._g9_actors[ONE]
     row = sh.join_solved(solved, ONE, SEED, shuffled=True)
     assert row["arm"] == "shuffled" and row["joined"] and row["held"] == []
@@ -106,16 +124,18 @@ def test_the_shuffled_twin_joins_as_many_on_other_word_pairs(solved):
     together = [
         {_place(w) for w in tp.combo_text(tp.GS, i).split()} for i in problem.items(SEED, "teach")
     ]
-    real = {tuple(np.flatnonzero(u.w_in)) for u in units.values()}
+    real = {tuple(np.flatnonzero(u.w_in).tolist()) for u in units.values()}
     drawn = []
     for i, uid in sorted(solved.reservoir._unit_ids.items()):
         new = solved.reservoir.w_in[i]
-        want = fr.inherited_encoder_row(units[uid], solved.reservoir)
-        places = tuple(np.flatnonzero(new))
-        assert list(new[new != 0]) == list(want[want != 0])
-        assert places not in real and any(set(places) <= t for t in together)
-        drawn.append(places)
-    assert len(set(drawn)) == len(drawn) and _answers(solved, ONE) == before
+        places = tuple(np.flatnonzero(new).tolist())
+        assert len(places) == np.count_nonzero(units[uid].w_in) and places not in real
+        times = [sum(set(p) <= t for t in together) for p in (places, *real)]
+        assert min(times[1:]) <= times[0] <= max(times[1:])
+        drawn.append(list(places))
+    assert len(set(map(tuple, drawn))) == len(drawn) and _answers(solved, ONE) == before
+    assert row["places"] == drawn and row["draw"] == f"join.shuffled:{SEED}"  # printed
+    assert row["rate"] == row["grown_rate"] > 0.0  # check (a) holds for this arm too
 
 
 def _place(word):

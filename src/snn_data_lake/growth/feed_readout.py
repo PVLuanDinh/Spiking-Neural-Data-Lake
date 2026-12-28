@@ -205,9 +205,14 @@ def inherited_encoder_row(unit, pool):
     """The encoder row a joined unit inherits (JOIN-TEST-BRAIN-DESIGN-1228.md r2, 2026-12-28; it
     replaces the norm rule of JOIN-CALLER-DESIGN-1205.md r3 point 5): its own 52 input weights,
     zero-padded to the encoder's N_IN inputs and scaled by the pool's threshold over the unit's, the
-    pool's input gain taken out. From rest and for ONE tick the pool unit then fires where the grown
-    unit fires; carried state or a second tick is not covered. REFUSED: a unit with no input, a
-    threshold that is not above zero, or links to other grown units."""
+    pool's input gain taken out, and the code's fade from the unit's window to T_POST, where the code
+    is read, made good (else a unit whose words rank early goes silent). From rest and for ONE tick
+    the pool unit then fires where the grown unit fires, if every word has its own place in the
+    sentence (the pool also hears words that rank after the window); carried state or a second tick is
+    not covered. REFUSED: a unit with no input, a threshold that is not above zero, or links to other
+    grown units."""
+    from snn_data_lake.growth.growth_loop import COLUMN_TAU
+    from snn_data_lake.readout.inseparable_problem import T_POST
     from snn_data_lake.reservoir.recurrent_pool import N_IN
 
     if not any(unit.w_in) or not unit.threshold > 0.0 or unit.pre:
@@ -216,7 +221,8 @@ def inherited_encoder_row(unit, pool):
         )
     row = np.zeros(N_IN)
     row[: len(unit.w_in)] = unit.w_in
-    return row * float(pool.THR) / (float(unit.threshold) * float(pool.g))
+    fade = np.exp((T_POST - unit.window) / COLUMN_TAU)
+    return row * fade * float(pool.THR) / (float(unit.threshold) * float(pool.g))
 
 
 FEED_LAW_LABEL = (
