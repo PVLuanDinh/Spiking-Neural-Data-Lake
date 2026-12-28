@@ -3,8 +3,9 @@
 design of 2026-12-10; specs/022-unified-brain-arc/evidence/overlap-guard-PLAN-1228.md)
 
 One seed on one fixture, each phase in a process of its own, throwaway homes only:
-  old      three problems are taught, one after the other. Those that pass are read: every sentence, the
-           answer, the lines it drives in the reader, and the reader's weights.
+  old      three problems are taught, one after the other. Those that pass are read: every sentence of
+           theirs and of the new problem, the answer, the lines it drives in the reader, and a digest of
+           what the reader learned.
   new      on a copy of that home, a fourth problem is taught. It shares taught sentences with the others
            and wants other answers for some of them. The solved ones are read again.
   restart  the brain is opened once more from disk and the solved ones are read.
@@ -21,7 +22,7 @@ the held problems read there); `four`, the growth confirmation's four-word famil
 a copy; its last two problems grow units written by hand, which read no label).
 
 `--seed N --fixture F --out DIR` runs every phase not yet written and prints the verdict; `--read` only
-prints it. The bare module is the self-check. Practice seeds only: no seed is claimed here."""
+prints it. The bare module is the self-check. It takes the practice seeds 9900 to 9907 and the run's `SEEDS`."""
 
 import argparse
 import hashlib
@@ -31,8 +32,10 @@ import shutil
 import subprocess
 import sys
 import time
+import traceback
 
 from snn_data_lake.instruments import growth_confirm as gc
+from snn_data_lake.instruments.grow_on_failure import _machine_fault
 
 FIXTURES = {
     "five": {"old": ("gs.t0.q3.9", "gs.t1.p5.4", "gs.t2.q4.3"), "new": "gs.t3.q5.7"},
@@ -46,14 +49,21 @@ OLD_CORE = "many_brains.v2"
 SPLITS = ("teach", "validation", "future")
 PLANTS = ("leak", "retaught")
 PHASES = ("old", "new", "restart", *PLANTS)
+TRIES = 2  # a phase that fails by itself is tried once more
 MIN_OLD = 2  # solved problems, or there is no "several"
-#: filled by a dated line once A and B have signed the run, never here by hand: {fixture: seeds}
-CLAIMED = {}
+#: The run's seeds, both fixtures, in this order. All were spent by the grow-on-failure sweep of 2026-12-24
+#: (`grow_on_failure.SEEDS`), as was every seed up to S + 14 that places units here. Reviewer B, 2026-12-28:
+#: the outcome is fixed by construction, so fresh seeds would buy nothing.
+SEEDS = (*range(9354, 9363, 2), *range(9568, 9581, 2), *range(9771, 9778, 2))
 
 
 def _need(ok, why):
     if not ok:
         raise ValueError(why)
+
+
+def _digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()[:16]
 
 
 def sentences(pid, seed, splits=SPLITS):
@@ -78,40 +88,44 @@ def overlap(old, new, seed):
 # ---- reading ----------------------------------------------------------------------------------------
 
 
-def read(brain, pids, seed):
-    """Every sentence of each problem, learning off: {problem: {answers, lines, weights}}. Refuses a read
-    that moved anything a lesson would move."""
+def read(brain, pids, new, seed):
+    """Every sentence of each problem and of the new one, learning off: {problem: {answers, lines,
+    reader, port}}. `reader` holds a digest of the learner's state and solved mark, and the units frozen
+    for the problem; `port` a digest of each unit's return weights. Refuses a read that moved anything a lesson would move."""
     from snn_data_lake.instruments.g9_recut_run import learning_digest
-    from snn_data_lake.readout.posed_problem import reader_weights_digest, reservoir_fork
+    from snn_data_lake.readout.posed_problem import reservoir_fork
 
     before, out = learning_digest(brain), {}
     for pid in pids:
         actor, answers, lines = brain._g9_actors[pid], {}, {}
-        for text in sentences(pid, seed):
+        for text in {**sentences(pid, seed), **sentences(new, seed)}:
             answers[text] = actor.read_held([[text, "probe", None]])
             pool = reservoir_fork(actor.reader.reservoir_of())
             turn = [(text, "probe", None)]
             drives = actor._turn_features(pool, turn, actor.reader.learner.tau, {})[0]
-            blob = json.dumps([float(x).hex() for x in drives])
-            lines[text] = hashlib.sha256(blob.encode()).hexdigest()[:16]
-        weights = reader_weights_digest(actor.reader.learner.neurons)
-        out[pid] = {"answers": answers, "lines": lines, "weights": weights}
+            lines[text] = _digest([float(x).hex() for x in drives])
+        port = [] if actor.port is None else [_digest(row) for row in actor.port.weights]
+        reader = _digest([actor.reader.learner._snapshot(), actor.reader.solved])
+        frozen = actor.population.frozen_by.get(pid)
+        out[pid] = {"answers": answers, "lines": lines, "reader": [reader, frozen], "port": port}
     _need(learning_digest(brain) == before, "READ_TAUGHT: the reading itself changed the brain")
     return out
 
 
 def compare(then, now, truth):
-    """What changed for one solved problem. `lost`: answers that were right and are wrong now."""
+    """What changed for one solved problem. `lost`: answers to its own sentences
+    that were right and are wrong now. The rest counts the new problem's sentences too."""
 
     def moved(part):
-        return [t for t in truth if then[part][t] != now[part][t]]
+        return [t for t in then[part] if then[part][t] != now[part][t]]
 
-    changed = moved("answers")
+    changed, port = moved("answers"), len(then["port"])
     return {
-        "lost": sum(then["answers"][t] == truth[t] for t in changed),
+        "lost": sum(then["answers"][t] == truth.get(t) for t in changed),
         "answers": len(changed),
         "lines": len(moved("lines")),
-        "weights": then["weights"] != now["weights"],
+        # every new unit adds a row of starting weights to every port: only the rows of before count
+        "reader": then["reader"] != now["reader"] or then["port"] != now["port"][:port],
     }
 
 
@@ -221,7 +235,7 @@ def phase(name, seed, fixture, rows):
         if name in PLANTS:
             {"leak": leak, "retaught": retaught}[name](brain, solved, new, seed)
         start = time.process_time()
-        row["read"] = read(brain, solved, seed)
+        row["read"] = read(brain, solved, new, seed)
         row["read_cpu_s"] = round(time.process_time() - start, 1)
         return row
     finally:
@@ -230,8 +244,18 @@ def phase(name, seed, fixture, rows):
 
 def verdict(rows, seed):
     """(word, details). A change counts before anything else; HELD needs a whole run and both plants seen."""
+    codes = [row["code"] for row in rows.values()]
+    broken = {
+        name: f"{name} failed {TRIES} times: {row['why']}"
+        for name, row in rows.items()
+        if "read" not in row and row["failed"] >= TRIES
+    }
+    once = [
+        f"{name}: {row['why']}" for name, row in rows.items() if "read" in row and row["failed"]
+    ]
+    rows = {name: row for name, row in rows.items() if "read" in row}
     if "old" not in rows:
-        return "NOT READ: no solved problem was read", {}
+        return f"NOT READ: no solved problem was read {broken.get('old', '')}".rstrip(), {}
     first = rows["old"]["read"]
     found = {
         name: {
@@ -242,19 +266,21 @@ def verdict(rows, seed):
     }
     hurt = [
         f"{pid} ({name}): {c['lost']} right answers lost, {c['answers']} answers, {c['lines']} line patterns"
-        + (" and the reader's weights" * c["weights"])
+        + (" and what the reader learned" * c["reader"])
         + " changed"
         for name in ("new", "restart")
         for pid, c in found.get(name, {}).items()
         if any(c.values())
     ]
-    if any(row["code"] != rows["old"]["code"] for row in rows.values()):
+    # a brain that no longer runs or opens after the new problem is the worst disturbance there is
+    hurt += [broken[name] for name in ("new", "restart") if name in broken]
+    if any(code != codes[0] for code in codes):
         return "NOT READ: the phases ran on different code", found
     if hurt:
         return "DISTURBED: " + "; ".join(hurt), found
     missing = [name for name in PHASES if name not in rows]
     if missing:
-        return f"NOT READ: not run: {', '.join(missing)}", found
+        return f"NOT READ: not run: {', '.join(broken.get(n, n) for n in missing)}", found
     if len(first) < MIN_OLD:
         return f"NOT READ: {len(first)} old problems solved, {MIN_OLD} needed", found
     if not all(other for _, other in rows["old"]["overlap"].values()):
@@ -264,11 +290,13 @@ def verdict(rows, seed):
     unseen = [name for name in PLANTS if not any(c["lost"] for c in found[name].values())]
     if unseen:
         return f"NOT READ: a planted disturbance took no right answer: {', '.join(unseen)}", found
-    return f"HELD: {len(first)} solved problems unchanged, also after a restart", found
+    word = f"HELD: {len(first)} solved problems unchanged, also after a restart"
+    return word + "; A FIRST TRY FAILED, name the cause: " * bool(once) + "; ".join(once), found
 
 
 def load(path):
-    """{phase: row}; a line cut by a stop is left out and its phase runs again."""
+    """{phase: row}; a line cut by a stop is left out and its phase runs again. A failed phase's row
+    has no reading. `failed` counts them and `why` stays, also when a later try works."""
     rows = {}
     if os.path.exists(path):
         with open(path, encoding="utf-8") as f:
@@ -277,55 +305,63 @@ def load(path):
                     row = json.loads(line)
                 except ValueError:
                     continue
-                rows[row["phase"]] = row
+                before = rows.get(row["phase"], {})
+                failed = before.get("failed", 0) + ("read" not in row)
+                rows[row["phase"]] = {**before, **row, "failed": failed}
     return rows
 
 
-def _prepare(homes, name, fixture):
-    """The phase's home. A stopped phase goes on only where the engine can: the five-word lessons."""
+def _prepare(homes, name):
+    """The phase's home, made again from the finished one before it: a stopped phase is never gone on with."""
     own = os.path.join(homes, name)
     if name == "restart":
         return os.path.join(homes, "new")
-    if os.path.exists(own) and (name in PLANTS or fixture == "four"):
-        shutil.rmtree(own)
-    if not os.path.exists(own):
-        if name == "old":
-            os.makedirs(own)
-        else:
-            shutil.copytree(os.path.join(homes, "old" if name == "new" else "new"), own + ".part")
-            os.rename(own + ".part", own)
+    shutil.rmtree(own, ignore_errors=True)
+    if name == "old":
+        os.makedirs(own)
+    else:
+        shutil.copytree(os.path.join(homes, "old" if name == "new" else "new"), own)
     return own
 
 
 def run(seed, fixture, folder):
-    """Every phase not yet written, each in its own process. The rows."""
+    """Every phase not yet written, each in its own process. The rows. A phase that fails by itself is
+    tried once more and then ends the seed; one stopped from outside writes no row and stops the run."""
     from snn_data_lake.substrate.home import assert_not_live_home
 
     _need(
-        seed in gc.EXPOSED or seed in CLAIMED.get(fixture, ()),
-        f"SEED: {seed} is neither a practice seed nor claimed",
+        seed in gc.EXPOSED or seed in SEEDS,
+        f"SEED: {seed} is neither a practice seed nor one of the run",
     )
     path = os.path.join(folder, f"{fixture}-{seed}.jsonl")
     homes = os.path.join(folder, "homes", f"{fixture}-{seed}")
     os.makedirs(homes, exist_ok=True)
     for name in PHASES:
-        if name in load(path):
-            continue
-        shutil.rmtree(os.path.join(homes, name + ".part"), ignore_errors=True)
-        own = _prepare(homes, name, fixture)
-        assert_not_live_home(own)
-        env = {**os.environ, "NORD_HOME": own, "SNDL_LIVE_HOME_GUARD": "1"}
-        args = ["--seed", str(seed), "--fixture", fixture, "--out", folder, "--phase", name]
-        subprocess.run([sys.executable, "-m", __spec__.name, *args], check=True, env=env)
+        while "read" not in (row := load(path).get(name, {})):
+            failed = row.get("failed", 0)
+            if failed >= TRIES:
+                return load(path)
+            own = _prepare(homes, name)
+            assert_not_live_home(own)
+            env = {**os.environ, "NORD_HOME": own, "SNDL_LIVE_HOME_GUARD": "1"}
+            args = ["--seed", str(seed), "--fixture", fixture, "--out", folder, "--phase", name]
+            done = subprocess.run([sys.executable, "-m", __spec__.name, *args], env=env)
+            if load(path).get(name, {}).get("failed", 0) == failed:  # no failure was written
+                done.check_returncode()
     return load(path)
 
 
 def self_check():
     truth = {"a": "x", "b": "y"}
-    base = {"answers": {"a": "x", "b": "x"}, "lines": {"a": "1", "b": "2"}, "weights": "w"}
-    assert not any(compare(base, base, truth).values())
+    base = {
+        "answers": {"a": "x", "b": "x"},
+        "lines": {"a": "1", "b": "2"},
+        "reader": "w",
+        "port": ["p"],
+    }
+    assert not any(compare(base, {**base, "port": ["p", "q"]}, truth).values())
     now = {**base, "answers": {"a": "y", "b": "y"}}
-    assert compare(base, now, truth) == {"lost": 1, "answers": 2, "lines": 0, "weights": False}
+    assert compare(base, now, truth) == {"lost": 1, "answers": 2, "lines": 0, "reader": False}
     for f in (
         FIXTURES.values()
     ):  # every held problem meets the new one on a sentence with another answer
@@ -349,12 +385,18 @@ def main(argv=None):
     path = os.path.join(args.out, f"{args.fixture}-{args.seed}.jsonl")
     if args.phase:
         code = gc.code_identity()
-        row = phase(args.phase, args.seed, args.fixture, load(path))
+        try:
+            row = phase(args.phase, args.seed, args.fixture, load(path))
+        except Exception as error:
+            if _machine_fault(error):  # memory or disk ran out: stopped from outside, no row
+                raise
+            traceback.print_exc()
+            row = {"phase": args.phase, "why": repr(error)[:300]}
         gc._same_code(code)
         code.pop("machine")
         with open(path, "a", encoding="utf-8") as f:
             f.write("\n" + json.dumps({**row, "code": code}) + "\n")
-        return 0
+        return int("why" in row)
     rows = load(path) if args.read else run(args.seed, args.fixture, args.out)
     word, found = verdict(rows, args.seed)
     print(json.dumps(found))

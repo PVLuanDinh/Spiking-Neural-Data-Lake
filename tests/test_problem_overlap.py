@@ -5,6 +5,7 @@ The brain here is real but small: two word groups per split, one epoch per attem
 by script, so these tests check the guard, not learning. Exposed seed 9900, throwaway homes only."""
 
 import copy
+import errno
 import json
 import os
 
@@ -33,7 +34,7 @@ def held():
             sh.mark(brain.grower.ledger)
             for pid in OLD:
                 assert sh.teach(brain, pid, SEED).state == "SOLVED"
-            first = og.read(brain, OLD, SEED)
+            first = og.read(brain, OLD, NEW, SEED)
             assert sh.teach(brain, NEW, SEED).state == "SOLVED"
             yield brain, first
         finally:
@@ -41,7 +42,7 @@ def held():
 
 
 def _changes(brain, first):
-    now = og.read(brain, OLD, SEED)
+    now = og.read(brain, OLD, NEW, SEED)
     return {p: og.compare(first[p], now[p], og.sentences(p, SEED)) for p in OLD}
 
 
@@ -62,7 +63,7 @@ class TestOnABrain:
         population.scopes = scopes
         assert not any(leaked[OLD[0]].values())
         for p in OLD[1:]:
-            assert 0 < leaked[p]["lines"] <= reach[p][3] and not leaked[p]["weights"]
+            assert leaked[p]["lines"] and not leaked[p]["reader"]
 
     def test_a_solved_reader_taught_the_new_answers_is_seen(self, held):
         brain, first = held
@@ -72,9 +73,33 @@ class TestOnABrain:
         taught = _changes(brain, first)
         actor.rollback(before)
         actor.reader.solved = solved
-        assert taught[OLD[0]]["weights"] and taught[OLD[0]]["answers"]
+        assert taught[OLD[0]]["reader"] and taught[OLD[0]]["answers"]
         assert not any(any(taught[p].values()) for p in OLD[1:])
         assert not any(any(c.values()) for c in _changes(brain, first).values())
+
+    def test_one_weight_moved_by_a_hair_is_seen_though_no_answer_changes(self, held):
+        brain, first = held
+        w = brain._g9_actors[OLD[1]].reader.learner.neurons[0].w
+        was, w[0] = w[0], w[0] + 2.0**-40
+        moved = _changes(brain, first)
+        w[0] = was
+        rows = brain._g9_actors[OLD[2]].port.weights
+        row = rows[0]
+        rows[0] = json.loads(json.dumps(row).replace("0.2", "0.21", 1))
+        assert rows[0] != row
+        port = _changes(brain, first)
+        rows[0] = row
+        assert all(
+            port[p]["reader"] for p in OLD
+        )  # one table of return weights for the whole brain
+        assert moved[OLD[1]] == {"lost": 0, "answers": 0, "lines": 0, "reader": True}
+        assert not any(any(moved[p].values()) for p in (OLD[0], OLD[2]))
+
+    def test_the_new_problems_own_sentences_are_read_too(self, held):
+        _, first = held
+        own = og.sentences(OLD[0], SEED).keys()
+        assert og.sentences(NEW, SEED).keys() - own
+        assert first[OLD[0]]["answers"].keys() == own | og.sentences(NEW, SEED).keys()
 
     def test_an_engine_whose_private_lists_fail_is_seen(self, held, monkeypatch):
         monkeypatch.setattr(pp, "scoped_feed", lambda rows, scopes, pid: rows)
@@ -92,7 +117,7 @@ class TestOnABrain:
 
         monkeypatch.setattr(pp.PosedActor, "read_held", teaching)
         with pytest.raises(ValueError, match="READ_TAUGHT"):
-            og.read(brain, OLD[:1], SEED)
+            og.read(brain, OLD[:1], NEW, SEED)
         brain._g9_actors[OLD[0]].reader.learner.neurons[0].w[:] = was
 
 
@@ -114,11 +139,12 @@ def _rows():
         pid: {
             "answers": og.sentences(pid, SEED),
             "lines": dict.fromkeys(og.sentences(pid, SEED), "0"),
-            "weights": "w",
+            "reader": "w",
+            "port": ["p"],
         }
         for pid in OLD
     }
-    rows = {name: {"code": "c", "read": copy.deepcopy(first)} for name in og.PHASES}
+    rows = {name: {"code": "c", "failed": 0, "read": copy.deepcopy(first)} for name in og.PHASES}
     rows["old"]["overlap"] = {pid: [64, 32] for pid in OLD}
     rows["new"]["taught"] = {NEW: {"solved": True}}
     for name in og.PLANTS:
@@ -137,7 +163,7 @@ def test_an_unchanged_run_is_held():
 
 
 @pytest.mark.parametrize("name", ["new", "restart"])
-@pytest.mark.parametrize("part", ["answers", "lines", "weights"])
+@pytest.mark.parametrize("part", ["answers", "lines", "reader", "port"])
 def test_any_change_is_a_disturbance_whatever_else_is_missing(name, part):
     rows = _rows()
     read = rows[name]["read"][OLD[2]]
@@ -146,7 +172,7 @@ def test_any_change_is_a_disturbance_whatever_else_is_missing(name, part):
     elif part == "lines":
         read["lines"][next(iter(read["lines"]))] = "1"
     else:
-        read["weights"] = "v"
+        read[part] = ["v"]
     rows["new"]["taught"][NEW]["solved"] = False
     del rows["leak"]
     word = og.verdict(rows, SEED)[0]
@@ -182,6 +208,43 @@ def test_a_run_that_shows_nothing_is_not_read(change, why):
     assert word.startswith("NOT READ") and why in word
 
 
+@pytest.mark.parametrize("name", ["new", "restart"])
+def test_a_brain_that_fails_twice_after_the_new_problem_is_a_disturbance(name):
+    rows = _rows()
+    rows[name] = {"code": "c", "failed": 2, "why": "RuntimeError('will not open')"}
+    word = og.verdict(rows, SEED)[0]
+    assert word.startswith("DISTURBED") and f"{name} failed 2 times" in word and "open" in word
+    rows[name]["failed"] = 1
+    assert og.verdict(rows, SEED)[0] == f"NOT READ: not run: {name}"
+
+
+@pytest.mark.parametrize("name", ["old", *og.PLANTS])
+def test_a_failure_elsewhere_says_nothing_and_is_named(name):
+    rows = _rows()
+    rows[name] = {"code": "c", "failed": 2, "why": "RuntimeError('x')"}
+    word = og.verdict(rows, SEED)[0]
+    assert word.startswith("NOT READ") and f"{name} failed 2 times" in word
+
+
+def test_a_first_failure_that_goes_away_is_still_named(tmp_path):
+    path = tmp_path / "x.jsonl"
+    lines = [{"phase": "new", "why": "E('x')"}, {"phase": "new", "read": {}}]
+    path.write_text("".join(json.dumps(line) + "\n" for line in lines))
+    row = og.load(str(path))["new"]
+    assert row["failed"] == 1 and row["read"] == {}
+    rows = _rows()
+    rows["new"].update(failed=1, why=row["why"])
+    word = og.verdict(rows, SEED)[0]
+    assert word.startswith("HELD") and "FIRST TRY FAILED" in word and "new: E('x')" in word
+
+
+def test_the_runs_seeds_and_those_that_place_its_units_are_all_spent():
+    from snn_data_lake.instruments.grow_on_failure import SEEDS
+
+    assert len(og.SEEDS) == len(set(og.SEEDS)) == 16
+    assert {s + i for s in og.SEEDS for i in range(15)} <= set(SEEDS)
+
+
 def test_the_new_problem_gets_the_engines_own_lessons(monkeypatch):
     from types import SimpleNamespace
 
@@ -212,43 +275,80 @@ def test_each_phase_starts_from_the_right_home_and_a_written_one_is_not_repeated
 ):
     path, seen = tmp_path / "five-9900.jsonl", []
 
-    def fake(cmd, check, env):
+    def fake(cmd, env):
         name, own = cmd[-1], env["NORD_HOME"]
         mark = os.path.join(own, "mark")
         before = open(mark).read() if os.path.exists(mark) else ""
         seen.append((name, before))
-        if name == "new" and len(seen) == 2:  # stopped half way
+        if len(seen) in (1, 3):  # stopped half way
             with open(mark, "a") as f:
                 f.write("half-")
             raise KeyboardInterrupt
         with open(mark, "a") as f:
             f.write(name + "-")
         with open(path, "a") as f:
-            f.write(json.dumps({"phase": name}) + "\n")
+            f.write(json.dumps({"phase": name, "read": {}}) + "\n")
+        return og.subprocess.CompletedProcess(cmd, 0)
 
     monkeypatch.setattr(og.subprocess, "run", fake)
     monkeypatch.setattr(og, "__spec__", type("S", (), {"name": "x"}))
-    with pytest.raises(KeyboardInterrupt):
-        og.run(9900, "five", str(tmp_path))
+    for _ in range(2):
+        with pytest.raises(KeyboardInterrupt):
+            og.run(9900, "five", str(tmp_path))
     og.run(9900, "five", str(tmp_path))
-    done = "old-half-new-"
     assert seen == [
         ("old", ""),
+        ("old", ""),  # a stopped phase starts again, from the finished home before it
         ("new", "old-"),
-        ("new", "old-half-"),  # the five-word lessons go on
-        ("restart", done),
-        ("leak", done + "restart-"),
-        ("retaught", done + "restart-"),  # not from the leak's home
+        ("new", "old-"),
+        ("restart", "old-new-"),
+        ("leak", "old-new-restart-"),
+        ("retaught", "old-new-restart-"),  # not from the leak's home
     ]
 
 
-def test_a_stopped_four_word_phase_starts_again_from_the_home_before_it(tmp_path):
-    homes = str(tmp_path)
-    for name in ("old", "new"):
-        os.makedirs(os.path.join(homes, name))
-    open(os.path.join(homes, "new", "half"), "w").close()
-    assert os.listdir(og._prepare(homes, "new", "five")) == ["half"]
-    assert os.listdir(og._prepare(homes, "new", "four")) == []
+def test_a_restart_that_refuses_is_tried_once_more_and_then_ends_the_seed(tmp_path, monkeypatch):
+    path = tmp_path / "five-9900.jsonl"
+    path.write_text("".join(json.dumps({"phase": p, "read": {}}) + "\n" for p in ("old", "new")))
+    os.makedirs(tmp_path / "homes" / "five-9900" / "new")
+    seen = []
+
+    def real_phase(cmd, env):  # the child's own code, in this process
+        seen.append(cmd[-1])
+        return og.subprocess.CompletedProcess(cmd, og.main(cmd[3:]))
+
+    def refuse(seed):
+        raise RuntimeError("the brain will not open")
+
+    monkeypatch.setattr(gc, "make", refuse)
+    monkeypatch.setattr(gc, "code_identity", lambda: {"commit": "c", "machine": "m"})
+    monkeypatch.setattr(gc, "_same_code", lambda code: None)
+    monkeypatch.setattr(og.subprocess, "run", real_phase)
+    monkeypatch.setattr(og, "__spec__", type("S", (), {"name": "x"}))
+    rows = og.run(9900, "five", str(tmp_path))
+    assert seen == ["restart", "restart"]
+    assert rows["restart"]["failed"] == 2 and "will not open" in rows["restart"]["why"]
+    assert og.run(9900, "five", str(tmp_path)) == rows and len(seen) == 2
+
+
+def test_a_phase_stopped_from_outside_writes_no_failure(tmp_path, monkeypatch):
+    stopped = lambda cmd, env: og.subprocess.CompletedProcess(cmd, -9)  # noqa: E731
+    monkeypatch.setattr(og.subprocess, "run", stopped)
+    monkeypatch.setattr(og, "__spec__", type("S", (), {"name": "x"}))
+    with pytest.raises(og.subprocess.CalledProcessError):
+        og.run(9900, "five", str(tmp_path))
+    assert og.load(str(tmp_path / "five-9900.jsonl")) == {}
+
+
+def test_a_full_disk_is_not_a_failure_of_the_brain(tmp_path, monkeypatch):
+    def full(*a):
+        raise OSError(errno.ENOSPC, "no space")
+
+    monkeypatch.setattr(gc, "make", full)
+    monkeypatch.setattr(gc, "code_identity", lambda: {"commit": "c", "machine": "m"})
+    with pytest.raises(OSError):
+        og.main(["--seed", "9900", "--fixture", "five", "--out", str(tmp_path), "--phase", "old"])
+    assert not os.path.exists(tmp_path / "five-9900.jsonl")
 
 
 def test_a_line_cut_by_a_stop_is_left_out(tmp_path):

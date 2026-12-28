@@ -1,6 +1,9 @@
-# The guard across problems (row P5b): plan r1, 2026-12-28
+# The guard across problems (row P5b): plan r2, 2026-12-28
 
-Status: DRAFT for reviewers A and B. No fresh seed is claimed or drawn. Practice on exposed seeds only.
+Status: A and B sign with the changes that r2 holds; the cost is still to come. Exposed seeds only.
+r2 takes in A's review of r1 (failed phases, what OPEN leads to, solved mark and frozen units, G10), B's
+(exposed seeds, what a first failure means, what MET leaves out, the share of unread seeds) and D's hints (the
+new problem's sentences are read too, a tiny weight change).
 Code: `instruments/problem_overlap.py`, `tests/test_problem_overlap.py`, off every live path.
 
 ## 1. What was owed, and what was already there
@@ -13,7 +16,8 @@ Checked again at 3f7104b2b: it is missing. What exists is near it but does not a
 - `Brain._g9_shared_admit_judge` reads every solved problem when units are admitted. It is a guard, on taught
   sentences only, and does not look after the lessons or after a restart.
 - `growth_campaign.RetentionMatrix` reads arms outside a brain and has only scripted tests.
-- The 25-problem practice (PR 220) counts wrong kept answers in one brain on one family. It has no planted fault.
+- The 25-problem practice (PR 220) counts wrong kept answers in one brain on one family. It has no planted
+  fault.
 
 ## 2. The question
 Several problems are solved in one brain. A new one is taught that shares sentences with them and wants other
@@ -32,8 +36,10 @@ One seed is one brain, five phases, each in its own process, each on a throwaway
 4. **leak**: on a copy, the solved readers are let hear the new problem's units.
 5. **retaught**: on a copy, one solved reader gets one round of the new problem's lessons.
 
-A reading covers every taught, exam and kept sentence of a solved problem: its answer, the exact lines it
-drives in the reader, and the reader's weights. Learning is off, and a reading that moved anything is refused.
+A reading covers every taught, exam and kept sentence of a solved problem and of the new one: the answer, the
+exact lines it drives in the solved reader, and all that reader learned (its weights, its solved mark, the
+units frozen for it, the return weights of every unit that was there before; a new unit adds a row of starting
+weights to every port, and that is not counted). Learning is off, and a reading that moved anything is refused.
 
 | fixture | solved first | new | sentences read, each | taught to both, wanting another answer (seed 9900) |
 |---|---|---|---|---|
@@ -46,48 +52,70 @@ solved problem has no units, and gc.u and gc.m1 get units written by hand. Those
 growth confirmation's freeze is kept. In `five` the training core teaches the first three problems, for
 speed. The new problem always gets the engine's own lessons, because they are what is being judged.
 
-**Breadth, report only.** For each solved problem: how many new units fire on one of its sentences or more, and on how many
-sentences. This is the owed "breadth" number: what the private lists hold back. Firing is not disturbing.
+**Breadth, report only.** For each solved problem: how many new units fire on one of its sentences or more,
+and on how many sentences. This is the owed "breadth" number: what the private lists hold back. Firing is not
+disturbing.
 
 ## 4. What the outcomes mean
 Per seed and fixture, in this order:
-- **DISTURBED**: any answer, any line pattern or any reader weight of a solved problem differs in phase 2 or
-  3. No tolerance. It counts even if the new problem was not learned.
+- **DISTURBED**: any answer, any line pattern or anything a solved problem's reader learned differs in phase 2
+  or 3. No tolerance. It counts even if the new problem was not learned. Also DISTURBED: phase 2 or 3 failed
+  by itself twice, for example a brain that no longer opens. That stands until its cause is shown to lie in
+  the instrument or the machine.
 - **NOT READ**: a phase is missing or ran on other code, fewer than two old problems were solved, the new one
   was not learned, or a planted disturbance took no right answer. Such a seed says nothing.
 - **HELD**: everything else.
+
+**Phases that do not finish.** One stopped from outside (a kill, a lost machine, memory or disk run out)
+writes no row and starts again from the finished home before it, never half way. One that fails by itself
+writes the error and is run once more on the same seed. A second failure in `old`, `leak` or `retaught` ends
+the seed as NOT READ and goes to A and B with the error. Only an unfinished phase is ever run again: a finished
+one that shows a difference is DISTURBED at once. The runs should repeat exactly, so a failure in `new` or
+`restart` that is gone on the second try is a finding too. The seed may count as HELD, but MET is not called
+until the cause of each such failure is named and A and B have seen it.
 
 For the row:
 - **MET**: 12 of 12 read seeds HELD on each fixture.
 - **NOT MET**: one DISTURBED seed on either fixture. The run stops there, no growth goes live, and the cause
   is traced first. No rerun on other seeds takes it back.
-- **OPEN**: fewer than 12 read seeds from the 16 claimed for a fixture. Seeds are used in claimed order, and
-  a fixture stops at its twelfth read seed. NOT READ seeds are listed with their reasons.
+- **OPEN**: fewer than 12 read seeds from the 16 named for a fixture. Seeds are used in the named order, and
+  a fixture stops at its twelfth read seed. NOT READ seeds are listed with their reasons. While the row is
+  OPEN no growth goes live. More than 4 NOT READ seeds of a fixture's 16 go to A and B before the row is called
+  OPEN or continued. More seeds need a new claim that A and B sign after reading those reasons.
 
 **What 12 can see.** If the fault shows in one seed of eight, 12 seeds show it with probability 0.80. Zero of
 12 leaves room for a true rate of up to 22 % (95 %, one-sided), per fixture. So MET means "not a common
 fault", not "never".
 
 MET would settle this row for units with private lists only. It would not cover units given to several
-problems (G10's grant), units joined to the shared pool, sleep, or chat that names no problem. The other
-conditions for the first live growth stay (gap iii, the backup, Luan's own yes).
+problems (G10's grant: it needs a fixture of its own here before any grant goes live, owner the G10 thread),
+groups of old answers (`pairs.v1`), a solved problem that was corrected, units joined to the shared pool,
+sleep, or chat that names no problem. The other conditions for the first live growth stay (gap iii, the
+backup, Luan's own yes).
 
 ## 5. Planted disturbances
-In the run: `leak` and `retaught`, on every seed. `retaught` takes the solved mark off first, because the
-engine refuses the lesson otherwise. The engine would also refuse the state `leak` makes, at its next
-admission (`_g9_scope_tripwire`).
-In the tests, on a small real brain: a unit let through, a reader taught again, an engine whose private lists
-fail for every reader, and a reading that itself teaches. On written rows: each kind of change in each of the
-two phases, and eight ways in which a run says nothing.
+In the run: `leak` and `retaught`, on every seed. `leak` lets through only the units born in phase 2, and must
+take a right answer, which also shows that those units fire on solved sentences: without it the private lists
+had nothing to hold back. `retaught` takes the solved mark off first, because the engine refuses the lesson
+otherwise. The engine would also refuse the state `leak` makes, at its next admission (`_g9_scope_tripwire`).
+In the tests, a restart that refuses to open, twice. On a small real brain: a unit let through, a reader
+taught again, an engine whose private lists fail for every reader, one weight moved by 2^-40 (seen, with no
+answer changed), and a reading that itself teaches. On written rows: each kind of change in each of the two
+phases, and eight ways in which a run says nothing.
 
-## 6. Cost
-SEE THE PRACTICE LINES BELOW. The claim and the figure go to the coordinator before any fresh seed.
+## 6. Seeds and cost
+**Seeds, the same 16 for both fixtures, in this order:** 9354, 9356, 9358, 9360, 9362, 9568, 9570, 9572, 9574,
+9576, 9578, 9580, 9771, 9773, 9775, 9777. All are EXPOSED: the grow-on-failure sweep of 2026-12-24 spent them,
+and also every seed up to S + 14 that places units in these runs. No setting here was chosen on a seed and the
+outcome is fixed by construction, so fresh seeds would buy nothing (B). Neighbours share some unit positions,
+each in its own mix. They are named on the board before the first run, and every result says "exposed seeds".
 
-## 7. Questions to A and B
-1. Is "no tolerance on line patterns" right? I say yes: the phases run on one machine, and the engine's own
-   admission guard is exact too.
-2. Are 12 read seeds per fixture enough for an outcome that is fixed by construction?
-3. Should a unit given to two problems (G10) be a third fixture now, or wait for G10's grant? I say wait.
+SEE THE PRACTICE LINES BELOW. The figure goes to A, B and the coordinator before the first run. Above 40
+core-hours in all, B takes 8 read seeds per fixture and the wider limit (31 %).
+
+## 7. Settled by A and B, 2026-12-28
+No tolerance on line patterns. 12 read seeds per fixture are enough for a check of construction, in the words
+"not a common fault". Units given to two problems wait for G10's grant.
 
 ## 8. Disposition
 The instrument stays while growth can go live. If no run is claimed by 2027-02-28 it goes back to the
