@@ -3,7 +3,7 @@
 Status: SIGNED. Reviewers A and B signed all seven points at r3 on 2026-12-28 (2cd130307). The two sentences on
 how the fallback in point 2 is triggered were asked for with those signatures. Both also signed the
 live-home count, 19 to 22. Reviewers C and D accept points 1 to 3 as code readers and
-asked for this line. Nothing here changes S1 to S10, and no seed is claimed.
+asked for this line. Nothing here changes S1 to S10, registers a run or claims a seed.
 Code: `readout/posed_path.py` (the changed signal), `instruments/g9_path_arms.py` (the arms).
 
 ## Signed by A and B

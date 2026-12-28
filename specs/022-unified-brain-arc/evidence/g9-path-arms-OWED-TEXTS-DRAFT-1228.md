@@ -1,6 +1,6 @@
 # Two things the G9 path arms wait for (DRAFT r2, 2026-12-28)
 
-Reviewers A and B ruled on r1 on 2026-12-28. This records their rulings. Nothing here is built. A's
+This registers no run and no size. Reviewers A and B ruled on r1 on 2026-12-28. This records their rulings. Nothing here is built. A's
 full view: `reviews/g9-path-arms-r2-VIEW-A-1228.md` in the project files.
 
 ## Text 1: what the brain meets before a transport arm. Direction agreed, DO NOT BUILD YET (B)
@@ -19,7 +19,8 @@ full view: `reviews/g9-path-arms-r2-VIEW-A-1228.md` in the project files.
 - **What it needs.** No text reaches the percept grower today: `Brain.tick` feeds it the arm's percept and the
   brain's own category. A text door is a new way in, for one leg.
 - **When.** After G9's screen shows that the other legs are worth a campaign. Until then the five arms are
-  NOT TESTED.
+  NOT TESTED. What that means for leg L8 and the freeze is ruled in R1.26 point 4 (PR 235): L8 stays in the
+  testing order, so G9 cannot freeze before transport is readable.
 
 ## Text 2: a pose on which A4 can be read. NOT YET (A and B)
 
