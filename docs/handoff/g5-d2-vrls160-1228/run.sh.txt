@@ -27,7 +27,8 @@ whole() {  # DIR SEED...: every half must have its file, else stop here (start a
 }
 sound() {  # A+B 2026-12-28: a half that ended in an error, a refusal or a void stops the run; only its text goes to A and B.
   # They say what it was. From outside: rename its .json and start again. The reader's or the instrument's own: add
-  # "SEED PROBLEM" to OUT/ACCEPTED.txt and start again; it then counts as a seed that wasn't READ.
+  # "SEED PROBLEM" to OUT/ACCEPTED.txt and start again. An accepted cq.and half makes its seed not READ; an accepted
+  # cq.null half of a READ seed makes the whole test VOID (PD-R4 as signed).
   $PY -P $D/read.py.txt "$OUT" --faults >&2 || { echo "STOPPED: see the texts above" >&2; exit 6; }
 }
 printf '9528 cq.and\n9528 cq.null\n' | half 8 "$OUT/canary"
