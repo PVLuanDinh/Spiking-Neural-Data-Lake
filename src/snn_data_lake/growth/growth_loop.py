@@ -2333,11 +2333,12 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
     (epoch,) = problem.teach_epochs(seed, 1)
 
     def answer(turns):
+        own = {}
         if said:
-            kw["parts"] = next(said)
+            own["parts"] = next(said)
         elif parts:
-            kw["parts"] = [part.read_held(turns, pool=pool) for part in parts]
-        return actor.read_held(turns, pool=pool, **kw)
+            own["parts"] = [part.read_held(turns, pool=pool, **kw) for part in parts]
+        return actor.read_held(turns, pool=pool, **kw, **own)
 
     return tuple(
         answer([[turn.text, turn.role, None] for turn in episode]) == episode[-1].label
