@@ -567,6 +567,34 @@ def test_a_trial_op_that_moves_the_chat_learner_is_void():
         assert brain._r2_fault is not None and brain._g9_trial is None
 
 
+@pytest.mark.pool
+def test_the_chat_digest_sees_every_small_change_and_makes_no_text_of_a_saved_problem(monkeypatch):
+    """A trial takes this digest twice for every lesson, so it must stay quick with many solved
+    problems; it must also still see one changed number, sign of zero or type in any of them."""
+    with _private_brain() as (brain, _):
+        _bind(brain)
+        carrier = brain.brain._ixn._g9_carriers["ii.xor"]
+        carrier["probe"] = {"w": [0.5, 0.0], "n": 1}
+        before = brain._g9_chat_digest()
+        assert brain._g9_chat_digest() == before
+        for place, value in ((0, 0.5 + 2.0**-53), (1, -0.0), (1, 0), (1, "0.0")):
+            old = carrier["probe"]["w"][place]
+            carrier["probe"]["w"][place] = value
+            assert brain._g9_chat_digest() != before
+            carrier["probe"]["w"][place] = old
+            assert brain._g9_chat_digest() == before
+        carrier["probe"]["n"] = (
+            object()
+        )  # marshal refuses it: the text of its repr is taken, as before
+        odd = brain._g9_chat_digest()
+        carrier["probe"]["n"] = 1
+        assert odd != before == brain._g9_chat_digest()
+        real, texts = json.dumps, []
+        monkeypatch.setattr(json, "dumps", lambda x, **kw: texts.append(x) or real(x, **kw))
+        brain._g9_chat_digest()
+        assert not any(isinstance(x, dict) and "probe" in x for x in texts)
+
+
 def _commit_after(ticks, plant=None):
     with _private_brain() as (brain, _):
         _, _, actor = _bind(brain)
