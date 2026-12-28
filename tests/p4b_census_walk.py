@@ -124,6 +124,9 @@ def parent(home, kill_home, ticks):
         b.tick()
         if i == 20:  # the contact no safe tick has: the amygdala learns from it
             b.brain.tick(dict(b._safe_ctx(), distance=0.0))
+        if i == 30:  # a chat: the person saw the first move and not the second
+            b._tom_update("I put the ball in the basket")
+            b._tom_update("you moved the ball to the box while I was away")
     b._flush_prototypes()
     saved = load_state(PROTOTYPES_STATE)
     shutil.copytree(home, kill_home, dirs_exist_ok=True)  # what a kill here leaves behind

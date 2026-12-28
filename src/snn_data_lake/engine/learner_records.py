@@ -2,7 +2,7 @@
 Which of the live brain's learners a restart gives back, beyond the prototype stores (P4b, sections 7.2
 and 7.3 of specs/022-unified-brain-arc/evidence/p4b-learner-persistence-DRAFT.md).
 
-Twenty-nine named sub-records of `growing_learners.json`. `Brain._flush_prototypes` writes them beside the
+Thirty named sub-records of `growing_learners.json`. `Brain._flush_prototypes` writes them beside the
 prototype stores and carries, keeps and supersedes them by the same rules; `Brain._restore_record`
 reads them back. Each is `{"bind": ..., "state": ...}`: `state` comes from the learner's own
 `state_dict()`, `bind` names what the learner cannot check by itself (the perception encoder its input
@@ -21,6 +21,7 @@ import json
 from snn_data_lake.engine.autonomous_loop import ACTIONS
 from snn_data_lake.faculties.affective_memory import AffectiveEpisodicStore
 from snn_data_lake.faculties.allocentric_map import AllocentricMap
+from snn_data_lake.faculties.recursive_tom import t082_false_beliefs
 from snn_data_lake.infra._mathutils import finite_nest
 from snn_data_lake.substrate.signal_calibrator import SignalCalibrator
 
@@ -100,6 +101,7 @@ NAMES = (
     "criticality",
     "climb",
     "growth_stop",
+    "chat_beliefs",
 )
 
 
@@ -181,6 +183,7 @@ class LearnerRecords:
             "criticality": b._critic,
             "climb": arm,
             "growth_stop": b._growth_stop,
+            "chat_beliefs": b._recursive_tom,
         }[name]
 
     def _bind(self, name, arm_id):
@@ -250,6 +253,8 @@ class LearnerRecords:
             }
         if name == "climb":
             return dict(live._climb)
+        if name == "chat_beliefs":
+            return {"about": self._b._tom_obj, "told": live.state_dict()}
         return live.state_dict()
 
     def _place_parts(self):
@@ -447,6 +452,15 @@ class LearnerRecords:
         insula._seen, relay._seen = seen, relay_seen
         return True
 
+    def _load_chat_beliefs(self, tracker, d):
+        if not (d["about"] is None or type(d["about"]) is str):
+            return False
+        if not tracker.load_state_dict(d["told"]):
+            return False
+        first, nested = t082_false_beliefs(tracker)  # derived after every statement
+        self._b._tom_obj, self._b._false_beliefs = d["about"], first + nested
+        return True
+
     def _load_climb(self, arm, d):
         if not all(command in ACTIONS and finite_nest(dz) for command, dz in d.items()):
             return False
@@ -476,8 +490,8 @@ def main():
         except ValueError:
             continue
         raise AssertionError(f"accepted {bad!r}")
-    assert len(NAMES) == 29 and {*LAZY, *ENCODER_BOUND, *ARM_BOUND} <= set(NAMES)
-    print("learner_records: 29 records; integer, text and pair keys come back as they were: OK")
+    assert len(NAMES) == 30 and {*LAZY, *ENCODER_BOUND, *ARM_BOUND} <= set(NAMES)
+    print("learner_records: 30 records; integer, text and pair keys come back as they were: OK")
     return 0
 
 

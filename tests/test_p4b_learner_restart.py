@@ -194,7 +194,12 @@ def _pass():
     return moved
 
 
-def test_the_census_has_a_reachable_red_of_every_kind():
+def test_the_census_has_a_reachable_red_of_every_kind(monkeypatch):
+    from snn_data_lake.instruments import eligible_circuit_census as census
+
+    # no store is dated now (2026-12-28); the kind stays for the next one
+    dated = ("DATED", RESTART_DUE, "a planted line", "_dated")
+    monkeypatch.setattr(census, "RESTART_RULINGS", (*RESTART_RULINGS, dated))
     moved = _pass()
     clean = {"unruled": [], "lost": [], "overdue": [], "unreturned": [], "not exercised": []}
     assert restart_gaps(moved, moved, [], "2026-12-23") == clean
@@ -216,10 +221,8 @@ def test_the_census_has_a_reachable_red_of_every_kind():
     assert gaps({"brain._salience_calib.w": "2"}) == {"unreturned": ["brain._salience_calib.w"]}
     assert gaps({"brain._episode_window": "2", "brain._skills_state": "2"}) == {}
     # a dated line, before and after its date
-    assert gaps({"brain._false_beliefs": "2"}) == {}
-    assert gaps({"brain._false_beliefs": "2"}, today="2027-02-01") == {
-        "overdue": ["brain._false_beliefs"]
-    }
+    assert gaps({"brain._dated": "2"}) == {}
+    assert gaps({"brain._dated": "2"}, today="2027-02-01") == {"overdue": ["brain._dated"]}
 
 
 def test_the_rulings_name_every_record_and_no_field_twice():
@@ -233,9 +236,7 @@ def test_the_rulings_name_every_record_and_no_field_twice():
         "SAVED",
         "REBUILT",
         "LATER",
-        "DATED",
     }
-    assert all(h == RESTART_DUE for k, h, *_ in RESTART_RULINGS if k == "DATED")
     assert restart_ruling("brain._drives.drives[energy].level") == ("PASSING", "")
     assert restart_ruling("brain._skills._domains[a].rng")[0] == "LATER"  # saved with the skills
     assert restart_ruling("brain.brain.arm.jepa._buf")[0] == "PASSING"
