@@ -144,6 +144,11 @@ GRADIENT_CLAIM = {
         "decides over evidence and GATES the write into working memory. Control flow over a memory "
         "slot, caught on the verb `update`",
     ),
+    "GatedExecutive._learn": (
+        "LOCAL",
+        "traces of the words heard times one broadcast teacher, the verb: right or wrong moves the gate "
+        "weights and the nouns' numbers by fixed steps. No gradient, and nothing is carried back",
+    ),
 }
 
 
