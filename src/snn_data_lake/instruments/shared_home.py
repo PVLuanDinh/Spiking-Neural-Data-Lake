@@ -13,6 +13,7 @@ import threading
 import time
 import traceback
 from pathlib import Path
+from types import SimpleNamespace
 
 from snn_data_lake.growth.grower import (
     COMMIT_KIND,
@@ -111,13 +112,13 @@ def lift_void(brain, said):
     `said`: the owner's words that allow it; they stand in the row. Allowed once in a home's life, in a new
     process (the fault closed the old one's learning), and only if the brain, as its journal rebuilt it, still
     has every answer right that it had right when it solved each problem: the taught texts of the first epoch,
-    not the exam's, and answers, not weights. A skill with no such record refuses the lift by name. Problems
-    already ended void stay ended. The home may practise again, but never counts for a measured claim
-    (reviewer F, 2026-12-28): what the faulty core taught earlier can answer right from another state; the row
-    says so. P3 disposition, dated 2026-12-28: no caller; gone or in use by 2027-02-28.
+    not the exam's, and answers, not weights. A solved problem without such a
+    record is refused by name. Problems already ended void stay ended. The home may practise again, but never counts
+    for a measured claim (reviewer F, 2026-12-28): what the faulty core taught earlier can answer right from
+    another state; the row says so. P3 disposition, dated 2026-12-28: no caller; gone or in use by 2027-02-28.
     Returns the row."""
     from snn_data_lake.growth.growth_loop import held_items
-    from snn_data_lake.readout.taught_problems import growth_problem
+    from snn_data_lake.readout.taught_problems import Turn, growth_problem
 
     if not isinstance(said, str) or not said.strip():
         raise LedgerError("VOID_WORDS: only the owner's own words lift a void end")
@@ -135,8 +136,12 @@ def lift_void(brain, said):
         for pid in (p for p in ledger.problem_ids() if ledger.ledger(p).state == "SOLVED"):
             if pid not in had or pid not in brain._g9_actors:
                 raise LedgerError(f"VOID_UNCHECKED: nothing to compare {pid!r} with")
-            seed = brain._g9_actors[pid].factory["seed"]
-            now = held_items(brain, growth_problem(pid), seed)
+            factory, problem = brain._g9_actors[pid].factory, growth_problem(pid)
+            bound = (factory.get("engine_binding") or {}).get("schedule")
+            if type(bound) is list:  # a picked problem was taught fewer: these
+                first = [[Turn(*turn) for turn in episode] for episode in bound[0]]
+                problem = SimpleNamespace(id=pid, teach_epochs=lambda *_, first=first: (first,))
+            now = held_items(brain, problem, factory["seed"])
             if len(now) != len(had[pid]) or any(
                 was and not is_ for was, is_ in zip(had[pid], now, strict=True)
             ):
