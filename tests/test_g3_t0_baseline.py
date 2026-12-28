@@ -10,6 +10,7 @@ and brain-free; T1's R2 imports `capture`, `ARMS`, `SEEDS` and `verdicts` from h
 
 from __future__ import annotations
 
+import gc
 import json
 import math
 import sys
@@ -173,6 +174,7 @@ def capture(path=BASELINE):
     for seed in SEEDS:
         for arm in ARMS:
             rec = _run_arm(arm, seed)
+            gc.collect()  # a closed brain keeps about 180 MB until Python's own next cleanup
             print(
                 f"seed {seed} {arm}: grown={rec['grown_units']} "
                 f"tier={rec['perception_tier']} {rec['wall_s']}s",

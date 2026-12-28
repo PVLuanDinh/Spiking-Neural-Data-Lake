@@ -1,0 +1,128 @@
+"""Practice look at the rule step (never evidence). usage: python -P look.py.txt raw|vrls160 SEED | grown SEED
+
+A solved c1d (32 saved texts, spent seeds). A case = two words, one of P and one of Q: 8 of the 32 saved texts. For each
+of the 4 cases, from the same solved state, the lessons of a correction give those 8 texts the other answer. Then every
+saved text and every never-taught text (future and validation) is read, those in the case apart from the others.
+`one` = the same with ONE text of the case corrected: what the never-taught texts of the case do then.
+
+Added after the first five rows were read (vrls160 and raw 261300, raw 261301, grown 9900 and 9901; 8 cases of 8 texts on the
+two grown brains: every never-taught text of the case followed, but up to 4 of 15 others changed): `settle` = `case`, then
+passes over all saved texts until a whole pass teaches nothing (every text leads by the teaching rule's own margin; at most
+50 passes); `word` = a case of one word that never mattered (R1), new answer GOAL; `mixed` = control, 8 texts that are no
+case (every other one of the 16 with that answer, in teach order). `lost` = never-taught texts outside the case that were
+right by the old rule and are wrong now.
+"""
+
+import json
+import runpy
+import sys
+import time
+
+FLIP = {"GREET": "GOAL", "GOAL": "GREET"}
+
+
+def taught(brain, code, seed):
+    from snn_data_lake.readout import taught_problems as tp
+
+    driver = runpy.run_path("docs/handoff/readout-encoding/posed-reader-benchmark-1225/driver.py.txt")
+    driver["ARMS"]["event.v3/vrls160"] = ("event.v3/vrls160", "RSTDP_D", False)
+    brain.bind_part_d_reader(driver["factory"]("c1d", code, seed, list(brain.brain._ixn.responses)))
+    actor = brain._g9_actors["c1d"]
+    masks = {
+        "neuron_mask": [True] * len(actor.reader.learner.neurons),
+        "return_mask": [True] * len(actor.port.rows),
+        "return_neutered": False,
+    }
+    for epoch in tp.PROBLEMS["c1d"].teach_epochs(seed, 50):
+        for ep in epoch:
+            brain.learn_part_d_episode("c1d", ep, **masks)
+    brain._g9_apply_source({"op": "solved", "problem_id": "c1d"})
+
+
+def settle(actor, saved):
+    from snn_data_lake.readout import posed_problem as pp
+
+    learner, used = actor.reader.learner, 0
+    x = [actor._turn_features(pp.reservoir_fork(actor.reader.reservoir_of()), ep, learner.tau, {})[0] for ep in saved]
+    want = [learner.respond(v) for v in x]
+    for _ in range(50):
+        taught = 0
+        for ep, v, w in zip(saved, x, want, strict=True):
+            if actor.reader.code == pp.READER_CODE_VRLS:
+                return used  # this rule changes weights at every lesson: it never settles
+            value = {"turns": ep, "neuron_mask": [True] * len(learner.neurons)}
+            taught += actor._reader_label_1a(value, actor.last_event_id, v, learner.respond(v), w)
+        used += taught
+        if not taught:
+            break
+    return used
+
+
+def main(arm, seed):
+    from snn_data_lake.engine import brain as eb
+    from snn_data_lake.instruments import growth_confirm as gc
+    from snn_data_lake.readout import taught_problems as tp
+    from snn_data_lake.substrate import home
+
+    if seed not in (gc.EXPOSED if arm == "grown" else range(261300, 261316)):
+        raise SystemExit(f"REFUSED: {seed}")
+    P, began = tp.PROBLEMS["c1d"], time.process_time()
+    with home.throwaway_home():
+        brain = gc.make(seed) if arm == "grown" else eb.make_brain(seed=seed, persist=True)
+        try:
+            if arm == "grown":
+                gc.open_first(brain, seed, ("c1d",))
+                gc.teach(brain, "c1d", seed, "learned", gc.EPOCHS)
+            else:
+                taught(brain, {"raw": "event.v1/raw"}.get(arm, "event.v3/vrls160"), seed)
+            actor = brain._g9_actors["c1d"]
+            out = {"arm": arm, "seed": seed, "units": len(actor.units), "cpu_s": round(time.process_time() - began)}
+            out["solved"], out["rows"] = actor.reader.solved is not None, []
+            if out["solved"]:
+                saved = actor.saved_episodes()
+                unseen = {ep[-1].text for split in ("future", "validation") for ep in P.episodes(seed, split)}
+                unseen = [[[t, "probe", None]] for t in sorted(unseen - {ep[-1][0] for ep in saved})]
+                first, first_unseen = [[actor.read_held(e) for e in eps] for eps in (saved, unseen)]
+                start, f = actor.snapshot(), tp.COMBO_FAMILIES["c1d"]
+                pq = [(p, q) for p in f["P"] for q in f["Q"]]
+                truth = {ep[-1].text: ep[-1].label for split in ("future", "validation") for ep in P.episodes(seed, split)}
+                right = [a == truth[ep[-1][0]] for a, ep in zip(first_unseen, unseen, strict=True)]
+                out["unseen_right"] = [sum(right), len(right)]
+                ways = [("case", pq), ("settle", pq), ("one", pq), ("mixed", pq[:2]), ("word", [(w,) for w in f["R1"]])]
+                for way, words in ((way, words) for way, cases in ways for words in cases):
+                    if True:
+
+                        def covered(ep, words=words):
+                            return set(words) <= set(ep[-1][0].split())
+
+                        actor.rollback(start)
+                        texts = [k for k, ep in enumerate(saved) if covered(ep)]
+                        old = "GREET" if way == "word" else first[texts[0]]
+                        ks = [k for k in texts if first[k] == old][: 1 if way == "one" else None]
+                        if way == "mixed":
+                            ks = [k for k in range(len(saved)) if first[k] == old][::2]
+                        t = time.process_time()
+                        n = actor._correct_texts([saved[k] for k in ks], FLIP[old], actor.last_event_id)
+                        if way == "settle":
+                            n += settle(actor, saved)
+                        t = round(time.process_time() - t, 1)
+                        now, now_unseen = [[actor.read_held(e) for e in eps] for eps in (saved, unseen)]
+                        inside = [k for k, ep in enumerate(unseen) if covered(ep)]
+                        outside = [k for k in range(len(unseen)) if k not in inside]
+                        out["rows"].append({
+                            "way": way, "words": words, "old": old, "texts": len(ks), "lessons": n, "cpu_s": t,
+                            "fixed": sum(now[k] == FLIP[old] for k in ks),
+                            "moved": sum(now[k] != first[k] for k in range(len(saved)) if k not in ks),
+                            "new_kind": [sum(now_unseen[k] == FLIP[old] for k in inside), len(inside)],
+                            "new_kind_before": sum(first_unseen[k] == FLIP[old] for k in inside),
+                            "lost": sum(right[k] and now_unseen[k] != first_unseen[k] for k in outside),
+                            "new_other_changed": [sum(now_unseen[k] != first_unseen[k] for k in outside), len(outside)],
+                        })
+                actor.rollback(start)
+        finally:
+            brain.close()
+    print(json.dumps(out))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], int(sys.argv[2]))

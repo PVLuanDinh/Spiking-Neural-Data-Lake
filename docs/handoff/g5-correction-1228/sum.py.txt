@@ -1,0 +1,25 @@
+"""Print the looks' table. usage: python -P sum.py.txt ROWS.jsonl"""
+
+import json
+import re
+import statistics
+import sys
+from collections import defaultdict
+
+agg = defaultdict(list)
+for line in open(sys.argv[1], encoding="utf-8"):
+    run, by = json.loads(line), defaultdict(list)
+    for way, _, fixed, moved, held, lessons in run["rows"]:
+        by[way].append((fixed, len(moved), held, lessons))
+    for way, rows in by.items():
+        agg[re.sub(r"[ _]+\d{6}(\.npz)?$", "", run["file"]), way].append((rows, run["held"]))
+for (name, way), seeds in agg.items():
+    rows = [r for s, _ in seeds for r in s]
+    print(
+        name,
+        way,
+        f"seeds {len(seeds)} clean {[sum(f and not m for f, m, *_ in s) for s, _ in seeds]}",
+        f"unfixed {sum(not r[0] for r in rows)} moved mean {statistics.mean(r[1] for r in rows):.2f}",
+        f"most {max(r[1] for r in rows)} never-taught {statistics.mean(r[2] for r in rows):.2f} of {seeds[0][1]}",
+        f"lessons median {statistics.median(r[3] for r in rows)}",
+    )

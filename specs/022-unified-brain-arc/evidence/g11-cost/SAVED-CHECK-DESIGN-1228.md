@@ -3,7 +3,7 @@
 Status: r4, 2026-12-28. SIGNED as a design by A (07:45Z) and B (07:44Z); their edits are in. The build may start.
 BUILT, off by default, at
 876a11c6c: `readout/saved_reads.py`, turned on by `Brain.saved_reads_on` (`shared_home.teach(saved=True)`),
-refused on the live home. What the build settled is in section 7. Not yet confirmed by C and D.
+refused on the live home. What the build settled is in section 7. 
 Times are cloud times (Xeon 2.10 GHz, 4 cores, 1 thread per process, Python 3.15.3t), practice brains of the
 exposed seed 9900 only.
 
@@ -178,9 +178,19 @@ cannot change the rounding.
   each check. Same refusal, same problem and items, population, carriers, rows and counts equal. Three things
   are planted and named: the labels of the held texts, the silence test before the judge (it would refuse a loud
   unit first), and in the limited run `always` and `beside` at 0, so that only the marks can find it.
-- **The shadow run on the final code**: RUNNING.
+- **The shadow run on the engine's own code** (500697c11's comparison, seed 9900, the third problem of a practice brain with
+  two solved ones, taught by `shared_home.teach(saved=True)`, side by side set to 0): SOLVED with 99 units, 71 checks of both
+  problems at once, 23 after a change of units, every one held against full reads: **0 differences**. Outside the
+  full reads of rule (f): 17,664 answers in full, 1,737 s; limited 76 s. Only the first check read everything
+  ("nothing kept"). All others found nothing touched and read the 8 of rule (e); each row names its reason (shadow2.log).
+- **What rule (f) costs, OPEN for A and B.** Built: full before every commit. That problem had 8 attempts, so 8 full
+  reads, of which 2 had new units or the solve. Reviewer C's problem that stayed unsolved: 64 against 15. At 25 problems, at up to
+  50 minutes a full read (estimate), that is 53 hours against 13 for one such problem. C's cheaper form: full with
+  new units or a solve, and once more when a run ends on a commit that was not. Its limit: that last read comes after the
+  commit, so a miss there closes learning and is reported, but the lessons are already saved.
 - **"Eleventh admission"**: no such code exists in the engine. The wording stands only in the threads of A and B and is
   replaced by this text.
-- **At the join with batch 18** (PR 253): `_g9_saved_outputs` must ask `actor.newest_label(ep)` where it reads `ep[-1].label`, or a
-  corrected answer counts as lost. Batch 20 changes the judge and the held reads too. D reads that join.
-- C and D read the build on this branch, not in batch 15.
+- **Joined with batches 16 to 20** (275da228d): a corrected answer counts as right (`newest_label`), with a test. Night practice
+  in pieces refuses `saved`: its judge stops after each text and the limited check has no stop inside.
+- **Off switch** (P3): owner this thread, expires 2027-02-28.
+- C and D confirmed the build on batch 15 (fb26c94e5; D with nothing open, C with three folds, made here). The join needs their word.

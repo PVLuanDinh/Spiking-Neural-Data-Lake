@@ -21,13 +21,13 @@ from test_multi_problem_port_2di import _two
 from test_r2_replay_hydration import _private_brain
 
 from snn_data_lake.growth.grower import REFUSAL_KIND
-from snn_data_lake.growth.growth_loop import LedgerError
+from snn_data_lake.growth.growth_loop import LedgerError, held_items
 from snn_data_lake.instruments import g11_cost as g
 from snn_data_lake.instruments import growth_confirm, shared_home
 from snn_data_lake.readout import posed_problem
 from snn_data_lake.readout import saved_reads as sr
 from snn_data_lake.readout.posed_problem import PosedRefused
-from snn_data_lake.readout.taught_problems import PROBLEMS
+from snn_data_lake.readout.taught_problems import PROBLEMS, growth_problem
 from snn_data_lake.substrate import home
 
 PID = "ii.xor"
@@ -501,3 +501,41 @@ def test_a_miss_inside_the_commit_is_a_crash_and_refuses_no_problem(monkeypatch)
             assert shared_home.outcome(brain, TWO)["restarts"] == ["crash"]
         finally:
             brain.close()
+
+
+def test_a_corrected_answer_counts_as_right_in_both_checks(monkeypatch):
+    """C 2026-12-28: asked for the first lesson's label, it took a correction for a loss."""
+    _small(monkeypatch)
+    with home.throwaway_home():
+        brain = growth_confirm.make(9900)
+        try:
+            shared_home.mark(brain.grower.ledger)
+            _exams(monkeypatch, {ONE: 9})
+            assert shared_home.teach(brain, ONE, 9900, saved=True).state == "SOLVED"
+            for turns in brain._g9_actors[ONE].saved_episodes():
+                actor = brain._g9_actors[ONE]
+                new = next(x for x in actor.reader.labels if x != actor.read_held(turns))
+                when = {"teacher": "test:luan", "time": "2026-12-28T06:00:00Z"}
+                if brain.correct_posed(ONE, turns, new, **when)["op"] == "correct":
+                    break
+            else:
+                pytest.fail("no text could be corrected")
+            full = held_items(brain, growth_problem(ONE), 9900)
+            assert brain._g9_saved_outputs(brain._g9_actors, [ONE])[ONE][1] == full
+            assert True in full
+        finally:
+            brain.close()
+
+
+def test_practice_in_pieces_refuses_the_limited_check():
+    """Its judge stops after each text; the limited check has no stop inside."""
+    with pytest.raises(ValueError, match="`saved` has no stops"):
+        shared_home.night_practice([ONE], 9900, piece=5, saved=True)
+
+
+def test_the_live_home_refuses_the_limited_check(monkeypatch):
+    with _port_brain() as (brain, _):
+        monkeypatch.setattr(brain, "_g9_on_live_home", lambda: True)
+        with pytest.raises(PosedRefused, match="SAVED_READS: never on the live home"):
+            brain.saved_reads_on()
+        assert brain._g9_saved is None

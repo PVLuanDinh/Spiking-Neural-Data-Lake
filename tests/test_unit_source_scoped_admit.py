@@ -173,7 +173,8 @@ def _plant_out(brain, q, w_in=False):
         if w_in
         else replace(u, out=(0.5 * u.sign,) + tuple(u.out[1:]))
     )
-    pop.units = tuple(pop.units[:k]) + (moved,) + tuple(pop.units[k + 1 :])
+    with pop.judging():  # PLANTED past the out-of-trial guard, which refuses this write
+        pop.units = tuple(pop.units[:k]) + (moved,) + tuple(pop.units[k + 1 :])
     return uid, moved
 
 
@@ -237,10 +238,12 @@ def test_r_planted_out_change_on_a_solved_composite_is_refused_at_step_3(monkeyp
         def moved_out(self, value, birth_records, population):
             staged = staged_onto(self, value, birth_records, population)
             if move and self.factory["problem_id"] == q:
-                staged.units = tuple(
+                moved = tuple(
                     replace(u, out=tuple(v + 1e6 * u.sign * (i == 0) for i, v in enumerate(u.out)))
                     for u in staged.units
                 )
+                with staged.population.judging():  # past the out-of-trial guard, to reach step 3
+                    staged.units = moved
             return staged
 
         monkeypatch.setattr(pp.PosedActor, "admitted_onto", moved_out)
