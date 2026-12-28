@@ -807,8 +807,11 @@ def night_practice(
             raise RuntimeError(f"NIGHT_NOT_READY: {pid} ended void, so this home is void")
         if ledger.flat_rule() is None:
             mark(ledger)
-        begun = (START_KIND, combined_skill.BUILD_KIND)
-        started = [r["problem_id"] for r in ledger.events() if r.get("kind") in begun]
+        begun = combined_skill.begun(ledger)
+        if begun and not combine:  # `teach` would grow neurons for a group's reader
+            raise RuntimeError(f"COMBINED_BEGUN: {begun} isn't finished, go on with combine=True")
+        started = [r["problem_id"] for r in ledger.events() if r.get("kind") == START_KIND]
+        started = [*begun, *started]
         if picker is not None:  # a picked one may have been stopped before its first start
             started += picker.hold(brain, problems, seed)
         else:  # another brain's picker in this process may have left them with few lessons
