@@ -225,6 +225,12 @@ EXEMPT = {
         "homes only. A governed measurement instrument, not a mechanism, never reached from a live root. Consumers: "
         "tests/test_g9_feed_controls.py and run_selfchecks.",
     ),
+    "g9_path_arms": (
+        "permanent",
+        "G9's path arms (g9-campaign-prereg-DRAFT.md 2.1): A1, A4 and its shuffled control, A0c, A3c, A0a and A3a, each "
+        "A0's pose with one path of the posed read changed, for g9_arms in scratch homes only. A governed measurement "
+        "instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g9_path_arms.py and run_selfchecks.",
+    ),
     "g9_screen": (
         "permanent",
         "G9's screen driver (g9-first-counted-run-SIGNOFF-DRAFT-1223.md S5): four arms per seed through g9_recut_run.run_row "

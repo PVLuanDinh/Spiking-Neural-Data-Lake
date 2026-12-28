@@ -1243,7 +1243,7 @@ def posed_source(value):
         need(f["population_origin"] in {"born", "constructed"}, "named real population origin")
         check_reader_lr(f)  # G3 N37.0: the bound reader rate, typed (a one-way door)
         if "path" in f:  # a G9 path arm: one path of this problem's read is changed
-            from snn_data_lake.instruments.g9_path_arms import check_path
+            from snn_data_lake.readout.posed_path import check_path
 
             need(check_path(f) is None, f"G9_PATH: {check_path(f)}")
         rb = f.get("reader_band")  # POSED-READER BAND row r1: the ratchet marker, exact shape
@@ -3250,9 +3250,9 @@ class PosedActor:
         """The module that changes one path of this problem's read (a G9 arm), or None."""
         if "path" not in self.factory:
             return None
-        from snn_data_lake.instruments import g9_path_arms
+        from snn_data_lake.readout import posed_path
 
-        return g9_path_arms
+        return posed_path
 
     def _event_percept_check(self, value):
         """T131 reader_code (lens D fold 2026-12-15): the E.S1 reader refuses a percept with no fired

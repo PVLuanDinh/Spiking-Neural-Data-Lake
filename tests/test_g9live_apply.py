@@ -221,12 +221,25 @@ LIVE_ONLY_CENSUS = {
         "CHAT_POSED_LIVE",
         "test_posed_chat_answer::test_chat_reads_no_posed_reader_on_the_live_home",
     ),
+    # 2026-12-28 (G9 path arms): three sites, one refusal name, as reader_code's three
+    "_g9_trace_marker path bind": (
+        "G9_PATH_LIVE",
+        "test_g9_path_arms::test_the_live_home_refuses_a_changed_path",
+    ),
+    "_g9_replay_event path bind row": (
+        "G9_PATH_LIVE",
+        "test_g9_path_arms::test_a_changed_path_replayed_on_the_live_home_is_refused",
+    ),
+    "_g9_restore_carriers path carrier": (
+        "G9_PATH_LIVE",
+        "test_g9_path_arms::test_a_saved_changed_path_is_refused_alone_on_the_live_home",
+    ),
 }
 
 
 def test_the_live_predicate_census_is_complete_and_every_red_exists():
-    """B condition 1: src reads `_g9_on_live_home` at exactly 19 call sites in engine/brain.py (the
-    census's 21 lines name the refusals those sites gate), every refusal text exists in src, and
+    """B condition 1: src reads `_g9_on_live_home` at exactly 22 call sites in engine/brain.py (the
+    census's 24 lines name the refusals those sites gate), every refusal text exists in src, and
     every covering red exists as a test function. (growth_loop.py's two reads are pinned in
     test_only_tests_can_switch_the_live_predicate_off.)"""
     import ast
@@ -252,7 +265,8 @@ def test_the_live_predicate_census_is_complete_and_every_red_exists():
     # its red. PR 117 also moves this count (to 10): whichever lands second re-measures.
     # 2026-12-22, landing batch 4: both, measured on the merged tree: 14 + PR 102's four = 18.
     # RE-PIN dated 2026-12-27 (needs A+B to sign): 18 + `_posed_answer` = 19.
-    assert len(calls) == 19, len(calls)
+    # RE-PIN dated 2026-12-28 (needs A+B to sign): 19 + G9_PATH_LIVE's three sites = 22.
+    assert len(calls) == 22, len(calls)
     for refusal, red in LIVE_ONLY_CENSUS.values():
         assert f"{refusal}:" in brain_src, refusal
         mod, fn = red.split("::")
