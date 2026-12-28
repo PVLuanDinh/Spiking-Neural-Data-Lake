@@ -111,9 +111,11 @@ def lift_void(brain, said):
     `said`: the owner's words that allow it; they stand in the row. Allowed once in a home's life, in a new
     process (the fault closed the old one's learning), and only if the brain, as its journal rebuilt it, still
     has every answer right that it had right when it solved each problem: the taught texts of the first epoch,
-    not the exam's, and answers, not weights. Problems already ended void stay
-    ended. The home may practise again, but never counts for a measured claim (reviewer F, 2026-12-28): what
-    the faulty core taught earlier can answer right from another state; the row says so. P3 disposition, dated 2026-12-28: no caller; gone or in use by 2027-02-28. Returns the row."""
+    not the exam's, and answers, not weights. A combined skill has no such record yet, so a home that holds one
+    is refused by name. Problems already ended void stay ended. The home may practise again, but never counts
+    for a measured claim (reviewer F, 2026-12-28): what the faulty core taught earlier can answer right from
+    another state; the row says so. P3 disposition, dated 2026-12-28: no caller; gone or in use by 2027-02-28.
+    Returns the row."""
     from snn_data_lake.growth.growth_loop import held_items
     from snn_data_lake.readout.taught_problems import growth_problem
 
@@ -778,6 +780,7 @@ def night_practice(
     piece=None,
     picker=None,
     relearn=False,
+    combine=False,
     **settings,
 ):
     """The brain's `night_practice` argument: each night teaches one whole problem of the list, in its order.
@@ -788,7 +791,10 @@ def night_practice(
     `picker`: a `curiosity_pick.Picker` names the next problem once no started one is open, or none; the list
     is then one whose lessons arrive over time. None = the list's order (P3: owner the architecture thread, gone by
     2027-02-28 unless a list run uses it). `relearn`: a night that finds refused problems teaches one of them its
-    saved lessons again (`Brain.relearn_posed`) and does nothing else (P3: off; gone by 2027-02-28 with it)."""
+    saved lessons again (`Brain.relearn_posed`) and does nothing else (P3: off; gone by 2027-02-28 with it).
+    `combine`: a problem that two solved ones explain gets a group that hears their answers (`combined_skill`),
+    before anything is grown for it."""
+    from snn_data_lake.instruments import combined_skill
     from snn_data_lake.readout.posed_problem import PosedRefused
     from snn_data_lake.readout.taught_problems import GS_PROBLEMS
 
@@ -813,17 +819,19 @@ def night_practice(
             if getattr(brain, name, None):  # `teach` would end a listed problem for good
                 raise RuntimeError(f"NIGHT_NOT_READY: {name} is set, no problem was opened")
         ledger = brain.grower.ledger
-        # each would end, or crash on, every listed problem from here on. So a brain with a solved combined
-        # problem or a marked pairs group can't practise at night yet: who joins them changes this first
+        # each would end, or crash on, every listed problem from here on. A combined problem is on the list
+        # when its id is a `gs.` one that this process knows
         for row in ledger.rows():
             pid = row.get("problem_id")
             if row.get("state") == "SOLVED" and pid not in GS_PROBLEMS:
                 raise RuntimeError(f"NIGHT_NOT_READY: {pid} was solved, but is not on the list")
-            if row.get("reason") == CORE_VOID:
-                raise RuntimeError(f"NIGHT_NOT_READY: {pid} ended void, so this home is void")
+        if (void := void_row(ledger)) is not None:
+            pid = void["problem_id"]
+            raise RuntimeError(f"NIGHT_NOT_READY: {pid} ended void, so this home is void")
         if ledger.flat_rule() is None:
             mark(ledger)
-        started = [r["problem_id"] for r in ledger.events() if r.get("kind") == START_KIND]
+        begun = (START_KIND, combined_skill.BUILD_KIND)
+        started = [r["problem_id"] for r in ledger.events() if r.get("kind") in begun]
         if picker is not None:  # a picked one may have been stopped before its first start
             started += picker.hold(brain, problems, seed)
         else:  # another brain's picker in this process may have left them with few lessons
@@ -839,6 +847,9 @@ def night_practice(
 
         for pid in in_turn():
             before = len(_rows(ledger, pid, START_KIND))
+            fresh = not before and not ledger.run_ended(pid)  # a void end may stand without a start
+            if combine and fresh and combined_skill.combine(brain, pid, seed):
+                return
             teach(brain, pid, seed, exam=exam, source=source, floor=floor, piece=piece, **settings)
             if len(_rows(ledger, pid, START_KIND)) > before:
                 ends = [r.get("reason") for r in ledger._problem_rows(pid) if r["op"] == "state"]

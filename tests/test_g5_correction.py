@@ -216,6 +216,7 @@ LABEL_READS = {
         + ("cq_tshuf_screen", "posed_control_seed"),
         OWN,
     ),
+    "instruments/combined_skill.py": {"_exam": OPEN, "_tried": OPEN, "_look": OPEN},
     "instruments/curiosity_pick.py": {"Picker.pick": OPEN},
     "instruments/g9_feed_controls.py": {"_active_lines": OWN, "source_check.check": OWN},
     "instruments/g9_recut_run.py": {"among_taught": OWN},

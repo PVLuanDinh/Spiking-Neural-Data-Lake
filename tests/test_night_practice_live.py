@@ -14,6 +14,7 @@ from test_r2_replay_hydration import _close_for_restart
 from snn_data_lake.engine import learn_daemon
 from snn_data_lake.engine.brain import Brain, make_brain
 from snn_data_lake.infra.cockpit import Acts, Turns
+from snn_data_lake.instruments import combined_skill
 from snn_data_lake.instruments import shared_home as sh
 from snn_data_lake.substrate import home
 from snn_data_lake.training import many_brains as mb
@@ -329,13 +330,19 @@ def test_one_void_end_can_be_lifted_once_and_only_with_every_answer_kept(monkeyp
                 with pytest.raises(sh.LedgerError, match="VOID_LOST"):
                     sh.lift_void(brain, "yes")
             assert sh.void_row(ledger)["problem_id"] == third
+            night = sh.night_practice([third, TWO], SEED, combine=True, **OLD)
+            with pytest.raises(RuntimeError, match=f"NIGHT_NOT_READY: {third} ended void"):
+                night(brain)
             row = sh.lift_void(brain, "Luan: go on")
             assert row["problem_id"] == third and row["still_right"][ONE] > 0
             assert [pid for pid, _ in row["voids"]] == [third, "gs.t2.p3.0"]
             assert row["counts_for_a_claim"] is False
             assert sh.void_row(ledger) is None
-            sh.teach(brain, TWO, SEED, **OLD)  # the home teaches again
-            assert ledger.ledger(TWO).state == "SOLVED"
+            asked = []
+            monkeypatch.setattr(combined_skill, "combine", lambda b, pid, s: asked.append(pid))
+            night(brain)  # it practises again, and the void one stays ended
+            assert ledger.ledger(TWO).state == "SOLVED" and asked == [TWO]
+            assert ledger.ledger(third).state == "UNSOLVED"
             _void(brain, "gs.t1.q3.0")
             with pytest.raises(sh.LedgerError, match="VOID_TWICE"):
                 sh.lift_void(brain, "yes")
