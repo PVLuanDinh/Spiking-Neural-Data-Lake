@@ -402,6 +402,12 @@ def teach(
 
     if ledger.run_ended(problem_id) and not next_draw():
         return ledger.ledger(problem_id)
+    if any(brain._g9_solved_composites_of(p) for p in brain._g9_actors if p in tp.GS_PROBLEMS):
+        # its growth would be refused (COMPOSITE_PART_TRIAL), and that ends a problem for good
+        raise LedgerError(
+            "SHARED_MARKED_GROUP: a solved group hears a problem of this population; no other can be "
+            "taught here before a trial can hold such a group (alpha route owed line (b))"
+        )
     if problem_id in brain.grower.problems:  # after an error in this process: write nothing
         raise LedgerError(f"SHARED_HELD: this process ran {problem_id!r}; go on in a new one")
     _solved(ledger, problem_id)

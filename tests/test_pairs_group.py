@@ -506,6 +506,15 @@ def test_a_group_hears_two_problems_that_were_grown_on_the_shared_population(sha
     own = [mark["held_out_records"][mark["parts"][p]["held_out"]]["items"] for p in parts]
     seen_pairs = {tuple(o[i % len(o)][0] for o in own) for i in range(len(questions))}
     assert seen_pairs == set(itertools.product(LABELS, repeat=2))
+    # no trial can touch a part of a marked group yet (alpha route, owed line (b)), so the next
+    # problem is refused before a row of it is written: refused later, it would be lost for good
+    before = brain.grower.ledger.events()
+    with pytest.raises(LedgerError, match="SHARED_MARKED_GROUP"):
+        small.sh.teach(brain, AFTER, small.SEED)
+    assert AFTER not in brain.grower.ledger.problem_ids()
+    assert brain.grower.ledger.events() == before and AFTER not in brain._g9_actors
+    done = brain.grower.ledger.ledger(small.ONE)
+    assert small.sh.teach(brain, small.ONE, small.SEED) == done  # a finished one is told as before
     # and a restart keeps the mark
     records = [brain.held_output_record(p) for p in (*parts, GROUP)]
     again = small._restarted(brain)
