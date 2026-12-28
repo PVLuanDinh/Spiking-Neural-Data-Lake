@@ -22,7 +22,10 @@ from snn_data_lake.sensorimotor import web_think
 
 LESSON_KIND = "list_lesson"  # a problem's lessons that arrived together, in their order
 LOOK_KIND = "curiosity_look"  # an evening's look: what it found, and the problem it named
-GROWN = 128  # lessons a grown step needs; nobody has measured fewer (design section 6)
+#: Lessons a grown step waits for. Measured on eight practice brains with one-step problems (A and B, 2026-12-28): 7 of 8
+#: right at 96, 6 of 8 at 64, 8 of 8 at 128. 96 met the bar set before; nobody showed that it is enough, and for two-step
+#: problems and fuller brains it is an assumption. Back to 128 if 3 of the first 8 one-step tries at 96 to 127 lessons fail.
+GROWN = 96
 #: the word pairs one simple step can hear: p or q with one of the three six-word places
 STEPS = tuple(itertools.product((0, 1), (2, 3, 4)))
 
