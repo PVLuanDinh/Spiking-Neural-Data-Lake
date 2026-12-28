@@ -821,6 +821,8 @@ class Ledger:
 
             body["pre"], body["depth"] = link_rows(unit), int(unit.depth)
             body["chain"] = int(unit.chain)
+        if unit.cell:  # a memory unit only, inside the digest too
+            body["cell"] = unit.cell
         digest = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
         # the label fields come from the label record (LABEL_FIELDS is G7's tuple, imported, never copied);
         # position is a tuple in the record and a list after the lake's JSON, so it is stored as the list

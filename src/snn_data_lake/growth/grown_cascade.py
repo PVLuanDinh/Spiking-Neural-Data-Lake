@@ -466,6 +466,7 @@ def unit_from_birth_row(row):
         pre=pre,
         depth=int(row.get("depth", 0)),
         chain=int(row.get("chain", 0)),
+        cell=row.get("cell", ""),
     )
 
 
