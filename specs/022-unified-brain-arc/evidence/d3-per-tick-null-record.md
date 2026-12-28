@@ -89,3 +89,5 @@ RETEST-RECORD: d3-per-tick-threshold | axis=units | units=2560 | result=null | o
   hook, and the two reads in `engine/brain.py`. **Kept:** the refusal to restore a record that names either rule.
 - **Last commit that holds the code:** ba57425ae431fd254eee1f95ef53467f48195301. `e1_run.py`, `e1_ampctl.py`, `retest2560.py` and
   `retest2560_twin.py` run there and not after it.
+- **Scripts:** the 22 finished D2 and D3 scripts under `docs/handoff/d2/` and `docs/handoff/d3/` left the tree the same day (P4c:
+  no build outside the brain's tree). Commit 423ed712bd44eb3ed5c4d1f2f96cbb0128ef80ea holds all of them. Rows, outputs and texts stay.
