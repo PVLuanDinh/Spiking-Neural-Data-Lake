@@ -5,12 +5,14 @@ here, and nothing here gives a problem another one's units (that is G10's build)
 
 import contextlib
 import copy
+import functools
 import json
 import math
 import os
 import threading
 import time
 import traceback
+from pathlib import Path
 
 from snn_data_lake.growth.grower import (
     COMMIT_KIND,
@@ -300,7 +302,15 @@ def _pieces_too_small(ledger, problem_id, taught, piece):
         )
 
 
-def _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core=None, piece=None):
+@functools.cache  # once: the files may change under a process that runs on
+def _loaded():
+    """The bytes of every source file and compiled module this process runs."""
+    return gc.source_digest(Path(gc.__file__).resolve().parents[1])
+
+
+def _start(
+    brain, problem_id, seed, seen, exam, source, quiet, floor, core=None, piece=None, saved=False
+):
     """Amendment (p) 9 points 4 to 6: write this start's row, or refuse it before anything is written.
     `_end`'s answer."""
     ledger = brain.grower.ledger
@@ -334,6 +344,7 @@ def _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core=None,
         "quiet": quiet,
         "floor": floor,
         **({} if core is None else {"core": core}),
+        **({"saved": "touched.v1"} if saved else {}),
         "code": code,
         "machine": [machine, _boot_id()],
         "check": check,
@@ -460,6 +471,7 @@ def teach(
     floor=None,
     core=None,
     piece=None,
+    saved=False,
 ):
     """Pose one problem and run it: a further draw only when the last one is used up. Its ledger record.
     Called again after a stop it goes on where the ledger stands (amendment (p) 9); a problem that is
@@ -468,7 +480,8 @@ def teach(
     attempt after a whole epoch that taught it nothing (amendment (p) 13), None never; `floor`: "floor99.v1" makes the first growth 99
     units (amendment (p) 14), None nine; `core`: "many_brains.v1" lets the training core teach the trials (WIRING-NOTE-r2),
     "many_brains.v2" the live attempts too (STEP-2-r2),
-    None never. All five stay the same at every start of one problem."""
+    None never. All five stay the same at every start of one problem. `saved`: old problems are read by the
+    limited check (row G11, readout/saved_reads.py), which changes what is read and no answer."""
     # `piece`: how many lessons a tick of a night in pieces teaches, for the start row; None: not in pieces.
     # in pieces only the time spent practising counts, not the ticks and days between
     clock = time.monotonic if piece is None else time.thread_time
@@ -490,6 +503,7 @@ def teach(
     from snn_data_lake.growth.batch_reconciler import reconcile_batches
     from snn_data_lake.readout import taught_problems as tp
     from snn_data_lake.readout.posed_problem import PosedRefused
+    from snn_data_lake.readout.saved_reads import SavedReadsMissed
 
     ledger, rec = brain.grower.ledger, None
     actor = brain._g9_actors.get(problem_id)
@@ -540,6 +554,17 @@ def teach(
 
         return note
 
+    def crashed(exc, cause=CRASH):
+        row = {
+            "kind": FAULT_KIND,
+            "problem_id": problem_id,
+            "start": len(_rows(ledger, problem_id, START_KIND)),
+            "cause": cause,
+            "error": f"{type(exc).__name__}: {exc}",
+        }
+        with contextlib.suppress(Exception):  # a row that can't be written: a stop
+            ledger.record_event(row)
+
     if ledger.run_ended(problem_id) and not next_draw():
         return ledger.ledger(problem_id)
     if problem_id in brain.grower.problems:  # after an error in this process: write nothing
@@ -548,9 +573,14 @@ def teach(
     for row in ledger.rows():  # A+B 2026-12-27: a void end voids its home, with or without the core
         if row.get("reason") == CORE_VOID:
             return ended(CORE_VOID, refusal=row["refusal"])
+    if saved and brain._g9_saved is None:  # refused before anything is written
+        brain.saved_reads_on()
+    if not saved and brain._g9_saved is not None:
+        raise LedgerError("SHARED_SAVED: the limited check is on in this brain, say saved=True")
+    brain.saved_reads_settle(start={"source": _loaded(), "core": core})
     if piece is not None:
         _pieces_too_small(ledger, problem_id, _point(brain, problem_id)[1], piece)
-    end = _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core, piece)
+    end = _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core, piece, saved)
     if end is not None and not solved():
         return ended(end)
     posed = keep = False
@@ -578,6 +608,11 @@ def teach(
             return ended(CORE_VOID, refusal=f"{problem_id}: {cause}")
         # `keep`: its trial was refused as it was taken up, after the pose
         posed = posed or (keep and problem_id in brain.grower.problems)
+        try:
+            brain.saved_reads_settle()
+        except SavedReadsMissed as miss:  # no end: the row says what was found
+            crashed(miss)
+            raise
         return ended(REFUSED if posed else BRAIN_LOST, refusal=f"{type(exc).__name__}: {exc}")
     except Paused as pause:
         start = len(_rows(ledger, problem_id, START_KIND))
@@ -591,15 +626,7 @@ def teach(
         if core is not None and not machine and _raised_in_core(exc):
             brain._r2_close("training core", exc)
             return ended(CORE_VOID, refusal=f"{problem_id}: {type(exc).__name__}: {exc}")
-        row = {
-            "kind": FAULT_KIND,
-            "problem_id": problem_id,
-            "start": len(_rows(ledger, problem_id, START_KIND)),
-            "cause": MACHINE_FAULT if machine else CRASH,
-            "error": f"{type(exc).__name__}: {exc}",
-        }
-        with contextlib.suppress(Exception):  # a row that can't be written: a stop
-            ledger.record_event(row)
+        crashed(exc, MACHINE_FAULT if machine else CRASH)
         raise
     return rec
 
@@ -891,6 +918,8 @@ def night_practice(
 
     if piece is not None and settings.get("core") is not None:
         raise ValueError("practice in pieces is taught by the engine alone, not by `core`")
+    if piece is not None and settings.get("saved"):
+        raise ValueError("practice in pieces reads old problems in full: `saved` has no stops")
     return night if piece is None else Pieces(night, piece)
 
 

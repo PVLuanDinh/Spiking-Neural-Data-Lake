@@ -1223,6 +1223,7 @@ class Held:
     read: object
     texts: tuple = ()
     assert_silent: bool = True
+    item: tuple | None = None  # (problem id, seed), where the limited check can read it (row G11)
 
 
 def _held_state(learner):
@@ -1610,6 +1611,7 @@ class Grower:
                 "faulted": False,  # a run raised mid-trial: no further run until posed again
                 "since": (),  # the units admitted since the last commit: the trial
                 "trial_reads": [],  # report only: held items lost at each admit of the trial
+                "full": False,  # the read before a commit: the limited check reads everything
                 "refused": 0,  # retention-refused trials in the current run
                 "in_a_row": 0,  # of those, since the run's last commit
             }
@@ -1667,6 +1669,8 @@ class Grower:
             built.on_solve = self._solve_snapshot
         if held:
             built.before_attempt = self._open_trial
+            if hasattr(learner, "saved_reads"):
+                built.before_end = lambda: learner.saved_reads(False)
             built.terminal_report = lambda: {"concurrent_discards": self._concurrent(problem_id)}
             inner = built.run
 
@@ -2037,11 +2041,13 @@ class Grower:
     # ---- the binding retention read (record section 18, decided lines 4-6) ----
     def _held_now(self, pid):
         # the fork's current state: the trial when open
-        state = _held_state(self.problems[pid].learner)
-        return {
-            other: tuple(bool(x) for x in h.read(state))
-            for other, h in self._held[pid]["held"].items()
-        }
+        state, held = _held_state(self.problems[pid].learner), self._held[pid]["held"]
+        many = getattr(state, "held_items_many", None)
+        if many is not None and all(h.item for h in held.values()):
+            now = many([h.item for h in held.values()], self._held[pid]["full"])
+            if now is not None:
+                return {other: now[h.item[0]] for other, h in held.items()}
+        return {other: tuple(bool(x) for x in h.read(state)) for other, h in held.items()}
 
     def _retention_loss(self, pid):
         """None, or which held items (right at the pose's baseline) the current state (the trial,
@@ -2159,13 +2165,21 @@ class Grower:
         the trial row; the next pose's `_finish_trials` writes the rows (an unfinished trial). A
         trial that wrote outside what a trial may write (the committed learner untouched) is dropped
         like a refused one and RAISES; it is not counted toward amendment (i)'s stop."""
+        from snn_data_lake.readout.saved_reads import SavedReadsMissed
+
         pid, held, learner = loop.problem_id, self._held[loop.problem_id], loop.learner
         units = held["since"]
         fault = learner.trial_fault()
         if fault is not None and fault[0] == "committed":
             learner.trial_discard()
             self._refuse_taught(pid, units, f"trial fork: {fault[1]}", False, "taught trial fork")
-        lost = None if fault is not None else self._retention_loss(pid)
+        # row G11, rule 3 (f): everything before a solve, and before a commit if anything but a lesson
+        # happened since the last full read; a run that ends reads the rest (`before_end`)
+        held["full"] = True if solved else "commit"
+        try:
+            lost = None if fault is not None else self._retention_loss(pid)
+        finally:
+            held["full"] = False
         if fault is None and lost is None:
             gained, gone = {}, {}
             for other, now in held.pop("now").items():  # the read just judged
@@ -2196,6 +2210,8 @@ class Grower:
                 # home latched: VOID. A row with no equal closed bracket is never written (R-CLOSE-BODY)
                 try:
                     learner.trial_commit(body)
+                except SavedReadsMissed:  # no verdict on the batch: a crash, the latch is closed
+                    raise
                 except Exception as exc:
                     # C 2026-12-06: the door re-checks under its lock and may DISCARD at the commit
                     # (a chat turn landed after our trial_fault): that is the trial/concurrent
@@ -2215,6 +2231,8 @@ class Grower:
                             "taught commit",
                         )
                     self.ledger.record_event({"kind": COMMIT_KIND, **body, **row})
+                    if hasattr(learner, "saved_reads"):
+                        learner.saved_reads(True)
             else:
                 self.ledger.record_event({"kind": COMMIT_KIND, **body, **row})
                 try:

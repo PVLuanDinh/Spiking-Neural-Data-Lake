@@ -1100,6 +1100,11 @@ class Brain:
         # verdict or 2027-03-31, whichever comes first; a carry red showing no effect lapses it. Live
         # adoption and the migration stay Luan's own yes.
         self._g9_port_mode = multi_problem_port is True
+        self._g9_saved = None  # the limited check of saved answers: off (`saved_reads_on`)
+        self._g9_saved_digests = {}  # its last full read's held_out.v1 digests, for the ledger's row
+        self._g9_saved_started = (
+            False  # this process has read everything once (`saved_reads_settle`)
+        )
         # one-grower T2 (record one-grower-t2t3-admission-1205.md r3, section 7): the owner's explicit
         # go for the ONE-TIME migration of pre-ledger percept growth into the lake. HARD STOP: it writes
         # permanent rows once; the first live-lake run needs the owner's go-ahead and a backup of
@@ -8892,12 +8897,150 @@ class Brain:
             for i, ep in enumerate(q_epoch)
         )
 
-    def held_output_record(self, problem_id, actors=None):
+    def saved_reads_on(self):
+        """The check of saved answers reads only what a change can touch (readout/saved_reads.py; row G11
+        decision 2, signed text SAVED-CHECK-DESIGN-1228.md). Session only; never on the live home, and
+        refused on a home where it once missed a change, until A and B have seen that home's report.
+        (P3, dated 2026-12-28: off by default; owner = thread "Make saved-answer checks affordable at
+        scale"; expires 2027-02-28, by then on for practice or replaced by the version that looks at
+        what was added.)"""
+        from snn_data_lake.readout.posed_problem import _need
+        from snn_data_lake.readout.saved_reads import SavedReads
+
+        _need(not self._g9_on_live_home(), "SAVED_READS: never on the live home")
+        report = self._g9_saved_report()
+        _need(not report.exists(), f"SAVED_READS_HOLD: this home has a report to be seen: {report}")
+        self._g9_saved = SavedReads()
+
+    def _g9_saved_report(self):
+        from pathlib import Path
+
+        from snn_data_lake.substrate import home
+
+        return Path(home.knowledge_path()).with_name("saved_reads_missed.json")
+
+    def _g9_saved_outputs(self, registry, pids, *, full=False):
+        """{problem: (its held_out.v1 items, one bool per item: right)} of plain solved actors, through the
+        limited check. When it finds that it missed a change: the learning latches close, the report
+        goes beside the lake (no row), and this brain is back on full reads."""
+        from snn_data_lake.readout.saved_reads import SavedReadsMissed
+        from snn_data_lake.readout.taught_problems import growth_problem
+
+        actors = {p: registry[p] for p in pids}
+        epochs = {
+            p: next(iter(growth_problem(p).teach_epochs(a.factory["seed"], 1)))
+            for p, a in actors.items()
+        }
+        bare = {p: [[[t.text, t.role, None] for t in ep] for ep in e] for p, e in epochs.items()}
+        try:
+            out = self._g9_saved.check(actors, bare, full=full)
+        except SavedReadsMissed as exc:
+            self._g9_saved_miss(exc)
+            raise
+        if full and self._g9_saved.last["full"]:
+            self._g9_saved_digests = {
+                p: self.held_output_record(p, registry, items)["digest"] for p, items in out.items()
+            }
+        return {
+            p: (
+                items,
+                tuple(
+                    x[0] == actors[p].newest_label(ep)
+                    for x, ep in zip(items, epochs[p], strict=True)
+                ),
+            )
+            for p, items in out.items()
+        }
+
+    def _g9_saved_miss(self, exc):
+        self._g9_saved = None
+        self._r2_close("g9_saved_reads", exc)
+        with self._g9_saved_report().open("a", encoding="ascii") as f:  # a line for each miss
+            f.write(json.dumps(exc.items) + "\n")
+        # after the report, and outlives it: no row up to here is compared with again, or gives its count
+        self._g9_saved_voided().write_text(str(len(self._g9_saved_rows())), encoding="ascii")
+
+    def _g9_saved_voided(self):
+        return self._g9_saved_report().with_suffix(".rows")
+
+    def _g9_saved_rows(self):
+        return [r for r in self.grower.ledger.events() if r.get("kind") == "saved_full_read"]
+
+    def _g9_saved_commits(self):
+        return {p: len(c) for p, c in sorted(self._g9_closed_commits.items())}
+
+    def saved_reads_committed(self):
+        """After a commit, or a full read outside one: a full read's digest per old problem goes into the
+        ledger, with the commits it stands behind. After a restart the next one is held against it."""
+        from snn_data_lake.readout.posed_problem import platform_key
+
+        if self._g9_saved is not None and self._g9_saved.committed(self._g9_actors):
+            self.grower.ledger.record_event(
+                {
+                    "kind": "saved_full_read",
+                    "key": platform_key(),
+                    "commits": self._g9_saved_commits(),
+                    "held": self._g9_saved_digests,
+                    "code": self._g9_saved.code,
+                    "beside": self._g9_saved.beside,
+                }
+            )
+
+    def saved_reads_settle(self, start=None):
+        """Before a problem starts (`start`: the code this process runs) and before its end is written: if
+        commits stand after the last full read, everything is read now, and once in every new process
+        whatever stands there. A new process has nothing kept to hold it against, so it is held against
+        the ledger's row; an answer that moved over the stop is found there (A+B 2026-12-28). Also with
+        the check off, where the home was taught with it before (C 2026-12-28)."""
+        from snn_data_lake.readout.posed_problem import _need, platform_key
+        from snn_data_lake.readout.saved_reads import SavedReads, SavedReadsMissed
+
+        rows, off = self._g9_saved_rows(), self._g9_saved is None
+        if off and not rows:
+            return
+        last = rows[-1] if rows else {"key": platform_key(), "commits": {}, "held": {}}
+        voided = self._g9_saved_voided()
+        seen = voided.exists() and len(rows) <= int(voided.read_text(encoding="ascii"))
+        same = last["key"] == platform_key()
+        saved = SavedReads() if off else self._g9_saved
+        if (off or start is not None) and saved.code != (start or last.get("code")):
+            saved.code = start or last.get("code")
+            carried = same and not seen and saved.code == last.get("code")
+            saved.beside = last["beside"] if carried and "beside" in last else SavedReads().beside
+        solved = sorted(
+            p
+            for p, a in self._g9_actors.items()
+            if a.reader.solved is not None and "composite" not in a.factory
+        )
+        behind = last["commits"] != self._g9_saved_commits()
+        first = start is not None and not self._g9_saved_started and bool(solved)
+        self._g9_saved_started = self._g9_saved_started or start is not None
+        if not (behind or first):
+            return
+        _need(same or not behind, "SAVED_READS_KEY: go on on the last full read's machine")
+        self._g9_saved = saved
+        fresh = not saved.kept and same and not seen
+        try:
+            self._g9_saved_outputs(self._g9_actors, solved, full=True)
+            moved = [p for p, d in last["held"].items() if self._g9_saved_digests.get(p) != d]
+            if fresh and moved:
+                exc = SavedReadsMissed(
+                    dict.fromkeys(moved, "not the answers of the last full read")
+                )
+                self._g9_saved_miss(exc)
+                raise exc
+            self.saved_reads_committed()
+        finally:
+            if off:
+                self._g9_saved = None
+
+    def held_output_record(self, problem_id, actors=None, items=None):
         """SRC DIGEST ROW (A+B 2026-12-07 07:49Z): the held_out.v1 record of one actor: its held
         read's answer and drives (exact bits) on its held items (Q2: the problem's first teach epoch
         at the actor's seed; a composite: the compose_held_read episodes of `_g9_composite_probe`,
         with the parts' CURRENT answers), under `platform_key()`, plus its digest. `actors` (shared
-        admit's staged read): a registry in place of the live one."""
+        admit's staged read): a registry in place of the live one. `items`: already read, by the
+        limited check."""
         from snn_data_lake.readout.posed_problem import HELD_OUT_V, held_out_digest, platform_key
         from snn_data_lake.readout.taught_problems import growth_problem
 
@@ -8905,6 +9048,10 @@ class Brain:
         actor = registry[problem_id]
         if actor.population.scopes:  # a2 read path: the held read is a read (A 13:26Z)
             self._g9_scope_tripwire({problem_id: actor})
+
+        if items is not None:
+            record = {"v": HELD_OUT_V, "key": platform_key(), "items": items}
+            return {**record, "digest": held_out_digest(record)}
 
         def bare(ep):
             return [[t.text, t.role, None] for t in ep]
@@ -9053,17 +9200,25 @@ class Brain:
         for p in solved:
             if growth_refusal(p) is not None:
                 raise PosedRefused(f"shared admit: no registered held texts for solved {p}")
+        # the limited check, where it is on: every plain problem's outputs in one check, live and staged
+        on = getattr(self, "_g9_saved", None) is not None
+        limited = [p for p in solved if on and "composite" not in actors[p].factory]
+        was = self._g9_saved_outputs(actors, limited) if limited else {}
         # within one trial or one bracket, an actor the last judge staged was read then and is not read
         # again: had it moved since, the staged read below would differ from that record and refuse
         # (the records live in the trial or beside the bracket, and go with it)
         # and practice in pieces keeps none: a tick or chat may come between two judges there
+        # with the limited check on too: read afresh, such a move would stand on both sides (C 2026-12-28)
         kept = self._g9_judged if self._g9_trial is None else self._g9_trial.get("judged", {})
         kept = kept if self._practice_rest is None else {}
         records = {
-            p: kept[p][1] if p in kept and kept[p][0] is actors[p] else self.held_output_record(p)
+            p: kept[p][1]
+            if p in kept and kept[p][0] is actors[p]
+            else self.held_output_record(p, items=was[p][0] if p in was else None)
             for p in solved
         }
         staged = self._g9_population_admit(actors, value, born)
+        now_ = self._g9_saved_outputs(staged[0], limited) if limited else {}
         reread = {}
         items, lost, moved, drive_only = 0, {}, [], []
         for p in solved:
@@ -9074,10 +9229,14 @@ class Brain:
                 gone = [i for i, (b, a) in enumerate(zip(before, after, strict=True)) if b != a]
                 now = self.held_output_record(p, staged[0])
             else:
-                (epoch,) = growth_problem(p).teach_epochs(live.factory["seed"], 1)
-                now = self.held_output_record(p, staged[0])
-                before = self._g9_held(live, epoch, records[p])
-                after = self._g9_held(copy_, epoch, now)
+                if p in was:
+                    before, after = was[p][1], now_[p][1]
+                    now = self.held_output_record(p, staged[0], now_[p][0])
+                else:
+                    (epoch,) = growth_problem(p).teach_epochs(live.factory["seed"], 1)
+                    now = self.held_output_record(p, staged[0])
+                    before = self._g9_held(live, epoch, records[p])
+                    after = self._g9_held(copy_, epoch, now)
                 if not any(before):
                     raise PosedRefused(f"shared admit: held read holds no item ({p})")
                 gone = [i for i, (b, a) in enumerate(zip(before, after, strict=True)) if b > a]
