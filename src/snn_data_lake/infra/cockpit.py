@@ -324,6 +324,14 @@ class Turns:
         """r1.3 (B): the stop epoch moved between submit and run -- a stop, a clear, or both."""
         return self.acts is not None and self.acts.epoch() != ep
 
+    def has_stop(self, brain):
+        """True while a typed stop waits for its turn. Nothing is taken from the queue."""
+        with self._q.mutex:
+            said = [text for kind, _, text, *_ in self._q.queue if kind == "say"]
+        return any(
+            brain.brain._nl.interpret(text).get("command") == "EMERGENCY_STOP" for text in said
+        )
+
     @staticmethod
     def _is_arm(brain, text):
         """An arm MOTION intent. A stop intent is not one: an E-STOP always reaches the gate."""
