@@ -44,8 +44,11 @@ class Rls:
 
 def main(path, check):
     f = np.load(path)
-    x, names = f["x"], sorted(set(f["teach_y"]), key=["GREET", "GOAL"].index if "GREET" in f["teach_y"] else None)
-    order, y = f["teach"], np.array([names.index(v) for v in f["teach_y"]])
+    x, names = (
+        f["x"],
+        sorted(set(f["teach_y"].tolist()), key=["GREET", "GOAL"].index if "GREET" in f["teach_y"] else None),
+    )
+    order, y = f["teach"], np.array([names.index(v) for v in f["teach_y"].tolist()])
     assert len(order) == LESSONS and len(names) == 2
     label = dict(zip(order.tolist(), y.tolist(), strict=True))
     assert all(label[r] == v for r, v in zip(order.tolist(), y.tolist(), strict=True)), "one text, two labels"
