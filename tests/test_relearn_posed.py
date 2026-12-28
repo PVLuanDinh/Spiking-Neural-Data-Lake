@@ -7,6 +7,7 @@ learned and judged for real."""
 import json
 
 import pytest
+from test_curiosity_pick import TWO, _arrive, _made, _nightly, small  # noqa: F401
 from test_g5_correction import PID, _solved
 from test_g9_posed_actor import _bind, _tamper_behaviour, _teach
 from test_g10_alpha_route import Q
@@ -18,6 +19,7 @@ from test_r2_replay_hydration import _close_for_restart, _private_brain
 from snn_data_lake.growth.grower import SOLVE_SNAPSHOT_KIND
 from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
 from snn_data_lake.readout import posed_problem as pp
+from snn_data_lake.readout import taught_problems as tp
 from snn_data_lake.readout.posed_problem import PosedRefused
 from snn_data_lake.substrate import home
 
@@ -346,7 +348,7 @@ def test_the_second_problem_hears_the_first_as_it_was(monkeypatch):
         rows, today = brain._relearn_rows(B), brain._g9_population.state()
         got = []
         for given in (today, None):  # None: the control, start weights
-            stand = brain._relearn_stand_in()
+            stand = brain._relearn_stand_in(brain._g9_birth_records())
             stand._relearn_lessons(B, rows, given)
             got.append(list(stand._g9_population.learned.weights))
         assert got[0] == today["learned"]["weights"] != got[1]
@@ -427,3 +429,26 @@ def test_the_grower_s_solve_snapshots_are_what_is_read(one):
             }
         )
     assert brain._relearn_snapshots(PID) == ([True, True, False], {"d1", "d2"})
+
+
+def test_a_picked_problem_is_judged_on_the_lessons_it_had(small, monkeypatch):  # noqa: F811
+    """F 18:02Z: curiosity's picker taught it 26 of its 32 lessons; in a new process only its own
+    binding says so. Grown by the loop, with its real solve snapshot; the exams are scripted."""
+    with home.throwaway_home():
+        brain = _made(None)
+        try:
+            _arrive(brain, TWO, 26)
+            _nightly([TWO], grown=24)(brain)
+            was = brain._g9_actors[TWO]._learner_mark()
+            assert brain._flush_interaction_learner()
+            _close_for_restart(brain)
+            _tamper_behaviour(TWO)
+            vars(tp.GS_PROBLEMS[TWO]).pop("_items", None)  # a new process has not met the picker
+            brain = _made(None)
+            assert list(brain._g9_refused) == [TWO]
+            _plant(monkeypatch)
+            row = brain.relearn_posed(TWO)
+            assert row["saved"][1] == 26 and row["same_as_solved"] is True
+            assert brain._g9_actors[TWO]._learner_mark() == was
+        finally:
+            brain.close()

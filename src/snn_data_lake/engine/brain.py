@@ -8674,6 +8674,8 @@ class Brain:
         touched only at the end, under the lock: the solved groups that hear the problem are asked, then the swap. A
         failed check writes a `relearn_failed` row and raises, and the problem stays refused. Any no-forgetting claim
         goes on counting such a problem as lost. Returns the `relearn` row."""
+        from types import SimpleNamespace
+
         from snn_data_lake.growth.growth_loop import held_items, level_passed
         from snn_data_lake.readout import posed_problem as pp
         from snn_data_lake.readout.posed_problem import _need
@@ -8728,8 +8730,16 @@ class Brain:
                 passed = False
 
         def saved_texts(actor):  # as the pose of a later problem reads them
-            problem = growth_problem(problem_id)
-            seed = actor.factory["seed"]
+            problem, seed = growth_problem(problem_id), actor.factory["seed"]
+            if (
+                type(schedule := (actor.factory.get("engine_binding") or {}).get("schedule"))
+                is list
+            ):
+                # as bound (F 18:02Z): a picked problem was taught fewer, and only its binding knows which
+                first = [
+                    [SimpleNamespace(text=t, role=r, label=y) for t, r, y in e] for e in schedule[0]
+                ]
+                problem = SimpleNamespace(id=problem_id, teach_epochs=lambda *_: (first,))
             return held_items(stand, problem, seed, actors={problem_id: actor})
 
         saved = saved_texts(tried)
@@ -8737,7 +8747,15 @@ class Brain:
         stand._g9_actors = {problem_id: tried}
         value = {"problem_id": problem_id, "check": [wrong, read], "attempts": rights}
         value["saved"] = [sum(saved), len(saved)]
-        same = pp.retention_digest(stand, problem_id) in digests if digests else None
+        same = None
+        if digests:  # a solve snapshot is written just before the reader is marked solved
+            if tried.shared:
+                items = tried.held_output(tried.saved_episodes())
+                digest = stand.held_output_record(problem_id, items=items)["digest"]
+            else:
+                mark, tried.reader.solved = tried.reader.solved, None
+                digest, tried.reader.solved = tried.held_digest(), mark
+            same = digest in digests
         try:  # how many the refused reader had right, where it can still be read; no bar
             old = copy.deepcopy(entry["carrier"])
             old["reader"] |= {"source_receipt": pp._source_receipt(), "behaviour": None}

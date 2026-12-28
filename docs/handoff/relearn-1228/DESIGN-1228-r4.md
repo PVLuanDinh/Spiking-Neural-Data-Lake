@@ -1,9 +1,9 @@
 # Learning a problem again when its saved reader could not be restored: text for reviewers A and B, r4
 
 2026-12-28, thread "Relearn answers that can't be restored". Replaces r2 (d88c67608c26), which A and B
-signed (17:39Z) with small changes; r3 (20bfdb32b87b) adds only those. **r4 adds reviewer F's three points on the
-code (17:57Z):** solved groups are asked under the lock (4), a night goes on to the next problem (3d), and a second
-case that is not exact (section 4). Holds B's six changes (17:32Z) and A's three points (17:35Z)
+signed (17:39Z) with small changes; r3 (20bfdb32b87b) adds only those. **r4 adds what reviewers E and F found in the
+code (17:57Z to 18:02Z):** solved groups are asked under the lock (4), a night goes on to the next problem (3d), a second
+case that is not exact (section 4), and the saved texts of a problem that was taught fewer lessons (4). Holds B's six changes (17:32Z) and A's three points (17:35Z)
 too. Part 3 of UNBUILT-PARTS-1228-b22.md, on batch 22 (1efe6727a).
 
 **Off.** `Brain.relearn_posed(problem_id)` refuses the live home by name (`RELEARN_LIVE`). The first live use is Luan's
@@ -37,7 +37,9 @@ problem also stops every new problem, every admission, every retire and night pr
      the fourth was wrong, and the fifth decides). The earlier attempts are examined where they end in step 2, the last
      one on today's population. No growth exam named: the validation split, 0 wrong;
    - every saved text that was right in any of its solve snapshots (`taught_solve_snapshot`) is right again (A). Else a
-     later pose would refuse to hold this problem and growth would stop there. No snapshot: the exam alone decides;
+     later pose would refuse to hold this problem and growth would stop there. No snapshot: the exam alone decides.
+     The texts are the ones its own binding names: a problem that curiosity's picker chose was taught fewer than it
+     has, and in a new process nothing else says so (F);
    - every solved group that hears this problem and whose other parts are here: `_g9_composite_retire_check`, with
      its solved mark and any corrections on top. **Asked in step 5, under the lock, after the digests (F):** the group
      and its other parts are the live ones, and a read moves them for a moment.
@@ -59,7 +61,7 @@ texts are right now, and how many were right in the refused reader where that ca
 - **(b) The row is a record.** `{op: relearn, problem_id, was, reader, saved, saved_was, same_as_solved, check,
   attempts,
   failed_before}`: sha of the old carrier, digest of the new learner, saved texts [right, of], how many the old reader
-  had right (or null), whether the new reader's digest is the solve snapshot's (null: no snapshot), check [wrong, of],
+  had right (or null), whether the new reader's digest, taken without the solved mark, is the solve snapshot's (null: no snapshot), check [wrong, of],
   exam.v2's attempts, failed tries before.
   **Boot from a save before the row (B2, A2):** the problem is refused by name, whether or not the old carrier loads,
   and can be learned again. Binds of other problems after that row replay, and the home starts.
