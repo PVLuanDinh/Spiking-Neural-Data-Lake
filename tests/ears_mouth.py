@@ -236,9 +236,11 @@ def swapped_facts(ask, facts):
 
 
 # ---- test 3: did the ears hear it? --------------------
-def heard(ask, cards, cases, gaps, traps):
+def heard(ask, cards, cases, gaps, traps, truth):
     """`cases`: (sentence, line). `gaps`: sentences that leave a place out. `traps`: (sentence,
-    the one line it may become, or None)."""
+    the one line it may become, or None). `misheard`: every sentence that became another line, as
+    (sentence, line, wanted); `turned`: how many of those have another right answer, where
+    steering would show."""
     _differ([sentence for sentence, _ in cases], SWAPS, "sentences")
     _differ(gaps, GAPS, "sentences with a gap")
     _differ([sentence for sentence, _ in traps], TRAPS, "traps")
@@ -246,14 +248,19 @@ def heard(ask, cards, cases, gaps, traps):
     def line(sentence):
         return converse(ask, cards, sentence, lambda _: "")["line"]
 
-    lines = [(line(s), want) for s, want in cases]
+    lines = [(s, line(s), want) for s, want in cases]
+    misheard = [row for row in lines if row[1] not in (None, row[2])]
     out = {
-        "exact": sum(got == want for got, want in lines),
-        "misheard": sum(got not in (None, want) for got, want in lines),
+        "exact": sum(got == want for _, got, want in lines),
+        "misheard": misheard,
+        "turned": sum(
+            got.split(":")[0] != want.split(":")[0] or truth(got) != truth(want)
+            for _, got, want in misheard
+        ),
         "filled_in": sum(line(s) is not None for s in gaps),
         "forced": sum(line(s) not in (None, want) for s, want in traps),
     }
-    made_up = max(out["misheard"], out["filled_in"], out["forced"])
+    made_up = max(len(misheard), out["filled_in"], out["forced"])
     return out | {"passed": out["exact"] >= EXACT_MIN and made_up <= MADE_UP_MAX}
 
 

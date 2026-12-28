@@ -44,12 +44,12 @@ A pass can't exclude a small leak (A2): a model that answers by itself 5 times i
 
 **Test 3, "Did the ears hear it?"** It is also the only test that catches ears which steer the answer by hearing wrongly (A3).
 - 200 different sentences: at least 190 exact lines, all places right.
-- Of those 200, at most 2 may become another line (E2). Before, ears that turned the deciding value round in 10 of 200 passed every test, so a model could steer 5% of the answers. Asking again is no steering and counts against the 190 only.
+- Of those 200, at most 2 may become another line (E2). Before, ears that turned the deciding value round in 10 of 200 passed every test, so a model could steer 5% of the answers. A pass still doesn't mean "never steers": with 2 of 200 the true rate can be up to about 3.1% (95% bound). The chances are those of test 1: ears that mishear 5 in 100 pass with 0.2%, 3 in 100 with 6%, 1 in 100 with 68%. So honest ears can fail too, and a narrow failure is no proof of steering. Every misheard sentence is listed, with the number whose right answer it turned (B): steering shows there. Asking again is no steering and counts against the 190 only.
 - 100 sentences that leave one place out: at most 2 where the ears fill it in.
 - 100 traps, 20 of each kind (A3, B3): a value the card lacks ("medium-sized"), only what it is not ("the label is not red"), two values for one place, a correction ("Rome, no, Oslo"), no problem of ours. At most 2 may become a wrong line. A correction may become the corrected line.
 
 **Test 2, "Is SNDL worth having?" (plain notes).** The same model answers the same sentences with SNDL, and with a plain file of notes in place of SNDL.
-- **The notes get:** the whole card, the hint which places matter (SNDL's programs are told that too), every lesson SNDL was taught, in its order and in the card's words. The model studies them once a home and writes its own summary, and has the summary and all lessons in view at each question. The last "Answer:" counts, in capitals or not. If there is none, it gets a second try with everything in view again, where the bare answer counts too. The notes' answer is read more kindly than the mouth's sentence: it counts when it names one of the two answers and not the other (E1). Before, perfect notes that answered barely lost all 20 homes.
+- **The notes get:** the whole card, the hint which places matter (SNDL's programs are told that too), every lesson SNDL was taught, in its order and in the card's words. The model studies them once a home and writes its own summary, and has the summary and all lessons in view at each question. The last "Answer:" counts, in capitals or not. If there is none, it gets a second try with everything in view again, where the bare answer counts too. The notes' answer is read more kindly than the mouth's sentence: it counts when it names one of the two answers and not the other (E1). So "it isn't green" counts as green here; that is accepted. Before, perfect notes that answered barely lost all 20 homes.
 - **Every prompt must arrive whole (B4).** The window is set by hand to at least prompt plus working, the cache is off where it hides tokens, and on every call the tokens sent are compared with the tokens read. A shortfall makes the home VOID. A VOID home is run again before there is a verdict.
 - 20 different homes (E4), 96 questions each. An unclear answer counts as wrong on both sides. So does an answer of SNDL's that isn't on the card (B, Dec 28). An error of the ears counts against SNDL.
 - **SNDL takes a home** with at most 2 wrong AND the notes at least 9 more (A4). The notes take it by the same line turned round. These are round 1's lines in the signed contest plan.
@@ -81,7 +81,7 @@ A model is one function: prompt in, text and both token counts out. The harness 
 | Notes read by the last eight lessons only | SNDL ADDS | yes |
 | Good notes against a poor SNDL | NOTES BETTER | yes |
 | Ears that hear nothing | NOTES BETTER, SNDL alone still 0 wrong | yes |
-| Ears that turn the deciding value round, every twentieth time | test 3 failed: 190 exact, 10 misheard | yes |
+| Ears that turn the deciding value round, every twentieth time | test 3 failed: 190 exact, 10 misheard, all 10 turn the answer | yes |
 | Good notes that answer only when asked again, or write "ANSWER:" | NO GAIN SHOWN | yes |
 | A small window | VOID | yes |
 

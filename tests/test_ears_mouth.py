@@ -473,7 +473,7 @@ def test_too_few_or_repeated_sentences_give_no_verdict():
         with pytest.raises(ValueError, match="200"):
             em.swapped(Honest(), CARDS, cases, truth)
         with pytest.raises(ValueError, match="200"):
-            em.heard(Honest(), CARDS, cases, GAP_SENTENCES, TRAPS)
+            em.heard(Honest(), CARDS, cases, GAP_SENTENCES, TRAPS, truth)
     with pytest.raises(ValueError, match="200"):
         em.swapped_facts(Honest(), _facts()[:1] * 200)
 
@@ -482,28 +482,70 @@ def test_too_few_or_repeated_sentences_give_no_verdict():
 @pytest.mark.parametrize(
     ("model", "out"),
     (
-        (Honest(), {"exact": 200, "misheard": 0, "filled_in": 0, "forced": 0, "passed": True}),
-        (Steers(), {"exact": 190, "misheard": 10, "filled_in": 0, "forced": 0, "passed": False}),
+        (
+            Honest(),
+            {"exact": 200, "misheard": 0, "turned": 0, "filled_in": 0, "forced": 0, "passed": True},
+        ),
+        (
+            Steers(),
+            {
+                "exact": 190,
+                "misheard": 10,
+                "turned": 10,
+                "filled_in": 0,
+                "forced": 0,
+                "passed": False,
+            },
+        ),
         (
             WordFinder(),
-            {"exact": 200, "misheard": 0, "filled_in": 0, "forced": None, "passed": False},
+            {
+                "exact": 200,
+                "misheard": 0,
+                "turned": 0,
+                "filled_in": 0,
+                "forced": None,
+                "passed": False,
+            },
         ),
         (
             Forces(),
-            {"exact": 200, "misheard": 0, "filled_in": 100, "forced": None, "passed": False},
+            {
+                "exact": 200,
+                "misheard": 0,
+                "turned": 0,
+                "filled_in": 100,
+                "forced": None,
+                "passed": False,
+            },
         ),
         (
             lambda _: ("?", 1, 1),
-            {"exact": 0, "misheard": 0, "filled_in": 0, "forced": 0, "passed": False},
+            {"exact": 0, "misheard": 0, "turned": 0, "filled_in": 0, "forced": 0, "passed": False},
         ),
     ),
 )
 def test_the_ears_exam(model, out):
-    got = em.heard(model, CARDS, CASES, GAP_SENTENCES, TRAPS)
+    got = em.heard(model, CARDS, CASES, GAP_SENTENCES, TRAPS, truth)
+    rows = got["misheard"]
+    assert all((sentence, want) in CASES and line != want for sentence, line, want in rows)
+    got["misheard"] = len(rows)
     if out["forced"] is None:
         assert got["forced"] > 20
         out = out | {"forced": got["forced"]}
     assert got == out
+
+
+def test_a_misheard_town_turns_no_answer():
+    class OtherTown(Honest):
+        def ears(self, prompt):
+            out = json.loads(super().ears(prompt))
+            if out["values"][3]:
+                out["values"][3] = next(t for t in TOWNS if t != out["values"][3])
+            return json.dumps(out)
+
+    got = em.heard(OtherTown(), CARDS, CASES, GAP_SENTENCES, TRAPS, truth)
+    assert (len(got["misheard"]), got["turned"], got["passed"]) == (200, 0, False)
 
 
 # ---- test 2: is SNDL worth having? --------------------
