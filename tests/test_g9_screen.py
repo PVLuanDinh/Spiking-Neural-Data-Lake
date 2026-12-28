@@ -155,6 +155,34 @@ def test_a_seed_stopped_from_outside_is_repeated_whole_and_the_stop_is_kept(tmp_
         sc.main([*AGAIN, str(tmp_path)])
 
 
+def test_a_reading_step_the_machine_killed_leaves_the_seed_cut_not_void(tmp_path, monkeypatch):
+    """Reviewer F, 2026-12-28: through the real `run_seed` and `run_arm`."""
+    from snn_data_lake.instruments import g9_recut_run
+
+    def killed(*a, **k):
+        raise g9_recut_run.G9StoppedOutside("signal 9: planted")
+
+    monkeypatch.setattr(g9_recut_run, "run_row", killed)
+    monkeypatch.setattr(sc, "code_named", lambda: CODE)
+    with pytest.raises(g9_recut_run.G9StoppedOutside):
+        sc.main(["--seed", "9900", "--epochs", "1", "--out", str(tmp_path)])
+    path = tmp_path / "c1d-9900.jsonl"
+    assert [r["void"][:11] for r in sc.load(path)] == ["G9_ARM_LOST"] * 4
+    assert json.loads(path.read_text().splitlines()[-1]) == {"outside": "signal 9: planted"}
+    monkeypatch.setattr(sc, "run_seed", _whole_run(40, 1.0))
+    assert sc.main([*AGAIN, str(tmp_path)]) == 0
+
+
+def test_a_repeat_stopped_before_its_file_keeps_the_count_of_starts(tmp_path, monkeypatch):
+    _cut(tmp_path, monkeypatch, MemoryError())
+    assert sc.set_aside(tmp_path / "c1d-9900.jsonl") == 2  # and the machine stops here
+    assert sc.set_aside(tmp_path / "c1d-9900.jsonl") == 2
+    with pytest.raises(sc.ScreenRefused, match="^DONE: .* started before"):
+        sc.main([x for x in AGAIN if x not in ("--again", "signal 9")] + [str(tmp_path)])
+    with pytest.raises(sc.ScreenRefused, match="^AGAIN"):
+        sc.set_aside(tmp_path / "c1d-9901.jsonl")
+
+
 def test_a_repeat_that_gives_another_row_is_refused(tmp_path, monkeypatch):
     _cut(tmp_path, monkeypatch, MemoryError())
     monkeypatch.setattr(sc, "run_seed", _whole_run(41, 1.0))

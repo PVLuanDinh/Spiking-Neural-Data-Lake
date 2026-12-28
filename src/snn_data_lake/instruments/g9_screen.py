@@ -34,6 +34,7 @@ import sys
 import tempfile
 
 from snn_data_lake.instruments.g9_arms import G9Arm, G9ArmRefused
+from snn_data_lake.instruments.g9_recut_run import G9StoppedOutside
 
 #: the growth confirmation's verdict on its 84 main seeds of `PROBLEM`, copied from its own record:
 #: the verdict's name, the seeds its `learned` and `none` arms got right, the record's sha256
@@ -326,8 +327,18 @@ def load(path, arms=ARMS):
     return void_first_attempts([rows.get(a, {**lost, "arm": a}) for a in arms])
 
 
+def _parts(path):
+    folder, name = os.path.split(path)
+    return sorted(
+        glob.glob(os.path.join(folder, "parts", f"{name.removesuffix('.jsonl')}.*.jsonl"))
+    )
+
+
 def set_aside(path, arms=ARMS):
     """Move a cut seed's file to `parts/` before its repeat, and return the number of the new start."""
+    start = len(_parts(path)) + 1
+    if start > 1 and not os.path.exists(path):  # a repeat that stopped before its file
+        return start
     _need(os.path.exists(path), f"AGAIN: {path} was never started")
     rows = load(path, arms)
     with open(path, encoding="utf-8") as f:
@@ -340,7 +351,6 @@ def set_aside(path, arms=ARMS):
     stem = os.path.basename(path).removesuffix(".jsonl")
     parts = os.path.join(os.path.dirname(path), "parts")
     os.makedirs(parts, exist_ok=True)
-    start = len(glob.glob(os.path.join(parts, f"{stem}.*.jsonl"))) + 1
     os.rename(path, os.path.join(parts, f"{stem}.{start}.jsonl"))
     return start + 1
 
@@ -353,10 +363,9 @@ def _timeless(value):
 
 def compare(path, arms=ARMS):
     """Every whole row of a seed's cut runs equals the finished file's, clocks aside."""
-    folder, name = os.path.split(path)
+    name = os.path.basename(path)
     now = {r["arm"]: _timeless(r) for r in load(path, arms)}
-    stem = name.removesuffix(".jsonl")
-    for part in sorted(glob.glob(os.path.join(folder, "parts", f"{stem}.*.jsonl"))):
+    for part in _parts(path):
         for row in load(part, arms):
             if not str(row["void"]).startswith("G9_ARM_LOST"):
                 same = _timeless(row) == now[row["arm"]]
@@ -480,6 +489,7 @@ def start_seed(args, problem_id, out, arms, run):
         )
     start = 1 if args.again is None else set_aside(path, arms)
     _need(not os.path.exists(path), f"DONE: {path} exists; a seed is read once")
+    _need(args.again or not _parts(path), f"DONE: {path} was started before; see --again")
 
     head = {"seed": args.seed, "problem": problem_id, "epochs": args.epochs}
     head.update(rehearsal=args.seed == REHEARSAL_SEED, code=code_named())
@@ -496,6 +506,9 @@ def start_seed(args, problem_id, out, arms, run):
         keep(head)
         try:
             run(args.seed, problem_id, args.epochs, keep)
+        except G9StoppedOutside as e:
+            keep({"outside": str(e)})
+            raise
         except Exception as e:
             if not isinstance(e, MemoryError) and getattr(e, "errno", None) != errno.ENOSPC:
                 keep({"failed": f"{type(e).__name__}: {e}"})

@@ -50,6 +50,9 @@ in the cloud. No screen row is ever pooled with PC rows (B).
   not on it. The driver can't see the signal that ended it, so whoever starts a seed logs its exit status beside it. Such a seed is repeated whole
   (`--again REASON`). The cut file is kept in `parts/`, the new file names the reason and the start's number, and the reading refuses if a
   whole row of the cut run differs from the repeat in anything but clocks and code record.
+- **The same list holds for the reading step (reviewer F).** Each arm's end read runs in a process of its own. If signal 1, 2, 9 or 15, a
+  lack of memory or a full disk ends it, or the disk is full when a save fails, the seed is cut and may be repeated, not VOID. A crash is
+  a VOID row. So is a read that runs past the driver's own 1,200 s: it normally takes seconds, and why it hung can't be told from outside.
 - **Any other error** is written into the seed's file, and that seed is never repeated. Its missing arms are VOID, so S5 sends the
   screen back to C and D.
 - **M1's time is not measured before the screen** (C and D, 2026-12-28): S2 keeps M1 unseen by G9 until then. The first claimed seed's
