@@ -493,7 +493,8 @@ def names(path=None):
 def words(text):
     """The words of `text` in one plain form, a space around each: a name is found whatever the capitals, the
     spaces or hyphens between its words, or the way an accent is typed."""
-    plain = unicodedata.normalize("NFC", text).casefold()
+    plain = unicodedata.normalize("NFC", unicodedata.normalize("NFC", text).casefold())
+    plain = "".join(c for c in plain if not unicodedata.combining(c))  # a loose mark splits a word
     return f" {' '.join(re.findall(r'\w+', plain))} "
 
 
