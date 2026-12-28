@@ -86,24 +86,29 @@ limit is 1.8e-4, six times under the bound (`null256-200k.json`).
 
 ## 7. Reading, and what it may say
 - PORT bar, INCAPABLE censored on every seed, at least 4 solved CORRECT seeds, then the contrast. As section 7 of
-  DESIGN-PCX. Added: CORRECT under `o2_sham` on the same 8 seeds must adopt nothing on at least 7 of 8 seeds, else
-  REFUSED. (A and B: is 7 of 8 right? By section 6's worst cell, a 64-unit run adopts by
-  chance in at most 10.6 % of runs counting all nine labels, and 2.4 % counting the two the problem uses. At 2.4 %
-  a clean arm passes 7 of 8 with probability 0.99, and at 10.6 % with 0.80.)
+  DESIGN-PCX.
+- Added, the sham (CORRECT under `o2_sham`, same 8 seeds, three windows). REFUSED unless all three hold: it adopts
+  nothing on at least 7 of 8 seeds, it kept a witness on at least 6 of 8, and it solves on none. By section 6's
+  worst cell, a 64-unit run adopts by chance in at most 10.6 % of runs counting all nine labels, and 2.4 % counting
+  the two the problem uses. At 2.4 % a clean arm passes 7 of 8 with probability 0.99, and at 10.6 % with 0.80.
+- VOID on any solve by the frozen code alone, because that contradicts the certificate.
 - **SEPARATES may say:** with a known right kernel at the planted density, wiring by distance reaches a useful unit
   sooner than the same units shuffled, and earned credit turns that into an earlier solve. It lets T2 be designed.
+- **Only for units that are pure for one label** (B). A useful unit such as an OR of cells cannot earn at this theta
+  (section 2.3), so a kernel that mostly delivers such units would read as useless here. T2's own text must say so.
 - **It may not say:** anything about H01's kernel or density (this is 30 um at 9e3 per mm^2, all excitatory); that
   growth finds cell detectors by itself (they are planted); anything about combining, delays or layers; or that the
   posed reader needs growth (c1dw is separable on its 256-line code).
 
-## 8. What is asked of A and B
-1. Accept or refuse the three back-to-back windows (section 4).
-2. Accept or refuse skipping attempts with no adopted unit.
-3. The new witness pair, chosen after r6's result and by the arithmetic in section 2.3.
-4. The sham rule of section 7.
-5. Whether r5's stop rule (DESIGN-PCX 15.2, "no r6 on 10584-10591") leaves only fresh seeds for a practice reading.
-Then: C and D on the code, a keeper's claim for seeds (the counted block 10410-10417 is registered and unspent), and
-the counted run in the cloud.
+## 8. Decisions by A and B (2026-12-28, 03:17Z)
+1. **Three back-to-back windows: accepted.** Dated amendment to the O2 text, 7.6: "2026-12-28, for the G4 T2
+   positive control on c1dw.t64 only: a second and third window follow an unearned one without another unit's
+   adoption. The cap of three windows and P_MAX are unchanged." It is written here because the code pins the bytes
+   of the O2 text.
+2. **No attempt before the first adoption: accepted**, with the two checks in section 9.
+3. **The new witness pair: accepted**, with the limit in section 7.
+4. **The sham rule: accepted**, as section 7 now states it.
+5. **Seeds 10584-10591 stay closed.** Practice only on 10580-10583 and exposed reach seeds.
 
 ## 9. What A and B asked for, and the practice reading (written 2026-12-28, before that reading ran)
 Both sign with changes. Built in this commit:
@@ -124,3 +129,23 @@ If both hold, nothing in the code moves before the counted run.
 
 *Disclosed:* CORRECT on 10500 was started at the earlier code (79a02f9ac) and stopped by me after 12 unsolved units,
 before B's changes were built. 10580-10583 ran CORRECT at that earlier code.
+
+## 10. This is the last tuning (A)
+- The counted run on 10410-10417 is one try.
+- If it reads REFUSED or does not separate, there is no r8 without A, B and a new idea of what fails.
+- T2 later uses these settings unchanged. Only the wiring record is replaced.
+
+Every version since Dec 5, all on development or exposed seeds:
+
+| Version | Date | What changed | Result |
+|---|---|---|---|
+| W1 control (`g4_part_d`) | Dec 5 | learner reads every planted unit reached | witnesses beside 104 decoys solve on 2 of 8: REFUSED |
+| O1 contest | Dec 5 | one selection step in the readout | bar not met (12, 10 and 7 of 16), not adopted |
+| PL contest | Dec 5 | another selection step | bar not met, not adopted |
+| PC-X r1 | Dec 14 | grown units read planted units through links, K = 4, fitted | links lost the witness |
+| r2 | Dec 14 | links frozen, K = 1 | no witness drawn in 64 on 10584 |
+| r3 | Dec 14 | relays never sources, density 9e3 | CORRECT 2 of 8: REFUSED |
+| r4 | Dec 15 | K = 2, keep the best link | CORRECT 1 of 8: REFUSED |
+| r5 | Dec 15 | label-blind tie-break | CORRECT 2 of 8: REFUSED |
+| r6 | Dec 18 | earned credit, on c1d | PORT 0 of 4 |
+| r7 | Dec 28 | this text | practice in section 9 |
