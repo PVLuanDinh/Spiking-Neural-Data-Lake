@@ -310,9 +310,21 @@ def run(sizes, reps):
 #: what `content` leaves out of an actor's mark, by class. Everything NOT named here counts, a new attribute
 #: too, so forgetting one costs reads and never misses a change.
 NOT_IN_MARK = {
-    "PosedActor": {"population", "reader", "port", "last_held_afferents", "factory"},  # marked apart
-    "OwnedPartDReader": {"drive", "reservoir_of", "return_port"},  # the read takes a fork of its own
-    "GrownReturnPort": {"_learned"},  # population-wide: the read made at every check goes through it
+    "PosedActor": {
+        "population",
+        "reader",
+        "port",
+        "last_held_afferents",
+        "factory",
+    },  # marked apart
+    "OwnedPartDReader": {
+        "drive",
+        "reservoir_of",
+        "return_port",
+    },  # the read takes a fork of its own
+    "GrownReturnPort": {
+        "_learned"
+    },  # population-wide: the read made at every check goes through it
     "SparseRows": {"n"},  # the population's row count
     "GrownPopulation": {  # the first four per unit, the rest is for learning only
         *("units", "feed", "scopes", "equal_pulse"),
@@ -321,6 +333,9 @@ NOT_IN_MARK = {
 }
 #: keys of the bind factory's `engine_binding` that only teaching reads (25,600 lessons on a real brain)
 TEACH_ONLY = ("schedule", "projections")
+#: the return port's lists with one entry per unit or link: every read checks them whole, so the read made at
+#: every check does. The rest of its record counts (a source only some answers use is missed by one read)
+PER_UNIT = ("targets", "birth_rows", "attachments")
 SLACK = 1e-9  # relative: a drive this close under a threshold counts as firing
 
 
@@ -399,7 +414,9 @@ class _Units:
         ]
         self.threshold = np.array([u.threshold for u in us], dtype=np.float64)
         self.window = np.array([u.window for u in us])
-        self.same = not us or self.w_in.ndim == self.feed.ndim == 2 and len(set(self.ids)) == len(us)
+        self.same = (
+            not us or self.w_in.ndim == self.feed.ndim == 2 and len(set(self.ids)) == len(us)
+        )
 
     def moved_from(self, old):
         """(rows here, rows in `old`) of the units that differ or stand in one of the two only, or None when
@@ -475,11 +492,11 @@ class SavedReads:
             pop = actor.population
             if id(pop) not in populations:
                 populations[id(pop)] = _Units(pop)
-            units = populations[id(pop)]
+            units, name = populations[id(pop)], actor.factory["problem_id"]
             own = _mark(lambda a=actor: _actor_content(a))
             keys = [json.dumps(turns) for turns in episodes[pid]]
             old = self.kept.get(pid)
-            touched, why[pid] = self._touched(pid, actor, keys, old, own, pools[id(pool)], units)
+            touched, why[pid] = self._touched(name, actor, keys, old, own, pools[id(pool)], units)
             plan[pid] = (keys, touched, own, pools[id(pool)], units)
         due = self._due(plan)
         for pid, (keys, touched, own, pool, units) in plan.items():
@@ -542,6 +559,68 @@ class SavedReads:
         return due
 
 
+def add_units(population, count, scope):
+    """`count` copies of the first unit for another problem (`scope`), with their feed columns and the return
+    port's record of them: what a birth adds for the problems that do not hear it. For measuring only."""
+    from dataclasses import replace
+
+    first, port = population.units[0], population.learned
+    born, record = dict(port.factory["birth_rows"]), dict(port.factory)
+    ids = range(max(u.unit_id for u in population.units) + 1, sys.maxsize)
+    ids = [i for i, _ in zip(ids, range(count))]
+    kind = type(record["birth_rows"])
+    born |= {i: {**born[first.unit_id], "unit_id": i} for i in ids}
+    record["birth_rows"] = born if kind is dict else kind(born.items())
+    record["targets"] = type(record["targets"])(sorted(born))
+    port.factory = record
+    population.units = (*population.units, *(replace(first, unit_id=i) for i in ids))
+    population.feed = [[*row, *[row[0]] * count] for row in population.feed]
+    population.scopes = {**population.scopes, **dict.fromkeys(ids, scope)}
+    if first.unit_id in population.equal_pulse:
+        population.equal_pulse |= set(ids)
+
+
+def saved_cost(actors, episodes, problems, add=(0,), reps=3):
+    """Seconds of one check after one birth for another problem, full and limited, by saved items and units.
+    `actors` {problem_id: actor} of one population stand for `problems` problems by being read again under
+    other names (a read and a mark cost the same each time); `add` units are added before each round."""
+    rows, base = [], list(actors)
+    population = actors[base[0]].population
+    for more in add:
+        add_units(population, more, ("planted",)) if more else None
+        for n in problems:
+            named = {f"{base[k % len(base)]}#{k}": actors[base[k % len(base)]] for k in range(n)}
+            texts = {name: episodes[name.split("#")[0]] for name in named}
+            saved = SavedReads()
+            saved.check(named, texts)
+            full, limited = [], []
+            for _ in range(reps):
+                add_units(population, 1, ("planted",))
+                t0 = time.perf_counter()
+                want = {name: a.held_output(texts[name]) for name, a in named.items()}
+                t1 = time.perf_counter()
+                got = saved.check(named, texts)
+                limited.append(time.perf_counter() - t1)
+                full.append(t1 - t0)
+                if got != want:
+                    raise RuntimeError(
+                        "SAVED_READS_MISSED: the limited check and the full one differ"
+                    )
+            rows.append(
+                {
+                    "units": len(population.units),
+                    "problems": n,
+                    "items": saved.last["items"],
+                    "read_again": saved.last["touched"],
+                    "full_s": statistics.median(full),
+                    "full_spread": [min(full), max(full)],
+                    "limited_s": statistics.median(limited),
+                    "limited_spread": [min(limited), max(limited)],
+                }
+            )
+    return rows
+
+
 def _mark(make):
     try:
         return make()
@@ -560,7 +639,11 @@ def _actor_content(actor):
     bound = factory.get("engine_binding")
     if type(bound) is dict:
         factory["engine_binding"] = {k: v for k, v in bound.items() if k not in TEACH_ONLY}
-    return content([actor, actor.reader, actor.port, actor.population, factory])
+    learned = actor.population.learned
+    port = (
+        None if learned is None else {k: v for k, v in learned.factory.items() if k not in PER_UNIT}
+    )
+    return content([actor, actor.reader, actor.port, port, actor.population, factory])
 
 
 @functools.lru_cache(maxsize=4096)

@@ -1,0 +1,172 @@
+"""The limited saved-answer check gives what the full one gives, for every planted change (G11).
+
+Text: specs/022-unified-brain-arc/evidence/g11-cost/SAVED-CHECK-DESIGN-1228.md. Each case also says
+whether the full check itself moves, so a case that changes nothing cannot pass for a catch.
+Hand-placed units and throwaway homes only."""
+
+from dataclasses import replace
+
+import numpy as np
+import pytest
+from test_g9_posed_actor import _bind
+from test_r2_replay_hydration import _private_brain
+
+from snn_data_lake.instruments import g11_cost as g
+from snn_data_lake.readout.taught_problems import PROBLEMS
+
+PID = "ii.xor"
+
+
+@pytest.fixture(scope="module")
+def placed():
+    """(actor, its saved texts, their outputs): four units, all under the equal pulse."""
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain, n=4, feed=0.5)
+        actor.population.equal_pulse = frozenset(u.unit_id for u in actor.units)
+        (epoch,) = PROBLEMS[PID].teach_epochs(0, 1)
+        texts = [[[t.text, t.role, None] for t in ep] for ep in epoch]
+        yield actor, texts, actor.held_output(texts)
+
+
+@pytest.fixture
+def kept(placed):
+    """`placed` with a check that has kept every read; the population is put back afterwards."""
+    actor, texts, before = placed
+    pop, port = actor.population, actor.population.learned
+    held = (pop.units, [r[:] for r in pop.feed], dict(pop.scopes), pop.equal_pulse, port.factory)
+    saved = g.SavedReads(always=0)
+    assert saved.check({PID: actor}, {PID: texts}) == {PID: before}
+    yield actor, texts, before, saved
+    pop.units, pop.feed, pop.scopes, pop.equal_pulse, port.factory = held
+
+
+def _unit(pop, k, **new):
+    u = replace(pop.units[k], **new)
+    pop.units = (*pop.units[:k], u, *pop.units[k + 1 :])
+    record = dict(pop.learned.factory)
+    born = dict(record["birth_rows"])
+    seen = {n: list(v) if n == "w_in" else v for n, v in new.items() if n in born[u.unit_id]}
+    born[u.unit_id] = {**born[u.unit_id], **seen}
+    record["birth_rows"] = type(record["birth_rows"])(born.items())
+    pop.learned.factory = record
+
+
+def _feed(
+    pop, k, change
+):  # every second line: a drive that is the same on all lines changes nothing
+    for row in pop.feed[::2]:
+        row[k] = change(row[k])
+
+
+def _swap(pop):
+    a, b, *rest = pop.units
+    pop.units = (b, a, *rest)
+    for row in pop.feed:
+        row[0], row[1] = row[1], row[0]
+
+
+def _loud(pop):
+    g.add_units(pop, 1, (PID,))
+    k = len(pop.units) - 1
+    _unit(pop, k, threshold=1e-6, w_in=(1.0,) * len(pop.units[0].w_in))
+    _feed(pop, k, lambda v: -5.0)
+
+
+CHANGES = {  # name: (what is changed, the full check moves)
+    "a loud unit is added": (_loud, True),
+    "a unit for another problem": (lambda p: g.add_units(p, 1, ("another",)), False),
+    "a unit that never fires": (
+        lambda p: (g.add_units(p, 1, None), _unit(p, len(p.units) - 1, threshold=1e9)),
+        False,
+    ),
+    "a unit falls silent": (lambda p: _unit(p, 0, threshold=1e9), True),
+    "a unit is switched off": (lambda p: _unit(p, 0, active=False), True),
+    "a feed column, in place": (lambda p: _feed(p, 0, lambda v: v - 5.0), True),
+    "a feed column is lost": (lambda p: _feed(p, 0, lambda v: 0.0), True),
+    "a pulse is lost": (lambda p: setattr(p, "equal_pulse", p.equal_pulse - {0}), True),
+    "a unit is no longer heard": (lambda p: p.scopes.update({0: ("another",)}), True),
+}
+
+
+@pytest.mark.parametrize("name", CHANGES)
+def test_a_planted_change_gives_what_the_full_check_gives(kept, name):
+    actor, texts, before, saved = kept
+    change, moves = CHANGES[name]
+    change(actor.population)
+    full = actor.held_output(texts)
+    assert (full != before) is moves
+    assert saved.check({PID: actor}, {PID: texts}) == {PID: full}
+
+
+def test_two_units_in_another_order_are_read_in_full(kept):
+    actor, texts, _, saved = kept
+    _swap(actor.population)
+    assert saved.check({PID: actor}, {PID: texts}) == {PID: actor.held_output(texts)}
+    assert saved.last["touched"] == len(texts)
+
+
+@pytest.mark.parametrize("where", ["reader", "pool"])
+def test_a_change_outside_the_units_is_read_in_full(kept, where):
+    actor, texts, before, saved = kept
+    if where == "pool":
+        weights = actor.reader.reservoir_of().w_in
+        old = weights.copy()
+        weights *= 3
+    else:
+        neuron = actor.reader.learner.neurons[0]
+        old, neuron.w = neuron.w, [np.nextafter(w, 9.0).item() for w in neuron.w]
+    try:
+        assert saved.check({PID: actor}, {PID: texts}) == {PID: actor.held_output(texts)}
+        assert saved.last["touched"] == len(texts)
+    finally:
+        if where == "pool":
+            weights[...] = old
+        else:
+            neuron.w = old
+
+
+def test_nothing_moved_reads_one_item_and_a_unit_for_another_problem_too(kept, monkeypatch):
+    actor, texts, before, saved = kept
+    reads = []
+    read = type(actor).held_output
+    monkeypatch.setattr(type(actor), "held_output", lambda a, e: reads.append(len(e)) or read(a, e))
+    saved.check({PID: actor}, {PID: texts})
+    g.add_units(actor.population, 1, ("another",))
+    saved.check({PID: actor}, {PID: texts})
+    assert reads == [1, 1] and saved.last["touched"] == 0
+
+
+def test_a_new_attribute_counts_without_being_named(kept):
+    actor, texts, _, saved = kept
+    actor.population.something_new = 1
+    try:
+        saved.check({PID: actor}, {PID: texts})
+        assert saved.last["touched"] == len(texts)
+        actor.population.something_new = lambda: 1  # it cannot be seen into
+        for _ in range(2):
+            saved.check({PID: actor}, {PID: texts})
+            assert saved.last["touched"] == len(texts)
+    finally:
+        del actor.population.something_new
+
+
+def test_a_kept_answer_that_is_not_what_a_read_gives_is_loud(kept):
+    actor, texts, _, saved = kept
+    saved.always = len(texts)
+    saved.kept[PID]["items"] = dict.fromkeys(saved.kept[PID]["items"], ["wrong", []])
+    with pytest.raises(RuntimeError, match="SAVED_READS_MISSED"):
+        saved.check({PID: actor}, {PID: texts})
+    assert saved.kept == {}  # the next check is the full one
+
+
+def test_a_texts_list_that_changes_is_read(kept):
+    actor, texts, _, saved = kept
+    more = [*texts[1:], [["one more text", texts[0][0][1], None]]]
+    assert saved.check({PID: actor}, {PID: more}) == {PID: actor.held_output(more)}
+    assert saved.last["touched"] == 1
+
+
+def test_the_cost_is_measured_on_the_same_answers(kept):
+    actor, texts, _, _ = kept
+    (row,) = g.saved_cost({PID: actor}, {PID: texts[:2]}, (3,), reps=1)
+    assert (row["problems"], row["items"], row["read_again"]) == (3, 6, 0)
