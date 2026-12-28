@@ -366,7 +366,7 @@ def test_a_line_taken_twice_after_a_crash_changes_nothing_more(awake):
     corrections.step(brain)
     after, n = _answers(brain, PID), len(brain._g9_actors[PID].factory["corrections"])
     path.write_text(again, encoding="utf-8")  # the crash came before the file was removed
-    assert "CORRECT_LABEL" in corrections.step(brain)[path.name]
+    assert corrections.step(brain)[path.name].startswith("done: it was in effect already")
     assert _answers(brain, PID) == after
     assert len(brain._g9_actors[PID].factory["corrections"]) == n
     corrections.say(f"correct {PID}: {text} = {old}")
