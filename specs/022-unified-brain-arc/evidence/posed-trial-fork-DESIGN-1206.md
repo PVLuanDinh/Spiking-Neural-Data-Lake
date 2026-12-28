@@ -234,7 +234,8 @@ committed state. Its rows stay in the journal and are shown by every audit reade
   unchanged across a trial.
   Dated line 2026-12-28 (A+B yes with terms, 05:24Z; ruling 4D's place of checking): per op for the chat
   learner and for WHICH saved states it holds; per attempt for the saved states' contents. Those are read
-  when the trial opens, after the first op of each kind and every admission, before an attempt's exam,
+  when the trial opens, after the first op of each kind and every admission, after an op that raises
+  (reviewer F), before an attempt's exam,
   before the commit's first append, before a discard, at the end of the live repeat and of the recheck,
   and before a chat lesson's new states become the reference.
 - **R-READERS (widened, both).** Every reader that COUNTS or REPLAYS posed events applies the bracket rule

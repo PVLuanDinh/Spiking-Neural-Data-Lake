@@ -9336,6 +9336,10 @@ class Brain:
         now = self.brain._ixn._g9_carriers or {}
         return list(now) != list(held) or any(now[p] is not state for p, state in held.items())
 
+    def _g9_chat_edited(self, chat):
+        """Whether the contents of a saved state that a trial's reference holds have changed."""
+        return any(self._g9_sha(s) != chat["was"][p] for p, s in chat["held"].items())
+
     def _g9_trial_void(self, why):
         from snn_data_lake.readout.posed_problem import PosedRefused
 
@@ -9354,8 +9358,7 @@ class Brain:
             trial = self._g9_trial
             _need(trial is not None, "G9_NO_TRIAL: no posed trial is open")
             _need("chat" in trial, "G9_NO_REFERENCE: this trial never read the saved states")
-            chat = trial["chat"]
-            if any(self._g9_sha(s) != chat["was"][p] for p, s in chat["held"].items()):
+            if self._g9_chat_edited(trial["chat"]):
                 self._g9_trial_void("a trial op edited a saved problem in the chat learner")
 
     def _g9_trial_open(self, problem_id, admissions=1):
@@ -9408,7 +9411,8 @@ class Brain:
         only. It can write nothing else: no append, no publish, no cursor, no committed actor.
         Ruling 4D as amended: around every op the chat learner and WHICH saved states it holds; their
         contents after the first op of a kind and every admission (an op that edits one does so because
-        they share an object), and before a chat lesson's new ones are taken as the reference."""
+        they share an object), after one that raises, and before a chat lesson's new ones are taken as
+        the reference."""
         from snn_data_lake.readout.posed_problem import _need
 
         with self._r2_lock:
@@ -9424,6 +9428,10 @@ class Brain:
             self._g9_actors, self._g9_population = trial["actors"], trial["population"]
             try:
                 answer = self._g9_door(value, ticket=ticket, mode="trial")
+            except BaseException:  # the door may drop the trial: no discard would read the states
+                if self._g9_chat_edited(trial["chat"]):
+                    self._g9_trial_void("a trial op edited a saved problem in the chat learner")
+                raise
             finally:
                 trial["actors"], trial["population"] = self._g9_actors, self._g9_population
                 self._g9_actors, self._g9_population = saved

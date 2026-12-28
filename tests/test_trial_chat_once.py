@@ -132,6 +132,27 @@ def test_the_live_repeat_and_the_recheck_look_at_the_states_too(opened, monkeypa
 
 
 # ---- whole problems ----
+@pytest.mark.parametrize("error", [PosedRefused, RuntimeError, MemoryError])
+def test_an_edit_before_a_lesson_that_raises_is_void_too(opened, monkeypatch, error):
+    """Reviewer F: a raise inside an op drops the trial, so no discard would read the states."""
+    brain, lesson, rows = opened
+    _plant(brain, monkeypatch, 1, _in_place(brain))
+    brain._g9_trial_apply(lesson)
+    brain._g9_trial_apply(lesson)
+    actor = brain._g9_trial["actors"]["ii.xor"]
+    monkeypatch.setattr(actor, "apply", lambda *a, **kw: (_ for _ in ()).throw(error("planted")))
+    _void(brain, rows, brain._g9_trial_apply, lesson)
+
+
+def test_a_lesson_that_raises_with_every_state_whole_keeps_its_own_error(opened, monkeypatch):
+    brain, lesson, _ = opened
+    actor = brain._g9_trial["actors"]["ii.xor"]
+    monkeypatch.setattr(actor, "apply", lambda *a, **kw: (_ for _ in ()).throw(ValueError("mine")))
+    with pytest.raises(ValueError, match="mine"):
+        brain._g9_trial_apply(lesson)
+    assert brain._r2_fault is None and brain._g9_trial is None
+
+
 def test_an_edit_in_the_middle_of_an_attempt_is_void_before_its_exam(ready, monkeypatch):  # noqa: F811
     """A second problem's first trial; its fifth lesson edits the solved problem's saved state."""
     from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter as Adapter
@@ -165,3 +186,21 @@ def test_no_writer_edits_a_saved_state_in_place(ready, monkeypatch):  # noqa: F8
     assert cw.teach(ready, THREE, SEED, core=cw.CORE).state == "SOLVED"
     ready.brain._ixn._g9_carriers = ready.brain._ixn._g9_carriers
     assert len(held) > 6 and all(ready._g9_sha(s) == was for s, was in held)
+
+
+def test_a_void_discard_still_settles_the_held_ticket(monkeypatch):
+    from types import SimpleNamespace
+
+    from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter as Adapter
+
+    def void():
+        raise PosedRefused("G9_TRIAL_VOID: planted")
+
+    trial, settled = object(), []
+    owner = SimpleNamespace(_g9_trial=trial, _g9_trial_discard=void)
+    adapter = object.__new__(Adapter)
+    adapter._trial, adapter._engine_binding = trial, {"owner": owner}
+    monkeypatch.setattr(Adapter, "_settle_ticket", lambda self: settled.append(1))
+    with pytest.raises(PosedRefused, match="planted"):
+        adapter.trial_discard()
+    assert adapter._trial is None and settled == [1]
