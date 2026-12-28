@@ -17,7 +17,8 @@ the shared population in between: then the units' ids are too low to join. That 
 before its spend row (`batch_reconciler`), is refused by name, and the problem stays closed for good.
 
 Beside a solved group that lost an answer no group is born: the look that a trial takes when it opens comes
-first here too. Once the old group is mended the same call goes through.
+first here too. Once the old group is mended the same call goes through. The order then matters: mend, finish a
+group that was stopped after its births, and only then let another problem grow.
 
 A part that is a recipe must be solved. The parts of a web group (`composite.web`) are questions, and their
 answers come from web records: such a part must be ready (`web_records.ready`).
