@@ -112,6 +112,30 @@ def test_every_learner_comes_back_and_nothing_unnamed_is_lost(lived):
     )
 
 
+@pytest.mark.pool  # D-176: spawns a brain child python (>= 1.5 GB); never beside xdist
+@pytest.mark.slow
+def test_two_posed_problems_lose_nothing_unnamed(tmp_path):
+    """The lives above pose no problem. Here two are solved, the second through trials."""
+    from snn_data_lake.substrate.home import assert_not_live_home
+
+    pytest.importorskip("torch")
+    _need_perception()
+    assert_not_live_home(str(tmp_path))
+    was = _result(_start(tmp_path, "posed", tmp_path), 1800)
+    assert was["solved"] == ["SOLVED", "SOLVED"] and was["same answers"]
+    for pid in ("gs.t0.p3.0", "gs.t1.q3.1"):  # met here first, not under a path with a loose row
+        path = f"brain._g9_actors[{pid}].reader.learner.neurons[0].w"
+        assert path in was["moved"], f"the walk no longer sees what {pid} learns"
+        pool = f"brain._g9_actors[{pid}].reader.drive._pool._kt.state.arrays"
+        for path in (f"{pool}[thr]", f"{pool}[sign]"):
+            assert was["fixed"][path] == was["fields"][path], path
+    unknown = {kind: at for kind, at in was["unknown"].items() if kind not in NOT_LEARNERS}
+    today = datetime.date.today().isoformat()
+    gaps = restart_gaps(was["moved"], was["fields"], was["waiting"], today)
+    del gaps["not exercised"]  # this life meets no contact
+    assert not unknown and not any(gaps.values()), (unknown, gaps)
+
+
 @pytest.mark.pool  # D-176: spawns brain child pythons (>= 1.5 GB); never beside xdist
 @pytest.mark.slow
 def test_a_long_life_loses_nothing_unnamed(tmp_path):
@@ -328,6 +352,16 @@ def test_one_number_changed_anywhere_shows(held):
     unknown = {}
     was, same, now = (walk(_Ours(held(w)), unknown) for w in (0.0, 0.0, 1.0))
     assert was == same != now and unknown == {}
+
+
+def test_a_box_shows_its_kind_its_limit_and_its_order():
+    from collections import deque
+
+    from p4b_census_walk import _shown
+
+    assert _shown([{"b": 1, "a": 2}]) == _shown([{"a": 2, "b": 1}])
+    boxes = [[], (), {}, set(), deque(), deque(maxlen=2), [1, 2], [2, 1], {1, 2}, {1: 2}, [[1, 2]]]
+    assert len({repr(_shown(o)) for o in [*boxes, deque([1, 2]), deque([1, 2], 2)]}) == 13
 
 
 def test_an_episode_the_recall_store_cannot_read_is_counted(monkeypatch):

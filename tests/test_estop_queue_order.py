@@ -9,6 +9,7 @@ clears. The self-clear is reproduced as the loop does it: an automated `apply_ob
 Run: pytest tests/test_estop_queue_order.py
 """
 
+import gc
 import threading
 
 import pytest
@@ -18,6 +19,12 @@ from snn_data_lake.infra.cockpit import Acts
 
 MOVE_A = "JOINT_SHOULDER_PAN_ROTATE(+20deg)"
 MOVE_B = "JOINT_ELBOW_FLEX_ROTATE(+20deg)"
+
+
+@pytest.fixture(autouse=True)
+def release_brain_cycles():
+    yield
+    gc.collect()
 
 
 @pytest.fixture

@@ -213,7 +213,7 @@
   "source_blob": {
    "growth/capacity_certificate.py": "55ddfdec8ecb3b24f9e14ef5386cdaf2bc302788",
    "instruments/capacity_family.py": "9ef3978bf6def5b0ba92c4c436260fe8393bcb58",
-   "readout/interaction_learning.py": "cef9c5d10821229a7a1c5e08e5eb3646fccc853b",
+   "readout/interaction_learning.py": "ee6802b4a6ecca4d1582c105590e41f671826127",
    "readout/problem_generator_pure.py": "a774a50c8d8209ff23526b065fd903197620b6ab"
   },
   "text_features_probe": "bfe786d6023c3345d1234e9d351f9f01c5c1d670daf707310d8a687130c16f34"

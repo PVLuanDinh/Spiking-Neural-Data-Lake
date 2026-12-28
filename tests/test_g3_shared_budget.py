@@ -105,7 +105,8 @@ def test_the_next_draw_waits_until_this_one_is_used_up_and_unsolved(marked, unit
 
 
 def test_only_a_driver_opens_a_draw():
-    """Amendment (p) 2: the brain's own code calls `new_teaching` for the standing slot alone."""
+    """Amendment (p) 2: the brain's own code calls `new_teaching` for the standing slot alone,
+    and within the first growth of amendment (p) 14."""
     import ast
     from pathlib import Path
 
@@ -122,6 +123,7 @@ def test_only_a_driver_opens_a_draw():
             ]
             callers |= {(path.relative_to(root).as_posix(), len(hits))}
     assert callers == {
+        ("growth/growth_loop.py", 1),  # (p) 14 point 4: only while the first growth is not whole
         ("growth/grower.py", 1),  # the standing percept slot
         ("instruments/g9_arms.py", 1),
         ("instruments/growth_confirm.py", 1),

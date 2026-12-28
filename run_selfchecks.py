@@ -484,6 +484,7 @@ CORE = [
     "infra.demo",
     "infra.brain_bundle",
     "sensorimotor.web_ingest",
+    "sensorimotor.web_records",  # looked-up facts: two agreeing sources settle, a forged answer refused, never a fact; no network
     "substrate.lake_working_memory",
     "substrate.chat_memory",
     "substrate.signal_calibrator",
@@ -567,6 +568,7 @@ CORE = [
     "instruments.growth_confirm",  # G3 growth confirmation: an unclaimed seed, learned units before the freeze and a missing row refuse by name
     "instruments.grow_on_failure",  # G3 grow on failure: a check that disagrees with the truth stays and counts as not passed
     "instruments.shared_home",  # G3 shared brain: two crashes end a problem, a kill ends it only without progress
+    "instruments.training_core_check",  # training core judge: the engine's own step passes, one weight a rounding step off and an unexposed seed refuse
     "instruments.p9e_ab",  # P9e A/B reading: tail/mean/teeth/B-learned bars and reds R1/R3/R5/R6/R8/R10/R11 fire on planted cases, clean twins pass
     "instruments.ci1_store_audit",  # CI1 v6 s3.8 census: unlisted stores and missing known positives reported
     "instruments.ci1_census",  # CI1 v6 R-L5 census: holds on the tree, a planted wake-tick reader reds
@@ -683,6 +685,7 @@ TORCH_GATED = [
     "instruments.retention_fresh_block",  # promoted 2026-12-10: go refusal + one-object switch (torch)
     "instruments.widening_runs",  # promoted 2026-12-10: one diagnostic cell on seed 47400 (pool -> torch)
     "instruments.gap4_refusal_count",  # GAP4 step 11: planted lake census + torn tail untouched (imports neurogenesis_engine -> torch)
+    "training.many_brains",  # training core 2026-12-27; NO __main__ -- import smoke only; tests/test_many_brains.py pins it to the engine byte for byte
 ]
 # NENGO-GATED -- the Nengo bridge (infra.nengo_bridge) exposes the NEF/LIF/spiking substrate to
 # Nengo (sim + NengoLoihi deploy target); it imports `nengo` (optional). Run only where nengo is

@@ -1000,8 +1000,18 @@ class Brain:
         input_map=None,
         grower_kwargs=None,
         class_vocab=None,
+        night_practice=None,
     ):
         self._seed = int(seed)
+        # Called with this brain at the end of each night's first tick; None = no practice. The caller hands
+        # it in (instruments/shared_home.py::night_practice), so the engine imports no instrument. P3
+        # DISPOSITION, dated 2026-12-27: no live caller; owner = thread "Connect all built engine parts";
+        # expires 2027-02-28. Adopted = Luan's yes to live taught growth, with a worker so the tick returns
+        # fast; declined or lapsed = this argument and that function are removed.
+        self._night_practice, self._practice_fault = night_practice, None
+        self._practising = (
+            False  # written under `_r2_lock`; chat reads no posed reader while it is up
+        )
         # G10 prereg 2b (DRAFT): the settings a HARNESS handed this boot, or None. Never saved, never
         # written by the brain itself; set once, by adopt_harness_settings, on a throwaway home only.
         # Read by adopt and by posed_reader_lr (G3 N37.0: stamps a new posed bind's reader_lr).
@@ -1277,9 +1287,12 @@ class Brain:
                 pass
 
         # ---- LIFELONG CONSOLIDATION (ladder L6+L11): the brain learns a SEQUENCE of tasks while it
-        # SLEEPS, RETAINS old ones via interleaved replay (non-regression), and PRUNES to a capacity
-        # budget (grow<->prune) so it never bloats. Cognition only; guarded. Realizes the continual-
-        # learning core of arxiv 2504.20109 from the project's own parts (bounded L6+L11, NOT AGI).
+        # SLEEPS and RETAINS old ones via interleaved replay (non-regression). Cognition only; guarded.
+        # Realizes the continual-learning core of arxiv 2504.20109 from the project's own parts
+        # (bounded L6+L11, NOT AGI). Its prune is OFF (P-LL retired, owner 2026-12-26): in G6's counted
+        # read the learner scored better without it (docs/handoff/G6-AMENDMENTS-1205.md, section N).
+        # What bounds it now is its three fixed tasks, each learned once; `budget` is read by nothing
+        # while `prune` is False, and an open-ended task stream here would need a bound again.
         # lazy import (keeps the top-level import block simple); names ordered for isort
         from snn_data_lake.sleep.lifelong_consolidation import D as _LL_DIM
         from snn_data_lake.sleep.lifelong_consolidation import (
@@ -1288,11 +1301,11 @@ class Brain:
         )
 
         self._ll_tasks = _make_tasks(seed=self._seed)
-        self._ll = LifelongConsolidator(dim=_LL_DIM, budget=6, seed=self._seed)
+        self._ll = LifelongConsolidator(dim=_LL_DIM, budget=6, prune=False, seed=self._seed)
         self._ll_i = 0
         self._ll_retention = 0.0  # oldest-task retention (non-regression)
         self._lg_base = 0.0  # running mean learn-gate -> the RELATIVE "reliable enough" criterion
-        self._ll_units = 0  # bounded by grow<->prune
+        self._ll_units = 0  # bounded by the three fixed tasks (no prune)
 
         # ---- CRITICALITY (ladder L7): a self-regulated spiking pool the brain holds at the EDGE OF
         # CHAOS (slightly sub-critical) so its substrate stays maximally learnable. Converged at
@@ -4766,7 +4779,7 @@ class Brain:
                 self._ll.learn_task(self._ll_i, self._ll_tasks[self._ll_i]["train"])
                 self._ll_i += 1
             self._ll_retention = round(self._ll.accuracy(self._ll_tasks[0]["test"]), 4)  # old-task
-            self._ll_units = self._ll.n_units  # bounded by the prune budget
+            self._ll_units = self._ll.n_units
         except Exception as exc:
             self._note_sleep_fault("enter_lifelong", exc)
         try:  # CRITICALITY: hold the substrate at the edge
@@ -5014,7 +5027,8 @@ class Brain:
         self.clock.step(light)
         self._baseline = self.clock.baseline()
         asleep = self.clock.consolidation_gate()
-        if asleep and not self._was_asleep:
+        night_begins = asleep and not self._was_asleep
+        if night_begins:
             self._enter_sleep()
         elif (not asleep) and self._was_asleep:
             self._enter_wake()
@@ -5038,6 +5052,18 @@ class Brain:
                     self._append_flood_last = v[:200]
             except Exception:  # noqa: BLE001 - accounting must never leave the tick
                 pass
+        # last, on a finished tick: practice saves the brain, and a restart must not enter this night again
+        if night_begins and self._night_practice is not None and self._practice_fault is None:
+            with self._r2_lock:  # waits for a chat line that is being read
+                self._practising = True
+            try:
+                self._night_practice(self)
+            except Exception as exc:  # shown in state(); no more practice in this process
+                self._practice_fault = f"{type(exc).__name__}: {exc}"
+            finally:
+                self._practising = False
+            if self._append_budget is not None:  # a night's lessons are no flood of the next tick
+                self._append_budget.drop_tick()
         return "asleep" if asleep else "awake"
 
     # distinct-from: faculties/forward_model.py -- dynamics state, not telemetry.
@@ -5165,7 +5191,7 @@ class Brain:
             "reasoning_accuracy": self._reason_acc,  # held-out transitive-inference skill (grows in sleep)
             "reasoning_units": self._reason_units,  # neurogenesis: recruited rank units
             "lifelong_retention": self._ll_retention,  # OLD-task retention (non-regression; L11)
-            "lifelong_units": self._ll_units,  # bounded by grow<->prune (L6)
+            "lifelong_units": self._ll_units,  # every unit it grew (L6; no prune)
             "reliability": self._metacog_rel,  # metacognitive reliability (spike-count; L10)
             "metacog_hold": self._metacog_hold,  # confidence-based HOLD/abstain gate
             "metacog_explore": self._metacog_explore,  # explore-vs-exploit gate
@@ -5491,6 +5517,8 @@ class Brain:
         }
         if self._harness_settings is not None:  # G10 prereg 2b: absent unless a harness set it
             out["harness_settings"] = dict(self._harness_settings)
+        if self._night_practice is not None:
+            out["night_practice"] = {"fault": self._practice_fault}
         return out
 
     _BENEVOLENCE_CUES = (
@@ -5587,6 +5615,55 @@ class Brain:
             )
         return None
 
+    def _posed_answer(self, message):
+        """(reply, route) for a line "<problem id>: <text>" that names a posed reader of this brain, else None:
+        row P11b's settled default, every other line stays on the learned route. A held read: nothing is
+        taught or journaled."""
+        from snn_data_lake.readout.posed_problem import PosedRefused
+        from snn_data_lake.readout.taught_problems import growth_problem
+
+        actors = getattr(self, "_g9_actors", None) or {}
+        message, refused = str(message), getattr(self, "_g9_refused", None) or {}
+        pid = max(
+            (p for p in {*actors, *refused} if message.startswith(f"{p}:")), key=len, default=None
+        )
+        if pid is None:
+            return None
+        route, text = f"posed reader ({pid})", message[len(pid) + 1 :].strip()
+        if self._g9_on_live_home():
+            return f"I cannot read {pid}: CHAT_POSED_LIVE: the first live use is Luan's.", route
+        if pid not in actors:
+            return f"I cannot read {pid}: what I learned of it could not be restored.", route
+        with self._r2_lock:
+            if self._practising:
+                return f"I am practising now; ask me about {pid} again later.", route
+            actor = actors[pid]
+            if actor.reader.solved is None:
+                return f"I have not solved {pid} yet.", route
+            if self._r2_fault is not None or self._g9_trial is not None:
+                return f"I cannot read {pid} right now: my learning is stopped or mid-trial.", route
+            if "composite" in actor.factory:
+                return f"{pid} combines other answers; I cannot answer it from one line yet.", route
+            (epoch,) = growth_problem(pid).teach_epochs(actor.factory["seed"], 1)
+            if any(len(episode) > 1 for episode in epoch):
+                return f"{pid} needs more than one line; I cannot answer it here yet.", route
+            lines = [turn.text.split() for (turn,) in epoch]
+            taught = {word for line in lines for word in line}
+            words = text.split()
+            new = [word for word in words if word not in taught]
+            if new:
+                return f"I was never taught these words in {pid}: {' '.join(new)}.", route
+            same = [line for line in lines if len(line) == len(words)]
+            if not same:
+                return f"I was never taught a line of {len(words)} words in {pid}.", route
+            moved = [w for w, *place in zip(words, *same) if w not in place]
+            if moved:
+                return f"I was never taught these at that place in {pid}: {' '.join(moved)}.", route
+            try:
+                return f"{pid}: {actor.read_held([[text, 'probe', None]])}.", route
+            except PosedRefused as exc:
+                return f"I cannot read {pid}: {exc}", route
+
     def respond(self, message, *, human=False):
         """Reply as the whole brain, SPEAKING FROM THE SELF-MODEL (no fixed status template).
 
@@ -5656,7 +5733,14 @@ class Brain:
         )  # consult the nightly-learned reasoning faculty (read-only)
 
         low = str(message).lower()
-        if not is_command and low.split(None, 1)[0:1] in (["imagine"], ["picture"], ["visualize"]):
+        named = None if is_command else self._posed_answer(message)
+        if named is not None:  # a posed problem the line names (row P11b)
+            core, route = named
+        elif not is_command and low.split(None, 1)[0:1] in (
+            ["imagine"],
+            ["picture"],
+            ["visualize"],
+        ):
             cue = message.split(None, 1)[1].strip() if len(message.split(None, 1)) > 1 else message
             perc = self.imagine(cue)  # generative model DOWNWARD -> synthesized percept
             core = (
@@ -7244,6 +7328,18 @@ class Brain:
         for pid in problem_ids:
             reconcile_batches(ledger, pid)
 
+    def _g9_chat_snapshot(self):
+        """The chat learner's whole state for a rollback. The posed carriers go in by reference: each
+        is a saved state already, and a publish replaces the map, never edits it."""
+        ixn = copy.copy(self.brain._ixn)  # the live learner's attributes are never swapped
+        carriers, ixn._g9_carriers = ixn._g9_carriers, {}
+        return ixn._snapshot(), carriers
+
+    def _g9_chat_restore(self, saved):
+        state, carriers = saved
+        self.brain._ixn._restore_snapshot(state)
+        self.brain._ixn._g9_carriers = carriers
+
     def _g9_snapshot(self):
         # step 2d-i P3: the population is taken ONCE, before the actors (a join appends into the
         # first actor's own population, so a lone flag-on actor's population is taken too)
@@ -7254,12 +7350,12 @@ class Brain:
             "population": (self._g9_population, pop, None if pop is None else pop.state()),
             "actors": dict(self._g9_actors),
             "states": {pid: actor.snapshot() for pid, actor in self._g9_actors.items()},
-            "chat": self.brain._ixn._snapshot(),
+            "chat": self._g9_chat_snapshot(),
         }
 
     def _g9_restore(self, snapshot):
         # The common R2 latch is deliberately not reset on a rollback.
-        self.brain._ixn._restore_snapshot(snapshot["chat"])
+        self._g9_chat_restore(snapshot["chat"])
         ref, pop, state = snapshot["population"]
         if pop is not None:  # population first (its learned half keeps its identity), then actors
             pop.restore_in_place(state)
@@ -8675,7 +8771,7 @@ class Brain:
             # T131 event reader (design r1 2026-12-15): dormant until its pre-data line passes
             _need(
                 not self._g9_on_live_home(),
-                "READER_CODE_LIVE: reader_code (event.v1/raw, event.v2/ticks2/ticks4, event.v3/vrls) has no live caller "
+                "READER_CODE_LIVE: reader_code (event.v1/raw, event.v2/ticks2/ticks4, event.v3/vrls160) has no live caller "
                 "yet (dormant landing; the pre-data line in design r1 comes first)",
             )
         value = self._g9_composite_fill(value, mode)
@@ -8782,10 +8878,17 @@ class Brain:
                 _need(
                     trial is not None and pid in trial["slice"], "G9_NO_TRIAL: no open trial here"
                 )
-                _need(
-                    op != "admit" or not any(needs for _, needs in trial["ops"]),
-                    "one admission per trial: its ticket pays once, at the bracket",
-                )
+                if op == "admit":
+                    paid, limit = sum(bool(ids) for _, ids in trial["ops"]), trial["admissions"]
+                    _need(
+                        paid < limit,
+                        f"G9_ADMISSIONS: {limit} admission(s) per trial: a ticket pays once, at the "
+                        "bracket",
+                    )
+                    _need(  # amendment (p) 14: they stand together, before any lesson
+                        limit == 1 or paid == len(trial["ops"]),
+                        "G9_ADMISSIONS: no admission after a lesson of the trial",
+                    )
             else:
                 _need(value["bracket"] == self._g9_bracket, "the tag is not the open bracket")
             if self._g9_port_mode and op in ("admit", "retire"):
@@ -9067,7 +9170,8 @@ class Brain:
                         self._g9_record_answer(eid, pid, answer)
                 actor.last_event_id = eid
                 if mode == "trial":
-                    trial["ops"].append((source, consumed_rows is not None))
+                    ids = consumed_rows and frozenset(r["unit_id"] for r in consumed_rows)
+                    trial["ops"].append((source, ids))
                     return answer
                 if mode == "live":  # a bracket publishes once, and moves the cursor, at its swap
                     from snn_data_lake.readout.interaction_learning import _event_order
@@ -9208,10 +9312,11 @@ class Brain:
         ixn._g9_carriers = carriers
         return sha(ixn._snapshot())
 
-    def _g9_trial_open(self, problem_id):
+    def _g9_trial_open(self, problem_id, admissions=1):
         """trial_open (fork r1 3.1): deep-copy the slice into the trial registry, record the
         committed slice's digest, the journal position and the pool's structure fingerprint.
-        Nothing is written or appended."""
+        `admissions`: how many the trial may hold, each with its own ticket (amendment (p) 14: eleven
+        in a first growth of 99 units). Nothing is written or appended."""
         from snn_data_lake.readout.posed_problem import _need
 
         with self._r2_lock:
@@ -9237,7 +9342,8 @@ class Brain:
                 "slice": pids,
                 "actors": actors,
                 "population": population,
-                "ops": [],
+                "admissions": admissions,
+                "ops": [],  # (source, the unit ids an admission's ticket pays for, else None)
                 "open_digest": self._g9_slice_digest(committed, self._g9_population),
                 "slice_touched": 0,
                 "pool": self._g9_pool_structure(),
@@ -9272,6 +9378,248 @@ class Brain:
                 self._r2_close("g9_trial_chat", exc)
                 raise exc
             return answer
+
+    def _g9_trial_core(self, values):
+        """WIRING-NOTE-r2 step 1 (A+B 2026-12-27): the training core teaches these lessons, the open
+        trial's next ones, in place of the trial door. None, or why the engine must teach them; then
+        nothing has changed. The commit teaches them again, a discard through `_g9_trial_recheck`."""
+        from snn_data_lake.readout.posed_problem import PosedRefused, _need, posed_source
+        from snn_data_lake.training import many_brains
+
+        with self._r2_lock:
+            trial = self._g9_trial
+            _need(trial is not None and values, "G9_NO_TRIAL: no posed trial is open")
+            pid, first = trial["problem_id"], len(trial["ops"])
+            if self._rewirer is not None:
+                return "SLEPT: this brain has slept"
+            if "core" in trial:
+                return "AGAIN: the core taught in this trial already"
+            actor = trial["actors"][pid]
+
+            def state():
+                """The door's checks on the state, before the core computes and before it is installed."""
+                _need(self._r2_fault is None, "common all-learning latch is closed")
+                _need(
+                    not self._g9_unabandoned and not self._g9_refused, "a bracket or an actor waits"
+                )
+                self._g9_scope_tripwire({pid: actor})
+                self._r2_supported(self.brain._ixn)
+                return self._g9_chat_digest(), self._g9_pool_structure()
+
+            try:
+                before, sources, lessons, checked = state(), {}, [], {}
+                cap = actor.factory.get("teach_cap")
+                _need(cap is None or actor.teaches + len(values) <= cap, "POSED_TEACH_CAP")
+                for value in values:
+                    _need(len(value["turns"]) == 1, "a lesson of more than one turn")
+                    ((text, _, label),) = value["turns"]
+                    lessons.append((text, label))
+                    if lessons[-1] in sources:
+                        _need(value == checked[lessons[-1]], "another lesson than its first")
+                        continue
+                    _need(value["op"] == "teach" and value["problem_id"] == pid, "not its lesson")
+                    _need(all(value["neuron_mask"]) and all(value["return_mask"]), "a partial mask")
+                    _need(not value["return_neutered"], "a neutered return")
+                    sources[lessons[-1]], checked[lessons[-1]] = posed_source(value), value
+                    actor.validate_effect(value)
+                done = many_brains.attempt(actor, lessons)
+                _need(state() == before, "the chat learner or the pool moved")
+            except (many_brains.CoreRefused, PosedRefused) as exc:
+                return str(exc)
+            saved = (self._g9_actors, self._g9_population)
+            self._g9_actors, self._g9_population = trial["actors"], trial["population"]
+            try:
+                start = self._g9_copy_slice(trial["slice"])
+                many_brains.install(
+                    actor, lessons, [f"trial:{first + k}" for k in range(len(values))], done
+                )
+            except BaseException:  # as the trial door: a raise drops the trial whole
+                self._g9_trial = None
+                raise
+            finally:
+                self._g9_actors, self._g9_population = saved
+            trial["core"] = (first, *start)
+            trial["ops"] += [(sources[x], None) for x in lessons]
+            return None
+
+    def _g9_trial_recheck(self):
+        """Before a trial is refused: the engine teaches the core's lessons again on the copy the core
+        began from. Another state than the core's closes the latch, so no refusal rests on a wrong core."""
+        from snn_data_lake.readout.posed_problem import _need
+
+        with self._r2_lock:
+            trial = self._g9_trial
+            if trial is None or "core" not in trial:
+                return
+            first, actors, population = trial["core"]
+            again = {
+                **trial,
+                "actors": actors,
+                "population": population,
+                "ops": trial["ops"][:first],
+            }
+            self._g9_trial = again
+            try:
+                for source, _ in trial["ops"][first:]:
+                    self._g9_trial_apply(json.loads(source))
+                _need(
+                    self._g9_slice_digest(again["actors"], again["population"])
+                    == self._g9_slice_digest(trial["actors"], trial["population"]),
+                    "G9_CORE_MISMATCH: the engine's own lessons leave another state than the core's",
+                )
+            except BaseException as exc:
+                self._r2_close("g9_trial_recheck", exc)
+                raise
+            finally:
+                self._g9_trial = trial
+
+    def _g9_live_core(self, values, repeat):
+        """STEP-2-r2 (A+B 2026-12-27): the training core teaches one whole live attempt. None and
+        whether the engine repeated it (`repeat`, or the band met with units), or why the engine
+        must teach; then nothing has changed. The rows hold inputs only, as the live door's: a
+        restart teaches them again without the core. After the first change every error closes the
+        latch, and all but a full machine carry the name G9_CORE_LIVE."""
+        from snn_data_lake.growth.growth_loop import MACHINE_ERRNO
+        from snn_data_lake.readout.interaction_learning import _event_order
+        from snn_data_lake.readout.posed_problem import PosedRefused, _need, posed_source
+        from snn_data_lake.training import many_brains
+
+        with self._r2_lock:
+            _need(values, "no lesson")
+            pid = values[0]["problem_id"]
+            actor = self._g9_actors[pid]
+            if self._rewirer is not None:
+                return "SLEPT: this brain has slept", False
+            if any("composite" in a.factory for a in self._g9_actors.values()):
+                return "COMPOSITE: a composite is bound", False
+
+            def state():
+                """The door's checks on the state, before the core computes and before the first row."""
+                _need(self._r2_fault is None, "common all-learning latch is closed")
+                _need(self._g9_trial is None and self._g9_bracket is None, "a posed trial is open")
+                _need(
+                    not self._g9_unabandoned and not self._g9_refused, "a bracket or an actor waits"
+                )
+                self._g9_scope_tripwire({pid: actor})
+                self._r2_supported(self.brain._ixn)
+                return self._g9_chat_digest(), self._g9_pool_structure()
+
+            try:  # the lessons' checks stand in `_g9_trial_core` too, which step 1's count holds fixed
+                before, sources, lessons, checked = state(), {}, [], {}
+                cap = actor.factory.get("teach_cap")
+                _need(cap is None or actor.teaches + len(values) <= cap, "POSED_TEACH_CAP")
+                for value in values:
+                    _need(len(value["turns"]) == 1, "a lesson of more than one turn")
+                    ((text, _, label),) = value["turns"]
+                    lessons.append((text, label))
+                    if lessons[-1] in sources:
+                        _need(value == checked[lessons[-1]], "another lesson than its first")
+                        continue
+                    _need(value["op"] == "teach" and value["problem_id"] == pid, "not its lesson")
+                    _need(all(value["neuron_mask"]) and all(value["return_mask"]), "a partial mask")
+                    _need(not value["return_neutered"], "a neutered return")
+                    sources[lessons[-1]], checked[lessons[-1]] = posed_source(value), value
+                    actor.validate_effect(value)
+                done = many_brains.attempt(actor, lessons)
+            except (many_brains.CoreRefused, PosedRefused) as exc:
+                return str(exc), False
+            try:
+                pids, ids = self._g9_slice_pids(pid), [f"trial:{k}" for k in range(len(lessons))]
+                actors, population = self._g9_copy_slice(pids)
+                answers = self._g9_core_answers(actors[pid], lessons, done)
+                many_brains.install(actors[pid], lessons, ids, done)
+                clipped = actors[pid].reader.learner._g9_reader_clipped
+                repeat = bool(repeat or clipped and actor.units)
+                masked = self._g9_slice_digest(actors, population, ids)
+                if repeat:
+                    other = self._g9_live_repeat(pid, pids, values)
+                    _need(
+                        other == (masked, clipped, answers),
+                        "the engine's own lessons leave another state than the core's",
+                    )
+                try:
+                    _need(state() == before, "the chat learner or the pool moved")
+                except PosedRefused as exc:  # not the core's fault, and nothing is written yet
+                    return str(exc), False
+                self._g9_attempt_open, cursor = True, self.brain._ixn._cursor
+                eids = [
+                    self._append_learner_event(
+                        "posed_problem",
+                        {"source": sources[x], "target": pid, "provenance": "posed"},
+                    )
+                    for x in lessons
+                ]
+                _need(all(type(e) is str for e in eids), "common writer refused a row")
+                _need(self.brain._ixn._cursor == cursor, "the cursor moved before the install")
+                many_brains.install(actor, lessons, eids, done)
+                for eid, answer in zip(eids, answers, strict=True):
+                    self._g9_record_answer(eid, pid, answer)
+                self._g9_publish_context(actor)
+                self.brain._ixn._cursor = _event_order(eids[-1])
+                live = {p: self._g9_actors[p] for p in pids}
+                _need(
+                    self._g9_slice_digest(live, self._g9_population, eids) == masked
+                    and actor.reader.learner._g9_reader_clipped == clipped,
+                    "the live install differs from the copy's",
+                )
+            except BaseException as exc:
+                full = isinstance(exc, OSError) and exc.errno in MACHINE_ERRNO
+                if full or isinstance(exc, MemoryError) or not isinstance(exc, Exception):
+                    self._r2_close("g9_live_core", exc)
+                    raise
+                fault = PosedRefused(f"G9_CORE_LIVE: {type(exc).__name__}: {exc}")
+                self._r2_close("g9_live_core", fault)
+                raise fault from exc
+            finally:
+                self._g9_attempt_open = False
+            return None, repeat
+
+    def _g9_core_answers(self, actor, lessons, done):
+        """STEP-2-r2 section 3: what the reader answers after each lesson. The core's deposits once
+        more, by the engine's own `interact`, on a new learner of the copy `actor`; the weights and
+        the clip count at the end must be the core's."""
+        from snn_data_lake.readout.posed_problem import _need
+
+        w, trace, heard = done
+        actor._new_fit()  # `install` does it again, from the same start
+        learner, n = copy.deepcopy(actor.reader.learner), int(trace.count[0])
+        said = [label for _, label in lessons]  # without a deposit the taught label leads
+        for s, was in zip(trace.lesson[0, :n].tolist(), trace.answer[0, :n].tolist(), strict=True):
+            text, label = lessons[s]
+            features = heard[text][0]
+            gave = learner.interact(features, label, _record=False)
+            _need(gave == learner.responses[was], "the core's answer before a lesson is wrong")
+            said[s] = learner.respond(features)
+        _need(
+            [neuron.w for neuron in learner.neurons] == w[0].tolist()
+            and learner._g9_reader_clipped
+            == actor.reader.learner._g9_reader_clipped + int(trace.clipped[0]),
+            "the replayed deposits leave other weights or another clip count than the core's",
+        )
+        return said
+
+    def _g9_live_repeat(self, pid, pids, values):
+        """The engine teaches the attempt itself, through the trial door on a copy of the slice ->
+        (the masked digest, the clip count, the answers)."""
+        actors, population = self._g9_copy_slice(pids)
+        self._g9_trial = trial = {
+            "problem_id": pid,
+            "slice": pids,
+            "actors": actors,
+            "population": population,
+            "admissions": 0,
+            "ops": [],
+        }
+        try:
+            answers = [self._g9_trial_apply(value) for value in values]
+        finally:
+            self._g9_trial = None
+        ids = [f"trial:{k}" for k in range(len(values))]
+        return (
+            self._g9_slice_digest(trial["actors"], trial["population"], ids),
+            trial["actors"][pid].reader.learner._g9_reader_clipped,
+            answers,
+        )
 
     def _g9_trial_fault(self):
         """trial_fault (fork r1 3.3, ruling 4D): ("trial", why) and ("concurrent", why) drop the
@@ -9327,7 +9675,7 @@ class Brain:
             self.brain._ixn._cursor = _event_order(eid)
         return eid
 
-    def _g9_trial_commit(self, commit, *, ticket=None):
+    def _g9_trial_commit(self, commit, *, tickets=()):
         """trial_commit (fork r1 3.4), one bracket under `_r2_lock` from the open append to the
         swap (change 2): open; the trial's ops re-executed through `_g9_door` (mode `bracket`,
         real ids, the tag) onto a staged copy of the committed slice; masked-digest equivalence;
@@ -9349,6 +9697,9 @@ class Brain:
                     raise exc
                 raise PosedRefused(f"G9_TRIAL_DISCARDED ({fault[0]}): {fault[1]}")
             pid, ops = trial["problem_id"], list(trial["ops"])
+            if [t.ids for t in tickets] != [ids for _, ids in ops if ids]:  # before any append
+                self._g9_trial = None
+                raise PosedRefused("G9_TICKETS: each admission is paid by its own batch's ticket")
             provisional = [f"trial:{k}" for k in range(len(ops))]
             masked = self._g9_slice_digest(trial["actors"], trial["population"], provisional)
             close = {"op": "trial_commit_close", "problem_id": pid, "bracket": "?"}
@@ -9357,7 +9708,7 @@ class Brain:
             staged_slice, staged_population = self._g9_copy_slice(trial["slice"])
             committed = (self._g9_actors, self._g9_population)
             staged = {**self._g9_actors, **staged_slice}
-            chat = self.brain._ixn._snapshot()  # one for the whole bracket: no op moves it (4D)
+            chat = self._g9_chat_snapshot()  # one for the whole bracket: no op moves it (4D)
             self._g9_trial = None
             opened = self._g9_mark_append(
                 {"op": "trial_commit_open", "problem_id": pid, "n_ops": len(ops)}
@@ -9367,9 +9718,10 @@ class Brain:
             self._g9_bracket, self._g9_bracket_ids = opened, []
             try:
                 self._g9_actors, self._g9_population = staged, staged_population
-                for source, needs_ticket in ops:
+                owed = iter(tickets)  # one for each admission, in the trial's order
+                for source, ids in ops:
                     value = {**json.loads(source), "bracket": opened}
-                    self._g9_door(value, ticket=ticket if needs_ticket else None, mode="bracket")
+                    self._g9_door(value, ticket=next(owed) if ids else None, mode="bracket")
                 slice_now = {p: self._g9_actors[p] for p in trial["slice"]}
                 real = list(self._g9_bracket_ids)
                 _need(
@@ -9384,7 +9736,7 @@ class Brain:
                 self._g9_actors, self._g9_population = committed
                 if self._r2_fault is None:  # the latch closes before anything here can raise
                     self._r2_close("g9_trial_commit", exc)
-                self.brain._ixn._restore_snapshot(chat)
+                self._g9_chat_restore(chat)
                 # the chat learner's carrier slot may have been taken over the staged handles
                 # inside the span; it is re-derived from the committed registry
                 self.brain._ixn._g9_carriers = self._g9_carrier_map(committed[0])
@@ -10924,6 +11276,12 @@ class Brain:
                 # end inside the bracket while the carrier holds the pre-bracket registry)
                 self._report_ixn_refusal(
                     "R2 checkpoint deferred: a posed bracket is open", RuntimeError("bracket")
+                )
+                return False
+            if getattr(self, "_g9_attempt_open", False):
+                # STEP-2-r2 section 4: an attempt's rows are on the lake, its state not yet in
+                self._report_ixn_refusal(
+                    "R2 checkpoint deferred: a core attempt is going in", RuntimeError("attempt")
                 )
                 return False
             try:

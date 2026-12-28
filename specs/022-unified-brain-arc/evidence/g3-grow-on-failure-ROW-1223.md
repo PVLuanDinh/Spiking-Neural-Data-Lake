@@ -6,7 +6,7 @@
 | Why a row | G9 withdrew the claim on 2026-12-23. Reviewer B: "The claim that the engine grows only on failure stays owed. It needs a solved check that has passed its own test." |
 | Owner | the G3 growth runners thread |
 | Dates | reviewers A and B sign a design by 2027-01-31; the fresh-seed test is read by 2027-02-28 |
-| Status | OPEN. Design r3 below: B signed r2 (fd6aa9922), and A signed it with the three corrections that r3 folds. Built on 2026-12-23 (PR 174, off by default) and practised on exposed seeds. **Section 9 changes the exam to 128 texts.** No seed is claimed |
+| Status | OPEN. Design r3 below: B signed r2 (fd6aa9922), and A signed it with the three corrections that r3 folds. Built on 2026-12-23 (PR 174, off by default) and practised on exposed seeds. **Section 9 changes the exam to 128 texts.** Section 12 claims the 80 seeds, under its conditions |
 | Independent of | the growth confirmation (PR 169). This row needs no growth law to pass, and changes nothing there |
 
 **What stays open even after this test passes** (A and B, 2026-12-23)
@@ -284,3 +284,92 @@ Of the eight deciding in-between readers, four had 1 to 4 of 96 held-out texts w
 The hard arm was not timed again and is taken as equal to the in-between one, as it was in section 8's runs (1,184 against 1,214 seconds).
 
 **Reporting rule for the fresh test (reviewer A):** the result gives the number of in-between deciding readers with all 96 held-out texts right that the exam refused. They count as passed, so a reader must see how many there were. If the true share of bad seeds is 2 to 3 times the forecast, an arm may well fail; that is a real result, not one to rerun.
+
+## 11. Seeds proposed for the fresh test, 2026-12-24. NOTHING CLAIMED
+The keeper of the seed board decides. No seed below may run before the board has the claim, reviewers C and D have read the claiming commit, and the coordinator has given the word. The same 80 seeds serve all three problems.
+
+| Set | Seeds | Count |
+|---|---|---|
+| Proposed | 9354-9378, 9568-9594, 9596-9598, 9771-9791, 9793-9796 | 25 + 27 + 3 + 21 + 4 = 80 |
+| Spares, in this order | 9473-9493, 9495-9499, 9516-9519, 9708-9709, 9712-9719, 9389-9392, 9798-9799 | 21 + 5 + 4 + 2 + 8 + 4 + 2 = 46 |
+| Last spares, only if the board has 9800-9899 free there | 9854-9855, 9857-9878 | 2 + 22 = 24 |
+
+**How the spares are used.** The keeper strikes out any proposed seed that the board has taken, and the next spares in the order above fill the gap. That happens once, before the claim and before any run. Together the spares are 70. If the board has taken more than 70, this test waits for a new block. Older notes in the repo keep
+clear of 9800-9899 without saying why, so those come last.
+
+- **How they were found.** Every branch of the repo (430 refs, 14,272 different text files up to 6 MB) and the main project folders were searched for single seeds, ranges and seeds built by adding (`9300 + s`). No named list or range holds a proposed seed. Three things
+  touch them: statements about the whole block (9000-9999 is G3's), a test's made-up values 9500-9599, marked "never a run's" (30 of the proposed seeds lie there: 9568-9594 and 9596-9598; `tests/test_g10_engine_binder.py` only computes seed numbers and runs nothing on them); and the open-ended reservation below. Not searched: archives, larger files, and the board itself, which is on the PC.
+- **The AGN retest's "seeds >= 9420" (found by D, missed by the first search).** 55 of the 80 proposed seeds and most spares lie above 9420.
+  - **It is still open.** It retests an audio encoder with 640 units. PR 60 is open and says it lands only with that retest's record. The plan is not frozen: its check of the working range stopped on 2026-12-07, and that has to be settled first. No result is on file, and no text closes or replaces it.
+  - **It needs at most 30 seeds.** Its plan (section 3 of the draft in the `agn-retest640` folder, on `claude/agn-perstep-640`) looks after 10, 15, 20, 25 and 30 seeds and ends at 30. The ceiling check uses 9420-9424, inside those 30. "9420 onward" names a start, not a claim on everything above it.
+  - **The board has already read it that way.** 9440-9455 went to the retention block on 2026-12-05 (board line 80), and later blocks followed above it. So the retest has 9420-9439 and needs ten more. 9456-9465 would do: G9 has given them up and nothing here uses them.
+  - **What changes here:** 9430-9439 leave the spares. The 80 proposed seeds stay.
+  - **A and B agree (2026-12-24):** it holds 9420-9439 and ten named seeds, 9456-9465 if the keeper finds them free, and nothing else above 9420. The keeper's board check still comes before any claim.
+  - **For that retest's owner (A, B):** its program (`agn640.py`, line 201) takes any seed from 9420 up, and 30 in a row would reach the retention block 9440-9455. Its program and plan must name the 30 seeds before the plan is frozen.
+- **Searched again for the same mistake.** Every remote branch was searched for "from", "above", ">=", "onward" and "N + r" beside a 9000s number. Only two more had no stated end. The older showcase plan starts at 9400 with a cap of 24 seeds, so it ends below 9424. Phase B's "9500 + r" was replaced by seeds outside 9000-9999 (`docs/handoff/phase-b/D4-A22-DRAFT.md`).
+- **Why the scattered ones first.** A run here admits one batch, so it draws unit positions from its own seed only. The growth confirmation needs 108 seeds, and each run there draws positions from up to 15 seeds in a row, so it needs the long clear stretches (9140-9199, 9240-9299, 9317-9349: room for 111 seeds with their positions). **Nothing here comes from those stretches.** If the proposed seeds and spares together do not give 80, this test waits for a new dated block; the confirmation does not move.
+- **Room is running out.** About 230 seeds in 9000-9999 have no named use. This test and the growth confirmation need 188 of them. G9 has proposed a block of its own (672000-735999, every 64th number, PR 167) and gave up 9080-9087, 9120-9136 and 9456-9472.
+
+**What the claiming commit must hold:** `SEEDS` as these 80 in order; that each arm runs on one kind of machine (all but the machine's name must match, and the count names the machines); and that a sweep runs exposed seed 9900 first and refuses to start if it leaves no row. That trial decides nothing about the brain, but every start's trial is kept on file. Each must answer exactly as the first one did; if one differs, no claimed seed starts, and the difference goes to A and B (A's rule).
+
+## 12. The claim and the run, 2026-12-24
+**Seeds:** 9354-9378, 9568-9594, 9596-9598, 9771-9791, 9793-9796. 80 seeds, the same for all three problems, in this order. They are section 11's proposal, unchanged, and stand in the driver as `SEEDS`.
+
+**No seed runs before all five are true:** the board holds the claim; reviewers C and D have confirmed the commit that holds this section; `tests/test_g3_grow_on_failure.py` has passed on the PC; reviewers A and B agree to the rule for two rows and cut-off lines below; the coordinator has given the word. If the keeper strikes a seed, section 11's spares fill the gap in order,
+this section and `SEEDS` change together, and C and D read it again. After the first fresh seed has started nothing here changes.
+
+| Point | Fixed here |
+|---|---|
+| Code | one commit, the one that C and D confirm. No other branch lands under the run: it has its own copy of the code |
+| Commands | `--sweep DIR --problem P --jobs 4` with P = gf.easy, then gf.hard, then gf.mid. All three run to the end, whatever the first ones show |
+| Folder | `/mnt/project-files/g3/solved-check-1223/fresh-1224/`, one folder for all three problems |
+| Place | the cloud. Its Python has no `zlib.crc32_combine`. A replacement of 20 lines, which checks itself at every start, is in `/mnt/project-files/g3/solved-check-1223/cloud-shim/` (sha256 of `crcshim.py` begins 556dc305d992). The practice runs used the same one. Each start's trial records the sha256 of the file in use |
+| Verdict | `--count DIR --problem P`, once for each problem, only when all its 80 rows exist: 62 of the first 64 usable seeds, and no batch without its four failures. No count, and no look at how many passed, before that |
+| The row passes | only if all three problems pass. One FAIL fails it. INCONCLUSIVE (fewer than 64 usable seeds) is reported as that |
+
+**Stops and crashes.** They are the driver's rules, already read by A, C and D: a process stopped from outside is run again and is no crash; a process that ends by itself without a row has crashed, and a second crash is that seed's row and counts as not passed. A machine fault is no crash: MemoryError, and OSError with ENOSPC, EDQUOT or ENOMEM (amendment (p) 9 point 6's closed list), or an error raised because of one or while one was handled. It stops the sweep like a stop from outside, and so do the signals SIGHUP and SIGBUS.
+Each seed's process writes to the machine's own disk and the sweep puts the row in the folder, so a lost folder stops the sweep and marks no seed. Every start first runs exposed seed 9900, which must answer
+as at the first start. Before a start, no process of an earlier sweep may still be running, or a seed could get two rows. A stopped sweep is started again until its 80 rows exist. No seed is dropped or replaced.
+
+**The hold** (reviewer B; amendment (p) 9 point 6's). After five stops or machine faults of one seed, or five starts in a row that add no row, nothing is started again until A and B have seen the list of stops, without any answers. Each start's whole console output, with the times it began and ended and its exit code, is kept in the folder as `P-start-N.log`.
+The hold and the stops in the report are counted from these files, and they show that no earlier sweep was still running. The console names only the first stopped seed.
+So a start that ends in a stop counts as one stop for each of the first four seeds, in order, that still have no row after it, unless the trial itself was stopped (reviewers C and D).
+
+**Known limits.** Memory that runs out while Python is still importing, or inside torch, which reports it as RuntimeError, counts as a crash. If a crashed seed's row shows either, it is reported with the verdict.
+
+**Two rows and cut-off lines** (reviewers C and D). Two rows of one seed that agree in everything but the machine and the seconds: the first stands, and the seed is reported. If they differ, or if `count` refuses for any other reason, nothing is run again and A and B decide. A line cut off while it was written is moved to a `.torn` file beside its own at the next start, is reported,
+and its seed runs again as after a stop. The cut piece is then compared with the new row up to the cut: if an answer in it differs, that goes to A and B like two rows that differ.
+
+**What is reported**, whatever the verdict: `count`'s whole answer for each problem, with the lost seeds, the near misses, the readers it refused although all 96 held-out texts were right (section 10's reporting rule), the redraws, the machines, the crashes and stops, seeds with two rows, `.torn` files, and the cost.
+
+**What a pass may say** (sections 9 and 10): on these three four-word problems, from a brain without units, the brain added its first units only after four failed exams. On the easy and the hard problem the exam's answer was right, and on the in-between problem the exam called no wrong reader solved, each on at least 62 of the first 64 usable seeds. It may not say "growth was needed", "solved", or anything about later batches.
+
+*Correction, 2026-12-25 (reviewer B): this section's "four-word problems" are the five-word form of section 5. Nothing else in it changed after the first fresh seed.*
+
+## 13. Result of the fresh test, 2026-12-25 (seeds of section 12, now SPENT). SIGNED by reviewers A and B, 2026-12-25
+Code c4af4927e, one commit for all 240 rows, one machine. Each problem's sweep ran once, from start to end (2026-12-24 10:10Z to 2026-12-25 03:21Z): no stop, no crash, no hold, no second row, no cut-off line. `count` was read once for each problem, after all 240 rows existed.
+Rows, console output, `count`'s whole answers (`COUNT-*.txt`) and `SHA256SUMS`: `/mnt/project-files/g3/solved-check-1223/fresh-1224/`.
+
+| Problem | Passed, of the first 64 usable (bar 62) | Verdict | Exam said solved, of those 64 | Lost seeds | Batches without four failures |
+|---|---|---|---|---|---|
+| easy | 64 | PASS | 64 | 0 | 0 |
+| hard | 64 | PASS | 0 | 0 | 0 |
+| in between | 62, exactly the bar | PASS | 3 | 0 | 0 |
+
+**By section 12's rule the row passes: all three problems pass.** Read these with it:
+
+1. **In between, the exam passed three readers and two of them were wrong**: seed 9374 (fourth attempt, 1 of 96 held-out texts wrong) and seed 9568 (first attempt, 2 of 96 wrong). The third, seed 9593, had all 96 right. So where a problem is only just solvable, a passed exam can still be wrong: two of three here. That is three cases, and both wrong readers missed only 1 and 2 of 96. The other 61 judged seeds were refused.
+2. **The share of fooled seeds is above the forecast.** 2 of 64 (3.1%; 2 of all 80) against the .8% forecast of section 10. One more would have failed the arm. A true .8% gives two or more in 64 about 9% of the time, so this neither refutes nor supports the forecast. The one-sided 95% upper bound on the share is 9.5%. Plan with 3.1%, not .8% (reviewer B).
+3. **The exam refused three in-between readers with all 96 held-out texts right** (section 10's reporting rule): seeds 9591, 9598 and 9778, with 5, 5 and 7 of 128 exam texts wrong at the deciding attempt. They count as passed.
+4. **Near misses:** 25 of the 64 deciding in-between readers had 1 to 4 of 96 held-out texts wrong; none of the easy or the hard ones.
+5. **Outside the judged 64:** easy seed 9780 passed the exam with 1 of 96 held-out texts wrong. It is the 65th seed, so it isn't in the count. Over all 80 easy seeds the exam was right on 79.
+
+Attempts, all 80 seeds: easy 78 passed the first exam and 2 the second, no units; hard 80 of 80 failed four exams and then grew one batch of 9; in between 77 failed four and grew one batch, 3 passed. Redraws of the split: 669 in all, at most 47 for one seed.
+Cost: 65.3 core-hours, trials included (6.9 easy, 29.3 hard, 29.0 in between), inside the 44 to 66 told beforehand.
+
+**What it may say** (section 12): on these three five-word problems, from a brain without units and with the engine's budget floor set aside, the brain added its first units only after four failed exams. On the easy and the hard problem the exam's answer was right, and on the in-between problem the exam called no wrong reader solved, each on at least 62 of the first 64 usable seeds.
+**Beside it, always, where the 62 is quoted** (reviewer A's condition): on the in-between problem the exam passed only three readers, and two of them were still wrong, on 1 and 2 of 96 texts.
+It may not say "growth was needed", "solved", or anything about later batches. Growth was seen to start, not to help: no exam was read after the batch of 9. The finished engine, with its budget floor, would refuse these three problems today.
+
+**What it means next** (reviewer B). Seed 9374 failed three exams with 1 of 128 wrong and passed the fourth: more tries give a slightly wrong reader more chances to pass. The shared-brain base (PR 185, amendment (p)) allows 64 attempts. Its results must always give the held-out score beside "passed", and its plan needs a line on this risk, agreed by A and B,
+before any fresh seed runs there. The growth confirmation keeps "passed" and "fully right" apart too (reviewer A).

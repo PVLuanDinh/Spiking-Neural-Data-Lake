@@ -1,0 +1,31 @@
+dev vrls.f64: base 0.637 slow 0.953 gain +0.316 sign 8+/0-
+dev shuffled control: base 0.496, slow 0.527
+dev no-harm vrls.f16: base 0.996 slow 1.000 paired SD 0.0110
+dev no-harm R_D.f16: base 0.516 slow 0.516 paired SD 0.0289 NOT TESTED
+dev no-harm ev1.f16: base 0.590 slow 0.605 paired SD 0.1377 NOT TESTED
+dev no-harm t2.f16: base 0.594 slow 0.605 paired SD 0.0499 NOT TESTED
+dev no-harm t2.xor: base 0.938 slow 1.000 paired SD 0.1768
+dev no-harm t2.twin: base 1.000 slow 1.000 paired SD 0.0000
+dev no-harm t4.f16: base 0.570 slow 0.586 paired SD 0.0783 NOT TESTED
+dev no-harm t4.xor: base 1.000 slow 1.000 paired SD 0.0000
+dev no-harm t4.twin: base 1.000 slow 1.000 paired SD 0.0000
+n=16: carry power >= 0.999, false no-harm fail <= 0.308 (t2.xor 0.308, vrls.f16 0.000, t2.twin 0.000, t4.xor 0.000)
+n=40: carry power >= 1.000, false no-harm fail <= 0.214 (t2.xor 0.214, vrls.f16 0.000, t2.twin 0.000, t4.xor 0.000)
+no n <= 40 with the F=16 line at 0.6
+--- F=16 line now 0.9
+dev vrls.f64: base 0.637 slow 0.953 gain +0.316 sign 8+/0-
+dev shuffled control: base 0.496, slow 0.527
+dev no-harm vrls.f16: base 0.996 slow 1.000 paired SD 0.0110
+dev no-harm R_D.f16: base 0.516 slow 0.516 paired SD 0.0289 NOT TESTED
+dev no-harm ev1.f16: base 0.590 slow 0.605 paired SD 0.1377 NOT TESTED
+dev no-harm t2.f16: base 0.594 slow 0.605 paired SD 0.0499 NOT TESTED
+dev no-harm t2.xor: base 0.938 slow 1.000 paired SD 0.1768
+dev no-harm t2.twin: base 1.000 slow 1.000 paired SD 0.0000
+dev no-harm t4.f16: base 0.570 slow 0.586 paired SD 0.0783 NOT TESTED
+dev no-harm t4.xor: base 1.000 slow 1.000 paired SD 0.0000
+dev no-harm t4.twin: base 1.000 slow 1.000 paired SD 0.0000
+n=16: carry power >= 0.999, false no-harm fail <= 0.308 (t2.xor 0.308, vrls.f16 0.000, t2.twin 0.000, t4.xor 0.000)
+n=40: carry power >= 1.000, false no-harm fail <= 0.214 (t2.xor 0.214, vrls.f16 0.000, t2.twin 0.000, t4.xor 0.000)
+no n <= 40 with the F=16 line at 0.9
+block size: None
+report-only (at chance): ['R_D.f16', 'ev1.f16', 't2.f16', 't4.f16']

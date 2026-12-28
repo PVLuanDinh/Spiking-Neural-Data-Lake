@@ -42,7 +42,8 @@ That keeps what the floor protected. This rule does not test the engine's own bu
   give when planted at once.
 - **And there are many chances to pass by luck.** A reader right on 98% of texts passes a 64-text exam about 27% of the time and a 128-text exam about 8%. Over up to 64 exams it passes the larger one about 99% of the time too, if attempts are independent. The likely failure is stopping too early on a near-miss, not running out of units.
 - **A and B have ruled** (`g3-grow-on-failure-ROW-1223.md`, section 9): the exam has 128 texts, one passed exam is enough to stop growing, and it is called "passed", never "solved". That practice covers the first decision only, at most four exams. How often a
-  long run stops on a near-miss is not known, so every read reports it (section 3). The "30 to about 34" above has not been measured again with 128 texts.
+  long run stops on a near-miss is not known, so every read reports it (section 3). The "30 to about 34" above is for 64 texts.
+- **With 128 texts** (G10's recount of the same readers, 2026-12-24, exploratory, confirmed by A and B): at 45 units 33 of 48 passed within four attempts, and 25 of those had every held-out text right. The other 8 would stop there. The 15 that failed would go on to more units, so later draws can lift 25 to at most 40.
 
 ## 5. Why not the alternatives
 | Alternative | Why not |

@@ -1,0 +1,57 @@
+"""After the practice (never evidence): why the signed check says no, and what three changes would do to the power.
+usage: python whatif.py.txt JUDGE ROWS.jsonl"""
+import glob, importlib.machinery as m, importlib.util as u, json, os, sys
+import numpy as np
+from math import sqrt
+l = m.SourceFileLoader("j", sys.argv[1]); j = u.module_from_spec(u.spec_from_loader("j", l)); l.exec_module(j)
+S = list(j.PRACTICE); score = {}
+for f in glob.glob(sys.argv[2]):
+    for r in map(json.loads, open(f)):
+        score[r["arm"], r["problem"], r["seed"], r["teaches"]] = r["correct"] / r["n_held"]
+sc = {a: np.array([[score[a, p, s, 1600] for s in S] for p in j.PROBLEMS]) for a in j.ARMS}
+ok = {a: v >= j.SOLVED for a, v in sc.items()}
+c = j.PROBLEMS.index("c1d")
+print("c1d texts right of 12, by seed, at 1,600:")
+for a in j.ARMS: print(f"  {a:16s}", np.round(sc[a][c] * 12).astype(int).tolist(), f"mean {sc[a][c].mean():.3f}")
+print("c1d score identical at 1,600 and 12,800 on every seed:", {a: all(score[a, "c1d", s, 1600] == score[a, "c1d", s, 12800] for s in S) for a in j.ARMS})
+v = "event.v3/vrls"
+for y in ("event.v1/raw", "event.v2/ticks4"):
+    d = sc[v][c] - sc[y][c]
+    print(f"c1d, vrls minus {y}: mean {d.mean():+.3f}, paired SD {d.std(ddof=1):.3f}; seeds {y} solves and vrls does not: {int((ok[y][c] & ~ok[v][c]).sum())} of 8")
+rates = {a: j.pooled(x) for a, x in ok.items()}
+def show(name, seen): print(f"{name}: " + ", ".join(f"{k} {x:.3f}" for k, x in list(seen.items())[:4]))
+for n in (48, 96, 192): show(f"signed rule, {n} seeds, practice rates", j.play(rates, n, 4000)[0])
+# same rule, whole seeds redrawn together (keeps the readers' failures paired as measured)
+def redraw(n, reps=4000):
+    rng, seen = np.random.default_rng(1), {}
+    for _ in range(reps):
+        i = rng.integers(0, 8, n); k = j.decide({a: x[:, i] for a, x in ok.items()})["verdict"]; seen[k] = seen.get(k, 0) + 1
+    return {k: x / reps for k, x in sorted(seen.items(), key=lambda t: -t[1])}
+show("signed rule, 48 seeds, practice seeds redrawn whole", redraw(48))
+# one change: c1d by mean held score with the old skeleton's 0.05 margin, one-sided t, same alphas; other 7 as signed
+from scipy.stats import t as T
+def c1d_tests(x, y, n):
+    d = x - y; se = max(d.std(ddof=1), 1e-9) / sqrt(n)
+    return (d.mean() + .05) / se > T.ppf(1 - j.ALPHA, n - 1), (d.mean() + .05) / se < T.ppf(j.ALPHA / 8, n - 1)
+def alt(n, shift, reps=4000, paired=True):
+    """shift: texts of 12 taken from vrls on c1d, on a random share of seeds (0 = as measured)."""
+    rng = np.random.default_rng(2); got = 0; keep = [q for q in range(8) if q != c]
+    p = {a: rates[a][keep][:, None] for a in j.ARMS}; allow, worse = j.bars(n)
+    for _ in range(reps):
+        i = rng.integers(0, 8, n); s = {a: sc[a][c][i if paired else rng.integers(0, 8, n)] for a in j.ARMS}
+        s[v] = s[v] - (rng.random(n) < shift) / 12
+        b = {a: rng.random((7, n)) < p[a] for a in j.ARMS}
+        credit = {**b, "R": b["R.rule"] | b["R.reward"]}; sR = np.maximum(s["R.rule"], s["R.reward"])
+        good = True
+        for y in ("R", "event.v1/raw", "event.v2/ticks4"):
+            lost = (credit[y] & ~b[v]).sum(1); won = (b[v] & ~(credit[y] if y != "R" else b["R.rule"])).sum(1)
+            good &= bool((lost <= allow).all()) and c1d_tests(s[v], sR if y == "R" else s[y], n)[0] and bool((won >= worse).any())
+        got += good
+    return got / reps
+gap = sc["event.v2/ticks4"][c].mean() - sc[v][c].mean()
+for n in (48, 64):
+    for paired in (True, False):
+        print(f"c1d by mean score, {n} seeds, {'paired' if paired else 'independent'}: ADOPT vrls as measured {alt(n,0,paired=paired):.3f}; "
+              + "; ".join(f"true gap to ticks4 {g:+.3f}: {alt(n,(g*-1-gap)*12,paired=paired):.3f}" for g in (0.0, -0.02, -0.05)))
+r7 = {a: np.where(np.arange(8) == c, 0.97, rates[a]) for a in j.ARMS}
+show("c1d left out of the decision, 48 seeds", j.play(r7, 48, 4000)[0])

@@ -2059,6 +2059,224 @@ lost with its trial (point 1).
 Signed, (p) 9: reviewer A and reviewer B, 2026-12-24, on the proposal and 9a3eedbd1, with their points put in above.
 Point 6 as changed: signed by both the same day, on dfc939fe4, with their points put in.
 
+**(p) 10, 2026-12-25: many tries.** A `gs.` problem may take up to 64 exams. In the grow-on-failure test (PR 191, row
+section 13) 2 of 315 in-between exams passed a reader that was still wrong, about .6% an exam.
+
+1. **The risk.** If that rate held for 64 tries, a borderline problem would be passed while wrong about one time in
+   three, and it could be as high as seven in ten (up to 2.0% an exam, one-sided 95%). The figure is rough and the
+   truth can lie on either side. It rests on two cases on one problem, all without new units, while most of the 64
+   tries come after growth. Tries on one seed are not independent: a reader stuck at one wrong text is at much higher
+   risk, one with ten wrong texts at almost none.
+2. **What a result gives.** Beside "passed": the number of exams taken, and the held-out score at the pass.
+3. **The held-out score is only reported.** It is read once, at the pass. It never decides whether to go on teaching,
+   to grow, to try again, or which reader or seed to keep.
+   **One named exception to point 3** (reviewers A and B, 2026-12-25): while a G10 start's EARLIER problems are being
+   built (stage 1, the later practice stages, the exam 4.5 and the set-grant design 5.0), the harness may reject one
+   that passed with a wrong held-out answer and pose its kind again with another split. It counts as a try and is listed
+   with its score. The new problem is never posed again, grown, picked, dropped or kept because of its held-out score.
+   A kept set's own held-out score is never quoted as a result. A brain on its own cannot make this check, so sets that
+   merely passed are NOT TESTED. Full text: `g10-grown-set-practice-PLAN-1224.md`, dated line 2026-12-25.
+4. **The bar for a solved problem** in a forecast or a test is "passed and all held-out texts right", never "passed"
+   alone. That is a bar, not proof: a reader wrong on 1% of texts gets 96 of 96 right about 38% of the time, and the
+   exam refused some readers with all 96 right.
+5. **No fresh `gs.` seed** runs before its plan states the share of passed-but-wrong readers it allows for.
+6. **G10's stage 1** (exposed seeds) is not held up by point 5. It also reports how many tries passed while wrong, by
+   attempt number and units.
+7. **No second exam now.** It would change the signed exam.v1 and need its own practice. It comes to reviewers A and
+   B as the first option, before any fresh `gs.` seed or larger run, if stage 1 shows wrong passes on more than about
+   1 in 10 of its passes, or if a later run shows more than its plan allows for.
+
+Agreed, (p) 10: reviewer A and reviewer B, 2026-12-25, with their points put in above.
+
+**(p) 11, 2026-12-26: a second exam, `exam.v2`.** (p) 10 point 7 named this as the first option if stage 1 of G10's
+practice showed too many wrong passes: 3 of its 3 passes had wrong held-out answers. The rule is
+`g10-grown-set-practice-PLAN-1224.md` section 10.3, signed by A and B on 2026-12-26; this line says how the engine keeps it.
+
+1. **A setting of its own,** for `gs.` problems only. `exam.v1` stays the default and is unchanged, and so is the frozen
+   growth confirmation. A problem keeps the exam it began with: a start under the other one is refused.
+2. **Four attempts at every level of units,** none left out. A problem passes with three of the four, and the fourth, whose
+   reader the brain keeps, must be one of them. The level with no units is a level like any other. The held-out score is
+   read on that fourth, kept reader. (p) 10 point 3 stays as it is: a problem that passes with a wrong held-out answer is
+   still counted, and removed only under that exception.
+3. **288 texts for an earlier problem:** its 128 and all 160 texts of the 40 word groups that are in no part of it and in no
+   part of the new problem. The new problem keeps its 128.
+4. **On the record,** a right attempt that did not decide is written as "not solved" with an empty list of wrong answers.
+   Where (p) 2, (p) 7 and (p) 9 say four failed exams, read: four recorded attempts at this level without a solve. Budget,
+   lesson limit and order of lessons stay: 135 units, 64 attempts. Where (p) names `exam.v1`, read the exam the problem
+   began with.
+5. **A result gives,** for every attempt, the units spent before it and the wrong answers apart: on the 128, on those of the
+   160 that an earlier problem of this brain was taught, and on the rest.
+6. **The fifth attempt** of 10.3 point 4 is for a new problem on a set that exists already, never for growth. The rule is in
+   the code (`level_passed(..., fifth=True)`); the step that uses it comes with G10's build.
+
+Signed, (p) 11: reviewer A and reviewer B, 2026-12-26, on ccd242645, with their edits put in above (points 2 and 4, and
+`level_passed` refusing any other fifth attempt).
+
+**(p) 12, 2026-12-26: a second unit source, `column.v2`.** The rule is `g10-listening-rule-DRAFT-1226.md` section 2 (r3).
+It stands beside (p) 8, whose `column.v1` stays the default; the growth confirmation runs `column.v1`, so its result does
+not carry over.
+
+1. **Candidates:** every non-empty set of word places once, small sets first; on a tie the first wins. More than eight words
+   are refused. Batch, score, nine units, the inhibitory last one and the random stream's key are `column.v1`'s.
+2. **It reads** the taught texts and their labels, nothing else: no exam text, no wrong answer, no held-out text.
+3. **Twin:** `column.shuffled.v2`, the same search on labels shuffled once per seed. `column.random.v1` serves both.
+4. **A problem keeps its source:** a start with another one is refused.
+5. **Limits** as in that text's section 5: it chooses the same set again and again, and it is not for long texts. Neither is
+   solved here. Owed: a rule for a second set, or a stop; owner G10's thread, due 2027-01-31 and before any live use of
+   `column.v2`. It is no discovery in general, and no result is quoted as better than `column.v1`, unless both rules ran on
+   the same fresh seeds under `exam.v2`.
+6. **A result names its source and its exam.** (p) 8's sentence is for `column.v1` and `column.v2`, never for a shuffled or
+   random one.
+
+Signed, (p) 12: reviewer A and reviewer B, 2026-12-26, on 38d939b43, with their edits put in above (points 5 and 6).
+
+**(p) 13, 2026-12-26: an attempt may end early, `quiet.v1`** (built, off by default). Found by reviewer D: the
+reader's rule (`label_margin_v1`) changes nothing once every taught text is answered right by its margin. For `gs.` problems.
+
+1. **Rule.** The reader keeps one number: its last lesson that made a deposit, or heard or left a waiting return signal. An
+   attempt ends once one of its own scheduled epochs, start to end (not any 128 lessons in a row), lies after it. So nothing is waiting when the quiet epoch begins, during it or at
+   its end (reviewer B). A deposit is the reader's label step, counted per lesson, not a comparison of weights. An attempt
+   without such an epoch takes its 25 epochs as today. Hopeless levels are not shortened; that would be another rule.
+2. **Why the reader is the same as after 25 epochs.** In a `gs.` problem
+   - what the reader hears of a text depends on the text, the units and waiting return signals only: the pool's state is reset
+     at every lesson, and a lesson changes no unit. The pool's structure is a copy of the brain's, taken again only at a
+     reset event; this needs it to stay the same through the attempt: no sleep, brain tick or reset between its lessons;
+   - a return signal comes only from the answer `EXPLORE`, which is never taught. A lesson without a deposit was answered
+     right, so it sends none;
+   - return weights move only with a reward. This rule gives none (0.0), and the trace is cleared at every lesson.
+
+   So each taught text of a quiet epoch, heard with nothing waiting, is heard the same, answered right and without a
+   deposit in any later order. After an `EXPLORE` answer the attempt goes on until its signal is no longer heard.
+3. **Watched, not assumed.** The build checks at the stop that the return weights, the units and the pool's structure
+   (its digest) are those of the quiet epoch's start. A difference is an error with a name, never a silent stop.
+   *Dated line, 2026-12-26 (reviewers C and D):* after a restart inside the quiet epoch, or at its end, its start is not on
+   record, so that one comparison is skipped. Units and return weights then come back from the save and the journal, and the
+   frozen binding check covers the pool: one changed after the restart is refused (`G9_ENGINE_CONFIG_DRIFT`).
+4. **The rest of the attempt is used up by one journaled event** of the problem's reader, written before the exam: it moves
+   the lesson count to the attempt's end and nothing else, and is refused unless point 1 holds. The lesson cursor, (p) 9's
+   `epochs_due`, the new start of each attempt, the lesson limit of (p) 7 and the reader's `teach_cap` all count from that one
+   number, so none of them changes, and every later attempt gets the orders it gets today. Point 1's number is part
+   of the reader's saved state; a reader saved without it reads as "unknown", never as "none": no early end until a full epoch
+   has been watched (a red test). The event goes through the same door as the lessons, an open trial's included. The
+   attempt's row says how many epochs were taught.
+5. **What differs.** The reader's clock is earlier (only waiting signals and traces are timed by it; reads and exams start
+   cleared); the port's last post times (they reach only the trace, see point 2); last event id; the journal is shorter. The
+   landing test lists every other difference it finds, sleep and the grower's timing included, each with "harmless because".
+6. **Landing test,** on exposed seeds, each brain run both ways: `column.v1` and `column.v2`, through several levels of units,
+   one that ends solved, one that uses all its attempts, and one brain with a second problem. Equal: reader at every exam,
+   exam answers, growth decisions, units, end result. In the 25-epoch run, epochs after the stop that made a deposit are
+   counted; one such epoch stops the landing and goes to A and B. One attempt has an `EXPLORE` answer, so that a signal really
+   waits (planted if no exposed seed gives one); planted in the last lesson before a quiet epoch, it must not end the attempt
+   there.
+7. **Restart tests:** a stop inside the quiet epoch, between its end and the event, and between the event and the exam. Each
+   ends like the brain that never stopped.
+8. **One path.** Off unless the start row names it; a problem keeps what it started with. After landing, new `gs.` runs name
+   it, and the 25-epoch path for new `gs.` problems is removed by 2027-02-28 (owner: G3's thread). No program running or
+   frozen on 2026-12-26 takes it, the growth confirmation and G10's eight practice brains included.
+9. **Order.** No code before G10's look at twice the margin is read. If the margin changes, point 10 is measured again.
+10. **Measured** (exposed seeds 9900 to 9902, brain-grown units, the first 14 to 18 attempts of four brains, 67 in all; a
+    scratch script): in 35 the reader stopped changing, last at epoch 6 to 21, and never changed again; the other 32 changed
+    up to epoch 25, every one with no units among them. Lessons saved per brain: 12, 18, 30 and 44%. In three more attempts
+    with nine units each (9900, 9,600 lessons) no return signal was ever waiting, each text was heard the same way every
+    time, and no return weight or unit moved.
+
+Signed, (p) 13: reviewer A and reviewer B, 2026-12-26, on 6f8d20185, with their edits put in above (points 1 to 4 and 6).
+
+*Dated line, 2026-12-26: point 6's landing test was run* on exposed seeds 9900 to 9903, in the cloud, on the build as of
+b311758d0 (`src/` has since changed only in what `outcome` names). Each brain was run both ways. Programs and records:
+project files, `g3/quiet-landing-1226/`.
+
+| seed | source, exam | attempts compared | most units | end, both ways | epochs taught, of |
+|---|---|---|---|---|---|
+| 9900 | `column.v1`, `exam.v2` | 48 | 99 | solved | 567 of 1,200 |
+| 9901, first problem and 13 attempts of a second | `column.v2`, `exam.v2` | 52 + 13 | 108 + 27 | solved; second problem not run to its end | 669 of 1,625 |
+| 9902 | `column.v1`, `exam.v1` | 26 | 54 | solved | 497 of 650 |
+| 9903, its exams counted as failed on purpose | `column.v2`, `exam.v2` | 64 | 135 | not solved within 135 units | 467 of 1,600 |
+
+- *Equal* at each of the 203 exams: reader weights, wrong answers, units, return weights and lesson count; for each finished
+  problem also the ledger's rows (without the epochs taught), the units spent and the end.
+- *A deposit after the stop:* none in the 25-epoch runs.
+- *`EXPLORE`, planted* in the last lesson before a quiet epoch: the attempt went on, 22 epochs instead of 14, and both ways
+  ended equal.
+- *Every other difference* in the saved state of the four brains (4,900 to 32,588 fields a problem; 9901 with both its
+  problems, after 12 attempts of the second), with why it is harmless:
+  the reader's and the port's clock (point 5); the port's last post times (they reach only the trace, cleared at every
+  lesson); the last event ids (names, only checked against a repeat); the event ids of the remembered lessons
+  (the remembered lessons and
+  the reader's random state are equal, so a replay would draw the same ones); each unit's attachment receipt (it covers the
+  setting's name); the setting's name and point 1's number, in the early run only.
+- *Limits.* The end of a second problem was compared only on the test file's two short problems, not on a grown brain; A and
+  B accepted this, 2026-12-26. Sleep was not tested: no run that sleeps between the lessons of an attempt names `quiet.v1`
+  until that has been compared (this also limits point 8).
+
+**(p) 14, 2026-12-26: the first growth is 99 units, `floor99.v1`** (built, off by default). Asked for by G10's thread
+(`g10-listening-rule-DRAFT-1226.md` section 6.2), ruled by A and B the same day. For `gs.` problems.
+
+1. **Rule.** Four attempts with what exists, as today. If they do not pass, the first growth is eleven batches of nine with no
+   attempt in between: 99 units. Then four attempts, and batches of nine as today, up to 135. So a problem has at most six
+   levels of units (0, 99, 108, 117, 126, 135) and 24 attempts.
+2. **A setting of its own,** off by default, named in the start row; a start under another one is refused. Only with
+   `exam.v2` and with `column.v2` or its twins (point 7). Refused beside any other way to add units before an attempt.
+3. **The same units as one by one.** Eleven calls of `column_batch` with nine units each, never one with 99. Each batch keeps
+   its own number, birth rows, inhibitory last unit, place and spend row, so units 1 to 99 equal those of eleven single steps
+   and those of G10's `reserve.py` (`grown_units`). `column.v2` reads the taught texts and their labels only, so the
+   attempts left out could not have changed them. The eleven spend rows carry the setting's name.
+4. **Budget.** Still three draws of 52, 135 units in all. The eleven batches use up draws one and two (45 each) and nine of
+   draw three. (p) 2 lets only the driver open a draw, and only after four failed exams: **within this first growth only, the
+   growth step opens draws two and three itself, without them.** Later batches and draws keep (p) 2.
+5. **One undo for all eleven.** In a brain with an earlier problem, the eleven batches and the attempt after them are one
+   trial. The never-forget check that decides is read once, at the end of that attempt; the reads after each batch are only
+   reported. A failure takes all 99 out.
+   *Dated line, 2026-12-26 (found at the build; confirmed by reviewers A and B, their conditions in):* ticket rule D of
+   `one-grower-t6-fold-1205.md` lets a trial hold one admission ticket. Within this first growth it holds eleven, one for
+   each batch. The number is fixed when the trial opens: eleven under `floor99.v1` while the problem has spent no unit, else
+   one, and the adapter and the engine's door both keep to it. A twelfth is refused, and so is one after the trial's first
+   lesson. Each ticket is held with its own batch's rows, and the commit pays each batch with that batch's ticket: a
+   missing, extra, repeated or swapped one is refused by name before anything is written. After a commit, a discard or an
+   error all eleven are used up. After a kill the tickets are gone with the process, the spend rows stand, the next start
+   settles them, and no start finds a ticket it can spend. Without the setting a second admission is refused in both places.
+6. **A stop in between.**
+   - *First problem of a brain* (no trial): whole batches stay, and the next start goes on with the next batch, without
+     attempts. A half-written batch is "brain lost", as in (p) 9 point 7.
+   - *Later problem:* all batches of the trial are out, as in (p) 9 point 1. This holds until the first attempt after the
+     growth has ended. A half-written batch (births without their spend row) is "brain lost" here too, as with nine units
+     today; eleven batches have eleven such moments (reviewer C).
+   - *A refused batch, or a source that has none to give, in the middle* is no stop. The problem ends by today's name. The units
+     it holds (fewer than 99) are never used or counted as a set, and the brain is listed apart, not usable as a start
+     (reviewer B). The engine's door also judges the earlier problems at each admission. A batch it refuses there ends the
+     problem as "refused", not as "first growth undone", with none of the units kept on a later problem; G10 counts it as the
+     brain's failure (reviewer C).
+   - *After any undo of the 99* the problem ends by name: "first growth undone", with one of two causes that no result mixes
+     (reviewer A). **By the brain:** the never-forget check failed, or its own rules discarded the trial. That is the brain's
+     failure. **By a stop from outside** (kill, crash, lost machine): a machine fault, never "the brain could not solve it"; in
+     G10's stage 1 it ends that try, still counts toward the 19 tries, and the number of such tries is printed. If the record
+     does not tell, it is the brain's. Spent units stay spent, so 99 do not fit a second time, and a smaller set would not be
+     this rule.
+   - *"First growth undone" is final,* like "crashed twice": no draw opens after it. A result gives it before "N of its units
+     lost to stops" and apart from "not solved within 135 units" (reviewer B).
+7. **A new twin,** `column.shuffled.v3`: the same search as `column.v2`, with the labels shuffled afresh for every batch (key:
+   seed, problem, the batch's first unit). With `column.shuffled.v2`'s one shuffle a brain, all eleven batches follow the
+   same wrong labels. `column.shuffled.v2` stays as it is.
+8. **(p) 7 and (p) 9 hold unchanged.** The lesson count, `epochs_due` and the lesson limit count lessons and attempts, never
+   units: attempts five to eight take lessons 12,801 to 25,600 whether the units are 9 or 99. The new reader at each attempt,
+   the machine check and `quiet.v1` do not read the unit count either.
+9. **What a result says.** The setting, and: "the smallest set was not looked for". No unit count under this rule is quoted
+   as what a problem needs, or compared with one from a run without it.
+10. **Limits.** 99 was chosen after seeing G10's size run, on 12 sets that are not independent; only the new stage 1, on other
+    seeds, tests it. It holds for this family, where a set hears two words of twelve pairs. It is no general law and not for
+    a live brain, which cannot know the number for another kind of problem.
+11. **Tests before use.** Units 1 to 99 equal to `grown_units` and to eleven single steps (a real brain passes before 99, so
+    these steps are run with an exam forced to fail, in a test only); a stop after a whole batch, inside
+    a batch, between draws and inside the attempt after, on a first and on a later problem; a failed never-forget check takes
+    out all 99 and ends the problem; the result names the right cause after a kill between batches and after a failed check;
+    after the 99 are committed on a second problem, the earlier problem's exam and held-out answers are as before; without the
+    setting every row is as today. Then G10's grown check on the four exposed
+    seeds.
+12. **One path.** The start at nine units stays the default until the new stage 1 is read. Then A and B keep one of the two
+    for new `gs.` problems, by 2027-02-28 (owner: G3's thread). No program running or frozen on 2026-12-26 takes this rule.
+
+Signed, (p) 14: reviewer A and reviewer B, 2026-12-26, on e63a2c746, with their edits put in above (points 6 and 11).
+
 ## Dated fault row 2026-12-23: carried return signals slow teaching (opened on reviewer A's ruling; nothing built)
 
 - **Fault.** `GrownReturnPort.prune_pending` drops a carried return signal only once its later effect is exactly

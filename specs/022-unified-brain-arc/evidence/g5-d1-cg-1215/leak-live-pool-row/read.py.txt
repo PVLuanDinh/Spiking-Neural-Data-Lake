@@ -1,0 +1,470 @@
+"""Live-pool leak row reading (design g5-leak-live-pool-DESIGN-DRAFT-1221.md).
+usage: python read.py.txt OUT_DIR | --size DEV_OUT_DIR | --selftest
+OUT_DIR: the judged block, read once. Order: VOID, NOT MET, UNINFORMATIVE, MET (21.3's bars, carry only).
+--size: the dev look (9.3, 9.5, 9.6). It prints the block size and which F=16 readers are at chance; it never judges.
+BLOCK, SLOW_COUNT, STREAMS, REPORT_ONLY, PINS and SRC_TREE are filled at the freeze; until then every read is VOID."""
+
+import json
+import math
+import pathlib
+import statistics
+import sys
+
+BLOCK = range(261051, 261067)
+# slow units of 256 per seed, from slow_unit_mask(recording seed), computed before the run
+SLOW_COUNT = dict(zip(BLOCK, (71, 59, 71, 66, 64, 58, 66, 70, 66, 76, 51, 62, 64, 71, 66, 62), strict=True))
+STREAMS = {
+    "i.S1C0.f64 261051": "8ae139f22cc994423a279357b0cc411d9334de1abff56362f1a02e697596525f",
+    "i.S1C0.f16 261051": "74b2b7800654ee26979b4475d7ea188f689a4ba87528ebae3adef54cf1dd24d4",
+    "i.S1C0.f64 261052": "771b2843f3ec5c4a41c7807cae6dd4dfb8a4bdfdc7a836886b6b8ab1c6de4a6d",
+    "i.S1C0.f16 261052": "b7427000f81c60f8f383c07d61a0ff69f5940d50fe4e678e8125513de285e6f0",
+    "i.S1C0.f64 261053": "af7d7c78f3bec816b9ab28b184f8a8743d84de2ff642ebd8d6aaebc1bc2259c4",
+    "i.S1C0.f16 261053": "4cea653af21d4ef7f88fa02732b47ce80a4406aaa7f2a520798ba26e01e23cf6",
+    "i.S1C0.f64 261054": "4cc94b6037548133b41ccfe44192b5d7006ccfabb6f46744c3cdfe87bf614eff",
+    "i.S1C0.f16 261054": "7234d3ff6970a225e24d77a4cc9cbe4138c0f66ca241bc70a2ba9b95e6a78a3d",
+    "i.S1C0.f64 261055": "4a4c5381056d49661f37c40d224801cae69493708976d8c2319a4f0bcabbce2e",
+    "i.S1C0.f16 261055": "30d8084f32b28ba280dfc99ac9f05da0302d4a154264981bcc1bfe0d5f93d3d0",
+    "i.S1C0.f64 261056": "26b49ae8ebdfc4a4490f6bf6d516da50b0012ff8c76b6018d93556df615743d4",
+    "i.S1C0.f16 261056": "dfcf7c2fe801a3cb46f519ba32543362a6859de37906037b48fd28c50804a4b2",
+    "i.S1C0.f64 261057": "b8f17e0cdd82f3cf285a7db068437d20e4400da81cb6a0aa44095927cc5f8499",
+    "i.S1C0.f16 261057": "5a16b1592dfbbb0e7612b3b1bf30d47e829d80156db8bd1b379fbac1726b63bc",
+    "i.S1C0.f64 261058": "1e9c3729c28a42ee9617cfdfdefc3c8990959adff781ec184dec3344cf12f052",
+    "i.S1C0.f16 261058": "7de79afd78baab0c5c8c9c0c3f6aa64153d4f72a60c0d38e065794c147540083",
+    "i.S1C0.f64 261059": "e8eb6235d88bf557c210c9a9f28603a6fcc2037fde220b6707e77177fc57a3a7",
+    "i.S1C0.f16 261059": "85630fe1028f14b7fa06fda3206deab8454386eace0e540d43be0b07f95b913e",
+    "i.S1C0.f64 261060": "2bb7554f42c7b91707310eb7e468efff6988869a602f66a33d7d5b9c2f90ffd2",
+    "i.S1C0.f16 261060": "42d985bd724dd72f86218ab8098f3cef9a6c3ccd4435058915585ba482747769",
+    "i.S1C0.f64 261061": "ea35259f66c6cf3156d4c1abedcbab0b9141305d31303f042fdb4834676f407a",
+    "i.S1C0.f16 261061": "ef4e2d9ffbe1040dee2a9b364d034513b4ed88a8fa893797801d0d8064e4118d",
+    "i.S1C0.f64 261062": "dcfa9ec5a190546a895b309b9895c7f6ab572de2c1b6a7e9d37d5b71567fbf63",
+    "i.S1C0.f16 261062": "274f9cc134d3882b0a0e935cb976edf0916faf6aff83e27b1318ac682a31195d",
+    "i.S1C0.f64 261063": "fdc5e7046237738175bfa3f291dd6d0ec7959bcb1ae779bda388eea513485eeb",
+    "i.S1C0.f16 261063": "1b14f4ef2499032e6b0e0040f93d06b794590dbbb91c4c36f2db26a25c1617c3",
+    "i.S1C0.f64 261064": "197d6d528cdfe52f316491a8c55391d9d2984e9c42e2386d42beea3c8d3dd0da",
+    "i.S1C0.f16 261064": "7b5c24eb959314f9b808063b7ffe0e4f464cd14195683ccea3c95acae9cdea48",
+    "i.S1C0.f64 261065": "957a0db0cf1388853bb4e7dc168773930d06cee9ffb8d249feb8233a8035ea32",
+    "i.S1C0.f16 261065": "c31e4de92b545fa3ba0767aaca63278610999476d664ece21510e84ee03706a4",
+    "i.S1C0.f64 261066": "a70cd86295b17c9aa53b3ec773cd56c5a072b82e0ba59001f55f4f5d2fe4ba6b",
+    "i.S1C0.f16 261066": "a043ffc58695f3ac157a3058be8b18a304b4aabde2c6d8deb669f7f280634c2c",
+}  # "CELL SEED" -> sha256 from streams.py.txt, run in the fixture row's tree before the run
+REPORT_ONLY = ("R_D.f16", "ev1.f16", "t4.f16")  # F=16 configs that --size prints as not tested, named before the run
+PINS = {
+    "specs/022-unified-brain-arc/evidence/g5-d1-cg-1215/leak-live-pool-row/llp.py.txt":
+        "1b795589967e70014060eef5e158c0d538969bd7",
+    "specs/022-unified-brain-arc/evidence/g5-d1-cg-1215/leak-live-pool-row/streams.py.txt":
+        "4e8e08f1f70d1ea1aec10c284e37f9a17c9633ee",
+    "specs/022-unified-brain-arc/evidence/g5-d1-cg-1215/leak-live-pool-row/coverage.py.txt":
+        "adb80e6a788465dd3cdec68e822c62505c40a503",
+    "specs/022-unified-brain-arc/evidence/g5-d1-cg-1215/leak-live-pool-row/run.sh.txt":
+        "b9b4d1aad30d6ba70fed629b6a12eacd96a2be15",
+    "tools/determinism_baseline.json": "774358cc3d709969f8a5bdf87b121b4c314a0774",
+    "tools/kernel_partition_baseline.json": "2507119b8e2fdaf46ae305fe63b3c1fd0940c7fc",
+}  # path -> git blob sha
+SRC_TREE = "1ecaad01d36c92d0ebfb9434dbb2dc86ce20e1f5"  # git rev-parse HEAD:src
+ENV_POOL = (  # neuron_models, frac_bits, p_parts and threads of the brain's pool (section 6 ENV)
+    '{"frac_bits": 12, "models": {"fps": [699151012], "names": ["lif"], "rule": "pure", "rule_seed": null}, '
+    '"p_parts": 1, "threads": 1}'
+)
+ENV_PY, ENV_NUMPY = "3.15.0b4 free-threading", "2.5.5"
+
+JUDGED, CONTROL = "vrls.f64", "vrls_shuf.f64"
+TEACH, HELD = {"f64": 240, "f16": 240, "twin": 240, "xor": 240}, {"f64": 32, "f16": 32, "twin": 16, "xor": 16}
+NOHARM = ("vrls.f16", "R_D.f16", "ev1.f16", "t4.f16", "t4.xor", "t4.twin")
+NOT_RELEASED = ("t2.f16", "t2.xor", "t2.twin")  # run and printed, never judged (A+B 2026-12-24, design 14.1)
+# one turn read in one tick from a reset pool: the leak cannot act, so these are equality checks (lens B 2026-12-24)
+SAME_ARMS = ("R_D.twin", "R_B.twin", "ev1.twin")
+SAME_R = (("R_D.f16", "R_B.f16"), ("R_D.twin", "R_B.twin"))  # producer never called: one reader, judged once
+CONFIGS = (JUDGED, CONTROL, *NOHARM, *NOT_RELEASED, "R_B.f16", *SAME_ARMS)
+ARMS, POOL_N, SLOW = ("base", "slow"), 256, {"frac": 0.25, "decay": 0.99}
+SLOW_BAR, GAIN, CEIL, SHUF, ALPHA, MIN_NONTIED = 0.90, 0.10, 0.90, 0.625, 0.05, 6
+SOLVED = 0.90  # a seed is solved at this score; for the list of seeds base solves and slow does not
+CHANCE, HARM, HARM_CAP = 0.60, 0.03, 0.95
+CHANCE_2 = 0.90  # lens A 2026-12-24: SPIKE_F16's line, once, if no n works at CHANCE; on the dev base mean alone
+SPIKE_F16 = ("R_D.f16", "ev1.f16", "t4.f16")
+# sizing: the fixture block's carry SDs and slow mean (leak-het-row/block-1221), the 80% bound on an 8-seed SD
+FIX_SLOW_MEAN, FIX_SLOW_SD, FIX_GAIN_SD, FIX_F16_SD = 0.94921875, 0.0409443, 0.1097279, 0.0106739
+SD_BOUND, POWER, FAMILY, N_MIN, N_MAX = 1.353, 0.80, 0.10, 16, 40
+DEV = range(261003, 261011)
+
+mean = statistics.fmean
+
+
+def n_teach(config):
+    return 800 if config.startswith("R_") and config.endswith(".twin") else TEACH[config.split(".")[1]]
+
+
+def sign_p(pos, n):
+    """Exact one-sided sign test: P(X >= pos | n, 1/2)."""
+    return sum(math.comb(n, k) for k in range(pos, n + 1)) / 2**n
+
+
+def load(out, seeds, flag):
+    """-> (rows {(config, seed): row}, reasons). Exactly one one-line row per config and seed, named for its content."""
+    files, rows, why = sorted((out / "rows").glob("*.json")), {}, []
+    want = {f"{c}_{s}.json" for c in CONFIGS for s in seeds}
+    if not want or {f.name for f in files} != want:
+        return {}, [f"rows present {len(files)}, expected exactly the {len(want)} of the seed set"]
+    for f in files:
+        try:
+            (line,) = f.read_text().splitlines()
+            r = json.loads(line)
+            c, s = r["config"], r["seed"]
+            if f.name != f"{c}_{s}.json" or r["flag"] != flag or r["slow_rule"] != SLOW:
+                why.append(f"{f.name}: holds {c} {s} flag {r['flag']!r} rule {r['slow_rule']}")
+            for a in ARMS:
+                x = r[a]
+                k = HELD[c.split(".")[1]]
+                if (x["n_held"], len(x["answers"]), x["n_teach"], x["n"]) != (k, k, n_teach(c), POOL_N):
+                    why.append(f"{f.name}: {a} stream or pool size {x['n_teach']}/{x['n_held']}/{x['n']}")
+                if type(x["correct"]) is not int or not 0 <= x["correct"] <= k:  # so a score is finite, in [0, 1], k/n
+                    why.append(f"{f.name}: {a} correct {x['correct']!r} of {k}")
+                if (x["n_slow"] > 0) != (a == "slow"):
+                    why.append(f"{f.name}: {a} has {x['n_slow']} slow units")
+            if r["base"]["stream"] != r["slow"]["stream"] or r["base"]["params"] == r["slow"]["params"]:
+                why.append(f"{f.name}: the arms' streams differ or their pools do not")
+            rows[(c, s)] = r
+        except Exception as e:  # a crashed or truncated job
+            why.append(f"{f.name}: unreadable ({type(e).__name__}: {e})")
+    if not why:
+        for s in seeds:  # one pool per arm and seed, whatever the reader
+            for a in ARMS:
+                if len({(rows[(c, s)][a]["params"], rows[(c, s)][a]["n_slow"]) for c in CONFIGS}) != 1:
+                    why.append(f"{s}: the {a} pool differs between readers")
+                for d, b in SAME_R:
+                    if rows[(d, s)][a]["answers"] != rows[(b, s)][a]["answers"]:
+                        why.append(f"{s}: {d} and {b} answer differently ({a})")
+            for c in SAME_ARMS:
+                if rows[(c, s)]["base"]["answers"] != rows[(c, s)]["slow"]["answers"]:
+                    why.append(f"{c} {s}: the arms answer differently on a one-tick read")
+    return rows, why
+
+
+def score(rows, c, seeds, arm):
+    return [rows[(c, s)][arm]["correct"] / rows[(c, s)][arm]["n_held"] for s in seeds]
+
+
+def pinned_reasons(rows):
+    why = []
+    for s in BLOCK:
+        if rows[(JUDGED, s)]["slow"]["n_slow"] != SLOW_COUNT.get(s):
+            why.append(f"{s}: slow units {rows[(JUDGED, s)]['slow']['n_slow']} != {SLOW_COUNT.get(s)}")
+        for c in (JUDGED, CONTROL, *(c for c in CONFIGS if c.endswith(".f16"))):
+            cell = "i.S1C0." + c.split(".")[1]
+            if rows[(c, s)]["base"]["stream"] != STREAMS.get(f"{cell} {s}"):
+                why.append(f"{c} {s}: item stream is not the fixture cell's")
+    for a in ARMS:
+        sh = mean(score(rows, CONTROL, BLOCK, a))
+        if sh > SHUF:
+            why.append(f"shuffled control {a} mean {sh:.3f} > {SHUF}")
+    return why
+
+
+def env_reasons(out, here):
+    """The run binding (21.4): clean tree, pinned src tree and blobs, python and numpy, exit codes, canary, redump."""
+    if not PINS or SRC_TREE is None:
+        return ["PINS is empty: no freeze line"]
+    if not (out / "ENV.txt").is_file():
+        return ["ENV.txt missing"]
+    env, why = {}, []
+    for line in (out / "ENV.txt").read_text().splitlines():
+        key, _, val = line.partition(" ")
+        env.setdefault(key, []).append(val)
+    if env.get("STATUS_LINES") != ["0"] or env.get("SRC_TREE") != [SRC_TREE]:
+        why.append(f"tree: status {env.get('STATUS_LINES')} src {env.get('SRC_TREE')}, pinned {SRC_TREE}")
+    if ENV_PY not in " ".join(env.get("PYTHON", [])) or env.get("NUMPY") != [ENV_NUMPY]:
+        why.append(f"env: python {env.get('PYTHON')} numpy {env.get('NUMPY')}")
+    if env.get("POOL") != [ENV_POOL]:
+        why.append(f"pool host {env.get('POOL')} != pinned")
+    cover = out / "COVERAGE.txt"
+    if not cover.is_file() or not cover.read_text().endswith(", 0 left out\n"):
+        why.append("coverage red missing or not clean")
+    blobs = dict(v.split(" ", 1) for v in env.get("BLOB", []))
+    why += [f"blob {p}: {blobs.get(p)} != pinned {sha}" for p, sha in PINS.items() if blobs.get(p) != sha]
+    first = f"{JUDGED}_{BLOCK[0]}"
+    want = {f"{c}_{s}.rc" for c in CONFIGS for s in BLOCK}
+    codes = {f.name: f.read_text().strip() for f in (out / "rows").glob("*.rc")}
+    if set(codes) != want or set(codes.values()) != {"0"}:
+        why.append(f"exit codes: {len(codes)} of {len(want)}, not zero: {[k for k, v in codes.items() if v != '0']}")
+    pairs = [(out / "redump" / f"{first}.json", out / "rows" / f"{first}.json")]
+    pairs += [(out / "canary" / f"{c}_3.json", here / "canary" / f"{c}_3.json") for c in CONFIGS]
+    for a, b in pairs:
+        if not (a.is_file() and b.is_file() and a.read_bytes() == b.read_bytes() and a.stat().st_size):
+            why.append(f"{a.parent.name}/{a.name} is not byte-identical to {b.parent.name}/{b.name}")
+    return why
+
+
+def judge(rows):
+    base, slow = (score(rows, JUDGED, BLOCK, a) for a in ARMS)
+    gain = [b - a for a, b in zip(base, slow, strict=True)]
+    pos, neg = sum(g > 0 for g in gain), sum(g < 0 for g in gain)
+    n = pos + neg
+    p = sign_p(pos, n) if n else 1.0
+    ceil, few = mean(base) >= CEIL, n < MIN_NONTIED
+    lines = [
+        f"judged {JUDGED} carry: base {mean(base):.3f} slow {mean(slow):.3f} (bar {SLOW_BAR}) gain {mean(gain):+.3f} "
+        f"(bar +{GAIN}) sign {pos}+/{neg}- of {n} non-tied p={p:.5f}"
+        + (" | ceiling: gain and sign suspended" if ceil else "")
+        + (" | fewer than 6 non-tied: sign suspended" if few and not ceil else "")
+    ]
+    failed = []
+    if mean(slow) < SLOW_BAR:
+        failed.append("slow-mean bar")
+    if not ceil and mean(gain) < GAIN - 1e-12:
+        failed.append("gain bar")
+    if not ceil and not few and p >= ALPHA:
+        failed.append("sign rule")
+    if failed and not ceil:
+        ub = mean(gain) + 1.645 * statistics.stdev(gain) / math.sqrt(len(gain))
+        lines.append(f"gain one-sided 95% upper bound {ub:+.3f} (normal); NULL-RECORD owed: {ub < GAIN}")
+    for c in NOHARM:
+        b, s = (mean(score(rows, c, BLOCK, a)) for a in ARMS)
+        bar, only = min(HARM_CAP, b - HARM), c in REPORT_ONLY
+        ok = s >= bar - 1e-12
+        lines.append(
+            f"no-harm {c}: base {b:.3f} slow {s:.3f} (bar {bar:.3f}) -> {'pass' if ok else 'FAIL'}"
+            + (" (no-harm NOT TESTED: at chance on the dev look)" if only else "")
+        )
+        if not ok and not only:
+            failed.append(f"no-harm {c}")
+    for c in NOT_RELEASED:
+        b, s = (mean(score(rows, c, BLOCK, a)) for a in ARMS)
+        lines.append(f"report {c}: base {b:.3f} slow {s:.3f} (not judged: not released on Dec 15)")
+    for c in CONFIGS:
+        if c != CONTROL:
+            pairs = zip(BLOCK, *(score(rows, c, BLOCK, a) for a in ARMS), strict=True)
+            lost = [f"{seed} ({b:.3f} -> {w:.3f})" for seed, b, w in pairs if b >= SOLVED > w]
+            lines.append(f"base solves and slow does not, {c}: {', '.join(lost) or 'none'}")
+    if failed:
+        return "NOT MET", [*lines, "NOT MET: failing " + "; ".join(failed)]
+    if ceil or few:
+        return "UNINFORMATIVE", lines
+    return "MET", lines
+
+
+def reading(out):
+    out = pathlib.Path(out)
+    rows, why = load(out, BLOCK, "")
+    why = why or env_reasons(out, pathlib.Path(__file__).parent) or pinned_reasons(rows)
+    return ("VOID", why) if why else judge(rows)
+
+
+def phi(x):
+    return 0.5 * math.erfc(-x / math.sqrt(2))
+
+
+def tail(margin, sd, n):
+    """P(a mean of n lands more than `margin` below its true value), normal."""
+    return float(margin < 0) if sd == 0 else phi(-margin * math.sqrt(n) / sd)
+
+
+def size(rows, seeds):
+    """size_at the first line, then once at the second (lens A 2026-12-24); then the row goes back to the lenses."""
+    got = size_at(rows, seeds, CHANCE)
+    if got[0] is None and not got[2][-1].startswith("dev base"):
+        again = size_at(rows, seeds, CHANCE_2)
+        return again[0], again[1], [*got[2], f"--- F=16 line now {CHANCE_2}", *again[2]]
+    return got
+
+
+def size_at(rows, seeds, line):
+    """-> (n or None, at-chance F=16 configs, lines). The smallest n in N_MIN..N_MAX with joint carry power >= POWER
+    (its union bound over the slow-mean, gain and sign rules) and a summed false no-harm chance <= FAMILY."""
+    base, slow = (score(rows, JUDGED, seeds, a) for a in ARMS)
+    gain = [b - a for a, b in zip(base, slow, strict=True)]
+    pos, neg = sum(g > 0 for g in gain), sum(g < 0 for g in gain)
+    m_slow = min(mean(slow), FIX_SLOW_MEAN)
+    sd_slow, sd_gain = max(statistics.stdev(slow), FIX_SLOW_SD), max(statistics.stdev(gain), FIX_GAIN_SD)
+    share, nontied = pos / max(pos + neg, 1), (pos + neg) / len(gain)
+    lines = [f"dev {JUDGED}: base {mean(base):.3f} slow {mean(slow):.3f} gain {mean(gain):+.3f} sign {pos}+/{neg}-"]
+    lines.append(f"dev shuffled control: {', '.join(f'{a} {mean(score(rows, CONTROL, seeds, a)):.3f}' for a in ARMS)}")
+    sds, chance = {}, []
+    for c in NOHARM:
+        b, s = (score(rows, c, seeds, a) for a in ARMS)
+        sd = statistics.stdev([y - x for x, y in zip(b, s, strict=True)])
+        only = c.endswith(".f16") and mean(b) <= (line if c in SPIKE_F16 else CHANCE)
+        if only:
+            chance.append(c)
+        else:
+            sds[c] = max(sd, FIX_F16_SD) if c == "vrls.f16" else sd * SD_BOUND
+        note = " NOT TESTED" if only else ""
+        lines.append(f"dev no-harm {c}: base {mean(b):.3f} slow {mean(s):.3f} paired SD {sd:.4f}{note}")
+    if mean(base) >= CEIL or max(mean(score(rows, CONTROL, seeds, a)) for a in ARMS) > SHUF:
+        return None, chance, [*lines, "dev base at the ceiling or a shuffled mean above its bar: back to the lenses"]
+    for n in range(N_MIN, N_MAX + 1):
+        k = int(n * nontied)
+        crit = next((j for j in range(k + 1) if sign_p(j, k) < ALPHA), k + 1)
+        sign = sum(math.comb(k, j) * share**j * (1 - share) ** (k - j) for j in range(crit, k + 1))
+        lost = tail(m_slow - SLOW_BAR, sd_slow, n) + tail(mean(gain) - GAIN, sd_gain, n) + (1 - sign)
+        false = {c: tail(HARM, sd, n) for c, sd in sds.items()}
+        if (ok := 1 - lost >= POWER and sum(false.values()) <= FAMILY) or n in (N_MIN, N_MAX):
+            worst = ", ".join(f"{c} {v:.3f}" for c, v in sorted(false.items(), key=lambda x: -x[1])[:4])
+            fam = sum(false.values())
+            lines.append(f"n={n}: carry power >= {1 - lost:.3f}, false no-harm fail <= {fam:.3f} ({worst})")
+        if ok:
+            return n, chance, lines
+    return None, chance, [*lines, f"no n <= {N_MAX} with the F=16 line at {line}"]
+
+
+def _plant(seeds, flag="", **score_of):
+    """Rows for every config and seed; score_of[config with . as _] = (base, slow) correct counts per seed."""
+    rows = {}
+    for c in CONFIGS:
+        k = HELD[c.split(".")[1]]
+        good = (k // 2, k // 2) if c == CONTROL else (18, 31) if c == JUDGED else (k, k)
+        for i, s in enumerate(seeds):
+            pair = score_of.get(c.replace(".", "_"), good)
+            pair = pair(i) if callable(pair) else pair
+            r = {"config": c, "seed": s, "flag": flag, "slow_rule": SLOW}
+            for a, x in zip(ARMS, pair, strict=True):
+                r[a] = {
+                    "correct": x, "n_held": k, "n_teach": n_teach(c), "answers": ["GOAL"] * k, "n": POOL_N,
+                    "n_slow": 60 if a == "slow" else 0, "params": 1 + (a == "slow"), "stream": f"{c.split('.')[1]} {s}",
+                }  # fmt: skip
+            rows[(c, s)] = r
+    return rows
+
+
+def selftest():
+    import tempfile
+
+    g = globals()
+    assert reading("/nonexistent")[0] == "VOID"  # unfrozen
+    g.update(BLOCK=tuple(range(100, 116)), REPORT_ONLY=("ev1.f16",))
+    g["SLOW_COUNT"] = dict.fromkeys(BLOCK, 60)
+    g["STREAMS"] = {f"i.S1C0.{f} {s}": f"{f} {s}" for f in ("f64", "f16") for s in BLOCK}
+
+    def verdict(**k):
+        v, lines = judge(_plant(BLOCK, **k))
+        return v, lines[-1]
+
+    assert verdict()[0] == "MET"
+    assert verdict(vrls_f64=(30, 31))[0] == "UNINFORMATIVE"  # ceiling
+    assert verdict(vrls_f64=(30, 28)) == ("NOT MET", "NOT MET: failing slow-mean bar")  # not hidden by the ceiling
+    assert verdict(vrls_f64=(18, 28)) == ("NOT MET", "NOT MET: failing slow-mean bar")
+    assert verdict(vrls_f64=lambda i: (27, 32) if i < 5 else (32, 32))[0] == "UNINFORMATIVE"
+    v = verdict(vrls_f64=lambda i: (32, 31) if i < 6 else (22, 32))
+    assert v == ("NOT MET", "NOT MET: failing sign rule")  # 10 up, 6 down
+    assert verdict(vrls_f64=(28, 30)) == ("NOT MET", "NOT MET: failing gain bar")
+    assert set(CONFIGS) == {JUDGED, CONTROL, *NOHARM, *NOT_RELEASED, "R_B.f16", *SAME_ARMS} and len(CONFIGS) == 15
+    for c in NOHARM:
+        k = HELD[c.split(".")[1]]
+        want = "MET" if c in REPORT_ONLY else "NOT MET"
+        assert verdict(**{c.replace(".", "_"): (k, k - 2)})[0] == want, c  # 0.9375 or 0.875 < 0.95
+        assert verdict(**{c.replace(".", "_"): (k // 2, k // 2)})[0] == "MET"
+    drop = lambda k: lambda i: (16, 8 if i == k else 16)  # noqa: E731
+    v, lines = judge(_plant(BLOCK, t2_xor=drop(3), t4_xor=drop(5)))
+    assert v == "MET"  # ticks2 is never judged; one ticks4 seed in 16 lost outright is a mean loss of 0.031
+    assert "base solves and slow does not, t2.xor: 103 (1.000 -> 0.500)" in lines
+    assert "base solves and slow does not, t4.xor: 105 (1.000 -> 0.500)" in lines
+    assert any(w.startswith("report t2.xor") and "not judged: not released on Dec 15" in w for w in lines)
+    assert verdict(t4_xor=lambda i: (16, 8 if i < 2 else 16))[0] == "NOT MET"  # two seeds lost: 0.9375
+    assert verdict(vrls_f64=(30, 31), t4_xor=(16, 14))[0] == "NOT MET"  # before UNINFORMATIVE
+
+    assert not pinned_reasons(_plant(BLOCK))
+    assert "shuffled control slow" in pinned_reasons(_plant(BLOCK, vrls_shuf_f64=(16, 21)))[0]
+    bad = _plant(BLOCK)
+    bad[(JUDGED, 103)]["slow"]["n_slow"] = 61
+    bad[("t2.f16", 104)]["base"]["stream"] = "x"
+    assert len(pinned_reasons(bad)) == 2
+
+    with tempfile.TemporaryDirectory() as t:
+        t = pathlib.Path(t)
+        out, here = t / "out", t / "here"
+        for d in (out / "rows", out / "redump", out / "canary", here / "canary"):
+            d.mkdir(parents=True)
+
+        def write(rows):
+            for (c, s), r in rows.items():
+                (out / "rows" / f"{c}_{s}.json").write_text(json.dumps(r) + "\n")
+
+        write(_plant(BLOCK))
+        assert load(out, BLOCK, "")[1] == []
+        assert load(out, BLOCK, "--dev")[1]  # dev rows never pass as the block's
+        plants = {
+            "score": lambda r: r["slow"].update(correct=33),
+            "nan": lambda r: r["slow"].update(correct=float("nan")),
+            "fraction": lambda r: r["slow"].update(correct=30.5),
+            "duplicate": lambda r: r.update(seed=101),
+            "teach": lambda r: r["base"].update(n_teach=239),
+            "no mask": lambda r: r["slow"].update(n_slow=0),
+            "same pool": lambda r: r["slow"].update(params=1),
+            "other pool": lambda r: r["slow"].update(params=9),
+            "arm stream": lambda r: r["slow"].update(stream="x"),
+        }
+        for c, a in (("R_B.f16", "slow"), ("R_D.twin", "slow"), ("ev1.twin", "base")):
+            rows = _plant(BLOCK)
+            rows[(c, 100)][a]["answers"] = ["GREET"] * HELD[c.split(".")[1]]
+            write(rows)
+            assert any("answer differently" in w for w in load(out, BLOCK, "")[1]), c
+        for name, plant in plants.items():
+            rows = _plant(BLOCK)
+            plant(rows[(JUDGED, 100)])
+            write(rows)
+            assert load(out, BLOCK, "")[1], name
+        write(_plant(BLOCK))
+        f = out / "rows" / f"{JUDGED}_100.json"
+        f.write_text(f.read_text() * 2)
+        assert load(out, BLOCK, "")[1]  # a row written twice
+        f.unlink()
+        assert load(out, BLOCK, "")[1]
+        write(_plant(BLOCK))
+
+        g.update(PINS={}, SRC_TREE=None)
+        assert env_reasons(out, here) == ["PINS is empty: no freeze line"]
+        g.update(PINS={"a": "1"}, SRC_TREE="t")
+        assert env_reasons(out, here) == ["ENV.txt missing"]
+        env = f"STATUS_LINES 0\nSRC_TREE t\nPYTHON Python {ENV_PY} build\nNUMPY {ENV_NUMPY}\n"
+        env += f"POOL {ENV_POOL}\nBLOB a 1\n"
+        (out / "COVERAGE.txt").write_text("coverage: 13 kinds, 47 sites, 0 left out\n")
+        (out / "ENV.txt").write_text(env)
+        for c in CONFIGS:
+            for d in (out, here):
+                (d / "canary" / f"{c}_3.json").write_text("c")
+            for s in BLOCK:
+                (out / "rows" / f"{c}_{s}.rc").write_text("0\n")
+        (out / "redump" / f"{JUDGED}_100.json").write_bytes(f.read_bytes())
+        assert env_reasons(out, here) == []
+        swaps = (("LINES 0", "LINES 1"), ("TREE t", "TREE u"), (ENV_NUMPY, "2.5.1"), ("a 1", "a 2"), (ENV_PY, "x"))
+        for a, b in (*swaps, (ENV_POOL, "{}")):
+            (out / "ENV.txt").write_text(env.replace(a, b))
+            assert len(env_reasons(out, here)) == 1, a
+        (out / "ENV.txt").write_text(env)
+        for path in (f"rows/{JUDGED}_101.rc", f"redump/{JUDGED}_100.json", "canary/t4.xor_3.json", "COVERAGE.txt"):
+            keep = (out / path).read_bytes()
+            (out / path).write_text("1")
+            assert len(env_reasons(out, here)) == 1, path
+            (out / path).write_bytes(keep)
+
+    n, chance, _ = size(_plant(DEV, "--dev", R_D_f16=(18, 18)), DEV)
+    assert (n, chance) == (16, ["R_D.f16"])
+    assert size(_plant(DEV, "--dev", vrls_f64=(30, 32)), DEV)[0] is None  # ceiling
+    assert size(_plant(DEV, "--dev", vrls_shuf_f64=(21, 16)), DEV)[0] is None  # leaking control
+    noisy = _plant(DEV, "--dev", t4_f16=lambda i: (24, 26 if i % 2 else 22))  # paired SD 0.067, bound 0.090
+    n, _, _ = size(noisy, DEV)
+    assert 16 <= n < 40 and tail(HARM, 0.0668 * SD_BOUND, n) <= FAMILY
+    wild = lambda b: lambda i: (b, b + (6 if i % 2 else -6))  # noqa: E731  (paired SD 0.20)
+    got = size(_plant(DEV, "--dev", t4_f16=wild(24), ev1_f16=(28, 28), R_D_f16=(29, 29)), DEV)
+    assert got[:2] == (16, ["ev1.f16", "t4.f16"])  # base 0.75 and 0.875 fall out at the 0.90 line, 0.906 stays
+    calm = size(_plant(DEV, "--dev", ev1_f16=(28, 28)), DEV)
+    assert calm[:2] == (16, [])  # the second line is read only if the first finds no n
+    assert size(_plant(DEV, "--dev", t4_f16=lambda i: (30, 32 if i % 2 else 20)), DEV)[0] is None  # base 0.94: stays in
+    own = size(_plant(DEV, "--dev", t4_f16=wild(24), vrls_f16=(28, 28)), DEV)
+    assert own[:2] == (16, ["t4.f16"])  # vrls.f16 at base 0.875 stays judged at the second line (lens B)
+    assert size(_plant(DEV, "--dev", t4_xor=lambda i: (8, 12 if i % 2 else 4)), DEV)[0] is None  # not an F=16 cell
+    assert size(_plant(DEV, "--dev", vrls_f64=(18, 29)), DEV)[0] > 16  # 0.906 against a 0.90 bar
+    assert abs(tail(HARM, 0.06, 16) - 0.023) < 5e-4 and abs(tail(HARM, 0.06 * SD_BOUND, 16) - 0.070) < 5e-4  # 9.6
+    print("selftest OK")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        selftest()
+    elif sys.argv[1] == "--size":
+        dev_rows, reasons = load(pathlib.Path(sys.argv[2]), DEV, "--dev")
+        if reasons:
+            raise SystemExit("REFUSED: " + "; ".join(reasons))
+        got, at_chance, text = size(dev_rows, DEV)
+        print("\n".join([*text, f"block size: {got}", f"report-only (at chance): {at_chance}"]))
+    else:
+        verdict, text = reading(sys.argv[1])
+        print("\n".join([verdict, *text]))

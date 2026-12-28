@@ -150,3 +150,28 @@ brainstem / home-guard / E-STOP / boot safety files and the direct importers of 
 
 Unchanged: only the owner orders a full battery; no automatic full run; the miss log; the closing record's fields
 (plus `selfchecks_carried` when given).
+
+## 2026-12-23: no test twice, pool tests two at a time (owner: "Yes you should prepare the two savings")
+
+Two separate changes to the PC's runner (`engine-1024/battery_mapped.sh`), both in since 2026-12-24 18:18 UTC (owner,
+17:41 UTC: "Yes to both"). Each battery's `record.txt` shows what they did. The batteries before them took 212 to 224
+minutes; the first finished one with them (batch 7, battery-20261224-140832, GREEN) took 173.
+
+- **`once`.** The always-run stage leaves out a test that already PASSED earlier in the same battery. Every test of the
+  always-run set still runs in every battery, so the 2026-12-13 rule reads as before. A test that did not run, failed,
+  was skipped or xfailed earlier runs here; a missing or cut report leaves nothing out. A second check, apart from the
+  plugin, turns the battery red if a left-out test has no PASSED line. In battery-20261223-100437 (batch 5) this stage
+  took 35 minutes and all 4,286 of its passes were repeats.
+- **`pool`.** The split of "Pool stage on 3 workers" above, with two workers, not three: `-n 2 --dist loadgroup -m "pool
+  and not timing and not procpool"`, then `-m "pool and (timing or procpool)"` alone. It runs serially when two workers
+  do not fit in 70% of the free memory at 4.5 GB each, when another run holds the heavy-run lock, or when the last
+  battery that reached this stage passed 70% of memory in its pairs, ended during them or left no reading. The two
+  halves must add up to the whole pool cell, or the battery is red.
+  Timing run on the PC, 2026-12-24, batch 6's head e294c524c: all 417 pool tests had the same outcome as in that head's
+  serial stage. One at a time took 76.2 minutes; this way took 39.7 (24.0 in pairs, 15.6 alone). At least 10.3 GB of
+  the PC's 31.8 GB stayed free during the pairs.
+- **What this gives up.** `once` drops the second look at a flaky test, which was also the only look without the
+  test-selection plugin; in the 20 batteries checked that look found nothing new. The pairs run with 6 BLAS threads
+  each, the serial stage with the machine's 28; a test that depends on the count would have shown in the timing run.
+
+The closing record's fields and POLICIES.md are unchanged by both.

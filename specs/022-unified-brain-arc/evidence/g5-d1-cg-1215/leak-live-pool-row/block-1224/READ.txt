@@ -1,0 +1,25 @@
+MET
+judged vrls.f64 carry: base 0.613 slow 0.941 (bar 0.9) gain +0.328 (bar +0.1) sign 15+/0- of 15 non-tied p=0.00003
+no-harm vrls.f16: base 0.996 slow 1.000 (bar 0.950) -> pass
+no-harm R_D.f16: base 0.518 slow 0.504 (bar 0.488) -> pass (no-harm NOT TESTED: at chance on the dev look)
+no-harm ev1.f16: base 0.596 slow 0.584 (bar 0.566) -> pass (no-harm NOT TESTED: at chance on the dev look)
+no-harm t4.f16: base 0.553 slow 0.568 (bar 0.523) -> pass (no-harm NOT TESTED: at chance on the dev look)
+no-harm t4.xor: base 1.000 slow 1.000 (bar 0.950) -> pass
+no-harm t4.twin: base 1.000 slow 1.000 (bar 0.950) -> pass
+report t2.f16: base 0.594 slow 0.572 (not judged: not released on Dec 15)
+report t2.xor: base 0.984 slow 0.969 (not judged: not released on Dec 15)
+report t2.twin: base 0.969 slow 0.969 (not judged: not released on Dec 15)
+base solves and slow does not, vrls.f64: none
+base solves and slow does not, vrls.f16: none
+base solves and slow does not, R_D.f16: none
+base solves and slow does not, ev1.f16: none
+base solves and slow does not, t4.f16: none
+base solves and slow does not, t4.xor: none
+base solves and slow does not, t4.twin: none
+base solves and slow does not, t2.f16: none
+base solves and slow does not, t2.xor: 261061 (1.000 -> 0.750)
+base solves and slow does not, t2.twin: none
+base solves and slow does not, R_B.f16: none
+base solves and slow does not, R_D.twin: none
+base solves and slow does not, R_B.twin: none
+base solves and slow does not, ev1.twin: none

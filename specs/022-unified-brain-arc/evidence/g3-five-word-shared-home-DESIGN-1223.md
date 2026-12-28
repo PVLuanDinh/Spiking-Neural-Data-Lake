@@ -71,8 +71,19 @@ ends the run as paused, never as grown. (Found by reviewer D.)
 
 ## 6. A known weakness: a passed exam can hide a wrong answer
 On this family's uncovered problems, new planted units passed the 64-text exam in 13 of 24 single attempts, and only 3 of those 13 had all 96 held-out texts right. The other ten had 91 to 95. (A's refit, up to four attempts: 14 passed, 5 right.)
-The brain would stop growing there. **These counts are for 64 texts.** The exam now has 128; this family has not been tried with it, so its rate of wrong passes is not known.
+The brain would stop growing there. **These counts are for 64 texts.**
 **Before any `gs.` seed is claimed,** G10's practice counts are taken again with the 128-text exam, on exposed seeds: right set, wrong set, no units, and new units (passed, and passed with every held-out text right). A and B read them first. **G10's thread owns that practice** (plan: `/mnt/project-files/g10/five-word-family3-1223/PLAN-recount-128.md`).
+**Done 2026-12-24, confirmed by A and B** (planted sets, exposed seeds, exploratory; the same readers with 64 more exam texts, so not a repeat of the practice):
+
+| Units | Passed the 128-text exam | Of those, all 96 held-out texts right |
+|---|---|---|
+| right set, 135 units | 48 of 48 | 47 |
+| right set, 45 units | 33 of 48 | 25 |
+| a wrong set, or no units | 0 | 0 |
+| new units after the sets failed, read alone | 8 of 24 | 4 |
+| new units beside the best earlier set (report-only) | 10 of 24 | 5 |
+
+A larger exam makes a wrong pass rarer, but half of the passes with new units still hide a wrong answer. Sets the brain grew itself have not been tried.
 - **For the start:** no harm to the claim. A start needs every held-out text right as well as a passed exam. It costs tries.
 - **For Q:** G10 already counts a pass with a wrong held-out text as not solved.
 - **For the live brain it is open.** It has no held-out truth to check against. A and B ruled that one passed exam is enough to stop growing and is reported as "passed", never as "solved" (`g3-grow-on-failure-ROW-1223.md`, section 9). This design takes that over.
