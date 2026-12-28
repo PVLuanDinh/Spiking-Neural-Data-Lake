@@ -361,3 +361,38 @@ def test_column_latencies_do_not_depend_on_the_callers_unit_order_down_to_the_by
     base = json.dumps(column_latencies(units, ranks, TAU, 1 / 3))
     for perm in (units[::-1], units[2:] + units[:2], [units[1], units[3], units[0], units[2]]):
         assert json.dumps(column_latencies(perm, ranks, TAU, 1 / 3)) == base
+
+
+def test_latencies_is_latency_of_each_unit_bit_for_bit():
+    """`latencies` shares one PSP table between the units (2026-12-28); `latency` stays the rule."""
+    import random
+
+    from snn_data_lake.growth.grown_code import GrownUnit, latencies, latency
+
+    rng, fired = random.Random(5), 0
+    for _ in range(200):
+        n = rng.choice([1, 16, 52])
+        units = tuple(
+            GrownUnit(
+                i,
+                tuple(
+                    rng.choice([0.0, rng.gauss(0, 1)]) for _ in range(n + rng.choice([-1, 0, 2]))
+                ),
+                rng.uniform(-0.1, 3),
+                rng.choice([1, 3, 12]),
+                1,
+                (0.0,),
+                rng.random() > 0.1,
+            )
+            for i in rng.sample(range(60), 12)
+        )
+        ranks = [rng.randint(0, 14) for _ in range(n)]
+        arrivals = {i: [(rng.uniform(-9, 8), rng.gauss(0, 1)) for _ in range(3)] for i in range(30)}
+        for afferents in (None, {}, arrivals):
+            one_by_one = [
+                latency(u, ranks, 10.0, afferents=afferents) if u.active else None
+                for u in sorted(units, key=lambda u: u.unit_id)
+            ]
+            assert latencies(units, ranks, 10.0, afferents=afferents) == one_by_one
+            fired += sum(t is not None for t in one_by_one)
+    assert fired > 500

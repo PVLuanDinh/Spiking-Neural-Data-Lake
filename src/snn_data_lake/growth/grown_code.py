@@ -161,10 +161,22 @@ def latencies(units, ranks, tau, *, afferents=None):
 
         times = cascade_latencies(units, ranks, tau, afferents=afferents)
         return [times[k] for k in sorted(times)]
-    return [
-        latency(u, ranks, tau, afferents=afferents) if u.active else None
-        for u in sorted(units, key=lambda u: u.unit_id)
-    ]
+    # `latency` of each unit, on one table of the code's PSPs per step: the same terms in the same order
+    steps = range(1, max((u.window for u in units), default=0) + 1)
+    psps = [[_psp(t - r, tau) for r in ranks] for t in steps]
+
+    def first(u):
+        code = [(k, w) for k, (w, _) in enumerate(zip(u.w_in, ranks)) if w != 0.0]
+        arrivals = () if afferents is None else afferents.get(u.unit_id, ())
+        for t, psp in zip(steps[: u.window], psps):
+            v = sum(w * psp[k] for k, w in code)
+            if arrivals:
+                v += sum(w * _psp(t - arrival, tau) for arrival, w in arrivals)
+            if v >= u.threshold:
+                return t
+        return None
+
+    return [first(u) if u.active else None for u in sorted(units, key=lambda u: u.unit_id)]
 
 
 def grown_version(units):
@@ -521,9 +533,10 @@ class GrownReturnPort:
             set(by_id) == set(self.factory["targets"]),
             "target membership changed without journaled port rebind",
         )
+        births = dict(self.factory["birth_rows"])
         for uid, u in by_id.items():
             _check_unit(u, u.out)
-            born = dict(self.factory["birth_rows"])[uid]
+            born = births[uid]
             _return_need(
                 tuple(born["w_in"]) == u.w_in
                 and born["sign"] == u.sign

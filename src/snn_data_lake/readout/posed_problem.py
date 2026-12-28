@@ -3391,7 +3391,7 @@ class PosedActor:
         `units` (G10 E5.10 r1, B fold 1): the routing record's silenced copy of `self.units` (same ids,
         same order); None = `self.units`. Returns (the last turn's features, its ranks, its unit
         crossings)."""
-        from snn_data_lake.growth.grown_code import latencies, segment_psp
+        from snn_data_lake.growth.grown_code import _psp, latencies
         from snn_data_lake.instruments import g5_readout_cells as cells
         from snn_data_lake.readout import inseparable_problem as ip
 
@@ -3406,7 +3406,8 @@ class PosedActor:
                     strict=True,
                 )
             )
-            phi = segment_psp(units, ranks, tau, self.factory["t_post_g"], afferents=afferents)
+            t_post = self.factory["t_post_g"]  # phi: `segment_psp` on the latencies just taken
+            phi = [0.0 if t is None else _psp(t_post - t, tau) for _, t in sorted(crossing.items())]
             flat = self.population.equal_pulse
             if flat:  # join_law_ordinal.v3: a unit that fired delivers 1, whatever its step
                 phi = [
@@ -3414,11 +3415,14 @@ class PosedActor:
                     for u, p in zip(units, phi, strict=True)
                 ]
             rows = self.feed
-            if self.population.scopes:  # a2: a column feeds only the readers in its unit's scope
-                rows = scoped_feed(rows, self.population.unit_scopes(), self.factory["problem_id"])
-            hot = [(j, p) for j, p in enumerate(phi) if p]  # a silent unit adds exactly 0.0
             _need(all(len(row) == len(phi) for row in rows), "one feed column per unit")
-            feed = [sum((row[j] * p for j, p in hot), 0.0) for row in rows]
+            hot = [j for j, p in enumerate(phi) if p]  # a silent unit adds exactly 0.0
+            rows = [[row[j] for j in hot] for row in rows]
+            if self.population.scopes:  # a2: a column feeds only the readers in its unit's scope
+                scopes = self.population.unit_scopes()
+                rows = scoped_feed(rows, [scopes[j] for j in hot], self.factory["problem_id"])
+            drive = [phi[j] for j in hot]
+            feed = [sum((v * p for v, p in zip(row, drive, strict=True)), 0.0) for row in rows]
             # a line joined after this actor's feed was drawn takes no drive from it: the zero
             # row join_fed_unit gives every other feed (growable.grow_rows)
             feed += [0.0] * (pool.n - len(feed))
