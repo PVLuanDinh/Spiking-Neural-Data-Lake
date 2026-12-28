@@ -52,6 +52,7 @@ WHY CHAT GOES THROUGH A QUEUE AND NOT THE REQUEST THREAD
 from __future__ import annotations
 
 import collections
+import contextlib
 import json
 import os
 import queue
@@ -325,12 +326,16 @@ class Turns:
         return self.acts is not None and self.acts.epoch() != ep
 
     def has_stop(self, brain):
-        """True while a typed stop waits for its turn. Nothing is taken from the queue."""
+        """True while a typed stop waits for its turn. Nothing is taken from the queue. Any typed line that
+        reads as a stop counts, also a correction or a named problem's text with "stop" in it: the safe side.
+        A line that can't be read hides no later one; its own turn then shows the error."""
         with self._q.mutex:
             said = [text for kind, _, text, *_ in self._q.queue if kind == "say"]
-        return any(
-            brain.brain._nl.interpret(text).get("command") == "EMERGENCY_STOP" for text in said
-        )
+        for text in said:
+            with contextlib.suppress(Exception):
+                if brain.brain._nl.interpret(text).get("command") == "EMERGENCY_STOP":
+                    return True
+        return False
 
     @staticmethod
     def _is_arm(brain, text):

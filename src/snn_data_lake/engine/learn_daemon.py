@@ -360,7 +360,8 @@ def _estop_before_respond(b, acts):
 
 
 def _aside(b, turns, acts, work):
-    """`work(b)` on a thread of its own, with stops still served. Returns or raises what it did."""
+    """`work(b)` on a thread of its own, with stops still served. Returns or raises what it did. Not for a
+    correction typed in chat: `respond` tries it at once on the main thread, and a stop waits for that turn."""
     with ThreadPoolExecutor(1) as pool:
         job = pool.submit(work, b)
         _stops_while(b, turns, acts, lambda seconds: bool(wait([job], seconds).not_done))

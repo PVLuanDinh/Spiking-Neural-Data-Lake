@@ -2392,8 +2392,7 @@ class Brain:
                 self._prev_append_observer = set_append_observer(self._append_budget.on_append)
             except Exception:  # noqa: BLE001 - accounting must never stop a brain from existing
                 self._append_budget = None
-        if self._practice_live:
-            self._practice_restore()
+        self._practice_restore()  # also without `practice_live`: a killed piece is settled at the next boot
         self._selfbuild_last = None  # last autonomous self-build result (opt-in via NORD_SELFMOD=1)
         self._selfbuild_proposer = (
             None  # lazily-built brain-native self-build proposer (three-factor learner)
@@ -5770,9 +5769,7 @@ class Brain:
         """At boot: the home's total. A piece that was killed counts all the lake grew since it started."""
         from snn_data_lake.substrate.home import load_state
 
-        if (
-            self._append_budget is None
-        ):  # nothing is kept, or nothing counts: `_practice_start` refuses
+        if self._append_budget is None:  # nothing is kept, or nothing counts: no practice
             return
         kept = load_state(PRACTICE_STATE)
         if kept is None:

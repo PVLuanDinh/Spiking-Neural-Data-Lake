@@ -16,6 +16,7 @@ from snn_data_lake.engine.brain import Brain, make_brain
 from snn_data_lake.infra.cockpit import Acts, Turns
 from snn_data_lake.instruments import shared_home as sh
 from snn_data_lake.substrate import home
+from snn_data_lake.training import many_brains as mb
 
 
 @pytest.fixture(autouse=True)
@@ -146,6 +147,20 @@ def test_an_error_while_looking_for_a_stop_does_not_end_the_looking(monkeypatch,
     assert capsys.readouterr().out.count("stop err: ValueError: x") == 1
 
 
+def test_a_line_that_cannot_be_read_hides_no_later_stop():
+    def interpret(text):
+        if text == "bad":
+            raise ValueError(text)
+        return {"command": "EMERGENCY_STOP" if text == "stop" else None}
+
+    brain = SimpleNamespace(brain=SimpleNamespace(_nl=SimpleNamespace(interpret=interpret)))
+    turns = Turns()
+    turns.submit("bad")
+    assert not turns.has_stop(brain)
+    turns.submit("stop")
+    assert turns.has_stop(brain) and turns.pending() == 2
+
+
 def test_the_next_tick_and_closing_wait_for_the_piece():
     with home.throwaway_home():
         practice = Holds()
@@ -202,9 +217,13 @@ def test_the_total_outlives_a_restart_and_counts_a_killed_piece(monkeypatch):
         assert _state(brain)["total_bytes"] == first
         brain._practice_keep(lake)  # as a piece that started there and never ended
         _close_for_restart(brain)
+        brain = _made(None, live=False)  # a start without the switch settles it too
+        settled = brain._practice_total
+        assert settled > first and home.load_state("night_practice.json")["piece_from"] is None
+        _close_for_restart(brain)
         brain = _made(Writes(10**7))
         counted = _state(brain)["total_bytes"]
-        assert counted > first
+        assert counted == settled
         _close_for_restart(brain)
         practice = Writes(10**7)
         brain = _made(practice)
@@ -251,6 +270,29 @@ def test_whole_problems_are_refused_and_an_error_in_a_piece_is_shown():
                 assert brain.tick() == "asleep"
             finally:
                 brain.close()
+
+
+def test_a_real_fault_of_the_core_is_lifted_only_after_a_restart(monkeypatch):
+    def broken(*a, **kw):
+        raise IndexError("x")
+
+    settings = {**OLD, "exam": "exam.v2"}
+    with home.throwaway_home():
+        brain = _made(None, live=False)
+        sh.mark(brain.grower.ledger)
+        with monkeypatch.context() as m:
+            m.setattr(mb, "attempt", broken)
+            sh.teach(brain, ONE, SEED, core="many_brains.v2", **settings)
+        assert sh.outcome(brain, ONE)["result"] == sh.CORE_VOID
+        with pytest.raises(sh.LedgerError, match="VOID_NOT_READY: _r2_fault"):
+            sh.lift_void(brain, "yes")
+        _close_for_restart(brain)
+        brain = _made(None, live=False)
+        try:
+            ((pid, why),) = sh.lift_void(brain, "Luan: go on")["voids"]
+            assert pid == ONE and "IndexError" in why
+        finally:
+            brain.close()
 
 
 def _void(brain, pid):
