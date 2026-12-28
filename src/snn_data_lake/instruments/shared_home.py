@@ -73,9 +73,16 @@ def _solved(ledger, problem_id):
 
 def offer_sets(brain, left_out=()):
     """The `set_offer` record of a start (g10-set-grant-DESIGN-1224.md 5.0), written once, before any problem
-    is posed with `pick_sets`: every solved problem's own set, those of `left_out` not offered."""
+    is posed with `pick_sets`: every solved problem's own set, those of `left_out` not offered. One start
+    serves one new problem: once that one has units of its own, no later problem can be posed on this
+    record, and there is no second."""
     from snn_data_lake.readout import posed_problem as pp
+    from snn_data_lake.substrate.home import assert_not_live_home
 
+    ledger = brain.grower.ledger
+    assert_not_live_home(os.path.dirname(os.path.realpath(ledger._store._bin.path)))
+    if any(r.get("kind") == pp.SET_OFFER_KIND for r in ledger.events()):
+        raise LedgerError("SET_OFFER_TWICE: this home has its one offer record")
     sets = brain._g9_solved_sets()
     if set(left_out) - set(sets):
         raise LedgerError(
@@ -88,7 +95,7 @@ def offer_sets(brain, left_out=()):
         "left_out": {p: {"unit_ids": sets[p], "reason": pp.SET_LEFT_OUT} for p in left_out},
     }
     pp.check_set_offer(row)
-    brain.grower.ledger.record_event(row)
+    ledger.record_event(row)
 
 
 def pose(

@@ -9256,6 +9256,14 @@ class Brain:
                 self._g9_scope_tripwire({pid: self._g9_actors[pid]})
             if op == "grant":
                 self._g9_grant_check(value)
+            if op == "admit" and self._g9_actors[pid].picks_sets():
+                asker = self._g9_actors[pid]
+                given = {u for u, s in asker.population.scopes.items() if pid in s}
+                given = sorted(given - set(asker.segment_ids()))
+                _need(
+                    not given,
+                    f"GRANT_NO_GROWTH: {pid!r} was given units {given}: one set or units of its own",
+                )
             if op == "bind" and "pick_sets" in (value["factory"].get("engine_binding") or {}):
                 self._g9_set_offer(pid)
             if op == "teach":  # POSED-READER RULE stop (A+B 11:01Z item 1): the bind row's cap

@@ -3246,7 +3246,8 @@ class PosedActor:
 
     def open_rows(self):
         """The return mask of this actor's lessons: every row; with `pick_sets` only the rows of units
-        whose list is this problem alone (g10-set-grant-DESIGN-1224.md section 4)."""
+        whose list is this problem alone (g10-set-grant-DESIGN-1224.md section 4). The training core
+        takes no partial mask, so with the setting the engine teaches: equal results, slower."""
         rows, mine = () if self.port is None else self.port.rows, (self.factory["problem_id"],)
         if not self.picks_sets():
             return [True] * len(rows)

@@ -515,6 +515,50 @@ def test_the_live_home_takes_no_pose_with_the_setting(brain, monkeypatch):
         brain.bind_part_d_reader(factory)
 
 
+def test_a_home_takes_one_offer(brain):
+    sh.offer_sets(brain)
+    before = list(brain.grower.ledger.events())
+    with pytest.raises(sh.LedgerError, match="SET_OFFER_TWICE"):
+        sh.offer_sets(brain, left_out=[THREE])
+    assert list(brain.grower.ledger.events()) == before
+    assert sh.pose(brain, TWO, SEED, pick_sets=pp.PICK_SETS)
+
+
+def test_an_offer_on_the_live_home_is_refused(brain, monkeypatch):
+    before = list(brain.grower.ledger.events())
+
+    def live(where):
+        raise RuntimeError(f"live home: {where}")
+
+    monkeypatch.setattr(home, "assert_not_live_home", live)
+    with pytest.raises(RuntimeError, match="live home"):
+        sh.offer_sets(brain)
+    assert list(brain.grower.ledger.events()) == before
+
+
+@pytest.mark.parametrize("kept", [True, False])
+def test_a_problem_that_was_given_a_set_grows_no_units(brain, monkeypatch, kept):
+    """One set or units of its own, never both. A gift that was not kept forbids nothing. The refused
+    batch is spent and its birth rows stay, as for any admission the door refuses."""
+    loop = _posed(brain)
+    if kept:
+        _give(brain)
+    else:
+        brain._g9_trial_open(TWO)
+        brain._g9_trial_apply(_gift(brain))
+        brain._g9_trial = None  # the failed try
+    units, lists = len(brain._g9_population.units), brain._g9_population.scopes
+    _script(monkeypatch, loop, [*FOUR, "pass"])
+    if kept:
+        with pytest.raises(pp.PosedRefused, match="GRANT_NO_GROWTH"):
+            brain.grower.run(TWO)
+        assert len(brain._g9_population.units) == units and not _ids(brain, TWO)
+        with _crashed(brain) as again:
+            _healthy(again, lists)
+    else:
+        assert brain.grower.run(TWO).state == "SOLVED" and len(_ids(brain, TWO)) == 9
+
+
 # ---- 14: the setting off -------------------------------------------------------------------------
 
 
