@@ -6,11 +6,18 @@ here, and nothing here gives a problem another one's units (that is G10's build)
 import contextlib
 import copy
 import json
+import math
 import os
+import threading
 import time
 import traceback
 
-from snn_data_lake.growth.grower import TRIAL_KIND, AdmissionRefused, taught_values
+from snn_data_lake.growth.grower import (
+    COMMIT_KIND,
+    TRIAL_KIND,
+    AdmissionRefused,
+    taught_values,
+)
 from snn_data_lake.growth.growth_loop import (
     EXAMS,
     FLOOR_SOURCES,
@@ -19,6 +26,7 @@ from snn_data_lake.growth.growth_loop import (
     GROWTH_FIXES,
     MACHINE_ERRNO,
     LedgerError,
+    practice_rest,
 )
 from snn_data_lake.instruments import growth_confirm as gc
 from snn_data_lake.instruments.growth_confirm import BUDGET_KIND, K_MAX
@@ -28,6 +36,7 @@ START_KIND = "shared_start"
 JOIN_KIND = "shared_join"  # one join step (`join_solved`)
 SHUFFLE_KEY = "join.shuffled"  # the control arm's one draw, with the seed after it
 FAULT_KIND = "shared_fault"  # an error the program raised, written before it ends
+PAUSE_KIND = "shared_pause"  # the brain was closed between two pieces of night practice
 CRASH, MACHINE_FAULT = "crash", "machine fault"
 BRAIN_LOST, REFUSED = "brain lost", "refused"
 #: the training core taught another state than the engine (A+B 2026-12-27): no answer about the brain
@@ -36,7 +45,14 @@ CORE_MISMATCH = ("G9_CORE_MISMATCH", "G9_TRIAL_MISMATCH", "G9_CORE_LIVE", "G9_CO
 CRASHED_TWICE = "crashed twice"
 NO_PROGRESS = "no progress after two starts"
 SAVE_EVERY = 4  # attempts: each save holds every problem's whole state, and none is removed
+NIGHT_TICKS = 12  # a night's ticks, the fewest seen (12 to 14)
+STARTS_WITHOUT_ATTEMPT = 3  # in pieces: then practice stops by name (reviewer B, 2026-12-28)
 SILENT_STOPS = 5  # stops that are no crash, then a hold until A and B have seen them
+
+
+class Paused(BaseException):
+    """The brain closes between two pieces of practice. No error: `teach` writes PAUSE_KIND.
+    Its argument: whether a trial was open (on its way up the exception may drop it)."""
 
 
 def _raised_in_core(exc):
@@ -74,7 +90,15 @@ def _solved(ledger, problem_id):
 
 
 def pose(
-    brain, problem_id, seed, exam="exam.v1", source="column.v1", quiet=None, floor=None, core=None
+    brain,
+    problem_id,
+    seed,
+    exam="exam.v1",
+    source="column.v1",
+    quiet=None,
+    floor=None,
+    core=None,
+    keep_trial=False,
 ):
     """One `gs.` problem posed on `brain` under `exam` (or "exam.v2", amendment (p) 11), beside every problem it has solved. Its new units
     reach this problem alone, and its batches are placed by its own count, not the whole brain's. The units
@@ -89,6 +113,7 @@ def pose(
     ledger = grower.ledger
     solved = _solved(ledger, problem_id)
     factory, kw = _start_factory(brain, problem_id, seed)
+    practice_rest(brain, long=True)
     kw["teach_schedule"] = tuple(
         tuple(tuple(e) for e in epoch)
         for epoch in problem.teach_epochs(seed, tp.GS_ATTEMPTS * epochs)
@@ -96,6 +121,7 @@ def pose(
     kw["projections"], kw["feed_law"] = fr.apply_feed_law(
         brain.reservoir, seed, problem_id, gc.BATCH, kw["projections"], name="join_law_ordinal.v3"
     )
+    practice_rest(brain, long=True)
     kw["growth_fix"] = {"source": source, "check": exam, "fit_epochs": epochs}
     if quiet is not None:
         kw["growth_fix"]["quiet"] = quiet
@@ -118,6 +144,8 @@ def pose(
         kw["report"] = lambda: {  # None until this process has taken its first exam
             "exam_wrong": loop.learner.last_check and len(loop.learner.last_check["wrong"])
         }
+    if keep_trial:
+        kw["keep_trial"] = True
     loop = grower.pose_taught(brain, problem, factory=factory, **kw)
     return loop
 
@@ -177,6 +205,7 @@ def _machine_check(brain, problem_id, seed):
             },
             event_id=f"0-{i}",
         )
+        practice_rest(brain)
     return pp.reader_weights_digest(actor.reader.learner.neurons)
 
 
@@ -232,12 +261,52 @@ def _reached(brain, problem_id, start):
     return [*max((rows, lessons), _point(brain, problem_id)), seconds]
 
 
-def _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core=None):
+def _attempts(ledger, problem_id):
+    """0 also for a problem that is not opened: its first start may end before the pose."""
+    known = problem_id in ledger.problem_ids()
+    return ledger.ledger(problem_id).attempts if known else 0
+
+
+def _trial_goes_on(ledger, problem_id):
+    """In pieces a stop leaves a trial at a known lesson, so the next start takes its units up again:
+    only if all were born in starts in pieces and no error came after a birth, in this start or later."""
+    pieces = born = broken = False
+    for row in ledger.rows():
+        if row.get("problem_id") != problem_id:
+            continue
+        kind = row.get("kind")
+        if kind == START_KIND:
+            pieces = "pieces" in row
+        elif kind == "unit":
+            born, broken = True, broken or not pieces
+        elif kind == FAULT_KIND:
+            broken = broken or born
+        elif kind in (COMMIT_KIND, TRIAL_KIND):
+            born = broken = False
+    return born and not broken
+
+
+def _pieces_too_small(ledger, problem_id, taught, piece):
+    """In pieces a stop inside a trial teaches it again from its start, at the nights' own pace. Refused
+    when the last three starts, none in larger pieces, finished no attempt and kept no lesson."""
+    last = _rows(ledger, problem_id, START_KIND)[-STARTS_WITHOUT_ATTEMPT:]
+    now = [_attempts(ledger, problem_id), taught]
+    if len(last) == STARTS_WITHOUT_ATTEMPT and all(
+        r.get("pieces", 0) >= piece and [r["attempts"], r["point"][1]] == now for r in last
+    ):
+        raise LedgerError(
+            f"PIECES_TOO_SMALL: {problem_id!r} finished no attempt in {len(last)} starts with "
+            f"{piece} lessons a tick; its units and state stay, and a larger piece goes on"
+        )
+
+
+def _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core=None, piece=None):
     """Amendment (p) 9 points 4 to 6: write this start's row, or refuse it before anything is written.
     `_end`'s answer."""
     ledger = brain.grower.ledger
     earlier = _rows(ledger, problem_id, START_KIND)
     faults = {r["start"]: r["cause"] for r in _rows(ledger, problem_id, FAULT_KIND)}
+    paused = {r["start"] for r in _rows(ledger, problem_id, PAUSE_KIND)}
     crashes = list(faults.values()).count(CRASH)
     code = gc.code_identity()
     machine = code.pop("machine")
@@ -271,17 +340,33 @@ def _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core=None)
         "point": list(_point(brain, problem_id)),
         "cause": None,
     }
+    if piece is not None:
+        from snn_data_lake.readout import taught_problems as tp
+
+        lessons = tp.GS_FIT_EPOCHS * len(
+            next(iter(tp.GS_PROBLEMS[problem_id].teach_epochs(seed, 1)))
+        )
+        row["pieces"] = piece
+        row["attempts"] = _attempts(ledger, problem_id)
+        # at least: exam texts and re-reads use up pieces too
+        row["nights_an_attempt_at_least"] = math.ceil(lessons / (piece * NIGHT_TICKS))
+        # lessons of a trial that the last start's end took back
+        got = _reached(brain, problem_id, len(earlier)) if earlier else None
+        row["taught_again"] = max(0, got[1] - row["point"][1]) if got else 0
     end = None
     if earlier:
-        row["last_reached"] = _reached(brain, problem_id, len(earlier))
+        was_paused = len(earlier) in paused  # an ordered stop is not judged
+        row["last_reached"] = None if was_paused else _reached(brain, problem_id, len(earlier))
         end = _end([r["last_reached"] for r in (*earlier[1:], row)], crashes)
         if len(earlier) in faults:
             row["cause"] = faults[len(earlier)]
+        elif was_paused:
+            row["cause"] = "paused"
         elif earlier[-1]["machine"] == row["machine"]:
             row["cause"] = "stopped"
         else:
             row["cause"] = "stopped, machine replaced"
-        silent = len(earlier) - crashes
+        silent = len(earlier) - crashes - len(paused)
         if end is None and silent >= seen + SILENT_STOPS:
             raise LedgerError(
                 f"SHARED_HOLD: {problem_id!r} was stopped {silent} times without a crash; "
@@ -332,6 +417,9 @@ def outcome(brain, problem_id):
         for r in _rows(ledger, problem_id, TRIAL_KIND)
         if r["reason"].startswith("unfinished trial")
     ]
+    starts = _rows(ledger, problem_id, START_KIND)
+    again = [r["taught_again"] for r in starts if "taught_again" in r]
+    paused = [r["attempts"] for r in _rows(ledger, problem_id, PAUSE_KIND) if r["in_trial"]]
     crashes = sum(r["cause"] == CRASH for r in _rows(ledger, problem_id, FAULT_KIND))
     ends = [r.get("reason") for r in ledger._problem_rows(problem_id) if r["op"] == "state"]
     if rec.state == "SOLVED":
@@ -354,6 +442,9 @@ def outcome(brain, problem_id):
             r["problem_id"] == problem_id and r["unit_id"] in held for r in ledger.units()
         ),
         "batches_lost": len(lost),
+        # more than five in one trial, so with no attempt between, are for A and B to see; no end
+        **({"pauses_in_one_trial": max(map(paused.count, paused))} if paused else {}),
+        **({"lessons": _point(brain, problem_id)[1], "taught_again": sum(again)} if again else {}),
         **_exam_counts(ledger, problem_id),
     }
 
@@ -368,6 +459,7 @@ def teach(
     quiet=None,
     floor=None,
     core=None,
+    piece=None,
 ):
     """Pose one problem and run it: a further draw only when the last one is used up. Its ledger record.
     Called again after a stop it goes on where the ledger stands (amendment (p) 9); a problem that is
@@ -377,7 +469,10 @@ def teach(
     units (amendment (p) 14), None nine; `core`: "many_brains.v1" lets the training core teach the trials (WIRING-NOTE-r2),
     "many_brains.v2" the live attempts too (STEP-2-r2),
     None never. All five stay the same at every start of one problem."""
-    launched = time.monotonic()
+    # `piece`: how many lessons a tick of a night in pieces teaches, for the start row; None: not in pieces.
+    # in pieces only the time spent practising counts, not the ticks and days between
+    clock = time.monotonic if piece is None else time.thread_time
+    launched = clock()
     known_as = (
         (exam, EXAMS),
         (source, GROWTH_FIXES["source"]),
@@ -439,8 +534,9 @@ def teach(
 
         def note(lessons):
             with open(path + ".new", "w", encoding="ascii") as f:
-                f.write(json.dumps([start, rows, lessons, round(time.monotonic() - launched, 3)]))
+                f.write(json.dumps([start, rows, lessons, round(clock() - launched, 3)]))
             os.replace(path + ".new", path)  # whole or not at all
+            practice_rest(brain)
 
         return note
 
@@ -452,13 +548,18 @@ def teach(
     for row in ledger.rows():  # A+B 2026-12-27: a void end voids its home, with or without the core
         if row.get("reason") == CORE_VOID:
             return ended(CORE_VOID, refusal=row["refusal"])
-    end = _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core)
+    if piece is not None:
+        _pieces_too_small(ledger, problem_id, _point(brain, problem_id)[1], piece)
+    end = _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core, piece)
     if end is not None and not solved():
         return ended(end)
-    posed = False
+    posed = keep = False
     try:
         reconcile_batches(ledger, problem_id)
-        loop = pose(brain, problem_id, seed, exam, source, quiet, floor, core)
+        keep = _trial_goes_on(ledger, problem_id)
+        practice_rest(brain, long=True)
+        loop = pose(brain, problem_id, seed, exam, source, quiet, floor, core, keep)
+        practice_rest(brain, long=True)
         loop.learner.lesson_notes, posed = notes, True
         while rec is None or next_draw():
             if next_draw():  # also at the start: a restart between two draws goes on with the next
@@ -475,7 +576,15 @@ def teach(
             cause = None
         if cause:
             return ended(CORE_VOID, refusal=f"{problem_id}: {cause}")
+        # `keep`: its trial was refused as it was taken up, after the pose
+        posed = posed or (keep and problem_id in brain.grower.problems)
         return ended(REFUSED if posed else BRAIN_LOST, refusal=f"{type(exc).__name__}: {exc}")
+    except Paused as pause:
+        start = len(_rows(ledger, problem_id, START_KIND))
+        row = {"kind": PAUSE_KIND, "problem_id": problem_id, "start": start}
+        row["attempts"] = _attempts(ledger, problem_id)
+        ledger.record_event({**row, "in_trial": pause.args[0]})
+        raise
     except Exception as exc:
         full = isinstance(exc, OSError) and exc.errno in MACHINE_ERRNO
         machine = full or isinstance(exc, MemoryError)
@@ -493,6 +602,77 @@ def teach(
             ledger.record_event(row)
         raise
     return rec
+
+
+class Pieces:
+    """Night practice that lets the brain live between its pieces. The practice runs on a thread of its
+    own, and that thread and the ticking one take strict turns: a call (from the tick) lets it go on for
+    `size` lessons or exam texts, then it waits inside `rest`. It holds `_r2_lock` for a whole piece and
+    gives it up only there, so another thread finds every lesson finished and the taught problems whole."""
+
+    def __init__(self, night, size):
+        if type(size) is not int or size < 1:
+            raise ValueError(f"a piece is a positive number of lessons, got {size!r}")
+        self.night, self.size = night, size
+        self.running, self._go, self._closing, self._error = False, False, False, None
+
+    def __call__(self, brain):
+        """One piece. Raises what the practice raised."""
+        if not self.running:
+            self._brain, self._turn = brain, threading.Condition(brain._r2_lock)
+            self._thread = threading.Thread(target=self._run, args=(brain,), daemon=True)
+            self.running = True
+            self._thread.start()
+        with self._turn:
+            self._go = True
+            self._turn.notify_all()
+            while self._go:
+                self._turn.wait()
+        error, self._error = self._error, None
+        if error is not None:
+            raise error
+
+    def _wait(self):
+        while not self._go:
+            if self._closing:
+                raise Paused(self._brain._g9_trial is not None)
+            self._turn.wait()
+        self._left = self.size
+
+    def rest(self, long=False):
+        if (
+            threading.current_thread() is not self._thread
+        ):  # a read of someone else's, between pieces
+            return
+        self._left -= self._left if long else 1
+        if self._left <= 0:
+            self._go = False
+            self._turn.notify_all()
+            self._wait()
+
+    def _run(self, brain):
+        with self._turn:
+            try:
+                self._wait()
+                brain._practice_rest = self.rest
+                self.night(brain)
+            except Paused:
+                pass
+            except BaseException as exc:  # handed to the tick that waits for this piece
+                self._error = exc
+            finally:
+                brain._practice_rest = None
+                self.running = self._go = False
+                self._turn.notify_all()
+
+    def stop(self):
+        """The brain closes: a practice that waits between two pieces ends there."""
+        if self.running:
+            with self._turn:
+                self._closing = True
+                self._turn.notify_all()
+            self._thread.join()
+            self._closing = False
 
 
 def _other_units(units, texts, seed):
@@ -648,12 +828,13 @@ def join_solved(brain, problem_id, seed, shuffled=False):
 
 
 def night_practice(
-    problems, seed, exam="exam.v2", source="column.v2", floor="floor99.v1", **settings
+    problems, seed, exam="exam.v2", source="column.v2", floor="floor99.v1", piece=None, **settings
 ):
     """The brain's `night_practice` argument: each night teaches one whole problem of the list, in its order.
     A problem already started goes first, also when a new list leaves it out: `teach` leaves it as it is if
     it is over. Raises, and so stops practice, when the brain can't learn or a problem ended "brain lost".
-    Throwaway homes only: `mark` and the pose refuse the live one."""
+    Throwaway homes only: `mark` and the pose refuse the live one. `piece`: how many lessons or exam texts
+    a tick of the night practises before the brain goes on living (`Pieces`); None = the whole problem."""
     from snn_data_lake.readout.taught_problems import GS_PROBLEMS
 
     def night(brain):
@@ -678,14 +859,16 @@ def night_practice(
         started = [r["problem_id"] for r in ledger.events() if r.get("kind") == START_KIND]
         for pid in dict.fromkeys([*started, *problems]):
             before = len(_rows(ledger, pid, START_KIND))
-            teach(brain, pid, seed, exam=exam, source=source, floor=floor, **settings)
+            teach(brain, pid, seed, exam=exam, source=source, floor=floor, piece=piece, **settings)
             if len(_rows(ledger, pid, START_KIND)) > before:
                 ends = [r.get("reason") for r in ledger._problem_rows(pid) if r["op"] == "state"]
                 if ends and ends[-1] in (BRAIN_LOST, CORE_VOID):
                     raise RuntimeError(f"{pid} ended: {ends[-1]}")
                 return
 
-    return night
+    if piece is not None and settings.get("core") is not None:
+        raise ValueError("practice in pieces is taught by the engine alone, not by `core`")
+    return night if piece is None else Pieces(night, piece)
 
 
 def main():
