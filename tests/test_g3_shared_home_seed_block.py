@@ -6,6 +6,7 @@ from test_g3_shared_home import ONE, SEED, TWO, small  # noqa: F401
 from test_r2_replay_hydration import _close_for_restart
 
 from snn_data_lake.growth import growth_loop as gl
+from snn_data_lake.growth.grower import TRIAL_KIND
 from snn_data_lake.growth.growth_loop import LedgerError
 from snn_data_lake.instruments import growth_confirm as gc
 from snn_data_lake.instruments import shared_home as sh
@@ -118,3 +119,6 @@ def test_a_run_past_the_seeds_own_numbers_is_void_and_no_crash(homes, monkeypatc
     assert not sh._rows(brain.grower.ledger, ONE, sh.FAULT_KIND)
     sh.teach(brain, ONE, BLOCK_SEED, block=gl.GROWTH_BLOCK)
     assert len(list(brain.grower.ledger.rows())) == rows  # it stays ended
+    lost = {"kind": TRIAL_KIND, "problem_id": ONE, "unit_ids": [1], "reason": "unfinished trial"}
+    brain.grower.ledger.record_event(lost)  # a batch lost to a stop as well: still void
+    assert sh.outcome(brain, ONE)["result"] == sh.BLOCK_VOID
