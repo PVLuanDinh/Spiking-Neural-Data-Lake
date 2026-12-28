@@ -658,4 +658,5 @@ refit, the verdicts, and the tick of the last row the gate was fed. Not reviewed
 - A problem's state (`_problems`) is not saved: the growth loop feeds it before every decision.
 
 Still not saved: the chat beliefs. Reviewer A's condition (2026-12-28): if the first live restart comes before 2027-01-31, either they are
-saved by then or Luan is told beforehand that this restart loses them.
+saved by then or Luan is told beforehand that this restart loses them. The line for Luan (reviewer B): "forgets what it believed about the
+person it talked to".
