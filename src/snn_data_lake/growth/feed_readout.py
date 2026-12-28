@@ -992,6 +992,10 @@ RESERVOIR_READ_SITES = {
         "posed readers (trial fork copies): hands the accessor to restored actor copies; judged via "
         "posed_problem.pool_readers"
     ),
+    "engine/brain.py::Brain._g9_name_events": (
+        "posed readers (a rehearsed slice under the journal's event ids): hands the accessor to restored "
+        "actor copies; judged via posed_problem.pool_readers"
+    ),
     "engine/brain.py::Brain._g9_pool_structure": (
         "fingerprint of a reset fork's structure (posed open/fault check); reads no line; no held items"
     ),
