@@ -3391,7 +3391,7 @@ class PosedActor:
         `units` (G10 E5.10 r1, B fold 1): the routing record's silenced copy of `self.units` (same ids,
         same order); None = `self.units`. Returns (the last turn's features, its ranks, its unit
         crossings)."""
-        from snn_data_lake.growth.grown_code import _psp, latencies
+        from snn_data_lake.growth.grown_code import _psp, kept_latencies
         from snn_data_lake.instruments import g5_readout_cells as cells
         from snn_data_lake.readout import inseparable_problem as ip
 
@@ -3402,7 +3402,7 @@ class PosedActor:
             crossing = dict(
                 zip(
                     (u.unit_id for u in units),
-                    latencies(units, ranks, tau, afferents=afferents),
+                    kept_latencies(units, ranks, tau, afferents=afferents),
                     strict=True,
                 )
             )

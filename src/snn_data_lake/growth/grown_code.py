@@ -89,9 +89,9 @@ def once_for(memo, key, make):
     return answer
 
 
-_QUIET = []  # `latencies`: {ranks: the answer with no arrival}, of the last two unit tuples
+_QUIET = []  # `kept_latencies`: {ranks: the answer with no arrival}, of the last two unit tuples
 _CHECKED = []  # `validate_population`: {unit id: unit}, of the last two checked populations
-_QUIET_TEXTS = 4096  # texts kept for one unit tuple
+_QUIET_ENTRIES = 4_000_000  # texts times units kept for one unit tuple (8 bytes each)
 
 
 def _drive(unit, ranks, tau, t, *, afferents=None):
@@ -174,26 +174,39 @@ def segment_psp(units, ranks, tau, t_post_g, *, afferents=None):
 
 
 def latencies(units, ranks, tau, *, afferents=None):
-    """Each unit's latency (None = no spike), in unit_id order: the grown part of the certificate's lift.
-    With no arrival on its way it is a function of (units, ranks, tau) alone, so it is computed once per
-    text for a tuple of units (every lesson and read times every unit in the brain, heard or not)."""
+    """Each unit's latency (None = no spike), in unit_id order: the grown part of the certificate's lift."""
+    if any(u.pre for u in units):
+        from snn_data_lake.growth.grown_cascade import cascade_latencies
+
+        times = cascade_latencies(units, ranks, tau, afferents=afferents)
+        return [times[k] for k in sorted(times)]
+    return [
+        latency(u, ranks, tau, afferents=afferents) if u.active else None
+        for u in sorted(units, key=lambda u: u.unit_id)
+    ]
+
+
+def kept_latencies(units, ranks, tau, *, afferents=None):
+    """`latencies`, for the reads and lessons: they time every unit in the brain, heard or not. With no
+    arrival on its way the answer is a function of (units, ranks, tau) alone, so it is computed once per
+    text for a tuple of units."""
     if type(units) is not tuple or any((afferents or {}).values()):
         return _latencies(units, ranks, tau, afferents)
     quiet, text = once_for(_QUIET, (units, tau), dict), tuple(ranks)
     if text not in quiet:
-        if len(quiet) >= _QUIET_TEXTS:
+        if (len(quiet) + 1) * len(units) > _QUIET_ENTRIES:
             quiet.clear()
         quiet[text] = tuple(_latencies(units, ranks, tau, afferents))
     return list(quiet[text])
 
 
 def _latencies(units, ranks, tau, afferents):
+    """`latencies`, bit for bit, on one table of the code's PSPs per step: the same terms in the same order."""
     if any(u.pre for u in units):
         from snn_data_lake.growth.grown_cascade import cascade_latencies
 
         times = cascade_latencies(units, ranks, tau, afferents=afferents)
         return [times[k] for k in sorted(times)]
-    # `latency` of each unit, on one table of the code's PSPs per step: the same terms in the same order
     steps = range(1, max((u.window for u in units), default=0) + 1)
     psps = [[_psp(t - r, tau) for r in ranks] for t in steps]
 
