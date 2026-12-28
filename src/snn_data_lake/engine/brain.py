@@ -7576,6 +7576,13 @@ class Brain:
         self._g9_refused_logged = {pid for pid in refused if pid in ledger}
         return actors, refused
 
+    @staticmethod
+    def _g9_guard(actors):
+        """The out-of-trial deposit guard is on for what this Brain installs (posed_problem.py
+        `GrownPopulation.refuse_deposit`)."""
+        for actor in actors.values():
+            actor.population.judged = False
+
     def _reservoir_left_units(self):
         """The unit ids of THE reservoir's joined units that left (the pool's own accessor; a left
         index with no unit id is refused there, never dropped)."""
@@ -7878,6 +7885,7 @@ class Brain:
         else:
             _need(pid in actors, "effect before actual posed owner binding")
             actor = actors[pid]
+            actor.population.judged = True  # decided when the row was written; boot guards it after
             answer = actor.effect(value, event_id=event["event_id"])
             if op in ("teach", "read"):  # alpha route: a later composite event may name it
                 self._g9_record_answer(event["event_id"], pid, answer)
@@ -9729,6 +9737,7 @@ class Brain:
                     "G9_TRIAL_MISMATCH: the re-executed slice differs from the trial (masked)",
                 )
                 closed = self._g9_mark_append({**close, "bracket": opened})
+                self._g9_guard(slice_now)
                 self._g9_closed_commits.setdefault(pid, []).append(copy.deepcopy(commit))
                 self._g9_publish_context(self._g9_actors[pid])
                 return closed
@@ -10309,6 +10318,7 @@ class Brain:
                 try:
                     live._restore_snapshot(staged._snapshot())
                     self._g9_actors = staged_actors
+                    self._g9_guard(staged_actors)
                     live._hydrated = True
                     live._hydration_count = staged._hydration_count
                     self._rewirer = report["rewirer"]
@@ -10483,6 +10493,7 @@ class Brain:
         self.__dict__.update(observations)
         was = set(self._g9_refused)
         self._g9_actors, self._g9_refused = self._g9_restore_carriers(snapshot["posed"])
+        self._g9_guard(self._g9_actors)
         self._g9_report_refusals(only=set(self._g9_refused) - was)
 
     def _r2_observations(self):

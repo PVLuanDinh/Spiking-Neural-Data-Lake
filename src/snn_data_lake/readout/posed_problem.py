@@ -2485,8 +2485,12 @@ class GrownPopulation:
     before it (R-SINGLE-IDENTICAL); step 2b makes the Brain own one population that every actor
     reads. Nothing here branches on a problem id."""
 
+    #: True on a restored copy (every trial's) and while a journaled row replays: there a write of a
+    #: guarded out weight is allowed. The Brain sets it False on what it installs. Never saved.
+    judged = False
+
     def __init__(self):
-        self.units, self.feed, self.learned = (), [], None
+        self._units, self.feed, self.learned = (), [], None
         #: unit ids frozen by solve rows (port step 2b; flag-on Brains only, empty otherwise)
         self.frozen = frozenset()
         #: {problem_id: [ids]} per solve row (step 2d-i); `frozen` is their union
@@ -2504,6 +2508,33 @@ class GrownPopulation:
         #: G3 growth fix: ids of the units born under join_law_ordinal.v3 (each delivers 1 when it
         #: fired, not a fading pulse). Empty = the build before it, byte-identical carrier
         self.equal_pulse = frozenset()
+
+    @property
+    def units(self):
+        return self._units
+
+    @units.setter
+    def units(self, value):
+        self.refuse_deposit(value, self.frozen)
+        self._units = value
+
+    def refuse_deposit(self, units, ids):
+        """OUT-OF-TRIAL DEPOSIT GUARD (G3 gap iii; out-of-trial-guard-HAZARDS-1228.md): outside a
+        trial no held unit in `ids` may take another out weight, bit for bit. Nothing is written yet."""
+        if self.judged or not ids:
+            return
+        old = {u.unit_id: u for u in self._units if u.unit_id in ids}
+        moved = [
+            u.unit_id
+            for u in units
+            if u is not old.get(u.unit_id, u)
+            and [float(v).hex() for v in u.out] != [float(v).hex() for v in old[u.unit_id].out]
+        ]
+        _need(
+            not moved,
+            f"OUT_OF_TRIAL_DEPOSIT: unit(s) {moved} serve a solved problem; their out weights "
+            "change only in a trial",
+        )
 
     def unit_scopes(self):
         """Per unit in `units` order: its scope tuple or None (a1)."""
@@ -2615,7 +2646,7 @@ class GrownPopulation:
         (every actor's view holds it)."""
         other = type(self).from_state(saved)
         _need(other.out_band == self.out_band, "out_band is fixed per population")
-        self.units, self.feed, self.scopes = other.units, other.feed, other.scopes
+        self._units, self.feed, self.scopes = other.units, other.feed, other.scopes
         self.equal_pulse = other.equal_pulse
         if self.learned is not None and other.learned is not None:
             self.learned.factory.clear()
@@ -2634,6 +2665,7 @@ def _without(population, uid):
     rows (with their weights) and port-factory entries leave together; every other entry keeps its
     bytes and order. `frozen_by` is the solve rows' record and stays as written."""
     out = type(population).from_state(population.state())
+    out.judged = population.judged
     ids = [u.unit_id for u in out.units]
     _need(uid in ids, "retire names a unit the population holds, by its id")
     k = ids.index(uid)
@@ -2658,6 +2690,7 @@ def _with_units(population, own, new_ids):
     rows with their weights and port-factory entries, appended after every held entry in `_join`'s
     append order (new ids above every held id). Every held entry keeps its bytes and order."""
     out = type(population).from_state(population.state())
+    out.judged = population.judged
     _need(
         min(new_ids) > max((u.unit_id for u in out.units), default=-1),
         "port append: new unit ids must exceed every held id (append order = id order)",
@@ -2735,8 +2768,17 @@ class PosedActor:
 
     # the actor's units and feed live in its GrownPopulation (port build step 1); its return
     # port is its own EPISODE view whose learned half is `population.learned` (step 2a)
-    units = _population_field("units")
     feed = _population_field("feed")
+
+    @property
+    def units(self):
+        return self.population.units
+
+    @units.setter
+    def units(self, value):
+        if self.reader.solved is not None:  # its own segment too (port off: no freeze set)
+            self.population.refuse_deposit(value, set(self.segment_ids()))
+        self.population.units = value
 
     def __init__(self, factory, birth_records, reservoir_of, population=None, *, attach=False):
         """`population` (multi-problem port step 2d-i, flag-on Brains only): the Brain's shared
@@ -3211,7 +3253,7 @@ class PosedActor:
         else:
             if self.port is not None:
                 self.port.load_state_dict(snap["port"])
-            self.units, self.feed = snap["units"], snap["feed"]
+            self.population._units, self.feed = snap["units"], snap["feed"]
         self.clock, self.last_event_id = snap["clock"], snap["event"]
         self.reads, self.teaches = snap["reads"], snap["teaches"]
         self.busy = snap["busy"]
@@ -3319,6 +3361,13 @@ class PosedActor:
             or ("teach_v" in value) == (self.factory.get("teach_key") == TEACH_KEY_COLD),
             "TEACH_V: teach_v 2 exactly on a teach_key cold_v1 actor",
         )
+        if value["op"] == "teach" and self._out_v1() and not self.population.judged:
+            held = sorted(set(self.segment_ids()) & self.population.frozen)
+            _need(  # here, before the append: a row refused after it could never be replayed
+                not held,
+                f"OUT_OF_TRIAL_DEPOSIT: unit(s) {held} serve a solved problem; this teach would "
+                "change their out weights, so it runs only in a trial",
+            )
         _need(
             value["op"] == "read" or not self.stale_trace_learner(),
             "G9_RETURN_TRACE_PREFIX: return rows would learn under the stale trace (pre-marker "
@@ -4512,6 +4561,7 @@ class PosedActor:
         else:
             staged = cls(saved["factory"], birth_records, reservoir_of, population, attach=True)
             units, feed = staged.segment_units(), staged.segment_feed()
+        staged.population.judged = True  # a copy, until a Brain installs it
         _need(
             unit_rows(units) == saved["units"] and feed == saved["feed"],
             "admitted population/feed differs from the saved factory",
