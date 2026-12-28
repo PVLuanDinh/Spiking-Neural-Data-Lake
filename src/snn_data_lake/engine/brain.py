@@ -9208,15 +9208,13 @@ class Brain:
         # again: had it moved since, the staged read below would differ from that record and refuse
         # (the records live in the trial or beside the bracket, and go with it)
         # and practice in pieces keeps none: a tick or chat may come between two judges there
-        # the limited check keeps its own, and nothing it did not read is handed on as read
+        # with the limited check on too: read afresh, such a move would stand on both sides (C 2026-12-28)
         kept = self._g9_judged if self._g9_trial is None else self._g9_trial.get("judged", {})
         kept = kept if self._practice_rest is None else {}
         records = {
-            p: self.held_output_record(p, items=was[p][0])
-            if p in was
-            else kept[p][1]
+            p: kept[p][1]
             if p in kept and kept[p][0] is actors[p]
-            else self.held_output_record(p)
+            else self.held_output_record(p, items=was[p][0] if p in was else None)
             for p in solved
         }
         staged = self._g9_population_admit(actors, value, born)
@@ -9243,8 +9241,7 @@ class Brain:
                     raise PosedRefused(f"shared admit: held read holds no item ({p})")
                 gone = [i for i, (b, a) in enumerate(zip(before, after, strict=True)) if b > a]
             items += len(before)
-            if p not in was:
-                reread[p] = (copy_, now)
+            reread[p] = (copy_, now)
             if gone:
                 lost[p] = gone
             elif not compare_held_out(records[p], now, ()):

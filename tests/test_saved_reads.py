@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 from test_g3_shared_home import ONE, TWO, Stop, _exams, _restarted, _run_all, _small
 from test_g9_posed_actor import _bind
-from test_g10_shared_admit import _carriers, _counts, _pop, _value_and_ticket
+from test_g10_shared_admit import _carriers, _counts, _pop, _trial_admit, _value_and_ticket
 from test_g10_shared_admit import _unit as _new_unit
 from test_multi_problem_port_2b import _port_brain, _sources
 from test_multi_problem_port_2di import _two
@@ -432,6 +432,24 @@ def _refused(limited):
 def test_the_judge_refuses_a_harmful_batch_the_same_with_both_checks():
     full, limited = _refused(False), _refused(True)
     assert full == limited and PID in full[0]
+
+
+@pytest.mark.parametrize("limited", [False, True])
+def test_a_solved_actor_that_moved_between_two_admits_is_refused_with_both_checks(
+    monkeypatch, limited
+):
+    """C 2026-12-28: read afresh, the move stood on both sides and the second admit went through."""
+    with _port_brain() as (brain, _):
+        _two(brain)
+        _answers_right(monkeypatch, brain)
+        if limited:
+            brain.saved_reads_on()
+        brain._g9_trial_open("ii.twin", admissions=2)
+        _trial_admit(monkeypatch, brain, 12)
+        for neuron in brain._g9_trial["actors"][PID].reader.learner.neurons:  # PLANTED
+            neuron.w = [w + 1e-9 for w in neuron.w]  # the drives move and no answer does
+        with pytest.raises(PosedRefused, match="shared admit: held_out moved"):
+            _trial_admit(monkeypatch, brain, 13)
 
 
 def test_a_missed_change_closes_the_learning_and_writes_no_row():

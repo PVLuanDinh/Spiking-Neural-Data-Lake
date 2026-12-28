@@ -229,9 +229,9 @@ cannot change the rounding.
   replaced by this text.
 - **Joined with batches 16 to 20** (275da228d): a corrected answer counts as right (`newest_label`), with a test. Night practice
   in pieces refuses `saved`: its judge stops after each text and the limited check has no stop inside.
-- **Joined with PR 220 on batch 21** (c6e4d07a): the judge takes a plain problem's outputs from the limited check where it is on, and
-  hands no such record on to the next judge ("judged"), as it did not read all of them itself. Elsewhere PR 220's kept
-  records stay as they are. A commit now reads the old problems once and not twice, so there are fewer checks than counted above,
+- **Joined with PR 220 on batch 21** (c6e4d07a): the judge takes a plain problem's outputs from the limited check where it is on. As with
+  the full check, an actor that the last judge of the trial staged is held against that judge's record, so one that moved between two
+  admissions is refused by both checks (C). A commit now reads the old problems once and not twice, so there are fewer checks than counted above,
   with either check. A memory unit (G3) counts as a unit that hears a unit: rule 3 (d), read all.
 - **Off switch** (P3): owner this thread, expires 2027-02-28.
 - C and D confirmed the build on batch 15 (fb26c94e5; D with nothing open, C with three folds, made here).
