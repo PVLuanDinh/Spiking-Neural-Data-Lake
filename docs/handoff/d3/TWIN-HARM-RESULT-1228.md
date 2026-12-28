@@ -18,12 +18,12 @@ Mean memory at W: twin 1.288, constant 1.0 2.382.
 input's strength carries the answer (C4 of the re-test: both streams, all five gains, +0.30 to +2.94).
 
 **Disclosed late: the twin on a brain's own wake stream (D).** D asked for these numbers in the pre-data text and for A and B to
-weigh them before the seeds ran. D's note was sent at 04:28:51Z, after all 16 seeds had finished (04:28:28Z), and was read
+weigh them before the seeds ran. D's note was sent at 04:28:51Z, after all 16 seeds had finished (04:28:28Z by the container's clock), and was read
 after the result was open. So they stand here, and A and B decide on the deletion with them in front:
 - Four seeds, 256 units (`e1_wake4800_twin.jsonl`, 362-365), twin minus 1.0: +7.96, +3.24, +0.26, -1.09, -1.50 at gains 0.1,
   0.3, 1, 3, 10. At gain 1, 3 of 4 seeds are above zero.
 - The powered read on that stream (66 seeds, `D3-A14-DRAFT-1205.md`, WAKE READ RESULT and 17:31Z): +7.99, +3.05, -0.19, -0.76,
-  -1.01. So at gain 1 the four seeds' small plus turned into a small minus.
+  -1.01. So at gain 1 the four seeds' small plus became -0.189 [-0.306, -0.072].
 - C and D ruled then that memory on this stream reads the input passing through, not memory: with all recurrence zeroed the
   score rises by 0.57. It is evidence neither of help nor of harm.
 
