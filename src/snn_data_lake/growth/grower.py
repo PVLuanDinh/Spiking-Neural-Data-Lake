@@ -1308,6 +1308,8 @@ class Grower:
         self.posed = {}  # taught problem id -> its pose row (unit_arm, k, batch, values)
         self._held = {}  # taught problem id -> its held problems' reads, baseline and boundary state
         self._running = None  # the held problem whose loop Grower.run is running now
+        # G6 (c): told of every taught solve, after its save; handed to each loop posed without its own
+        self.solved_sink = None
 
     @classmethod
     def over_ledger(cls, ledger):
@@ -1404,6 +1406,8 @@ class Grower:
             )
         if loop.problem_id in self.problems:
             raise AdmissionRefused(f"problem {loop.problem_id!r} is already held by the grower")
+        if loop.solved_sink is None:
+            loop.solved_sink = self.solved_sink
         self.problems[loop.problem_id] = loop
 
     def pose_arm(

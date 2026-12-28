@@ -240,6 +240,22 @@ def budget(plan):
     return sum(1 for s in plan if s), onsets
 
 
+class SolveRequests:
+    """The solve arm's request ticks, made by G3's own event: `sink` is the grower's `solved_sink`. A solve
+    during one tick asks at the next; `at` keeps {request tick: problem ids}."""
+
+    def __init__(self):
+        self._new, self.at = [], {}
+
+    def sink(self, record):
+        self._new.append(record.problem_id)
+
+    def asked(self, t):
+        if self._new:
+            self.at[t], self._new = self._new, []
+        return t in self.at
+
+
 class BudgetMismatch(Exception):
     """An arm's (sleep ticks, onsets) differs from the clock arm's: the run is refused (C12)."""
 
@@ -361,8 +377,9 @@ HORIZON = 50  # ticks after a burst its retention is read (about two clock cycle
 
 
 class BurstWorkload:
-    """`workload(brain, t)` for `run_pressure_arm`. Teaches with `interact` (the ring is fed, as TEACH does)
-    and reads retention with `brain.brain.route` (pure inference: learning OFF, no event, no RNG)."""
+    """`workload(brain, t)` for `run_pressure_arm`. Teaches with `learn_turn`: a saving brain
+    refuses `interact`, the door before 2026-12-28 (A and B's dated ruling, design section 5).
+    Reads retention with `brain.brain.route` (pure inference: learning OFF, no event, no RNG)."""
 
     def __init__(self, seed, cycles, labels, total):
         rng = random.Random(f"g6.burst:{seed}")
@@ -399,20 +416,18 @@ class BurstWorkload:
         return sum(1 for text, lab in items if brain.brain.route(text) == lab), len(items)
 
     def __call__(self, brain, t):
-        from snn_data_lake.readout.interaction_learning import text_features
-
         ixn = brain.brain._ixn
         for t0 in self.order:
             if t0 <= t and t0 not in self.taught:  # a burst is taught at its first wake tick >= t0
                 self.taught.add(t0)
                 for _ in range(BURST_REPS):
                     for text, lab in self.items[t0]:
-                        ixn.interact(text_features(text, ixn.n_in), lab)
+                        ixn.learn_turn(text, firewall_intent=lab)
                 self.queue.extend((t0 + 2, it) for it in self.conflict[t0])
                 self.reads.append((t0 + HORIZON, t0))
         ready = [it for due, it in self.queue if due <= t][:CONFLICT_PER_TICK]
         for text, lab in ready:
-            ixn.interact(text_features(text, ixn.n_in), lab)
+            ixn.learn_turn(text, firewall_intent=lab)
         for it in ready:
             self.queue = [q for q in self.queue if q[1] is not it]
         c = n = 0
@@ -442,11 +457,23 @@ class PressureRun:
 
 
 def run_pressure_arm(
-    brain, arm, total, workload, *, requests=None, seed=0, shuffle_from=None, extra_circuits=None
+    brain,
+    arm,
+    total,
+    workload,
+    *,
+    requests=None,
+    seed=0,
+    shuffle_from=None,
+    extra_circuits=None,
+    night=None,
 ):
     """Drive `brain` for `total` ticks under `arm`. `workload(brain, t)` teaches on wake ticks and returns a
     learning-OFF held-out read [correct, total] at its registered horizons (None otherwise). `requests` =
-    the request ticks of the 'oracle' / 'solve' arms; `shuffle_from` = the pressure arm's `advanced`."""
+    the request ticks of the 'oracle' / 'solve' arms, or the solve arm's `SolveRequests`; `shuffle_from` =
+    the pressure arm's `advanced`. A `SolveRequests` that saw no solve is refused: that run is the clock arm.
+    `night(brain, k)` runs at the k-th sleep onset, in every arm alike: what this night does for memory (the
+    live night replays nothing since 2026-10-13). None = nothing."""
     if arm not in ARMS:
         raise ValueError(f"unknown arm {arm!r}; arms are {ARMS}")
     if arm == "solve" and requests is None:
@@ -469,14 +496,15 @@ def run_pressure_arm(
                 **(extra_circuits or {}),
             }
         )
-    asked = set(requests or ())
-    t_now = [0]
+    solves = requests if isinstance(requests, SolveRequests) else None
+    asked = set() if solves else set(requests or ())
+    t_now, nights = [0], 0
 
     def decide():
         t = t_now[0]
         if sched is None:
             return fixed[t]
-        if arm in ("oracle", "solve") and t in asked:
+        if arm in ("oracle", "solve") and (t in asked or solves and solves.asked(t)):
             sched.request(t)
         elif meter is not None and not sched.asleep(t) and meter.request():
             sched.request(t)
@@ -492,6 +520,9 @@ def run_pressure_arm(
                 got = workload(brain, t)  # the tick's teaching happens BEFORE the meter reads (A7)
                 if got is not None:
                     run.retention.append([t, int(got[0]), int(got[1])])
+            if night is not None and asleep and not was:
+                night(brain, nights)
+                nights += 1
             if meter is not None:
                 if asleep and not was:
                     meter.wake_period_done()
@@ -507,15 +538,19 @@ def run_pressure_arm(
     )  # C12 at run time, not only in main()
     if not ok:
         raise BudgetMismatch(f"arm {arm!r} budget {bad[arm]} != the clock arm's {ref}")
+    if solves is not None and not solves.at:
+        raise ValueError("the solve arm saw no solve: its run is the clock arm's")
     if sched is not None:
         run.advanced, run.absorbed = dict(sched.advanced), sched.absorbed
     run.carrier = meter.state() if meter is not None else {}
     return run
 
 
-def run_seed_arm(seed, arm, *, total=900, shuffle_from=None, solve_requests=None):
+def run_seed_arm(seed, arm, *, total=900, shuffle_from=None, workload=BurstWorkload):
     """One (seed, arm) on a fresh scratch brain with the burst workload; the caller owns a throwaway
-    NORD_HOME (refused if it resolves to the live home). Returns (PressureRun, pooled [correct, total])."""
+    NORD_HOME (refused if it resolves to the live home). Returns (PressureRun, pooled [correct, total]).
+    `workload` = the lesson plan, the same in every arm. The solve arm needs one that runs a posed problem
+    on the brain's grower (BurstWorkload poses none, so its solve arm is refused)."""
     from snn_data_lake.engine.brain import make_brain
     from snn_data_lake.instruments.sleep_pruner_census import admit_seed
     from snn_data_lake.substrate.home import require_isolated_home
@@ -524,23 +559,26 @@ def run_seed_arm(seed, arm, *, total=900, shuffle_from=None, solve_requests=None
     require_isolated_home()
     b = make_brain(seed=seed)
     cycles = cycles_from_gate(clock_gate(b, total))
-    wl = BurstWorkload(seed, cycles, list(b.brain._ixn.responses), total)
+    wl = workload(seed, cycles, list(b.brain._ixn.responses), total)
     # the oracle's requests are the planted burst ends; the solve arm's are G3's solved_sink events, never the oracle's
-    req = wl.ends() if arm == "oracle" else solve_requests if arm == "solve" else None
+    req = wl.ends() if arm == "oracle" else SolveRequests() if arm == "solve" else None
+    if arm == "solve":
+        b.grower.solved_sink = req.sink
     run = run_pressure_arm(b, arm, total, wl, requests=req, seed=seed, shuffle_from=shuffle_from)
     return run, [sum(r[1] for r in run.retention), sum(r[2] for r in run.retention)]
 
 
-def campaign_c(seeds, *, total=900, runner=run_seed_arm):
+def campaign_c(seeds, *, total=900, runner=run_seed_arm, solve=False):
     # distinct-from: instruments/g5_readout_cells.py -- G5's per-seed arm loop over readout cells; this one
     #   feeds decide_c with the sleep-pressure arms and pipes the pressure arm's offsets to the shuffled twin.
     #   distinct-from: growth/neurogenesis_engine.py, faculties/time_cells.py -- docstring-word hits only. Sites read.
     """(c)'s per-seed rows for `decide_c`: {arm: pooled held-out rate} per seed. The shuffled twin runs AFTER
-    the pressure arm of the SAME seed and replays its `advanced` offsets (A6). A zero-item read is refused."""
+    the pressure arm of the SAME seed and replays its `advanced` offsets (A6). A zero-item read is refused.
+    `solve=True` adds the fifth arm; its runner's workload must solve posed problems."""
     rows = []
     for seed in seeds:
         row, advanced = {}, None
-        for arm in ("clock", "oracle", "pressure", "shuffled"):
+        for arm in ("clock", "oracle", "pressure", "shuffled") + (("solve",) if solve else ()):
             run, (right, n) = runner(seed, arm, total=total, shuffle_from=advanced)
             if not n:
                 raise ValueError(f"seed {seed} arm {arm!r} read nothing; there is no rate")
