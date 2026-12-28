@@ -894,7 +894,7 @@ retention endpoint (E-RET), the 2026-12-14 tie rule (presized twin = A5 / leg L2
    planned by 2027-02-28, they are deleted, and the row still says "not tested". Attachment of units to the pool is a
    different question, near A2, and would need its own row and name.
 
-### R1.26 Legs that can't be read leave the testing order, dated 2026-12-28 (DRAFT, pre-data; ruled jointly by reviewers A and B, who still sign the wording)
+### R1.26 Legs that can't be read leave the testing order, dated 2026-12-28 (pre-data; SIGNED by reviewers A and B at 0dcdbb710)
 
 1. **The rule (section 4.1b).** A leg declared NOT READ by a dated line written before any data, for a structural reason,
    leaves the testing order before the freeze. The other legs keep their order and their full alpha. This never applies
