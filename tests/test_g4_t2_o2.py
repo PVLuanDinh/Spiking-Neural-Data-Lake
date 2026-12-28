@@ -487,7 +487,7 @@ def test_r7_the_reading_and_each_of_its_reds():
 
 def test_r7_the_runner_resumes_and_refuses_other_code_and_registered_seeds(tmp_path, monkeypatch):
     rows_dir = tmp_path / "rows"
-    # threads, so the patched wide_row is seen: a spawned or forkserver worker would run the real cells
+    # threads see the patched wide_row; a spawned or forkserver worker would run the real cells
     monkeypatch.setattr(
         concurrent.futures, "ProcessPoolExecutor", concurrent.futures.ThreadPoolExecutor
     )
