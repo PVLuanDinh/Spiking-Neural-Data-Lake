@@ -201,6 +201,7 @@ LABEL_READS = {
         "ServedGrowthAdapter._turn": OPEN,
         "ServedGrowthAdapter.attempt": OPEN,
         "ServedGrowthAdapter._fill": OPEN,
+        "MemoryGrowthAdapter._taught_episodes": OPEN,
     },
     "readout/posed_problem.py": {"PosedActor.newest_label": "the rule itself"},
     "instruments/engine_generation.py": {
