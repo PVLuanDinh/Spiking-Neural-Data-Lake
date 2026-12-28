@@ -88,7 +88,7 @@ def right(brain):
 
 
 def test_a_problem_picked_with_part_of_its_lessons_gets_no_group(ready):
-    """Reviewer C: a group doesn't keep which lessons it had; the picker narrows them in the process."""
+    """Reviewer C: a group doesn't keep which lessons it had; the picker holds them in memory."""
     (brain,) = ready
     problem = tp.GS_PROBLEMS[NEW]
     cp.Picker._narrow(problem, problem.items(SEED, "teach")[:6], SEED)
