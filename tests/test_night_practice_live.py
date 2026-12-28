@@ -1,4 +1,4 @@
-"""Night practice with `practice_live`: its own thread and limits; and the way back after a void end.
+"""Night practice with `practice_live`: its thread, its limits, and the way back after a void end
 
 Scratch homes, eight taught texts, exposed seed 9900: bookkeeping, not learning."""
 
