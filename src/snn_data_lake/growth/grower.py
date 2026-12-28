@@ -1308,7 +1308,8 @@ class Grower:
         self.posed = {}  # taught problem id -> its pose row (unit_arm, k, batch, values)
         self._held = {}  # taught problem id -> its held problems' reads, baseline and boundary state
         self._running = None  # the held problem whose loop Grower.run is running now
-        # G6 (c): told of every taught solve, after its save; handed to each loop posed without its own
+        # G6 (c): told when a grow loop solves its problem, after the save; given to each loop posed without its own
+        # (a problem marked solved without a loop, as G9's `_g9_apply_source` does, is not told)
         self.solved_sink = None
 
     @classmethod

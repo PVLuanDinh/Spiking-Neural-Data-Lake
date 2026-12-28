@@ -2,6 +2,7 @@
 arms run brains in their own processes (one end-to-end case here, on a constructed-red seed)."""
 
 import copy
+import json
 
 import pytest
 
@@ -18,9 +19,10 @@ def _record(arm, seed=SEED, right=15):
     taught = sla.stages_total(s for s in stages if s[0] != "rem")
     parts = 1 if arm in ("NONE", sla.ONE_BOUT) else len(sla.night_parts(stages, seed))
     one = {"forward": total, "taught": taught, "before": "start", "after": "end"}
+    one |= {"writes": taught, "moved": 1.0, "rem_pools": [], "wall_s": 0.1, "cpu_s": 0.1}
     runs = [{**one, "parts": [parts, parts]}]
     if arm.endswith(sla.TWO_PROCESSES):
-        cut = {"forward": 32, "taught": 32, "before": "start", "after": "mid", "parts": [1, parts]}
+        cut = {**one, "forward": 32, "taught": 32, "after": "mid", "parts": [1, parts]}
         runs = [cut, {**runs[0], "forward": total - 32, "taught": taught - 32, "before": "mid"}]
     return {
         "arm": arm,
@@ -93,6 +95,19 @@ def test_the_carrier_is_the_shortest_night_that_beats_none(gains, chosen):
     for r in recs:
         r["restored"][-1] = int(r["arm"].startswith(("NONE", "FLAT")[r["seed"] % 2]))
     assert sla.carrier(recs, SEEDS)[0] == chosen
+
+
+@pytest.mark.parametrize("spoiled", [False, True])
+def test_a_faulty_set_chooses_no_carrier(tmp_path, capsys, spoiled):
+    recs = [_record(arm, s) for arm in sla.ARMS for s in SEEDS]
+    if spoiled:
+        recs[0]["eval_after"] = "learned"
+    for r in recs:
+        (tmp_path / f"{r['arm']}_{r['seed']}.json").write_text(json.dumps(r), encoding="ascii")
+    sla._cli(["read", "--out", str(tmp_path)])
+    out = capsys.readouterr().out
+    assert ("no carrier: the records are faulty" in out) is spoiled
+    assert ("carrier for (c):" in out) is not spoiled
 
 
 def test_only_the_exposed_practice_seeds_run(tmp_path):

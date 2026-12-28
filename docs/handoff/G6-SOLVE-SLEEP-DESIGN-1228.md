@@ -37,6 +37,8 @@ the k-th sleep onset, in every arm alike: the place for the carrier (section 4).
 - What moves is SLEEP and all that a night does. The body-temperature set point and the daily baseline follow the
   clock's phase, not sleep, so they stay at the old time.
 - `state()["sleep_on_solve"]` shows asked, absorbed and the moved night. Off: no key, no changed byte.
+- A brain made without the switch still finishes a moved night that it finds in the record.
+- Only a grow loop's solve asks. A problem marked solved without a loop (G9's `_g9_apply_source`) does not.
 - Problems solved by night practice are solved asleep, so their request is absorbed.
 
 **Tests.** `tests/test_sleep_pressure.py`: a real grower solve makes the request tick, budgets equal (C12), no solve refused,
@@ -57,6 +59,9 @@ seed `rng_seed * 1000 + part`. No new record kind, no new payload profile, no ch
 - Refused by name: `NIGHT_TAUGHT_INTO` (a lesson or a turn after the first part: it is another night now),
   `NIGHT_OUT_OF_ORDER`, and `NIGHT_MOVED`: at each part's start the learner's digests must equal those the last part
   left. A finished night called again does nothing.
+- LIMIT (reviewer F): one ordinary SLEEPING tick between two parts moves the rewirer, whose digest is compared, so the rest
+  of that night is NIGHT_MOVED for good. Wake ticks do no harm. A night can therefore be gone on with only if the brain does
+  not sleep in between. No planned read ticks between parts; live nights in parts would need a new ruling on this check.
 - Difference from one long bout: REM recombines only what its own part has replayed. STAGED-MEDIUM-ONEBOUT shows it.
 
 **Arms** (`instruments/sleep_length_arms.py`, practice only, no verdict table). One cycle = NREM 32, REM 16, NREM 32.
@@ -89,6 +94,16 @@ seed `rng_seed * 1000 + part`. No new record kind, no new payload profile, no ch
 3. Else the carrier runs at every night's onset, in every arm alike, in the harness only; live replay is Luan's. Oracle
    against clock on (c)'s dev block 12201-12208. The result goes to A and B before any other seed.
 4. The deciding run uses the carrier that the G6 thread's lake-replay test adopts, if there is one by then.
+
+**Written down before step 3's run (2026-12-28, A's and B's conditions).** Step 1 gave FLAT-SHORT (80 presentations, 2 parts),
+accepted by A and B after their own recount.
+- Room: if the CLOCK arm's pooled right answers are 95% or more, the reading is "no room to show a benefit", not "the oracle
+  doesn't help".
+- One run. No change of carrier, length or lesson plan after it, whatever it shows. With no difference, the text names the short
+  night as one possible reason; no second carrier is tried on 12201-12208.
+- Nights, parts and presentations are counted per arm and must be equal in both. A night that ends NIGHT_MOVED or with fewer
+  parts than planned is a fault, listed by seed and arm; that seed isn't read until its cause is named.
+- "Oracle beats clock" = `decide_c`'s own contrast (C11) on the 8 seeds.
 
 ## 5. Dated lines (2026-12-28, ruled by A and B before any read)
 - **Q1, the live input.** It may LAND switched off, as its own last commit. It is switched on only after (c)'s deciding test

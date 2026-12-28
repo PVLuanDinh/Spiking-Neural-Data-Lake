@@ -116,6 +116,19 @@ def test_the_live_rule_is_the_harnesss_rescheduler_for_any_solves():
         assert live._sleep_asks["moved"] == len(harness.advanced), seed
 
 
+def test_a_second_solve_waits_for_the_old_nights_end_where_nights_are_short():
+    """Night 20-24 moved to 5-9: awake at 12, but this cycle's night is spent until 24."""
+    clock = SimpleNamespace(next_night=lambda schedule, t: (20, 24) if t < 24 else (40, 44))
+    live = SimpleNamespace(
+        clock=clock, _schedule=None, _step=5, _asleep=False, _moved_night=None,
+        _sleep_asks={"moved": 0, "absorbed": 0},
+    )  # fmt: skip
+    for step, moved, start in ((5, 1, 5), (12, 1, 5), (23, 1, 5), (24, 2, 24)):
+        live._step = step
+        br.Brain._solve_asks_sleep(live, SOLVE)
+        assert (live._sleep_asks["moved"], live._moved_night["from"]) == (moved, start), step
+
+
 @pytest.mark.parametrize("cut", [16, 28], ids=["in the moved night", "in the old night"])
 def test_a_restart_goes_on_with_the_moved_night(scratch, cut):
     """The interrupted brain sleeps as its twin and starts no night the twin does not."""

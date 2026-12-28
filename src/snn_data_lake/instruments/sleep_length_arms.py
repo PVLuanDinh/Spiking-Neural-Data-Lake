@@ -269,7 +269,8 @@ def _cli(argv):
             if os.path.exists(path):
                 with open(path, encoding="ascii") as f:
                     recs.append(json.load(f))
-    print("PRACTICE, never a verdict. faults:", faults(recs) or "none")
+    bad = faults(recs)
+    print("PRACTICE, never a verdict. faults:", bad or "none")
     for arm in a.arms:
         rows = [r for r in recs if r["arm"] == arm]
         if rows:
@@ -286,6 +287,9 @@ def _cli(argv):
                 f"{w:.0f}, weight moved {moved:.2f} (per process, summed), parts {runs[0][0]['parts'][1]}, {pool}, wall {wall:.2f} s, cpu {cpu:.2f} s"
             )
     if {r["arm"] for r in recs} >= set(ARMS) and len(recs) == len(ARMS) * ab.S:
+        if bad:
+            print("no carrier: the records are faulty")
+            return
         chosen, read = carrier(recs, a.seeds)
         for v in read:
             print(f"{v.name:32s} mean {v.mean:+.3f} sd {v.sd:.3f} of 20, met {v.met}")

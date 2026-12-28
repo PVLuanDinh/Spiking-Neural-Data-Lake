@@ -546,11 +546,11 @@ def run_pressure_arm(
     return run
 
 
-def run_seed_arm(seed, arm, *, total=900, shuffle_from=None, workload=BurstWorkload):
+def run_seed_arm(seed, arm, *, total=900, shuffle_from=None, workload=BurstWorkload, night=None):
     """One (seed, arm) on a fresh scratch brain with the burst workload; the caller owns a throwaway
     NORD_HOME (refused if it resolves to the live home). Returns (PressureRun, pooled [correct, total]).
     `workload` = the lesson plan, the same in every arm. The solve arm needs one that runs a posed problem
-    on the brain's grower (BurstWorkload poses none, so its solve arm is refused)."""
+    on the brain's grower (BurstWorkload poses none, so its solve arm is refused). `night` = `run_pressure_arm`'s."""
     from snn_data_lake.engine.brain import make_brain
     from snn_data_lake.instruments.sleep_pruner_census import admit_seed
     from snn_data_lake.substrate.home import require_isolated_home
@@ -564,7 +564,9 @@ def run_seed_arm(seed, arm, *, total=900, shuffle_from=None, workload=BurstWorkl
     req = wl.ends() if arm == "oracle" else SolveRequests() if arm == "solve" else None
     if arm == "solve":
         b.grower.solved_sink = req.sink
-    run = run_pressure_arm(b, arm, total, wl, requests=req, seed=seed, shuffle_from=shuffle_from)
+    run = run_pressure_arm(
+        b, arm, total, wl, requests=req, seed=seed, shuffle_from=shuffle_from, night=night
+    )
     return run, [sum(r[1] for r in run.retention), sum(r[2] for r in run.retention)]
 
 
