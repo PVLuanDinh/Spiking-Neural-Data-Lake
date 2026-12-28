@@ -26,9 +26,9 @@ least 0.7 of brains (one-sided, 5%).
 No correction was refused, no saved answer was wrong before, and the control moved no saved answer. Every seed was solved, and
 every grown seed had grown units (9 units on 11 seeds, up to 45), so no seed had to be named apart.
 
-**Corrections that add up cost more.** Median in a row: vrls160 54 lessons for the first to 85 for the eighth; grown 49.5 lessons for the first to 64 for the eighth. One vrls160 correction took
-1,020 lessons, all of them for the sixth in a row on seed 261420; the limit is 1,600 on the text itself. So after more than eight
-corrections some may be refused. Nobody has measured that; it belongs beside the cost limit in DESIGN-1228.md before live use.
+**Later corrections in a row tend to cost more.** Median lessons for the first to the eighth: vrls160 54, 86, 98, 153, 118, 198, 124, 85;
+grown 50, 66, 81, 96, 65, 65, 96, 64. The most was 1,020, for the sixth in a row on seed 261420 (vrls160). A correction stops at 1,600
+lessons on its own text, so after more than eight some may be refused. Nobody has measured that. It is owed before live use.
 
 **The sentence for the owner:** "Correcting an answer can also change answers you never taught. In the test, one correction changed about
 half an answer of 12 on average (at most 4); eight corrections changed 2 to 3 of 12 on average (at most 5)."
