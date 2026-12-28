@@ -1785,10 +1785,16 @@ def posed_source(value):
             and type(base.get("lessons", ""))
             is str  # a web group's own list of lessons, its sha256
             # a group of problems: what its two parts say about each of its own texts
-            and type(base.get("said", [])) is list
-            and all(
-                type(pair) is list and [type(a) for a in pair] == [str, str]
-                for pair in base.get("said", [])
+            and (
+                "said" not in base
+                or "lessons" not in base
+                and type(base["said"]) is list
+                and type(base.get("probe")) is list
+                and len(base["said"]) == len(base["probe"])
+                and all(
+                    type(pair) is list and [type(a) for a in pair] == [str, str]
+                    for pair in base["said"]
+                )
             )
             and (
                 set(base) - {"lessons", "said"} == {"parts", "probe"}

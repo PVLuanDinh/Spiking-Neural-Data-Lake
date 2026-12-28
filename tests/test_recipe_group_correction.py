@@ -141,16 +141,18 @@ def test_one_row_changes_the_later_checks_know_it_and_an_undo_and_a_restart_keep
         ]
         for more, op in ((1, "correct_rule"), (len(rest) // 4, "correct_rule_held")):
             right = [FLIP[a] if k in rest[:more] else a for k, a in enumerate(mark["probe"])]
-            planted = {**mark, "probe": right}
-            actor.factory = {**actor.factory, "composite_solved": planted}
+            actor.factory = {**actor.factory, "composite_solved": {**mark, "probe": right}}
+            with pytest.raises(PosedRefused, match="RULE_MOVED"):  # lost, and by no correction (E)
+                again.correct_rule(GROUP, case, new, **WHO)
+            harmed = {str(k): [right[k], mark["probe"][k]] for k in rest[:more]}
+            earlier = {"fixed": {}, "harmed": harmed}
+            actor.factory = {**actor.factory, "rule_probe": earlier}
             got = again.correct_rule(GROUP, case, new, **WHO)
-            assert got["op"] == op and len(got["probe"]["harmed"]) == 2 + more
+            assert got["op"] == op and got["probe"]["harmed"] == wrong | harmed
             if op == "correct_rule":
-                k = rest[0]
-                assert got["probe"]["harmed"][str(k)] == [right[k], mark["probe"][k]]
                 assert again._g9_composite_retire_check(GROUP, {}) == (n, None)
                 again.undo_rule(GROUP, **WHO)
-                assert "rule_probe" not in actor.factory
+                assert actor.factory["rule_probe"] == earlier
     finally:
         again.close()
 
@@ -164,6 +166,13 @@ def test_what_is_refused(group, monkeypatch):
         m.setattr(part.reader, "solved", None)
         with pytest.raises(PosedRefused, match="RULE_PARTS:"):
             brain.correct_rule(GROUP, case, "GOAL", **WHO)
+    actor = brain._g9_actors[GROUP]
+    kept = actor.factory
+    old = {k: v for k, v in kept["composite_solved"].items() if k != "said"}
+    actor.factory = {**kept, "composite_solved": old}
+    with pytest.raises(PosedRefused, match="RULE_MARK_OLD"):
+        brain.correct_rule(GROUP, case, "GOAL", **WHO)
+    actor.factory = kept
     real, first = part.read_held, brain._g9_actors[GROUP].saved_episodes()[0]
     monkeypatch.setattr(
         part, "read_held", lambda t, **k: FLIP[real(t, **k)] if t == first else real(t, **k)
