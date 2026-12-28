@@ -828,13 +828,23 @@ def join_solved(brain, problem_id, seed, shuffled=False):
 
 
 def night_practice(
-    problems, seed, exam="exam.v2", source="column.v2", floor="floor99.v1", piece=None, **settings
+    problems,
+    seed,
+    exam="exam.v2",
+    source="column.v2",
+    floor="floor99.v1",
+    piece=None,
+    picker=None,
+    **settings,
 ):
     """The brain's `night_practice` argument: each night teaches one whole problem of the list, in its order.
     A problem already started goes first, also when a new list leaves it out: `teach` leaves it as it is if
     it is over. Raises, and so stops practice, when the brain can't learn or a problem ended "brain lost".
     Throwaway homes only: `mark` and the pose refuse the live one. `piece`: how many lessons or exam texts
-    a tick of the night practises before the brain goes on living (`Pieces`); None = the whole problem."""
+    a tick of the night practises before the brain goes on living (`Pieces`); None = the whole problem.
+    `picker`: a `curiosity_pick.Picker` names the next problem once no started one is open, or none; the list
+    is then one whose lessons arrive over time. None = the list's order (P3: owner the architecture thread, gone by
+    2027-02-28 unless a list run uses it)."""
     from snn_data_lake.readout.taught_problems import GS_PROBLEMS
 
     def night(brain):
@@ -857,7 +867,20 @@ def night_practice(
         if ledger.flat_rule() is None:
             mark(ledger)
         started = [r["problem_id"] for r in ledger.events() if r.get("kind") == START_KIND]
-        for pid in dict.fromkeys([*started, *problems]):
+        if picker is not None:  # a picked one may have been stopped before its first start
+            started += picker.hold(brain, problems, seed)
+        else:  # another brain's picker in this process may have left them with few lessons
+            for pid in {*started, *problems} & GS_PROBLEMS.keys():
+                vars(GS_PROBLEMS[pid]).pop("_items", None)
+
+        def in_turn():
+            yield from dict.fromkeys(started)
+            if picker is None:
+                yield from (p for p in dict.fromkeys(problems) if p not in started)
+            elif pid := picker.pick(brain, problems, seed):
+                yield pid
+
+        for pid in in_turn():
             before = len(_rows(ledger, pid, START_KIND))
             teach(brain, pid, seed, exam=exam, source=source, floor=floor, piece=piece, **settings)
             if len(_rows(ledger, pid, START_KIND)) > before:

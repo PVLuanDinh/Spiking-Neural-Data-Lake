@@ -461,6 +461,8 @@ REGIONS = {
         "grow_on_failure",
         # G3 shared brain (design r3, 2026-12-24): several five-word problems in one throwaway home; offline
         "shared_home",
+        # Curiosity's picker (curiosity-pick-DESIGN-1228-r3.md): which unsolved problem of a list night practice teaches next; off
+        "curiosity_pick",
         # Guard across problems (row P5b, 2026-12-28): solved problems sharing sentences with a new one, read before and after it; offline
         "problem_overlap",
         # Training core judge (evidence/training-core-same-answers-RULE-1227.md): is a batched core byte-identical to the engine; offline
