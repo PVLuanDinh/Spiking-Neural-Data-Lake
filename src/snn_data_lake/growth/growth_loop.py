@@ -2324,7 +2324,7 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
     (epoch,) = problem.teach_epochs(seed, 1)
     return tuple(
         actor.read_held([[turn.text, turn.role, None] for turn in episode], pool=pool, **kw)
-        == episode[-1].label
+        == actor.newest_label(episode)
         for episode in epoch
     )
 

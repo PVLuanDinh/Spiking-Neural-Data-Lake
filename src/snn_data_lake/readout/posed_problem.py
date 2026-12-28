@@ -103,6 +103,13 @@ TRACE_OPS = ("trace",)
 #: P3 DISPOSITION (2026-12-26): no live caller; expires with exam.v1, 2027-03-31.
 QUIET_RULE = "quiet.v1"
 QUIET_OPS = ("rest",)
+#: CORRECTION RULE, item step (plan row G5, dated 2026-12-11; docs/handoff/g5-correction-1228/DESIGN-1228.md): a
+#: teacher gives one saved text of a solved problem a new answer. `correct` is the supersede row (only the reader's
+#: own weights move, by its own lesson step); `correct_held` is a correction the trial refused, kept in the journal.
+#: P3 DISPOSITION (2026-12-28): no live caller (CORRECT_LIVE); expires 2027-02-28.
+CORRECT_OPS = ("correct", "correct_held")
+#: the most lessons on the corrected text, and the most passes over the other saved texts, in one correction
+CORRECT_LESSONS, CORRECT_PASSES = 1600, 50
 RANK_RULE = "rank_code v1"
 #: R2 live widening (docs/handoff/R2-LIVE-WIDENING-DESIGN-DRAFT-1217.md r1, lenses A+B 2026-12-17): an
 #: open reader widens by one line per join, ranked in the block form (born block, joined block). HELD
@@ -1197,6 +1204,7 @@ def posed_source(value):
             *TRACE_OPS,
             *CONSOLIDATE_OPS,
             *QUIET_OPS,
+            *CORRECT_OPS,
         },
         "unknown typed posed operation",
     )
@@ -1716,6 +1724,32 @@ def posed_source(value):
             and value["lessons"] > 0,
             "rest row: the lessons it uses up, a whole number above 0",
         )
+    elif op in CORRECT_OPS:
+        own = {"lessons"} if op == "correct" else {"fixed", "moved"}
+        need(
+            set(value) == common | {"turns", "old", "new", "teacher", "time"} | own
+            and all(type(value[k]) is str and value[k] for k in ("old", "new", "teacher", "time"))
+            and type(value["turns"]) is list
+            and value["turns"]
+            and all(
+                type(t) is list and [type(x) for x in t] == [str, str, type(None)]
+                for t in value["turns"]
+            ),
+            "correction fields: label-free turns, old, new, teacher, time",
+        )
+        if op == "correct":
+            need(
+                type(value["lessons"]) is int and value["lessons"] > 0,
+                "correct row: the lessons it took, a whole number above 0",
+            )
+        else:
+            need(
+                type(value["fixed"]) is bool
+                and type(value["moved"]) is list
+                and all(type(k) is int and k >= 0 for k in value["moved"])
+                and (value["moved"] or not value["fixed"]),
+                "correct_held row: why it was refused",
+            )
     else:
         need(set(value) == common, "reset/solved fields")
     return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
@@ -1872,7 +1906,7 @@ SOLVED_LEARNED = "SOLVED-LEARNED"
 #: Q4 (A+B): one install per night until a timing row sizes it
 CONSOLIDATE_PER_NIGHT = 1
 #: factory entries written by rows AFTER the bind (never bind fields)
-POST_BIND_MARKS = ("composite_solved", "installed")
+POST_BIND_MARKS = ("composite_solved", "installed", "corrections")
 #: teach_cap's registered source (A+B 2026-12-07 11:05Z item 3 owed line 1; per-problem 11:14Z): 400
 #: teach EPOCHS, the L1 cap of amendment A1 (c1040d31, stated before data). The door counts teach
 #: EVENTS (one learn_part_d_episode = one item), so a bind's cap is teach_cap_for(problem, seed)
@@ -3308,6 +3342,9 @@ class PosedActor:
                 "QUIET_NOT: no whole scheduled epoch of this attempt was quiet, or another lesson count",
             )
             return
+        if value["op"] in CORRECT_OPS:
+            self.correct_check(value["turns"], value["old"], value["new"])
+            return
         if value["op"] not in {"teach", "read"}:
             return
         _need(
@@ -3672,6 +3709,8 @@ class PosedActor:
             return self._cold_teach(value, event_id=event_id)
         if type(value) is dict and value.get("op") == "consolidate":
             return self._consolidate(value, event_id=event_id)
+        if type(value) is dict and value.get("op") in CORRECT_OPS:
+            return self._correct(value, event_id=event_id)
         return self._effect(value, event_id=event_id)
 
     def consolidate_check(self):
@@ -3703,6 +3742,95 @@ class PosedActor:
                 "consolidate_v": value["consolidate_v"],
             },
         }
+        self.last_event_id = event_id
+        return None
+
+    def saved_episodes(self):
+        """The saved texts of this problem: its first teach epoch at the actor's seed (`held_output_record`'s
+        items), label-free, in teach order."""
+        from snn_data_lake.readout.taught_problems import growth_problem
+
+        (epoch,) = growth_problem(self.factory["problem_id"]).teach_epochs(self.factory["seed"], 1)
+        return [[[t.text, t.role, None] for t in ep] for ep in epoch]
+
+    def newest_label(self, episode):
+        """The right answer to a taught episode: its newest correction, else its taught label."""
+        turns = [[t.text, t.role, None] for t in episode]
+        for row in reversed(self.factory.get("corrections", ())):
+            if row["turns"] == turns:
+                return row["new"]
+        return episode[-1].label
+
+    def correct_check(self, turns, old, new):
+        """Which corrections may be tried, by name. Nothing moves."""
+        f = self.factory
+        _need("composite" not in f and "answer" not in f, "CORRECT_COMPOSITE: plain problems only")
+        _need(
+            self.reader.solved is not None,
+            "CORRECT_UNSOLVED: an open problem is taught, not corrected",
+        )
+        _need(
+            self.reader.code == READER_CODE_VRLS or f.get("reader_teach") == READER_TEACH_RULE,
+            "CORRECT_READER: only event.v3/vrls160 or a label_margin_v1 reader",
+        )
+        _need(
+            turns in self.saved_episodes(), "CORRECT_NOT_SAVED: not a taught text of this problem"
+        )
+        _need(new in self.reader.labels and new != old, "CORRECT_LABEL: another known label")
+        _need(self.read_held(turns) == old, "CORRECT_OLD: the reader does not answer `old` now")
+
+    def _correct_lessons(self, turns, new, event_id):
+        """The correction itself: lessons on the corrected text until it reads `new`; if another saved answer
+        moved, one pass over the other saved texts with the answers they had, and again. Only the reader learns.
+        Returns the lessons taken; whether it worked is judged by the caller's own held reads."""
+        learner, tau = self.reader.learner, self.reader.learner.tau
+        saved = self.saved_episodes()
+        at = saved.index(turns)
+        # each text as a held read has it: a reset fork of THE reservoir, no arrivals (`freeze_set`)
+        x = [
+            self._turn_features(reservoir_fork(self.reader.reservoir_of()), ep, tau, {})[0]
+            for ep in saved
+        ]
+        want = [learner.respond(v) for v in x]
+        want[at] = new
+        mask = [True] * len(learner.neurons)
+
+        def lesson(k):
+            if self.reader.code == READER_CODE_VRLS:
+                learner.interact(x[k], want[k], _key=saved[k][-1][0], _event_id=event_id)
+            else:
+                value = {"turns": saved[k], "neuron_mask": mask}
+                self._reader_label_1a(value, event_id, x[k], learner.respond(x[k]), want[k])
+
+        used = own = 0
+        for _ in range(CORRECT_PASSES):
+            while learner.respond(x[at]) != new:
+                if own == CORRECT_LESSONS:
+                    return used
+                lesson(at)
+                own, used = own + 1, used + 1
+            if all(learner.respond(v) == w for v, w in zip(x, want, strict=True)):
+                break
+            for k in range(len(saved)):
+                if k != at:
+                    lesson(k)
+                    used += 1
+        return used
+
+    def _correct(self, value, *, event_id):
+        """A `correct` row repeats the lessons its trial took and is remembered in the factory (carried by
+        state_dict); a `correct_held` row changes nothing."""
+        posed_source(value)
+        _need(event_id != self.last_event_id, "duplicate actor event")
+        self.validate_effect(value)
+        if value["op"] == "correct":
+            used = self._correct_lessons(value["turns"], value["new"], event_id)
+            _need(used == value["lessons"], "CORRECT_REPLAY: not the lessons the trial took")
+            row = {k: copy.deepcopy(value[k]) for k in ("turns", "old", "new", "teacher", "time")}
+            self.factory = {
+                **self.factory,
+                "corrections": [*self.factory.get("corrections", ()), row],
+            }
         self.last_event_id = event_id
         return None
 

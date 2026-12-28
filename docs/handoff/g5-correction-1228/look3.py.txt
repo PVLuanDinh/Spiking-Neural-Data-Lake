@@ -1,0 +1,74 @@
+"""The item-step look on the BUILT code (PLAN-1228.md, added line 2). usage: python -P look3.py.txt CODE SEED
+
+The bound reader is taught c1d's 1,600 lessons through the posed door and marked solved. Then Brain.correct_posed runs:
+`one`: each of the 32 texts, each from the same solved state; `pile`: eight texts (every fourth), one after the other.
+"""
+
+import json
+import runpy
+import sys
+
+SEEDS, LESSONS = range(261300, 261316), 1600
+WHO = {"teacher": "look3", "time": "2026-12-28T00:00:00Z"}
+
+
+def main(code, seed):
+    from snn_data_lake.engine import brain as eb
+    from snn_data_lake.readout import taught_problems as tp
+    from snn_data_lake.substrate import home
+
+    if seed not in SEEDS:
+        raise SystemExit(f"REFUSED: {seed}")
+    driver = runpy.run_path("docs/handoff/readout-encoding/posed-reader-benchmark-1225/driver.py.txt")
+    driver["ARMS"]["event.v3/vrls160"] = ("event.v3/vrls160", "RSTDP_D", False)
+    P = tp.PROBLEMS["c1d"]
+    held = {ep[-1].text: ep for split in ("future", "validation") for ep in P.episodes(seed, split)}
+    flip, rows = {"GREET": "GOAL", "GOAL": "GREET"}, []
+    with home.throwaway_home():
+        home.require_isolated_home()
+        brain = eb.make_brain(seed=seed, persist=True)
+        try:
+            brain.bind_part_d_reader(driver["factory"]("c1d", code, seed, list(brain.brain._ixn.responses)))
+            actor = brain._g9_actors["c1d"]
+            masks = {
+                "neuron_mask": [True] * len(actor.reader.learner.neurons),
+                "return_mask": [True] * len(actor.port.rows),
+                "return_neutered": False,
+            }
+            for epoch in P.teach_epochs(seed, LESSONS // 32):
+                for ep in epoch:
+                    brain.learn_part_d_episode("c1d", ep, **masks)
+            brain._g9_apply_source({"op": "solved", "problem_id": "c1d"})
+            actor = brain._g9_actors["c1d"]
+            saved = actor.saved_episodes()
+
+            def answers():
+                return [actor.read_held(ep) for ep in saved]
+
+            def others():
+                return [actor.read_held([(t.text, t.role, None) for t in ep]) for ep in held.values()]
+
+            first, first_held, solved = answers(), others(), actor.snapshot()
+            (epoch,) = P.teach_epochs(seed, 1)
+            wrong = sum(a != ep[-1].label for a, ep in zip(first, epoch, strict=True))
+            for way, texts in (("one", range(32)), ("pile", range(0, 32, 4))):
+                want = list(first)
+                for k in texts:
+                    if way == "one":
+                        actor.rollback(solved)
+                        want = list(first)
+                    row = brain.correct_posed("c1d", saved[k], flip[first[k]], **WHO)
+                    if row["op"] == "correct":
+                        want[k] = flip[first[k]]
+                    now = answers()  # read again here, apart from the trial's own count
+                    moved = [i for i, (n, w) in enumerate(zip(now, want, strict=True)) if n != w]
+                    moved_held = sum(a != b for a, b in zip(others(), first_held, strict=True))
+                    rows.append([way, k, int(row["op"] == "correct"), moved, moved_held, row.get("lessons", 0)])
+            assert brain._r2_fault is None, brain._r2_fault
+        finally:
+            brain.close()
+    print(json.dumps({"file": f"{code} {seed}", "saved": 32, "held": len(held), "wrong": wrong, "rows": rows}))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], int(sys.argv[2]))
