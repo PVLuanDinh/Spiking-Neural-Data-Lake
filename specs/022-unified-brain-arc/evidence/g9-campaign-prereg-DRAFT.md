@@ -893,3 +893,27 @@ retention endpoint (E-RET), the 2026-12-14 tie rule (presized twin = A5 / leg L2
    Owner: the thread that built them ("Build G9's wiring and freeze controls"). With no growth source with reachable units
    planned by 2027-02-28, they are deleted, and the row still says "not tested". Attachment of units to the pool is a
    different question, near A2, and would need its own row and name.
+
+### R1.26 Legs that can't be read leave the testing order, dated 2026-12-28 (DRAFT, pre-data; ruled jointly by reviewers A and B, who still sign the wording)
+
+1. **The rule (section 4.1b).** A leg declared NOT READ by a dated line written before any data, for a structural reason,
+   leaves the testing order before the freeze. The other legs keep their order and their full alpha. This never applies
+   after a seed is read, nor to a leg that failed or went VOID.
+2. **Out:**
+   - L5 (A0 > A2), by R1.25 (PR 229): the feed is tested by A0 > N0R instead.
+   - L6 (A0 > A4). On the signed pose the one return row listens for EXPLORE, which no problem teaches, so no answer reaches
+     a unit and A4 can't differ from A0 (measured on fixture seed 9900, c1d). No return row is added: on a one-turn problem a
+     return reaches only the next, unrelated lesson, and a judged read clears it first. L6 comes back with a problem where an
+     earlier answer matters to a later judged one.
+   - L7 (A0 against A8-imp), while A8 is held (R1.24).
+3. **Left:** L1, L2, L3, L4, L8, in that order, so K = 5 legs. L2 (need) is two contrasts that must both pass, A0 > N0 and
+   A0 > N0R, so p* is worked out from six: .8^(1/6) = .9635. The strictest leg (transport, at .0151982) then has the
+   multiplier 15.66 where nine contrasts gave 17.09. n0, the seed cap and the section 4.4 simulation are worked out again
+   from these before the freeze.
+4. **L1, L2 and L8 can't leave this way.** G9 can't freeze until transport is readable. The text door for that is built only
+   after G9's screen.
+5. **No credit for an unread part.** The claim sentence names each one and why, and never says "makes no difference".
+6. **The verdict.** Before the freeze the coordinator puts the final list, the sentence and one question to Luan: may MET be
+   claimed with the return path and the wiring between grown units named as not tested? Until Luan says yes, a campaign in
+   which every tested leg crosses reads "TESTED LEGS PASSED, return path and wiring not tested". That is not MET, and T117
+   stays open. If Luan says yes, it reads MET, and the sentence names both untested parts in plain words.
