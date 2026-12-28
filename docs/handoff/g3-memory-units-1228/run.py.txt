@@ -1,0 +1,355 @@
+"""G3 memory units: the counted run (DESIGN-1228.md r5, sections 3 to 5). One process does one seed on one problem.
+
+usage: python run.py PROBLEM SEED OUT [--reported] [--check]
+  OUT         a folder outside the repository; one file of JSON rows per problem and seed, moved into place when whole
+  --reported  also the seven arms that are only reported (f256, the first eight seeds)
+  --check     spent seeds only: also the equality checks (shared first lessons against a start from nothing, twin against Brain)
+
+One Brain in a throwaway home is taught the first 480 lessons without units and judged. If it fails, the process is
+copied (os.fork) once per arm, one after the other, each on the home as it stood at the copy; the copy takes its arm's
+source, grows nine units through the engine's own path, starts the reader over and is taught the next 480. `none`, the slow
+pool and the cleared arm are scratch PosedActors, as `four_refits` makes them, taught the same lessons."""
+
+import argparse
+import copy
+import hashlib
+import json
+import os
+import time
+from pathlib import Path
+
+for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ[name] = "1"
+
+from snn_data_lake.engine.brain import make_brain, make_reservoir
+from snn_data_lake.growth import feed_readout as fr
+from snn_data_lake.growth import grown_code as gc
+from snn_data_lake.growth import growth_loop as gl
+from snn_data_lake.growth import neuron_zoo as nz
+from snn_data_lake.growth.feed_law import JOIN_LAW_ORDINAL_V3
+from snn_data_lake.readout import posed_problem as pp
+from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.substrate import home
+
+CLAIMED = ()  # the 28 seeds, written here by the commit that claims them
+SPENT = (9900, 9901)
+KINDS = {"alif": "lif", "autapse": "autapse.cut", "dendritic": "dendritic.cut"}
+REPORTED = ("static", *(f"{k}.{how}" for k in KINDS for how in ("shuffled", "random")))
+EPOCHS, SLOW = 60, {"frac": 0.25, "decay": 0.999}
+
+
+def sha(x):
+    return hashlib.sha256(json.dumps(x, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def bare(episode):
+    return [[t.text, t.role, None] for t in episode]
+
+
+def judged(problem, seed, actor):
+    """The 32 held-out questions, learning off: right answers, and a digest of every answer and drive."""
+    episodes = problem.episodes(seed, "future")
+    said = actor.held_output([bare(e) for e in episodes])
+    right = sum(a == e[-1].label for (a, _), e in zip(said, episodes, strict=True))
+    return {"right": right, "of": len(episodes), "held": sha(said)}
+
+
+def plain(x):
+    """The reader's whole learned state (weights, inverse, running means), every float to the bit."""
+    if hasattr(x, "tolist"):
+        x = x.tolist()
+    if isinstance(x, dict):
+        return {str(k): plain(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [plain(v) for v in x]
+    return x.hex() if isinstance(x, float) else x
+
+
+def shown(actor):
+    return {
+        "units": [
+            [u.unit_id, u.cell, u.sign, [i for i, w in enumerate(u.w_in) if w]] for u in actor.units
+        ],
+        "weights": sha(plain(actor.reader.learner._vrls)),
+    }
+
+
+def twin_of(actor, owner, pool=None):
+    """A scratch actor from the start weights, with `actor`'s units, on THE reservoir or on `pool`."""
+    factory = copy.deepcopy(actor.factory)
+    where = owner._reservoir_of if pool is None else (lambda *a, **k: pool)
+    return pp.PosedActor(factory, owner._g9_birth_records(), where, None, attach=False)
+
+
+def teach(twin, pid, epochs):
+    for n, epoch in enumerate(epochs):
+        for i, e in enumerate(epoch):
+            twin.effect(
+                {
+                    "op": "teach",
+                    "problem_id": pid,
+                    "turns": [[t.text, t.role, t.label] for t in e],
+                    "shifted_label": None,
+                    "neuron_mask": [True] * len(twin.reader.learner.neurons),
+                    "return_mask": [True] * (0 if twin.port is None else len(twin.port.rows)),
+                    "return_neutered": False,
+                    **pp.memory_key(twin.units, [[t.text, t.role, t.label] for t in e]),
+                },
+                event_id=f"{n}-{i}",
+            )
+
+
+def passes(problem, seed, twin):
+    """The read that decides an attempt: split `validation`, as the adapter's."""
+    reads = tp.read_split(
+        problem,
+        seed,
+        "validation",
+        lambda e: twin.read_held(bare(e)) if e[-1].role == "probe" else None,
+    )
+    return bool(tp.solved(problem, seed, "validation", reads))
+
+
+def pose(brain, problem, seed, source):
+    pid, labels = problem.id, list(brain.brain._ixn.responses)
+    factory = {
+        "problem_id": pid, "labels": labels, "seed": seed, "arm": "RSTDP_D", "population_origin": "born",
+        "units": [], "birth_rows": [], "w_feed": [[] for _ in range(256)], "t_post_g": 13.0,
+        "source_signs": dict.fromkeys(labels, 1), "attachments": [], "out_eligible": [],
+        "reader_code": pp.READER_CODE_VRLS,
+    }  # fmt: skip
+    back = [{"source": labels[-1], "sign": 1, "weight": 0.2, "delay": 0}]
+    columns = {str(i): {"feed": [0.0] * 256, "return": back} for i in range(135)}
+    columns, law = fr.apply_feed_law(
+        brain.reservoir, seed, pid, 9, columns, name=JOIN_LAW_ORDINAL_V3
+    )
+    lessons = tuple(
+        tuple(tuple(e) for e in epoch) for epoch in problem.teach_epochs(seed, 2 * EPOCHS)
+    )
+    assert sum(map(len, lessons[:EPOCHS])) == 480 and len(lessons) == 2 * EPOCHS
+    admission = gl.make_admission(
+        site=(0.5 / 14, 1.5 / 4),
+        centre_um=(0.0, 0.0),
+        density_per_mm2=gl.DENSITY_ASSUMED_PER_MM2,
+        seed=seed,
+    )
+    loop = brain.grower.pose_taught(
+        brain, problem, factory=factory, teach_schedule=lessons, projections=columns, unit_arm="BATCH9", k=8,
+        diagnosis=False, epochs=EPOCHS, admission=admission, feed_law=law, attempt_first=True,
+        growth_fix={"source": source, "restart": "start_weights.v1"},
+    )  # fmt: skip
+    return loop, lessons
+
+
+def take_source(loop, actor, source):
+    """In a copy only: the arm's source, in the places that hold its name."""
+    binding = loop.learner._engine_binding
+    config = json.loads(binding["config"])
+    config["growth_fix"]["source"] = source
+    binding["config"] = json.dumps(config, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    binding["sha256"] = hashlib.sha256(binding["config"].encode()).hexdigest()
+    actor.factory["engine_binding"]["growth_fix"]["source"] = source
+    loop.source = loop.learner.grown_source(loop.ledger)  # the draw reads its source's name once
+
+
+class HomeAt:
+    """The home's files and this process's places in them, put back after each copy has written."""
+
+    def __init__(self, root):
+        self.root = Path(root)
+        self.files = {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+        self.places = {}
+        for fd in os.listdir("/proc/self/fd"):
+            try:
+                if Path(os.readlink(f"/proc/self/fd/{fd}")).is_relative_to(self.root):
+                    self.places[int(fd)] = os.lseek(int(fd), 0, os.SEEK_CUR)
+            except OSError:
+                continue
+
+    def back(self):
+        for p in list(self.root.rglob("*")):
+            if p.is_file() and p not in self.files:
+                p.unlink()
+        for p, data in self.files.items():
+            if not p.exists() or p.read_bytes() != data:
+                p.parent.mkdir(parents=True, exist_ok=True)
+                with open(p, "r+b" if p.exists() else "wb") as f:
+                    f.write(data)
+                    f.truncate()
+        for fd, at in self.places.items():
+            os.lseek(fd, at, os.SEEK_SET)
+
+
+def cleared(actor, owner, problem, seed, lessons):
+    """P4: the very units the kind grew, their state cleared before every turn."""
+    step = nz.MemoryCells.step
+
+    def forgetful(self, text, role):
+        self.__init__(self.units)
+        return step(self, text, role)
+
+    nz.MemoryCells.step = forgetful
+    try:
+        twin = twin_of(actor, owner)
+        teach(twin, problem.id, lessons[EPOCHS:])
+        return {"second": passes(problem, seed, twin), **shown(twin), **judged(problem, seed, twin)}
+    finally:
+        nz.MemoryCells.step = step
+
+
+def main():
+    args = argparse.ArgumentParser()
+    args.add_argument("problem", choices=("i.S1C0.f16", "i.S1C0.f256"))
+    args.add_argument("seed", type=int)
+    args.add_argument("out", type=Path)
+    args.add_argument("--reported", action="store_true")
+    args.add_argument("--check", action="store_true")
+    args = args.parse_args()
+    pid, seed = args.problem, args.seed
+    assert seed in SPENT or seed in CLAIMED, "a spent seed, or one of the claimed"
+    assert not args.check or seed in SPENT, "the checks are for spent seeds"
+    done = args.out / f"{pid}-{seed}.jsonl"
+    part = done.with_suffix(".part")
+    assert not done.exists() and not part.exists(), f"{done} or its part is there: never run twice"
+    args.out.mkdir(parents=True, exist_ok=True)
+    clock = [time.process_time()]
+
+    def write(arm, first, row):
+        now, clock[0] = time.process_time() - clock[0], time.process_time()
+        with open(part, "a") as f:
+            f.write(
+                json.dumps(
+                    {
+                        "pid": pid,
+                        "seed": seed,
+                        "arm": arm,
+                        "first": first,
+                        **row,
+                        "cpu": round(now, 1),
+                    }
+                )
+                + "\n"
+            )
+
+    problem = tp.resolve(pid)
+    big = pid.endswith("f256")
+    arms = [*KINDS, *(KINDS.values() if big else ()), *(REPORTED if args.reported and big else ())]
+    child = []
+
+    def run(first_source, fork):
+        """A Brain from nothing. `fork`: one copy per arm at the first failure; else this very Brain goes on."""
+        with home.throwaway_home():
+            brain = make_brain(seed=seed, persist=True)
+            loop, lessons = pose(brain, problem, seed, first_source)
+            attempt, firsts = loop._attempt, []
+
+            def actor():
+                return brain._g9_actors[pid]
+
+            def attempted():
+                ok = attempt()
+                if actor().units:
+                    loop.stop = "one batch"  # the design's one batch of nine
+                    firsts.append(ok)
+                    return ok
+                firsts.append(ok)
+                if fork:
+                    write(
+                        "first",
+                        ok,
+                        {"second": None, **shown(actor()), **judged(problem, seed, actor())},
+                    )
+                    if not ok:
+                        here = HomeAt(os.environ["NORD_HOME"])
+                        for arm in arms:
+                            n = os.fork()
+                            if n == 0:
+                                clock[0] = time.process_time()
+                                child.append(arm)
+                                take_source(loop, actor(), f"memory.{arm}.v1")
+                                return ok
+                            _, status = os.waitpid(n, 0)
+                            here.back()
+                            assert status == 0, f"arm {arm} ended with status {status}"
+                        loop.stop = "the copies did it"
+                return ok
+
+            loop._attempt = attempted
+            loop.run()
+            if child or not fork:
+                a = actor()
+                assert len(a.units) == 9 and brain._r2_fault is None and len(firsts) == 2
+                kind = (child[0] if child else first_source.split(".", 1)[1][:-3]).split(".")
+                kind = ".".join(kind[:1] if kind[-1] in ("shuffled", "random") else kind)
+                assert {u.cell for u in a.units} == {"" if kind == "static" else kind}, (
+                    "the arm's own units"
+                )
+                row = {"second": firsts[1], **shown(a), **judged(problem, seed, a)}
+                if fork:
+                    write(child[0], False, row)
+                    if big and child[0] in KINDS:
+                        write(
+                            f"{child[0]}.cleared", False, cleared(a, brain, problem, seed, lessons)
+                        )
+                else:
+                    write(f"check.alone.{first_source}", False, row)
+                    twin = twin_of(a, brain)
+                    teach(twin, pid, lessons[EPOCHS:])
+                    row = {
+                        "second": passes(problem, seed, twin),
+                        **shown(twin),
+                        **judged(problem, seed, twin),
+                    }
+                    write(f"check.twin.{first_source}", False, row)
+            else:
+                pools = (
+                    {"none": None, "slow": make_reservoir(seed, slow_units=SLOW)}
+                    if big
+                    else {"none": None}
+                )
+                assert not actor().units and brain._r2_fault is None
+                for arm, pool in pools.items():
+                    first, second = firsts[0], None
+                    if pool is not None or args.check:  # `none` shares the Brain's first attempt
+                        twin = twin_of(actor(), brain, pool)
+                        teach(twin, pid, lessons[:EPOCHS])
+                        first = passes(problem, seed, twin)
+                        if pool is None:
+                            write(
+                                "check.twin.first",
+                                first,
+                                {"second": None, **shown(twin), **judged(problem, seed, twin)},
+                            )
+                    if not first:
+                        twin = twin_of(actor(), brain, pool)
+                        teach(twin, pid, lessons[EPOCHS:])
+                        second = passes(problem, seed, twin)
+                    elif pool is None:
+                        continue  # the row `first` stands for every arm on the ordinary pool
+                    write(
+                        arm, first, {"second": second, **shown(twin), **judged(problem, seed, twin)}
+                    )
+            brain.close()
+            return firsts[0]
+
+    try:
+        passed = run("memory.alif.v1", fork=True)
+    except BaseException:
+        if child:
+            import traceback
+
+            traceback.print_exc()
+            os._exit(1)
+        raise
+    if child:
+        os._exit(0)
+    if args.check and not passed:  # a seed that passed grows nothing: no second start to compare
+        run("memory.autapse.v1", fork=False)
+    turns = [
+        gc.turns_digest([[t.text, t.role] for t in e]) for e in problem.episodes(seed, "future")
+    ]
+    write("judged turns", None, {"digests": turns})
+    os.replace(part, done)
+
+
+main()

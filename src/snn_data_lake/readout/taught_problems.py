@@ -300,7 +300,7 @@ GS_WORDS = {
 }
 GS_COMBOS = tuple(itertools.product(range(6), repeat=3))  # 216 word groups, four texts each
 GS_EXAM, GS_HELD, GS_TEACH, GS_SHARED = 32, 24, 32, 72  # groups
-GS_TRIES = 10  # earlier problems a home can hold, each with a taught block of its own
+GS_TRIES = 30  # earlier problems a home can hold, each with a taught block of its own; ten until 2026-12-28
 GS_NEW = "q"  # the new problem's slot
 #: amendment (p) 7: a reader's 64 attempts of 25 epochs each, every one a new fit; 4 + 15 batches x 4
 GS_ATTEMPTS, GS_FIT_EPOCHS = 64, 25
@@ -860,7 +860,7 @@ def _gs_label(kind, place, split):
 
 
 #: `gs.<slot>.<kind><place 3-5>.<split>`: a CLOSED list like GF_PROBLEMS, posed on a (p)-marked ledger only.
-#: Slots t0-t9 are the earlier problems, in p and q kinds; slot q is the new one, which may also be p xor q.
+#: Slots t0-t29 are the earlier problems, in p and q kinds; slot q is the new one, which may also be p xor q.
 GS_PROBLEMS = {
     pid: Problem(pid, "combo", family=GS, labelling=_gs_label(kind, place, split))
     for slot in (*(f"t{k}" for k in range(GS_TRIES)), GS_NEW)
@@ -869,6 +869,10 @@ GS_PROBLEMS = {
     for split in range(len(GS_SPLITS))
     for pid in (f"{GS}.{slot}.{kind}{place + 3}.{split}",)
 }
+#: G3 memory units (docs/handoff/g3-memory-units-1228/DESIGN-1228.md, A+B 2026-12-28): a CLOSED list beside
+#: the registry, posed with a memory source only (growth_loop.MEMORY_GROWTH_PROBLEMS). At 256 fillers the
+#: plain pool has lost the cue. P3 DISPOSITION: no live caller; expires 2027-02-28 unless a counted run keeps it.
+MEMORY_PROBLEMS = {"i.S1C0.f256": Problem("i.S1C0.f256", "if", cell="S1C0", delay_turns=256)}
 #: the ids posed for growth beside the registered ones, under exam.v1 only
 EXAM_PROBLEMS = {**GF_PROBLEMS, **GS_PROBLEMS}
 
@@ -879,6 +883,8 @@ def resolve(pid):
         return PROBLEMS[pid]
     if pid in EXAM_PROBLEMS:
         return EXAM_PROBLEMS[pid]
+    if pid in MEMORY_PROBLEMS:
+        return MEMORY_PROBLEMS[pid]
     return DEV_PROBLEMS[pid]
 
 
@@ -908,7 +914,7 @@ def growth_refusal(pid):
     answer the membership tests)."""
     if type(pid) is not str:
         return f"a problem id is a plain str, got {type(pid).__name__}"
-    if pid in PROBLEMS or pid in EXAM_PROBLEMS:
+    if pid in PROBLEMS or pid in EXAM_PROBLEMS or pid in MEMORY_PROBLEMS:
         return None
     if not pg.is_generated(pid):
         return f"{pid!r} is neither registered nor generated"
@@ -939,7 +945,8 @@ def growth_problem(pid):
     why = growth_refusal(pid)
     if why is not None:
         raise KeyError(why)
-    return resolve(pid) if pid in PROBLEMS or pid in EXAM_PROBLEMS else pg.problem(pid)
+    listed = pid in PROBLEMS or pid in EXAM_PROBLEMS or pid in MEMORY_PROBLEMS
+    return resolve(pid) if listed else pg.problem(pid)
 
 
 def is_growth_problem(problem):
@@ -952,6 +959,8 @@ def is_growth_problem(problem):
     ):  # plain ids only (lens A round 4)
         return False
     if PROBLEMS.get(problem.id) is problem or EXAM_PROBLEMS.get(problem.id) is problem:
+        return True
+    if MEMORY_PROBLEMS.get(problem.id) is problem:
         return True
     if problem.id in PROBLEMS:  # a registered id on any other object: a custom factory
         return False

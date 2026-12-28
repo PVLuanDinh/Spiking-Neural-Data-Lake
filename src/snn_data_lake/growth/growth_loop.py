@@ -1420,6 +1420,22 @@ def candidate_stream_key(seed, problem_id, ordinal):
 #: with MemoryError the closed list of a full machine: a fault of the machine, not of the brain
 MACHINE_ERRNO = (errno.ENOSPC, errno.EDQUOT, errno.ENOMEM)
 
+#: G3 memory units (docs/handoff/g3-memory-units-1228/DESIGN-1228.md, signed by A and B 2026-12-28): source name ->
+#: (the cell its units name, how the batch is chosen). "static" is today's stateless unit. "shuffled" scores
+#: against shuffled labels and "random" reads none; both are reported arms, never a null (its section 5).
+#: P3 DISPOSITION (2026-12-28): no live caller; expires 2027-02-28, then deleted unless a counted run keeps them.
+MEMORY_SOURCES = {
+    f"memory.{cell}{how and '.' + how}.v1": (cell, how)
+    for cell, hows in {
+        **dict.fromkeys(("alif", "autapse", "dendritic"), ("", "shuffled", "random")),
+        **dict.fromkeys(("lif", "autapse.cut", "dendritic.cut", "static"), ("",)),
+    }.items()
+    for how in hows
+}
+#: the closed list a memory source is posed on: 16 fillers (the pool alone holds the cue), 64 and 256
+MEMORY_GROWTH_PROBLEMS = ("i.S1C0.f16", "i.S1C0.f64", "i.S1C0.f256")
+MEMORY_TAUGHT = 64  # the source reads the problem's first 64 taught episodes
+MEMORY_WORDS = 3  # and tries every set of one to three of their words
 #: G3 growth fix (2026-12-23, plan r2 section 10): the pose settings, each off unless named.
 #: P3 DISPOSITION (reviewer C, 2026-12-23): `growth_fix`, join_law_ordinal.v3 and `attempt_first` are
 #: named in src only by the test instrument `instruments/growth_confirm.py`, no live caller, and
@@ -1432,6 +1448,7 @@ GROWTH_FIXES = {
         *("column.v2", "column.shuffled.v2", "column.shuffled.v3"),
         # G9's arms A6 and A2 (instruments/g9_feed_controls.py), MATCHED_SOURCES below
         *("column.random.v2", "unit.random.v1"),
+        *MEMORY_SOURCES,
     ),
     "restart": ("start_weights.v1",),
     "check": ("four_refits.v1", "exam.v1", "exam.v2"),
@@ -1528,6 +1545,10 @@ def check_growth_fix(fix, problem):
         "check" not in fix or problem.kind == "combo",
         "GROWTH_FIX_CHECK: the refits hold out (R1, R2) cells, and the exam is a validation split "
         "that is never taught; only a combo problem has either",
+    )
+    _need(
+        (fix.get("source") in MEMORY_SOURCES) == (problem.id in MEMORY_GROWTH_PROBLEMS),
+        f"GROWTH_FIX_MEMORY: a memory source and only it grows on {MEMORY_GROWTH_PROBLEMS}",
     )
 
 
@@ -1640,6 +1661,60 @@ def column_batch(texts, labels, seed, problem_id, ordinal, count, kind, n_out, f
             for u in batch
         ]
     return batch, tries * count * len(texts)
+
+
+def memory_batch(episodes, labels, seed, problem_id, ordinal, count, kind, n_out, first_id=0):
+    """G3 memory units: one batch of `count` units of `kind` (MEMORY_SOURCES). The candidates are every set of
+    one to MEMORY_WORDS words of the taught `episodes`, each a unit with weight 1 on its words. A candidate's
+    score is the Eq. 6 contribution of its spike at the last turn to the centred labels, `column_batch`'s. The
+    `count` best are kept, ties in a seeded order; the last one is inhibitory. Returns (units, unit steps)."""
+    from snn_data_lake.growth.candidate_lifecycle import contribution
+    from snn_data_lake.growth.grown_code import GrownUnit, MemoryCell, latency
+    from snn_data_lake.growth.neuron_zoo import MemoryCells
+    from snn_data_lake.readout import inseparable_problem as ip
+
+    cell, how = MEMORY_SOURCES[kind]
+    words = sorted({w for turns in episodes for text, _ in turns for w in text.split()})
+    sets = [c for k in range(1, MEMORY_WORDS + 1) for c in itertools.combinations(words, k)]
+    key = candidate_stream_key(seed, problem_id, ordinal)
+    random.Random(f"mem:{key}").shuffle(sets)
+
+    def unit(chosen, uid, sign):
+        on = [ip._bucket(w) for w in chosen]
+        if (
+            cell == "static"
+        ):  # as they stand in a turn that holds them all, else in one of their own
+            turn = (t for turns in episodes for t, _ in turns if set(chosen) <= set(t.split()))
+            return column_unit(on, ip.ranks(next(turn, " ".join(chosen))), uid, sign, n_out)
+        w_in = tuple(float(i in on) for i in range(ip.N_IN))
+        return GrownUnit(uid, w_in, 1.0, 1, sign, (0.0,) * n_out, True, (MemoryCell(cell),), 1, 1)
+
+    evals = 0
+    if how != "random":
+        candidates = [unit(c, k, 1) for k, c in enumerate(sets)]
+        fired = [[] for _ in sets]
+        for turns in episodes:
+            if cell == "static":
+                ranks = ip.ranks(turns[-1][0])
+                spikes = {u.unit_id: latency(u, ranks, COLUMN_TAU) is not None for u in candidates}
+                evals += len(sets)
+            else:
+                cells = MemoryCells(candidates)
+                for text, role in turns:
+                    spikes = cells.step(text, role)
+                evals += len(sets) * len(turns)
+            for k, row in enumerate(fired):
+                row.append(float(spikes[k]))
+        y = list(labels)
+        if how == "shuffled":
+            y = random.Random(f"shuf:{key}").sample(y, len(y))
+        names = sorted(set(y))
+        residual = [[float(v == c) - y.count(c) / len(y) for c in names] for v in y]
+        score = [contribution(row, residual) for row in fired]
+        sets = [sets[k] for k in sorted(range(len(sets)), key=lambda k: -score[k])]
+    return [
+        unit(c, first_id + k, 1 if k < count - 1 else -1) for k, c in enumerate(sets[:count])
+    ], evals
 
 
 def make_admission(
@@ -1935,10 +2010,14 @@ class GrowthLoop:
                     u.unit_id: {
                         **stamp.get(u.unit_id, {}),
                         # a linked unit's row names its um_per_step's source
-                        **({"um_per_step_source": self.um_per_step_source} if u.pre else {}),
+                        **(
+                            {"um_per_step_source": self.um_per_step_source}
+                            if u.pre and not u.cell
+                            else {}
+                        ),
                     }
                     for u in units
-                    if u.pre or stamp
+                    if (u.pre and not u.cell) or stamp
                 }
                 self.ledger.record_units(  # write-ahead
                     units, labels, self.problem_id, batch_id, extra=extra or None
@@ -2382,6 +2461,8 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
     # `actors`: a posed trial's registry (the adapter's `held_items_of`); None = the committed one
     actor = (owner._g9_actors if actors is None else actors)[problem.id]
     (epoch,) = problem.teach_epochs(seed, 1)
+    if getattr(owner, "_practice_rest", None) is None:
+        kw["snap"] = actor.snapshot()  # one for every read: each leaves the actor as it found it
     right = []
     for episode in epoch:
         turns = [[turn.text, turn.role, None] for turn in episode]
@@ -2538,7 +2619,7 @@ class CanonicalGrowthAdapter:
         if len(epochs) != 1:
             raise ValueError("one canonical construction epoch required")
         epoch = epochs[0]
-        texts = tuple(reader.text(episode) for episode in epoch)
+        texts = tuple(self._item_text(reader, episode) for episode in epoch)
         labels = tuple(episode[-1].label for episode in epoch)
         if (
             not texts
@@ -2552,6 +2633,11 @@ class CanonicalGrowthAdapter:
         self._reader, self._texts, self._labels = reader, texts, labels
         self._episodes = tuple(tuple((t.text, t.role) for t in episode) for episode in epoch)
         self.last_diagnosis = None
+
+    @staticmethod
+    def _item_text(reader, episode):
+        """The text that names one taught item."""
+        return reader.text(episode)
 
     @classmethod
     def for_brain(
@@ -2703,6 +2789,14 @@ class CanonicalGrowthAdapter:
             check_growth_fix(growth_fix, self.problem)
             _need(not self.served, "GROWTH_FIX_SERVED: a served adapter takes no growth_fix")
             _need(not live, "GROWTH_FIX_LIVE: never on the live home")
+        if self.problem.id in MEMORY_GROWTH_PROBLEMS:
+            from snn_data_lake.growth.feed_law import JOIN_LAW_ORDINAL_V3
+
+            _need(
+                (growth_fix or {}).get("source") in MEMORY_SOURCES
+                and (feed_law or {}).get("name") == JOIN_LAW_ORDINAL_V3,
+                "MEMORY_POSE: a memory problem is posed with a memory source and join_law_ordinal.v3",
+            )
         if scope is not None:
             _check_o4_scope(owner, self.problem.id, scope, served=self.served)
         if self.served and owner._g9_port_mode:  # O4 served pin (design r0 item 5)
@@ -3021,6 +3115,8 @@ class CanonicalGrowthAdapter:
         This transient read never appends a durable event that could survive the
         snapshot rollback. Labels remain solely in this judging consumer.
         """
+        from snn_data_lake.readout.posed_problem import memory_key
+
         binding, _ = self._require_engine()
         actor = self._registry(binding["owner"])[pid]
         turns = []
@@ -3037,6 +3133,7 @@ class CanonicalGrowthAdapter:
                     "neuron_mask": [True] * len(actor.reader.learner.neurons),
                     "return_mask": [True] * (0 if actor.port is None else len(actor.port.rows)),
                     "return_neutered": False,
+                    **memory_key(actor.units, turns),
                 },
                 event_id=f"g9.retention.off:{actor.reads}",
             )
@@ -3180,8 +3277,11 @@ class CanonicalGrowthAdapter:
             counter = max(counter, ledger.next_unit_id())
             ordinal = max(ordinal, sum(r["problem_id"] == pid for r in ledger.units()))
             if column is not None:  # G3 growth fix 2
-                units, evals = column_batch(
-                    *(self._texts, self._labels, self.seed, pid, ordinal, int(count), column),
+                texts, labels, batch = self._texts, self._labels, column_batch
+                if column in MEMORY_SOURCES:
+                    texts, labels, batch = *self._taught_episodes(), memory_batch
+                units, evals = batch(
+                    *(texts, labels, self.seed, pid, ordinal, int(count), column),
                     len(responses),
                     first_id=counter,
                 )
@@ -3574,6 +3674,8 @@ class CanonicalGrowthAdapter:
                 return not self.last_check["wrong"]
 
             def read(episode):
+                if self.problem.id in MEMORY_GROWTH_PROBLEMS and episode[-1].role != "probe":
+                    return None  # its answer would go unread: the probe's read holds every turn
                 if trial:
                     return owner._g9_trial_apply(
                         {
@@ -3757,6 +3859,34 @@ class ExamGrowthAdapter(CanonicalGrowthAdapter):
         if type(problem) is not tp.Problem or tp.EXAM_PROBLEMS.get(problem.id) is not problem:
             raise ValueError(f"exam.v1 problem required, gf or gs: {problem.id!r}")
         return problem
+
+
+class MemoryGrowthAdapter(CanonicalGrowthAdapter):
+    """The canonical adapter for a MEMORY_GROWTH_PROBLEMS object. An item is named by its whole episode (its
+    last turn alone is the same text under both labels), and the source reads episodes already taught."""
+
+    @staticmethod
+    def _identity_check(problem):
+        from snn_data_lake.readout import taught_problems as tp
+
+        if type(problem) is not tp.Problem or not any(
+            problem is tp.resolve(pid) for pid in MEMORY_GROWTH_PROBLEMS
+        ):
+            raise ValueError(f"memory problem required: one of {MEMORY_GROWTH_PROBLEMS}")
+        return problem
+
+    @staticmethod
+    def _item_text(reader, episode):
+        return " ".join(t.text for t in episode)
+
+    def _taught_episodes(self):
+        """The first MEMORY_TAUGHT episodes this problem was taught, as (text, role) turns, and their labels."""
+        binding, actor = self._require_engine()
+        lessons = [e for epoch in binding["schedule"] for e in epoch]
+        taught = lessons[: min(actor.teaches, MEMORY_TAUGHT)]
+        if not taught:
+            raise LedgerError(f"MEMORY_UNTAUGHT: {self.problem.id!r}: no lesson to read yet")
+        return [[(t.text, t.role) for t in e] for e in taught], [e[-1].label for e in taught]
 
 
 @dataclass(frozen=True)

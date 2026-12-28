@@ -32,6 +32,8 @@ distinct-from: faculties/astrocyte_modulation.py, gates/perf_baseline.py, growth
 """
 
 import copy
+import hashlib
+import json
 import math
 import struct
 import zlib
@@ -53,6 +55,15 @@ GRADIENT_CLAIM = {
 
 
 @dataclass(frozen=True)
+class MemoryCell:
+    """What a memory unit (G3, 2026-12-28) holds in `GrownUnit.pre` in place of links: it hears its own past
+    beside its words. Every one-turn reading of a unit already stops at a non-empty `pre`."""
+
+    cell: str
+    source = None  # no other unit
+
+
+@dataclass(frozen=True)
 class GrownUnit:
     unit_id: int  # minted at admission, never reused
     w_in: tuple  # one input weight per frozen-code synapse; frozen after admission
@@ -67,12 +78,37 @@ class GrownUnit:
         0  # stored at admission: 0 without links, else the earliest step its deepest chain can act
     )
 
+    @property
+    def cell(self):
+        """The neuron_zoo.MEMORY_KINDS name of a memory unit; "" for every other unit."""
+        return self.pre[0].cell if self.pre and type(self.pre[0]) is MemoryCell else ""
+
     def silenced(self):
         return replace(self, active=False)
 
 
 def _psp(dt, tau):
     return math.exp(-dt / tau) if dt > 0 else 0.0
+
+
+def once_for(memo, key, make):
+    """`make()`, computed once for each `key` and kept in the list `memo` for the last two keys (a brain and
+    its staged copy). A key holds the objects themselves, compared by identity (numbers by value), so it is
+    for objects that are replaced when they change, as a population's tuple of frozen units is. A scope
+    or a feed value edited in place is not seen: put in a new object (reviewer A, for G10's set grant)."""
+    for known, answer in list(memo):
+        if all(
+            a is b or type(a) in (int, float) and a == b for a, b in zip(known, key, strict=True)
+        ):
+            return answer
+    answer = make()
+    memo[:] = [*memo[-1:], (key, answer)]
+    return answer
+
+
+_QUIET = []  # `kept_latencies`: {ranks: the answer with no arrival}, of the last two unit tuples
+_CHECKED = []  # `validate_population`: {unit id: unit}, of the last two checked populations
+_QUIET_ENTRIES = 4_000_000  # texts times units kept for one unit tuple (8 bytes each)
 
 
 def _drive(unit, ranks, tau, t, *, afferents=None):
@@ -167,6 +203,44 @@ def latencies(units, ranks, tau, *, afferents=None):
     ]
 
 
+def kept_latencies(units, ranks, tau, *, afferents=None):
+    """`latencies`, for the reads and lessons: they time every unit in the brain, heard or not. With no
+    arrival on its way the answer is a function of (units, ranks, tau) alone, so it is computed once per
+    text for a tuple of units."""
+    if type(units) is not tuple or any((afferents or {}).values()):
+        return _latencies(units, ranks, tau, afferents)
+    quiet, text = once_for(_QUIET, (units, tau), dict), tuple(ranks)
+    if text not in quiet:
+        if (len(quiet) + 1) * len(units) > _QUIET_ENTRIES:
+            quiet.clear()
+        quiet[text] = tuple(_latencies(units, ranks, tau, afferents))
+    return list(quiet[text])
+
+
+def _latencies(units, ranks, tau, afferents):
+    """`latencies`, bit for bit, on one table of the code's PSPs per step: the same terms in the same order."""
+    if any(u.pre for u in units):
+        from snn_data_lake.growth.grown_cascade import cascade_latencies
+
+        times = cascade_latencies(units, ranks, tau, afferents=afferents)
+        return [times[k] for k in sorted(times)]
+    steps = range(1, max((u.window for u in units), default=0) + 1)
+    psps = [[_psp(t - r, tau) for r in ranks] for t in steps]
+
+    def first(u):
+        code = [(k, w) for k, (w, _) in enumerate(zip(u.w_in, ranks)) if w != 0.0]
+        arrivals = () if afferents is None else afferents.get(u.unit_id, ())
+        for t, psp in zip(steps[: u.window], psps):
+            v = sum(w * psp[k] for k, w in code)
+            if arrivals:
+                v += sum(w * _psp(t - arrival, tau) for arrival, w in arrivals)
+            if v >= u.threshold:
+                return t
+        return None
+
+    return [first(u) if u.active else None for u in sorted(units, key=lambda u: u.unit_id)]
+
+
 def grown_version(units):
     """crc32 over every unit's parameters in unit_id order (little-endian doubles, the active flag included)."""
     crc = 0
@@ -175,7 +249,8 @@ def grown_version(units):
         blob += struct.pack(f"<{len(u.w_in)}d", *u.w_in) + struct.pack(f"<{len(u.out)}d", *u.out)
         if u.pre:  # packed only when non-empty: every unlinked segment's crc is unchanged
             blob += struct.pack("<qq", u.depth, u.chain)
-            for lk in u.pre:
+            blob += u.cell.encode("ascii")  # empty for a linked unit
+            for lk in () if u.cell else u.pre:
                 blob += struct.pack(
                     "<qbqdd", lk.source, lk.sign, lk.delay, lk.weight, lk.distance_um
                 )
@@ -265,6 +340,26 @@ def apply_unit_row(units, row):
     else:
         raise ValueError(f"unknown unit-row op {op!r}")
     return tuple(by_id[k] for k in sorted(by_id))
+
+
+def turns_digest(turns):
+    """sha256 over an episode's turns, text and role in order: what a memory unit's state is a function of."""
+    source = json.dumps([[t[0], t[1]] for t in turns], separators=(",", ":"))
+    return hashlib.sha256(source.encode()).hexdigest()
+
+
+def reconstruct_state(units, turns, digest):
+    """The state of every memory unit at the end of an episode, from its journaled row alone: the row's turns
+    and its `memory` digest. Refused as stale_state when the turns are not the ones that were stepped, also
+    where the state itself would come out the same (g3-growth-loop.md, amendments 2026-10-06 and 2026-12-28)."""
+    from snn_data_lake.growth.neuron_zoo import MemoryCells
+
+    if turns_digest(turns) != digest:
+        raise ValueError("stale_state: the turns are not the ones the memory units stepped")
+    cells = MemoryCells(units)
+    for text, role, *_ in turns:
+        cells.step(text, role)
+    return cells.state()
 
 
 def admit_rows(segment, units, label_rows, ticket):
@@ -516,14 +611,24 @@ class GrownReturnPort:
         self.reset_count = 0
 
     def validate_population(self, units):
+        """{unit id: unit}, once every unit is checked against its birth row. Both are fixed at birth: one
+        tuple of units is checked once against one factory (its two lists only grow or are replaced)."""
+        if type(units) is not tuple:
+            return self._validate_population(units)
+        targets, births = self.factory["targets"], self.factory["birth_rows"]
+        key = (units, targets, len(targets), births, len(births))
+        return dict(once_for(_CHECKED, key, lambda: self._validate_population(units)))
+
+    def _validate_population(self, units):
         by_id = {u.unit_id: u for u in units}
         _return_need(
             set(by_id) == set(self.factory["targets"]),
             "target membership changed without journaled port rebind",
         )
+        births = dict(self.factory["birth_rows"])
         for uid, u in by_id.items():
             _check_unit(u, u.out)
-            born = dict(self.factory["birth_rows"])[uid]
+            born = births[uid]
             _return_need(
                 tuple(born["w_in"]) == u.w_in
                 and born["sign"] == u.sign

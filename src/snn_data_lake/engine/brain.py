@@ -8481,16 +8481,13 @@ class Brain:
             old = actor.read_held(turns)
             actor.correct_check(turns, old, new)
             tried = trial()
-            staged = {**self._g9_actors, problem_id: tried}
-            before = self.held_output_record(problem_id)
-            unseen = actor.never_taught()
+            saved, unseen = actor.saved_episodes(), actor.never_taught()
+            before = [actor.read_held(ep) for ep in saved]
             was = [actor.read_held(ep) for ep in unseen]
             lessons = tried._correct_lessons(turns, new, actor.last_event_id)
-            after = self.held_output_record(problem_id, staged)
-            at = actor.saved_episodes().index(turns)
-            pairs = zip(before["items"], after["items"], strict=True)
-            moved = [k for k, (b, a) in enumerate(pairs) if k != at and b[0] != a[0]]
-            fixed = after["items"][at][0] == new
+            after, at = [tried.read_held(ep) for ep in saved], saved.index(turns)
+            moved = [k for k, a in enumerate(after) if k != at and a != before[k]]
+            fixed = after[at] == new
             value = {"problem_id": problem_id, "turns": turns, "old": old, "new": new}
             value |= {"teacher": teacher, "time": time}
             changed = [
@@ -8803,15 +8800,14 @@ class Brain:
                 self._g9_retire_pass = self._g9_retire_staged = None
 
     @staticmethod
-    def _g9_held(actor, epoch, rest=None):
-        right = []
-        for ep in epoch:
-            right.append(
-                actor.read_held([[t.text, t.role, None] for t in ep]) == actor.newest_label(ep)
-            )
-            if rest is not None:
-                rest()
-        return tuple(right)
+    def _g9_held(actor, epoch, record=None):
+        """Per item, whether the held read is right; from `record`, the `held_output_record` on these
+        same texts, without reading them again."""
+        if record is not None:
+            answers = [answer for answer, _ in record["items"]]
+        else:
+            answers = [actor.read_held([[t.text, t.role, None] for t in ep]) for ep in epoch]
+        return tuple(a == actor.newest_label(ep) for a, ep in zip(answers, epoch, strict=True))
 
     def _g9_solved_composites_of(self, problem_id):
         """Alpha route piece 2: the SOLVED composite actors that name `problem_id` as a part."""
@@ -9208,12 +9204,24 @@ class Brain:
         on = getattr(self, "_g9_saved", None) is not None
         limited = [p for p in solved if on and "composite" not in actors[p].factory]
         was = self._g9_saved_outputs(actors, limited) if limited else {}
+        # within one trial or one bracket, an actor the last judge staged was read then and is not read
+        # again: had it moved since, the staged read below would differ from that record and refuse
+        # (the records live in the trial or beside the bracket, and go with it)
+        # and practice in pieces keeps none: a tick or chat may come between two judges there
+        # the limited check keeps its own, and nothing it did not read is handed on as read
+        kept = self._g9_judged if self._g9_trial is None else self._g9_trial.get("judged", {})
+        kept = kept if self._practice_rest is None else {}
         records = {
-            p: self.held_output_record(p, **({"items": was[p][0]} if p in was else {}))
+            p: self.held_output_record(p, items=was[p][0])
+            if p in was
+            else kept[p][1]
+            if p in kept and kept[p][0] is actors[p]
+            else self.held_output_record(p)
             for p in solved
         }
         staged = self._g9_population_admit(actors, value, born)
         now_ = self._g9_saved_outputs(staged[0], limited) if limited else {}
+        reread = {}
         items, lost, moved, drive_only = 0, {}, [], []
         for p in solved:
             live, copy_ = actors[p], staged[0][p]
@@ -9221,18 +9229,22 @@ class Brain:
                 before = self._g9_composite_probe(p, {})
                 after = self._g9_composite_probe(p, staged[0])
                 gone = [i for i, (b, a) in enumerate(zip(before, after, strict=True)) if b != a]
+                now = self.held_output_record(p, staged[0])
             else:
                 if p in was:
                     before, after = was[p][1], now_[p][1]
+                    now = self.held_output_record(p, staged[0], now_[p][0])
                 else:
                     (epoch,) = growth_problem(p).teach_epochs(live.factory["seed"], 1)
-                    before = self._g9_held(live, epoch, self._g9_rest_inside)
-                    after = self._g9_held(copy_, epoch, self._g9_rest_inside)
+                    now = self.held_output_record(p, staged[0])
+                    before = self._g9_held(live, epoch, records[p])
+                    after = self._g9_held(copy_, epoch, now)
                 if not any(before):
                     raise PosedRefused(f"shared admit: held read holds no item ({p})")
                 gone = [i for i, (b, a) in enumerate(zip(before, after, strict=True)) if b > a]
             items += len(before)
-            now = self.held_output_record(p, staged[0], *([now_[p][0]] if p in now_ else []))
+            if p not in was:
+                reread[p] = (copy_, now)
             if gone:
                 lost[p] = gone
             elif not compare_held_out(records[p], now, ()):
@@ -9251,6 +9263,10 @@ class Brain:
                 "exact, no tolerance)"
             )
         self._g9_scope_tripwire(staged[0])
+        if self._g9_trial is not None:
+            self._g9_trial["judged"] = reread
+        elif self._g9_bracket is not None:  # a live admit keeps nothing for the next
+            self._g9_judged = reread
         trial = {"judged": solved, "items": items, "lost": 0, "held_out": "unchanged"}
         return staged, trial
 
@@ -9259,16 +9275,17 @@ class Brain:
         a scoped unit's scope may take a non-zero feed from it. The non-owner silence and held reads
         above stay as the behavioural tripwires; this is the structural one. a1-era units (no scope)
         are not checked. Refuses by name."""
+        from functools import partial
+
+        from snn_data_lake.growth.grown_code import once_for
         from snn_data_lake.readout.posed_problem import (
             PosedRefused,
             refuse_scoped_cascade,
             scoped_feed,
         )
 
-        for pid, actor in sorted(registry.items()):
+        def check(pid, actor):
             pop = actor.population
-            if not pop.scopes:
-                continue
             if pop.learned is not None:  # dormancy line: no cascade on a scoped population
                 refuse_scoped_cascade(
                     pop.scopes, [u.unit_id for u in pop.units], pop.learned.factory["attachments"]
@@ -9280,6 +9297,16 @@ class Brain:
                     raise PosedRefused(
                         f"G9_SCOPE_LEAK: {pid} reads unit {pop.units[j].unit_id} outside {scope}"
                     )
+
+        for pid, actor in sorted(registry.items()):
+            pop = actor.population
+            if not pop.scopes:
+                continue
+            # asked before every lesson and read: checked once for one population, feed and scope law
+            attached = () if pop.learned is None else pop.learned.factory["attachments"]
+            key = (pid, scoped_feed, pop.units, actor.feed, attached, len(attached))
+            key += (pop.scopes, len(pop.scopes))
+            once_for(self._g9_tripwired, key, partial(check, pid, actor))
 
     def _g9_apply_source(self, value, *, ticket=None):
         """Append is BEFORE constructor/pool/reader/producer/return/authority mutation."""
@@ -9387,6 +9414,13 @@ class Brain:
         value = self._g9_composite_fill(value, mode)
         value = self._g9_composite_solved(value)
         value = self._g9_trace_marker(value, mode)
+        if type(value) is dict and value.get("op") in (
+            "teach",
+            "read",
+        ):  # before the row is written
+            actor = (self._g9_actors or {}).get(value.get("problem_id"))
+            if actor is not None and type(value.get("turns")) is list:
+                value = {**value, **posed_problem.memory_key(actor.units, value["turns"])}
         if (
             mode == "live"
             and type(value) is dict
@@ -9827,7 +9861,12 @@ class Brain:
 
     def _g9_copy_slice(self, pids):
         """New objects through the actors' own codecs; the copy must equal the original."""
-        from snn_data_lake.readout.posed_problem import GrownPopulation, PosedActor, _need
+        from snn_data_lake.readout.posed_problem import (
+            GrownPopulation,
+            PosedActor,
+            _need,
+            fixed_parts,
+        )
 
         pop = self._g9_population
         population = None if pop is None else GrownPopulation.from_state(copy.deepcopy(pop.state()))
@@ -9836,7 +9875,7 @@ class Brain:
         for pid in pids:
             live = self._g9_actors[pid]
             actors[pid] = PosedActor.restore(
-                copy.deepcopy(live.state_dict()),
+                copy.deepcopy(live.state_dict(), fixed_parts(live.factory)),
                 born,
                 self._reservoir_of,
                 accept_code_change=self._g9_accept_code_change,
@@ -10536,6 +10575,7 @@ class Brain:
                 raise
             finally:
                 self._g9_bracket, self._g9_bracket_ids = None, []
+                self._g9_judged = {}
 
     def _g9_rehearse(self, trial, masked, tickets):
         """Practice in pieces: the trial's ops once more, through the same door, on a new copy of the
@@ -11044,6 +11084,8 @@ class Brain:
         # bracket is open only its own appends pass the common writer (ruling 5D)
         self._g9_trial = None
         self._g9_bracket = None
+        self._g9_tripwired = []  # `_g9_scope_tripwire`: the last two populations it found clean
+        self._g9_judged = {}  # within a bracket: {solved problem: (its staged actor, its record)}
         self._g9_bracket_own = False
         self._g9_bracket_ids = []
         self._g9_bracket_skip = set()

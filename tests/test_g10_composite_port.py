@@ -113,11 +113,12 @@ def test_f5_q_unit_never_spikes_in_another_actors_events_or_held_items(monkeypat
         a, b = _quiet_parts(brain)
         q = _bind_q(brain, w_target=0.9)
         assert all(w == 0.0 for w in q.segment_units()[0].w_in)
-        fired = []
-        real = grown_code.latencies
+        fired, asked = [], []
+        real = grown_code.kept_latencies
 
         def spy(units, *args, **kwargs):
             out = real(units, *args, **kwargs)
+            asked.append(40 in [u.unit_id for u in units])
             fired.extend(
                 lat
                 for u, lat in zip(units, out, strict=True)
@@ -125,11 +126,12 @@ def test_f5_q_unit_never_spikes_in_another_actors_events_or_held_items(monkeypat
             )
             return out
 
-        monkeypatch.setattr(grown_code, "latencies", spy)
+        monkeypatch.setattr(grown_code, "kept_latencies", spy)
         for x in (brain._g9_actors["ii.xor"], brain._g9_actors["ii.twin"]):
             for _ in range(3):
                 brain.learn_part_d_episode(x.factory["problem_id"], _episode(), **_masks(x))
             _held(x)
+        assert any(asked)  # the spy sat on the reads, and Q's unit was in them
         assert fired == []
 
 
@@ -296,11 +298,12 @@ def _literal_vs_cold(brain, p_ids):
         (epoch,) = PROBLEMS[pid].teach_epochs(0, 1)
         return [[[t.text, t.role, None] for t in ep] for ep in epoch]
 
-    fired = set()
-    real = grown_code.latencies
+    fired, asked = set(), set()
+    real = grown_code.kept_latencies
 
     def spy(units, *args, **kwargs):
         out = real(units, *args, **kwargs)
+        asked.update(u.unit_id for u in units)
         fired.update(
             u.unit_id
             for u, t in zip(units, out, strict=True)
@@ -308,14 +311,15 @@ def _literal_vs_cold(brain, p_ids):
         )
         return out
 
-    grown_code.latencies = spy
+    grown_code.kept_latencies = spy
     try:
         for qa in eps(Q):
             for pa in eps(PARTS[0]):
                 for pb in eps(PARTS[1]):
                     brain.compose_held_read(Q, [pa, pb], qa)
     finally:
-        grown_code.latencies = real
+        grown_code.kept_latencies = real
+    assert set(p_ids) <= asked  # the spy sat on the reads
     return sorted(fired), q.fires_on_taught(p_units)
 
 

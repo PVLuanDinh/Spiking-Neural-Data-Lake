@@ -1561,6 +1561,16 @@ def posed_source(value):
                 and value.get("read_v") == 2,  # a cold read only: the port is restored after it
                 "silenced: a sorted non-empty list of distinct unit ids, on a read_v 2 read",
             )
+        if "memory" in value:  # G3 memory units: the digest of the turns they step, before the step
+            from snn_data_lake.growth.grown_code import turns_digest
+
+            extra.add("memory")
+            need(
+                type(value["turns"]) is list
+                and all(type(t) is list and len(t) == 3 for t in value["turns"])
+                and value["memory"] == turns_digest(value["turns"]),
+                "stale_state: the row's turns are not the ones its memory units stepped",
+            )
         base = set(value) - extra
         need(
             base == pose
@@ -1897,6 +1907,14 @@ def posed_source(value):
 _UNIT_KEYS = frozenset({"unit_id", "w_in", "threshold", "window", "sign", "out", "active"})
 #: grown cascade, 2026-12-05: the link keys, written only for a unit with links
 _LINK_UNIT_KEYS = frozenset({"pre", "depth", "chain"})
+
+
+def memory_key(units, turns):
+    """What a teach or read of `turns` says beside them where a memory unit is among `units`: the digest of the
+    turns that unit will step (g3-growth-loop.md, amendment 2026-12-28). {} without one."""
+    from snn_data_lake.growth.grown_code import turns_digest
+
+    return {"memory": turns_digest(turns)} if any(u.cell for u in units) else {}
 
 
 def unit_rows(units):
@@ -2962,6 +2980,13 @@ def population_prefix_holds(before, population):
     )
 
 
+def fixed_parts(factory):
+    """A `copy.deepcopy` memo that hands on the bound schedule and projections themselves (see
+    `PosedActor._factory_copy`: nothing edits them after the bind)."""
+    bound = factory.get("engine_binding") or {}
+    return {id(bound[k]): bound[k] for k in ("schedule", "projections") if k in bound}
+
+
 def _population_field(name):
     return property(
         lambda self: getattr(self.population, name),
@@ -3019,7 +3044,7 @@ class PosedActor:
         )
         _need(tp.growth_refusal(factory["problem_id"]) is None, "registered problem")
         compose_bind_check(factory)
-        self.factory = copy.deepcopy(factory)
+        self.factory = copy.deepcopy(factory, fixed_parts(factory))
         if self._path() is not None:  # a G9 path arm may change this problem's encoder
             reservoir_of = self._path().carrying(self.factory, reservoir_of)
         self.reader = OwnedPartDReader(
@@ -3102,6 +3127,10 @@ class PosedActor:
             "FEED_LAW_PULSE: the birth rows and the binding name different feed laws",
         )
         self.population.equal_pulse = frozenset(v3)
+        _need(
+            all(u.unit_id in v3 for u in self.units if u.cell),
+            "MEMORY_PULSE: a memory unit is heard under join_law_ordinal.v3 only",
+        )
         feed = np.asarray(factory["w_feed"])
         _need(
             feed.dtype.kind in "fiu"
@@ -3283,6 +3312,7 @@ class PosedActor:
                             u.sign,
                             list(u.out),
                             u.active,
+                            *([u.cell] if u.cell else []),
                         ]
                         for u in sorted(self.units, key=lambda u: u.unit_id)
                     ]
@@ -3435,12 +3465,11 @@ class PosedActor:
                 v.n = len(self.port.rows)
 
     def _factory_copy(self):
-        """A copy of the factory for a snapshot or a saved state. The bound schedule and projections
-        go in by reference: nothing edits them after the bind, and every taught text takes several
-        copies of every actor (G3 growth rehearsal, 2026-12-23: over half the teaching time)."""
-        bound = self.factory.get("engine_binding") or {}
-        fixed = [bound[k] for k in ("schedule", "projections") if k in bound]
-        return copy.deepcopy(self.factory, {id(x): x for x in fixed})
+        """A copy of the factory for a snapshot, a saved state or a restaged actor. The bound schedule
+        and projections go in by reference: nothing edits them after the bind, and every taught text
+        takes several copies of every actor (G3 growth rehearsal, 2026-12-23: over half the teaching
+        time)."""
+        return copy.deepcopy(self.factory, fixed_parts(self.factory))
 
     def snapshot(self):
         if self.shared:  # P3: the population (units, feed, learned half) is the Brain's snapshot
@@ -3540,6 +3569,11 @@ class PosedActor:
         # The owner runs it BEFORE the common writer appends (a deterministic input error must
         # not become an immortal unreplayable event); replay runs it again through `_effect`.
         posed_source(value)
+        if value["op"] in ("teach", "read"):
+            _need(
+                ("memory" in value) == any(u.cell for u in self.units),
+                "MEMORY_ROW: a row names its turns' digest exactly when a memory unit is there",
+            )
         if self.reader.code is not None and value["op"] in ("teach", "read"):
             self._event_percept_check(value)
         if value["op"] == "solved":
@@ -3686,23 +3720,33 @@ class PosedActor:
         `units` (G10 E5.10 r1, B fold 1): the routing record's silenced copy of `self.units` (same ids,
         same order); None = `self.units`. Returns (the last turn's features, its ranks, its unit
         crossings)."""
-        from snn_data_lake.growth.grown_code import latencies, segment_psp
+        from snn_data_lake.growth.grown_code import _psp, kept_latencies
+        from snn_data_lake.growth.neuron_zoo import MemoryCells
         from snn_data_lake.instruments import g5_readout_cells as cells
         from snn_data_lake.readout import inseparable_problem as ip
 
         units = self.units if units is None else units
+        memory = MemoryCells(units)  # new cells: their state starts with the episode
+        plain = [u for u in units if not u.cell] if memory.units else units
         features, ranks, crossing = None, None, None
-        for text, _role, _target in turns:
+        for text, role, _target in turns:
             lesson = None if _target is None else self.teaches  # a read's turns carry no label
             ranks = ip.ranks(text)
             crossing = dict(
                 zip(
-                    (u.unit_id for u in units),
-                    latencies(units, ranks, tau, afferents=afferents),
+                    (u.unit_id for u in plain),
+                    kept_latencies(plain, ranks, tau, afferents=afferents),
                     strict=True,
                 )
             )
-            phi = segment_psp(units, ranks, tau, self.factory["t_post_g"], afferents=afferents)
+            t_post = self.factory["t_post_g"]  # phi: `segment_psp` on the latencies just taken
+            phi = [0.0 if t is None else _psp(t_post - t, tau) for _, t in sorted(crossing.items())]
+            if memory.units:  # their one step of this turn; a spike is one equal pulse
+                heard = dict(zip(crossing, phi, strict=True))
+                fired = memory.step(text, role)
+                crossing |= {k: 1 if spike else None for k, spike in fired.items()}
+                heard |= {k: float(spike) for k, spike in fired.items()}
+                phi = [heard[u.unit_id] for u in units]
             flat = self.population.equal_pulse
             if flat:  # join_law_ordinal.v3: a unit that fired delivers 1, whatever its step
                 phi = [
@@ -3710,11 +3754,14 @@ class PosedActor:
                     for u, p in zip(units, phi, strict=True)
                 ]
             rows = self.feed
-            if self.population.scopes:  # a2: a column feeds only the readers in its unit's scope
-                rows = scoped_feed(rows, self.population.unit_scopes(), self.factory["problem_id"])
-            hot = [(j, p) for j, p in enumerate(phi) if p]  # a silent unit adds exactly 0.0
             _need(all(len(row) == len(phi) for row in rows), "one feed column per unit")
-            feed = [sum((row[j] * p for j, p in hot), 0.0) for row in rows]
+            hot = [j for j, p in enumerate(phi) if p]  # a silent unit adds exactly 0.0
+            rows = [[row[j] for j in hot] for row in rows]
+            if self.population.scopes:  # a2: a column feeds only the readers in its unit's scope
+                scopes = [self.population.scopes.get(units[j].unit_id) for j in hot]
+                rows = scoped_feed(rows, scopes, self.factory["problem_id"])
+            drive = [phi[j] for j in hot]
+            feed = [sum((v * p for v, p in zip(row, drive, strict=True)), 0.0) for row in rows]
             # a line joined after this actor's feed was drawn takes no drive from it: the zero
             # row join_fed_unit gives every other feed (growable.grow_rows)
             feed += [0.0] * (pool.n - len(feed))
@@ -4332,7 +4379,11 @@ class PosedActor:
             # H: taught episodes carry return arrivals by design; a judged read is cold. It runs on
             # the port with pending, pre and post empty, and the port (weights, eligibility, clock,
             # last event) and the actor clock are restored after, so it neither sees nor leaves carry.
-            cold = (copy.deepcopy(self.port.state_dict()), self.clock)
+            # Shared population: the episode half is all a read can move (`snapshot` rests on it too).
+            port = (
+                self.port.episode_state() if self.shared else copy.deepcopy(self.port.state_dict())
+            )
+            cold = (port, self.clock)
             self.port.pending.clear()
             # merge with port step 2d-i: pre/post are SparseRows; clear() = every row None, same length
             self.port.pre.clear()
@@ -4347,7 +4398,9 @@ class PosedActor:
             if units is not None:  # only a silenced read swaps; a teach's unit updates stand
                 self.units = units
             if cold is not None:
-                self.port.load_state_dict(cold[0])
+                (self.port.load_episode_state if self.shared else self.port.load_state_dict)(
+                    cold[0]
+                )
                 self.clock = cold[1]
 
     def _pose(self, value, *, event_id):
@@ -4537,6 +4590,7 @@ class PosedActor:
         conditions (freeze_set's function; also step 2d-i's admission assertion: a second bind's
         units must be silent on every solved problem's taught texts)."""
         from snn_data_lake.growth.grown_code import latencies
+        from snn_data_lake.growth.neuron_zoo import MemoryCells
         from snn_data_lake.readout import inseparable_problem as ip
         from snn_data_lake.readout import taught_problems as tp
 
@@ -4546,10 +4600,13 @@ class PosedActor:
             self.factory["seed"], 1
         )
         tau, fired = self.reader.learner.tau, set()
+        plain = [u for u in units if not u.cell]
         for episode in epoch:
+            memory = MemoryCells(units)
             for turn in episode:
-                crossing = latencies(units, ip.ranks(turn.text), tau, afferents={})
-                fired |= {u.unit_id for u, t in zip(units, crossing, strict=True) if t is not None}
+                crossing = latencies(plain, ip.ranks(turn.text), tau, afferents={})
+                fired |= {u.unit_id for u, t in zip(plain, crossing, strict=True) if t is not None}
+                fired |= {k for k, spike in memory.step(turn.text, turn.role).items() if spike}
         return sorted(fired)
 
     def may_fire_on_taught(self, units, bound):
@@ -4557,6 +4614,7 @@ class PosedActor:
         drive plus `bound[unit_id]` (the most any carried afferents can add, `afferent_bound`) reaches
         threshold at some step of the window on some taught text of this problem. A superset of
         `fires_on_taught` (the bound is >= 0), so it covers cold (judged) and carried reads alike.
+        No afferent reaches a memory unit's cell, so `fires_on_taught` itself answers for one.
         Ranks are computed once per distinct text."""
         from snn_data_lake.growth.grown_code import _drive
         from snn_data_lake.readout import inseparable_problem as ip
@@ -4566,11 +4624,12 @@ class PosedActor:
             self.factory["seed"], 1
         )
         texts = dict.fromkeys(turn.text for episode in epoch for turn in episode)
-        tau, fired = self.reader.learner.tau, set()
+        tau = self.reader.learner.tau
+        fired = set(self.fires_on_taught([u for u in units if u.cell]))
         for text in texts:
             ranks = ip.ranks(text)
             for u in units:
-                if u.active and u.unit_id not in fired:
+                if u.active and not u.cell and u.unit_id not in fired:
                     if any(
                         _drive(u, ranks, tau, t) + bound[u.unit_id] >= u.threshold
                         for t in range(1, u.window + 1)
@@ -4610,13 +4669,18 @@ class PosedActor:
 
         learner = self.reader.learner
         items = []
+        learner.__dict__["_g9_capture"] = []  # in the copy, as it is in every read below
+        try:
+            snap = self.snapshot()  # one for every read: each leaves the actor as it found it
+        finally:
+            learner.__dict__.pop("_g9_capture", None)
         with threadpool_limits(limits=1):  # B low 2: the key's "blas1"
             for k, turns in enumerate(episodes):
                 capture = []
                 learner.__dict__["_g9_capture"] = capture
                 try:
                     answer = self.read_held(
-                        turns, parts=None if parts_list is None else parts_list[k]
+                        turns, parts=None if parts_list is None else parts_list[k], snap=snap
                     )
                 finally:
                     learner.__dict__.pop("_g9_capture", None)
@@ -4624,15 +4688,18 @@ class PosedActor:
                 items.append([answer, [float(x).hex() for x in capture[-1]]])
         return items
 
-    def read_held(self, turns, *, pool=None, left_units=(), return_neutered=False, parts=None):
+    def read_held(
+        self, turns, *, pool=None, left_units=(), return_neutered=False, parts=None, snap=None
+    ):
         """R4's read: this actor's answer to one label-free episode with learning OFF, on a
         reset fork of `pool` (a staged copy, e.g. one with a leave applied) or of THE reservoir.
         No event, no journal row; every carrier it touched is rolled back. `left_units` names
         the units the copy has left: the read is taken as if each were already marked left
         (the leave wrapper judges BEFORE it commits mark_left), and the marks roll back too.
         `parts` (alpha route r1 section 4, a composite actor only): the parts' own cold held
-        answers, in part order, delivered at the pinned offsets; required on a composite actor."""
-        snap = self.snapshot()
+        answers, in part order, delivered at the pinned offsets; required on a composite actor.
+        `snap`: this actor's `snapshot()` as it stands, for a caller with many reads in a row."""
+        snap = self.snapshot() if snap is None else snap
         afferents = None
         try:
             # the units under trial: in the staged copy, not in THE reservoir (B low 4)
@@ -4666,6 +4733,7 @@ class PosedActor:
                 "neuron_mask": [True] * len(self.reader.learner.neurons),
                 "return_mask": [True] * (0 if self.port is None else len(self.port.rows)),
                 "return_neutered": return_neutered,
+                **memory_key(self.units, turns),
                 "read_v": 2,
             }
             comp = self.factory.get("composite")
@@ -4852,7 +4920,7 @@ class PosedActor:
         fields from the row, every new output circuit eligible (owner1038), old masks kept."""
         from snn_data_lake.readout import _IXN_INTENTS
 
-        factory = copy.deepcopy(self.factory)
+        factory = self._factory_copy()
         for key in ("units", "birth_rows", "w_feed", "attachments"):
             factory[key] = copy.deepcopy(value[key])
         new_ids = [r["unit_id"] for r in value["units"]]
@@ -4881,7 +4949,7 @@ class PosedActor:
         # re-cut dev finding, 2026-12-07: it refused "factory fields" on every shared admit)
         mark = factory.get("composite_solved")
         staged = type(self)(
-            copy.deepcopy({k: v for k, v in factory.items() if k != "composite_solved"}),
+            {k: v for k, v in factory.items() if k != "composite_solved"},  # it takes a copy
             birth_records,
             self.reader.reservoir_of,
             population,
@@ -5177,8 +5245,8 @@ def sync_actor_context(ixn, actors):
     _need(
         len(updated) == len(seg)
         and all(
-            (a.unit_id, a.w_in, a.threshold, a.window, a.sign, a.active)
-            == (b.unit_id, b.w_in, b.threshold, b.window, b.sign, b.active)
+            (a.unit_id, a.w_in, a.threshold, a.window, a.sign, a.active, a.cell)
+            == (b.unit_id, b.w_in, b.threshold, b.window, b.sign, b.active, b.cell)
             for a, b in zip(seg, updated, strict=True)
         ),
         "chat changed immutable population",

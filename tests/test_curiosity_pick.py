@@ -368,11 +368,15 @@ def test_corrections_of_a_picked_problem_survive_a_crash(small):
             actor = brain._g9_actors[TWO]
             assert actor.reader.solved is not None and len(actor.saved_episodes()) == 26
             assert brain._flush_interaction_learner()
-            for turns in actor.saved_episodes()[:4]:
-                new = next(x for x in actor.reader.labels if x != actor.read_held(turns))
-                brain.correct_posed(TWO, turns, new, **who)
+
+            def correct(turns):
                 actor = brain._g9_actors[TWO]
-            digest = actor.held_digest()
+                new = next(x for x in actor.reader.labels if x != actor.read_held(turns))
+                return brain.correct_posed(TWO, turns, new, **who)["op"]
+
+            for turns in actor.saved_episodes()[:4]:
+                correct(turns)
+            digest = brain._g9_actors[TWO].held_digest()
             brain._r2_close("constructed_crash", RuntimeError("after the corrections"))
             vars(tp.GS_PROBLEMS[TWO]).pop("_items", None)  # a fresh process has not met the picker
             _close_for_restart(brain)
@@ -380,5 +384,7 @@ def test_corrections_of_a_picked_problem_survive_a_crash(small):
             assert brain._r2_fault is None and not brain._g9_refused
             actor = brain._g9_actors[TWO]
             assert actor.held_digest() == digest and len(actor.saved_episodes()) == 26
+            # by day, before any night narrows it again: judged on the same 26 texts
+            assert [correct(turns) for turns in actor.saved_episodes()[6:8]] == ["correct"] * 2
         finally:
             brain.close()

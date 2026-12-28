@@ -60,7 +60,7 @@ the other saved texts repaired that every time. So the plain lessons go first an
 2. **Never-taught answers can change.** They are counted and named, not guarded: a change there can be the correction spreading
    correctly. A limit is owed before live use.
 3. **No grown units in the looks.** raw is here for grown problems, so its counted test must use one with grown units.
-4. **No counted test yet.** It needs fresh seeds, a freeze and both signatures: vrls160 and raw, each with its own verdict, with
+4. **The counted test** is done: ROW-RESULT-1228.md, MET for both readers. It needed fresh seeds, a freeze and both signatures: vrls160 and raw, each with its own verdict, with
    the never-taught counts printed beside the `same` control.
 5. **A correction can be refused for good** when two texts look alike to the reader. The held row names them; growth or the
    rule step would have to answer it.
@@ -78,6 +78,9 @@ This design makes no claim from a run. The looks use 16 spent seeds x 32 correct
 8. **PR 247 keeps a solved problem's answers in memory (`_said`).** A correction in the same process would leave them stale. Nobody
    does both today; whoever merges the two clears that cache on a `correct` row (reviewer F).
 9. **The census of taught-label reads sees `.label` only,** not a label read as `[2]` (reviewer E).
+10. **More than eight corrections in a row:** changed never-taught answers add up, and later corrections need more lessons, so some may
+   be refused (stops: 1,600 lessons on the text, 50 passes over the others). Practice with all 32 texts, in two orders: look 6 in
+   RESULT-1228.md.
 
 ## What it may claim
 "Changes that answer only" is for problems like c1d, 32 texts taught many times each. On i.S1C0 with 16 fillers, extra lessons
