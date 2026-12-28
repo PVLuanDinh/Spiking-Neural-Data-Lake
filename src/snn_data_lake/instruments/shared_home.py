@@ -102,6 +102,7 @@ def pose(
     ledger = grower.ledger
     solved = _solved(ledger, problem_id)
     factory, kw = _start_factory(brain, problem_id, seed)
+    practice_rest(brain, long=True)
     kw["teach_schedule"] = tuple(
         tuple(tuple(e) for e in epoch)
         for epoch in problem.teach_epochs(seed, tp.GS_ATTEMPTS * epochs)
@@ -109,6 +110,7 @@ def pose(
     kw["projections"], kw["feed_law"] = fr.apply_feed_law(
         brain.reservoir, seed, problem_id, gc.BATCH, kw["projections"], name="join_law_ordinal.v3"
     )
+    practice_rest(brain, long=True)
     kw["growth_fix"] = {"source": source, "check": exam, "fit_epochs": epochs}
     if quiet is not None:
         kw["growth_fix"]["quiet"] = quiet
@@ -482,7 +484,9 @@ def teach(
         faulted = {r["start"] for r in _rows(ledger, problem_id, FAULT_KIND)}
         n = len(_rows(ledger, problem_id, START_KIND)) - 1
         keep = bool(last and last.get("pieces")) and n not in faulted
+        practice_rest(brain, long=True)
         loop = pose(brain, problem_id, seed, exam, source, quiet, floor, core, keep)
+        practice_rest(brain, long=True)
         loop.learner.lesson_notes, posed = notes, True
         while rec is None or next_draw():
             if next_draw():  # also at the start: a restart between two draws goes on with the next
@@ -558,12 +562,12 @@ class Pieces:
             self._turn.wait()
         self._left = self.size
 
-    def rest(self):
+    def rest(self, long=False):
         if (
             threading.current_thread() is not self._thread
         ):  # a read of someone else's, between pieces
             return
-        self._left -= 1
+        self._left -= self._left if long else 1
         if self._left <= 0:
             self._go = False
             self._turn.notify_all()

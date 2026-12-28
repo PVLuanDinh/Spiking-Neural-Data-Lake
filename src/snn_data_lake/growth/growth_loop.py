@@ -2112,6 +2112,7 @@ class GrowthLoop:
                         return self._paused()
                     self.ledger.new_teaching(self.problem_id)  # (p) 14 point 4: only here
                     continue
+                getattr(self.learner, "between_batches", lambda: None)()
                 if not self._grow():
                     return self._paused()
                 idle = 0
@@ -2342,11 +2343,12 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
     return tuple(right)
 
 
-def practice_rest(owner):
-    """Night practice in pieces (`shared_home.Pieces`) may stop here for a tick. Else nothing."""
+def practice_rest(owner, long=False):
+    """Night practice in pieces (`shared_home.Pieces`) may stop here for a tick. Else nothing.
+    `long`: what was just done took seconds, not one lesson's time, so the piece ends here."""
     stop = getattr(owner, "_practice_rest", None)
     if stop is not None:
-        stop()
+        stop(long)
 
 
 def _pose_batch(ledger, problem_id, named):
@@ -2812,6 +2814,10 @@ class CanonicalGrowthAdapter:
             first = 1 if spent > carried else FLOOR_UNITS // SHARED_BATCH
         owner._g9_trial_open(self.problem.id, first)
         self._trial = owner._g9_trial
+
+    def between_batches(self):
+        """Before a batch is drawn, no row of it written."""
+        practice_rest(self._engine_binding["owner"], long=True)
 
     def trial_take_up(self, batches):
         """Practice in pieces, after a restart: the unfinished trial's batches go into a new trial as
