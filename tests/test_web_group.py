@@ -189,6 +189,9 @@ def test_a_group_of_recipes_is_never_told_its_parts_answers(learned):
         ("Elbrus", "Elbrus's top", True),
         ("Ur", "is it during the day", False),
         ("Eton", "is it older than Eton?", True),
+        ("Mont Blanc", "is Mont  Blanc high", True),
+        ("Mont Ventoux", "is Mont-Ventoux high", True),
+        ("Zürich", "is Zu\u0308rich high", True),  # the same letter written as u and two dots
     ],
 )
 def test_a_lesson_that_names_something_with_a_web_row_is_refused(learned, name, text, held):

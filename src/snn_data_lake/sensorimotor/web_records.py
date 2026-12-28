@@ -28,6 +28,7 @@ import hashlib
 import json
 import re
 import sys
+import unicodedata
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -487,6 +488,13 @@ def names(path=None):
     rows = [row for row in _stored(path) if row]
     rows += [heard for row in rows if row.get("schema") == ANSWER for heard in row["heard"]]
     return {row["name"] for row in rows if type(row.get("name")) is str}
+
+
+def words(text):
+    """The words of `text` in one plain form, a space around each: a name is found whatever the capitals, the
+    spaces or hyphens between its words, or the way an accent is typed."""
+    plain = unicodedata.normalize("NFC", text).casefold()
+    return f" {' '.join(re.findall(r'\w+', plain))} "
 
 
 def leave_list(known, overdue, recipes=None):

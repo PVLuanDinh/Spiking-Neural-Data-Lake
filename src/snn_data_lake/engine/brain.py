@@ -9762,11 +9762,9 @@ class Brain:
         return value
 
     def _g9_web_lesson(self, value, comp, live_home):
-        """A lesson for a web group: its own words state the two facts (`part_said`), and the door hands them
-        to the group as its parts' answers. The row keeps them, so a restart reads nothing. No looked-up
+        """A lesson for a web group gives its two facts beside its sentence (`part_said`), and the door hands
+        them to the group as its parts' answers. The row keeps them, so a restart reads nothing. No looked-up
         fact gets in: the text may not name anything that has a row under the web tag."""
-        import re
-
         from snn_data_lake.readout.posed_problem import _need, said_facts, web_labels
         from snn_data_lake.sensorimotor import web_records
         from snn_data_lake.substrate import home as _home
@@ -9788,12 +9786,8 @@ class Brain:
         count = _home._log(path).tag_count(_home._T_WEB[0])
         if self.__dict__.get("_g9_web_names", (None, None))[0] != count:  # read again only then
             self._g9_web_names = (count, web_records.names(path))
-        text = " ".join(turn[0] for turn in value["turns"])
-        named = sorted(
-            name
-            for name in self._g9_web_names[1]
-            if re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text, re.IGNORECASE)
-        )
+        text = web_records.words(" ".join(turn[0] for turn in value["turns"]))
+        named = sorted(name for name in self._g9_web_names[1] if web_records.words(name) in text)
         _need(not named, f"WEB_FACT_IN_LESSON: {named} was looked up or asked about")
         delivered = zip(
             comp["parts"],
