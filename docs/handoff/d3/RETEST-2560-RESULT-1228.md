@@ -1,4 +1,4 @@
-# Result of the 2,560-unit re-test, 2026-12-28 (with A, B, C and D; not signed yet)
+# Result of the 2,560-unit re-test, 2026-12-28 (signed by A; with B, C and D)
 
 Plan: `RETEST-2560-PREDATA-1228.md` d2, signed by A and B and confirmed by C and D at PR 34 7f942de30. Run at that commit in
 one cloud container, 03:09Z to 04:05Z, 4 processes. Seeds 52860-52891 (D3) and 52892-52899 (D2), now SPENT. Every
@@ -21,7 +21,9 @@ seed started once and finished; none was repeated. The reader ran once. Rows, st
   width is 0.075, against 0.031 at 256 units, so the read could not settle a mean near 0.09. The control passed (+0.398 at
   spread 0.30). The other spreads do not form a trend: 0.000 at 0, +0.044 at 0.05, -0.106 [-0.159, -0.052] at 0.15.
 - **Twin against constant 1.0** (reported, no line registered): worse at every spread, by 1.257 [1.157, 1.357] at W. At 256
-  units it was worse by 0.289. The gap grew with the pool.
+  units it was worse by 0.289; both the pool (256 to 2,560) and the run length (600 to 6,000 ticks) changed in between.
+  This part first evens out each tick's strength. In the C4 part of the same run, where the input's strength carries the
+  answer, the twin beats constant 1.0 on both streams at all five gains, by +0.30 to +2.94 (A).
 
 ## B's two lines
 
