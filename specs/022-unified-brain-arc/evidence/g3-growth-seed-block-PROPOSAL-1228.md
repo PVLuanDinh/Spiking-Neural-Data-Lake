@@ -12,7 +12,7 @@ Growth tests take their seeds from 9000-9999. After the next test about 97 to 12
 
 Growth tests are test brains only, **never a living brain**: the stop at batch 64 would stop a living brain from growing. **G10's exam is a user of this block too** (`g10-exam-seeds-DRAFT-1228.md` r2, PR 92). Its share is the last 101 of the 648 clean seeds, 872640 to 879936 as the check script lists them. G3's tests take from the front: 547 seeds, 832064 to 872576. Neither takes from the other's share without a dated line here. G10's exam opens its seeds in order and gives unopened ones back.
 
-**Each plan lists its seeds from the clean list. Before its claim it shows, from the budget the ledger really opens and by the count it uses, that no brain can need 64 batches.** Today it is 15 per problem.
+**Each plan lists its seeds from the clean list. Before its claim it shows, from the budget the ledger really opens and by the count it uses, that no brain can need 64 batches.** Today it is 15 per problem. It also says how a void problem is counted (it is neither solved nor unsolved), whether later problems of that brain still count, and it lists each void one by name (reviewers E and F).
 
 This is the rule you signed for G9's block on 2026-12-24 (`g9-seed-block-PROPOSAL-1224.md`), with another range. SEEDS.md line 281 (2026-12-28) reserves the range. **The keeper's search of the remaining PC folders is still open,** and no seed is claimed before it ends.
 
