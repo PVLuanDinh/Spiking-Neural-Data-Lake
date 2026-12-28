@@ -675,7 +675,7 @@ The owner chose "Switch it off (recommended)" on a card with two options (the ot
   not as a new result. Section L's records stay readable at their own head and pin. The test that compares a real
   brain with the attempt's sweep now turns the prune on for itself.
 
-## O. Amendment M's dev check moves to the cloud (DATED PRE-DATA AMENDMENT, 2026-12-28; NOT IN FORCE until reviewers A and B both confirm; none of the 24 runs has started)
+## O. Amendment M's dev check moves to the cloud (DATED PRE-DATA AMENDMENT, 2026-12-28; NOT IN FORCE until reviewers A and B both confirm this text; none of the 24 runs has started)
 
 Why: the owner asked on 2026-12-28 to "Run as much as you can on the cloud". Section M(e) allows one freeze only
 (`freeze-3.json`, the PC's native build), and a cloud run refuses under it. So the move needs this amendment.
@@ -684,14 +684,26 @@ Why: the owner asked on 2026-12-28 to "Run as much as you can on the cloud". Sec
   as `freeze-3.json`; `build_fp` and `pyd_sha256` are the cloud container's Linux build. Head 59ded8b82,
   `run_ey_dev.py.txt`, seeds 12001-12008, the arms, 900 ticks and one job at a time are unchanged.
   `OMP_NUM_THREADS=2`, as in the counted read.
-- **What replaces what:** this is the ONE dev check. The PC run is withdrawn before it starts, so there are never two
-  results to choose between. `freeze-3.json` stays in the record, unused.
-- **What the platforms share and do not (measured first, on spent seeds 12011, 12013, 12016, 12018, live arm only, no
-  difference between arms looked at):** P-DP, P-LL, P-LAKE and P-SR removals, the P-LL level and scores, nights and
-  night ticks are equal to the PC's records. P-EY is not: its refit scores differ on nearly every refit and its
-  removals on all four seeds. The cloud equals itself on a repeat (12011, 12013; one thread or the default).
-- **What the result may be used for:** the SD, the seed count and `twin_loses` are read on cloud numbers, paired
-  within one machine. They plan a P-EY read made in the cloud. They do not plan one made on the PC; if the reserve
-  ever opens (section M(f)), it is read in the cloud under this platform or needs a new dev check.
+- **The brain must have the PC's trained perception files.** `eprop_nmnist.pt` and `eprop_shd.pt` are kept out of
+  git, so a fresh container has none, and the brain falls back to its simple senses without stopping. The first text
+  of this section (10e655862) was measured in that state, by my mistake: P-EY's pooled refit score was then 27 to 32
+  percentage points below the PC's on three of four spent seeds. `preflight_cloud.py.txt` refuses unless all four
+  files have the PC's sha256 and a brain built here reports the tier `eprop-snn`.
+- **One container (reviewer A).** All 24 runs are made in one container. The preflight writes the processor, numpy, its
+  maths library with the core type it chose, and the thread count to `machine.json`. If the container is lost
+  midway, nothing is finished elsewhere: stop, and go to A and B.
+- **One result (reviewers A and B).** This is the ONE dev check. Before the first run, the coordinator passes on the
+  keeper's word that the PC never started it and has taken it off its list; the time of that word is written here.
+  If the PC did start it, this section is void.
+- **How close the two machines are, with the files in place** (live arm only, spent seeds 12011, 12013, 12016, 12018;
+  no difference between arms looked at). P-DP, P-LL, P-LAKE and P-SR removals, the P-LL level and scores, nights
+  and night ticks equal the PC's records on all four. P-EY's refit scores are equal on 12011 and 12018. On 12013
+  and 12016 most refits differ (19 and 18 of 22), by up to 15 and 25 points on one refit, and the pooled score by
+  -3.2 and +2.9 points. P-EY units cut, cloud and PC, seed by seed: 36 and 36, 9 and 9, 11 and 7, 1 and 1. If the SD we get is about that size, the choice of machine moves the score as much as
+  pruning might, and that is said beside the count (reviewer B). It changes no rule.
+- **What the result may be used for:** it plans a P-EY read made in the cloud, on the same recorded facts, or a new dev
+  check. It opens nothing for the PC. The owed row names the platform and says "harm not measured, on either
+  machine": the live brain runs on the PC.
 - **Unchanged:** every closing rule of section M, the expected end (INCONCLUSIVE), what nobody works out, the shut
-  reserve, and that no error is rerun.
+  reserve 12021-12028, and that no error is rerun. The 24 records, `starts.txt`, `machine.json` and `result.json` are
+  committed and go to A and B before the owner.

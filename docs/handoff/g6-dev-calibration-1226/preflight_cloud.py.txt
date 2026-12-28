@@ -1,0 +1,58 @@
+"""Amendment O's check before the P-EY dev check runs in the cloud: the four perception files are the PC's, a
+brain built here reports the trained tier, and the machine's facts go to OUTDIR/machine.json. Refuses otherwise,
+and refuses a machine.json that names another machine (a lost container is never finished on another one).
+
+  python docs/handoff/g6-dev-calibration-1226/preflight_cloud.py.txt OUTDIR   (then run_ey_dev.py.txt)
+"""
+
+import contextlib
+import io
+import json
+import os
+import platform
+import sys
+from pathlib import Path
+
+import numpy as np
+
+from snn_data_lake.engine import brain as engine
+
+SHA = {
+    "models/eprop_nmnist.pt": "9b471619e39acfa03731b5817e324218ec2eac525844ab9dd528dc2f872cf9d3",
+    "models/eprop_shd.pt": "6b32f9eb38beeca391e8e95cfa3f3821f1213e1a286f2301066d6816f04b97d5",
+    "models/nmnist_pack.npz": "9863a50ead6190ae94673c9687284b834a3e2de8aea2cb0c2c8d60faf06d385d",
+    "models/shd_pack.npz": "295eef1755e2993ab5a77dcfb8f7f8cf3624181b50772d1fe4ca1bfc66e87c3a",
+}
+for env, rel in engine._PERCEPTION_ASSETS:
+    got = engine._asset_sha(engine._model_asset(env, rel))
+    if got != SHA[rel]:
+        raise SystemExit(f"{rel} is {got}, not the PC's file: refused")
+brain = engine.make_brain(seed=12031, persist=False)
+try:
+    tier = brain.state()["perception_tier"]
+finally:
+    brain.close()
+if tier != "eprop-snn":
+    raise SystemExit(f"the brain's perception tier is {tier}: refused")
+blas = io.StringIO()
+with contextlib.redirect_stdout(blas):
+    np.show_runtime()
+cpu = Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines()
+facts = {
+    "cpu": next(ln.split(":", 1)[1].strip() for ln in cpu if ln.startswith("model name")),
+    "host": Path("/etc/hostname").read_text(encoding="utf-8").strip(),
+    "boot_id": Path("/proc/sys/kernel/random/boot_id").read_text(encoding="utf-8").strip(),
+    "platform": platform.platform(),
+    "numpy": np.__version__,
+    "numpy_runtime": blas.getvalue(),
+    "OMP_NUM_THREADS": os.environ.get("OMP_NUM_THREADS"),
+    "perception_tier": tier,
+    "perception_files": SHA,
+}
+out = Path(sys.argv[1])
+out.mkdir(parents=True, exist_ok=True)
+path = out / "machine.json"
+if path.exists() and json.loads(path.read_text(encoding="utf-8")) != facts:
+    raise SystemExit("the earlier start was on another machine: stop, and go to reviewers A and B")
+path.write_text(json.dumps(facts, indent=1, sort_keys=True), encoding="utf-8")
+print(json.dumps(facts, indent=1, sort_keys=True))
