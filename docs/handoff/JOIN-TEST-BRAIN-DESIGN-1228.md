@@ -1,6 +1,6 @@
-# Joining grown neurons to the shared pool in test brains (T117a design, r1, 2026-12-28)
+# Joining grown neurons to the shared pool in test brains (T117a design, r2, 2026-12-28)
 
-For reviewers A and B. Not signed. Test brains (scratch homes) only: nothing here joins in the live brain, and the first
+Signed by A (03:10Z) and B (03:13Z) on r1 (sha 468ab29e7396) with the changes listed in section 8, all made here. Test brains (scratch homes) only: nothing here joins in the live brain, and the first
 live join stays Luan's own yes after a sized comparison (closing note of 2026-12-23, `JOIN-CONTRAST-PREREG-DRAFT-1205.md`).
 All figures below are looks on practice seeds, never evidence. Scripts and logs: `/mnt/project-files/join-1228/`.
 
@@ -31,7 +31,9 @@ same, and all of it survived a restart. But:
 
 ## 3. The design
 
-1. **Exact row.** Replace the row rule by `w_in x THR / (threshold x g)`, padded with zeros as now. The old rule is deleted (P2).
+1. **Exact row.** Replace the row rule by `w_in x THR / (threshold x g)`, padded with zeros as now. The old rule is deleted (P2);
+   the exact row replaces r3 point 5 of `JOIN-CALLER-DESIGN-1205.md`. The match holds for one tick from rest only. With the leak of 0.9, a second tick lets
+   either word alone fire the unit, so no carried state and no second turn is covered; harm is read again for those before anything live.
    Closed harm and dose reads used other rows, so they do not cover this one; section 4 reads harm again.
 2. **When and which.** Right after a problem is solved and the brain saved, before the next pose, as one `change_reservoir`
    step with `join_sleep_batch`. One unit per distinct input (same `w_in / threshold`), the lowest unit id. The 99 units above hold
@@ -40,6 +42,11 @@ same, and all of it survived a restart. But:
 3. **The feed column stays** with the solved problem. This replaces "one identity, one path" for test brains: the unit is one
    record in the lake, heard by its own problem through its column and by later problems through its pool line. Its own
    problem never gets the line (already so: R1, R3).
+   - No reader hears one unit twice. A problem with a unit's pool line is refused a feed column of the same unit (G10's grant), and the reverse, by name.
+   - The unit is guarded for everyone who hears it. It may not be retired from its problem while its pool line is live, and it may not leave or be
+     retired while any solved problem hears it, until a leave rule covers both. Refused by name.
+   - A joined unit sends nothing back to the born units: re-pointing is off, so no born row names it. A later joined unit may have it among its own
+     inputs, which first arrive one tick later, after a one-tick read is over.
 4. **A new reader is born with the pool's lines:** the 256 born ones, then each live joined unit, by unit id, fixed at the pose and
    written in the bind row. An open reader still never widens (`R2_LIVE` untouched). Feed columns are drawn on the born 256 rows and drive only
    those, so a brain with and without joins gives its later units the same columns.
@@ -71,12 +78,15 @@ the exact row is chosen because the joined unit should be the judged one, not be
 **Practice run.** Four exposed seeds (9968, 9000, 9015, 9030), settings exam.v2, column.v2, floor99.v1. Each brain learns one problem, is
 saved, and its home is copied, so all arms start from the same bytes. Then a second problem of the same kind and one
 of another kind, each on its own copy:
-- **KEEP**: no join. **JOIN**: section 3. **SHUFFLED**: the same joins with each row's 52 inputs permuted (check 5a off, named in the row).
+- **KEEP**: no join. **JOIN**: section 3. **SHUFFLED**: as many joins with the same weights, each on another pair of words. The pairs are drawn from those that stand
+  together in the first problem's taught sentences, never one of the real pairs (check 5a off, named in the row). Every arm's firing rate is printed; if SHUFFLED's lines
+  fire less than half as often as JOIN's, that arm says nothing.
 
 **Read, fixed now.** Main: the same-kind problem passes its exam before any new unit is grown (growth starts only after four failed
-exams). *Go on* if JOIN does so in at least 3 of 4 brains, and KEEP and SHUFFLED in at most 1 each. *Stop* if a first
-problem has any changed answer after the joins or after a restart, or if the other-kind problem fails under JOIN where KEEP solves it. Anything else goes to A and B.
-Always reported: kept questions wrong, units grown, attempts, joins made and held, core-minutes.
+exams). *Go on* if JOIN does so in at least 3 of 4 brains, at least 2 of them not seed 9968 (the seed
+the idea was found on), and KEEP and SHUFFLED in at most 1 each. JOIN and KEEP are compared on the same second problem in the same brain, and the table is printed brain by brain.
+*Stop* at once if a first problem has any changed answer after the joins or after a restart, or if in two or more brains the other-kind problem fails under JOIN where KEEP solves it. One such
+brain, and anything else, goes to A and B. Always reported: kept questions wrong, units grown, attempts, joins made and held, core-minutes.
 
 **Cost.** About 0.3 to 0.6 core-hours for a first problem (measured in the 25-problem run). With six second problems a brain I
 estimate 10 to 20 core-hours in all, checked after the first brain; past 20 I stop and ask.
@@ -89,16 +99,14 @@ hears other inputs and earlier ticks. The counted comparison needs its own sized
 
 G10's step gives an old problem's units to a new problem's reader through their feed columns (29 of 30 covered problems
 solved). That is the same job (P2), so only one may go live. Differences: a given set must be picked, and six sets together crowd
-the 256 lines; a joined unit needs no picking and takes a line of its own, but the pool has 768 places left. I propose no
-choice now: if the practice run says go on, the counted text compares the two on the same brains.
+the 256 lines; a joined unit needs no picking and takes a line of its own, but the pool has 768 places left: about 12 a problem fills them
+after some 64 problems, and the counted text must say what frees a place. No choice now. If the practice run says go on, the counted text compares the two on the same brains and keeps one, by
+2027-02-28.
 
-## 6. For A and B to decide
+## 6. Decided by A and B
 
-1. The exact row instead of the r3 point 5 rule?
-2. The feed column stays with its problem (test brains)?
-3. Join at the solve in test brains, while the live rule stays "first sleep that keeps the unit"?
-4. New readers born with the joined lines, while open readers still never widen?
-5. The practice run and its rule in section 4?
+Yes to all five: the exact row; the feed column stays (test brains); join at the solve in test brains, while the live rule stays "first sleep that keeps
+the unit"; new readers born with the joined lines, open readers never widen; the practice run with the rule in section 4.
 
 ## 7. Who touches what
 
@@ -106,3 +114,16 @@ This thread: `feed_readout.py`, the bind and admit checks in `growth_loop.py`, r
 `instruments/shared_home.py`; tests first, on top of PR 223. G3 is asked before `growth_loop.py` moves, and G10 is told
 that `shared_home.py` changes. The engine thread keeps the widening rule for open coded readers and the one-pass restart
 for records with leaves; neither is needed here.
+
+## 8. Changed from r1
+
+| Point | Asked by |
+|---|---|
+| shuffled pairs come from words that stand together, no real pair, firing rates printed | A |
+| one other-kind failure goes to A and B, two stop | A, B |
+| the exact match is for one tick from rest only | A |
+| no retiring or leaving while a line is live or heard by a solved problem | A, B |
+| no reader hears one unit twice | B |
+| "go on" needs 2 of the 3 brains other than 9968; table brain by brain | B |
+| whether a joined unit sends anything back | B |
+| what frees a place; one of join and grant kept by 2027-02-28 | A, B |
