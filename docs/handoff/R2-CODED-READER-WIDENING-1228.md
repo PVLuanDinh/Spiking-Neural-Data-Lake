@@ -1,8 +1,12 @@
 # R2: how an open reader with a `reader_code` takes a joined unit (2026-12-28, r0)
 
 Owed since 2026-12-22 (reviewers C and D on PR 158; condition (3) of `R2_LIVE`): an open coded reader refused `widen_for_join`,
-so one such reader stopped every join. **Status: built behind `R2_LIVE = False`; the rule waits for A and B, the code for C and D.
-Nothing turns on.** The other conditions of `R2_LIVE` stay as they are.
+so one such reader stopped every join. **Status: built behind `R2_LIVE = False`; A and B said yes to the rule on 2026-12-28 with the changes marked "A" and "B" below; the
+code waits for C and D. Nothing turns on.** The other conditions of `R2_LIVE` stay as they are, plus one (B):
+
+- On spent seeds, one open reader with a joined unit and one without, the same further lessons: count the old answers that differ. A new
+  `vrls160` line enters with P = 1/160 beside old lines whose P has shrunk, so it takes most of each correction at first. Report the
+  count; no bar yet. Not run.
 
 ## The rule
 
@@ -28,7 +32,9 @@ moves no earlier line.
 
 ## Limits
 
-- A percept in which no born line fires was refused by the event readers. If a joined unit fires in it, it is now answered.
+- A percept in which no born line fires was refused by the event readers. If joined units fire in it, a READ stays refused until a teach
+  has moved the weight of one of them (A, B): before that every score is 0 and the answer is a fixed tie-break. A TEACH on it is allowed.
+  `vrls160` never refused such a percept and does not now.
 - Old scores hold until the next teach. After that the reader learns with the new line, and nothing here bounds what that changes: the
   same limit the rank reader has.
 - The rule says nothing about whether a joined unit helps. No learning result is claimed.

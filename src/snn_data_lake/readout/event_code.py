@@ -70,6 +70,19 @@ class EventCodeLearner(SpikingInteractionLearner):
         self.born = getattr(self, "born", self.n_in)
         append_zero_lines(self, k)
 
+    def respond(self, stimulus):
+        """A read. Refused, as for a percept with no active line, while every active line is a joined line
+        that no teach has moved: all its weights are 0, so the answer would be a fixed tie-break. A
+        teach on such a percept is allowed: it is how the new line learns."""
+        code = self.encode(stimulus)
+        born = getattr(self, "born", self.n_in)
+        if not any(
+            t is not None and (i < born or any(n.w[i] for n in self.neurons))
+            for i, t in enumerate(code)
+        ):
+            raise ZeroSpikePercept("EVENT_CODE: only joined lines fired and none of them is taught")
+        return super().respond(stimulus)
+
     def _label_drives(self, code):
         """Every label neuron's drive for one encoded percept: the correctly rounded sum over its spikes."""
         active = [i for i, t in enumerate(code) if t is not None]

@@ -13,6 +13,7 @@ from test_r2_live_widening import _births, _join_unit, _live
 from test_r2_replay_hydration import _private_brain
 
 import snn_data_lake.readout.posed_problem as pp
+from snn_data_lake.readout.event_code import ZeroSpikePercept
 from snn_data_lake.readout.online_ridge import P0, VrlsLearner
 
 VRLS = pp.READER_CODE_VRLS
@@ -70,6 +71,47 @@ def test_a_widened_reader_learns_from_the_new_line(code):
     else:  # one of ~80 active lines: its own weights learn which label it belongs to
         a, b = (lr.neurons[i].w[lr.born :] for i in (0, 1))
         assert min(b) > 0.0 >= max(a)
+
+
+@pytest.mark.parametrize("code", [c for c in CODES if c != VRLS])
+def test_a_read_that_only_untaught_joined_lines_reach_is_refused(code):
+    rng = random.Random(8)
+    lr, k = _taught(code, rng), pp.READER_CODES[code]
+    lr.widen(k)
+    lone = [0.0] * lr.born + [1.0] * k
+    with pytest.raises(ZeroSpikePercept, match="none of them is taught"):
+        lr.respond(lone)
+    lr.respond([1.0] + lone[1:])  # one born line fires too: answered as before
+    lr.interact(lone, "B")
+    assert lr.respond(lone) == "B"
+    with pytest.raises(ZeroSpikePercept, match="no line fired"):
+        lr.respond([0.0] * lr.n_in)
+
+
+@pytest.mark.pool
+@pytest.mark.parametrize("op", ["read", "teach"])
+def test_a_posed_teach_reaches_a_lone_joined_line_and_a_posed_read_does_not(monkeypatch, op):
+    code = pp.READER_CODE_EVENT
+    with _private_brain() as (brain, _):
+        actor = _bind_code(brain, monkeypatch, code)
+        _teach(brain, actor)
+        _live(monkeypatch)
+        _join_unit(brain, 901)
+        assert actor.reader.widen_for_join(901, "other") is True
+        _reset(brain)
+        real = actor._turn_features
+
+        def lone(*args, **kw):
+            features, ranks, crossing = real(*args, **kw)
+            return [0.0] * 256 + [1.0], ranks, crossing
+
+        monkeypatch.setattr(actor, "_turn_features", lone)
+        if op == "read":
+            with pytest.raises(ZeroSpikePercept, match="none of them is taught"):
+                _read(brain, actor)
+            return
+        _teach(brain, actor)
+        assert _read(brain, actor) in actor.reader.labels
 
 
 def test_a_new_ridge_line_starts_as_a_born_line_does():

@@ -3888,7 +3888,13 @@ class PosedActor:
 
         learner = self.reader.learner
         busy = self.port is not None and bool(self.port.pending)
-        answer = learner.respond(features)  # out_v1: the pre-teach posed read, out term included
+
+        def respond():  # a teach reaches a joined line that no teach has moved; a read of it is refused
+            if value["op"] == "teach":
+                return learner.responses[learner._argmax_label(learner.encode(features))]
+            return learner.respond(features)
+
+        answer = respond()  # out_v1: the pre-teach posed read, out term included
         reward, credit = 0.0, False
         if value["op"] == "teach":
             label = (
@@ -3931,7 +3937,7 @@ class PosedActor:
             self.teaches += 1
         else:
             self.reads += 1
-        answer = learner.respond(features)
+        answer = respond()
         # Existing Part D posts are scheduled at t_post. Emit the selected REAL
         # neuron's post through the existing pre_spike/post_spike operations;
         # no new firing threshold or expected-answer source is introduced.
