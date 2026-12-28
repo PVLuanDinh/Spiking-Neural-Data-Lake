@@ -20,6 +20,10 @@ GRADIENT_CLAIM = {
         "NOT_A_RULE",
         "T131 reader_code: constructs the posed reader's label learner (the incumbent, an E.S1 event reader or the online ridge read); it reads no error or reward and moves no weight.",
     ),
+    "PosedActor._learner_mark": (
+        "NOT_A_RULE",
+        "Correction rule: a digest of the reader's own learner, compared before an undo; it reads the weights and writes none.",
+    ),
     "consolidate_certificate": (
         "NOT_A_RULE",
         "Sleep install: computes a fresh branch K certificate (an LP over the actor's posed keys) and returns the diagnosis and record; it reads the reader's weights for digests and writes none. The write is Brain.consolidate_posed's (declared DIRECT_SOLVE).",
