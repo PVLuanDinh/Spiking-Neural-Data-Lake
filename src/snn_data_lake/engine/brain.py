@@ -7690,6 +7690,10 @@ class Brain:
                     "reader_code" not in actor.factory or not self._g9_on_live_home(),
                     "READER_CODE_LIVE: a reader_code carrier on the live home (dormant landing)",
                 )
+                _need(
+                    "path" not in actor.factory or not self._g9_on_live_home(),
+                    "G9_PATH_LIVE: a changed read path is a G9 arm's, never the live home's",
+                )
             except (MemoryError, OSError):
                 raise  # a fault of this boot, not of the carrier: close, refuse nothing
             except Exception as exc:
@@ -8025,6 +8029,10 @@ class Brain:
             _need(
                 "reader_code" not in value["factory"] or not self._g9_on_live_home(),
                 "READER_CODE_LIVE: a reader_code bind row on the live home (dormant landing)",
+            )
+            _need(
+                "path" not in value["factory"] or not self._g9_on_live_home(),
+                "G9_PATH_LIVE: a changed read path is a G9 arm's, never the live home's",
             )
             if self._g9_port_mode and (
                 actors or self._g9_population is not None or self._g9_refused
@@ -10141,6 +10149,10 @@ class Brain:
                 "reader_band" in f or not self._g9_on_live_home(),
                 "READER_BAND_LIVE: a new posed bind on the live home must carry reader_band "
                 "ratchet_v1 (posed-reader band row)",
+            )
+            _need(
+                "path" not in f or not self._g9_on_live_home(),
+                "G9_PATH_LIVE: a changed read path is a G9 arm's, never the live home's",
             )
         if op == "bind" and type(f) is dict:
             # G3 N37.0 (r1 F1, F4): every NEW bind takes this boot's harness rate, stamped here only

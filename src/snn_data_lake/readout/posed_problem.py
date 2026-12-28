@@ -422,6 +422,7 @@ def _source_receipt():
         "snn_data_lake.readout.interaction_learning",
         "snn_data_lake.readout.event_code",  # T131 reader_code (lens C/D fold 2026-12-15)
         "snn_data_lake.readout.online_ridge",  # T131 vrls r1 (lens D H5, lens C H3)
+        "snn_data_lake.readout.posed_path",  # G9 path arms (2026-12-28)
         "snn_data_lake.reservoir.recurrent_pool",
         "snn_data_lake.gates.replay_gate",
         "snn_data_lake.growth.grown_code",
@@ -1271,7 +1272,15 @@ def posed_source(value):
             and set(f)
             - {"engine_binding", "out_band", "composite", "trace", "credit", "composite_port"}
             - {"answer", "m_out", "out_rule", "out_w_max", "reader_teach", "m_r", "teach_cap"}
-            - {"reader_band", "teach_key", "reader_code", "out_step", "reader_lr", "pool_lines"}
+            - {
+                "reader_band",
+                "teach_key",
+                "reader_code",
+                "out_step",
+                "reader_lr",
+                "pool_lines",
+                "path",
+            }
             == {
                 "problem_id",
                 "labels",
@@ -1300,6 +1309,10 @@ def posed_source(value):
             and ("pool_lines" not in f or f.get("reader_code") == READER_CODE_EVENT),
             f"pool_lines: the joined unit ids, ascending, on a {READER_CODE_EVENT} reader only",
         )
+        if "path" in f:  # a G9 path arm: one path of this problem's read is changed
+            from snn_data_lake.readout.posed_path import check_path
+
+            need(check_path(f) is None, f"G9_PATH: {check_path(f)}")
         rb = f.get("reader_band")  # POSED-READER BAND row r1: the ratchet marker, exact shape
         need(
             rb is None
@@ -1969,7 +1982,7 @@ SOLVED_LEARNED = "SOLVED-LEARNED"
 #: Q4 (A+B): one install per night until a timing row sizes it
 CONSOLIDATE_PER_NIGHT = 1
 #: factory entries written by rows AFTER the bind (never bind fields)
-POST_BIND_MARKS = ("composite_solved", "installed", "corrections")
+POST_BIND_MARKS = ("composite_solved", "installed", "corrections", "path_held")
 #: teach_cap's registered source (A+B 2026-12-07 11:05Z item 3 owed line 1; per-problem 11:14Z): 400
 #: teach EPOCHS, the L1 cap of amendment A1 (c1040d31, stated before data). The door counts teach
 #: EVENTS (one learn_part_d_episode = one item), so a bind's cap is teach_cap_for(problem, seed)
@@ -2944,6 +2957,8 @@ class PosedActor:
         _need(tp.growth_refusal(factory["problem_id"]) is None, "registered problem")
         compose_bind_check(factory)
         self.factory = copy.deepcopy(factory)
+        if self._path() is not None:  # a G9 path arm may change this problem's encoder
+            reservoir_of = self._path().carrying(self.factory, reservoir_of)
         self.reader = OwnedPartDReader(
             tp.growth_problem(factory["problem_id"]),
             tuple(factory["labels"]),
@@ -3419,6 +3434,21 @@ class PosedActor:
         )
         return self.effect(value, event_id=event_id)
 
+    def _arrivals(self, neutered, delivered):
+        """The return arrivals this event's units read with."""
+        path = self._path()
+        neutered = neutered or path is not None and path.return_off(self.factory)
+        got = self.port.context(self.units, self.clock, neutered=neutered, delivered=delivered)
+        return got if path is None else path.arrivals(self.factory, got)
+
+    def _path(self):
+        """The module that changes one path of this problem's read (a G9 arm), or None."""
+        if "path" not in self.factory:
+            return None
+        from snn_data_lake.readout import posed_path
+
+        return posed_path
+
     def _event_percept_check(self, value):
         """T131 reader_code (lens D fold 2026-12-15): the E.S1 reader refuses a percept with no fired
         line or a non-0/1 feature. Read here, on a copy of the actor's pool and under the arrivals the
@@ -3431,12 +3461,7 @@ class PosedActor:
         afferents = (
             {}
             if self.port is None
-            else self.port.context(
-                self.units,
-                self.clock,
-                neutered=value["return_neutered"] or cold,
-                delivered=value.get("delivered", ()),
-            )
+            else self._arrivals(value["return_neutered"] or cold, value.get("delivered", ()))
         )
         features, _, _ = self._turn_features(
             pool, value["turns"], self.reader.learner.tau, afferents
@@ -3595,6 +3620,7 @@ class PosedActor:
         units = self.units if units is None else units
         features, ranks, crossing = None, None, None
         for text, _role, _target in turns:
+            lesson = None if _target is None else self.teaches  # a read's turns carry no label
             ranks = ip.ranks(text)
             crossing = dict(
                 zip(
@@ -3620,8 +3646,16 @@ class PosedActor:
             # row join_fed_unit gives every other feed (growable.grow_rows)
             feed += [0.0] * (pool.n - len(feed))
 
-            def read(p, text=text, feed=feed):  # the one feed into Q's features (G10 R-FEED)
-                return cells.pool_features(p, text, feed=feed).tolist()
+            def read(
+                p, text=text, feed=feed, phi=phi, lesson=lesson
+            ):  # the one feed into Q's features (G10 R-FEED)
+                def fed():
+                    return cells.pool_features(p, text, feed=feed).tolist()
+
+                path = self._path()
+                if path is None:
+                    return fed()
+                return path.pool_read(self.factory, fed, p, feed, phi, text, lesson)
 
             raw = read(pool)
             # vrls r1: the reader's percept is the membrane v after this turn's read (G5 need 1)
@@ -4140,13 +4174,7 @@ class PosedActor:
         pool.count = 0
         tau = self.reader.learner.tau
         delivered = value.get("delivered", ())  # alpha route: the door's recorded fill
-        afferents = (
-            {}
-            if self.port is None
-            else self.port.context(
-                self.units, self.clock, neutered=value["return_neutered"], delivered=delivered
-            )
-        )
+        afferents = {} if self.port is None else self._arrivals(value["return_neutered"], delivered)
         _need(
             "teach_v" not in value or self._teach_pass is not None,
             "TEACH_V: a cold teach runs only through PosedActor.effect (its two passes)",
@@ -4251,7 +4279,16 @@ class PosedActor:
                 if t is not None:  # event reader: a silent line delivers nothing
                     neuron.pre_spike(k, float(t))
         neuron.post_spike(learner.t_post)
-        packet = (answer, self.clock + float(neuron.t_post))
+        neutered, source, path = value["return_neutered"], answer, self._path()
+        if path is not None:
+            neutered = neutered or path.return_off(self.factory)
+            if value["op"] == "teach":
+                source, held = path.sent(self.factory, answer, self.teaches)
+                if held is not None:
+                    self.factory = {**self.factory, "path_held": held}
+                if source is None:  # nothing to send yet
+                    neutered, source = True, answer
+        packet = (source, self.clock + float(neuron.t_post))
         delay = max((r["delay"] for r in self.port.rows), default=0) if self.port else 0
         end = (
             self.clock
@@ -4274,7 +4311,7 @@ class PosedActor:
                 )
                 if self.population.frozen
                 else tuple(value["return_mask"]),
-                neutered=value["return_neutered"],
+                neutered=neutered,
                 delivered=delivered,
                 per_event=self.factory.get("trace") == TRACE_PER_EVENT,
                 unit_credit=credit
@@ -4366,6 +4403,8 @@ class PosedActor:
         parts = [self.reader.state_mark(), unit_rows(self.units), self.feed, pool.fingerprint()]
         if self.factory.get("answer") == COMPOSITE_ANSWER:  # path piece 2: learned 1b sums
             parts.append(self.out_stats)
+        if self._path() is not None:  # a G9 path arm: the read's changed path
+            parts.append(self.factory["path"])
         if not old:  # by unit: a retired unit's number may stay in both, a rebuilt brain lacks it
             pulse, scopes = self.population.equal_pulse, self.population.scopes
             parts.append(
@@ -4416,6 +4455,8 @@ class PosedActor:
             )
             for unit_id in left_units:
                 self.reader.mark_left(unit_id)
+            if pool is not None and self._path() is not None:
+                pool = self._path().carried(self.factory, pool)
             self.reader.drive._pool = reservoir_fork(
                 self.reader.reservoir_of() if pool is None else pool
             )

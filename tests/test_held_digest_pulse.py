@@ -52,6 +52,18 @@ def _old_digest(actor):
     return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
 
 
+def test_a_changed_or_lost_path_moves_the_digest(placed):
+    """A G9 arm changes one path of the read; the bind row names it, and so must the digest (landing
+    batch 18's join of PRs 244 and 246)."""
+    _, actor = placed
+    plain, seen = actor.factory, {actor.held_digest()}
+    for change in ("removed", "sham"):
+        actor.factory = {**plain, "path": {"hook": "reservoir", "change": change}}
+        assert pp.held_digest_check(actor, actor.held_digest()) == pp.HELD_OUT_HELD
+        seen.add(actor.held_digest())
+    assert len(seen) == 3
+
+
 def test_a_pulse_lost_at_a_restart_moves_the_digest(placed):
     brain, actor = placed
     again = _restarted(brain, actor)

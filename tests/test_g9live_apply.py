@@ -230,12 +230,25 @@ LIVE_ONLY_CENSUS = {
         "CORRECT_LIVE",
         "test_g5_correction::test_what_is_refused_by_name_before_anything_is_written",
     ),
+    # 2026-12-28 (G9 path arms): three sites, one refusal name, as reader_code's three
+    "_g9_trace_marker path bind": (
+        "G9_PATH_LIVE",
+        "test_g9_path_arms::test_the_live_home_refuses_a_changed_path",
+    ),
+    "_g9_replay_event path bind row": (
+        "G9_PATH_LIVE",
+        "test_g9_path_arms::test_a_changed_path_replayed_on_the_live_home_is_refused",
+    ),
+    "_g9_restore_carriers path carrier": (
+        "G9_PATH_LIVE",
+        "test_g9_path_arms::test_a_saved_changed_path_is_refused_alone_on_the_live_home",
+    ),
 }
 
 
 def test_the_live_predicate_census_is_complete_and_every_red_exists():
-    """B condition 1: src reads `_g9_on_live_home` at exactly 21 call sites in engine/brain.py (the
-    census's 23 lines name the refusals those sites gate), every refusal text exists in src, and
+    """B condition 1: src reads `_g9_on_live_home` at exactly 24 call sites in engine/brain.py (the
+    census's 26 lines name the refusals those sites gate), every refusal text exists in src, and
     every covering red exists as a test function. (growth_loop.py's two reads are pinned in
     test_only_tests_can_switch_the_live_predicate_off.)"""
     import ast
@@ -263,7 +276,8 @@ def test_the_live_predicate_census_is_complete_and_every_red_exists():
     # RE-PIN dated 2026-12-27 (needs A+B to sign): 18 + `_posed_answer` = 19.
     # RE-PIN dated 2026-12-28 (needs A+B to sign): 19 + `change_reservoir` = 20.
     # 2026-12-28, G5 correction rule (landing batch 18): + correct_posed (CORRECT_LIVE) = 21.
-    assert len(calls) == 21, len(calls)
+    # 2026-12-28 (landing batch 18): + G9_PATH_LIVE's three sites (G9 path arms) = 24.
+    assert len(calls) == 24, len(calls)
     for refusal, red in LIVE_ONLY_CENSUS.values():
         assert f"{refusal}:" in brain_src, refusal
         mod, fn = red.split("::")
