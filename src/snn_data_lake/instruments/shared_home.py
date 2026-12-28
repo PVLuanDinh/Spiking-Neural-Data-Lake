@@ -309,7 +309,8 @@ def _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core=None,
         )
         row["pieces"] = piece
         row["attempts"] = ledger.ledger(problem_id).attempts if earlier else 0
-        row["nights_an_attempt"] = math.ceil(lessons / (piece * NIGHT_TICKS))  # its lessons alone
+        # at least: exam texts and re-reads use up pieces too
+        row["nights_an_attempt_at_least"] = math.ceil(lessons / (piece * NIGHT_TICKS))
         # lessons of a trial that the last start's end took back
         got = _reached(brain, problem_id, len(earlier)) if earlier else None
         row["taught_again"] = max(0, got[1] - row["point"][1]) if got else 0

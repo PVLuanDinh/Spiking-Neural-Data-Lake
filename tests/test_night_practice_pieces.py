@@ -348,6 +348,8 @@ def test_an_error_in_a_piece_is_shown_and_its_trial_is_not_taken_up_again(monkey
 def test_a_kill_in_the_middle_of_a_first_growth_of_99_does_not_end_the_problem(monkeypatch, inside):
     """Killed before the fifth batch, or inside it: born and paid, not yet admitted."""
     _exams(monkeypatch, {ONE: 9, TWO: 99})
+    texts = tp.exam_items  # eight of the 256: the verdict is scripted
+    monkeypatch.setattr(tp, "exam_items", lambda *a: texts(*a)[:8])
     settings = {"exam": "exam.v2", "source": "column.v2", "floor": "floor99.v1"}
     with home.throwaway_home():
         brain = _made(None)
