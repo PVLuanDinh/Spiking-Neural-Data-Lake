@@ -172,6 +172,23 @@ reviewers for deletion.
 - **MET needs both fixtures.** Until `five` is read, `four`'s result is "half of the row". A and B see every result
   before it is quoted, with all seeds in order and their verdict lines.
 
+## Dated line, 2026-12-28 05:50Z: `five` gets 4 read seeds (A, B)
+Written before any named seed of `five` started. Three seeds of `four` were known to A and B then, all HELD beside
+a gc.u that was not learned. The reason is cost alone: about 5 core-hours a seed (first three problems measured on
+practice seed 9901, 2.3 core-hours, the rest estimated). It is a check that the design holds, not an estimate of a
+rate. It replaces the size of `five` in section 4 and in the freeze above.
+1. Named order, a NOT READ seed replaced by the next, until 4 are read. At least 2 of them must stand beside a
+   learned new problem, and at least 4 seeds over both fixtures together. If not, it goes on to at most 6 read seeds.
+   If that is still too few, the row is OPEN and comes to A and B.
+2. One DISTURBED seed stops `five` and comes to A and B at once. It is not outvoted, and no seed is added after it.
+3. No seed that takes `five` past 20 core-hours starts without Luan's yes. Practice is counted apart.
+4. The bar: `four` 12 of 12, `five` every read seed. The result says: "`four` on N seeds (its limit), `five` on 4
+   seeds, which leaves room for a true rate up to 53 %. `four` carries the count; `five` shows that it also holds in
+   the five-word case with learned columns." It gives for each seed how many batches and units were judged against
+   the solved problems. If no read seed stands beside a learned problem, its first line says so.
+5. Because 53 % is wide: the first time learned columns grow in the living brain beside solved problems, the same
+   reading runs on a copy, before and after. That is a condition of the first live growth; owner, whoever asks for it.
+
 ## Practice lines (exposed seeds, no evidence)
 **Seed 9900, `four` in r1's layout, older code of this instrument (2026-12-28).** c1d, gc.easy and gc.u were
 solved (9, 0 and 72 units). gc.m1 spent its whole budget, 135 units in 16 attempts, and stayed unsolved. All
