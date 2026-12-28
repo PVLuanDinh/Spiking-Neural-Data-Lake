@@ -913,7 +913,7 @@ retention endpoint (E-RET), the 2026-12-14 tie rule (presized twin = A5 / leg L2
 4. **L1, L2 and L8 can't leave this way.** G9 can't freeze until transport is readable. The text door for that is built only
    after G9's screen.
 5. **No credit for an unread part.** The claim sentence names each one and why, and never says "makes no difference".
-6. **The verdict.** Before the freeze the coordinator puts the final list, the sentence and one question to Luan: may MET be
-   claimed with the return path and the wiring between grown units named as not tested? Until Luan says yes, a campaign in
-   which every tested leg crosses reads "TESTED LEGS PASSED, return path and wiring not tested". That is not MET, and T117
-   stays open. If Luan says yes, it reads MET, and the sentence names both untested parts in plain words.
+6. **The verdict.** Before the freeze the coordinator puts one question to Luan: may MET be claimed with the return path and
+   the wiring between grown units named as not tested? Until Luan says yes, a campaign in which every tested leg crosses
+   reads TESTED LEGS PASSED, which is not MET, and T117 stays open. If Luan says yes, it reads MET, and the sentence names
+   both untested parts in plain words.
