@@ -1,4 +1,4 @@
-"""LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1228-r3.md): a solved problem whose saved reader
+"""LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1228-r4.md): a solved problem whose saved reader
 was refused at a restart is taught its journaled lessons again and swapped in. Constructed homes
 only (seed 0); refused on the live home (RELEARN_LIVE). In the two-problem homes the fixture marks
 its readers solved after a few lessons, so the check is planted there; the single-problem home is
@@ -7,6 +7,7 @@ learned and judged for real."""
 import json
 
 import pytest
+from test_curiosity_pick import TWO, _arrive, _made, _nightly, small  # noqa: F401
 from test_g5_correction import PID, _solved
 from test_g9_posed_actor import _bind, _tamper_behaviour, _teach
 from test_g10_alpha_route import Q
@@ -18,6 +19,7 @@ from test_r2_replay_hydration import _close_for_restart, _private_brain
 from snn_data_lake.growth.grower import SOLVE_SNAPSHOT_KIND
 from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
 from snn_data_lake.readout import posed_problem as pp
+from snn_data_lake.readout import taught_problems as tp
 from snn_data_lake.readout.posed_problem import PosedRefused
 from snn_data_lake.substrate import home
 
@@ -264,6 +266,28 @@ def test_a_night_learns_one_refused_problem_and_nothing_else(monkeypatch):
     )
     shared_home.night_practice([], 0, relearn=True)(brain)
     assert done == ["a"]
+
+    def named(name):
+        def relearn(pid):
+            done.append(pid)
+            if pid == "a":
+                raise PosedRefused(f"RELEARN_{name}: no")
+
+        return relearn
+
+    brain.relearn_posed = named(
+        "GROUP"
+    )  # never learnable, so it may not hold up the others (F 17:57Z)
+    shared_home.night_practice([], 0, relearn=True)(brain)
+    assert done == ["a", "a", "b"]
+    brain.relearn_posed = named("FAILED")  # its lessons ran: enough for one night
+    with pytest.raises(PosedRefused, match="FAILED"):
+        shared_home.night_practice([], 0, relearn=True)(brain)
+    assert done == ["a", "a", "b", "a"]
+    brain._g9_refused = {"a": 1}
+    brain.relearn_posed = named("GROUP")  # none left: the night still says so
+    with pytest.raises(PosedRefused, match="GROUP"):
+        shared_home.night_practice([], 0, relearn=True)(brain)
     with pytest.raises(RuntimeError, match="_g9_refused is set"):  # off, as before
         shared_home.night_practice([], 0)(brain)
     with pytest.raises(ValueError, match="relearn"):
@@ -324,7 +348,7 @@ def test_the_second_problem_hears_the_first_as_it_was(monkeypatch):
         rows, today = brain._relearn_rows(B), brain._g9_population.state()
         got = []
         for given in (today, None):  # None: the control, start weights
-            stand = brain._relearn_stand_in()
+            stand = brain._relearn_stand_in(brain._g9_birth_records())
             stand._relearn_lessons(B, rows, given)
             got.append(list(stand._g9_population.learned.weights))
         assert got[0] == today["learned"]["weights"] != got[1]
@@ -341,7 +365,7 @@ def test_a_solved_group_that_hears_it_is_asked_as_at_a_retire(moved, monkeypatch
     real, asked = Brain._g9_composite_retire_check, []
 
     def check(self, cid, copies):
-        asked.append((cid, self._g9_actors[A] is not None, real(self, cid, copies)[1]))
+        asked.append((cid, self._r2_lock._is_owned(), real(self, cid, copies)[1]))
         return 1, ("composite held items changed", {}) if moved else None
 
     with _port_brain() as (brain, _):
@@ -358,7 +382,9 @@ def test_a_solved_group_that_hears_it_is_asked_as_at_a_retire(moved, monkeypatch
             assert _rows(A)[-1]["groups"] == [Q]
         else:
             brain.relearn_posed(A)
-        assert asked == [(Q, True, None)]  # the real check, on real reads, finds nothing changed
+        assert asked == [
+            (Q, True, None)
+        ]  # under the lock (F 17:57Z); the real check finds nothing changed
         brain.close()
 
 
@@ -403,3 +429,26 @@ def test_the_grower_s_solve_snapshots_are_what_is_read(one):
             }
         )
     assert brain._relearn_snapshots(PID) == ([True, True, False], {"d1", "d2"})
+
+
+def test_a_picked_problem_is_judged_on_the_lessons_it_had(small, monkeypatch):  # noqa: F811
+    """F 18:02Z: curiosity's picker taught it 26 of its 32 lessons; in a new process only its own
+    binding says so. Grown by the loop, with its real solve snapshot; the exams are scripted."""
+    with home.throwaway_home():
+        brain = _made(None)
+        try:
+            _arrive(brain, TWO, 26)
+            _nightly([TWO], grown=24)(brain)
+            was = brain._g9_actors[TWO]._learner_mark()
+            assert brain._flush_interaction_learner()
+            _close_for_restart(brain)
+            _tamper_behaviour(TWO)
+            vars(tp.GS_PROBLEMS[TWO]).pop("_items", None)  # a new process has not met the picker
+            brain = _made(None)
+            assert list(brain._g9_refused) == [TWO]
+            _plant(monkeypatch)
+            row = brain.relearn_posed(TWO)
+            assert row["saved"][1] == 26 and row["same_as_solved"] is True
+            assert brain._g9_actors[TWO]._learner_mark() == was
+        finally:
+            brain.close()

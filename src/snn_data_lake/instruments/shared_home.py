@@ -762,6 +762,13 @@ class Pieces:
             self._closing = False
 
 
+#: `Brain.relearn_posed` refuses these about one problem, before any lesson
+NOT_LEARNABLE = tuple(
+    f"RELEARN_{name}:"
+    for name in ("CHAT_HELD", "GROUP", "OPEN", "CORRECTED", "INSTALLED", "SAME_AGAIN")
+)
+
+
 def night_practice(
     problems,
     seed,
@@ -782,6 +789,7 @@ def night_practice(
     is then one whose lessons arrive over time. None = the list's order (P3: owner the architecture thread, gone by
     2027-02-28 unless a list run uses it). `relearn`: a night that finds refused problems teaches one of them its
     saved lessons again (`Brain.relearn_posed`) and does nothing else (P3: off; gone by 2027-02-28 with it)."""
+    from snn_data_lake.readout.posed_problem import PosedRefused
     from snn_data_lake.readout.taught_problems import GS_PROBLEMS
 
     def night(brain):
@@ -790,8 +798,17 @@ def night_practice(
         if brain._append_budget is None:
             raise RuntimeError("NIGHT_NOT_READY: nothing counts what a night writes, so no limit")
         if relearn and brain._g9_refused:
-            brain.relearn_posed(min(brain._g9_refused))
-            return
+            for pid in sorted(brain._g9_refused):
+                try:
+                    brain.relearn_posed(pid)
+                    return
+                except (
+                    PosedRefused
+                ) as exc:  # refused before any lesson: the next one may be learnable
+                    if not str(exc).startswith(NOT_LEARNABLE):
+                        raise
+                    refusal = exc
+            raise refusal
         for name in ("_r2_fault", "_g9_refused", "_g9_unabandoned", "_g9_bracket", "_g9_trial"):
             if getattr(brain, name, None):  # `teach` would end a listed problem for good
                 raise RuntimeError(f"NIGHT_NOT_READY: {name} is set, no problem was opened")
