@@ -6,6 +6,7 @@ Exposed fixture seed 9900 and throwaway homes only; nothing here is a measuremen
 import copy
 import hashlib
 import json
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -373,6 +374,142 @@ def test_what_fires_on_the_taught_texts_is_read_with_the_memory(brain):
     units = [_unit("autapse", 90, (cue,)), _unit("autapse", 91, ("zzz",))]
     assert actor.fires_on_taught(units) == [90]
     assert actor.may_fire_on_taught(units, {90: 5.0, 91: 5.0}) == [90]
+
+
+def test_a_memory_unit_is_judged_on_every_lesson_a_problem_was_taught(brain):
+    """This unit fires when one filler comes back soon: in no lesson of the first epoch, in two
+    of the second. It is loud once those lessons were taught."""
+    pid = "i.S1C0.f16"
+    problem, kw = _pose(brain, pid=pid)
+    brain.grower.pose_taught(brain, problem, **kw)
+    actor, unit = brain._g9_actors[pid], _unit("alif", 90, ("axe",))
+    unit = replace(unit, w_in=tuple(0.3 * w for w in unit.w_in))
+    first, second = kw["teach_schedule"][:2]
+    _teach(brain, pid, first)
+    assert actor.fires_on_taught([unit]) == []
+    _teach(brain, pid, second[:1])
+    assert actor.fires_on_taught([unit]) == [90]
+
+
+# ---- in a brain that has already solved something ------------------------------------------------
+
+
+def _beside_solved(b, plant, kind, verdicts=(False, True)):
+    """ii.xor solved by the grower with nine plain units, then f16 posed holding it. PLANTED: the
+    attempts' verdicts (ii.xor passes, f16 as named) and BETA, which G3 has not set.
+    Lessons, growth, both silence checks and all reads are real."""
+    from test_posed_trial_grower import _args
+
+    plant.setattr(tp, "solved", lambda *a, **k: True)
+    plant.setattr(tp, "BETA", 4)
+    problem, kw = _args(b, "ii.xor")
+    b.grower.pose_taught(b, problem, **kw)
+    assert b.grower.run("ii.xor").state == "SOLVED"
+    verdicts = iter(verdicts)
+    plant.setattr(tp, "solved", lambda *a, **k: next(verdicts))
+    return _pose_holding(b, kind)
+
+
+def _pose_holding(b, kind):
+    problem, kw = _pose(b, kind, "i.S1C0.f16")
+    kw["factory"]["t_post_g"] = 15.0
+    if problem.id in b._g9_actors:  # a restart: a re-pose names the restored factory
+        kw["factory"] = b._g9_actors[problem.id].factory
+    held = {"ii.xor": gl.held_problem(tp.resolve("ii.xor"), SEED)}
+    b.grower.pose_taught(b, problem, **kw, held=held, report=lambda: {"n": 1})
+    return kw["teach_schedule"]
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_memory_units_grow_in_a_brain_that_solved_another_problem(monkeypatch, kind):
+    """The first attempt runs without units, the second with nine memory units, all through
+    `Grower.run` while ii.xor is held: each of its answers keeps its bits, also after a restart."""
+    pid = "i.S1C0.f16"
+    xor = [_asked(e) for epoch in tp.resolve("ii.xor").teach_epochs(SEED, 1) for e in epoch]
+    with home.throwaway_home():
+        b = _brain(port=True)
+        lessons = _beside_solved(b, monkeypatch, kind)
+        kept = b._g9_actors["ii.xor"].held_output(xor)
+        rec = b.grower.run(pid)
+        assert (rec.state, rec.attempts, rec.spend_units) == ("SOLVED", 2, 9)
+        assert [u.cell for u in b._g9_actors[pid].segment_units()] == [kind] * 9
+        commits = [r for r in b.grower.ledger.events() if r.get("kind") == gr.COMMIT_KIND]
+        assert [len(r["unit_ids"]) for r in commits] == [0, 9]
+        assert b._g9_actors["ii.xor"].held_output(xor) == kept
+        own = [_asked(e) for e in lessons[0]]
+        answers = b._g9_actors[pid].held_output(own)
+        b.close()
+        b = _brain(port=True)
+        try:
+            assert b._g9_actors["ii.xor"].held_output(xor) == kept
+            assert b._g9_actors[pid].held_output(own) == answers
+        finally:
+            b.close()
+
+
+def test_a_memory_unit_that_fires_on_a_solved_problem_is_refused(monkeypatch):
+    """The grower's own check, before any birth row: a unit on a word of ii.xor's lessons."""
+    word = next(iter(tp.resolve("ii.xor").teach_epochs(SEED, 1)))[0][-1].text.split()[0]
+    draw = gl.memory_batch
+
+    def loud(*args, first_id, **kw):
+        units, evals = draw(*args, first_id=first_id, **kw)
+        return [replace(units[0], w_in=_unit(words=(word,)).w_in), *units[1:]], evals
+
+    with home.throwaway_home():
+        b = _brain(port=True)
+        try:
+            _beside_solved(b, monkeypatch, "alif")
+            monkeypatch.setattr(gl, "memory_batch", loud)
+            with pytest.raises(gr.TaughtRefused, match="'ii.xor''s lessons .the grower's backstop"):
+                b.grower.run("i.S1C0.f16")
+            (row,) = [r for r in b.grower.ledger.events() if r.get("kind") == gr.BACKSTOP_KIND]
+            assert (row["held"], row["text"], row["unit_id"]) == ("ii.xor", None, 9)
+            assert len(b.grower.ledger.units()) == 9  # ii.xor's own
+        finally:
+            b.close()
+
+
+def test_a_discarded_first_attempt_pauses_and_the_next_run_tries_it_again(monkeypatch):
+    """Reviewers E and F: the discard takes the lessons back, so the source has none to read."""
+    pid = "i.S1C0.f16"
+    with home.throwaway_home():
+        b = _brain(port=True)
+        try:
+            _beside_solved(b, monkeypatch, "alif", (False, False, True))
+            learner = b.grower.problems[pid].learner
+            with monkeypatch.context() as m:
+                m.setattr(learner, "trial_fault", lambda: ("concurrent", "planted"))
+                rec = b.grower.run(pid)
+            assert (rec.state, rec.reason) == ("UNSOLVED", gl.FIRST_DISCARDED)
+            assert (rec.attempts, rec.spend_units, b._g9_actors[pid].teaches) == (0, 0, 0)
+            rec = b.grower.run(pid)
+            assert (rec.state, rec.attempts, rec.spend_units) == ("SOLVED", 2, 9)
+        finally:
+            b.close()
+
+
+def test_a_stop_between_the_two_attempts_leaves_no_growth_to_the_next_run(monkeypatch):
+    """The old retry rule, named here because growth comes second: one attempt, no units."""
+    pid = "i.S1C0.f16"
+    with home.throwaway_home():
+        b = _brain(port=True)
+        _beside_solved(b, monkeypatch, "alif", (False, False))
+        with monkeypatch.context() as m, pytest.raises(RuntimeError, match="planted stop"):
+            m.setattr(gl, "memory_batch", lambda *a, **k: _stop())
+            b.grower.run(pid)
+        b.close()
+        b = _brain(port=True)
+        try:
+            _pose_holding(b, "alif")
+            rec = b.grower.run(pid)
+            assert (rec.state, rec.attempts, rec.spend_units) == ("UNSOLVED", 2, 0)
+        finally:
+            b.close()
+
+
+def _stop():
+    raise RuntimeError("planted stop")
 
 
 def test_an_attempt_reads_each_judged_episode_once(brain):

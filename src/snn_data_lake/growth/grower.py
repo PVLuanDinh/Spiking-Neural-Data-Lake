@@ -1439,7 +1439,7 @@ class Grower:
         `keep_trial` (night practice in pieces): an unfinished trial's units are not retired but taken up
         again in a new trial, as they were born."""
         from snn_data_lake.gates.unit_label_gate import require_admissible
-        from snn_data_lake.growth.growth_loop import GrowthLoop
+        from snn_data_lake.growth.growth_loop import MEMORY_GROWTH_PROBLEMS, GrowthLoop
 
         ledger = self.ledger
         if ledger is None:
@@ -1456,7 +1456,10 @@ class Grower:
         if loop.get("presize") is not None:  # G9 arm A5: recorded, so a re-pose must name it again
             entry["presize"] = loop["presize"]
         if loop.get("attempt_first"):  # row G9's order: recorded for the same reason
-            if held:  # a trial opens on a grown batch; an attempt with none is unruled
+            # a trial opens on a grown batch; an attempt with none is unruled, but for a memory source: it
+            # reads the lessons already taught, so nothing grows before the first attempt, which runs in
+            # a trial of its own as an exam's do (awaits A and B's word)
+            if held and problem_id not in MEMORY_GROWTH_PROBLEMS:
                 raise AdmissionRefused(
                     "G9_ATTEMPT_FIRST_HELD: attempt_first is posed without held="
                 )
@@ -1995,19 +1998,30 @@ class Grower:
     def _backstop(self, learner, pid, units):
         """The grower's own admission assertion (section 32 point 5): EVERY unit of EVERY batch
         against EVERY held text, by the learner's one `crosses` test (the source wrapper calls the
-        same one). A fire means a source let a crossing unit through: one durable row names the unit
-        and the admission is refused before any ticket or birth row."""
+        same one). A memory unit is judged once, on the held problem's whole lessons (`text` None in
+        its row): its spike depends on the turns before. A fire means a source let a crossing unit
+        through: one durable row names the unit and the admission is refused before any ticket or
+        birth row."""
         hook = getattr(learner, "birth_extra", None)  # G3 O4: the scope this batch is stamped with
         stamp = hook(units) if hook is not None else None
         for other, held in self._held[pid]["held"].items():
-            for k, text in enumerate(held.texts if held.assert_silent else ()):
+            texts = [*enumerate(held.texts), (None, None)] if held.assert_silent else ()
+            for k, text in texts:
                 for unit in units:
-                    if stamp is not None and other not in stamp[unit.unit_id]["scope"]:
+                    if bool(unit.cell) != (k is None):
+                        continue
+                    # a stamp without a scope (a feed law's) leaves the unit heard by all
+                    scope = None if stamp is None else stamp[unit.unit_id].get("scope")
+                    if scope is not None and other not in scope:
                         # the unit's feed cannot reach `other` (scoped_feed); counted, never silent
                         n = self._held[pid].get("backstop_scope_skips", 0)
                         self._held[pid]["backstop_scope_skips"] = n + 1
                         continue
-                    if learner.crosses(unit, text):
+                    if (
+                        learner.crosses_lessons(unit, other)
+                        if unit.cell
+                        else learner.crosses(unit, text)
+                    ):
                         self.ledger.record_event(
                             {
                                 "kind": BACKSTOP_KIND,
@@ -2019,7 +2033,8 @@ class Grower:
                         )
                         raise TaughtRefused(
                             f"problem {pid!r}: unit {unit.unit_id} crosses on held problem "
-                            f"{other!r}'s text {k} (the grower's backstop)"
+                            f"{other!r}'s {'lessons' if k is None else f'text {k}'} "
+                            "(the grower's backstop)"
                         )
 
     def _refuse_taught(self, pid, units, why, rolled_back, name, **fields):

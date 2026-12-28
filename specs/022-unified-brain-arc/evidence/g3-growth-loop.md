@@ -2304,6 +2304,25 @@ Unparks amendment 2026-10-06 (f)'s memory hook for the posed path, as test arms 
 - **What a pass may say.** Practice showed that shuffled labels do not remove the gain. Any result carries: "grown units with
   memory solve it; nothing here shows that growth picked them."
 
+### DRAFT addition 2026-12-28: memory units while solved problems are held (NOT signed; awaits reviewers A and B)
+
+- **Silence.** One text cannot say whether a memory unit fires. The grower's check and the door's step new cells through every
+  epoch the solved problem was taught so far, a begun one whole (a problem with fillers draws new ones in each); one spike in any
+  turn refuses the unit. The lessons are rebuilt from the seed; no pose checks that its schedule is those lessons. The grower's row then has `text` null. Plain units are judged as before. Lessons in another order,
+  or with other fillers, are not judged: silence here means silence on what was taught.
+- **Order.** The memory source reads lessons already taught, so its problem needs one attempt before it grows. A memory problem
+  may therefore be posed with both `attempt_first` and `held=`. That attempt runs in a trial without units and is
+  committed or refused by the same retention read, as an exam's attempts are. If the trial is discarded (a chat turn landed in it,
+  or a held item was lost), the run pauses with that reason, writes no run row, and the next run tries the first attempt again. `G9_ATTEMPT_FIRST_HELD` stays for every other problem.
+- **A stop between the two attempts, for A and B to weigh.** The first attempt has written its run row, so the old retry rule holds:
+  the next run gives one attempt without units and freezes growth under that budget. The problem then never gets its units
+  until `new_teaching`. The rule is the same without `held=`, but growth comes second here, so a stop there is likely.
+  A stop after the bracket closes and before the attempt row teaches one epoch more without units; that is harmless.
+- **Plain units beside fillers, open.** `freeze_set` says that the first epoch holds every taught text. With fillers that is not
+  assured, and plain units are still judged on the first epoch only. To settle before a problem is held after a filler problem.
+- **Not in it.** A batch with one loud unit is refused whole and the run stops, as for plain units: the source does not leave
+  loud candidates out. A second problem after one solved WITH units still stops at `BETA_UNSET` until G3 sets BETA.
+
 ## Dated fault row 2026-12-23: carried return signals slow teaching (opened on reviewer A's ruling; nothing built)
 
 - **Fault.** `GrownReturnPort.prune_pending` drops a carried return signal only once its later effect is exactly

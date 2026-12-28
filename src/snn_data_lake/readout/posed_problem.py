@@ -4739,7 +4739,11 @@ class PosedActor:
     def fires_on_taught(self, units):
         """The ids among `units` that cross on any taught text of this problem under held-read
         conditions (freeze_set's function; also step 2d-i's admission assertion: a second bind's
-        units must be silent on every solved problem's taught texts)."""
+        units must be silent on every solved problem's taught texts). A memory unit's spike depends on the
+        turns before it, so it is stepped through every epoch this problem was taught, a begun one whole:
+        a problem with fillers draws new ones in each. No other order of turns is judged here. The
+        lessons are rebuilt from the seed: a pose with a schedule of its own is not seen (no pose
+        checks that)."""
         from snn_data_lake.growth.grown_code import latencies
         from snn_data_lake.growth.neuron_zoo import MemoryCells
         from snn_data_lake.readout import inseparable_problem as ip
@@ -4747,17 +4751,21 @@ class PosedActor:
 
         if not units:
             return []
-        (epoch,) = tp.growth_problem(self.factory["problem_id"]).teach_epochs(
-            self.factory["seed"], 1
-        )
+        problem, seed = tp.growth_problem(self.factory["problem_id"]), self.factory["seed"]
+        (epoch,) = problem.teach_epochs(seed, 1)
         tau, fired = self.reader.learner.tau, set()
         plain = [u for u in units if not u.cell]
-        for episode in epoch:
+        for text in dict.fromkeys(turn.text for episode in epoch for turn in episode):
+            crossing = latencies(plain, ip.ranks(text), tau, afferents={})
+            fired |= {u.unit_id for u, t in zip(plain, crossing, strict=True) if t is not None}
+        if len(plain) == len(units):
+            return sorted(fired)
+        epochs = max(1, math.ceil(self.teaches / len(epoch)))
+        lessons = (e for taught in problem.teach_epochs(seed, epochs) for e in taught)
+        for lesson in dict.fromkeys(tuple((t.text, t.role) for t in e) for e in lessons):
             memory = MemoryCells(units)
-            for turn in episode:
-                crossing = latencies(plain, ip.ranks(turn.text), tau, afferents={})
-                fired |= {u.unit_id for u, t in zip(plain, crossing, strict=True) if t is not None}
-                fired |= {k for k, spike in memory.step(turn.text, turn.role).items() if spike}
+            for text, role in lesson:
+                fired |= {k for k, spike in memory.step(text, role).items() if spike}
         return sorted(fired)
 
     def may_fire_on_taught(self, units, bound):
