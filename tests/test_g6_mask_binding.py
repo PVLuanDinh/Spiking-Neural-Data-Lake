@@ -516,7 +516,8 @@ def test_closed_mask_rule_save_winner_refuses_an_open_winner_before_any_row(ledg
     assert SILENCING_SITES["instruments/g6_mask_binding.py::save_winner"]
     bound, _ = g.planted_bound(SEED)
     res = g.run_bound_instance(bound, SEED, g.FinalJudgmentLog(ledger))
-    row = next(r for r in res["_prepared"].values() if r["pruned"])
+    passed = [a for a in res["_prepared"] if res[a].future_ok and res[a].retention_ok]
+    row = next(r for a, r in res["_prepared"].items() if a in passed and r["pruned"])
     factory = copy.deepcopy(bound.factory)
     root = next(e[1] for e in bound.domain if e[0] == "unit" and str(e[1]) == row["pruned"][0])
     outside = max(r["unit_id"] for r in factory["units"]) + 1

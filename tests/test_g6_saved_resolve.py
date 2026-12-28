@@ -19,6 +19,11 @@ VALUES = BudgetValues(first=52, beta=1.5, k_max=3)
 C1D = tp.PROBLEMS["c1d"]
 
 
+def _as_another_process(monkeypatch):
+    """The reds below run both arms here; only the first test starts a real second process."""
+    monkeypatch.setattr(g, "PROCESS_ID", "another process")
+
+
 def _save(tmp_path, seed, *, keep=None):
     """A judged, committed winner. `keep(e)` picks the mask by hand (a red); None = the first
     arm of a real search that solved `future` (a winner may instead memorise validation)."""
@@ -80,11 +85,12 @@ def test_a_fresh_process_re_solves_from_the_saved_home_and_matches_the_twin(tmp_
         g.resolve_saved(again, net, row, reader, C1D, DEV)
 
 
-def test_a_save_that_omits_the_feed_synapses_does_not_re_solve(tmp_path):
+def test_a_save_that_omits_the_feed_synapses_does_not_re_solve(tmp_path, monkeypatch):
     """C14: the units and their readouts are saved, their feed is not."""
     ledger, _, net, row, reader = _save(tmp_path, RED, keep=lambda e: e[0] != "feed")
     for arm in g.RESOLVE_ARMS:
         assert not g.resolve_saved(ledger, net, row, reader, C1D, RED, arm=arm)["solved"]
+        _as_another_process(monkeypatch)
     assert g.decide_d(ledger, RED, row) == (
         "FAIL",
         "the saved network does not solve its problem on future_d",
@@ -168,7 +174,39 @@ def test_an_unjudged_unsaved_or_spent_network_is_refused(tmp_path):
         g.resolve_saved(ledger, net, other, reader, C1D, RED)
 
 
-def test_a_fresh_process_that_answers_differently_fails(tmp_path):
+def test_both_arms_in_one_process_are_refused(tmp_path):
+    """Reviewer E, 2026-12-28: `fresh` was only the caller's word."""
+    ledger, _, net, row, reader = _save(tmp_path, RED, keep=lambda e: True)
+    for arm in g.RESOLVE_ARMS:
+        assert g.resolve_saved(ledger, net, row, reader, C1D, RED, arm=arm)["solved"]
+    assert g.decide_d(ledger, RED, row) == ("REFUSED", "both arms ran in one process")
+
+
+def test_arms_that_read_two_problems_are_refused(tmp_path, monkeypatch):
+    ledger, _, net, row, reader = _save(tmp_path, RED, keep=lambda e: True)
+    g.resolve_saved(ledger, net, row, reader, C1D, RED, arm="twin")
+    _as_another_process(monkeypatch)
+    reader.route = lambda factory, turns: None  # the planted reader knows c1d's words only
+    g.resolve_saved(ledger, net, row, reader, tp.PROBLEMS["ac1d"], RED)
+    assert g.decide_d(ledger, RED, row) == ("REFUSED", "the arms read different problems")
+
+
+@pytest.mark.parametrize("judged", [(False, True), (True, False)])
+def test_a_mask_that_failed_its_judgment_is_neither_saved_nor_read(tmp_path, judged):
+    ledger = Ledger(tmp_path / "brain_lake.bin", VALUES)
+    bound, spec = g.planted_bound(RED, ledger=ledger, dup=1)
+    mask = (1,) * len(bound.domain)
+    row = g.prepared_row(bound.domain, mask, f"g6d:{RED}:failed", 0)
+    g.FinalJudgmentLog(ledger).consume(RED, "red", row, mask, lambda m: judged)
+    net = g.MaskedNetwork(bound.factory, bound.domain)
+    store = {"checkpoint": net.checkpoint()}
+    with pytest.raises(g.MaskRefused, match="failed its judgment"):
+        g.save_winner(ledger, bound.factory, bound.domain, row, store=store)
+    with pytest.raises(g.MaskRefused, match="failed its judgment"):
+        g.resolve_saved(ledger, net, row, g.PlantedReader(spec), C1D, RED)
+
+
+def test_a_fresh_process_that_answers_differently_fails(tmp_path, monkeypatch):
     ledger, _, net, row, reader = _save(tmp_path, RED, keep=lambda e: True)
     assert g.resolve_saved(ledger, net, row, reader, C1D, RED, arm="twin")["solved"]
     real, calls = reader.route, []
@@ -178,5 +216,6 @@ def test_a_fresh_process_that_answers_differently_fails(tmp_path):
         return None if len(calls) == 7 else real(factory, turns)
 
     reader.route = one_wrong
+    _as_another_process(monkeypatch)
     assert not g.resolve_saved(ledger, net, row, reader, C1D, RED)["solved"]
     assert g.decide_d(ledger, RED, row)[1].startswith("the fresh process answers differently")
