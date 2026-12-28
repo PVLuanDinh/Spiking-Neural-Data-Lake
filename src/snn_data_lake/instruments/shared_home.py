@@ -290,7 +290,9 @@ def _reached(brain, problem_id, start):
     return [*max((rows, lessons), _point(brain, problem_id)), seconds]
 
 
-def _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core=None, pick_sets=None):
+def _start(
+    brain, problem_id, seed, seen, exam, source, quiet, floor, core=None, pick_sets=None, rank=None
+):
     """Amendment (p) 9 points 4 to 6: write this start's row, or refuse it before anything is written.
     `_end`'s answer."""
     ledger = brain.grower.ledger
@@ -313,6 +315,8 @@ def _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core=None,
         raise LedgerError(f"SHARED_CORE: {problem_id!r} began with {earlier[0].get('core')}")
     if earlier and earlier[0].get("pick_sets") != pick_sets:
         raise LedgerError(f"SHARED_SETS: {problem_id!r} began with {earlier[0].get('pick_sets')}")
+    if earlier and earlier[0].get("rank") != rank:
+        raise LedgerError(f"SHARED_RANK: {problem_id!r} began with {earlier[0].get('rank')}")
     check = _machine_check(brain, problem_id, seed)
     if earlier and earlier[0]["check"] != check:
         raise LedgerError(f"SHARED_MACHINE: this machine does not answer as {problem_id!r}'s first")
@@ -325,7 +329,7 @@ def _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core=None,
         "quiet": quiet,
         "floor": floor,
         **({} if core is None else {"core": core}),
-        **({} if pick_sets is None else {"pick_sets": pick_sets}),
+        **({} if pick_sets is None else {"pick_sets": pick_sets, "rank": rank}),
         "code": code,
         "machine": [machine, _boot_id()],
         "check": check,
@@ -396,6 +400,7 @@ def outcome(brain, problem_id):
         if r["reason"].startswith("unfinished trial")
     ]
     crashes = sum(r["cause"] == CRASH for r in _rows(ledger, problem_id, FAULT_KIND))
+    picks = any(r.get("pick_sets") for r in _rows(ledger, problem_id, START_KIND))
     ends = [r.get("reason") for r in ledger._problem_rows(problem_id) if r["op"] == "state"]
     if rec.state == "SOLVED":
         result = "passed"
@@ -417,6 +422,7 @@ def outcome(brain, problem_id):
             r["problem_id"] == problem_id and r["unit_id"] in held for r in ledger.units()
         ),
         "batches_lost": len(lost),
+        **(set_steps.summary(ledger, problem_id) if picks else {}),
         **_exam_counts(ledger, problem_id),
     }
 
@@ -437,7 +443,8 @@ def _ended(ledger, problem_id, seed, reason, **why):
 
 
 def end_held(brain, problem_id):
-    """G10, 5.2: a run held after five stops that reviewers A and B find can't go on is ended by name."""
+    """G10, 5.2: a run held after five stops that reviewers A and B find can't go on is ended by name. A
+    run that they let go on (`seen`) can still be ended this way later."""
     ledger = brain.grower.ledger
     starts = _rows(ledger, problem_id, START_KIND)
     crashes = sum(r["cause"] == CRASH for r in _rows(ledger, problem_id, FAULT_KIND))
@@ -468,8 +475,8 @@ def teach(
     units (amendment (p) 14), None nine; `core`: "many_brains.v1" lets the training core teach the trials (WIRING-NOTE-r2),
     "many_brains.v2" the live attempts too (STEP-2-r2),
     None never. `pick_sets`: "one_set.v1" tries the solved problems' sets before growth (G10's set grant,
-    growth/set_steps.py), None not. All six stay the same at every start of one problem. `rank`: how those
-    sets are put in order, None by refits."""
+    growth/set_steps.py), None not. `rank`: how those
+    sets are put in order, None by refits. All seven stay the same at every start of one problem."""
     launched = time.monotonic()
     known_as = (
         (exam, EXAMS),
@@ -481,6 +488,11 @@ def teach(
     )
     if pick_sets is not None and (exam != "exam.v2" or core is not None):
         raise LedgerError(f"SHARED_SETTING: {pick_sets!r} needs exam.v2 and no training core")
+    if pick_sets is None and rank is not None:
+        raise LedgerError("SHARED_SETTING: `rank` orders sets, and no `pick_sets` was asked")
+    if pick_sets is not None:
+        rank = rank or {"rule": "refits"}
+        set_steps.check_rule(rank, problem_id)
     if floor is not None and (exam != "exam.v2" or source not in FLOOR_SOURCES):
         raise LedgerError(f"SHARED_SETTING: {floor!r} needs exam.v2 and one of {FLOOR_SOURCES}")
     if core is not None and (exam != "exam.v2" or quiet is not None):
@@ -543,13 +555,16 @@ def teach(
     for row in ledger.rows():  # A+B 2026-12-27: a void end voids its home, with or without the core
         if row.get("reason") == CORE_VOID:
             return ended(CORE_VOID, refusal=row["refusal"])
-    end = _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core, pick_sets)
+    if pick_sets is not None and rank["rule"] == "given":  # also before anything is written
+        set_steps.check_rule(rank, problem_id, brain._g9_set_offer(problem_id))
+    settings = (exam, source, quiet, floor, core, pick_sets, rank)
+    end = _start(brain, problem_id, seed, seen, *settings)
     if end is not None and not solved():
         return ended(end)
     posed = False
     try:
         reconcile_batches(ledger, problem_id)
-        loop = pose(brain, problem_id, seed, exam, source, quiet, floor, core, pick_sets, rank)
+        loop = pose(brain, problem_id, seed, *settings)
         loop.learner.lesson_notes, posed = notes, True
         while rec is None or next_draw():
             if next_draw():  # also at the start: a restart between two draws goes on with the next

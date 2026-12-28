@@ -147,6 +147,9 @@ def test_11_the_first_set_that_passes_is_kept_and_nothing_grows(brain, monkeypat
     assert _tries(brain) == [(1, 1, failed), (1, 2, kept), (1, 3, kept)]
     assert _heard_units(brain) == _units(brain, _order(brain)[0])
     assert {p: _answers(brain, p) for p in OLD} == before
+    told, first = sh.outcome(brain, NEW), _order(brain)[0]
+    assert told["steps"] == [{"sets": [first], "wrong": [1, 0, 0, 0]}]
+    assert told["sets_kept"] == [first]
 
 
 def test_growth_opens_after_every_set_failed(brain, monkeypatch):
@@ -156,6 +159,9 @@ def test_growth_opens_after_every_set_failed(brain, monkeypatch):
     assert not left and rec.spend_units == 9
     assert _heard_units(brain) == _units(brain, NEW)
     assert ss._rows(brain.grower.ledger, NEW, ss.START_KIND)[-1]["part"] == "grow"
+    told = sh.outcome(brain, NEW)
+    assert [s["wrong"] for s in told["steps"]] == [[1, 1], [0, 1, 1], [1, 1]]
+    assert told["sets_kept"] == []
 
 
 def test_11_a_right_set_ranked_third_is_kept_after_two_failed_steps(brain, monkeypatch):
@@ -551,6 +557,19 @@ def _mismatch(m, brain):
     m.setattr(brain, "_g9_slice_digest", digest)
 
 
+def _chat_turn_at_the_commit(m, brain):
+    from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter as Adapter
+
+    real = Adapter.trial_commit
+
+    def commit(self, *args):
+        if ss._rows(brain.grower.ledger, NEW, ss.RANK_KIND):
+            raise RuntimeError("G9_TRIAL_DISCARDED (concurrent): a chat turn landed")
+        return real(self, *args)
+
+    m.setattr(Adapter, "trial_commit", commit)
+
+
 EMPTY = {
     _gift_of_nothing: "TRY_SET_NOT_READ",
     _one_too_few: "TRY_SET_NOT_READ",
@@ -565,6 +584,7 @@ EMPTY = {
 FAULTS = {
     _earlier_answer: "TRY_ANSWER_CHANGED",
     _earlier_unit: "TRY_EARLIER_CHANGED",
+    _chat_turn_at_the_commit: "TRY_DROPPED",
     _mismatch: "G9_TRIAL_MISMATCH",
 }
 
@@ -859,6 +879,33 @@ def test_a_run_keeps_its_setting_at_every_start(brain, monkeypatch):
     for bad in ({"exam": "exam.v1"}, {"core": "many_brains.v1"}, {"pick_sets": "two_sets"}):
         with pytest.raises(LedgerError, match="SHARED_SETTING"):
             _teach(brain, **bad)
+    with pytest.raises(LedgerError, match="SHARED_RANK"):
+        _teach(brain, rank={"rule": "random", "seed": 1})
+
+
+@pytest.mark.parametrize(
+    "settings, why",
+    [
+        ({"rank": {"rule": "refit"}}, "SET_RANK_RULE"),
+        ({"rank": {"rule": "random"}}, "SET_RANK_RULE"),
+        ({"rank": {"rule": "random", "seed": None}}, "SET_RANK_RULE"),
+        ({"rank": {"rule": "refits", "seed": 1}}, "SET_RANK_RULE"),
+        ({"rank": {"rule": "given"}}, "SET_RANK_RULE"),
+        (
+            {"rank": {"rule": "given", "first": "gs.t0.p3.0", "picked": "OF OLD"}},
+            "SET_RANK_DIFFERS",
+        ),
+        ({"rank": {"rule": "refits"}, "pick_sets": None}, "SHARED_SETTING"),
+    ],
+)
+def test_a_wrong_rank_is_refused_before_anything_is_written(brain, settings, why):
+    if settings["rank"].get("picked"):
+        picked = {"rule": "refits", "problem_id": NEW, "order": list(OLD)}
+        settings = {"rank": {**settings["rank"], "picked": picked}}
+    rows = len(list(brain.grower.ledger.events()))
+    with pytest.raises(LedgerError, match=why):
+        _teach(brain, **settings)
+    assert len(list(brain.grower.ledger.events())) == rows
 
 
 # ---- 12, 15 and 21: growth beside the sets, and the report-only setting ------------------------

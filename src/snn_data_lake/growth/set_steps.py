@@ -15,7 +15,11 @@ from snn_data_lake.growth.growth_loop import EXAM_TRIES, LedgerError, level_pass
 
 #: the ledger rows of this file. A start row with no result after it is an attempt that was stopped
 START_KIND, RANK_KIND, TRY_KIND = "set_start", "set_rank", "set_try"
-RANK_RULES = ("refits", "random", "given")
+RANK_RULES = {
+    "refits": set(),
+    "random": {"seed"},
+    "given": {"first", "picked"},
+}  # and what each needs
 QUARTERS = 4
 
 
@@ -185,13 +189,33 @@ def _order(ledger, problem_id, sets):
     return rows[0]["order"]
 
 
+def check_rule(rule, problem_id, sets=None):
+    """Refuse an order rule that is not whole. `sets`: the offered ones, for a rule that names sets."""
+    known = isinstance(rule, dict) and rule.get("rule") in RANK_RULES
+    _need(
+        known and set(rule) - {"rule"} == RANK_RULES[rule["rule"]],
+        f"SET_RANK_RULE: {rule!r} is not one of {RANK_RULES}",
+    )
+    if rule["rule"] == "random":
+        _need(type(rule["seed"]) is int, f"SET_RANK_RULE: seed {rule['seed']!r} is no whole number")
+    if sets is not None and rule["rule"] == "given":
+        picked = rule["picked"]
+        _need(
+            picked["rule"] == "refits"
+            and picked["problem_id"] == problem_id
+            and sorted(picked["order"]) == sorted(sets)
+            and rule["first"] in sets,
+            "SET_RANK_DIFFERS: that rank record is not one of these sets",
+        )
+
+
 def _rank(loop, sets, rule, start):
     """The order in which the sets are tried. Ranked once; a restart reads the record."""
     ledger, learner, pid = loop.ledger, loop.learner, loop.problem_id
     if _rows(ledger, pid, RANK_KIND):
         return _order(ledger, pid, sets)
+    check_rule(rule, pid, sets)
     name = rule["rule"]
-    _need(name in RANK_RULES, f"SET_RANK_RULE: {name!r} is not one of {RANK_RULES}")
     start("rank")
     row = {"kind": RANK_KIND, "v": 1, "problem_id": pid, "rule": name}
     if name == "random":
@@ -201,13 +225,6 @@ def _rank(loop, sets, rule, start):
         row |= {"seed": rule["seed"], "quarters": None, "scores": None}
     elif name == "given":  # the right set first, then the order PICK found on the same saved start
         picked = rule["picked"]
-        _need(
-            picked["rule"] == "refits"
-            and picked["problem_id"] == pid
-            and sorted(picked["order"]) == sorted(sets)
-            and rule["first"] in sets,
-            "SET_RANK_DIFFERS: that rank record is not one of these sets",
-        )
         order = [rule["first"], *(p for p in picked["order"] if p != rule["first"])]
         row |= {"quarters": picked["quarters"], "scores": picked["scores"]}
     else:
@@ -305,11 +322,15 @@ def _commit(loop, grower, report):
         _earlier_same(owner, pid, given),
         "TRY_EARLIER_CHANGED: the attempt moved something of an earlier problem",
     )
-    loop.step_report = report
+    loop.step_report, dropped = report, grower._concurrent(pid)
     try:
         kept = grower._guard_retention(loop, loop.epochs, report["passed"])
     finally:
         loop.step_report = None
+    _need(
+        grower._concurrent(pid) == dropped,
+        "TRY_DROPPED: a chat turn reached the brain at the commit, so the attempt was not kept",
+    )
     _need(kept, "TRY_ANSWER_CHANGED: the attempt was right, but an earlier answer changed")
 
 
@@ -350,6 +371,21 @@ def _attempt(loop, grower, step, place, given, earlier, every, start):
     _commit(loop, grower, row)
     loop.book(True)
     return True
+
+
+def summary(ledger, problem_id):
+    """For the results: each step's sets and the wrong answers of its attempts, and the sets kept."""
+    from snn_data_lake.growth.grower import COMMIT_KIND
+
+    steps = [
+        {"sets": sorted(rows[0]["sets"]), "wrong": [len(r["wrong"]) for r in rows]}
+        for _, rows in _steps(ledger, problem_id)
+    ]
+    commits = _rows(ledger, problem_id, COMMIT_KIND)
+    kept = [c["report"]["step"] for c in commits if "step" in c["report"]]
+    if kept and kept[-1]["passed"]:  # the attempt that is kept has no row of its own
+        steps[-1]["wrong"].append(len(kept[-1]["wrong"]))
+    return {"steps": steps, "sets_kept": sorted(kept[-1]["sets"]) if kept else []}
 
 
 def run(loop, grower, rule, code):
