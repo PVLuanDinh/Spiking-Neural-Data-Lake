@@ -33,6 +33,7 @@ half of `run_row` (scratch NORD_HOME, armed live-home guard; never the live lake
 """
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -293,6 +294,7 @@ def run_row(order, arm, *, seed=0, timeout=1200):
     the width row at birth and after every sleep (every posed actor's pool is checked too), the
     saved binding, the fresh process's VOID reason (or None) and its reads, first problem first."""
     from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.instruments.g9_arms import CONTROL_MODULES
     from snn_data_lake.instruments.growth_confirm import return_signals
     from snn_data_lake.substrate import home
 
@@ -322,6 +324,8 @@ def run_row(order, arm, *, seed=0, timeout=1200):
             t["problem"]: t["unit_ids"] for t in getattr(arm, "taught", ()) if t.get("unit_ids")
         }
         child += ["--silence", json.dumps(silence)]
+        if getattr(arm, "control", None) is not None:  # its switch is set again in the child
+            child += ["--control", f"{CONTROL_MODULES[arm.id]}:{arm.id}"]
         try:
             done = subprocess.run(
                 child, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout
@@ -349,10 +353,12 @@ def run_row(order, arm, *, seed=0, timeout=1200):
     }
 
 
-def fresh_read(order, seed, saved, silence=None):
+def fresh_read(order, seed, saved, silence=None, control=None):
     """The fresh-process half: boot the saved scratch brain, check (a) and the booted state, read
-    every problem once in the registered order with (b) (the first is E-RET's headline), close."""
+    every problem once in the registered order with (b) (the first is E-RET's headline), close. A
+    control arm's own read switch (`g9_arms.Control.read`) is on for every read."""
     from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.instruments.g9_arms import control_of
     from snn_data_lake.substrate import home
 
     _check_seed(seed)
@@ -366,7 +372,13 @@ def fresh_read(order, seed, saved, silence=None):
             booted = state_binding(brain)
             if booted != {k: saved[k] for k in booted}:
                 void = f"E_RET_VOID_STATE: saved {saved}, booted {booted} (regrowth or teaching)"
-        reads = None if void is not None else [eret_read(brain, pid, seed) for pid in order]
+        switch = None if control is None else control_of(*control.split(":")).read
+
+        def read(*args):
+            with contextlib.nullcontext() if switch is None else switch(brain):
+                return eret_read(brain, *args)
+
+        reads = None if void is not None else [read(pid, seed) for pid in order]
         # SC-012b: after every intact read (the headline stays the first), each problem with kept
         # units is read again with all of them silenced
         silence = silence or {}
@@ -378,7 +390,7 @@ def fresh_read(order, seed, saved, silence=None):
                     off.append({"problem": p, "empty": True})
                     continue
                 try:  # a refused silenced read is recorded; it never voids the intact headline
-                    off.append(eret_read(brain, p, seed, silence[p]))
+                    off.append(read(p, seed, silence[p]))
                 except (ValueError, RuntimeError) as e:
                     off.append({"problem": p, "refused": f"{type(e).__name__}: {e}"})
         return {"fresh_width": width, "void": void, "reads": reads, "silenced_reads": off}
@@ -558,13 +570,18 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--saved", help="the saved pool binding (JSON)")
     ap.add_argument("--silence", default="{}", help="SC-012b: {problem: unit ids} (JSON)")
+    ap.add_argument("--control", help="MODULE:ARM, whose read switch the child sets again")
     a = ap.parse_args(argv)
     if a.read:
         from snn_data_lake.instruments.growth_confirm import return_signals
 
         with return_signals() as signals:
             row = fresh_read(
-                tuple(a.read.split(",")), a.seed, json.loads(a.saved), json.loads(a.silence)
+                tuple(a.read.split(",")),
+                a.seed,
+                json.loads(a.saved),
+                json.loads(a.silence),
+                a.control,
             )
         row["return_signals"] = signals[0]
         print(ROW_PREFIX + json.dumps(row, sort_keys=True), flush=True)
