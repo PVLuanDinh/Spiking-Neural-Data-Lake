@@ -128,7 +128,7 @@ All limits are one-sided 95% t limits over seeds. A reading passes only if **eve
   whole seeds (all arms of a seed together) from the practice rows, with line 1's gain moved to a true 0.10 and every other arm left as
   practice found it. More than 40 needed: the run is refused, not shrunk. It cannot be computed today, because the present rows show no
   gain. For line 1 alone the floor is (1.645 + 0.842) x SD / sqrt(n) <= 0.10.
-- **SD today:** 0.00 to 0.22 for coupled minus held (the last from the full swap, which would need 30 seeds for line 1 alone). None for the layer reading.
+- **SD today:** 0.00 to 0.24 for coupled minus held over the practice rows. The full swap is the widest: 0.22 after 64 lessons (30 seeds for line 1 alone), 0.24 after 24 (37 seeds). None for the layer reading.
 - **stopping:** fixed n, read once.
 - **seeds:** none claimed. The block is asked for when the gates are met.
 
