@@ -1,0 +1,118 @@
+# The check of saved answers, limited to what a change can touch (G11, decision 2)
+
+Status: DRAFT for A and B, 2026-12-28. Nothing in the engine calls it. The prototype is `SavedReads` in
+`instruments/g11_cost.py`; it is built into the engine only after both signatures.
+Times are cloud times (Xeon 2.10 GHz, 4 cores, 1 thread per process, Python 3.15.3t), practice brains of the
+exposed seed 9900 only.
+
+## 1. The problem, measured
+
+After every change the engine asks each solved problem all its 128 held texts again. Nothing limits this today.
+The speed-up of the thread "Teach one brain 25 problems" makes each read cheaper and skips some of
+them, but what is left still reads every old item.
+
+One check after one birth for another problem (medians of 3; `g11_cost --saved 9900`):
+
+| saved items | units | full check | limited check |
+|---|---|---|---|
+| 32 | 201 | 2.32 s | 0.61 s |
+| 64 | 204 | 4.74 s | 0.64 s |
+| 128 | 207 | 10.17 s | 0.65 s |
+| 256 | 210 | 20.88 s | 0.73 s |
+
+Full: 83 ms per saved item, log-log exponent 1.06. Limited: 0.60 s, plus 0.5 ms per item. The 0.60 s is
+the eight reads it always takes (section 3).
+
+| units in the brain | one read | full, 32 items | limited, 32 items |
+|---|---|---|---|
+| 201 | 70 ms | 2.23 s | 0.59 s |
+| 804 | 231 ms | 7.39 s | 1.78 s |
+| 2,407 | 973 ms | 31.13 s | 8.10 s |
+
+A read itself grows with the units (exponent 1.07, then 1.31 in the last step). A solved problem brings about
+99 units, so the full check grows with the square of the number of problems or faster. Estimate, not
+measured: at 25 problems (about 2,500 units, 3,200 items) one full check is near 50 minutes
+and one limited check near 9 seconds. Problems and units were multiplied by reading the same two solved
+problems under other names and by copying units that no measured problem hears.
+
+## 2. What a read uses
+
+A held read is cold, with learning off, on a reset copy of the pool, and is rolled back. Its answer and drives
+depend on three things:
+
+1. the problem's own actor: reader, wiring, constants;
+2. the pool's reset copy;
+3. per text, the grown units that the problem hears AND that fire on that text, with their feed columns. A
+   unit that does not fire adds exactly 0.0.
+
+## 3. The rule
+
+For each solved problem the check keeps the outputs of its last real reads (answer and exact drive bits, what
+`held_output` returns) and a mark of what they used. At the next check:
+
+- (a) **Own state or pool differs in any bit: read all items of that problem.** The mark is a sha256 over
+  everything the objects hold. What it leaves out is a short list by name (`NOT_IN_MARK`,
+  `TEACH_ONLY`, `PER_UNIT`). A new attribute counts without anyone naming it, and an object that cannot be seen
+  into means a full read. Forgetting something therefore costs time and not an answer. This
+  happened once already: draft batch 17 (PR 252) adds a list the mark cannot see into, and the check read
+  everything until that name was looked at.
+- (b) **Units are compared one by one**: input weights, feed column, threshold, window, sign, scope, pulse and
+  every other field but `out`. An item is read again when a unit that differs, was added or is gone may fire
+  on one of its texts, as it was or as it is now. "May fire" compares the drive with a threshold lowered
+  by one part in 10^9, far above rounding.
+- (c) **Another order of the units, or a unit that hears another unit: read all.**
+- (d) **Eight items are read at every check whatever the marks say**, in turn over all problems, at least one
+  per population. They pass through the shared return port, so a fault there raises as it does now. If one
+  of them differs from its kept value the check raises `SAVED_READS_MISSED` and forgets everything it kept.
+- (e) After a restart nothing is kept, so the first check is the full one. Nothing is written to disk.
+
+The check never asks a change what it says about itself.
+
+**Read in full, always (named limits):** composite problems, grown units linked to grown units, every
+change of the pool (join, leave, prune, a learned pool weight). If the live pool learns between two checks,
+the limited check is as slow as the full one.
+**Not seen by the marks:** a change of code inside a running process. Only (d) could catch it.
+**Still grows:** about 18 ms per solved problem and check for its mark, whatever moved.
+
+## 4. Does it miss anything?
+
+"Same" means the same answers and drive bits as the full check, or an error where the full check raises.
+
+- **Planted changes** on the practice brain with two solved problems: 23 kinds that both checks could read or
+  refuse (units added loud, silent, for another problem, 30 at once; removed; threshold, weights, window, sign,
+  switched off; feed lost, one ulp, in place; scope wider, narrower; pulse lost; order; output band;
+  return weights; pool weights; a source name). All the same.
+- **Sweep**: each stored value reachable from an actor and the pool changed by itself (long lists: first and
+  middle entry), 1,014 changes, 6 texts each. 79 of them moved or broke the full check. 78 were caught.
+  **One was missed**: a name in the return port's list of sources, which only some answers use. The port's
+  record now counts in the mark (all but its three per-unit lists, which every read checks whole);
+  that part of the sweep, 130 changes, was run again: none missed. The eight reads of (d) were cut to
+  one in the planted changes and the sweep, so they could not hide a miss.
+- **Shadow run**: the practice brain learns a third problem while both checks run at each place where the
+  grower or the judge reads old problems. RUNNING; so far 14 checks, 1,792 items, no difference, none of them
+  after a birth yet. The numbers replace this line.
+- **Tests**: `tests/test_saved_reads.py`. Each case also asserts whether the full check moves, so a change
+  that does nothing does not count as a catch.
+
+## 5. Where it goes after the signatures
+
+One `SavedReads` per brain serves every place that reads solved plain problems:
+
+- `Grower._guard_taught` (its report-only read stays, at the limited cost) and `_retention_loss`;
+- `Brain._g9_shared_admit_judge`: right before and wrong after, and the held_out.v1 records, both from
+  the same outputs;
+- `trial_on_copy`.
+
+No row, field or refusal changes its meaning. A composite's probe stays as it is. In the engine, the first 25
+checks of a new brain also run the full check beside it and must agree (proposal; A and B may set the number).
+This replaces the idea of reading old problems once at the eleventh admission: every admission is
+checked again, so that shortcut is not needed.
+
+**A change that would void this text**: anything that makes a read depend on the read before it, or on
+something outside the actor, its population and the pool.
+
+## 6. Asked of A and B
+
+1. Is the rule in section 3 right, with its named limits?
+2. Are eight reads per check enough? With 3,200 items each is read for real about once in 400 checks.
+3. Is the side-by-side start (25 checks) wanted?

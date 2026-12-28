@@ -319,6 +319,7 @@ NOT_IN_MARK = {
     "GrownPopulation": {  # the first four per unit, the rest is for learning only
         *("units", "feed", "scopes", "equal_pulse"),
         *("learned", "frozen", "frozen_by", "mid_episode_binds", "retired_over", "_out_band"),
+        *("_units", "holders", "judged"),  # PR 252: `units` again, and the guard on changing them
     },
 }
 #: keys of the bind factory's `engine_binding` that only teaching reads (25,600 lessons on a real brain)
@@ -598,6 +599,7 @@ def saved_cost(actors, episodes, problems, add=(0,), reps=3):
                     )
             rows.append(
                 {
+                    "added": more,
                     "units": len(population.units),
                     "problems": n,
                     "items": saved.last["items"],
@@ -636,7 +638,7 @@ def run_saved(seed, problems, add, reps, every=4):
         (epoch,) = growth_problem(p).teach_epochs(actors[p].factory["seed"], 1)
         texts[p] = [[[t.text, t.role, None] for t in ep] for ep in epoch][::every]
     rows = saved_cost(actors, texts, problems, add, reps)
-    first = [r for r in rows if r["units"] == rows[0]["units"]]
+    first = [r for r in rows if r["added"] == add[0]]
     fits = {k: fit([(r["items"], r[k]) for r in first]) for k in ("full_s", "limited_s")}
     return {"rows": rows, "fits_by_items": fits, "findings": saved_findings(rows)}
 
