@@ -1283,6 +1283,37 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
     ("RECORD", "affective_memory", "", "brain.arm._affmem.*"),
     ("RECORD", "novelty", "", "_novelty._counts"),
     (
+        "RECORD",
+        "baselines",
+        "",
+        "_lc_base _lg_base _nov_base _margin_base _pc_surprise_ema _access_ema brain.arm._sal_ema "
+        "brain.arm._sal_base brain.arm._sal_n _metacog._conf_base _metacog._rel_q.* "
+        "_affect_int._mood_slow",
+    ),
+    ("RECORD", "curiosity", "", "brain.arm.curiosity.*"),
+    ("RECORD", "day_buffer", "", "buffer.buf buffer._i"),
+    ("RECORD", "crossmodal", "", "_xmodal.objects _xmodal._mem _xmodal_known"),
+    (
+        "PASSING",
+        "",
+        "fixed projections, drawn from the modality's name when first used",
+        "_xmodal._proj",
+    ),
+    ("RECORD", "links", "", "_reentrant._use _reentrant._assoc"),
+    (
+        "RECORD",
+        "interoception",
+        "",
+        "brain.insula._mean brain.insula._var brain.insula._seen _thal_relay._mean "
+        "_thal_relay._rise _thal_relay._seen",
+    ),
+    ("PASSING", "", "a last reading", "brain.insula._last_*"),
+    ("RECORD", "agency", "", "brain.arm._agency.*"),
+    ("RECORD", "surprise_progress", "", "_lp.*"),
+    ("RECORD", "criticality", "", "_critic.inhib_gain _critic.sigma_ema"),
+    ("PASSING", "", "readings the control loop writes and never reads", "_critic.* _criticality"),
+    ("RECORD", "climb", "", "brain.arm._climb"),
+    (
         "REBUILT",
         "the lake's episodes",
         "the same episodes, stored once each: what the nights' replay added to the weights is not "
@@ -1453,46 +1484,8 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
     (
         "DATED",
         RESTART_DUE,
-        "interest in contexts already learned comes back for a while; keyed by the arm's unit ids",
-        "brain.arm.curiosity.*",
-    ),
-    (
-        "DATED",
-        RESTART_DUE,
         "who was told what is learned again from the chat",
         "_recursive_tom.* _tom_obj _false_beliefs",
-    ),
-    (
-        "DATED",
-        RESTART_DUE,
-        "sound-to-sight pairs are learned again",
-        "_xmodal.* _xmodal_known",
-    ),
-    (
-        "DATED",
-        RESTART_DUE,
-        "a gate starts from a cold average",
-        "_lc_base _lg_base _nov_base _margin_base _pc_surprise_ema _access_ema "
-        "brain.arm._sal_* _metacog._conf_base",
-    ),
-    (
-        "DATED",
-        RESTART_DUE,
-        "a cold average, one per faculty",
-        "_metacog._rel_q.* brain.insula.* _thal_relay._mean _thal_relay._rise _thal_relay._seen _affect_int._mood_slow "
-        "brain.arm._agency.* _lp.* _critic.* _criticality brain.arm._climb",
-    ),
-    (
-        "DATED",
-        RESTART_DUE,
-        "a restart by day loses the day's experience waiting for the night's replay",
-        "buffer.*",
-    ),
-    (
-        "DATED",
-        RESTART_DUE,
-        "learned links; they fade 5% a tick",
-        "_reentrant._use _reentrant._assoc",
     ),
     (
         "DATED",

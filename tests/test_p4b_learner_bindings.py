@@ -40,6 +40,12 @@ def _load(brain, saved, name, rec):
         ("simulator", "actions"),
         ("place", "actions"),
         ("forward_model", "body"),
+        ("climb", "body"),
+        ("curiosity", "arm"),
+        ("day_buffer", "arm"),
+        ("baselines", "encoder"),
+        ("crossmodal", "encoder"),
+        ("crossmodal", "audio"),
     ],
 )
 def test_a_record_names_what_it_is_bound_to(lived, name, key):
@@ -56,6 +62,26 @@ def test_a_record_names_what_it_is_bound_to(lived, name, key):
         ("arm_gains", lambda s: s["rext_base"].append([-1, 0.5])),
         ("policy", lambda s: s["drive_w"].update({next(iter(s["drive_w"])): 1.5})),
         ("place", lambda s: s["map"].update(seed=s["map"]["seed"] + 1)),
+        ("curiosity", lambda s: s["ctx"][0].__setitem__(0, 10**6)),
+        ("curiosity", lambda s: s["ctx"].append(s["ctx"][0])),
+        ("curiosity", lambda s: s["ctx"][0][5].pop()),
+        ("day_buffer", lambda s: s["rows"][0].__setitem__(0, 10**6)),
+        ("day_buffer", lambda s: s.update(at=s["capacity"])),
+        ("baselines", lambda s: s.update(_nov_base=-0.1)),
+        ("baselines", lambda s: s.update(_nov_base=None)),
+        ("baselines", lambda s: s["reliability"].update(p=0.5)),
+        ("baselines", lambda s: s["reliability"]["_q"].pop()),
+        ("crossmodal", lambda s: s["objects"].append(s["objects"][0])),
+        ("links", lambda s: s["_use"][0].__setitem__(0, 1.5)),
+        ("links", lambda s: s["_assoc"].append(s["_assoc"][0])),
+        ("interoception", lambda s: s["insula"][0].pop("stress")),
+        ("interoception", lambda s: s["insula"][1].update(stress=-1.0)),
+        ("agency", lambda s: s["channels"][0].update(status="?")),
+        ("agency", lambda s: s["channels"][0].pop("ecf")),
+        ("surprise_progress", lambda s: s["drive"]["ctx"][0].__setitem__(1, 0)),
+        ("criticality", lambda s: s.update(inhib_gain=1e6)),
+        ("criticality", lambda s: s.update(seed=s["seed"] + 1)),
+        ("climb", lambda s: s.update(FLY=0.1)),
     ],
 )
 def test_a_value_out_of_range_refuses_the_record(lived, name, spoil):
@@ -98,3 +124,33 @@ def test_a_replaced_arm_record_takes_its_gains_along(lived, tmp_path, monkeypatc
     )
     kept = [n for n, _ in named_states(REFUSED_PREFIX)]
     assert any(n.startswith(f"{REFUSED_PREFIX}arm_gains.") for n in kept), kept
+
+
+def test_a_restart_goes_on_from_the_saved_averages(lived, tmp_path, monkeypatch):
+    """The first waking tick must blend its surprise into the saved average, not start one, and a
+    sight the brain was taught with a sound is still bound to it."""
+    from snn_data_lake.engine.learner_records import BASELINES
+
+    brain, saved = lived
+    monkeypatch.setenv("NORD_HOME", str(tmp_path))
+    save_state(PROTOTYPES_STATE, saved)
+    again = make_brain(seed=7, persist=True)
+    was = saved["baselines"]["state"]
+    assert {k: getattr(again, k) for k in BASELINES} == {k: was[k] for k in BASELINES}
+    assert was["_pc_surprise_ema"] > 0.0
+    while again._wake_ticks == 0:
+        again.tick()
+    blended = 0.95 * was["_pc_surprise_ema"] + 0.05 * again._pc_surprise
+    assert again._pc_surprise_ema == pytest.approx(blended, abs=1e-4)
+    for _handle, sight, sound in saved["crossmodal"]["state"]["objects"]:
+        assert again._xmodal.bind(sight, sound) == brain._xmodal.bind(sight, sound)
+        assert again._xmodal.recall(sight, "vision") == brain._xmodal.recall(sight, "vision")
+    for unit, *_rest in saved["curiosity"]["state"]["ctx"]:
+        assert unit in again.brain.arm.curiosity._ctx
+
+
+def test_an_arm_record_that_is_replaced_takes_every_store_of_its_units_along():
+    from snn_data_lake.engine.brain import ARM_IDS
+    from snn_data_lake.engine.learner_records import ARM_BOUND
+
+    assert ARM_IDS == ("q", *ARM_BOUND)
