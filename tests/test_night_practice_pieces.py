@@ -174,6 +174,8 @@ PLACES = {
     "a re-read of the solved problem": ("held_items", 5),
     "the re-execution at a commit": ("_g9_rehearse", 35),
     "the machine check": ("_machine_check", 4),
+    "between the start row and the pose": ("teach", 1),  # `teach` itself asks for it
+    "inside the pose": ("pose", 2),
 }
 
 
@@ -192,7 +194,9 @@ def test_a_stop_between_two_pieces_loses_nothing(monkeypatch, plain, place, kill
 
         def rest(long=False):
             frame = sys._getframe(1)
-            names = set()
+            names = {frame.f_back.f_code.co_name} if name == "teach" else set()
+            if names:
+                frame = None
             while frame is not None:
                 names.add(frame.f_code.co_name)
                 frame = frame.f_back
@@ -218,9 +222,10 @@ def test_a_stop_between_two_pieces_loses_nothing(monkeypatch, plain, place, kill
             assert out["batches_lost"] == 0 and out["result"] == "passed"
             started = name != "_machine_check"
             assert out["restarts"] == (["stopped" if kill else "paused"] if started else [])
-            in_trial = {"a lesson of the first attempt", "the machine check"}.isdisjoint([place])
             if place not in ("an exam", "a re-read of the solved problem"):  # those may be either
-                assert out.get("pauses_in_one_trial") == (1 if in_trial and not kill else None)
+                early = ("a lesson of the first attempt", "the machine check", *list(PLACES)[-2:])
+                one = place not in early and not kill
+                assert out.get("pauses_in_one_trial") == (1 if one else None)
         finally:
             brain.close()
 

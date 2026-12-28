@@ -248,11 +248,17 @@ def _reached(brain, problem_id, start):
     return [*max((rows, lessons), _point(brain, problem_id)), seconds]
 
 
+def _attempts(ledger, problem_id):
+    """0 also for a problem that is not opened: its first start may end before the pose."""
+    known = problem_id in ledger.problem_ids()
+    return ledger.ledger(problem_id).attempts if known else 0
+
+
 def _pieces_too_small(ledger, problem_id, taught, piece):
     """In pieces a stop inside a trial teaches it again from its start, at the nights' own pace. Refused
     when the last three starts, none in larger pieces, finished no attempt and kept no lesson."""
     last = _rows(ledger, problem_id, START_KIND)[-STARTS_WITHOUT_ATTEMPT:]
-    now = [ledger.ledger(problem_id).attempts, taught] if last else None
+    now = [_attempts(ledger, problem_id), taught]
     if len(last) == STARTS_WITHOUT_ATTEMPT and all(
         r.get("pieces", 0) >= piece and [r["attempts"], r["point"][1]] == now for r in last
     ):
@@ -309,7 +315,7 @@ def _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core=None,
             next(iter(tp.GS_PROBLEMS[problem_id].teach_epochs(seed, 1)))
         )
         row["pieces"] = piece
-        row["attempts"] = ledger.ledger(problem_id).attempts if earlier else 0
+        row["attempts"] = _attempts(ledger, problem_id)
         # at least: exam texts and re-reads use up pieces too
         row["nights_an_attempt_at_least"] = math.ceil(lessons / (piece * NIGHT_TICKS))
         # lessons of a trial that the last start's end took back
@@ -546,7 +552,7 @@ def teach(
     except Paused as pause:
         start = len(_rows(ledger, problem_id, START_KIND))
         row = {"kind": PAUSE_KIND, "problem_id": problem_id, "start": start}
-        row["attempts"] = ledger.ledger(problem_id).attempts if posed else None
+        row["attempts"] = _attempts(ledger, problem_id)
         ledger.record_event({**row, "in_trial": pause.args[0]})
         raise
     except Exception as exc:
