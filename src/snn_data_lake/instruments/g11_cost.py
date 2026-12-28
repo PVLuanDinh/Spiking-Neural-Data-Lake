@@ -310,21 +310,11 @@ def run(sizes, reps):
 #: what `content` leaves out of an actor's mark, by class. Everything NOT named here counts, a new attribute
 #: too, so forgetting one costs reads and never misses a change.
 NOT_IN_MARK = {
-    "PosedActor": {
-        "population",
-        "reader",
-        "port",
-        "last_held_afferents",
-        "factory",
-    },  # marked apart
-    "OwnedPartDReader": {
-        "drive",
-        "reservoir_of",
-        "return_port",
-    },  # the read takes a fork of its own
-    "GrownReturnPort": {
-        "_learned"
-    },  # population-wide: the read made at every check goes through it
+    # marked apart, all but the last one: what the last read left there
+    "PosedActor": {"population", "reader", "port", "factory", "last_held_afferents"},
+    # a read takes a pool fork of its own; `probe` is the boot line's word on the host
+    "OwnedPartDReader": {"drive", "reservoir_of", "return_port", "probe"},
+    "GrownReturnPort": {"_learned"},  # see PER_UNIT
     "SparseRows": {"n"},  # the population's row count
     "GrownPopulation": {  # the first four per unit, the rest is for learning only
         *("units", "feed", "scopes", "equal_pulse"),
@@ -621,6 +611,36 @@ def saved_cost(actors, episodes, problems, add=(0,), reps=3):
     return rows
 
 
+def saved_findings(rows):
+    """[(kind, units, items, read again)]: a birth nobody hears must not send the check back to every item."""
+    return [
+        ("SAVED_READ_AGAIN", r["units"], r["items"], r["read_again"])
+        for r in rows
+        if r["read_again"]
+    ]
+
+
+def run_saved(seed, problems, add, reps, every=4):
+    """`saved_cost` on the solved problems of the practice brain at NORD_HOME (a scratch copy: opening writes),
+    every `every`-th of each problem's held texts."""
+    from snn_data_lake.instruments.growth_confirm import make
+    from snn_data_lake.readout.taught_problems import growth_problem
+
+    if os.environ.get("SNDL_LIVE_HOME_GUARD") != "1":
+        raise SystemExit(
+            "--saved opens the home at NORD_HOME: set SNDL_LIVE_HOME_GUARD=1 and a copy"
+        )
+    brain, texts = make(seed), {}
+    actors = {p: a for p, a in brain._g9_actors.items() if a.reader.solved is not None}
+    for p in actors:
+        (epoch,) = growth_problem(p).teach_epochs(actors[p].factory["seed"], 1)
+        texts[p] = [[[t.text, t.role, None] for t in ep] for ep in epoch][::every]
+    rows = saved_cost(actors, texts, problems, add, reps)
+    first = [r for r in rows if r["units"] == rows[0]["units"]]
+    fits = {k: fit([(r["items"], r[k]) for r in first]) for k in ("full_s", "limited_s")}
+    return {"rows": rows, "fits_by_items": fits, "findings": saved_findings(rows)}
+
+
 def _mark(make):
     try:
         return make()
@@ -746,9 +766,14 @@ def main(argv=None):
         "--sizes", help="comma-separated pool sizes to construct and measure (e.g. 2560,10000)"
     )
     ap.add_argument("--reps", type=int, default=5)
+    ap.add_argument("--saved", type=int, metavar="SEED", help="cost of the saved-answer check")
+    ap.add_argument(
+        "--problems", default="2,4,8", help="with --saved: solved problems to stand for"
+    )
+    ap.add_argument("--add", default="0", help="with --saved: units to add before each round")
     ap.add_argument("--out", help="write the JSON result here")
     a = ap.parse_args(argv)
-    if not a.sizes:
+    if a.saved is None and not a.sizes:
         bad, checks = 0, planted_checks()
         for name, want, got in checks:
             ok = want == got
@@ -756,7 +781,11 @@ def main(argv=None):
             print(f"{'OK' if ok else 'FAIL'} {name}: flagged={got} expected={want}")
         print(f"g11_cost self-check: {len(checks) - bad}/{len(checks)}")
         return 1 if bad else 0
-    result = run(tuple(int(s) for s in a.sizes.split(",")), a.reps)
+    if a.saved is None:
+        result = run(tuple(int(s) for s in a.sizes.split(",")), a.reps)
+    else:
+        many, add = (tuple(int(s) for s in x.split(",")) for x in (a.problems, a.add))
+        result = run_saved(a.saved, many, add, a.reps)
     for f in result["findings"]:
         print("FINDING", *f)
     if a.out:

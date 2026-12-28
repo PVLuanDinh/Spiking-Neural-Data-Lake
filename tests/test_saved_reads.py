@@ -170,3 +170,11 @@ def test_the_cost_is_measured_on_the_same_answers(kept):
     actor, texts, _, _ = kept
     (row,) = g.saved_cost({PID: actor}, {PID: texts[:2]}, (3,), reps=1)
     assert (row["problems"], row["items"], row["read_again"]) == (3, 6, 0)
+    assert g.saved_findings([row]) == []
+
+
+def test_red_a_check_that_reads_everything_after_each_birth_is_flagged(kept, monkeypatch):
+    actor, texts, _, _ = kept
+    monkeypatch.setattr(g, "_fork_content", lambda pool: object())  # the pool never looks the same
+    (row,) = g.saved_cost({PID: actor}, {PID: texts[:2]}, (1,), reps=1)
+    assert [f[0] for f in g.saved_findings([row])] == ["SAVED_READ_AGAIN"]
