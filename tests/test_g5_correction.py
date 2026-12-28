@@ -203,6 +203,7 @@ LABEL_READS = {
         "ServedGrowthAdapter._fill": OPEN,
         "MemoryGrowthAdapter._taught_episodes": OPEN,
     },
+    "growth/set_steps.py": {"check_real": OPEN},
     "readout/posed_problem.py": {
         "PosedActor.newest_label": "the rule itself",
         "relearn_check": "a corrected problem is refused first (RELEARN_CORRECTED)",

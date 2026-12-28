@@ -185,6 +185,7 @@ CORE = [
     "growth.goal_handle",  # G9LIVE: six kinds land once, problem/unit refused by name.
     "growth.feed_law",  # G3 F5 join law (PR 102); NO __main__ -- import smoke only; tests/test_g3_f5_feed_law.py pins it
     "growth.pairs_group",  # NO __main__ -- import smoke only; tests/test_pairs_group.py pins it (it needs a brain)
+    "growth.set_steps",  # NO __main__ -- import smoke only; tests/test_g10_set_steps.py pins it (it needs a brain)
     "growth.feed_readout",  # G3: paired-U null/degenerate reds and fixture control.
     "growth.grown_feed",  # G3 P5: C17 sign/dtype reds, C15 random arm norm-matched + seeded + scale-safe, unseeded refused
     "instruments.memory_diagnostic",  # G1 causal contract synthetic reds

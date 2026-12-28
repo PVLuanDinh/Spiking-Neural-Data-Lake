@@ -655,6 +655,8 @@ REGIONS = {
         "neuron_zoo",
         # the group that hears two answers, born whole at the bind (web lookup row); no caller yet
         "pairs_group",
+        # a new problem tries the solved problems' units before it may grow (G10 set grant); off
+        "set_steps",
         # every grown unit gets a cortical depth, a layer and an immutable Dale sign
         "placement",
         # specs/022 T112 (G4) Part C: the anatomical attachment rule (layer target x tangential kernel x shared partners); fixtures only until T3/Part B gate its consumers
