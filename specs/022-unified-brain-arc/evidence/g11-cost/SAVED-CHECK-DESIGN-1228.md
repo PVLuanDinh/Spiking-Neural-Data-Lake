@@ -163,13 +163,17 @@ cannot change the rounding.
 
 ## 7. The build
 
-- **Rule 3 (f)** sits in `Grower._guard_retention`: the read that decides a commit is full when the trial holds
-  new units or the problem is solved. It comes after the last lesson; the commit then replays the trial and
-  must reach the same state digest.
+- **Rule 3 (f)** sits in `Grower._guard_retention`, and is stricter than the signed line: EVERY read that decides a commit is
+  full, also when the trial holds no new units and solves nothing (D: a growth can pause after such a commit). It comes
+  after the last lesson of that trial; the commit then replays the trial and must reach the same state digest. The
+  cost is one full read per attempt instead of one per growth.
 - **A missed change**: the learning latches close, `saved_reads_missed.json` with every item that differs goes beside
   the lake, no row is written by the check, and the brain is back on full reads. `saved_reads_on` refuses that
-  home until the file is gone, which is for A and B to say. A run by `shared_home.teach` that dies of it writes its
-  usual row about the crash.
+  home until the file is gone, which is for A and B to say. A run by `shared_home.teach` that dies of it, in a trial or
+  inside the commit, writes its usual row about a crash and refuses no problem.
+- **The start row is true**: `teach(saved=False)` on a brain where the check is on is refused (`SHARED_SAVED`).
+- **Side by side** does not count a check that found the units reordered or linked: it reads everything and holds
+  nothing against anything.
 - **Refused by the judge itself** (`tests/test_saved_reads.py`): the same loud unit through a real admission, once with
   each check. Same refusal, same problem and items, population, carriers, rows and counts equal. Three things
   are planted and named: the labels of the held texts, the silence test before the judge (it would refuse a loud
@@ -177,4 +181,6 @@ cannot change the rounding.
 - **The shadow run on the final code**: RUNNING.
 - **"Eleventh admission"**: no such code exists in the engine. The wording stands only in the threads of A and B and is
   replaced by this text.
-- Next: C and D, on this branch, not in batch 15.
+- **At the join with batch 18** (PR 253): `_g9_saved_outputs` must ask `actor.newest_label(ep)` where it reads `ep[-1].label`, or a
+  corrected answer counts as lost. Batch 20 changes the judge and the held reads too. D reads that join.
+- C and D read the build on this branch, not in batch 15.

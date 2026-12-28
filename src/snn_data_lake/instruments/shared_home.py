@@ -449,6 +449,8 @@ def teach(
             return ended(CORE_VOID, refusal=row["refusal"])
     if saved and brain._g9_saved is None:  # refused before anything is written
         brain.saved_reads_on()
+    if not saved and brain._g9_saved is not None:
+        raise LedgerError("SHARED_SAVED: the limited check is on in this brain, say saved=True")
     end = _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core, saved)
     if end is not None and not solved():
         return ended(end)

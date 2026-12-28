@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from test_g3_shared_home import _run_all, _small
+from test_g3_shared_home import ONE, TWO, _exams, _restarted, _run_all, _small
 from test_g9_posed_actor import _bind
 from test_g10_shared_admit import _carriers, _counts, _pop, _value_and_ticket
 from test_g10_shared_admit import _unit as _new_unit
@@ -20,12 +20,15 @@ from test_multi_problem_port_2b import _port_brain, _sources
 from test_multi_problem_port_2di import _two
 from test_r2_replay_hydration import _private_brain
 
+from snn_data_lake.growth.grower import REFUSAL_KIND
+from snn_data_lake.growth.growth_loop import LedgerError
 from snn_data_lake.instruments import g11_cost as g
-from snn_data_lake.instruments import shared_home
+from snn_data_lake.instruments import growth_confirm, shared_home
 from snn_data_lake.readout import posed_problem
 from snn_data_lake.readout import saved_reads as sr
 from snn_data_lake.readout.posed_problem import PosedRefused
 from snn_data_lake.readout.taught_problems import PROBLEMS
+from snn_data_lake.substrate import home
 
 PID = "ii.xor"
 
@@ -350,7 +353,14 @@ def test_the_first_checks_after_a_change_of_units_read_everything(placed):
             assert saved.check({PID: actor}, {PID: texts}) == {PID: before}
             left.append((saved.beside, saved.last["read"]))
         n = len(texts)
-        assert left[:5] == [(2, n), (2, n), (1, n), (1, n), (0, n)] and saved.beside == 0
+        saved.beside, pop.units = (
+            1,
+            pop.units[::-1],
+        )  # reordered: nothing compared, not counted
+        assert saved.check({PID: actor}, {PID: texts}) and saved.last["why"][PID] == "all units"
+        assert saved.beside == 1
+        saved.beside = 0
+        assert left[:5] == [(2, n), (2, n), (1, n), (1, n), (0, n)]
         saved.always = 0
         saved.check({PID: actor}, {PID: texts})
         assert saved.last["read"] == 1
@@ -454,9 +464,40 @@ def test_two_problems_grow_into_the_same_brain_with_and_without_it(monkeypatch):
     for saved in (False, True):
         with monkeypatch.context() as m:
             m.setattr(shared_home, "teach", lambda *a, s=saved, **k: teach(*a, saved=s, **k))
-            runs.append(_run_all(m, {"gs.t0.p3.0": 9, "gs.t1.q3.1": 9}))
+            runs.append(_run_all(m, {ONE: 9, TWO: 9}))
         assert saved or not reads  # off by default
     assert runs[0] == runs[1]
-    assert (
-        True in reads and False in reads
-    )  # the full read before a commit, the limited ones between
+    rows = [r for r in runs[1][0][1][2] if isinstance(r, dict)]
+    commits = [r for r in rows if r["op"] == "attempt"]  # none of its trials is refused here
+    assert reads.count(True) == len(commits)  # one before every commit beside a solved problem
+    assert False in reads  # the limited ones between
+
+
+def test_a_miss_inside_the_commit_is_a_crash_and_refuses_no_problem(monkeypatch):
+    """D 2026-12-28: caught there as a failed commit, it ended the problem for good."""
+    _small(monkeypatch)
+    with home.throwaway_home():
+        brain = growth_confirm.make(9900)
+        shared_home.mark(brain.grower.ledger)
+        _exams(monkeypatch, {ONE: 9, TWO: 9})
+        shared_home.teach(brain, ONE, 9900, saved=True)
+        with pytest.raises(LedgerError, match="SHARED_SAVED"):  # the start row says what is true
+            shared_home.teach(brain, TWO, 9900)
+        with monkeypatch.context() as m, pytest.raises(sr.SavedReadsMissed):
+            check = sr.SavedReads.check
+
+            def missed(self, *a, **k):
+                if brain._g9_bracket is not None:
+                    raise sr.SavedReadsMissed({ONE: [0]})
+                return check(self, *a, **k)
+
+            m.setattr(sr.SavedReads, "check", missed)
+            shared_home.teach(brain, TWO, 9900, saved=True)
+        kinds = {r.get("kind") for r in brain.grower.ledger.events()}
+        assert REFUSAL_KIND not in kinds and brain._r2_fault["phase"] == "g9_saved_reads"
+        brain = _restarted(brain)
+        try:
+            assert shared_home.teach(brain, TWO, 9900).state == "SOLVED"  # with full reads
+            assert shared_home.outcome(brain, TWO)["restarts"] == ["crash"]
+        finally:
+            brain.close()

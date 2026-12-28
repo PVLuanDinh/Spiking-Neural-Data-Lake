@@ -2133,14 +2133,16 @@ class Grower:
         the trial row; the next pose's `_finish_trials` writes the rows (an unfinished trial). A
         trial that wrote outside what a trial may write (the committed learner untouched) is dropped
         like a refused one and RAISES; it is not counted toward amendment (i)'s stop."""
+        from snn_data_lake.readout.saved_reads import SavedReadsMissed
+
         pid, held, learner = loop.problem_id, self._held[loop.problem_id], loop.learner
         units = held["since"]
         fault = learner.trial_fault()
         if fault is not None and fault[0] == "committed":
             learner.trial_discard()
             self._refuse_taught(pid, units, f"trial fork: {fault[1]}", False, "taught trial fork")
-        # after the last lesson and the last change of units, before the commit (row G11, rule 3 (f))
-        held["full"] = bool(units or solved)
+        # before every commit: a growth may end after any of them (row G11, rule 3 (f))
+        held["full"] = True
         try:
             lost = None if fault is not None else self._retention_loss(pid)
         finally:
@@ -2175,6 +2177,8 @@ class Grower:
                 # home latched: VOID. A row with no equal closed bracket is never written (R-CLOSE-BODY)
                 try:
                     learner.trial_commit(body)
+                except SavedReadsMissed:  # no verdict on the batch: a crash, the latch is closed
+                    raise
                 except Exception as exc:
                     # C 2026-12-06: the door re-checks under its lock and may DISCARD at the commit
                     # (a chat turn landed after our trial_fault): that is the trial/concurrent

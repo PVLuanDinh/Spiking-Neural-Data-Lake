@@ -265,7 +265,10 @@ class SavedReads:
                 wrong = [k for k, x in enumerate(now) if not touched[k] and was[keys[k]] != x]
                 missed |= {pid: wrong} if wrong else {}
             raise SavedReadsMissed(missed)
-        self.beside -= self.beside > 0 and any(" units" in w for w in why.values())
+        # "all units" (reordered, linked): everything was touched, so nothing was held against anything
+        self.beside -= self.beside > 0 and any(
+            w.endswith(" units") and w != "all units" for w in why.values()
+        )
         return out
 
     def _touched(self, pid, actor, keys, old, own, pool, units):
