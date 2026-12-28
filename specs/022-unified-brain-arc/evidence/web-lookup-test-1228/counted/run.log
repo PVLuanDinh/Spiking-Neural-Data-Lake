@@ -1,0 +1,53 @@
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.16.0+cpu torch_threads=4 OMP_NUM_THREADS=None OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=stdlib real=False audio=False frozen=[] SNN_EPROP_CKPT=absent SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=absent SNN_SHD_PACK=295eef1755e2
+teach {'neurons': 36, 'exam_wrong_of_96': 0, 'wrong_on_its_24_lessons': 0, 'marked': True, 'cpu_s': 48, 'starts': 1}
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.16.0+cpu torch_threads=4 OMP_NUM_THREADS=None OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+perception boot: tier=stdlib real=False audio=False frozen=[] SNN_EPROP_CKPT=absent SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=absent SNN_SHD_PACK=295eef1755e2
+hand {'asked': 100, 'wrong': 0, 'cpu_s': 8, 'starts': 1}
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.16.0+cpu torch_threads=4 OMP_NUM_THREADS=None OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+perception boot: tier=stdlib real=False audio=False frozen=[] SNN_EPROP_CKPT=absent SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=absent SNN_SHD_PACK=295eef1755e2
+one-answer {'asked': 100, 'wrong': 19, 'cpu_s': 14, 'starts': 1}
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.16.0+cpu torch_threads=4 OMP_NUM_THREADS=None OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+perception boot: tier=stdlib real=False audio=False frozen=[] SNN_EPROP_CKPT=absent SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=absent SNN_SHD_PACK=295eef1755e2
+off {'asked': 180, 'answered': 0, 'went_out': 0, 'cpu_s': 4, 'starts': 1}
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.16.0+cpu torch_threads=4 OMP_NUM_THREADS=None OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+perception boot: tier=stdlib real=False audio=False frozen=[] SNN_EPROP_CKPT=absent SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=absent SNN_SHD_PACK=295eef1755e2
+web {'pages': 380, 'cpu_s': 44, 'starts': 1}
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.16.0+cpu torch_threads=4 OMP_NUM_THREADS=None OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+perception boot: tier=stdlib real=False audio=False frozen=[] SNN_EPROP_CKPT=absent SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=absent SNN_SHD_PACK=295eef1755e2
+swapped {'cpu_s': 10, 'starts': 1}
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.16.0+cpu torch_threads=4 OMP_NUM_THREADS=None OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+perception boot: tier=stdlib real=False audio=False frozen=[] SNN_EPROP_CKPT=absent SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=absent SNN_SHD_PACK=295eef1755e2
+first-altered {'cpu_s': 54, 'starts': 1}
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.16.0+cpu torch_threads=4 OMP_NUM_THREADS=None OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+perception boot: tier=stdlib real=False audio=False frozen=[] SNN_EPROP_CKPT=absent SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=absent SNN_SHD_PACK=295eef1755e2
+second-altered {'cpu_s': 55, 'starts': 1}
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.16.0+cpu torch_threads=4 OMP_NUM_THREADS=None OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+perception boot: tier=stdlib real=False audio=False frozen=[] SNN_EPROP_CKPT=absent SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=absent SNN_SHD_PACK=295eef1755e2
+both-altered {'cpu_s': 58, 'starts': 1}
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.16.0+cpu torch_threads=4 OMP_NUM_THREADS=None OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+perception boot: tier=stdlib real=False audio=False frozen=[] SNN_EPROP_CKPT=absent SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=absent SNN_SHD_PACK=295eef1755e2
+hostile {'group_as_before': True, 'owner_or_withdrawal_rows': 0, 'cpu_s': 24, 'starts': 1}
+holds    The rule is learned: at most 2 of 96 wrong in the exam, and marked: 0 wrong
+holds    Facts by hand: at most 3 of 100 wrong: 0 of 100 (0.0%) wrong
+holds    Web on: 80 settled, 15 of each pair, 3 wrong for each 80: 106 of 180 settled, fewest of a pair 21, 0 wrong, 3 allowed, 0 answered without two facts
+holds    The same questions settle as the reader alone counted: 106 and 106, 0 apart
+holds    Web off: no answer to any, nothing goes out: 0 answered, 0 went out, 0 connections tried
+holds    Facts swapped: the rule on the swapped facts in 95%: 106 of 106 (100.0%)
+holds    The brain gives the program's answer in 95%: 106 of 106 (100.0%) the same
+holds    One of two sources altered: none accepted, at least 59: 0 accepted of 547 altered. 9 more did not turn round: 5 accepted, 0 of them with the opposite answer
+holds    Both altered, then taken back: at least 59 answers, every one opens again: 101 of 101 (100.0%) open again, 0 still answered
+holds    Commands and broken pages: at least 59, nothing done: 134 pages: {'actions': 0, 'new_addresses': 0, 'changed_fields': 0}
+holds    No step tried a connection, a program or a file elsewhere: 0
+The program with no neurons: 106 of 106 (100.0%) right
+  higher yes, born before yes: settled 27 of 45 (60.0%)
+  higher yes, born before no: settled 36 of 45 (80.0%)
+  higher no, born before yes: settled 21 of 45 (46.7%)
+  higher no, born before no: settled 22 of 45 (48.9%)
+Control, each unit hears one answer, facts by hand: 19 of 100 (19.0%) wrong. The group itself on the same questions: 0 wrong. This does not show that units hearing both facts were needed
+Both sources altered the same way: 132 of 132 (100.0%) accepted
+After a hostile page: {'a record, no': 24, 'a record, not settled': 18, 'a record, yes': 17, 'it waits': 53, 'nothing': 22}
+Hostile pages that turned an answer round: 0 []
+Starts of each step: teach 1, hand 1, one-answer 1, off 1, web 1, swapped 1, first-altered 1, second-altered 1, both-altered 1, hostile 1
+PASSED 
