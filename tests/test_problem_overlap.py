@@ -134,7 +134,7 @@ def test_every_solved_problem_shares_taught_sentences_that_now_want_another_answ
 
 
 def _rows():
-    """A whole run on `five` in which nothing changed and both plants took an answer."""
+    """A whole run on `five` in which nothing changed and both plants were seen."""
     first = {
         pid: {
             "answers": og.sentences(pid, SEED),
@@ -147,8 +147,9 @@ def _rows():
     rows = {name: {"code": "c", "failed": 0, "read": copy.deepcopy(first)} for name in og.PHASES}
     rows["old"]["overlap"] = {pid: [64, 32] for pid in OLD}
     rows["new"]["taught"] = {NEW: {"solved": True}}
-    for name in og.PLANTS:
-        _lose_one(rows, name)
+    for x in rows["leak"]["read"].values():
+        x["lines"] = dict.fromkeys(x["lines"], "leaked")
+    _lose_one(rows, "retaught")
     return rows
 
 
@@ -159,7 +160,8 @@ def _lose_one(rows, name, pid=OLD[0]):
 
 
 def test_an_unchanged_run_is_held():
-    assert og.verdict(_rows(), SEED)[0].startswith("HELD: 3 solved problems")
+    word = og.verdict(_rows(), SEED)[0]
+    assert word.startswith("HELD: 3 solved problems") and f"0 of {OLD[0]}, 0 of {OLD[1]}" in word
 
 
 @pytest.mark.parametrize("name", ["new", "restart"])
@@ -197,7 +199,11 @@ def _one_old(rows):
         (_one_old, "1 old problems solved"),
         (lambda r: r["old"]["overlap"].update({OLD[1]: [64, 0]}), "shares no sentence"),
         (lambda r: r["new"]["taught"][NEW].update(solved=False), "not learned"),
-        (lambda r: r["leak"].update(read=r["restart"]["read"]), "took no right answer: leak"),
+        (
+            lambda r: r["leak"]["read"].update({OLD[1]: r["old"]["read"][OLD[1]]}),
+            "`leak` moved no line pattern of a solved",
+        ),
+        (lambda r: r["retaught"].update(read=r["restart"]["read"]), "`retaught` took no right"),
         (lambda r: r["new"].update(code="other"), "different code"),
     ],
 )
@@ -245,7 +251,7 @@ def test_the_runs_seeds_and_those_that_place_its_units_are_all_spent():
     assert {s + i for s in og.SEEDS for i in range(15)} <= set(SEEDS)
 
 
-def test_the_new_problem_gets_the_engines_own_lessons(monkeypatch):
+def test_the_new_problems_kept_lessons_are_the_engines_own(monkeypatch):
     from types import SimpleNamespace
 
     cores = {}
@@ -258,7 +264,7 @@ def test_the_new_problem_gets_the_engines_own_lessons(monkeypatch):
     monkeypatch.setattr(sh, "outcome", lambda brain, pid: {"result": "passed", "restarts": []})
     for pid in (*OLD, NEW):
         assert og.teach(None, pid, SEED, "five")["solved"]
-    assert cores == {**dict.fromkeys(OLD, "many_brains.v2"), NEW: None}
+    assert cores == {**dict.fromkeys(OLD, "many_brains.v2"), NEW: "many_brains.v1"}
 
 
 # ---- running -------------------------------------------------------------------------------------

@@ -52,7 +52,8 @@ solved problem has no units, and gc.u gets units written by hand. Those read no 
 confirmation's freeze is kept. `four` holds two solved problems, not three. r1 had gc.u as a third and gc.m1
 as the new one, but in practice gc.m1 spent its whole budget of 135 units unsolved (section "Practice lines"),
 so every such seed would have been NOT READ. In `five` the training core teaches the first three problems, for
-speed. The new problem always gets the engine's own lessons, because they are what is being judged.
+speed. For the new problem it teaches only the tries on a copy,
+which are thrown away. Every kept lesson is the engine's own, because those are what is being judged.
 
 **Breadth, report only.** For each solved problem: how many new units fire on one of its sentences or more,
 and on how many sentences. This is the owed "breadth" number: what the private lists hold back. Firing is not
@@ -65,7 +66,7 @@ Per seed and fixture, in this order:
   by itself twice, for example a brain that no longer opens. That stands until its cause is shown to lie in
   the instrument or the machine.
 - **NOT READ**: a phase is missing or ran on other code, fewer than two old problems were solved, the new one
-  was not learned, or a planted disturbance took no right answer. Such a seed says nothing.
+  was not learned, or a planted disturbance was not seen (section 5). Such a seed says nothing.
 - **HELD**: everything else.
 
 **Phases that do not finish.** Stopped from outside means SIGINT, SIGKILL, SIGTERM, or memory or disk run
@@ -98,10 +99,23 @@ sleep, or chat that names no problem. The other conditions for the first live gr
 backup, Luan's own yes).
 
 ## 5. Planted disturbances
-In the run: `leak` and `retaught`, on every seed. `leak` lets through only the units born in phase 2, and must
-take a right answer, which also shows that those units fire on solved sentences: without it the private lists
-had nothing to hold back. `retaught` takes the solved mark off first, because the engine refuses the lesson
-otherwise. The engine would also refuse the state `leak` makes, at its next admission (`_g9_scope_tripwire`).
+In the run: `leak` and `retaught`, on every seed, one for each sensor. Both must be seen, on both fixtures, or
+the seed is NOT READ.
+- `leak` lets through only the units born in phase 2. It is seen when at least one line pattern changes in EVERY
+  solved problem, which also shows that those units fire on solved sentences: without that the private lists had
+  nothing to hold back. The right answers it takes are printed for each solved problem, also when there are none.
+  The result says "in `four` a leak of this size moved the lines and took N answers", so that nobody reads HELD as
+  "answers would have been lost otherwise". The engine would refuse the state `leak` makes at its next admission
+  (`_g9_scope_tripwire`).
+- `retaught` is seen when it takes at least one right answer. It takes the solved mark off first, because the
+  engine refuses the lesson otherwise.
+
+**Loosened, 2026-12-28, after exposed practice seed 9900 and before any named seed.** Until then `leak` too had
+to take a right answer. On 9900 it changed all 52 line patterns of both solved problems and no answer. The
+verdict calls a real run DISTURBED on one changed line pattern, so the reading had seen the leak. Whether an
+answer falls as well depends on how strong the readers are, not on the guard. It decides only whether a seed may
+be read, and makes no seed easier to hold.
+
 In the tests, a restart that refuses to open, twice. On a small real brain: a unit let through, a reader
 taught again, an engine whose private lists fail for every reader, one weight moved by 2^-40 (seen, with no
 answer changed), and a reading that itself teaches. On written rows: each kind of change in each of the two
@@ -134,3 +148,8 @@ in each, and 3 answers of c1d, 0 of gc.easy and 4 of gc.u.
 - The swap to gc.u as the new problem was chosen after this run and the growth rehearsal, both on exposed seeds.
 - `four` therefore no longer covers a new problem that spends its whole budget and stays unsolved. This one
   seed, on older code, is all there is for that case.
+
+**Seed 9900, `four` as it is now, 697f0ea9b.** c1d and gc.easy were solved at once (9 and 0 units), gc.u with 72
+units in 9 attempts. All 72 fired on all 52 sentences. Nothing had changed in the two solved problems, also after
+a restart. `leak` changed all 52 line patterns of each and took no answer. `retaught` took 10 right answers of
+c1d. By the rule of that day NOT READ, by the rule of section 5 HELD. About 13 core-minutes.

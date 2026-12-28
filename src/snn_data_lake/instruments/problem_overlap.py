@@ -43,9 +43,9 @@ FIXTURES = {
 }
 FOUR_ARMS = {"c1d": "learned", "gc.easy": "bare", "gc.u": "planted"}
 FIVE_SETTING = {"exam": "exam.v2", "source": "column.v2", "floor": "floor99.v1"}
-#: the training core teaches the first problems, for speed. The new one gets the engine's own lessons:
-#: what those do to the solved problems is the question
-OLD_CORE = "many_brains.v2"
+#: the training core, for speed: it teaches the first problems (v2). For the new one it only teaches the tries on
+#: a copy (v1); each kept lesson is the engine's own, because what those do to the solved problems is the question
+OLD_CORE, NEW_CORE = "many_brains.v2", "many_brains.v1"
 SPLITS = ("teach", "validation", "future")
 PLANTS = ("leak", "retaught")
 PHASES = ("old", "new", "restart", *PLANTS)
@@ -192,7 +192,7 @@ def teach(brain, pid, seed, fixture):
 
     start = time.process_time()
     if fixture == "five":
-        core = OLD_CORE if pid in FIXTURES["five"]["old"] else None
+        core = OLD_CORE if pid in FIXTURES["five"]["old"] else NEW_CORE
         rec = sh.teach(brain, pid, seed, core=core, **FIVE_SETTING)
         out = sh.outcome(brain, pid)
         more = {k: out[k] for k in ("result", "restarts")}
@@ -246,7 +246,7 @@ def phase(name, seed, fixture, rows):
 
 
 def verdict(rows, seed):
-    """(word, details). A change counts before anything else; HELD needs a whole run and both plants seen."""
+    """(word, details). A change counts before anything else; HELD needs a whole run and both plants seen: the leak by the lines, the lessons by a lost answer."""
     codes = [row["code"] for row in rows.values() if "code" in row]
     broken = {
         name: f"{name} failed {TRIES} times: {row['why']}"
@@ -290,10 +290,14 @@ def verdict(rows, seed):
         return "NOT READ: a solved problem shares no sentence with another answer", found
     if not all(t["solved"] for t in rows["new"]["taught"].values()):
         return "NOT READ: the new problem was not learned", found
-    unseen = [name for name in PLANTS if not any(c["lost"] for c in found[name].values())]
-    if unseen:
-        return f"NOT READ: a planted disturbance took no right answer: {', '.join(unseen)}", found
+    # one plant for each sensor (A and B, 2026-12-28): `leak` for the lines, `retaught` for the answers
+    if not all(c["lines"] for c in found["leak"].values()):
+        return "NOT READ: `leak` moved no line pattern of a solved problem", found
+    if not any(c["lost"] for c in found["retaught"].values()):
+        return "NOT READ: `retaught` took no right answer", found
+    took = ", ".join(f"{c['lost']} of {pid}" for pid, c in found["leak"].items())
     word = f"HELD: {len(first)} solved problems unchanged, also after a restart"
+    word += f". The planted leak moved the lines of each and took these right answers: {took}"
     return word + "; A FIRST TRY FAILED, name the cause: " * bool(once) + "; ".join(once), found
 
 
