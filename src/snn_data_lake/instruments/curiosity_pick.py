@@ -7,6 +7,9 @@ more than luck would. Growth starts for a READY problem that holds enough lesson
 all of them, else not at all that night. So the picker orders and waits. It never answers, writes no weight,
 lesson or recipe, never reads an exam text, and the learner is told nothing of what it found.
 
+Web questions go first, before the look (section 4): they have no lessons, so nothing makes one READY, and
+they keep their own signed dates and limits (`web_think.look_again`). While the lookup is off, nothing happens.
+
 A counting program does the looking, no neuron: any claim that a brain with it solves more must give that
 program's own number beside it."""
 
@@ -15,6 +18,7 @@ import math
 
 from snn_data_lake.growth.growth_loop import practice_rest
 from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.sensorimotor import web_think
 
 LESSON_KIND = "list_lesson"  # a problem's lessons that arrived together, in their order
 LOOK_KIND = "curiosity_look"  # an evening's look: what it found, and the problem it named
@@ -136,8 +140,9 @@ class Picker:
             )
 
     def pick(self, brain, problems, seed):
-        """Look at every problem of the list that was not tried yet, write down what was found, and name
-        the one to teach tonight, or None."""
+        """Web questions first. Then look at every problem of the list that was not tried yet, write down
+        what was found, and name the one to teach tonight, or None."""
+        self._web_first(brain)
         ledger = brain.grower.ledger
         lessons, tried = _arrived(ledger), set(ledger.problem_ids())
         recipes = [  # with its corrections counted: a corrected one is asked again
@@ -185,6 +190,19 @@ class Picker:
         if pid:
             self.hold(brain, problems, seed)
         return pid
+
+    @staticmethod
+    def _web_first(brain):
+        """No problem is half taught and no trial is open here: `night` asks only then. An error costs the web
+        step alone, but in a brain that it stopped a picked problem would end for good."""
+        try:
+            web_think.look_again(brain)
+        except Exception as e:
+            print(f"[curiosity] look-again err: {type(e).__name__}: {e}", flush=True)
+        if brain._r2_fault is not None:
+            raise RuntimeError(
+                "NIGHT_NOT_READY: the brain stopped in the web step, none was picked"
+            )
 
     def _fewest(self):
         return self.grown if self.combined is None else min(self.grown, self.combined)

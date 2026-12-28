@@ -14,7 +14,8 @@ first. `look_again` works that list out again, and only it asks a question a sec
 Designs: two-answers-group-DESIGN-1227.md and web-again-and-corrections-DESIGN-1227.md, both in
 specs/022-unified-brain-arc/evidence.
 
-NOT WIRED: nothing calls `work_out` or `look_again`, the caller has to name the problem and the two things,
+NOT WIRED LIVE: `look_again` is called by night practice's picker alone (instruments/curiosity_pick.py), in
+scratch homes. Nothing calls `work_out`: the caller has to name the problem and the two things,
 and turning the lookup on in the living brain is the owner's own yes after its test.
 
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.sensorimotor.web_think

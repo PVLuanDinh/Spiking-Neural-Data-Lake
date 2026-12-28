@@ -591,6 +591,7 @@ def test_no_brain_code_names_the_fetching_process_and_nothing_calls_the_rest_yet
     assert found == {
         "__init__.py",
         "gates/dormancy_gate.py",
+        "instruments/curiosity_pick.py",  # night practice: web questions first, scratch homes only
         "sensorimotor/web_fetch.py",
         "sensorimotor/web_inbox.py",
         "sensorimotor/web_records.py",  # the owner's correction looks a name up in the title list
