@@ -62,7 +62,7 @@ No test of its own is asked for. A and B: the 20-brain test of old answers comes
 - **It starts, or is dropped, only after the contest is frozen or called off, or seven days after the 20 brains' result is written,** the same moment as a second block. Until then nobody tells this thread how part 2 ended, this thread doesn't ask or open 20-BRAINS-VERDICT, and nothing visible changes here in either case.
 - Setting reuse.py's steps to the 20 brains, and the read by E or F, happen before the 20 brains start, whatever comes out. So that work gives nothing away either.
 
-## 2026-12-28, 14:20Z: the addition's program is ready, tried on one spent brain
+## 2026-12-28, 14:10Z: the addition's program is ready, tried on one spent brain
 addition.py carries out ADDITION-r2.md on the 20 brains: the twins, the never-learned brain, the groups, section 3's verdict. F read it (five changes, all in). Tried on practice brain 9030, all four steps, 0.9 core-hours: TRY-9030.txt. This is a check that it runs, not evidence. The first start found that steps which start together wrote the same file; mended, with a test.
 
 One line section 3 doesn't have: a twin with a saved answer that is neither yes nor no can't be handed over. The program names it and counts the brain as not shown, as section 3 does for the six recipes. A and B confirm or change that before the 20 brains start.
