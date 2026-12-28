@@ -55,6 +55,15 @@ GRADIENT_CLAIM = {
 
 
 @dataclass(frozen=True)
+class MemoryCell:
+    """What a memory unit (G3, 2026-12-28) holds in `GrownUnit.pre` in place of links: it hears its own past
+    beside its words. Every one-turn reading of a unit already stops at a non-empty `pre`."""
+
+    cell: str
+    source = None  # no other unit
+
+
+@dataclass(frozen=True)
 class GrownUnit:
     unit_id: int  # minted at admission, never reused
     w_in: tuple  # one input weight per frozen-code synapse; frozen after admission
@@ -68,9 +77,11 @@ class GrownUnit:
     chain: int = (
         0  # stored at admission: 0 without links, else the earliest step its deepest chain can act
     )
-    cell: str = (
-        ""  # "" = the stateless unit; else a neuron_zoo.MEMORY_KINDS name, fixed at admission
-    )
+
+    @property
+    def cell(self):
+        """The neuron_zoo.MEMORY_KINDS name of a memory unit; "" for every other unit."""
+        return self.pre[0].cell if self.pre and type(self.pre[0]) is MemoryCell else ""
 
     def silenced(self):
         return replace(self, active=False)
@@ -81,10 +92,7 @@ def _psp(dt, tau):
 
 
 def _drive(unit, ranks, tau, t, *, afferents=None):
-    """The unit's PSP-weighted drive from the frozen code at step t (one expression for latency and the column).
-    A memory unit has none: its spike depends on the turns before, so every one-turn reading refuses it."""
-    if unit.cell:
-        raise ValueError(f"MEMORY_UNIT: unit {unit.unit_id} ({unit.cell}) has no one-turn latency")
+    """The unit's PSP-weighted drive from the frozen code at step t (one expression for latency and the column)."""
     base = sum(w * _psp(t - r, tau) for w, r in zip(unit.w_in, ranks) if w != 0.0)
     if afferents is None:
         return base
@@ -183,13 +191,12 @@ def grown_version(units):
         blob += struct.pack(f"<{len(u.w_in)}d", *u.w_in) + struct.pack(f"<{len(u.out)}d", *u.out)
         if u.pre:  # packed only when non-empty: every unlinked segment's crc is unchanged
             blob += struct.pack("<qq", u.depth, u.chain)
-            for lk in u.pre:
+            blob += u.cell.encode("ascii")  # empty for a linked unit
+            for lk in () if u.cell else u.pre:
                 blob += struct.pack(
                     "<qbqdd", lk.source, lk.sign, lk.delay, lk.weight, lk.distance_um
                 )
                 blob += struct.pack("<d", lk.um_per_step)
-        if u.cell:  # as the links: absent, the crc is unchanged
-            blob += u.cell.encode("ascii")
         crc = zlib.crc32(blob, crc)
     return crc
 
@@ -241,15 +248,6 @@ def _check_unit(u, out):
     _require_finite(u.unit_id, "input", u.w_in)
     _require_finite(u.unit_id, "threshold", (u.threshold,))
     _require_finite(u.unit_id, "output", out)
-    if u.cell:
-        from snn_data_lake.growth.neuron_zoo import MEMORY_KINDS
-
-        # the cell's own constants decide: a stored threshold or window beside them would say otherwise
-        if u.cell not in MEMORY_KINDS or u.pre or u.threshold != 1.0 or u.window != 1:
-            raise ValueError(
-                f"MEMORY_UNIT: unit {u.unit_id}: cell {u.cell!r} is one of {sorted(MEMORY_KINDS)}, with "
-                "threshold 1.0, window 1 and no links"
-            )
     bad = [i for i, x in enumerate(out) if (u.sign > 0 and x < 0) or (u.sign < 0 and x > 0)]
     if bad:
         raise ValueError(f"unit {u.unit_id}: output synapse(s) {bad} violate Dale sign {u.sign:+d}")

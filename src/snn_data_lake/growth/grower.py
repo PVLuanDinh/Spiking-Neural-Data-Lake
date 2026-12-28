@@ -1209,8 +1209,6 @@ COLUMN_BIRTH_FIELDS = ("feed_column", "feed_rule", "scope")
 #: a linked unit's links are immutable birth fields too (grown cascade, PR 45): compared whenever either the unit
 #: or its birth row carries them, so every unlinked unit's bytes are unchanged
 LINK_BIRTH_FIELDS = ("pre", "depth", "chain")
-#: a memory unit's cell (G3 memory units, 2026-12-28), compared in the same way
-CELL_BIRTH_FIELDS = ("cell",)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1245,15 +1243,13 @@ def _unit_fields(unit):
         from snn_data_lake.growth.grown_cascade import link_rows
 
         fields.update(pre=link_rows(unit), depth=int(unit.depth), chain=int(unit.chain))
-    if unit.cell:
-        fields["cell"] = unit.cell
     return fields
 
 
 def _birth_bytes(row):
     """The immutable birth fields as the lake stores them (the birth row's own JSON encoding); a linked
-    unit's link fields and a memory unit's cell are part of them."""
-    keys = TAUGHT_BIRTH_FIELDS + tuple(k for k in LINK_BIRTH_FIELDS + CELL_BIRTH_FIELDS if k in row)
+    unit's link fields are part of them."""
+    keys = TAUGHT_BIRTH_FIELDS + tuple(k for k in LINK_BIRTH_FIELDS if k in row)
     return json.dumps({f: row[f] for f in keys}, sort_keys=True).encode()
 
 

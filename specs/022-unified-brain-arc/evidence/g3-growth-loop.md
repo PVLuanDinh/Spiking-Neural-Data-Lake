@@ -2282,9 +2282,11 @@ Signed, (p) 14: reviewer A and reviewer B, 2026-12-26, on e63a2c746, with their 
 Unparks amendment 2026-10-06 (f)'s memory hook for the posed path, as test arms that are off by default. The design is
 `docs/handoff/g3-memory-units-1228/DESIGN-1228.md` r4, signed by reviewers A and B on 2026-12-28; this is its section 3a.
 
-- **The unit.** `GrownUnit.cell` names one of `neuron_zoo.MEMORY_KINDS`, each at its class's own defaults. It is saved, hashed
-  and journaled only when set, so every older row and digest keeps its bytes. Such a unit has no links, no one-turn latency
-  (every one-turn reading refuses it) and is heard under `join_law_ordinal.v3` only.
+- **The unit.** A memory unit holds one `grown_code.MemoryCell` in `GrownUnit.pre`, where another unit may hold links; it names
+  one of `neuron_zoo.MEMORY_KINDS`, each at its class's own defaults. `pre` is saved, hashed and journaled only when it is not
+  empty, so every older row and digest keeps its bytes, and every one-turn reading of a unit already stops at it. Such a
+  unit has no links in or out and is heard under `join_law_ordinal.v3` only. (The design's section 6 had a new last field. That
+  would have changed four functions the capacity table is pinned to, for a rebuild of about 7 core-hours and no gain.)
 - **The step.** One step per turn, in turn order, through one hook in `PosedActor._turn_features`; `neuron_zoo.MemoryCells` is the
   only writer of the state. The current is the sum of the unit's input weights over the words present in the turn. The
   dendritic kind takes it on the apical input in a turn whose role is `context`, on the basal input otherwise. The door

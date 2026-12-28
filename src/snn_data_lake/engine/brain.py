@@ -9099,7 +9099,7 @@ class Brain:
         ):  # before the row is written
             actor = (self._g9_actors or {}).get(value.get("problem_id"))
             if actor is not None and type(value.get("turns")) is list:
-                value = posed_problem.memory_mark(actor.units, value)
+                value = {**value, **posed_problem.memory_key(actor.units, value["turns"])}
         if (
             mode == "live"
             and type(value) is dict

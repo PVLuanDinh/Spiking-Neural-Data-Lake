@@ -1846,14 +1846,12 @@ _UNIT_KEYS = frozenset({"unit_id", "w_in", "threshold", "window", "sign", "out",
 _LINK_UNIT_KEYS = frozenset({"pre", "depth", "chain"})
 
 
-def memory_mark(units, value):
-    """A teach or read as it goes to an actor holding `units`: with a memory unit among them it names the digest
-    of the turns that unit will step (g3-growth-loop.md, amendment 2026-12-28); else unchanged."""
+def memory_key(units, turns):
+    """What a teach or read of `turns` says beside them where a memory unit is among `units`: the digest of the
+    turns that unit will step (g3-growth-loop.md, amendment 2026-12-28). {} without one."""
     from snn_data_lake.growth.grown_code import turns_digest
 
-    if value.get("op") not in ("teach", "read") or not any(u.cell for u in units):
-        return value
-    return {**value, "memory": turns_digest(value["turns"])}
+    return {"memory": turns_digest(turns)} if any(u.cell for u in units) else {}
 
 
 def unit_rows(units):
@@ -1876,8 +1874,6 @@ def unit_rows(units):
         _need(u.pre or not (u.depth or u.chain), "unit with depth or chain but no links refused")
         if u.pre:
             row["pre"], row["depth"], row["chain"] = link_rows(u), u.depth, u.chain
-        if u.cell:  # a memory unit only, as the link keys
-            row["cell"] = u.cell
         rows.append(row)
     return rows
 
@@ -1891,8 +1887,7 @@ def units_from_rows(rows, label_count):
     for r in rows:
         _need(
             type(r) is dict
-            and set(r) in (_UNIT_KEYS, _UNIT_KEYS | _LINK_UNIT_KEYS, _UNIT_KEYS | {"cell"})
-            and (type(r["cell"]) is str and r["cell"] if "cell" in r else True)
+            and set(r) in (_UNIT_KEYS, _UNIT_KEYS | _LINK_UNIT_KEYS)
             and type(r["unit_id"]) is int
             and r["unit_id"] >= 0
             and type(r["active"]) is bool,
@@ -1925,7 +1920,6 @@ def units_from_rows(rows, label_count):
             pre=pre,
             depth=depth,
             chain=chain,
-            cell=r.get("cell", ""),
         )
         _check_unit(u, u.out)
         _need(
@@ -2832,7 +2826,7 @@ class GrownPopulation:
 def _unit_bits(u):
     """A unit's fields as exact text, `active` left out."""
     floats = [[float(v).hex() for v in x] for x in (u.w_in, u.out, (u.threshold,))]
-    return (floats, u.window, u.sign, repr(u.pre), u.depth, u.chain, *([u.cell] if u.cell else []))
+    return floats, u.window, u.sign, repr(u.pre), u.depth, u.chain
 
 
 def _without(population, uid):
@@ -4524,6 +4518,7 @@ class PosedActor:
                 "neuron_mask": [True] * len(self.reader.learner.neurons),
                 "return_mask": [True] * (0 if self.port is None else len(self.port.rows)),
                 "return_neutered": return_neutered,
+                **memory_key(self.units, turns),
                 "read_v": 2,
             }
             comp = self.factory.get("composite")
@@ -4534,7 +4529,6 @@ class PosedActor:
                     [f"{q}:{a}", o]
                     for q, a, o in zip(comp["parts"], parts, comp["offsets"], strict=True)
                 ]
-            value = memory_mark(self.units, value)
             return self._effect(value, event_id=f"held-read after {self.last_event_id}")
         finally:
             self.reader._staged_read = frozenset()

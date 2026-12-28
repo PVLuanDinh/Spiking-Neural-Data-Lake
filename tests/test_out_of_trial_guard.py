@@ -490,6 +490,8 @@ LISTED = {
     "instruments/g6_posed_binding.py": {"PosedReader._stage"},
     "instruments/growth_campaign.py": {"c16g_units"},
     "instruments/joint_mask_search.py": {"SolvedMaskProblem._masked"},
+    # the units whose cells step through one episode: read, never written back
+    "growth/neuron_zoo.py": {"MemoryCells.__init__"},
     # another `units`: not grown units
     "plasticity/competitive_learning.py": {"CompetitiveLearner.__init__"},
 }

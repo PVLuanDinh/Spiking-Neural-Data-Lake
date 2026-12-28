@@ -821,8 +821,6 @@ class Ledger:
 
             body["pre"], body["depth"] = link_rows(unit), int(unit.depth)
             body["chain"] = int(unit.chain)
-        if unit.cell:  # a memory unit only, inside the digest too
-            body["cell"] = unit.cell
         digest = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
         # the label fields come from the label record (LABEL_FIELDS is G7's tuple, imported, never copied);
         # position is a tuple in the record and a list after the lake's JSON, so it is stored as the list
@@ -1671,7 +1669,7 @@ def memory_batch(episodes, labels, seed, problem_id, ordinal, count, kind, n_out
     score is the Eq. 6 contribution of its spike at the last turn to the centred labels, `column_batch`'s. The
     `count` best are kept, ties in a seeded order; the last one is inhibitory. Returns (units, unit steps)."""
     from snn_data_lake.growth.candidate_lifecycle import contribution
-    from snn_data_lake.growth.grown_code import GrownUnit, latency
+    from snn_data_lake.growth.grown_code import GrownUnit, MemoryCell, latency
     from snn_data_lake.growth.neuron_zoo import MemoryCells
     from snn_data_lake.readout import inseparable_problem as ip
 
@@ -1689,7 +1687,7 @@ def memory_batch(episodes, labels, seed, problem_id, ordinal, count, kind, n_out
             turn = (t for turns in episodes for t, _ in turns if set(chosen) <= set(t.split()))
             return column_unit(on, ip.ranks(next(turn, " ".join(chosen))), uid, sign, n_out)
         w_in = tuple(float(i in on) for i in range(ip.N_IN))
-        return GrownUnit(uid, w_in, 1.0, 1, sign, (0.0,) * n_out, cell=cell)
+        return GrownUnit(uid, w_in, 1.0, 1, sign, (0.0,) * n_out, True, (MemoryCell(cell),), 1, 1)
 
     evals = 0
     if how != "random":
@@ -2011,10 +2009,14 @@ class GrowthLoop:
                     u.unit_id: {
                         **stamp.get(u.unit_id, {}),
                         # a linked unit's row names its um_per_step's source
-                        **({"um_per_step_source": self.um_per_step_source} if u.pre else {}),
+                        **(
+                            {"um_per_step_source": self.um_per_step_source}
+                            if u.pre and not u.cell
+                            else {}
+                        ),
                     }
                     for u in units
-                    if u.pre or stamp
+                    if (u.pre and not u.cell) or stamp
                 }
                 self.ledger.record_units(  # write-ahead
                     units, labels, self.problem_id, batch_id, extra=extra or None
@@ -3059,7 +3061,7 @@ class CanonicalGrowthAdapter:
         This transient read never appends a durable event that could survive the
         snapshot rollback. Labels remain solely in this judging consumer.
         """
-        from snn_data_lake.readout.posed_problem import memory_mark
+        from snn_data_lake.readout.posed_problem import memory_key
 
         binding, _ = self._require_engine()
         actor = self._registry(binding["owner"])[pid]
@@ -3068,19 +3070,17 @@ class CanonicalGrowthAdapter:
         for turn in episode:
             turns.append([turn.text, turn.role, None])
             answer = actor._effect(
-                memory_mark(
-                    actor.units,
-                    {
-                        "op": "read",
-                        "read_v": 2,
-                        "problem_id": pid,
-                        "turns": list(turns),
-                        "shifted_label": None,
-                        "neuron_mask": [True] * len(actor.reader.learner.neurons),
-                        "return_mask": [True] * (0 if actor.port is None else len(actor.port.rows)),
-                        "return_neutered": False,
-                    },
-                ),
+                {
+                    "op": "read",
+                    "read_v": 2,
+                    "problem_id": pid,
+                    "turns": list(turns),
+                    "shifted_label": None,
+                    "neuron_mask": [True] * len(actor.reader.learner.neurons),
+                    "return_mask": [True] * (0 if actor.port is None else len(actor.port.rows)),
+                    "return_neutered": False,
+                    **memory_key(actor.units, turns),
+                },
                 event_id=f"g9.retention.off:{actor.reads}",
             )
             if turn.role == "probe":
@@ -3618,6 +3618,8 @@ class CanonicalGrowthAdapter:
                 return not self.last_check["wrong"]
 
             def read(episode):
+                if self.problem.id in MEMORY_GROWTH_PROBLEMS and episode[-1].role != "probe":
+                    return None  # its answer would go unread: the probe's read holds every turn
                 if trial:
                     return owner._g9_trial_apply(
                         {

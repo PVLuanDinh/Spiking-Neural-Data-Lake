@@ -28,7 +28,8 @@ import random
 import time
 from dataclasses import dataclass
 
-from snn_data_lake.growth.grown_code import GrownUnit, column_latencies, latency
+from snn_data_lake.growth.grown_code import GrownUnit, MemoryCell, column_latencies, latency
+from snn_data_lake.growth.neuron_zoo import MEMORY_KINDS
 
 GRADIENT_CLAIM = {
     "fit_linked": (
@@ -101,6 +102,15 @@ def check_links(unit, by_id, *, snapshot=False):
         v = getattr(unit, name)
         if isinstance(v, bool) or not isinstance(v, int):
             raise ValueError(f"unit {uid}: {name} must be an int, got {v!r}")
+    if unit.cell:
+        # the cell's own constants decide: another threshold, window, depth or chain would say otherwise
+        stored = (len(unit.pre), unit.depth, unit.chain, unit.threshold, unit.window)
+        if unit.cell not in MEMORY_KINDS or stored != (1, 1, 1, 1.0, 1):
+            raise ValueError(
+                f"MEMORY_UNIT: unit {uid}: cell {unit.cell!r} is one of {sorted(MEMORY_KINDS)} and stands "
+                f"alone, with depth, chain, threshold and window 1, got {stored}"
+            )
+        return
     seen = set()
     for lk in unit.pre:
         if not isinstance(lk, Link):
@@ -110,6 +120,8 @@ def check_links(unit, by_id, *, snapshot=False):
             raise ValueError(
                 f"unit {uid}: link source {lk.source!r} is unknown (not admitted before it)"
             )
+        if src.cell:
+            raise ValueError(f"MEMORY_UNIT: unit {uid}: no link reads a memory unit ({lk.source})")
         if lk.source >= uid:
             raise ValueError(
                 f"unit {uid}: link source {lk.source} is not an earlier unit (acyclic by id)"
@@ -262,7 +274,7 @@ def check_wiring(units, labels, birth_records, kept, um_per_step, um_per_step_so
     percept unit; the unit and each source carry a placement source registered as MEASURED (fail closed); each
     link uses the wiring record's ONE `um_per_step` and records the distance the declared law gives; that value
     carries its source tag (amendment 2026-12-21)."""
-    linked = [u for u in units if u.pre]
+    linked = [u for u in units if u.pre and not u.cell]
     if not linked:
         return
     open_sites = sorted(k for k, on in SILENCING_SITES.items() if not on)
@@ -331,7 +343,7 @@ def reader_counts(units):
     """{unit_id: number of ACTIVE units whose links name it}."""
     counts = {u.unit_id: 0 for u in units}
     for u in units:
-        if u.active:
+        if u.active and not u.cell:
             for lk in u.pre:
                 counts[lk.source] = counts.get(lk.source, 0) + 1
     return counts
@@ -363,8 +375,11 @@ def cascade_latencies(units, ranks, tau, *, requested=None, columns=(), afferent
     """{unit_id: latency or None} for `requested` (default: every unit) and their ancestors, level by level from
     the STORED depth. `columns` = [(member ids, gamma)]: each column is one node, evaluated by
     `column_latencies`; its members share one depth. `afferents` are external arrivals (the return port's),
-    merged with the links' arrivals t_src + delay."""
+    merged with the links' arrivals t_src + delay. A memory unit is refused: its spike depends on the turns
+    before, so it has no one-turn latency."""
     by_id = {u.unit_id: u for u in units}
+    if held := [uid for uid, u in by_id.items() if u.cell]:
+        raise ValueError(f"MEMORY_UNIT: units {held} have no one-turn latency")
     col_of = {}
     for members, gamma in columns:
         depths = {by_id[m].depth for m in members}
@@ -438,9 +453,12 @@ LINK_KEYS = frozenset({"source", "sign", "weight", "delay", "distance_um", "um_p
 
 
 def links_from_rows(rows):
-    """Saved link dicts -> a Link tuple. Refuses a missing or extra key or a wrong type; never coerces."""
+    """Saved link dicts -> a Link tuple. Refuses a missing or extra key or a wrong type; never coerces.
+    A memory unit's one entry is {"cell": its kind}."""
     if type(rows) is not list:
         raise ValueError(f"saved links must be a list, got {type(rows).__name__}")
+    if len(rows) == 1 and type(rows[0]) is dict and set(rows[0]) == {"cell"}:
+        return (MemoryCell(rows[0]["cell"]),)
     out = []
     for p in rows:
         if type(p) is not dict or set(p) != LINK_KEYS:
@@ -466,12 +484,13 @@ def unit_from_birth_row(row):
         pre=pre,
         depth=int(row.get("depth", 0)),
         chain=int(row.get("chain", 0)),
-        cell=row.get("cell", ""),
     )
 
 
 def link_rows(unit):
     """The birth row's "pre" field (only written when non-empty)."""
+    if unit.cell:
+        return [{"cell": unit.cell}]
     return [
         {
             "source": int(lk.source),

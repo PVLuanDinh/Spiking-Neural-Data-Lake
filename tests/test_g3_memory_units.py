@@ -16,7 +16,7 @@ from snn_data_lake.growth import grower as gr
 from snn_data_lake.growth import grown_code as gc
 from snn_data_lake.growth import growth_loop as gl
 from snn_data_lake.growth import neuron_zoo as nz
-from snn_data_lake.growth.grown_cascade import unit_from_birth_row
+from snn_data_lake.growth.grown_cascade import Link, check_snapshot, unit_from_birth_row
 from snn_data_lake.readout import inseparable_problem as ip
 from snn_data_lake.readout import posed_problem as pp
 from snn_data_lake.readout import taught_problems as tp
@@ -177,13 +177,11 @@ def test_a_cell_is_its_neuron_zoo_class_stepped_by_the_words_of_the_turn(kind):
     assert not any(silent.step("jar", "probe")[0] for _ in range(3))
 
 
-def _unit(cell="alif", uid=0, words=("jar",), n_out=1, **kw):
+def _unit(cell="alif", uid=0, words=("jar",), **kw):
     on = {ip._bucket(w) for w in words}
+    fields = {"threshold": 1.0, "window": 1, "sign": 1, "out": (0.0,), "depth": 1, "chain": 1}
     w_in = tuple(float(i in on) for i in range(ip.N_IN))
-    kw = {"threshold": 1.0, "window": 1, "sign": 1, "out": (0.0,) * n_out, **kw}
-    return gc.GrownUnit(
-        uid, w_in, kw.pop("threshold"), kw.pop("window"), kw.pop("sign"), **kw, cell=cell
-    )
+    return gc.GrownUnit(unit_id=uid, w_in=w_in, **{**fields, "pre": (gc.MemoryCell(cell),), **kw})
 
 
 # ---- the source ----------------------------------------------------------------------------------
@@ -307,6 +305,17 @@ def test_a_row_without_its_digest_or_with_another_is_refused(brain):
         actor.validate_effect({**row, "turns": row["turns"][1:]})
 
 
+def test_an_attempt_reads_each_judged_episode_once(brain):
+    """One row that holds every turn, not one row more for each of its beginnings."""
+    problem, kw = _pose(brain, pid="i.S1C0.f16")
+    loop = brain.grower.pose_taught(brain, problem, **kw)
+    loop.ledger.open_problem(problem.id, loop.n_codes)
+    loop._attempt()
+    reads = [r for r in _rows(problem.id) if r["op"] == "read"]
+    judged = tuple(problem.episodes(SEED, "validation"))
+    assert [r["turns"] for r in reads] == [_asked(e) for e in judged]
+
+
 # ---- nothing old moves ---------------------------------------------------------------------------
 
 #: taken at a7c01ed0c, before a unit could name a cell
@@ -354,21 +363,34 @@ def test_a_memory_unit_has_no_one_turn_reading():
         lambda u: gc.latencies([u], ranks, 8.0),
         lambda u: gc.segment_psp([u], ranks, 8.0, 13.0),
     ):
-        with pytest.raises(ValueError, match="MEMORY_UNIT"):
+        with pytest.raises(ValueError, match="MEMORY_UNIT|has links|with links"):
             call(_unit())
 
 
-@pytest.mark.parametrize("bad", [{"cell": "srm"}, {"threshold": 0.5}, {"window": 12}, "links"])
-def test_a_memory_unit_that_says_more_than_its_kind_is_refused(bad):
-    from snn_data_lake.growth.grown_cascade import Link
+LINK = Link(source=0, sign=1, weight=1.0, delay=1, distance_um=1.0, um_per_step=1.0)
 
-    if bad == "links":
-        bad = {
-            "pre": (Link(source=9, sign=1, weight=1.0, delay=1, distance_um=1.0, um_per_step=1.0),)
-        }
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"pre": (gc.MemoryCell("srm"),)},
+        {"pre": (gc.MemoryCell("alif"), LINK), "uid": 1},
+        {"threshold": 0.5},
+        {"window": 12},
+        {"depth": 2},
+        "a link out of one",
+    ],
+)
+def test_a_memory_unit_stands_alone_at_its_kinds_own_constants(bad):
+    segment = gc.apply_unit_row((), {"op": "admit", "unit": _unit()})
+    if bad == "a link out of one":
+        unit = gc.GrownUnit(1, (0.0,) * 52, 1.0, 12, 1, (0.0,), pre=(LINK,), depth=2, chain=3)
+    else:
+        unit = _unit(**{"uid": 1, **bad})
     with pytest.raises(ValueError, match="MEMORY_UNIT"):
-        gc.apply_unit_row((), {"op": "admit", "unit": _unit(**bad)})
-    gc.apply_unit_row((), {"op": "admit", "unit": _unit()})
+        gc.apply_unit_row(segment, {"op": "admit", "unit": unit})
+    with pytest.raises((ValueError, pp.PosedRefused), match="MEMORY_UNIT"):
+        check_snapshot([*segment, unit])
 
 
 @pytest.mark.parametrize(
