@@ -769,6 +769,10 @@ GRADIENT_CLAIM = {
         "NOT_A_RULE",
         "Learning a refused problem again: replays the journal through `_g9_replay_event` and copies frozen return weights from today's population; the reader's own rule learns.",
     ),
+    "Brain._relearn_rule": (
+        "NOT_A_RULE",
+        "Learning a refused problem again: held reads before and after a repeated rule correction, compared with its limits; it moves no weight.",
+    ),
     "Brain._g9_replay_relearn": (
         "NOT_A_RULE",
         "Learning a refused problem again: the two journal rows at boot; it marks a problem refused and moves no weight.",
@@ -9135,7 +9139,7 @@ class Brain:
             value["failed_before"] = failed
             _need(  # chat may have learned during the lessons, but the try itself moves nothing
                 self._relearn_state() == start and self._g9_chat_digest() == chat,
-                "RELEARN_MOVED: today's units took the reader and something else changed",
+                "RELEARN_SWAP: today's units took the reader and something else changed",
             )
             eid = self._g9_mark_append(value)
             try:

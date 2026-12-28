@@ -21,6 +21,10 @@ GRADIENT_CLAIM = {
         "NOT_A_RULE",
         "Checks the fields of a journal row; it reads no error signal and moves no weight.",
     ),
+    "relearn_reads": (
+        "NOT_A_RULE",
+        "A finished reader's held answers on its check texts beside the right ones; it moves no weight.",
+    ),
     "relearn_check": (
         "NOT_A_RULE",
         "Counts a finished reader's wrong answers on its check texts; it moves no weight.",

@@ -204,6 +204,23 @@ def test_a_brain_that_changed_meanwhile_is_left_alone(two, monkeypatch):
     assert list(brain._g9_refused) == [A] and "relearn" not in _ops(A)
 
 
+def test_a_swap_that_moves_the_live_units_ends_practice(two, monkeypatch):
+    """F 19:01Z: no stop lies before it, so the try itself did it: a fault, not RELEARN_MOVED."""
+    from snn_data_lake.instruments import shared_home
+
+    brain, _ = two
+    _plant(monkeypatch)
+
+    def keep(pid, carrier):
+        brain._g9_population.learned.weights[0] += 0.5
+
+    monkeypatch.setattr(brain, "_relearn_keep", keep)
+    monkeypatch.setattr(brain, "_append_budget", 1, raising=False)
+    with pytest.raises(PosedRefused, match="RELEARN_SWAP"):
+        shared_home.night_practice([], 0, relearn=True)(brain)
+    assert list(brain._g9_refused) == [A] and "relearn" not in _ops(A)
+
+
 def test_what_can_not_simply_be_repeated_is_refused_by_name(one, monkeypatch):
     brain, _ = one
     entry, real = brain._g9_refused[PID], brain._g9_refused
