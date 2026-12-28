@@ -1,7 +1,7 @@
 # The check of saved answers, limited to what a change can touch (G11, decision 2)
 
 Status: r3, 2026-12-28. B signed r1 as a design with four conditions (in since r2). A signs once points a to d
-are in: b, c and d are in here, a waits for the shadow run (section 4). Nothing in the engine calls it. The prototype is `SavedReads` in
+are in: b, c and d are in here, a is answered in section 4. Nothing in the engine calls it. The prototype is `SavedReads` in
 `instruments/g11_cost.py`; it is built into the engine only after both signatures.
 Times are cloud times (Xeon 2.10 GHz, 4 cores, 1 thread per process, Python 3.15.3t), practice brains of the
 exposed seed 9900 only.
@@ -100,13 +100,30 @@ Only (e) and (f) could catch them.
   middle entry), 1,014 changes, 6 texts each. 79 of them moved or broke the full check. 78 were caught.
   **One was missed**: a name in the return port's list of sources, which only some answers use. The port's
   record now counts in the mark (all but its three per-unit lists, which every read checks whole);
-  that part of the sweep, 130 changes, was run again: none missed. The whole sweep on the final code is RUNNING. The eight reads of (e) were cut to
+  that part of the sweep, 130 changes, was run again: none missed. The whole sweep on the final code (f3e8bb022):
+  1,014 changes, 79 moved or broke the full check, none missed. The eight reads of (e) were cut to
   one in the planted changes and the sweep, so they could not hide a miss.
 - **Planted loss**: one loud unit that every problem hears turned 33 of 64 right answers wrong (19 and 14). Both
   checks name the same 33.
-- **Shadow run**: the practice brain learns a third problem while both checks run at each place where the
-  grower or the judge reads old problems. RUNNING; so far 125 checks, 16,000 items, 44 of the checks after a change of
-  units, no difference; full 1,511 s, limited 37 s. The numbers replace this line.
+- **Shadow run**: the practice brain (seed 9900, two solved problems) learned a third, `gs.t2.q4.3`, through its
+  whole first growth: lessons, 99 units in batches of 9, commit and solve. Both checks ran at every place where the
+  grower or the judge reads an old problem; one check here is one problem's 128 items.
+
+  | | full | limited |
+  |---|---|---|
+  | checks | 145 | 145, no difference |
+  | of these after a real change of units | 47 | 47 |
+  | items read | 18,560 | 384 judged touched, and 1 always read per check |
+  | seconds | 1,846 | 57 |
+
+  **A real birth does not send the check back to all items**: in the first 125 checks 42 came after a change of
+  units and touched none. The 384 are the first look at each of the two problems (256) and 128 in the last 20 checks,
+  around the solve; the log does not name them, most likely the first look at the third problem.
+  What this run does not show: no birth moved an old answer, because each problem hears only its own units, and
+  no batch was refused. That a real loss is seen rests on the planted changes and the sweep. A batch refused by the
+  judge itself is owed with the engine build, where the judge first uses this check. The run used the
+  prototype of 947e97e8f; later commits changed only what the mark refuses to see into, and the port's
+  per-unit list and the empty-context test.
 - **Tests**: `tests/test_saved_reads.py`. Each case also asserts whether the full check moves, so a change
   that does nothing does not count as a catch.
 
