@@ -178,9 +178,17 @@ class _Units:
         """Per row of `ranks` (one text each): may any of the units `rows` that `problem_id` hears cross its
         threshold on it? The drive of `grown_code._drive` with no arrivals, never under it by more than
         rounding: SLACK is far above that, and a NaN counts as firing."""
+        rows = [k for k in rows if self.hears(problem_id, k)]
+        return self.fire(rows, ranks, tau).any(axis=1)
+
+    def hears(self, problem_id, k):
+        scope = self.held[k][3][2]
+        return scope is None or problem_id in scope
+
+    def fire(self, rows, ranks, tau):
+        """`may_fire`'s answer for each of the units `rows` by itself, heard or not: (texts, units)."""
         rows = [self.held[k] for k in rows]
-        rows = [r for r in rows if r[3][2] is None or problem_id in r[3][2]]
-        hit = np.zeros(len(ranks), dtype=bool)
+        hit = np.zeros((len(ranks), len(rows)), dtype=bool)
         if not rows:
             return hit
         n = min(self.width, ranks.shape[1])
@@ -191,7 +199,7 @@ class _Units:
         for t in range(1, int(window.max()) + 1):
             dt = t - ranks[:, :n]
             psp = np.where(dt > 0, np.exp(-np.maximum(dt, 0) / tau), 0.0)
-            hit |= (~(psp @ w.T < bar) & (window >= t)).any(axis=1)
+            hit |= ~(psp @ w.T < bar) & (window >= t)
         return hit
 
 
@@ -225,6 +233,9 @@ class SavedReads:
         # the last check's {"items", "touched", "read", "why": {problem: reason}, "full": why all was read}
         self.last = None
         self.seen = {}  # what was last seen of each unit: `_Units` copies what is not in here
+        # {unit id: what it held} at the last check that read everything; rounds thrown away since the
+        # ledger's last row, because something moved in a stop
+        self.base, self.again = {}, 0
         # why the next commit needs a full read, the return port's weights and rows when the last one was
         # committed, and whether one passed whose commit is still to come
         self.owed, self.port, self.passed = "", None, False
@@ -236,7 +247,8 @@ class SavedReads:
         {problem_id: [turns, ...]}. Composite actors are refused: their reads take other actors' answers.
         `full`: True reads everything, and holds it against what this check would have kept; "commit" does so
         when anything here moved since the last full read that was committed (`committed`), or the
-        return port's weights or rows are not bit for bit what they were then.
+        return port's weights or rows are not bit for bit what they were then; "whole" reads everything
+        on all units, as the last read of a counted run does.
         `rest`: called after each text read, to let the brain live in between (practice in pieces). None
         comes back, and nothing is kept, if anything a mark covers moved in one: the caller starts again."""
         plan, why, marks = {}, {}, self._marks(actors)
@@ -248,26 +260,31 @@ class SavedReads:
             name, old = actor.factory["problem_id"], self.kept.get(pid)
             touched, why[pid] = self._touched(name, actor, keys, old, own, pool, units)
             plan[pid] = (keys, touched, own, pool, units)
-        due, missed, read, before = self._due(plan), {}, 0, dict(self.kept)
+        turn, before = self.turn, dict(self.kept)
+        due, missed, read, asked = self._due(plan), {}, 0, {}
         self.owed = self.owed or next(filter(None, why.values()), "")
         reason = "side by side" if self.beside > 0 else ""
         if full:
             port = _mark(lambda: _port_content(actors))
             still = port is not None and port == self.port
-            reason = "asked" if full is True else self.owed or reason
+            reason = {True: "asked", "whole": "whole"}.get(full) or self.owed or reason
             reason = reason or ("" if still else "the return port")
             self.passed = False
         got = {}
-        for pid, (keys, touched, *_) in plan.items():
+        for pid, (keys, touched, _, _, units) in plan.items():
             every, whole = list(range(len(keys))), due.get(pid, set())
-            if reason and keys and not whole:
-                whole = {self.turn % len(keys)}
+            if full == "whole":
+                whole = set(every)
+            elif reason and keys:
+                whole = whole | {self._where_a_leak_shows(actors[pid], keys, units)}
+            asked[pid] = sorted(whole)
             todo = every if reason else sorted(set(np.flatnonzero(touched).tolist()) | whole)
             got[pid] = _read(actors[pid], episodes[pid], todo, sorted(whole), rest)
         if rest is not None:
             now = self._marks(actors)
             for pid, (own, pool, units) in marks.items():
                 if now[pid][:2] != (own, pool) or not now[pid][2].still(units):
+                    self.turn, self.again = turn, self.again + 1  # the same texts are asked again
                     return None
         out = {}
         for pid, (keys, touched, own, pool, units) in plan.items():
@@ -289,6 +306,7 @@ class SavedReads:
             "items": sum(len(p[0]) for p in plan.values()),
             "touched": int(sum(p[1].sum() for p in plan.values())),
             "read": read,
+            "whole": asked,  # {problem: the texts read on all units}
             "why": why,
             "full": reason,
         }
@@ -301,6 +319,8 @@ class SavedReads:
                 if wrong:
                     missed[pid] = sorted({*missed.get(pid, ()), *wrong})
             raise SavedReadsMissed(missed)
+        if reason:
+            self.base = {i: h for *_, u in plan.values() for i, h in zip(u.ids, u.held)}
         # "all units" (reordered, linked): everything was touched, so nothing was held against anything
         self.beside -= self.beside > 0 and any(
             w.endswith(" units") and w != "all units" for w in why.values()
@@ -350,6 +370,24 @@ class SavedReads:
             hit |= old["units"].may_fire(rows[1], pid, ranks, tau)
             touched[item[hit]] = True
         return touched, f"{len(set(rows[0]) | set(rows[1]))} units" if rows[0] or rows[1] else ""
+
+    def _where_a_leak_shows(self, actor, keys, units):
+        """The text to read on all units: a read on its own units can't see one that leaks out of its scope,
+        and that shows only where it fires (B 2026-12-28). So the text on which the most units that this
+        problem does not hear fire, of those born or changed since the last full read; if none does, one
+        on which any fires; else any. In turn where there is a choice."""
+        ranks, item = _ranks(tuple(keys))
+        name, tau, texts = actor.factory["problem_id"], actor.reader.learner.tau, range(len(keys))
+        deaf = [k for k in range(len(units.held)) if not units.hears(name, k)]
+        new = [k for k in deaf if self.base.get(units.ids[k]) != units.held[k]]
+        for rows in (new, deaf):
+            fire = units.fire(rows, ranks, tau)
+            count = [int(fire[item == k].any(axis=0).sum()) for k in texts]
+            if max(count):
+                most = max(count) if rows is new else 1
+                texts = [k for k in texts if count[k] >= most]
+                break
+        return texts[self.turn % len(texts)]
 
     def _due(self, plan):
         """The next `always` items in turn, over all problems of this check, one per population at least."""

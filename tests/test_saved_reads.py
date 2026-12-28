@@ -598,7 +598,7 @@ def test_a_full_check_reads_every_text_on_its_own_units_and_a_few_on_all(kept, m
     monkeypatch.setattr(type(actor), "held_output", count)
     assert saved.check({PID: actor}, {PID: texts}, full=True) == {PID: before}
     assert sum(n for units, n in reads if units == 4) == len(texts)
-    assert sum(n for units, n in reads if units == 9) == 1
+    assert sum(n for units, n in reads if units == 9) == 2  # rule (e)'s and the alarm's
 
 
 def test_a_unit_that_is_heard_and_left_out_is_loud(kept, monkeypatch):
@@ -633,6 +633,80 @@ def test_a_check_with_stops_keeps_nothing_when_something_moved_in_one(kept):
     assert saved.check({PID: actor}, {PID: texts}, full=True, rest=move) is None
     assert saved.kept == was and not saved.passed
     assert saved.check({PID: actor}, {PID: texts}) == {PID: actor.held_output(texts)}
+
+
+def _only_on(actor, texts, k):
+    """A new unit for another problem that fires on text `k` and no other."""
+    pop, tau = actor.population, actor.reader.learner.tau
+    ranks = [sr._ranks((json.dumps(t),))[0][0] for t in texts]
+    g.add_units(pop, 1, ("another",))
+    at = len(pop.units) - 1
+    psp = [[grown_code._psp(pop.units[at].window - r, tau) for r in row] for row in ranks]
+    weight = float(np.linalg.norm(psp[k]))
+    _unit(pop, at, w_in=tuple(x / weight for x in psp[k]), threshold=1e-6)  # its own text's trace
+    steps = range(1, pop.units[at].window + 1)
+    top = [max(grown_code._drive(pop.units[at], list(r), tau, t) for t in steps) for r in ranks]
+    others = max(x for j, x in enumerate(top) if j != k)
+    assert others < top[k]
+    _unit(pop, at, threshold=(others + top[k]) / 2)
+    _feed(pop, at, lambda v: -5.0)
+    return pop.units[at].unit_id
+
+
+def test_a_unit_that_leaks_out_of_its_scope_on_one_text_is_found_by_the_next_full_read(
+    kept, monkeypatch
+):
+    """B 2026-12-28. PLANTED: the scope lets one unit through to a problem that must not hear it."""
+    actor, texts, _, saved = kept
+    k = len(texts) - 1
+    _only_on(actor, texts, k)
+    at, real = len(actor.units) - 1, posed_problem.scoped_feed
+    saved.check({PID: actor}, {PID: texts}, full=True)
+    assert k in saved.last["whole"][PID]  # no leak yet, and it was asked there
+    saved.base.clear()  # as if it had come after the last full read
+
+    def leaky(feed, scopes, pid):
+        out = real(feed, scopes, pid)
+        if at < len(actor.units) and len(scopes) and ("another",) in scopes:
+            j = list(scopes).index(("another",))
+            out = [[*row[:j], was[j], *row[j + 1 :]] for row, was in zip(out, feed, strict=True)]
+        return out
+
+    monkeypatch.setattr(posed_problem, "scoped_feed", leaky)
+    with pytest.raises(sr.SavedReadsMissed) as missed:
+        saved.check({PID: actor}, {PID: texts}, full=True)
+    assert missed.value.items == {PID: [k]}
+
+
+def test_a_whole_read_takes_every_text_on_all_units(kept):
+    actor, texts, before, saved = kept
+    g.add_units(actor.population, 5, ("another",))
+    assert saved.check({PID: actor}, {PID: texts}, full="whole") == {PID: before}
+    assert saved.last["whole"] == {PID: list(range(len(texts)))}
+    assert saved.last["full"] == "whole"
+
+
+def test_a_round_that_is_thrown_away_is_counted_and_its_texts_are_asked_again(kept):
+    """A 2026-12-28."""
+    actor, texts, _, saved = kept
+    turn = saved.turn
+    move = lambda: _feed(actor.population, 0, lambda v: v - 0.5)  # noqa: E731
+    assert saved.check({PID: actor}, {PID: texts}, full=True, rest=move) is None
+    assert (saved.turn, saved.again) == (turn, 1)
+
+
+def test_the_last_read_of_a_run_can_be_whole_and_its_row_says_so():
+    """B 2026-12-28: what a counted run says about kept answers rests on this read."""
+    with _port_brain() as (brain, _):
+        _two(brain)
+        brain.saved_reads_on()
+        brain._g9_saved.again = 2
+        brain._g9_actors[PID].reader.solved = brain._g9_actors[PID].reader.line_stamp()
+        brain.saved_reads_settle(whole=True)
+        row = brain._g9_saved_rows()[-1]
+        assert (row["whole"], row["again"], brain._g9_saved.again) == (True, 2, 0)
+        n = len(brain._g9_saved.kept[PID]["items"])
+        assert brain._g9_saved.last["whole"] == {PID: list(range(n))}
 
 
 def test_a_report_keeps_the_texts_that_only_the_two_ways_of_reading_differ_on(kept, monkeypatch):
