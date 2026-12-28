@@ -143,6 +143,10 @@ Then the run's program goes to A and B with its sha, after one whole run on one 
 kind started from the shared first 480 lessons and the same kind started from nothing must give the same units, weights and 32 answers,
 bit for bit. If they differ, every arm starts from nothing.
 
+**The program**: `run.py.txt` (one seed, one problem), `run.sh.txt` (all of them, 4 at a time), `read.py.txt` (once, at the end). It
+starts nothing new once 30 core-hours are used; a run cut short that way gives no verdict. A seed that the machine stopped runs again
+from nothing, and the rows it had must come out the same to the bit.
+
 **Sample size (P1).** 28 seeds, up from 16 because the slow pool at 0.999 solves about half. If a kind truly solves 95% of
 seeds, P1's count passes with chance 0.998 (0.945 at 90%). P5 passes with chance 0.944 against a pool that solves 50% and 0.787
 against one that solves 60%. P2 passes with chance over 0.99 against a partner that solves 25%. P5 is the binding line.

@@ -1,0 +1,19 @@
+#!/bin/bash
+# The counted run, 4 processes, resumable: bash run.sh OUT. From a clean checkout of the signed commit, PYTHONPATH and
+# PY set, run.py beside this file, OUT outside the tree. Start it again after a stop: whole files are kept.
+set -u
+OUT=$1; HERE=$(cd "$(dirname "$0")" && pwd); mkdir -p "$OUT"; export OUT HERE
+SEEDS=$(sed -n '/^CLAIMED = (/,/)/p' "$HERE/run.py" | sed 's/#.*//' | grep -oE '[0-9]+' | tr '\n' ' ')
+[ "$(echo $SEEDS | wc -w)" = 28 ] || { echo "REFUSED: 28 claimed seeds"; exit 1; }
+one() {
+  f="$OUT/$1-$2"; [ -e "$f.jsonl" ] && exit 0
+  spent=$(cat "$OUT"/*.jsonl "$OUT"/*.part "$OUT"/*.stopped.* 2>/dev/null | "$PY" -c "import json,sys; print(int(sum(json.loads(l)['cpu'] for l in sys.stdin)))")
+  [ "$spent" -lt 108000 ] || { echo "STOP: 30 core-hours are used"; exit 255; }
+  [ -e "$f.part" ] && mv "$f.part" "$f.stopped.$(date +%s)"  # the machine stopped it: again from nothing
+  "$PY" "$HERE/run.py" "$1" "$2" "$OUT" $3 > "$f.log" 2>&1 || echo "FAILED $1 $2: $f.log"
+}
+export -f one
+n=0
+for s in $SEEDS; do n=$((n+1)); [ $n -le 8 ] && r=" --reported" || r=; echo "i.S1C0.f256 $s$r"; done > "$OUT/jobs.txt"
+for s in $SEEDS; do echo "i.S1C0.f16 $s"; done >> "$OUT/jobs.txt"
+xargs -P 4 -L 1 bash -c 'one "$0" "$1" "${2:-}"' < "$OUT/jobs.txt" && [ "$(ls "$OUT"/*.jsonl | wc -l)" = 56 ] && touch "$OUT/DONE" && echo DONE

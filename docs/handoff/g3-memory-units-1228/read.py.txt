@@ -1,0 +1,101 @@
+"""G3 memory units: reads the counted run's folder ONCE and applies the pass mark (DESIGN-1228.md r5, section 5).
+
+usage: python read.py OUT [--practice]
+Refuses (no verdict at all) while a seed, an arm or a held-out question is missing, or where a stopped run's rows differ
+from the rows of the run that replaced it. --practice prints the table for whatever seeds are there, and no verdict."""
+
+import json
+import sys
+from math import comb
+from pathlib import Path
+
+CLAIMED = ()  # the 28 seeds, as in run.py
+KINDS = {"alif": "lif", "autapse": "autapse.cut", "dendritic": "dendritic.cut"}
+REPORTED = ["static", *(f"{k}.{how}" for k in KINDS for how in ("shuffled", "random"))]
+F16, F256 = "i.S1C0.f16", "i.S1C0.f256"
+LINE, ALPHA = 29, 0.05 / 3
+FIRST = "Grown units with memory solve it; nothing here shows that growth picked them."
+
+
+def sign(a, b):
+    """Exact one-sided sign test on solved seeds: a solved where b was not, against the other way round."""
+    up, down = sum(x and not y for x, y in zip(a, b)), sum(y and not x for x, y in zip(a, b))
+    n = up + down
+    return up, down, sum(comb(n, k) for k in range(up, n + 1)) / 2**n
+
+
+def load(out, practice):
+    rows = {}
+    for path in sorted(out.glob("*.jsonl")):
+        here = [json.loads(line) for line in path.read_text().splitlines()]
+        for r in here:
+            key = (r["pid"], r["seed"], r["arm"])
+            assert key not in rows, f"REFUSED: {key} twice"
+            rows[key] = r
+    for path in sorted(out.glob("*.stopped.*")):  # a run the machine stopped, run again from nothing
+        for line in path.read_text().splitlines():
+            r = json.loads(line)
+            same = {**rows.get((r["pid"], r["seed"], r["arm"]), {}), "cpu": 0} == {**r, "cpu": 0}
+            assert same, f"REFUSED: {path.name}: {r['arm']} came out differently the second time"
+    seeds = sorted({s for _, s, _ in rows}) if practice else list(CLAIMED)
+    assert practice or (len(seeds) == 28 and {s for _, s, _ in rows} == set(seeds)), "REFUSED: the 28 claimed seeds"
+    return rows, seeds
+
+
+def main():
+    out, practice = Path(sys.argv[1]), "--practice" in sys.argv
+    rows, seeds = load(out, practice)
+
+    def right(pid, arm, over):
+        """Right answers per seed. A seed that passed its first attempt grew nothing: its row `first` stands for
+        every arm on the ordinary pool."""
+        got = []
+        for s in over:
+            r = rows.get((pid, s, arm))
+            if r is None and arm != "slow" and rows.get((pid, s, "first"), {}).get("first"):
+                r = rows[pid, s, "first"]
+            assert r is not None and r["of"] == 32, f"REFUSED: {pid} seed {s} has no whole row for {arm}"
+            got.append(r["right"])
+        return got
+
+    f256 = ["none", "slow", *KINDS, *KINDS.values(), *(f"{k}.cleared" for k in KINDS)]
+    have = {pid: [s for s in seeds if not practice or (pid, s, "first") in rows] for pid in (F16, F256)}
+    table = {(F256, a): right(F256, a, have[F256]) for a in f256}
+    table |= {(F16, a): right(F16, a, have[F16]) for a in ("none", *KINDS)}
+    eight = have[F256][:8]
+    table |= {(F256, a): right(F256, a, eight) for a in REPORTED}
+    solved = {k: [n >= LINE for n in v] for k, v in table.items()}
+    mean = {k: sum(v) / (32 * len(v)) for k, v in table.items()}
+    marks = {}
+    for kind, partner in KINDS.items() if not practice else ():
+        a = solved[F256, kind]
+        p2, p5 = sign(a, solved[F256, partner]), sign(a, solved[F256, "slow"])
+        marks[kind] = {
+            "P1": sum(a) >= 23 and mean[F256, kind] >= 0.90,
+            "P2": p2[2] <= ALPHA,
+            "P3": mean[F16, kind] >= mean[F16, "none"] - 0.02,
+            "P4": sum(solved[F256, f"{kind}.cleared"]) <= sum(solved[F256, partner]) + 2,
+            "P5": p5[2] <= ALPHA,
+        }, p2, p5
+    if practice:
+        print("PRACTICE on used seeds: no verdict.")
+    else:
+        print(FIRST if any(all(m.values()) for m, _, _ in marks.values()) else "No kind of grown unit with memory passes.")
+    for (pid, arm), v in table.items():
+        only = "  reported only" if arm in REPORTED else ""
+        print(f"{pid:12s} {arm:20s} mean {mean[pid, arm]:.3f}  solved {sum(solved[pid, arm])} of {len(v)}  {v}{only}")
+    for pid in (F256, F16):
+        passed = [s for s in have[pid] if rows[pid, s, "first"]["first"]]
+        print(f"{pid}: first attempt passed (split validation) on {len(passed)} of {len(have[pid])}: {passed}")
+    print(f"core-hours: {sum(r['cpu'] for r in rows.values()) / 3600:.1f}")
+    if practice:
+        return
+    for kind, (m, p2, p5) in marks.items():
+        print(f"{kind}: {'PASS' if all(m.values()) else 'FAIL'} {m} against {KINDS[kind]} {p2}, against the slow pool {p5}")
+        if not m["P5"] and all(v for k, v in m.items() if k != "P5"):
+            beaten = sum(solved[F256, "slow"]) >= sum(solved[F256, kind])
+            print(f"  {kind}: " + ("growth has no job here yet" if beaten else "not shown to beat a slower pool"))
+    print("Beside it: what the dendritic kind is told, what a latch can't do, and that a program keeping one stored word solves this at any gap.")
+
+
+main()
