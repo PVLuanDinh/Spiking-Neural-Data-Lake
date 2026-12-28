@@ -100,18 +100,17 @@ UNBUILT = {
     "A3a": "no time-shuffled brain drive",
     "A4": "the bound adapter's attempt fixes return_neutered=False; no time-shuffled return control",
     "A6": "pose_taught fixes the adapter's grown_source; no budget-matched random source",
-    "A8-imp": "no imposed-column wiring arm",
-    "A8-rand": "no random-attachment wiring arm",
     "A9": "no untrained twin at the engine's final topology",
     "A0-shuf": "no weight-shuffled twin",
-    "A11": "no composed whole-engine freeze",
-    "A11-planted": "no planted-change twin (needs A11)",
     "O3-sham": "per path (one per neuter arm and workspace row); no sham hooks",
 }
 
 
 #: {arm id: the module whose `CONTROLS[arm id]` is its `Control`}
-CONTROL_MODULES = {}
+CONTROL_MODULES = dict.fromkeys(
+    ("A8-imp", "A8-rand", "A8-rule", "A11", "A11-planted"),
+    "snn_data_lake.instruments.g9_wiring_freeze",
+)
 
 
 class G9ArmRefused(ValueError):
