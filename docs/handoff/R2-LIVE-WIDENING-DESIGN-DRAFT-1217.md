@@ -425,5 +425,5 @@ learning row between a structure row and its flush".
   `test_a_kill_before_any_flush_restores_the_pool_and_reader_before_the_leave` became the "kill" case of
   `test_a_leave_survives_the_real_writer_and_boot`. The helpers in that file now write the ledger row first, as the live
   seam does; a pool with a join its ledger does not know now closes learning.
-- **Still owed:** T117a's caller, the pool structure check at admission, a widening rule for open coded readers, the
+- **Still owed:** T117a's caller, the pool structure check at admission (built 2026-12-28, 24f44424f), a widening rule for open coded readers, the
   one-pass restart for records with leaves. The born feed a joined unit left is not rebuilt at boot.
