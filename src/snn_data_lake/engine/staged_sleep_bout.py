@@ -371,7 +371,9 @@ def run_night(brain, stages, *, rng_seed, stop=None):
     """G6 (e), docs/handoff/G6-SOLVE-SLEEP-DESIGN-1228.md: a longer sleep as saved parts. `stop()` is asked
     before each part. The same call in a later process does the parts the lake does not hold yet, so a stopped
     night ends as the uninterrupted one; a night already whole does nothing. Returns (reports of the parts
-    run now, parts done, parts in all). A saving brain only. No live caller: the live night runs no bout."""
+    run now, parts done, parts in all). A saving brain only. P3 DISPOSITION, dated 2026-12-28 (reviewer B): no live
+    caller, only `sleep_length_arms`; owner = thread "Let solved problems ask for sleep"; deleted on 2027-02-28
+    unless (e) or a live night uses it by then."""
     if not getattr(brain, "_persist", False):
         raise ValueError("run_night needs a saving brain: the lake holds how far the night got")
     parts = night_parts(stages, rng_seed)

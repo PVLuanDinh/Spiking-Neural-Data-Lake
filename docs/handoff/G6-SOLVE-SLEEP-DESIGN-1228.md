@@ -1,5 +1,8 @@
 # G6 (c) and (e): a solve asks for sleep, and longer sleep in stages. Design r2, 2026-12-28
 
+**ENDED for (c), 2026-12-28: REFUSED, see section 6. The live input described in section 2 was built, reviewed and taken out
+again (648bde96 and its revert). The harness and part (e) stay, off by default.**
+
 For reviewers A and B (design), then E and F (code). Base: batch 15's head 3f7104b2b. Everything is off by default.
 No fresh seed. Contract: specs/022 evidence/g6-sleep-durable-memory.md 2.5, 2.7, A4 (c) and (e).
 Out of scope: `g6_*.py`, `sleep_pruner_census.py`, `sleep_mask_apply.py`, the practice block at the end of `Brain.tick`.
@@ -109,7 +112,7 @@ accepted by A and B after their own recount.
 no fault; nights, parts, presentations and sleep ticks are equal in both arms on every seed, and the oracle moved 9 nights in
 each. Pooled right answers: clock 55.6%, oracle 54.3%, so there was room. Oracle minus clock: mean -1.2 points, t -0.76, 3 seeds
 up, 4 down, 1 even; 95% interval -5.0 to +2.6 points. The oracle does not beat the clock. The short night is one possible reason.
-What follows for (c) and for the live input is A's and B's ruling.
+What follows is in section 6.
 
 ## 5. Dated lines (2026-12-28, ruled by A and B before any read)
 - **Q1, the live input.** It may LAND switched off, as its own last commit. It is switched on only after (c)'s deciding test
@@ -121,3 +124,19 @@ What follows for (c) and for the live input is A's and B's ruling.
   lessons. Tested: both doors leave equal weights where both work; every repeat of a burst still teaches; the lesson count is
   the registered one, in the registered order, under every arm's plan; the retention read writes nothing.
 - **Q5, a carrier.** Yes, harness only, in section 4's order.
+
+## 6. How (c) ended (A's and B's ruling, 2026-12-28, on 99896efb3)
+- **(c) ends REFUSED** by C11, for this workload and the short flat night, on 8 practice seeds. 12211-12218 stay shut.
+- It means "this workload shows no gain from timing", not "asking for sleep doesn't help": the solve arm itself was never run as
+  a test. A gain of up to about 2.6 points is not excluded, and the short night is one possible reason.
+- It is not a powered null, so P8 deletes nothing by it. The owner's rule in P4d, that a solve asks the one scheduler for
+  sleep, stands and stays UNBUILT. Owner: the thread "Let solved problems ask for sleep". Date: 2027-02-28.
+- (c) opens again only with a new text that says what is different: a carrier that a test of its own has adopted (the lake replay is
+  parked until that date) and a workload in which WHEN a night comes can matter, shown first by an oracle that beats the clock
+  on practice seeds.
+- The live input is reverted. Kept, off by default, with owner and date (2027-02-28): the harness with its fifth arm and the
+  grower's sink that feeds it, the lesson plan's repair, `run_night` and the length arms. `run_night` has no user but the arms,
+  and is deleted on that date unless (e) or a live night uses it.
+- Length arms, how to report them: practice, 8 used seeds. A night that replays helps memory here. Stages and longer nights were
+  not shown to help, with room for only 2.75 of 20. STAGED's margin is below FLAT's on 8 of 8 seeds at short and at medium, and
+  slightly above at long (7 of 8); medium's margin is above short's on 8 of 8. The gain over NONE is never quoted as a result.

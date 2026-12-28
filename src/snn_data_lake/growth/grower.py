@@ -1309,7 +1309,8 @@ class Grower:
         self._held = {}  # taught problem id -> its held problems' reads, baseline and boundary state
         self._running = None  # the held problem whose loop Grower.run is running now
         # G6 (c): told when a grow loop solves its problem, after the save; given to each loop posed without its own
-        # (a problem marked solved without a loop, as G9's `_g9_apply_source` does, is not told)
+        # (P3, dated 2026-12-28: set by the harness's solve arm only; owner = thread "Let solved problems ask for
+        # sleep"; expires 2027-02-28. A problem marked solved without a loop, as G9's `_g9_apply_source` does, is not told.)
         self.solved_sink = None
 
     @classmethod
