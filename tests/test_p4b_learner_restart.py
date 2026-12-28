@@ -31,6 +31,7 @@ NOT_LEARNERS = {
     "builtins.module": "code",
     "mujoco._structs.MjData": "the simulated body; its pose is not learned",
     "mujoco._structs.MjModel": "the simulated body's fixed description",
+    "weakref.WeakValueDictionary": "links to the posed actors, which the walk reads on their own",
 }
 
 
