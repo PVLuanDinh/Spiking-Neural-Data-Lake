@@ -5409,6 +5409,8 @@ class Brain:
             ),
             "reservoir_flush_refused_faulted": self._reservoir_flush_refused_faulted,
             "reservoir_checkpoint_deferrals": self._reservoir_checkpoint_deferrals,
+            # over 1 GB a day: store each solved problem once (p4b-learner-persistence 7.9, step 2)
+            "learner_saved_bytes": self._learner_saved_bytes,
             # why all learning is stopped until a restart ({phase, cause}), or None
             "r2_fault": getattr(self, "_r2_fault", None),
             "reservoir_leave_digests": list(self._reservoir_leave_digests),
@@ -6870,6 +6872,7 @@ class Brain:
         self._reservoir_restore_note = self._restore_reservoir()
         self._reservoir_flushed_structure = self._reservoir_structure()  # as the lake holds it
         self._reservoir_checkpoint_deferrals = 0  # learner checkpoints held back for it (lens B)
+        self._learner_saved_bytes = 0  # written as interaction_learner.json since the start
 
     def _reservoir_structure(self):
         """(join rows, leave rows) THE reservoir has applied: what a durable record must carry.
@@ -11264,7 +11267,7 @@ class Brain:
             return False
         import json
 
-        from snn_data_lake.substrate.home import load_state, save_state
+        from snn_data_lake.substrate.home import load_named_state, load_state, save_state
 
         with self._r2_lock:
             if self._r2_fault is not None:
@@ -11314,7 +11317,7 @@ class Brain:
                 # digest here (binding item 2), in the PAYLOAD only: the live learner is never
                 # assigned, so a checkpoint leaves in-memory state as it was (ruling (a), C+D
                 # 2026-12-06); restore re-derives the digest and compares it with the saved one
-                from snn_data_lake.readout.interaction_learning import _encode_state
+                from snn_data_lake.readout.interaction_learning import _encode_state, _pack_plans
 
                 learner = self.brain._ixn.state_dict()
                 attrs = learner["tree"]["attrs"]
@@ -11323,6 +11326,7 @@ class Brain:
                 attrs["_g9_carriers"] = _encode_state(
                     self._g9_carrier_map(self._g9_actors, bind=True)
                 )
+                _pack_plans(attrs["_g9_carriers"])  # the file only, never a digest
                 requested = {
                     **learner,
                     "rewirer": None if self._rewirer is None else self._rewirer.state_dict(),
@@ -11330,6 +11334,8 @@ class Brain:
                     "prefix_digest": self._r2_prefix_digest,
                 }
                 if save_state("interaction_learner.json", requested):
+                    blob = load_named_state("interaction_learner.json")  # from the lake's index
+                    self._learner_saved_bytes += len(blob or b"")
                     return True
                 durable = load_state("interaction_learner.json")
                 encode = lambda value: json.dumps(
