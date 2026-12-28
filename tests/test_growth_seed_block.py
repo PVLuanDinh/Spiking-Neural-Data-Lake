@@ -1,7 +1,7 @@
-"""The growth tests' own seed block 832000-879999, every 64th number (g3-growth-seed-block-PROPOSAL-1228.md).
+"""The growth tests' own seed block 832000-879999, every 64th number.
 
-Only grid seeds that are not on the clean list are used, so none is ever claimed for a run: 832000, and the
-neighbours 834944 and 835008.
+Rule: g3-growth-seed-block-PROPOSAL-1228.md. Only grid seeds that are not on the clean list are used,
+so none is ever claimed for a run: 832000, and the neighbours 834944 and 835008.
 """
 
 import numpy as np
@@ -39,6 +39,7 @@ def _place(admission, batch_id):
 
 def test_the_block_is_registered_by_name_and_the_default_stays():
     assert gl.GROWTH_BLOCK == (832000, 880000)
+    assert (gl.GROWTH_BOARD_CLAIM["line"], gl.GROWTH_BOARD_CLAIM["date"]) == (281, "2026-12-28")
     assert gl.seed_block(gl.GROWTH_BLOCK) == gl.GROWTH_BLOCK
     assert gl.seed_block() == gl.SEED_BLOCK == (9000, 10000)
     for other in ((832000, 833000), (9000, 880000), (832000, 881000)):
@@ -48,7 +49,7 @@ def test_the_block_is_registered_by_name_and_the_default_stays():
 
 def test_no_two_blocks_overlap():
     blocks = sorted((gl.SEED_BLOCK, gl.G9_BLOCK, gl.GROWTH_BLOCK, gl.G10_RUN_BLOCK))
-    assert all(a[1] <= b[0] for a, b in zip(blocks, blocks[1:]))
+    assert all(a[1] <= b[0] for a, b in zip(blocks, blocks[1:], strict=False))
 
 
 def test_every_guard_refuses_a_growth_seed_by_default_and_under_g9s_name():
