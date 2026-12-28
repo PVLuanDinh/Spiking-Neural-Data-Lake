@@ -1,6 +1,8 @@
-# G3: grown units with memory, test arms (design r1, 2026-12-28)
+# G3: grown units with memory, test arms (design r2, 2026-12-28)
 
 Part 11 of UNBUILT-PARTS-1228.md. For reviewers A and B. Nothing in `src/` is written yet.
+r2 answers A's points of 06:58Z on r1 (8ea76e88aece): shuffled arm and its sentence (4.1, 5), the real cleared-state check
+(4, P4), a longer gap (4.2, now the main problem), the October rule (3a), what a latch can't do (4.3), dates and splits.
 Basis: `g3-growth-loop.md` 2.4 ("state deficit: neuron_zoo memory kinds, selected the same way"), 2.7 (matched arms),
 2.9 C5, amendment 2026-10-06 (state branch). Base code: a7c01ed0c (batch 19, PR 255).
 
@@ -19,6 +21,9 @@ Basis: `g3-growth-loop.md` 2.4 ("state deficit: neuron_zoo memory kinds, selecte
 the cue. The probe says nothing about it, so a unit that sees one turn cannot help. `i.S1C0.f16` (16 fillers) is the
 no-harm problem: the pool alone holds the cue that long.
 
+**The counted problem is the same one with 256 fillers, `i.S1C0.f256`.** At 64 fillers a slower pool nearly solves it, at 256
+it can't (section 4). It goes in a closed list of its own beside GF_PROBLEMS, so the registry and its digest don't move.
+
 G5's practice with `event.v3/vrls160` and 480 lessons: 0.672 at 64 fillers, 0.988 at 16.
 
 ## 3. The arms: nine units each, same feed law, lessons and reader
@@ -36,54 +41,78 @@ Also run: today's one-turn units (`static`), and units with a feed of zeros (`no
 
 **The source.** Candidates are every set of one to three words met in the first 64 taught episodes. A candidate's score is
 the existing `contribution` of its spike at the probe turn against the centred labels. The nine best are kept, ties in a
-seeded order, the last one inhibitory. Every arm uses the same candidates and score.
+seeded order, the last one inhibitory. Every arm uses the same candidates and score. The source reads taught episodes only.
+The 32 judged episodes (split `future`) are never read by the source or by the attempt that decides growth, which reads
+split `validation`.
 
 **The run.** One attempt without units, nine units on failure, the reader starts over (`start_weights.v1`), one attempt
 of the same 480 lessons. A seed solved by the first attempt grows nothing and counts as solved in every arm.
+
+## 3a. The step, as a dated amendment (unparks 2026-10-06 (f); goes into g3-growth-loop.md with the build)
+
+- One step per turn, in turn order, through one hook in `PosedActor._turn_features`, the only writer of the state. The
+  current is the sum of the unit's input weights over the words present in the turn (weight 1 each). The dendritic kind
+  takes it on the apical input in a turn whose role is `context`, on the basal input otherwise.
+- The state is the birth state at the start of every teach or read. It is never saved. Its stored threshold never moves:
+  ALIF's extra threshold is part of the state, so the ruling of 2026-12-05 on grown thresholds holds.
+- **The journal.** A posed teach or read is one row that holds every turn (text and role) and is written before the step.
+  That row takes the place of October's one `ctxread` row per turn, whose hooks (`route_text`, `learn_turn`) the posed path
+  doesn't use. `read_held` writes no row and its state is thrown away.
+- **The rebuild test.** `grown_code.reconstruct_state(units, turns, digest)` steps fresh units through a row's turns and must
+  equal the live state exactly. The live hook keeps a sha256 over the turns it stepped. A dropped turn, two swapped turns and
+  a changed turn must each be refused as `stale_state`, also where the state itself would come out the same.
+- Deposits made while a memory unit is live stay excluded from redo eligibility, as October's interim rule says.
 
 ## 4. Practice (exploratory, spent seeds 261003-261010, never evidence)
 
 `practice.py.txt` is the posed read's arithmetic without a Brain: units present from the first lesson, 32 held-out reads.
 Its `none` and slow-pool numbers equal G5's practice to three places. "Solved" is 29 of 32, G5's line.
 
-| arm | f64 mean | f64 solved | f16 mean |
-|---|---|---|---|
-| none | 0.672 | 2 of 8 | 0.988 |
-| static | 0.680 | 1 of 8 | 0.992 |
-| lif | 0.613 | 1 of 8 | 0.988 |
-| **alif** | **1.000** | **8 of 8** | 1.000 |
-| **autapse** | **1.000** | **8 of 8** | 1.000 |
-| **dendritic** | **1.000** | **8 of 8** | 1.000 |
-| dendritic.cut | 0.648 | 1 of 8 | 0.977 |
-| state cleared every turn (alif, autapse / dendritic) | 0.613 / 0.648 | 1 of 8 each | - |
-| slow pool (a quarter of 256 units at 0.99) | 0.965 | 7 of 8 | - |
-| labels shuffled for the source (alif / autapse / dendritic) | 0.746 / 1.000 / 0.777 | 2 / 8 / 3 of 8 | - |
-| random word sets (autapse) | 0.793 | 4 of 8 | - |
+| arm | f64 mean | f64 solved | f256 mean | f256 solved | f16 mean |
+|---|---|---|---|---|---|
+| none | 0.672 | 2 of 8 | 0.621 | 1 of 8 | 0.988 |
+| static | 0.680 | 1 of 8 | - | - | 0.992 |
+| lif | 0.613 | 1 of 8 | - | - | 0.988 |
+| **alif** | **1.000** | **8 of 8** | **1.000** | **8 of 8** | 1.000 |
+| **autapse** | **1.000** | **8 of 8** | **1.000** | **8 of 8** | 1.000 |
+| **dendritic** | **1.000** | **8 of 8** | **1.000** | **8 of 8** | 1.000 |
+| dendritic.cut | 0.648 | 1 of 8 | - | - | 0.977 |
+| the units grown WITH memory, then cleared every turn (alif / autapse / dendritic) | 0.633 / 0.668 / 0.672 | 1 / 1 / 2 of 8 | - | - | - |
+| slow pool (a quarter of 256 units at 0.99) | 0.965 | 7 of 8 | **0.637** | **1 of 8** | - |
+| labels shuffled for the source (alif / autapse / dendritic) | 0.746 / 1.000 / 0.777 | 2 / 8 / 3 of 8 | - | - | - |
+| random word sets (autapse) | 0.793 | 4 of 8 | - | - | - |
 
 Three things to know before signing:
 
 1. **Shuffled labels do not remove the gain.** There are only two cue words among ten, so nine units chosen badly often
    hold one that latches on a cue. The autapse arm still solves 8 of 8. The memory does the work, not the choice of
-   words. So a shuffled source is no null here, and this problem can't show that growth CHOOSES well.
-2. **The slow pool nearly does as well** (7 of 8). A pass shows that grown memory units work. It doesn't show that they
-   beat a slower pool.
-3. **The dendritic unit holds by a self-sustaining plateau** that follows from the class's defaults. It is a switch that
-   stays on, like the autapse. ALIF forgets slowly (0.72 of its trace is left after 65 turns).
+   words. So a shuffled source is no null here. The sentence any
+   result carries: **"grown units with memory solve it; nothing here shows that growth picked them."** Before a text says that
+   growth chooses memory units, or anything is adopted, there must be a problem where the shuffled source solves at most
+   half of the seeds.
+2. **The slow pool nearly does as well at 64 fillers (7 of 8) and fails at 256 (1 of 8, as without it).** It fades, the units
+   don't. That is why 256 is the counted problem.
+3. **What these units can't do.** The autapse is a latch. So is the dendritic unit: its plateau re-ignites itself under the
+   class's defaults. Only the end of the episode clears them. They can't replace one word by a later one, and the living
+   brain has no episode end. ALIF fades slowly (0.72 of its trace after 65 turns, 0.28 after 257). This stands beside any pass.
 
 ## 5. Pass mark (a later counted run, 16 fresh seeds, not claimed)
 
-Each kind is judged alone, against its own partner, at 0.05 / 3. A kind PASSES when all four hold:
+Each kind is judged alone at 0.05 / 3. A kind PASSES when all five hold:
 
-- P1: it solves at least 13 of 16 seeds at f64, and its mean is at least 0.90;
-- P2: an exact one-sided sign test on solved seeds, kind against partner, gives p <= 0.0167;
+- P1: at f256 it solves at least 13 of 16 seeds, and its mean is at least 0.90;
+- P2: at f256 an exact one-sided sign test on solved seeds, kind against its partner, gives p <= 0.0167;
 - P3: at f16 its mean is no more than 0.02 below `none`;
-- P4: with its state cleared every turn, the same grown units solve no more seeds than the partner does, plus two.
+- P4: at f256 the very units the kind grew, taught and read with their state cleared every turn, solve at most the partner's
+  count plus two;
+- P5: at f256 the same sign test against the slow pool gives p <= 0.0167. If only P5 fails, the text says that growth has no
+  job here yet.
 
-Reported, never a gate: static, slow pool, random word sets, steps and stored numbers per unit. No kind is called best.
-All three failing is reported as fully as a pass. A pass turns nothing on.
+Reported, never a gate: the shuffled source for each kind, random word sets, static, f64, steps and stored numbers per unit.
+No kind is called best. All three failing is reported as fully as a pass. A pass turns nothing on.
 
 **Sample size (P1).** 16 seeds. If a kind truly solves 95% of seeds, P1's count passes with chance 0.993 (0.93 at 90%).
-If its partner solves 25%, P2 passes with chance 0.97; at 40%, 0.84. The binding line is P2.
+If its partner or the slow pool solves 25%, P2 or P5 passes with chance 0.97; at 40%, 0.84. P2 and P5 are the binding lines.
 
 ## 6. The build (small, off by default)
 
@@ -95,24 +124,23 @@ If its partner solves 25%, P2 passes with chance 0.97; at 40%, 0.84. The binding
 3. `PosedActor._turn_features` calls it, the only live caller. `fires_on_taught` replays through it.
 4. `growth_loop` gets `memory_batch` beside `column_batch`, seven source names in `GROWTH_FIXES`
    (`memory.<alif|lif|autapse|autapse.cut|dendritic|dendritic.cut>.v1`, `memory.static.v1`), and an adapter whose closed
-   list is the two problems above. A memory source is refused on any other problem and on the live home.
-5. A dated P3 line: no live caller, expires 2027-03-31, then deleted unless a counted run keeps them.
+   list is the three problems above. A memory source is refused on any other problem and on the live home.
+5. A dated P3 line: no live caller, expires 2027-02-28, then deleted unless a counted run keeps them.
 
 Refused by name: links into or out of a memory unit, a feed law other than v3, the training core, a served sitting.
 
 Tests that must fail without the build: the posed path solves f64 with each kind on one spent seed and not with its
 partner; state is fresh for each episode and steps once per turn (a second read gives the same answer); a restart
-rebuilds the same units and answers; an old unit's saved bytes and digest do not move; each refusal above.
+rebuilds the same units and answers; the rebuild test of 3a with its three reds; an old unit's saved bytes and digest do not move; each refusal above.
 
 ## 7. Not in this part
 
 - The brain choosing between memory and capacity by itself (C5). It needs the STATE licence on the posed path, which is
   your gate 10 point 5 ruling, and an edit of a pinned file.
-- The context-read journal owed before any R2 verdict on memory units.
 - Holding a word inside a sentence: that gate belongs to the thread "Close the gap between SNDL and LLMs".
 
 ## 8. Questions
 
 - Q1. Are problem, arms and equal size right (sections 2 and 3)?
-- Q2. Is the pass mark right (section 5), with shuffled labels left out for the reason in section 4 point 1?
+- Q2. Is the pass mark right (section 5), and does 3a satisfy the October amendment?
 - Q3. May the build start on this text? The counted run comes back to you with its measured cost and seeds.

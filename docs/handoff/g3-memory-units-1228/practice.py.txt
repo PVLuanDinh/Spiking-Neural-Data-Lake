@@ -89,7 +89,7 @@ def fit_read(X, y, H):
 def main():
     pid, seed = sys.argv[1], int(sys.argv[2])
     assert seed in range(261003, 261011), "spent seeds only"
-    P = tp.PROBLEMS[pid]
+    P = tp.PROBLEMS.get(pid) or tp.Problem(pid, "if", cell="S1C0", delay_turns=int(pid.split(".f")[1]))
     teach = [ep for e in P.teach_epochs(seed, EPOCHS) for ep in e]
     held = P.episodes(seed, "future")
     labels = sorted({ep[-1].label for ep in teach})
@@ -101,9 +101,9 @@ def main():
         pool = make_reservoir(seed, slow_units=slow)
         sets = sc = None
         if kind in KINDS:
-            sets, sc = grow(kind, teach[:64], labels, seed, mode, mode == "reset")
+            sets, sc = grow(kind, teach[:64], labels, seed, mode, mode == "reset")  # "cleared": grown with memory
             cols = np.array([ordinal_law_column(pool, seed, pid, k, COUNT, JOIN_LAW_ORDINAL_V3) for k in range(COUNT)]).T
-            tr = lambda eps: [np.array([train(kind, s, ep, mode == "reset") for s in sets], float) for ep in eps]
+            tr = lambda eps: [np.array([train(kind, s, ep, mode in ("reset", "cleared")) for s in sets], float) for ep in eps]
         else:
             cols, tr = None, lambda eps: [()] * len(eps)
         X, H = reads(pool, teach, tr(teach), cols), reads(pool, held, tr(held), cols)

@@ -1,0 +1,40 @@
+{"pid": "i.S1C0.f256", "seed": 261003, "arm": "none", "right": 31, "of": 32, "score": null, "sets": null, "cpu": 22.3}
+{"pid": "i.S1C0.f256", "seed": 261003, "arm": "slowpool", "right": 31, "of": 32, "score": null, "sets": null, "cpu": 21.5}
+{"pid": "i.S1C0.f256", "seed": 261003, "arm": "autapse", "right": 32, "of": 32, "score": [8.0, 1.333, 1.333], "sets": ["jar", "pen", "fox pen"], "cpu": 28.6}
+{"pid": "i.S1C0.f256", "seed": 261003, "arm": "alif", "right": 32, "of": 32, "score": [8.0, 4.0, 4.0], "sets": ["fox owl pen", "elm oak pen", "elm jar oak"], "cpu": 51.9}
+{"pid": "i.S1C0.f256", "seed": 261003, "arm": "dendritic", "right": 32, "of": 32, "score": [8.0, 3.226, 2.881], "sets": ["jar", "pen", "axe box pen"], "cpu": 26.9}
+{"pid": "i.S1C0.f256", "seed": 261004, "arm": "none", "right": 16, "of": 32, "score": null, "sets": null, "cpu": 23.5}
+{"pid": "i.S1C0.f256", "seed": 261004, "arm": "slowpool", "right": 17, "of": 32, "score": null, "sets": null, "cpu": 22.6}
+{"pid": "i.S1C0.f256", "seed": 261004, "arm": "autapse", "right": 32, "of": 32, "score": [8.0, 1.333, 1.333], "sets": ["jar", "pen", "fox pen"], "cpu": 28.5}
+{"pid": "i.S1C0.f256", "seed": 261004, "arm": "alif", "right": 32, "of": 32, "score": [8.0, 4.0, 4.0], "sets": ["elm jar oak", "fox jar owl", "fox owl pen"], "cpu": 52.2}
+{"pid": "i.S1C0.f256", "seed": 261004, "arm": "dendritic", "right": 32, "of": 32, "score": [8.0, 2.564, 2.564], "sets": ["jar", "pen", "auk axe pen"], "cpu": 26.5}
+{"pid": "i.S1C0.f256", "seed": 261005, "arm": "none", "right": 27, "of": 32, "score": null, "sets": null, "cpu": 21.1}
+{"pid": "i.S1C0.f256", "seed": 261005, "arm": "slowpool", "right": 27, "of": 32, "score": null, "sets": null, "cpu": 22.4}
+{"pid": "i.S1C0.f256", "seed": 261005, "arm": "autapse", "right": 32, "of": 32, "score": [8.0, 1.333, 1.333], "sets": ["pen", "jar", "fox jar"], "cpu": 28.2}
+{"pid": "i.S1C0.f256", "seed": 261005, "arm": "alif", "right": 32, "of": 32, "score": [8.0, 4.0, 4.0], "sets": ["elm oak pen", "fox jar owl", "fox owl pen"], "cpu": 53.6}
+{"pid": "i.S1C0.f256", "seed": 261005, "arm": "dendritic", "right": 32, "of": 32, "score": [8.0, 3.6, 2.881], "sets": ["pen", "jar", "auk fun jar"], "cpu": 23.3}
+{"pid": "i.S1C0.f256", "seed": 261006, "arm": "none", "right": 15, "of": 32, "score": null, "sets": null, "cpu": 22.2}
+{"pid": "i.S1C0.f256", "seed": 261006, "arm": "slowpool", "right": 17, "of": 32, "score": null, "sets": null, "cpu": 20.1}
+{"pid": "i.S1C0.f256", "seed": 261006, "arm": "autapse", "right": 32, "of": 32, "score": [8.0, 1.333, 1.333], "sets": ["jar", "pen", "fox pen"], "cpu": 27.1}
+{"pid": "i.S1C0.f256", "seed": 261006, "arm": "alif", "right": 32, "of": 32, "score": [8.0, 4.0, 4.0], "sets": ["fox owl pen", "elm oak pen", "fox jar owl"], "cpu": 49.6}
+{"pid": "i.S1C0.f256", "seed": 261006, "arm": "dendritic", "right": 32, "of": 32, "score": [8.0, 3.6, 2.881], "sets": ["jar", "pen", "box fun jar"], "cpu": 24.0}
+{"pid": "i.S1C0.f256", "seed": 261007, "arm": "none", "right": 14, "of": 32, "score": null, "sets": null, "cpu": 23.0}
+{"pid": "i.S1C0.f256", "seed": 261007, "arm": "slowpool", "right": 14, "of": 32, "score": null, "sets": null, "cpu": 22.9}
+{"pid": "i.S1C0.f256", "seed": 261007, "arm": "autapse", "right": 32, "of": 32, "score": [8.0, 1.333, 1.333], "sets": ["jar", "pen", "fox jar"], "cpu": 27.5}
+{"pid": "i.S1C0.f256", "seed": 261007, "arm": "alif", "right": 32, "of": 32, "score": [8.0, 4.0, 4.0], "sets": ["fox jar owl", "elm oak pen", "elm jar oak"], "cpu": 47.6}
+{"pid": "i.S1C0.f256", "seed": 261007, "arm": "dendritic", "right": 32, "of": 32, "score": [8.0, 3.226, 2.273], "sets": ["jar", "pen", "axe box pen"], "cpu": 27.3}
+{"pid": "i.S1C0.f256", "seed": 261008, "arm": "none", "right": 18, "of": 32, "score": null, "sets": null, "cpu": 22.9}
+{"pid": "i.S1C0.f256", "seed": 261008, "arm": "slowpool", "right": 16, "of": 32, "score": null, "sets": null, "cpu": 21.7}
+{"pid": "i.S1C0.f256", "seed": 261008, "arm": "autapse", "right": 32, "of": 32, "score": [8.0, 1.333, 1.333], "sets": ["jar", "pen", "oak pen"], "cpu": 28.3}
+{"pid": "i.S1C0.f256", "seed": 261008, "arm": "alif", "right": 32, "of": 32, "score": [8.0, 4.0, 4.0], "sets": ["fox owl pen", "elm oak pen", "fox jar owl"], "cpu": 50.5}
+{"pid": "i.S1C0.f256", "seed": 261008, "arm": "dendritic", "right": 32, "of": 32, "score": [8.0, 3.6, 2.881], "sets": ["jar", "pen", "auk box pen"], "cpu": 26.7}
+{"pid": "i.S1C0.f256", "seed": 261009, "arm": "none", "right": 14, "of": 32, "score": null, "sets": null, "cpu": 22.1}
+{"pid": "i.S1C0.f256", "seed": 261009, "arm": "slowpool", "right": 18, "of": 32, "score": null, "sets": null, "cpu": 22.3}
+{"pid": "i.S1C0.f256", "seed": 261009, "arm": "autapse", "right": 32, "of": 32, "score": [8.0, 1.333, 1.333], "sets": ["jar", "pen", "elm jar"], "cpu": 26.8}
+{"pid": "i.S1C0.f256", "seed": 261009, "arm": "alif", "right": 32, "of": 32, "score": [8.0, 4.0, 4.0], "sets": ["elm oak pen", "fox owl pen", "elm jar oak"], "cpu": 52.7}
+{"pid": "i.S1C0.f256", "seed": 261009, "arm": "dendritic", "right": 32, "of": 32, "score": [8.0, 4.926, 3.6], "sets": ["jar", "pen", "axe jar"], "cpu": 28.0}
+{"pid": "i.S1C0.f256", "seed": 261010, "arm": "none", "right": 24, "of": 32, "score": null, "sets": null, "cpu": 21.8}
+{"pid": "i.S1C0.f256", "seed": 261010, "arm": "slowpool", "right": 23, "of": 32, "score": null, "sets": null, "cpu": 21.7}
+{"pid": "i.S1C0.f256", "seed": 261010, "arm": "autapse", "right": 32, "of": 32, "score": [8.0, 1.333, 1.333], "sets": ["pen", "jar", "oak pen"], "cpu": 27.3}
+{"pid": "i.S1C0.f256", "seed": 261010, "arm": "alif", "right": 32, "of": 32, "score": [8.0, 4.0, 4.0], "sets": ["elm oak pen", "fox owl pen", "elm jar oak"], "cpu": 49.1}
+{"pid": "i.S1C0.f256", "seed": 261010, "arm": "dendritic", "right": 32, "of": 32, "score": [8.0, 3.226, 2.881], "sets": ["pen", "jar", "axe box pen"], "cpu": 26.1}
