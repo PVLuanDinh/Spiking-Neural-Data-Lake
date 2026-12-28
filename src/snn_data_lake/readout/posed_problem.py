@@ -4740,8 +4740,10 @@ class PosedActor:
         """The ids among `units` that cross on any taught text of this problem under held-read
         conditions (freeze_set's function; also step 2d-i's admission assertion: a second bind's
         units must be silent on every solved problem's taught texts). A memory unit's spike depends on the
-        turns before it, so it is stepped through every lesson this problem was taught, not one epoch:
-        a problem with fillers draws new ones in each. No other order of turns is judged here."""
+        turns before it, so it is stepped through every epoch this problem was taught, a begun one whole:
+        a problem with fillers draws new ones in each. No other order of turns is judged here. The
+        lessons are rebuilt from the seed: a pose with a schedule of its own is not seen (no pose
+        checks that)."""
         from snn_data_lake.growth.grown_code import latencies
         from snn_data_lake.growth.neuron_zoo import MemoryCells
         from snn_data_lake.readout import inseparable_problem as ip

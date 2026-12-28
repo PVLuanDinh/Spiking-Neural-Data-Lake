@@ -394,23 +394,29 @@ def test_a_memory_unit_is_judged_on_every_lesson_a_problem_was_taught(brain):
 # ---- in a brain that has already solved something ------------------------------------------------
 
 
-def _beside_solved(b, plant, kind):
+def _beside_solved(b, plant, kind, verdicts=(False, True)):
     """ii.xor solved by the grower with nine plain units, then f16 posed holding it. PLANTED: the
-    attempts' verdicts (ii.xor passes, f16 fails and then passes) and BETA, which G3 has not set.
+    attempts' verdicts (ii.xor passes, f16 as named) and BETA, which G3 has not set.
     Lessons, growth, both silence checks and all reads are real."""
     from test_posed_trial_grower import _args
 
     plant.setattr(tp, "solved", lambda *a, **k: True)
     plant.setattr(tp, "BETA", 4)
     problem, kw = _args(b, "ii.xor")
-    first = b.grower.pose_taught(b, problem, **kw).learner
+    b.grower.pose_taught(b, problem, **kw)
     assert b.grower.run("ii.xor").state == "SOLVED"
-    verdicts = iter([False, True])
+    verdicts = iter(verdicts)
     plant.setattr(tp, "solved", lambda *a, **k: next(verdicts))
+    return _pose_holding(b, kind)
+
+
+def _pose_holding(b, kind):
     problem, kw = _pose(b, kind, "i.S1C0.f16")
     kw["factory"]["t_post_g"] = 15.0
-    held = {"held": {"ii.xor": first.as_held()}, "report": lambda: {"n": 1}}
-    b.grower.pose_taught(b, problem, **kw, **held)
+    if problem.id in b._g9_actors:  # a restart: a re-pose names the restored factory
+        kw["factory"] = b._g9_actors[problem.id].factory
+    held = {"ii.xor": gl.held_problem(tp.resolve("ii.xor"), SEED)}
+    b.grower.pose_taught(b, problem, **kw, held=held, report=lambda: {"n": 1})
     return kw["teach_schedule"]
 
 
@@ -462,6 +468,48 @@ def test_a_memory_unit_that_fires_on_a_solved_problem_is_refused(monkeypatch):
             assert len(b.grower.ledger.units()) == 9  # ii.xor's own
         finally:
             b.close()
+
+
+def test_a_discarded_first_attempt_pauses_and_the_next_run_tries_it_again(monkeypatch):
+    """Reviewers E and F: the discard takes the lessons back, so the source has none to read."""
+    pid = "i.S1C0.f16"
+    with home.throwaway_home():
+        b = _brain(port=True)
+        try:
+            _beside_solved(b, monkeypatch, "alif", (False, False, True))
+            learner = b.grower.problems[pid].learner
+            with monkeypatch.context() as m:
+                m.setattr(learner, "trial_fault", lambda: ("concurrent", "planted"))
+                rec = b.grower.run(pid)
+            assert (rec.state, rec.reason) == ("UNSOLVED", gl.FIRST_DISCARDED)
+            assert (rec.attempts, rec.spend_units, b._g9_actors[pid].teaches) == (0, 0, 0)
+            rec = b.grower.run(pid)
+            assert (rec.state, rec.attempts, rec.spend_units) == ("SOLVED", 2, 9)
+        finally:
+            b.close()
+
+
+def test_a_stop_between_the_two_attempts_leaves_no_growth_to_the_next_run(monkeypatch):
+    """The old retry rule, named here because growth comes second: one attempt, no units."""
+    pid = "i.S1C0.f16"
+    with home.throwaway_home():
+        b = _brain(port=True)
+        _beside_solved(b, monkeypatch, "alif", (False, False))
+        with monkeypatch.context() as m, pytest.raises(RuntimeError, match="planted stop"):
+            m.setattr(gl, "memory_batch", lambda *a, **k: _stop())
+            b.grower.run(pid)
+        b.close()
+        b = _brain(port=True)
+        try:
+            _pose_holding(b, "alif")
+            rec = b.grower.run(pid)
+            assert (rec.state, rec.attempts, rec.spend_units) == ("UNSOLVED", 2, 0)
+        finally:
+            b.close()
+
+
+def _stop():
+    raise RuntimeError("planted stop")
 
 
 def test_an_attempt_reads_each_judged_episode_once(brain):

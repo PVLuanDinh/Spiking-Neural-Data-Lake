@@ -1486,6 +1486,8 @@ EXAM_TRIES = 4
 LESSON_LIMIT = "lesson limit reached"
 #: exam.v1's other early end, named for (p) 4: eight trials without four failed exams on record
 TRIALS_DISCARDED = "trials discarded, too few failed exams on record"
+#: `attempt_first` while problems are held: its trial was discarded, so nothing was taught and nothing may grow
+FIRST_DISCARDED = "the first attempt's trial was discarded"
 
 
 def level_passed(rights, fifth=False):
@@ -2200,6 +2202,8 @@ class GrowthLoop:
             _check_stop_rule(self.learner, self.stop_rule)
             if self._attempt():
                 return self.ledger.ledger(self.problem_id)
+            if self.ledger.ledger(self.problem_id).attempts == 0:  # the next run tries again
+                return self._paused(FIRST_DISCARDED)
             if self.stop:
                 return self._paused()
         idle = 0
