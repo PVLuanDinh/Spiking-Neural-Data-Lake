@@ -774,60 +774,151 @@ def _ids():
     return ONE, TWO
 
 
+def _drop(e):
+    """The process of this engine is gone."""
+    if e.brain is not None:
+        e.brain.close()
+        e.brain = None
+
+
+def _log(e, what):
+    return [x for x in eg._stream_log(e.root / eg.GENERATIONS_FILE) if x["what"] == what]
+
+
 def test_a_generation_grows_units_and_the_next_one_starts_with_them(root, monkeypatch):
     one, two = _ids()
     with _growing(root, monkeypatch, {one: 9, two: 9}) as e:
         rows = eg.grow_stream(e, [[one], [two]])
+        assert [x["generation"] for x in _log(e, "start")] == [0, 1]
     first, second = rows
     assert first["carried"] == {} and all(r["solved"] for r in first["rows"] + second["rows"])
     assert first["rows"][0]["admitted"] == 9 == len(first["after"][one]["units"])
-    assert second["carried"] == first["after"]  # solved, on the same units, after the restart
-    assert second["after"][one] == first["after"][one]  # growing the second took none of them
+    assert (
+        second["carried"] == first["after"]
+    )  # solved, same units, same answers, after the restart
+    assert len(first["after"][one]["answers"]) > 0
+    assert second["after"][one] == first["after"][one]  # learning the second changed none of it
     assert len(second["after"][two]["units"]) == 9
     assert not set(second["after"][two]["units"]) & set(first["after"][one]["units"])
+    assert [(r["starts"], r["reboot_same"]) for r in rows] == [(1, None), (1, True)]
     for r in first["rows"] + second["rows"]:
         assert r["ticks"] == r["taught"] == r["by_kind"]["teach"] > 0 and not r["censored"]
+        assert r["given"] == r["taught"]  # no trial was dropped
     assert "grown_segment_carry" not in first["receipt"]["not_on_path"]
 
 
-def test_a_stopped_stream_goes_on_at_its_open_generation(root, monkeypatch):
+def test_a_stream_stopped_inside_a_problem_goes_on_with_it(root, monkeypatch):
+    from tests import test_g3_shared_home as g3
+
     one, two = _ids()
     with _growing(root, monkeypatch, {one: 9, two: 9}) as e:
-        real = e._run_shared
-
-        def stop(sitting, ledger):
-            if sitting.problem_id == two:
-                raise KeyboardInterrupt
-            return real(sitting, ledger)
-
-        monkeypatch.setattr(e, "_run_shared", stop)
-        with pytest.raises(KeyboardInterrupt):
+        with monkeypatch.context() as m, pytest.raises(g3.Stop):
+            g3._stop(m, "before the exam", two, after=1)
             eg.grow_stream(e, [[one], [two]])
-        e.brain.close()
-        e.brain = None
+        _drop(e)
     path = e.root / eg.GENERATIONS_FILE
     before = path.read_text()
     path.write_text(before + '{"generation": 1, "torn')
     with _growing(root, monkeypatch, {one: 9, two: 9}, resume=True) as e:
         with pytest.raises(eg.EngineRefused, match="another stream"):
             eg.grow_stream(e, [[two], [one]])
+        e._bind_arg.setting["seen"] = 5  # A and B have seen the stops: still the same stream
         rows = eg.grow_stream(e, [[one], [two]])
+        e._bind_arg.setting.pop("seen")
     assert path.read_text().startswith(before) and len(rows) == 2
-    assert len(e.receipts) == 1 and rows[1]["rows"][0]["solved"]  # generation 0 was not run again
+    assert len(e.receipts) == 1  # generation 0 was not run again
+    row = rows[1]["rows"][0]
+    assert row["solved"] and rows[1]["starts"] == 2 and rows[1]["reboot_same"] is None
+    assert [x["seen"] for x in _log(e, "start")] == [0, 0, 5]
+    assert row["taught"] == row["given"]  # the whole problem's, also those of the lost start
 
 
-def test_red_a_brain_that_lost_a_solved_problem_stops_the_stream(root, monkeypatch):
+def test_a_stream_stopped_between_the_close_and_the_row_says_so(root, monkeypatch):
+    one, two = _ids()
+    with _growing(root, monkeypatch, {one: 9, two: 9}) as e:
+        real = e._close_generation
+
+        def stop(g):
+            receipt = real(g)
+            if g == 1:
+                raise KeyboardInterrupt
+            return receipt
+
+        monkeypatch.setattr(e, "_close_generation", stop)
+        with pytest.raises(KeyboardInterrupt):
+            eg.grow_stream(e, [[one], [two]])
+        _drop(e)
+    with _growing(root, monkeypatch, {one: 9, two: 9}, resume=True) as e:
+        rows = eg.grow_stream(e, [[one], [two]])
+    assert rows[1]["starts"] == 2 and set(rows[1]["carried"]) == {one, two}
+    assert rows[1]["rows"][0]["solved"] and rows[1]["rows"][0]["taught"] > 0  # not zero
+
+
+@pytest.mark.parametrize("call, why", [(3, "did not carry"), (4, "did not stay")])
+def test_red_a_brain_that_forgot_ends_its_stream_with_a_row(root, monkeypatch, call, why):
+    """Another answer to one saved text is enough, with "solved" and the units as they were."""
     one, two = _ids()
     with _growing(root, monkeypatch, {one: 9, two: 9}) as e:
         real, calls = eg.grown, []
 
-        def lost(brain):
+        def forgot(brain):
             calls.append(1)
-            return {} if len(calls) == 3 else real(brain)  # the second generation's boot
+            now = real(brain)
+            if len(calls) == call:
+                now[one]["answers"][0] = "another answer"
+            return now
 
-        monkeypatch.setattr(eg, "grown", lost)
-        with pytest.raises(eg.EngineRefused, match="did not carry"):
+        monkeypatch.setattr(eg, "grown", forgot)
+        with pytest.raises(eg.StreamEnded, match=why):
             eg.grow_stream(e, [[one], [two]])
+        (ended,) = _log(e, "ended")
+        assert ended["generation"] == 1 and one in ended["why"]
+        _drop(e)
+        with pytest.raises(eg.StreamEnded, match="is over"):
+            eg.grow_stream(e, [[one], [two]])
+
+
+def test_red_a_restart_that_changed_the_learner_ends_the_stream(root, monkeypatch):
+    one, two = _ids()
+    with _growing(root, monkeypatch, {one: 9, two: 9}) as e:
+        real = e._boot
+
+        def moved(g):
+            ixn = real(g)
+            if g == 1:
+                e.boot_digest = "another learner"
+            return ixn
+
+        monkeypatch.setattr(e, "_boot", moved)
+        with pytest.raises(eg.StreamEnded, match="changed the learner"):
+            eg.grow_stream(e, [[one], [two]])
+
+
+def test_red_a_lost_brain_is_taught_no_further_problem(root, monkeypatch):
+    from snn_data_lake.instruments import shared_home as sh
+
+    one, two = _ids()
+    with _growing(root, monkeypatch, {one: 9, two: 9}) as e:
+        real, asked = sh.outcome, []
+
+        def lost(brain, pid):
+            asked.append(pid)
+            return {**real(brain, pid), "result": sh.BRAIN_LOST}
+
+        monkeypatch.setattr(sh, "outcome", lost)
+        with pytest.raises(eg.StreamEnded, match="brain lost"):
+            eg.grow_stream(e, [[one, two]])
+        assert asked == [one] and len(_log(e, "ended")) == 1
+
+
+def test_red_a_grown_home_without_its_stream_is_not_started_from_zero(root, monkeypatch):
+    one, two = _ids()
+    with _growing(root, monkeypatch, {one: 9, two: 9}) as e:
+        eg.grow_stream(e, [[one]])
+    (e.root / eg.GENERATIONS_FILE).unlink()
+    with _growing(root, monkeypatch, {one: 9, two: 9}, resume=True) as e:
+        with pytest.raises(eg.EngineRefused, match="names no stream"):
+            eg.grow_stream(e, [[one]])
 
 
 def test_red_shared_generations_refuse_what_they_cannot_do(root, monkeypatch):
