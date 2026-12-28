@@ -96,6 +96,8 @@ def test_a_night_builds_the_skill_from_two_old_ones_and_the_next_night_goes_on(r
     actor = brain._g9_actors[NEW]
     assert sorted(actor.factory["composite"]["parts"]) == [ONE, TWO]
     assert actor.factory["composite_solved"] and all(right(brain))
+    # what it had right at its solve is on record, as for a grown problem (`lift_void` reads it)
+    assert brain.grower._solve_snapshots()[NEW] == (True,) * 8
     assert [brain.held_output_record(p) for p in (ONE, TWO)] == before
     assert AFTER not in brain.grower.ledger.problem_ids()  # one problem a night
     _night(brain)
@@ -186,6 +188,18 @@ def test_a_begun_build_is_never_handed_to_growth(ready, monkeypatch):
     brain = again(ready, sh.night_practice([NEW], SEED, combine=True, **OLD))
     _night(brain)
     assert brain.grower.ledger.ledger(NEW).state == "SOLVED"
+
+
+def test_a_begun_build_that_was_ended_for_good_does_not_hold_up_practice(ready, monkeypatch):
+    brain = again(ready, sh.night_practice([NEW], SEED, combine=True, **OLD))
+    ledger = brain.grower.ledger
+    with monkeypatch.context() as m:
+        m.setattr(brain, "learn_part_d_episode", _stop)
+        with pytest.raises(small.Stop):
+            _night(brain)
+    assert cs.begun(ledger) == [NEW]
+    ledger.set_state(NEW, "UNSOLVED", reason=sh.CORE_VOID)
+    assert cs.begun(ledger) == []
 
 
 def test_off_nothing_is_looked_for(ready, monkeypatch):

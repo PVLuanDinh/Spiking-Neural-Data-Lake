@@ -16,11 +16,13 @@ Off by default, throwaway homes only: `shared_home.night_practice(..., combine=T
 
 import copy
 import itertools
+from types import SimpleNamespace
 
-from snn_data_lake.growth.growth_loop import SEED_BLOCK, practice_rest
+from snn_data_lake.growth.growth_loop import SEED_BLOCK, held_items, practice_rest
 from snn_data_lake.growth.pairs_group import grow_pairs, pairs_factory
 from snn_data_lake.readout import posed_problem as pp
 from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.readout.posed_problem import retention_digest
 
 TRY_KIND = "combined_try"  # nothing to build: the pair, or none, and its wrong exam answers
 BUILD_KIND = (
@@ -180,11 +182,27 @@ def _teach(brain, problem_id, seed):
         practice_rest(brain)
 
 
+def _snapshot(brain, problem_id, seed):
+    """The row a grown problem gets at its solve: which taught texts it has right. Later checks compare with it."""
+    learner = SimpleNamespace(
+        segment=brain._g9_actors[problem_id].segment_units(),
+        held_digest=lambda: retention_digest(brain, problem_id),
+        held_read=lambda: held_items(brain, tp.GS_PROBLEMS[problem_id], seed),
+    )
+    brain.grower._solve_snapshot(
+        SimpleNamespace(learner=learner, problem_id=problem_id), "combined skill"
+    )
+
+
 def begun(ledger):
-    """The problems whose group was begun and isn't solved yet."""
+    """The problems whose group was begun, isn't solved yet and wasn't ended for good."""
     rows = [r["problem_id"] for r in ledger.events() if r.get("kind") == BUILD_KIND]
     known = ledger.problem_ids()
-    return [p for p in rows if p not in known or ledger.ledger(p).state != "SOLVED"]
+    return [
+        p
+        for p in rows
+        if p not in known or not (ledger.ledger(p).state == "SOLVED" or ledger.run_ended(p))
+    ]
 
 
 def combine(brain, problem_id, seed):
@@ -219,6 +237,7 @@ def combine(brain, problem_id, seed):
         if wrong > WRONG:  # no unmarked group in a brain that goes on learning
             raise RuntimeError(f"COMBINED_FAILED: {problem_id} passed its try, then {wrong} wrong")
         brain._g9_apply_source({"op": "solved", "problem_id": problem_id})
+    _snapshot(brain, problem_id, seed)
     ledger.set_state(problem_id, "SOLVED")
     return True
 
