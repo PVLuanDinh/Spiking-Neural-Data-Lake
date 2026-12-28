@@ -52,12 +52,31 @@ def _masks(actor):
     }
 
 
-def _lessons(problem_id, seed):
-    return [turn for epoch in _epochs(problem_id, seed) for (turn,) in epoch]
+def _problem(start):
+    """The problem of a group with the lessons it was picked with, whatever this process holds of it."""
+    problem, kept = (
+        copy.copy(tp.GS_PROBLEMS[start["problem_id"]]),
+        start["composite"].get("lessons"),
+    )
+    vars(problem).pop("_items", None)  # what a picker narrowed
+    if kept:
+        texts, every = {ep[0][0] for ep in kept}, problem._items
+        problem._items = lambda seed, split, *more: tuple(
+            i
+            for i in every(seed, split, *more)
+            if split != "teach" or tp.combo_text(tp.GS, i) in texts
+        )
+    return problem
 
 
-def _epochs(problem_id, seed):
-    return tp.GS_PROBLEMS[problem_id].teach_epochs(seed, tp.GS_FIT_EPOCHS)
+def _lessons(start):
+    epochs = _problem(start).teach_epochs(start["seed"], tp.GS_FIT_EPOCHS)
+    return [turn for epoch in epochs for (turn,) in epoch]
+
+
+def _first(problem_id, seed):
+    (epoch,) = tp.GS_PROBLEMS[problem_id].teach_epochs(seed, 1)
+    return epoch
 
 
 def _exam(problem_id, seed):
@@ -87,8 +106,12 @@ def _start(brain, problem_id, seed, parts):
     factory = {k: copy.deepcopy(v) for k, v in bound.items() if k not in later}
     factory |= _start_factory(brain, problem_id, seed)[0]
     sources = [*factory["labels"], *pp.composite_sources(parts, factory["labels"])]
+    first, kept = _first(problem_id, seed), {}
+    if len(first) < len(tp.Problem._items(tp.GS_PROBLEMS[problem_id], seed, "teach")):
+        # picked with part of its lessons: a new process knows only from here which
+        kept["lessons"] = [[[turn.text, turn.role, turn.label]] for (turn,) in first]
     return factory | {
-        "composite": {"parts": list(parts), "offsets": list(pp.COMPOSITE_OFFSETS)},
+        "composite": {"parts": list(parts), "offsets": list(pp.COMPOSITE_OFFSETS), **kept},
         "source_signs": dict.fromkeys(sources, 1),
     }
 
@@ -97,7 +120,7 @@ def _tried(brain, start, seed, heard):
     """Wrong exam answers of the group, built and taught beside the brain. Nothing is written."""
     problem_id, parts = start["problem_id"], start["composite"]["parts"]
     actor = pp.PosedActor(pairs_factory(brain, start), {}, brain._reservoir_of)
-    for n, turn in enumerate(_lessons(problem_id, seed)):
+    for n, turn in enumerate(_lessons(start)):
         arrive = zip(parts, pp.COMPOSITE_OFFSETS, strict=True)
         actor.effect(
             {
@@ -132,7 +155,7 @@ def _look(brain, problem_id, seed):
         and actor.reader.solved is not None
         and "composite" not in actor.factory  # it needs its parts' answers
     ]
-    right = {turn.text: turn.label for (turn,) in next(iter(_epochs(problem_id, seed)))}
+    right = {turn.text: turn.label for (turn,) in _first(problem_id, seed)}
     heard = {p: _heard(brain, p, right) for p in recipes} if len(recipes) > 1 else {}
     parts = pair_of({p: list(h.values()) for p, h in heard.items()}, list(right.values()))
     start = parts and _start(brain, problem_id, seed, parts)
@@ -150,7 +173,7 @@ def _look(brain, problem_id, seed):
     return row
 
 
-def _open(ledger, problem_id, seed):
+def _open(ledger, start):
     from snn_data_lake.growth.grower import taught_values
 
     before = ledger.values
@@ -158,16 +181,18 @@ def _open(ledger, problem_id, seed):
         taught_values()
     )  # as pose_taught sets it: a shared problem opens at the first budget
     try:
-        ledger.open_problem(problem_id, tp.GS_PROBLEMS[problem_id].n_teach_codes(seed), exam=True)
+        n_codes = _problem(start).n_teach_codes(start["seed"])
+        ledger.open_problem(start["problem_id"], n_codes, exam=True)
     finally:
         ledger.values = before
 
 
-def _teach(brain, problem_id, seed):
+def _teach(brain, start):
     """The lessons that are not taught yet. Each part reads a text once and the lessons name those answers."""
+    problem_id = start["problem_id"]
     actor = brain._g9_actors[problem_id]
     parts, events = actor.factory["composite"]["parts"], {}
-    for turn in _lessons(problem_id, seed)[actor.teaches :]:
+    for turn in _lessons(start)[actor.teaches :]:
         if turn.text not in events:
             events[turn.text] = []
             for part in parts:
@@ -212,10 +237,6 @@ def combine(brain, problem_id, seed):
         return False
     looked = [r for r in rows if r.get("kind") in (TRY_KIND, BUILD_KIND)]
     if not looked:
-        problem = tp.GS_PROBLEMS[problem_id]
-        every = tp.Problem._items(problem, seed, "teach")
-        if len(problem.items(seed, "teach")) < len(every):  # picked with part of its lessons
-            return False  # a group doesn't keep which ones, so a new process would read them all
         if brain.grower.solo_refusal(brain, problem_id):  # growth refuses it by name
             return False
         looked = [_look(brain, problem_id, seed)]
@@ -224,7 +245,7 @@ def combine(brain, problem_id, seed):
     start = looked[0]["start"]
     if problem_id not in brain._g9_actors:
         if problem_id not in ledger.problem_ids():
-            _open(ledger, problem_id, seed)
+            _open(ledger, start)
         low, high = (
             SEED_BLOCK  # `grow_pairs` adds the batch's number; the place is this brain's own seed
         )
@@ -232,7 +253,7 @@ def combine(brain, problem_id, seed):
         practice_rest(brain, long=True)
     actor = brain._g9_actors[problem_id]
     if actor.reader.solved is None:
-        _teach(brain, problem_id, seed)
+        _teach(brain, start)
         wrong = 0
         for text, right in _exam(problem_id, seed):
             wrong += brain.compose_held_read(problem_id, [_bare(text)] * 2, _bare(text)) != right

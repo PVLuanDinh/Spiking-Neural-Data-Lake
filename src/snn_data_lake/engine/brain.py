@@ -9664,10 +9664,10 @@ class Brain:
         """Per episode i of a composite's first teach epoch (n episodes), each part's episode, in the
         composite's parts order. A compose Q (G2 2.19) pairs by its items: `items_in_order(seed,
         "teach", 1)`[i] -> `part_items` -> `part_episode` (every Q episode has the same text, so the
-        item is the only pairing). Any other composite: part i's own first teach epoch at its seed, at
-        the same index modulo its length (alpha route, unchanged)."""
+        item is the only pairing). Any other composite: part i's own first teach epoch at its seed
+        (`first_round`: the lessons it was bound with), at the same index modulo its length."""
         from snn_data_lake.readout.posed_problem import _need, is_compose
-        from snn_data_lake.readout.taught_problems import PROBLEMS, growth_problem, part_episode
+        from snn_data_lake.readout.taught_problems import PROBLEMS, part_episode
 
         parts = registry[problem_id].factory["composite"]["parts"]
         if is_compose(problem_id):
@@ -9682,10 +9682,7 @@ class Brain:
                 "COMPOSE_PAIRING: part_items order is not the composite's parts order",
             )
             return [[part_episode(p, x) for p, x in row] for row in rows]
-        part_eps = [
-            next(iter(growth_problem(p).teach_epochs(registry[p].factory["seed"], 1)))
-            for p in parts
-        ]
+        part_eps = [registry[p].first_round() for p in parts]
         return [[pe[i % len(pe)] for pe in part_eps] for i in range(n)]
 
     def _g9_parts_say(self, problem_id, registry, n):
@@ -9746,11 +9743,9 @@ class Brain:
         (each episode of its first teach epoch at its seed, with what its parts say there,
         `_g9_parts_say`), with `copies` (staged part actors) in place of the live ones. Answers,
         not correctness: any change counts. No event, no journal row."""
-        from snn_data_lake.readout.taught_problems import growth_problem
-
         actors = {**self._g9_actors, **copies}
         q = actors[problem_id]
-        (q_epoch,) = growth_problem(problem_id).teach_epochs(q.factory["seed"], 1)
+        q_epoch = q.first_round()
         said = self._g9_parts_say(problem_id, actors, len(q_epoch))
         return tuple(
             q.read_held([[t.text, t.role, None] for t in ep], parts=parts)
@@ -9936,7 +9931,10 @@ class Brain:
         def bare(ep):
             return [[t.text, t.role, None] for t in ep]
 
-        (epoch,) = growth_problem(problem_id).teach_epochs(actor.factory["seed"], 1)
+        if "lessons" in (actor.factory.get("composite") or {}):
+            epoch = actor.first_round()
+        else:
+            (epoch,) = growth_problem(problem_id).teach_epochs(actor.factory["seed"], 1)
         parts_list = None
         if actor.factory.get("composite") is not None:
             parts_list = list(self._g9_parts_say(problem_id, registry, len(epoch)))

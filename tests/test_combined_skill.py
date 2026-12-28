@@ -9,6 +9,7 @@ import test_g3_shared_home as small
 from test_night_practice import OLD, _made, _night
 from test_r2_replay_hydration import _close_for_restart
 
+from snn_data_lake.growth import growth_loop
 from snn_data_lake.growth.pairs_group import PAIRS_UNITS
 from snn_data_lake.instruments import combined_skill as cs
 from snn_data_lake.instruments import curiosity_pick as cp
@@ -87,15 +88,74 @@ def right(brain):
     return out
 
 
-def test_a_problem_picked_with_part_of_its_lessons_gets_no_group(ready):
-    """Reviewer C: a group doesn't keep which lessons it had; the picker holds them in memory."""
-    (brain,) = ready
-    problem = tp.GS_PROBLEMS[NEW]
-    cp.Picker._narrow(problem, problem.items(SEED, "teach")[:6], SEED)
-    assert len(problem.items(SEED, "teach")) == 6
-    assert cs.combine(brain, NEW, SEED) is False
-    assert not cp._rows(brain.grower.ledger, cs.TRY_KIND)
-    assert not cp._rows(brain.grower.ledger, cs.BUILD_KIND)
+def _fresh_process():
+    """What the picker keeps in memory is gone."""
+    for pid in (ONE, TWO, NEW):
+        vars(tp.GS_PROBLEMS[pid]).pop("_items", None)
+
+
+@pytest.mark.parametrize("stopped", [False, True])
+def test_a_picked_problem_s_group_keeps_the_lessons_it_was_picked_with(ready, stopped, monkeypatch):
+    """Reviewer C: the picker holds them in memory only, so a new process read all of them."""
+    picked = {"picker": cp.Picker(grown=24, combined=6), "combine": True, **OLD}
+    brain = again(ready, sh.night_practice([NEW], SEED, **picked))
+    six = tp.GS_PROBLEMS[NEW].items(SEED, "teach")[1:7]  # every pair of answers is among them
+    assert cp.arrive(brain, NEW, SEED, six) == 6
+    if stopped:  # finished in a new process, by a night without a picker
+        with monkeypatch.context() as m, pytest.raises(small.Stop):
+            m.setattr(brain, "learn_part_d_episode", _stop)
+            _night(brain)
+        _fresh_process()
+        brain = again(ready, sh.night_practice([NEW], SEED, combine=True, **OLD))
+    _night(brain)
+    assert brain.state()["night_practice"] == {"fault": None}
+    actor = brain._g9_actors[NEW]
+    assert actor.reader.solved is not None and actor.teaches == 25 * 6
+    texts = {tp.combo_text(tp.GS, i) for i in six}
+    record = brain.held_output_record(NEW)
+    asked = brain._g9_part_episodes(NEW, brain._g9_actors, 6)
+
+    def as_it_was(brain):
+        actor = brain._g9_actors[NEW]
+        assert {ep[0][0] for ep in actor.saved_episodes()} == texts and actor.teaches == 25 * 6
+        assert brain._g9_composite_probe(NEW, {}) == tuple(
+            actor.factory["composite_solved"]["probe"]
+        )
+        assert brain._g9_composite_retire_check(NEW, {}) == (6, None)
+        assert growth_loop.held_items(brain, tp.GS_PROBLEMS[NEW], SEED) == (True,) * 6
+        assert brain.held_output_record(NEW) == record
+        assert brain._g9_part_episodes(NEW, brain._g9_actors, 6) == asked
+
+    as_it_was(brain)
+    _fresh_process()
+    as_it_was(brain)
+    brain = again(ready, None)
+    as_it_was(brain)
+    # a part, too, is asked its own lessons, whatever this process holds of the problem's
+    part = tp.GS_PROBLEMS[ONE]
+    cp.Picker._narrow(part, part.items(SEED, "teach")[:5], SEED)
+    as_it_was(brain)
+    _fresh_process()
+    for name, limit in {"RULE_SEEN": (0, 0), "RULE_TEXTS": 1, "RULE_REST": 1.0}.items():
+        monkeypatch.setattr(pp, name, limit)  # a small deal has few texts, taught or not
+    actor = brain._g9_actors[NEW]
+    who = {"teacher": "test:one", "time": "2026-12-28T20:00:00Z"}
+    for turns, words in zip(actor.saved_episodes(), brain.rule_said(NEW), strict=True):
+        old = actor.read_held(turns, parts=words)
+        new = next(label for label in tp.LABELS if label != old)
+        row = brain.correct_rule(NEW, words, new, **who)
+        if row["op"] == "correct_rule":  # one of the four cases is easily learned
+            break
+    assert row["op"] == "correct_rule"
+    after = brain.held_output_record(NEW)
+    brain = again(ready, None)  # the row is replayed before anything narrows the problem
+    assert brain._r2_fault is None and not brain._g9_refused
+    assert brain.held_output_record(NEW) == after
+
+
+def test_a_group_with_all_its_lessons_is_bound_as_before(ready):
+    start = cs._start(ready[0], NEW, SEED, (ONE, TWO))
+    assert set(start["composite"]) == {"parts", "offsets"}
 
 
 def test_a_night_builds_the_skill_from_two_old_ones_and_the_next_night_goes_on(ready):

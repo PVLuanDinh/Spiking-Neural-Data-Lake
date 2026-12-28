@@ -2496,7 +2496,10 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
         said = iter(stated_answers(actor.factory, seed))
     elif comp:  # a group answers with its parts, which hear the same text
         parts = [registry[p] for p in _held_group_parts(actor)]
-    (epoch,) = problem.teach_epochs(seed, 1)
+    if comp and "lessons" in comp:  # picked with part of its problem's lessons: those
+        epoch = actor.first_round()
+    else:
+        (epoch,) = problem.teach_epochs(seed, 1)
     snap = {}
     if getattr(owner, "_practice_rest", None) is None:
         snap["snap"] = actor.snapshot()  # one for every read: each leaves the actor as it found it

@@ -1571,7 +1571,7 @@ def posed_source(value):
         need(
             comp is None
             or type(comp) is dict
-            and set(comp) - ({"web"} if is_pairs(f) else set())
+            and set(comp) - ({"web", "lessons"} if is_pairs(f) else set())
             == {"parts", "offsets"} | ({"form"} if is_pairs(f) else set())
             and type(comp["parts"]) is list
             and len(comp["parts"]) == 2
@@ -1593,6 +1593,10 @@ def posed_source(value):
             "typed attachment and output-mask lists",
         )
         if is_pairs(f):
+            need(
+                "lessons" not in comp or "web" not in comp and _first_round(comp["lessons"]),
+                "COMPOSITE_LESSONS: the group's first round, one labelled text per lesson, each once",
+            )
             why = pairs_check(f)
             need(why is None, f"COMPOSITE_PAIRS: {why}")
     elif op in {"teach", "read"}:
@@ -2668,6 +2672,28 @@ def is_pairs(factory):
     """A composite of the pairs.v1 form: a group of units that hears two answers."""
     comp = factory.get("composite")
     return type(comp) is dict and comp.get("form") == COMPOSITE_PAIRS
+
+
+def _first_round(lessons):
+    """Whether a pairs.v1 group's `lessons` (kept when its problem was picked with part of them, 2026-12-28)
+    are what `PosedActor.first_round` reads: [[[text, "probe", label]], ...], no text twice."""
+    from snn_data_lake.readout.taught_problems import LABELS
+
+    return (
+        type(lessons) is list
+        and bool(lessons)
+        and all(
+            type(ep) is list
+            and len(ep) == 1
+            and type(ep[0]) is list
+            and len(ep[0]) == 3
+            and type(ep[0][0]) is str
+            and ep[0][1] == "probe"
+            and ep[0][2] in LABELS
+            for ep in lessons
+        )
+        and len({ep[0][0] for ep in lessons}) == len(lessons)
+    )
 
 
 def pairs_check(f):
@@ -4388,17 +4414,22 @@ class PosedActor:
         self.last_event_id = event_id
         return None
 
-    def saved_episodes(self):
-        """The saved texts of this problem: its first teach epoch at the actor's seed (`held_output_record`'s
-        items), label-free, in teach order. Where a schedule was bound, that one: a picked problem was
-        taught fewer texts, and after a restart only its own binding knows which."""
-        from snn_data_lake.readout.taught_problems import growth_problem
+    def first_round(self):
+        """This problem's first teach epoch at the actor's seed, as lessons (`Turn`s), in teach order. Where a
+        schedule was bound, or a group kept its lessons, that one: a picked problem was taught fewer
+        texts, and after a restart only its own binding knows which."""
+        from snn_data_lake.readout.taught_problems import Turn, growth_problem
 
         bound = (self.factory.get("engine_binding") or {}).get("schedule")
-        if type(bound) is list:
-            return [[[text, role, None] for text, role, *_ in ep] for ep in bound[0]]
+        kept = (self.factory.get("composite") or {}).get("lessons")
+        if type(bound) is list or kept:
+            return [[Turn(*turn) for turn in ep] for ep in kept or bound[0]]
         (epoch,) = growth_problem(self.factory["problem_id"]).teach_epochs(self.factory["seed"], 1)
-        return [[[t.text, t.role, None] for t in ep] for ep in epoch]
+        return epoch
+
+    def saved_episodes(self):
+        """The saved texts of this problem: its `first_round`, label-free (`held_output_record`'s items)."""
+        return [[[t.text, t.role, None] for t in ep] for ep in self.first_round()]
 
     def never_taught(self, splits=("future",)):
         """The distinct held-out texts of this problem that no lesson taught, label-free."""

@@ -117,7 +117,7 @@ def test_one_row_changes_the_later_checks_know_it_and_an_undo_and_a_restart_keep
         said = real(turns, parts=parts)
         return FLIP[said] if turns == saved[0] else said
 
-    staged = SimpleNamespace(factory=actor.factory, read_held=moved)
+    staged = SimpleNamespace(factory=actor.factory, read_held=moved, first_round=actor.first_round)
     _, (_, fields) = brain._g9_composite_retire_check(GROUP, {GROUP: staged})
     assert fields["changed"] == [0]
 
