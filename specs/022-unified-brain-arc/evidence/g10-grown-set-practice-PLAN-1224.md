@@ -303,6 +303,7 @@ A good design is stopped about as often as with one problem a seed, a bad one is
     - 8.3 core-hours, not 5.8: this machine is slower (9030 alone took 2.75 instead of 1.86). About 79.4 of the 100 are used. By 5.7 the whole round's limit falls to 17.4.
     - **The ten-seed result stays held** until 4f9157675 is in main and 9030 has run once more on main's head. That brain may cost over 2 core-hours here: A and B are told before it runs.
   3. Until then the result is called "held" and quoted only as "on a89c647af, not yet on main". "Go on" starts nothing, no new seed is asked of the owner from it and nothing is built on it. The exam's amendment may be drafted meanwhile.
+     **Dated line, 2026-12-28 (A 09:04Z, B 09:03Z): the grant's code may be written as a draft; nothing is quoted from, or decided on, the held result.** The grant's design was signed two days before that result and doesn't rest on it. The terms are in the design's section 14. If the held result falls, the draft is closed unless A and B both say otherwise in writing.
   4. If the 13 core-hours stop the run, only the core-hours, the seeds done and the number of tries are looked at, no answers and no table, until the owner has said yes or no to more. A no reads as "not complete", never as a shorter test.
   5. Outputs and homes go to the shared folder before anyone reads them. Then A and B recount, and the owner hears after.
   6. After the first start nobody changes a bar, a split or a seed.

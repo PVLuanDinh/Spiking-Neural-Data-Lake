@@ -1,4 +1,4 @@
-# G10 blocker 4: how one problem reads one chosen neuron set (r4, 2026-12-24)
+# G10 blocker 4: how one problem reads one chosen neuron set (r4, 2026-12-24; r5 of 2026-12-28 = section 14)
 
 **Status: design text, signed by reviewers A and B on 2026-12-24 (r4). G3's thread agreed to the changes in its files the same day. No code until its base is built (section 11). No run, no seed, no claim.**
 **Owner:** the thread "Build a larger G10 problem set". G3's thread owns the files it touches (`posed_problem.py`, `growth_loop.py`, and the posed part of `brain.py`).
@@ -244,3 +244,76 @@ This design clears no blocker by itself. Blocker 4 clears when the build passes 
 | crash, machine fault, stop and hold as in G3's amendment (p) 9, signed by A and B; no "no progress" end for Q | A, B | 5.2, tests 8 and 17 |
 | wording for a stopped run | A, G3's thread | test 8 |
 | build split | G3's thread | 11 |
+
+## 14. r5 (2026-12-28): the first piece may be built; section 5 fitted to `exam.v2`
+A (09:04Z) and B (09:03Z) said yes to building the first piece now. **14.1 holds. 14.2 to 14.4 are for A and B to sign before the second piece is built.** Where this section and an earlier one differ, this one counts.
+
+### 14.1 The first piece: sections 3, 4 and 6, as a draft, off by default
+- **Base:** batch 17's head bd37e13ea, on top of the small PR that removes the join (`join_solved`, `pool_lines`), with PR 220 taken in before C and D read. Owner: this thread's row, 2027-02-28. No seat in a batch before the held result is released. Planted sets and fixture seeds only, none of the 14 seeds.
+- **More refusals,** each by its own name, each leaving brain and record unchanged:
+
+| Case | Why |
+|---|---|
+| Q already hears one of the set's units, by a grant or in any other way (`HEARD_TWICE`) | a unit counts once for a reader (B). The join's own guard goes with the join, so the grant carries this check itself |
+| P or Q is a group (`pairs.v1`) | never tested here (B) |
+| a unit of the set hears a unit that has a list without Q after the gift | `scoped_afferents` would silently drop that input, for P as well (A). No unit hears a unit in this family today |
+| there is no `set_offer` record, or the set isn't in it | the record's form of 5.0 and this refusal are built together, on planted records (A) |
+
+- **A gift puts a NEW `scopes` object on the population.** Neither the old map nor a list in it is changed in place, or the check that looks once for each population (`once_for`, PR 220) keeps its old answer. Test: that check runs again after a gift (A, B).
+- **Every place that keeps a solved problem's answers or states reads again after a gift** (batch 17's; PRs 247, 258 and 260 when they come). Test: no answer kept from before is used for Q, and the owner's reads are the same (B).
+- **The restart check of section 6 is a commit of its own,** because it is not off by default: it judges every brain that has lists (A). Before any landing it runs on all saved test brains and on a copy of the live lake. The grant's own fixture in the guard across problems (PR 232, section 4) comes before any live grant (B).
+- G3's thread reads the change in its files, then C and D.
+- Tests of section 8 that belong to this piece: 3, 4, 5, 6, 9, 14, 16, 19, 20, and the refusal half of 21.
+
+### 14.2 The steps
+Five offered sets. Steps 0 to 5, then growth.
+
+| | Step 0 (no set) | Steps 1 to 5 (one set each, in ranked order) |
+|---|---|---|
+| run by | growth's own loop, its level without units | the new code |
+| ends | after four attempts | at the second failed attempt, or when it passes |
+| passes | 3 of 4 right, the fourth among them | **at attempt 4, if it is right and at most one before it failed. If only the fourth failed, at attempt 5, if that one is right** |
+
+- So a second failure always ends a step, and the attempt that passes a step is always its last. A step has two to five attempts.
+- **An attempt** is a new reader from the start weights, one fit (25 epochs, or fewer where `quiet.v1` ends it), then the exam of 128 texts. "Right" means what `exam.v2` calls right.
+- **Its lesson order** comes from the block (place, attempt). Place is the set's place among the start's solved problems, 1 to 5; attempt is 1 to 5. Never the rank, the step, or a count of failed rows. Step 0 keeps growth's own order. ALL uses (its step, attempt) in a block range of its own. A repeated attempt after a stop uses its own block again.
+- **The ranking** (5.1): 5 sets, 20 refits.
+
+### 14.3 What is kept, and what each attempt writes
+Every attempt is one trial on a copy. The checks of 5.2 ("was the try real") are read on each of them, right or wrong.
+
+| Attempt | Row, written before anything else | The copy |
+|---|---|---|
+| wrong | failed attempt: step, place, attempt, set, unit ids, block, exam digest, each wrong answer | thrown away |
+| right, but not the one that passes the step | **right attempt, not kept:** the same fields. It is no failed exam and no solved row, and gives no set | thrown away |
+| right, and passes the step | none before the commit: its report travels inside the bracket (5.3) | **its gift and its lessons are committed.** This reader is the one kept and read for "solved" |
+
+- The bracket's report also names the step's earlier attempts, so the solved row shows on its own that the step passed by rule.
+- The commit runs again only the kept attempt's operations.
+- After a stop, the step goes on at the first attempt without a result. The rows before it decide with it whether the step ends.
+- A kept attempt that fails a commit check is a fault, as in 5.2. The step is not tried again.
+- "Two refused trials in a row" stays off for these trials, for wrong and for right ones.
+
+### 14.4 When growth opens (replaces "28 rows" in 5.4)
+Growth's first batch is allowed only when all of this is on record, worked out from the brain's own sets as in 5.4:
+1. Step 0 has four attempts and did not pass.
+2. **Each offered set has a step that ended at its second failure,** in ranked order. No step is missing, none is there twice, and none passed.
+3. In each of those steps the attempts are numbered from 1 without a gap, each with the block that belongs to its place and number. No block is used twice.
+
+- No fixed count of rows is asked for. With five sets it is 4 plus two to five for each step.
+- FRESH needs only point 1, because its brain has no sets.
+- ALL: point 1, and five steps that each name all five sets, each ended at its second failure.
+- After the batch, G3's rule for `exam.v2` holds. New units are Q's alone.
+
+**Tests that change:**
+
+| Test | Now |
+|---|---|
+| 1 | growth is refused with a step missing, a step with one failure, a step that passed, a gap in the numbers, a wrong or repeated block, steps out of order, no rank record, or one that names four of the five sets. It is allowed with steps of two, three, four and five attempts that ended by the rule |
+| 7 | also for a right attempt that is not kept: the saved brain is the same but for its start row and its attempt row |
+| 8 | also a stop between a right attempt and the next one |
+| 10 | no two attempts of a run share a block; the same set gives the same block in every arm but ALL |
+| 11 | the right set ranked first is solved at attempt 4 or 5 of step 1, with one grant on record. Ranked third: one grant, after two steps that ended at their second failure |
+| 17, 18 | the count of failed attempts is per step |
+| 21 | with a sixth set left out by the start record, growth opens after the five offered steps |
+| new, 22 | every order of right and wrong over five attempts: the step ends, passes and keeps exactly as the table in 14.2 says |
