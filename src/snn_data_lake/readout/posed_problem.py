@@ -3419,8 +3419,8 @@ class PosedActor:
             hot = [j for j, p in enumerate(phi) if p]  # a silent unit adds exactly 0.0
             rows = [[row[j] for j in hot] for row in rows]
             if self.population.scopes:  # a2: a column feeds only the readers in its unit's scope
-                scopes = self.population.unit_scopes()
-                rows = scoped_feed(rows, [scopes[j] for j in hot], self.factory["problem_id"])
+                scopes = [self.population.scopes.get(units[j].unit_id) for j in hot]
+                rows = scoped_feed(rows, scopes, self.factory["problem_id"])
             drive = [phi[j] for j in hot]
             feed = [sum((v * p for v, p in zip(row, drive, strict=True)), 0.0) for row in rows]
             # a line joined after this actor's feed was drawn takes no drive from it: the zero

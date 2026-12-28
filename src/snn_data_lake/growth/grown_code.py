@@ -75,6 +75,25 @@ def _psp(dt, tau):
     return math.exp(-dt / tau) if dt > 0 else 0.0
 
 
+def once_for(memo, key, make):
+    """`make()`, computed once for each `key` and kept in the list `memo` for the last two keys (a brain and
+    its staged copy). A key holds the objects themselves, compared by identity (numbers by value), so it is
+    for objects that are replaced when they change, as a population's tuple of frozen units is."""
+    for known, answer in list(memo):
+        if all(
+            a is b or type(a) in (int, float) and a == b for a, b in zip(known, key, strict=True)
+        ):
+            return answer
+    answer = make()
+    memo[:] = [*memo[-1:], (key, answer)]
+    return answer
+
+
+_QUIET = []  # `latencies`: {ranks: the answer with no arrival}, of the last two unit tuples
+_CHECKED = []  # `validate_population`: {unit id: unit}, of the last two checked populations
+_QUIET_TEXTS = 4096  # texts kept for one unit tuple
+
+
 def _drive(unit, ranks, tau, t, *, afferents=None):
     """The unit's PSP-weighted drive from the frozen code at step t (one expression for latency and the column)."""
     base = sum(w * _psp(t - r, tau) for w, r in zip(unit.w_in, ranks) if w != 0.0)
@@ -155,7 +174,20 @@ def segment_psp(units, ranks, tau, t_post_g, *, afferents=None):
 
 
 def latencies(units, ranks, tau, *, afferents=None):
-    """Each unit's latency (None = no spike), in unit_id order: the grown part of the certificate's lift."""
+    """Each unit's latency (None = no spike), in unit_id order: the grown part of the certificate's lift.
+    With no arrival on its way it is a function of (units, ranks, tau) alone, so it is computed once per
+    text for a tuple of units (every lesson and read times every unit in the brain, heard or not)."""
+    if type(units) is not tuple or any((afferents or {}).values()):
+        return _latencies(units, ranks, tau, afferents)
+    quiet, text = once_for(_QUIET, (units, tau), dict), tuple(ranks)
+    if text not in quiet:
+        if len(quiet) >= _QUIET_TEXTS:
+            quiet.clear()
+        quiet[text] = tuple(_latencies(units, ranks, tau, afferents))
+    return list(quiet[text])
+
+
+def _latencies(units, ranks, tau, afferents):
     if any(u.pre for u in units):
         from snn_data_lake.growth.grown_cascade import cascade_latencies
 
@@ -528,6 +560,15 @@ class GrownReturnPort:
         self.reset_count = 0
 
     def validate_population(self, units):
+        """{unit id: unit}, once every unit is checked against its birth row. Both are fixed at birth: one
+        tuple of units is checked once against one factory (its two lists only grow or are replaced)."""
+        if type(units) is not tuple:
+            return self._validate_population(units)
+        targets, births = self.factory["targets"], self.factory["birth_rows"]
+        key = (units, targets, len(targets), births, len(births))
+        return dict(once_for(_CHECKED, key, lambda: self._validate_population(units)))
+
+    def _validate_population(self, units):
         by_id = {u.unit_id: u for u in units}
         _return_need(
             set(by_id) == set(self.factory["targets"]),

@@ -8578,16 +8578,17 @@ class Brain:
         a scoped unit's scope may take a non-zero feed from it. The non-owner silence and held reads
         above stay as the behavioural tripwires; this is the structural one. a1-era units (no scope)
         are not checked. Refuses by name."""
+        from functools import partial
+
+        from snn_data_lake.growth.grown_code import once_for
         from snn_data_lake.readout.posed_problem import (
             PosedRefused,
             refuse_scoped_cascade,
             scoped_feed,
         )
 
-        for pid, actor in sorted(registry.items()):
+        def check(pid, actor):
             pop = actor.population
-            if not pop.scopes:
-                continue
             if pop.learned is not None:  # dormancy line: no cascade on a scoped population
                 refuse_scoped_cascade(
                     pop.scopes, [u.unit_id for u in pop.units], pop.learned.factory["attachments"]
@@ -8599,6 +8600,16 @@ class Brain:
                     raise PosedRefused(
                         f"G9_SCOPE_LEAK: {pid} reads unit {pop.units[j].unit_id} outside {scope}"
                     )
+
+        for pid, actor in sorted(registry.items()):
+            pop = actor.population
+            if not pop.scopes:
+                continue
+            # asked before every lesson and read: checked once for one population, feed and scope law
+            attached = () if pop.learned is None else pop.learned.factory["attachments"]
+            key = (pid, scoped_feed, pop.units, actor.feed, attached, len(attached))
+            key += (pop.scopes, len(pop.scopes))
+            once_for(self._g9_tripwired, key, partial(check, pid, actor))
 
     def _g9_apply_source(self, value, *, ticket=None):
         """Append is BEFORE constructor/pool/reader/producer/return/authority mutation."""
@@ -10077,6 +10088,7 @@ class Brain:
         # bracket is open only its own appends pass the common writer (ruling 5D)
         self._g9_trial = None
         self._g9_bracket = None
+        self._g9_tripwired = []  # `_g9_scope_tripwire`: the last two populations it found clean
         self._g9_judged = {}  # within a bracket: {solved problem: (its staged actor, its record)}
         self._g9_bracket_own = False
         self._g9_bracket_ids = []
