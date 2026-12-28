@@ -15,7 +15,7 @@ if [ -e "$OUT/ENV.txt" ] && [ "$(head -1 "$OUT/ENV.txt")" != "$ENV" ]; then echo
 [ -e "$OUT/ENV.txt" ] || { echo "$ENV"; $PY -VV; $PY -c 'import numpy, snn_data_lake; print(numpy.__version__, snn_data_lake.__file__)'; } > "$OUT/ENV.txt"
 echo "start $(date -u +%FT%TZ)" >> "$OUT/ENV.txt"
 half() {  # "SEED PROBLEM" lines on stdin, EPOCHS, DIR
-  xargs -P "${PROCS:-4}" -L 1 sh -c "[ -e \"$2/\$0_\$1.json\" ] || $PY -P $D/run.py.txt \$0 \$1 $1 \"$2/\$0_\$1.json\" 2> \"$2/\$0_\$1.err\""
+  xargs -P "${PROCS:-4}" -L 1 sh -c "[ -e \"$2/\$0_\$1.json\" ] || $PY -P $D/run.py.txt \$0 \$1 $1 \"$2/\$0_\$1.json\" 2>> \"$2/\$0_\$1.err\""
 }
 whole() {  # DIR SEED...: every half must have its file, else stop here (start again on the same OUT)
   local d=$1 s p; shift
