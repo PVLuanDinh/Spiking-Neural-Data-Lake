@@ -332,6 +332,7 @@ def _plan(form, kw, learner, batch, pid):
     positions for them, and the links between them."""
     import numpy as np
 
+    from snn_data_lake.gates.unit_label_gate import require_admissible
     from snn_data_lake.growth.placement import place_labeled
     from snn_data_lake.instruments.g4_part_e import SITE
 
@@ -351,6 +352,9 @@ def _plan(form, kw, learner, batch, pid):
         roles=["E" if u.sign > 0 else "I" for u in units],
         centre_um=(0.0, 0.0),
         density_per_mm2=density,
+    )
+    require_admissible(  # G7 admission, as g4_part_e gates its draws; the births are gated again
+        sheet, resolve_problem=pid.__eq__, known_unit=lambda uid: False
     )
     sheet = [{**r, "placement_source": PLACED + record["edges_sha256"][:12]} for r in sheet]
     xy = np.array([r["position"][2:4] for r in sheet])

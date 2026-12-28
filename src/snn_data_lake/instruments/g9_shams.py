@@ -1,4 +1,4 @@
-# distinct-from: instruments/g9_path_arms.py -- that changes a path of the posed read; this installs the same hook unchanged (or by a known amount) and counts what passed it
+# distinct-from: readout/posed_path.py -- that changes a path of the posed read; this installs the same hook unchanged (or by a known amount) and counts what passed it
 """G9's O3 shams: per path, the neuter arm's own hook passing the signal unchanged, and its planted twin.
 
 Instruments, not mechanisms: nothing here runs unless a G9 arm names one (`g9_arms.CONTROL_MODULES`).
@@ -33,10 +33,10 @@ import dataclasses
 import types
 import weakref
 
-from snn_data_lake.instruments import g9_path_arms
 from snn_data_lake.instruments.g9_arms import SOURCE, Control, G9ArmRefused
 from snn_data_lake.instruments.g9_feed_controls import matched_source
 from snn_data_lake.instruments.g9_wiring_freeze import _replaced
+from snn_data_lake.readout import posed_path
 
 HALF = 0.5  # A2's planted factor on every input weight, as `half` is on the other two paths
 
@@ -58,8 +58,8 @@ def path_pose(hook, change):
 
 
 def _counted(tally, hook):
-    """`g9_path_arms`' own functions, each counting what passes it, for `hook` alone."""
-    real = g9_path_arms
+    """`posed_path`' own functions, each counting what passes it, for `hook` alone."""
+    real = posed_path
     pool_read, given, carried, arrivals = real.pool_read, real._input, real.carried, real.arrivals
 
     def counted_read(factory, read, pool, feed, phi, text, lesson):
@@ -73,7 +73,7 @@ def _counted(tally, hook):
             inputs[:] = [given(*args)]
             return inputs[0]
 
-        with _replaced(g9_path_arms, _input=noted):
+        with _replaced(posed_path, _input=noted):
             out = pool_read(factory, once, pool, feed, phi, text, lesson)
         if inputs:  # the drive hook fed the pool something of its own
             _count(tally, real.code(text).tolist(), inputs[0].tolist())
@@ -102,12 +102,12 @@ def _counted(tally, hook):
 
 
 def path_teach(hook):
-    """Counts what passes `hook` of `g9_path_arms` while the arm is taught."""
+    """Counts what passes `hook` of `posed_path` while the arm is taught."""
 
     @contextlib.contextmanager
     def teach(brain, pid):
         tally = _seen[brain] = {"signals": 0, "changed": 0}
-        with _replaced(g9_path_arms, **_counted(tally, hook)):
+        with _replaced(posed_path, **_counted(tally, hook)):
             yield
 
     return teach
@@ -208,9 +208,9 @@ def planted_checks():
         with path_teach(hook)(brain, "c1d"):
             if hook == "reservoir":
                 pool = types.SimpleNamespace(n=4)
-                g9_path_arms.pool_read(factory, lambda: [float(signal)] * 4, pool, [], [], "", 0)
+                posed_path.pool_read(factory, lambda: [float(signal)] * 4, pool, [], [], "", 0)
             else:
-                g9_path_arms.arrivals(factory, {"u": [(1.0, 0.2)] if signal else []})
+                posed_path.arrivals(factory, {"u": [(1.0, 0.2)] if signal else []})
         return brain
 
     def refusal(planted, brain):

@@ -10,11 +10,12 @@ import test_module_home_isolation
 from test_g9_arms import SEED, S, _law_pose
 from test_one_grower_t6b import _owner
 
-from snn_data_lake.instruments import g9_path_arms, g9_shams
+from snn_data_lake.instruments import g9_shams
 from snn_data_lake.instruments.g9_arms import G9Arm, G9ArmRefused
 from snn_data_lake.instruments.g9_recut_run import run_row
 from snn_data_lake.instruments.g9_screen import pose_for
 from snn_data_lake.instruments.g9_wiring_freeze import engine_digest
+from snn_data_lake.readout import posed_path
 from snn_data_lake.substrate import home
 
 _post_test_homes = test_module_home_isolation.post_test_homes
@@ -70,16 +71,14 @@ def test_the_return_path_carries_nothing_on_the_signed_pose_and_says_so(kind):
 
 
 def test_a_sham_whose_hook_is_not_transparent_refuses(monkeypatch):
-    real = (
-        g9_path_arms.pool_read
-    )  # the reader takes 0.0 or 1.0 on each line, so the order is turned
-    monkeypatch.setattr(g9_path_arms, "pool_read", lambda *a: real(*a)[::-1])
+    real = posed_path.pool_read  # the reader takes 0.0 or 1.0 on each line, so the order is turned
+    monkeypatch.setattr(posed_path, "pool_read", lambda *a: real(*a)[::-1])
     with pytest.raises(G9ArmRefused, match="^G9_SHAM_MOVED"):
         _teach("A1-sham")
 
 
 def test_a_planted_hook_that_changes_nothing_refuses(monkeypatch):
-    monkeypatch.setattr(g9_path_arms, "pool_read", lambda factory, read, *_: read())
+    monkeypatch.setattr(posed_path, "pool_read", lambda factory, read, *_: read())
     with pytest.raises(G9ArmRefused, match="^G9_PLANT_UNSEEN"):
         _teach("A1-planted")
 
