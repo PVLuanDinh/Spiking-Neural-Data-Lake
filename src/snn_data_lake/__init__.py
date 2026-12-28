@@ -447,6 +447,10 @@ REGIONS = {
         "g9_arms",
         # G9 controls (prereg 2.1, 2.3): the whole-engine freeze with its planted twin, and drawn wirings between grown units; offline
         "g9_wiring_freeze",
+        # G9 feed and source controls (prereg 2.1, 2.2): A2 and A6 as matched growth sources, A9 and A0-shuf as twin reads of A0; offline
+        "g9_feed_controls",
+        # G9 O3 shams (prereg 2.2, 3.4): per path the neuter arm's hook passing the signal unchanged, and its planted twin; offline
+        "g9_shams",
         # G9 screen (sign-off text r9 S5, 2026-12-23): 8 seeds, arms N0, N0R, A0, A5 on one problem; locked by HOLD; offline
         "g9_screen",
         # G3 growth confirmation (plan r4, 2026-12-23): per seed, every unit source grows one new problem from one saved brain; offline

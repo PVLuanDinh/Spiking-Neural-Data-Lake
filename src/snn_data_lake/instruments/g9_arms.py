@@ -95,22 +95,25 @@ UNBUILT = {
     "A0c": "no transport-form switch on the posed path (section 6 item 14a)",
     "A0a": "no transport-form switch on the posed path (section 6 item 14a)",
     "A1": "no switch removes the reservoir from the posed read (R-ONE-POOL ledger, item 15)",
-    "A2": "no norm-matched random feed source",
     "A3c": "no encoder swap on THE reservoir (R1.15)",
     "A3a": "no time-shuffled brain drive",
     "A4": "the bound adapter's attempt fixes return_neutered=False; no time-shuffled return control",
-    "A6": "pose_taught fixes the adapter's grown_source; no budget-matched random source",
-    "A9": "no untrained twin at the engine's final topology",
-    "A0-shuf": "no weight-shuffled twin",
-    "O3-sham": "per path (one per neuter arm and workspace row); no sham hooks",
+    "O3-sham": "A3c, A3a: no drive hook yet; the workspaces are off the posed path. Built: g9_shams",
 }
 
 
 #: {arm id: the module whose `CONTROLS[arm id]` is its `Control`}
-CONTROL_MODULES = dict.fromkeys(
-    ("A8-imp", "A8-rand", "A8-rule", "A11", "A11-planted"),
-    "snn_data_lake.instruments.g9_wiring_freeze",
-)
+CONTROL_MODULES = {
+    **dict.fromkeys(("A2", "A6", "A9", "A0-shuf"), "snn_data_lake.instruments.g9_feed_controls"),
+    **dict.fromkeys(
+        ("A8-imp", "A8-rand", "A8-rule", "A11", "A11-planted"),
+        "snn_data_lake.instruments.g9_wiring_freeze",
+    ),
+    **dict.fromkeys(
+        ("A1-sham", "A1-planted", "A2-sham", "A2-planted", "A4-sham", "A4-planted"),
+        "snn_data_lake.instruments.g9_shams",
+    ),
+}
 
 
 class G9ArmRefused(ValueError):
