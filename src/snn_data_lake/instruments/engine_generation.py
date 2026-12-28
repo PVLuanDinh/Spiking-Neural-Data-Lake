@@ -812,7 +812,8 @@ def grow_stream(engine, stream):
     close: solved, on the same units, with the same answers to its saved texts. And a generation's first boot
     must have the learner and the posed readers of the last close, digest for digest (`between`'s rule), as
     must the fresh process that reads each closed home. Otherwise a row "ended" names what was lost and the
-    stream is over: that brain failed, it is not left out. Nor is one whose boot is refused, at every start
+    stream is over: that brain failed, it is not left out. (The row holds the fresh process's fault: look
+    at it before you count it, a full disk is the machine's and not the brain's.) Nor is one whose boot is refused, at every start
     alike: that leaves a "start" row and no "ended" one. A stop between a failed comparison of a first boot and
     its "ended" row loses that finding: the next start has "reboot_same" None. A problem solved in a start that
     was then lost is in no row, so its answers are not compared at the next boot; `teach` tells a reader again
