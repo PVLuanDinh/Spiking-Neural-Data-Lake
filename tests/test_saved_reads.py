@@ -709,6 +709,14 @@ def test_the_last_read_of_a_run_can_be_whole_and_its_row_says_so():
         assert brain._g9_saved.last["whole"] == {PID: list(range(n))}
 
 
+def test_a_whole_last_read_with_the_check_off_is_refused_by_name():
+    """E and F 2026-12-28: a driver that forgot the switch would believe that it was done."""
+    with _port_brain() as (brain, _):
+        with pytest.raises(PosedRefused, match="SAVED_READS_OFF"):
+            brain.saved_reads_settle(whole=True)
+        assert brain.saved_reads_settle() is None
+
+
 def test_a_report_keeps_the_texts_that_only_the_two_ways_of_reading_differ_on(kept, monkeypatch):
     """E 2026-12-28: 0 and 2 differ between the two ways, 1 from what was kept."""
     actor, texts, _, saved = kept
