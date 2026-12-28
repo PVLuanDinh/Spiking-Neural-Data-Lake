@@ -7574,14 +7574,42 @@ class Brain:
                 del actors[pid]
         # a refusal the checkpoint's own ledger recorded (an earlier boot's), still refused now
         self._g9_refused_logged = {pid for pid in refused if pid in ledger}
+        self._g9_guard(actors)
+        if population is not None:  # every actor that reads it may have been refused
+            population.judged = False
         return actors, refused
 
     @staticmethod
     def _g9_guard(actors):
-        """The out-of-trial deposit guard is on for what this Brain installs (posed_problem.py
-        `GrownPopulation.refuse_deposit`)."""
+        """The out-of-trial deposit guard goes on for restored actors this Brain installs."""
         for actor in actors.values():
             actor.population.judged = False
+
+    def _g9_guard_is_on(self):
+        """Before any live append: an install that skipped `_g9_guard` is refused, not trusted."""
+        from snn_data_lake.readout.posed_problem import _need
+
+        off = sorted(p for p, a in (self._g9_actors or {}).items() if a.population.judged)
+        _need(not off, f"OUT_OF_TRIAL_GUARD_OFF: {off} were installed without `_g9_guard`")
+
+    def _g9_chat_deposit_check(self):
+        """Before a chat row's append: an installed context that would teach a guarded unit. Refused
+        after the append (`sync_actor_context`) it would latch all learning until a restart."""
+        from snn_data_lake.readout.posed_problem import _need
+
+        self._g9_guard_is_on()
+        context = self.brain._ixn._g9_context
+        actor = self._g9_actors.get(context["problem_id"]) if context else None
+        if actor is None:
+            return
+        ids = actor.population.guarded_ids()
+        rows = zip(context["units"], context["out_eligible"], strict=True)
+        open_ = [u["unit_id"] for u, mask in rows if u["unit_id"] in ids and any(mask)]
+        _need(
+            not open_,
+            f"OUT_OF_TRIAL_DEPOSIT: this chat turn would teach unit(s) {open_}, which serve a "
+            "solved problem",
+        )
 
     def _reservoir_left_units(self):
         """The unit ids of THE reservoir's joined units that left (the pool's own accessor; a left
@@ -7885,8 +7913,8 @@ class Brain:
         else:
             _need(pid in actors, "effect before actual posed owner binding")
             actor = actors[pid]
-            actor.population.judged = True  # decided when the row was written; boot guards it after
-            answer = actor.effect(value, event_id=event["event_id"])
+            with actor.population.judging():  # decided when the row was written
+                answer = actor.effect(value, event_id=event["event_id"])
             if op in ("teach", "read"):  # alpha route: a later composite event may name it
                 self._g9_record_answer(event["event_id"], pid, answer)
         actor.last_event_id = event["event_id"]
@@ -8782,6 +8810,8 @@ class Brain:
                 "READER_CODE_LIVE: reader_code (event.v1/raw, event.v2/ticks2/ticks4, event.v3/vrls160) has no live caller "
                 "yet (dormant landing; the pre-data line in design r1 comes first)",
             )
+        if mode == "live":
+            self._g9_guard_is_on()
         value = self._g9_composite_fill(value, mode)
         value = self._g9_composite_solved(value)
         value = self._g9_trace_marker(value, mode)
@@ -9137,6 +9167,11 @@ class Brain:
                         "retire of a unit another posed actor holds",
                     )
                     staged_actor = self._g9_actors[pid].retired(value, born)
+            if staged_actor is not None and pid in self._g9_actors:
+                # the swap: the population taken in against the one it replaces, before the append
+                self._g9_actors[pid].population.refuse_deposit(
+                    staged_actor.population.units, {value["unit_id"]} if op == "retire" else ()
+                )
             admitted = False
             try:
                 if mode == "trial":  # provisional id; nothing is journaled (fork r1 3.2)
@@ -10318,7 +10353,6 @@ class Brain:
                 try:
                     live._restore_snapshot(staged._snapshot())
                     self._g9_actors = staged_actors
-                    self._g9_guard(staged_actors)
                     live._hydrated = True
                     live._hydration_count = staged._hydration_count
                     self._rewirer = report["rewirer"]
@@ -10493,7 +10527,6 @@ class Brain:
         self.__dict__.update(observations)
         was = set(self._g9_refused)
         self._g9_actors, self._g9_refused = self._g9_restore_carriers(snapshot["posed"])
-        self._g9_guard(self._g9_actors)
         self._g9_report_refusals(only=set(self._g9_refused) - was)
 
     def _r2_observations(self):
@@ -11049,6 +11082,7 @@ class Brain:
                 return ixn.respond(stimulus)  # supported default drive has no mutable zoo
             if kind not in ("teach", "turn") or target not in ixn.responses:
                 raise ValueError("R2 unbound turn kind/target")
+            self._g9_chat_deposit_check()
             try:
                 self._r2_supported(ixn)
                 snapshot = self._r2_snapshot(ixn)

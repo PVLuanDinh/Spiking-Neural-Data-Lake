@@ -11,6 +11,7 @@ import importlib
 import json
 import math
 import re
+from contextlib import contextmanager
 from pathlib import Path
 
 GRADIENT_CLAIM = {
@@ -2485,12 +2486,14 @@ class GrownPopulation:
     before it (R-SINGLE-IDENTICAL); step 2b makes the Brain own one population that every actor
     reads. Nothing here branches on a problem id."""
 
-    #: True on a restored copy (every trial's) and while a journaled row replays: there a write of a
-    #: guarded out weight is allowed. The Brain sets it False on what it installs. Never saved.
+    #: OUT-OF-TRIAL DEPOSIT GUARD (G3 gap iii; out-of-trial-guard-HAZARDS-1228.md). False = on. True
+    #: only on a restored copy (every trial's) until the Brain installs it, and inside `judging`
     judged = False
 
     def __init__(self):
         self._units, self.feed, self.learned = (), [], None
+        #: {problem_id: actor} reading this population, so a solved one's units are known. Never saved
+        self.holders = {}
         #: unit ids frozen by solve rows (port step 2b; flag-on Brains only, empty otherwise)
         self.frozen = frozenset()
         #: {problem_id: [ids]} per solve row (step 2d-i); `frozen` is their union
@@ -2515,25 +2518,41 @@ class GrownPopulation:
 
     @units.setter
     def units(self, value):
-        self.refuse_deposit(value, self.frozen)
+        self.refuse_deposit(value)
         self._units = value
 
-    def refuse_deposit(self, units, ids):
-        """OUT-OF-TRIAL DEPOSIT GUARD (G3 gap iii; out-of-trial-guard-HAZARDS-1228.md): outside a
-        trial no held unit in `ids` may take another out weight, bit for bit. Nothing is written yet."""
-        if self.judged or not ids:
+    def guarded_ids(self):
+        """The units a solved problem relies on: every freeze set, and its own segment."""
+        solved = [a.segment_ids() for a in self.holders.values() if a.reader.solved is not None]
+        return self.frozen.union(*solved)
+
+    @contextmanager
+    def judging(self):
+        """The guard is off inside: what is written was already decided (a journaled row's replay)."""
+        was, self.judged = self.judged, True
+        try:
+            yield
+        finally:
+            self.judged = was
+
+    def refuse_deposit(self, units, leaving=()):
+        """Refused, before anything is written: `units` holds a guarded unit with another bit in any
+        field but `active` (a silenced read), or lacks one that is not `leaving` (a judged retire)."""
+        if self.judged:
             return
-        old = {u.unit_id: u for u in self._units if u.unit_id in ids}
+        ids = self.guarded_ids().difference(leaving)
+        new = {u.unit_id: u for u in units} if ids else {}
         moved = [
             u.unit_id
-            for u in units
-            if u is not old.get(u.unit_id, u)
-            and [float(v).hex() for v in u.out] != [float(v).hex() for v in old[u.unit_id].out]
+            for u in self._units
+            if u.unit_id in ids
+            and new.get(u.unit_id) is not u
+            and (u.unit_id not in new or _unit_bits(new[u.unit_id]) != _unit_bits(u))
         ]
         _need(
             not moved,
-            f"OUT_OF_TRIAL_DEPOSIT: unit(s) {moved} serve a solved problem; their out weights "
-            "change only in a trial",
+            f"OUT_OF_TRIAL_DEPOSIT: unit(s) {moved} serve a solved problem; outside a trial they "
+            "keep their weights",
         )
 
     def unit_scopes(self):
@@ -2660,6 +2679,12 @@ class GrownPopulation:
         self.retired_over = other.retired_over
 
 
+def _unit_bits(u):
+    """A unit's fields as exact text, `active` left out."""
+    floats = [[float(v).hex() for v in x] for x in (u.w_in, u.out, (u.threshold,))]
+    return floats, u.window, u.sign
+
+
 def _without(population, uid):
     """Port step 2d-ii: a NEW population without unit `uid`. Its unit row, feed column, return
     rows (with their weights) and port-factory entries leave together; every other entry keeps its
@@ -2669,7 +2694,7 @@ def _without(population, uid):
     ids = [u.unit_id for u in out.units]
     _need(uid in ids, "retire names a unit the population holds, by its id")
     k = ids.index(uid)
-    out.units = out.units[:k] + out.units[k + 1 :]
+    out._units = out.units[:k] + out.units[k + 1 :]  # the judged retire takes the unit out
     out.feed = [row[:k] + row[k + 1 :] for row in out.feed]
     lr = out.learned
     keep = [i for i, r in enumerate(lr.rows) if r["target"] != uid]
@@ -2768,17 +2793,8 @@ class PosedActor:
 
     # the actor's units and feed live in its GrownPopulation (port build step 1); its return
     # port is its own EPISODE view whose learned half is `population.learned` (step 2a)
+    units = _population_field("units")
     feed = _population_field("feed")
-
-    @property
-    def units(self):
-        return self.population.units
-
-    @units.setter
-    def units(self, value):
-        if self.reader.solved is not None:  # its own segment too (port off: no freeze set)
-            self.population.refuse_deposit(value, set(self.segment_ids()))
-        self.population.units = value
 
     def __init__(self, factory, birth_records, reservoir_of, population=None, *, attach=False):
         """`population` (multi-problem port step 2d-i, flag-on Brains only): the Brain's shared
@@ -2823,6 +2839,7 @@ class PosedActor:
             reservoir_of,
             code=factory.get("reader_code"),
         )
+        self.population.holders[factory["problem_id"]] = self
         _need(self.reader.labels == tuple(_IXN_INTENTS), "canonical ordered output vocabulary")
         if factory.get("reader_teach") in (READER_TEACH_RULE, READER_TEACH_PA1):
             self.reader.rule = factory["reader_teach"]
@@ -3203,6 +3220,7 @@ class PosedActor:
                     sl.factory["sources"].append(x)
                     sl.factory["signs"][x] = ol.factory["signs"][x]
         self.population = shared
+        shared.holders[self.factory["problem_id"]] = self
         self.port = own.view_on(sl) if own is not None else GrownReturnPort.episode_view(sl)
         self.shared = True
 
@@ -3362,11 +3380,11 @@ class PosedActor:
             "TEACH_V: teach_v 2 exactly on a teach_key cold_v1 actor",
         )
         if value["op"] == "teach" and self._out_v1() and not self.population.judged:
-            held = sorted(set(self.segment_ids()) & self.population.frozen)
+            held = sorted(self.population.guarded_ids().intersection(self.segment_ids()))
             _need(  # here, before the append: a row refused after it could never be replayed
                 not held,
-                f"OUT_OF_TRIAL_DEPOSIT: unit(s) {held} serve a solved problem; this teach would "
-                "change their out weights, so it runs only in a trial",
+                f"OUT_OF_TRIAL_DEPOSIT: this problem's own unit(s) {held} also serve a solved "
+                "problem, so it takes no lesson outside a trial and stays open",
             )
         _need(
             value["op"] == "read" or not self.stale_trace_learner(),
