@@ -30,7 +30,7 @@ Every answer was read again after each call, apart from the call's own count.
 | Reader | `one`: clean of 32 | `pile`: clean of 8, in a row | Refused (`correct_held`) | Never-taught answers changed: per correction, after the pile of 8 | Lessons, median (most) |
 |---|---|---|---|---|---|
 | vrls160 | 32 on all 16 seeds | 8 on all 16 seeds | 0 | 0.64 of 20; 1 to 7 of 20 | 54 (59) |
-| raw | 32 on all 16 seeds | 8 on all 16 seeds | 0 | 2.24 of 20; 2 to 9 of 20 | 65 (257) |
+| raw | 32 on all 16 seeds | 8 on all 16 seeds | 0 | 2.24 of 20; 2 to 9 of 20 | 64 (257) |
 
 Both readers meet the bar on both parts. ticks4 ran on 2 seeds (32 and 32 clean, 8 and 8) and was then dropped.
 
