@@ -22,7 +22,8 @@ pairing a sentence would be taught the new answer because of what its parts say 
 
 (B) If a part now says something else about a saved text than when the group was solved, the correction is refused
 (`RULE_PARTS_MOVED`). To know that, the solved mark of such a group now also keeps what its parts said about each of its own
-texts (`said`). A group marked before this has no such list and is refused too; there are none outside tests.
+texts (`said`). A group marked before this has no such list and is refused by its own name (`RULE_MARK_OLD`); there are none
+outside tests. `said` in a solve row is a one-way door: an older build refuses to read such a row (F).
 
 **2.2 The new questions.** Two kinds. **(B) Each kind meets the four conditions by itself:** all in the case follow, at most 10% of
 the others change, at least 3 in the case and 10 outside it.
@@ -43,6 +44,9 @@ a corrected text mostly with another pair, and there its old answer is still rig
   each with the right and the present answer. The list is always the whole one, over all corrections of this group, and
   may hold at most 10% of the mark's questions outside the case. Otherwise the correction is held.
 
+(E, F) A group that does not meet its mark before the correction is refused (`RULE_MOVED`). So an answer lost for another reason
+never passes as harmed by a correction.
+
 The checks at a retirement, a trial and a birth hold the group to the mark with both lists on top, so nothing is blocked.
 Luan's answer line gives the number of harmed questions if it isn't 0. An undo puts both lists back as they were.
 
@@ -52,7 +56,9 @@ Luan's answer line gives the number of harmed questions if it isn't 0. An undo p
 ## 3. What it costs
 
 A gs. group has 128 saved and 224 never-taught texts, so there are more reads than for a web group (4 to 18 seconds). The
-time at full size is not measured; the practice does that. Chat reads the saved texts too before it answers. Both count for
+time at full size is not measured; the practice does that. Marking such a group solved now
+also costs two part reads for each saved text (`said`), under the brain's lock (E). Chat reads the saved texts too before it answers, now
+under the same lock (F). Both count for
 point 2 of section 6 of r2 (a worker or a limit, so that an E-STOP never waits), owed before live use.
 
 ## 4. Tests and practice

@@ -8592,9 +8592,13 @@ class Brain:
             if p not in self._g9_actors or self._g9_actors[p].reader.solved is None
         ]
         _need(not lost, f"RULE_PARTS: {lost} not here or not solved")
+        marked = (actor.factory.get("composite_solved") or {}).get("said")
+        _need(
+            marked is not None, "RULE_MARK_OLD: marked solved before its parts' answers were kept"
+        )
         said = [self._rule_pair(actor, turns) for turns in saved]
         _need(
-            said == (actor.factory.get("composite_solved") or {}).get("said"),
+            said == marked,
             "RULE_PARTS_MOVED: its parts don't say about its texts what they said when it was solved",
         )
         return said
@@ -8631,6 +8635,7 @@ class Brain:
         )
         was, now = ([a.read_held(ep, parts=pair) for ep, pair in asked] for a in (actor, tried))
         right = list(actor.factory["composite_solved"]["probe"])
+        _need(len(right) == len(said), "RULE_MARK: its mark asks other texts than it was taught")
         for k, answer in (actor.factory.get("rule_probe") or {}).get("fixed", {}).items():
             right[int(k)] = answer
         follow = sum(now[k] == new for k in case)
@@ -8658,6 +8663,11 @@ class Brain:
             said = self.rule_said(problem_id)
             texts, old = actor.rule_check(words, new, said)
             recipes = said is not None and "web" not in actor.factory["composite"]
+            if recipes:  # else an answer lost before would pass as one that a correction harmed
+                _, lost = self._g9_composite_retire_check(problem_id, {})
+                _need(
+                    lost is None, f"RULE_MOVED: the group doesn't meet its solved mark now: {lost}"
+                )
             saved = [
                 (ep, None if said is None else said[k])
                 for k, ep in enumerate(actor.saved_episodes())

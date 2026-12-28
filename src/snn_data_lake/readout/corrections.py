@@ -241,12 +241,15 @@ def chat(brain, message):
     if said is None:
         return None
     try:
-        # what every correction asks first
-        actor, _ = brain._correct_copy(said["problem"], TEACHERS[0])
-        texts, old = [], ""
-        if "words" in said:
-            texts, old = actor.rule_check(*_labels(brain, said), brain.rule_said(said["problem"]))
-            old = _spoken(brain, said["problem"], old)
+        with brain._r2_lock:  # no lesson or tick stands in the middle of these reads
+            # what every correction asks first
+            actor, _ = brain._correct_copy(said["problem"], TEACHERS[0])
+            texts, old = [], ""
+            if "words" in said:
+                texts, old = actor.rule_check(
+                    *_labels(brain, said), brain.rule_said(said["problem"])
+                )
+                old = _spoken(brain, said["problem"], old)
     except PosedRefused as exc:
         if not str(exc).startswith("G9_TRIAL_OPEN"):
             return f"not changed: {exc}"
