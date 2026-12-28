@@ -42,6 +42,7 @@ from snn_data_lake.substrate import home
 
 OTHER = "aii"  # another problem over the same two parts
 GROUP, SECOND, AFTER = "gs.t2.p4.2", "gs.t3.q4.3", "gs.t4.p5.4"  # on the shared population
+NEW = "gs.q.x3.2"  # the block that is the last one of a home
 FIRST_RULE, SECOND_RULE = list(RULES)[:2]
 
 
@@ -623,23 +624,28 @@ def test_a_group_hears_two_problems_that_were_grown_on_the_shared_population(sha
         again.close()
 
 
+def grow_shared(brain, group):
+    """A group on the two problems that the shared population grew."""
+    parts = [small.ONE, small.TWO]
+    f = start(brain, group)
+    signs = dict.fromkeys(composite_sources(parts, f["labels"]), 1)
+    f |= {"composite": {**f["composite"], "parts": parts}}
+    grow_pairs(brain, {**f, "source_signs": {**dict.fromkeys(f["labels"], 1), **signs}}, 9900)
+
+
 @pytest.fixture
 def marked(shared):
     """The shared population with a group on its two grown problems, solved on the ledger too."""
-    parts = [small.ONE, small.TWO]
-    f = start(shared, GROUP)
-    signs = dict.fromkeys(composite_sources(parts, f["labels"]), 1)
-    f |= {"composite": {**f["composite"], "parts": parts}}
-    grow_pairs(shared, {**f, "source_signs": {**dict.fromkeys(f["labels"], 1), **signs}}, 9900)
+    grow_shared(shared, GROUP)
     shared._g9_apply_source({"op": "solved", "problem_id": GROUP})
     shared.grower.ledger.set_state(GROUP, "SOLVED")
     return shared
 
 
-def group_state(brain):
+def group_state(brain, group=GROUP):
     """What later learning may not move: each answer of the group and its parts, with the drives."""
-    problems = (small.ONE, small.TWO, GROUP)
-    held = growth_loop.held_items(brain, growth_problem(GROUP), small.SEED)
+    problems = (small.ONE, small.TWO, group)
+    held = growth_loop.held_items(brain, growth_problem(group), small.SEED)
     return [brain.held_output_record(p) for p in problems], held
 
 
@@ -667,6 +673,33 @@ def test_a_later_problem_is_learned_beside_a_marked_group_and_the_group_answers_
         assert again._g9_actors[AFTER].reader.solved is not None
     finally:
         again.close()
+
+
+def test_a_problem_after_a_group_in_the_new_problem_s_block_waits_for_the_group_s_mark(shared):
+    """The block of the new problem is the last one of a home, unless a marked group holds it."""
+    brain, ledger_ = shared, shared.grower.ledger
+    ledger_.open_problem(NEW, 32, exam=True)
+    grow_shared(brain, NEW)
+    assert small.sh.teach(brain, "gs.t5.p5.4", small.SEED).state == "UNSOLVED"
+    (why,) = [r["refusal"] for r in ledger_._problem_rows("gs.t5.p5.4") if "refusal" in r]
+    assert why.startswith("AdmissionRefused: SOLO_HOME: ") and NEW in why
+    brain._g9_apply_source({"op": "solved", "problem_id": NEW})
+    ledger_.set_state(NEW, "SOLVED")
+    before = group_state(brain, NEW)
+    assert small.sh.teach(brain, AFTER, small.SEED).state == "SOLVED"
+    assert group_state(brain, NEW) == before
+
+
+def test_a_group_that_lost_an_answer_before_the_trial_stops_growth_before_a_try(marked):
+    brain, born = marked, births(marked)
+    mark = brain._g9_actors[GROUP].factory["composite_solved"]
+    mark["probe"] = (LABELS[mark["probe"][0] == LABELS[0]], *mark["probe"][1:])
+    assert small.sh.teach(brain, AFTER, small.SEED).attempts == 0
+    assert small.sh.outcome(brain, AFTER)["result"] == "refused" and births(brain) == born
+    rows = [r for r in brain.grower.ledger.events() if r.get("problem_id") == AFTER]
+    assert "taught_trial_refused" not in {r.get("kind") for r in rows}
+    (why,) = [r["refusal"] for r in brain.grower.ledger._problem_rows(AFTER) if "refusal" in r]
+    assert f"SOLVED_GROUP_MOVED: composite {GROUP}: " in why
 
 
 def test_the_grower_reads_a_group_as_it_answers_with_its_parts(marked):

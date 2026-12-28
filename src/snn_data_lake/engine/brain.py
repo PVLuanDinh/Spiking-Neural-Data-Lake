@@ -9288,6 +9288,8 @@ class Brain:
                 f"COMPOSITE_PART_TRIAL: solved composite {sorted(loose)} is not in the trial with "
                 "all its parts, so its answers couldn't be judged there",
             )
+            moved = self._g9_marked_groups_moved(pids, {})
+            _need(moved is None, moved)  # broken before the trial: no try is spent on it
             actors, population = self._g9_copy_slice(pids)
             committed = {p: self._g9_actors[p] for p in pids}
             self._g9_trial = {
@@ -9356,14 +9358,19 @@ class Brain:
                     )
                 # VOID detects a committed move only on a span with no slice-touching append
                 return ("committed", "the committed slice moved with no journaled slice effect")
-            # alpha route line (b): a solved composite in the trial answers as before
-            for p in trial["slice"]:
-                if "composite" in committed[p].factory and committed[p].reader.solved is not None:
-                    _, refusal = self._g9_composite_retire_check(p, trial["actors"])
-                    if refusal is not None:
-                        why = f"SOLVED_GROUP_MOVED: composite {p}: {refusal[0]} {refusal[1]}"
-                        return ("trial", why)  # growth ends the problem "refused" with this name
-            return None
+            moved = self._g9_marked_groups_moved(trial["slice"], trial["actors"])
+            return moved and ("trial", moved)  # growth ends the problem "refused" with this name
+
+    def _g9_marked_groups_moved(self, pids, copies):
+        """Alpha route line (b): None when each solved composite among `pids` answers as before with
+        `copies` in place of the live actors, else what moved."""
+        for p in pids:
+            actor = self._g9_actors[p]
+            if "composite" in actor.factory and actor.reader.solved is not None:
+                _, refusal = self._g9_composite_retire_check(p, copies)
+                if refusal is not None:
+                    return f"SOLVED_GROUP_MOVED: composite {p}: {refusal[0]} {refusal[1]}"
+        return None
 
     def _g9_trial_discard(self):
         """trial_discard (fork r1 3.5): the trial registry is dropped; nothing was journaled."""

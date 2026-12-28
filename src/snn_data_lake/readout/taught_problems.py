@@ -382,23 +382,26 @@ def exam_items(problem, seed, check):
     return items + combo_items(gs_spare(seed, problem.id.split(".")[1]))
 
 
-def _gs_home(history, pid):
-    """A gs id shares a home with gs ids only: one new problem, and one problem for each taught block."""
+def _gs_home(history, pid, marked=()):
+    """A gs id shares a home with gs ids only: one new problem, and one problem for each taught block.
+    The new problem is the last one, unless it is in `marked` (groups that hold their solved mark and
+    are solved on the ledger: each later trial checks their answers)."""
     if pid in history:  # it lives here already: a restart poses it again
         return None
     slot = pid.split(".")[1]
     for old in history:
-        if not str(old).startswith(f"{GS}.") or str(old).split(".")[1] in (slot, GS_NEW):
+        last = (slot,) if old in marked else (slot, GS_NEW)
+        if not str(old).startswith(f"{GS}.") or str(old).split(".")[1] in last:
             return f"SOLO_HOME: {pid!r} after {old!r}: a gs home holds gs ids, one for each slot, the new one last"
     return None
 
 
-def solo_home(history, pid):
+def solo_home(history, pid, marked=()):
     """r1 fold 2: a c1dw id never shares a home with any other problem id (c1dw is B1-checked against itself
     only, so its buckets overlap the other families'); nor does a gf id, on the same words. Returns the
     refusal, or None."""
     if str(pid).startswith(f"{GS}."):
-        return _gs_home(history, pid)
+        return _gs_home(history, pid, marked)
     solo = (f"{C1DW}.", f"{GF}.", f"{GS}.")
     for old in history:
         if old != pid and (str(old).startswith(solo) or str(pid).startswith(solo)):
