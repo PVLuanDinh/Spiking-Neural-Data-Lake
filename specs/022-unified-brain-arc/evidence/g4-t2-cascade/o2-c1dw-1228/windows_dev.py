@@ -8,17 +8,17 @@ from snn_data_lake.readout import taught_problems as tp
 from snn_data_lake.readout.interaction_learning import text_features
 
 pid, seed, E = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
-l = tp.canonical_incumbent(seed)
-l.stack = None
+unit = tp.canonical_incumbent(seed)
+unit.stack = None
 pr = tp.resolve(pid)
-arm = gc.ArmLearner(l, pr, seed, allowed_block=x.G4_BLOCK)
+arm = gc.ArmLearner(unit, pr, seed, allowed_block=x.G4_BLOCK)
 its = pr.items(seed, "teach")
 txt = {tp.combo_text(pr.family, i): i for i in its}
 ix = {t: k for k, t in enumerate(txt)}
 N = len(ix)
-lab = l.responses
+lab = unit.responses
 n = len(lab)
-rank = {t: tuple(l.encode(text_features(t, l.n_in))) for t in ix}
+rank = {t: tuple(unit.encode(text_features(t, unit.n_in))) for t in ix}
 src = x.Sources(arm, "WITNESS", pid)
 src.get(999)
 dec = src.units
@@ -26,7 +26,7 @@ ids = [u for u in sorted(dec) if u >= 2]
 F = [[txt[t][:2] == c for t in ix] for c in ((0, 0), (0, 1), (1, 0), (1, 1))] + [
     [txt[t][:2] != (0, 0) for t in ix]
 ]
-F += [[g.latency(dec[u], rank[t], l.tau) is not None for t in ix] for u in ids]
+F += [[g.latency(dec[u], rank[t], unit.tau) is not None for t in ix] for u in ids]
 F = np.array(F)
 m = F.sum(1)
 ebar = np.zeros(n)
@@ -39,8 +39,8 @@ def order():
         out = []
         for e in ep:
             t = arm.reader.text(e)
-            c = l.encode(text_features(t, l.n_in))
-            p = l._argmax_label(c)
+            c = unit.encode(text_features(t, unit.n_in))
+            p = unit._argmax_label(c)
             k = lab.index(e[-1].label)
             arm.reader.teach(e, e[-1].label)
             out.append((ix[t], k, p))
