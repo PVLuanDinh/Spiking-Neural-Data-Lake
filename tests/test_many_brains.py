@@ -91,10 +91,11 @@ def _teach(actor, pid, lessons, epoch="0"):
     """The engine's own lessons -> (the answer before each, whether it made a deposit)."""
     learner, seen = actor.reader.learner, []
     kind = type(learner)  # the class: a new attempt puts a new learner in
-    respond = kind.respond
+    name = "teach_answer" if hasattr(kind, "teach_answer") else "respond"  # what a teach asks
+    respond = getattr(kind, name)
     for i, (text, label) in enumerate(lessons):
         said = []
-        kind.respond = lambda self, x, said=said: said.append(respond(self, x)) or said[-1]
+        setattr(kind, name, lambda self, x, said=said: said.append(respond(self, x)) or said[-1])
         actor.effect(
             {
                 "op": "teach",
@@ -107,7 +108,7 @@ def _teach(actor, pid, lessons, epoch="0"):
             },
             event_id=f"{epoch}-{i}",
         )
-        kind.respond = respond
+        setattr(kind, name, respond)
         seen.append((learner.responses.index(said[0]), actor.busy == actor.teaches))
     return seen
 
