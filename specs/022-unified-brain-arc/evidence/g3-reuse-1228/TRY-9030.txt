@@ -1,0 +1,12 @@
+9030 SHOWS IT
+   started again from an empty home: none
+   right: [0, 0, 0, 0], 0 of 224; a table over the same answers 0
+   near: [11, 3, 12, 2], 14 of 224; a table over the same answers 14
+   one near: [4, 1, 4, 1], 5 of 224; a table over the same answers 4
+   other: [39, 20, 46, 13], 59 of 224; a table over the same answers 38
+   twins [46, 29, 54, 21]; never learned [35, 21, 49, 7], 135 neurons
+   always the commoner answer [32, 24]; the search had named the pair by 48 lessons: True
+   the counting program with no history needed 52 lessons
+the search had named the pair by 48 lessons in 1 of 1 brains
+0.9 core-hours; programs and code [('26cd41643fc5 08b9e2b5e99f a01b34981ab7', '294fe16d410e1942d912e75622dbb37b875efb6f', True), ('ec17582072d7 08b9e2b5e99f a01b34981ab7', '294fe16d410e1942d912e75622dbb37b875efb6f', True)]
+1 of 1 brains show it: no verdict

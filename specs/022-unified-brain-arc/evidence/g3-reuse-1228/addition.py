@@ -1,13 +1,15 @@
 """The reuse controls on the 20 brains of the old-answers test (ADDITION-r2.md and its dated note in NOTES.md).
 
 usage: addition.py SEED PART2 ROOT STEP [READING]    one step of one brain, in this order: twin_A twin_B fresh_48 groups
-       addition.py --read PART2S ROOT SEED...        the table and section 3's verdict
+       addition.py --read PART2S ROOT SETTINGS       the table and section 3's verdict on the 20 brains of SETTINGS
+       addition.py --read PART2S ROOT SEED...        the table alone, for practice brains
 
 PART2: the brain's saved folder of part 2 (grow.json, recipes.json, search.json); PART2S: the folder that holds them all
-as 2-SEED. READING: what twenty.py --read printed, saved; without its "go" only the eight practice brains run. A step
+as 2-SEED, with ruled-lost.json if A and B ruled a brain lost. SETTINGS: the frozen settings of the 20. READING: what twenty.py --read printed, saved; without its "go" only the eight practice brains run. A step
 whose file exists does nothing. No figure is printed while brains run. The growths are reuse.py's own `do_twin` and
 `do_fresh`, with the brain's own two old problems in the place of A and B."""
 
+import fcntl
 import json
 import os
 import shutil
@@ -32,9 +34,15 @@ def load(folder, name):
 
 
 def lost(part2):
-    """Why this brain has nothing to hand over, or None."""
-    recipes = load(part2, "recipes")
-    return None if recipes and "said" in recipes else "part 2 lost it before its recipes were saved"
+    """Why this brain has nothing to hand over, if part 2 says so itself, or None. A folder that is only missing is
+    refused: it must not count as a brain that doesn't show it."""
+    recipes, name = load(part2, "recipes"), os.path.basename(os.path.normpath(part2))
+    if recipes:
+        return None if "said" in recipes else f"part 2 lost it: {recipes['why']}"
+    ruled = load(os.path.dirname(os.path.normpath(part2)), "ruled-lost") or {}
+    if name not in ruled:
+        raise SystemExit(f"refused: {part2} has no recipes.json, and nobody ruled {name} lost")
+    return f"part 2 lost it: {ruled[name]}"
 
 
 def set_to(seed, part2, run):
@@ -43,6 +51,8 @@ def set_to(seed, part2, run):
     ids = [f"gs.t{n}.{'pq'[w]}{p + 3}.{c}" for n, (w, p, c) in enumerate(plan["q2"])]
     if set(ids) != set(grown):
         raise SystemExit(f"refused: {part2} grew {sorted(grown)}, brain {seed} has {ids}")
+    for row in grown.values():  # a twin grows to the neurons its partner has, without a batch that the partner lost
+        row["units_spent"] = row["units_in_use"]
     ru.PLAN, ru.TRUTH = plan, pr.rule(2, plan)
     ru.OLD = {name: (pid, step) for name, pid, step in zip("AB", ids, plan["q2"], strict=True)}
     mine = f"{run.path('grow')}.{os.getpid()}"  # the steps of one brain may start together
@@ -70,6 +80,9 @@ def do_groups(run, part2):
     if "why" in out:
         return out
     said = {n: ru.table(run.read(f"twin_{n}")["said"]) for n in "AB"}
+    neither = [n for n, row in said.items() if set(map(ru.bit, row.values())) - {0, 1}]
+    if neither:
+        return out | {"twin": None, "neither": neither}
     shutil.rmtree(run.home("groups"), ignore_errors=True)
     shutil.copytree(home, run.home("groups"))
     brain = pr.opened(run, run.home("groups"))
@@ -91,13 +104,17 @@ def judge(r):
         return out
     right = sum(r["groups"]["arms"]["right"]["wrong"][:2])
     for arm, wrong in (("twins", r["groups"]["twin"]), ("never-learned brain", r["fresh_48"]["wrong"])):
-        if sum(wrong[:2]) - right < ru.MARGIN:
+        if wrong is None:
+            out.append(f"3: {r['groups']['neither']} of the twins gave an answer that is neither yes nor no")
+        elif sum(wrong[:2]) - right < ru.MARGIN:
             out.append(f"3: the {arm} has {wrong}")
     return out
 
 
-def show(part2s, root, seeds):
+def show(part2s, root, seeds, verdict=False):
     brains, away = {}, []
+    if verdict and len(set(seeds)) != 20:
+        raise SystemExit("refused: the settings don't name 20 different brains")
     for s in seeds:
         part2, mine = os.path.join(part2s, f"2-{s}"), os.path.join(root, str(s))
         why = lost(part2)
@@ -112,6 +129,8 @@ def show(part2s, root, seeds):
         print(s, "SHOWS IT" if not failed else "not shown: " + "; ".join(failed))
         if "why" in r:
             continue
+        again = [x for x in STEPS if os.path.exists(os.path.join(root, str(s), f"{x}.json.again"))]
+        print("   started again from an empty home:", ", ".join(again) or "none")
         found = load(os.path.join(part2s, f"2-{s}"), "search")
         early = set(found.get("pair", ())) == {"E1", "E2"} and found["lessons"] <= nm.LESSONS
         named += early
@@ -124,15 +143,18 @@ def show(part2s, root, seeds):
         print(f"   always the commoner answer {always}; the search had named the pair by {nm.LESSONS} lessons: {early}")
         print(f"   the counting program with no history needed {found['rival_a']['lessons']} lessons")
     hours = sum(r[x]["cost"]["cpu_s"] for r in brains.values() if "why" not in r for x in STEPS) / 3600
-    print(f"the search had named the pair by {nm.LESSONS} lessons in {named} of {len(seeds)} brains")
+    print(f"the search had named the pair by {nm.LESSONS} lessons in {named} of {len(brains)} brains")
     print(f"{hours:.1f} core-hours; programs and code {sorted(used)}")
-    verdict = "SHOWN" if shown >= GO else "NOT SHOWN"
-    print(f"{shown} of {len(seeds)} brains show it: " + (verdict if len(seeds) == 20 else "no verdict, not the 20 brains"))
+    print(f"{shown} of {len(brains)} brains show it: " + (("SHOWN" if shown >= GO else "NOT SHOWN") if verdict else "no verdict"))
 
 
 def main(argv):
     if argv[0] == "--read":
-        show(argv[1], argv[2], [int(s) for s in argv[3:]])
+        settings = argv[3].endswith(".json")
+        if settings:
+            with open(argv[3], encoding="utf-8") as f:
+                seeds = json.load(f)["brains"]
+        show(argv[1], argv[2], seeds if settings else [int(s) for s in argv[3:]], settings)
         return
     seed, (part2, root, step) = int(argv[0]), argv[1:4]
     if step not in STEPS:
@@ -150,6 +172,11 @@ def main(argv):
     from snn_data_lake.instruments import growth_confirm as gc
 
     run = ru.Run(seed, root)
+    running = open(run.path(step) + ".running", "w")  # noqa: SIM115  held until this process ends
+    try:
+        fcntl.flock(running, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise SystemExit(f"refused: {step} of brain {seed} is running already") from None
     if os.path.exists(run.path(step)):
         print(seed, step, "done already")
         return
