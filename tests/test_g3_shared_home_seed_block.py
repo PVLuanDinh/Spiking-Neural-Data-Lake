@@ -1,5 +1,5 @@
-"""The shared brain on a named seed block (g3-growth-seed-block-PROPOSAL-1228.md section 5). Throwaway homes
-and the block's test-only seed 832000, which no plan may claim; bookkeeping only, no measurement."""
+"""The shared brain on a named seed block (g3-growth-seed-block-PROPOSAL-1228.md, 5). Throwaway
+homes and the block's test-only seed 832000, which no plan may claim; no measurement."""
 
 import pytest
 from test_g3_shared_home import ONE, SEED, TWO, small  # noqa: F401
@@ -36,7 +36,7 @@ def _starts(brain, pid):
 
 
 def _passes_at(monkeypatch, units):
-    """Every exam is taken for real; its verdict is "pass" once the problem has spent `units` units."""
+    """Every exam is taken for real; its verdict is "pass" once `units` units are spent."""
     from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter as Adapter
 
     real = Adapter.exam
@@ -103,3 +103,18 @@ def test_without_a_block_the_start_row_is_as_it_was(homes, monkeypatch):
     sh.teach(brain, ONE, SEED)
     assert "block" not in _starts(brain, ONE)[0]
     assert "allowed_block" not in sh._start_factory(brain, ONE, SEED)[1]
+
+
+def test_a_run_past_the_seeds_own_numbers_is_void_and_no_crash(homes, monkeypatch):
+    """Reviewers E and F: `SeedBlockSpent` is no answer of the brain. Here a seed has 1 number"""
+    brain = homes(BLOCK_SEED)
+    sh.mark(brain.grower.ledger)
+    monkeypatch.setattr(gl, "G9_SPACING", 1)
+    _passes_at(monkeypatch, 99)
+    rec = sh.teach(brain, ONE, BLOCK_SEED, block=gl.GROWTH_BLOCK)
+    assert (rec.state, rec.spend_units) == ("UNSOLVED", 9)
+    rows = len(list(brain.grower.ledger.rows()))
+    assert sh.outcome(brain, ONE)["result"] == sh.BLOCK_VOID
+    assert not sh._rows(brain.grower.ledger, ONE, sh.FAULT_KIND)
+    sh.teach(brain, ONE, BLOCK_SEED, block=gl.GROWTH_BLOCK)
+    assert len(list(brain.grower.ledger.rows())) == rows  # it stays ended
