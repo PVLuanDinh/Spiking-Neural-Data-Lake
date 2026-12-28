@@ -1,7 +1,8 @@
-# Lake replay against ring replay: does a night bring back an old lesson? (DRAFT r2, 2026-12-28, for reviewers A and B; not frozen; practice run, its scores unread)
+# Lake replay against ring replay: does a night bring back an old lesson? (DRAFT r3, 2026-12-28, for reviewers A and B; not frozen; practice run, its scores unread)
 
 r2 folds reviewer B's three changes to r1 and reviewer A's line on an underpowered miss, puts in the practice's seed
-count, and names the judging code.
+count, and names the judging code. r3 folds reviewer B's read of r2: a tighter excuse for a noisy miss, what the
+bad-nights rule does at 16 seeds, and what follows INCONCLUSIVE.
 
 r1 folds reviewer A's five changes to r0: a night draws 16 inputs, not all 56; every bar holds against no night
 too; the cost rule is a dated change to the row; equal differences have a rule; the practice prints no direction.
@@ -75,10 +76,19 @@ The verdict is the first of these that holds:
    `ring` does. The report gives `none` beside them, so an answer that came back is told from one never gone.
 2. NOT ADOPTED, bad nights: more than 1 seed in 8 loses 4 or more C lines against BOTH rivals.
 3. NOT ADOPTED, costs the newest: against a rival, the one-sided 95% LOWER bound on C's mean loss is 2 or more.
-4. D misses against a rival. INCONCLUSIVE if every such miss has a mean from 2 up to 4, or an SD of its own that needs
-   more seeds than were used. NOT ADOPTED if any miss has neither excuse.
+4. D misses against a rival. INCONCLUSIVE if every such miss has a mean from 2 up to 4, or has both an SD of its
+   own that needs more seeds than were used and a one-sided 95% UPPER bound on its mean gain of 4 or more. NOT ADOPTED if
+   any miss has neither excuse.
 5. INCONCLUSIVE on cost: C's bound is the only part missed.
 6. ADOPTED as the candidate rule.
+
+The report prints every part that failed, not only the first.
+
+At n = 16 the bad-nights rule needs 3 seeds. If the true share of such seeds is 1 in 10, it fires in about 21% of reads;
+at 1 in 8, in about 32%. It stays, because losing 4 of the 16 newest lines is real harm to that brain.
+
+After INCONCLUSIVE nothing is adopted, these seeds are never topped up, and a second read needs a new text with its own
+n. Owner: the G6 thread, review by 2027-02-28.
 
 Adopted means only that the row may build the persistent form. First live use stays on Luan's restart list.
 

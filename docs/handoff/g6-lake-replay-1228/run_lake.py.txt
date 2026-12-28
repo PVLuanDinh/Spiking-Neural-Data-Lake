@@ -199,7 +199,8 @@ def judge_rows(recs):
                     "pass": clears and mean >= 4 and 4 * sum(x > 0 for x in gain) >= 3 * n}
         if not d[rival]["pass"]:
             need = seeds_needed(sd, 4)
-            d[rival]["excused"] = 2 <= mean < 4 or need is None or need > n
+            noisy = (need is None or need > n) and mean + crit * sd / root >= 4
+            d[rival]["excused"] = 2 <= mean < 4 or noisy
         loss = [-x for x in differences(recs, "C", rival)]
         mean, sd = statistics.fmean(loss), statistics.stdev(loss)
         c[rival] = {"mean_loss": mean, "sd": sd, "upper": mean + crit * sd / root,
@@ -210,6 +211,11 @@ def judge_rows(recs):
     lost = [r["seed"] for r in recs
             if r["arms"]["lake"]["S_first"] > max(1, r["arms"]["ring"]["S_first"])]
     misses = [x for x in d.values() if not x["pass"]]
+    failed = [name for name, hit in (
+        ("correction lost", lost), ("bad nights", 8 * len(bad) > n),
+        *((f"proven cost against {a}", x["lower"] >= 2) for a, x in c.items()),
+        *((f"D against {a}", not x["pass"]) for a, x in d.items()),
+        *((f"C's bound against {a}", not x["pass"]) for a, x in c.items())) if hit]
     if lost:
         verdict = "NOT ADOPTED", "correction lost"
     elif 8 * len(bad) > n:
@@ -225,7 +231,7 @@ def judge_rows(recs):
         verdict = "ADOPTED", "as the candidate rule"
     means = {a: {k: statistics.fmean(r["arms"][a][k] for r in recs)
                  for k in ("D", "B", "C", "S_first", "S_corrected")} for a in recs[0]["arms"]}
-    return {"verdict": verdict, "n": n, "D": d, "C": c, "bad_nights": bad, "correction_lost": lost,
+    return {"verdict": verdict, "failed": failed, "n": n, "D": d, "C": c, "bad_nights": bad, "correction_lost": lost,
             "means": means}
 
 
@@ -263,6 +269,8 @@ def judge_reds():
         "a miss too noisy for 16 seeds is inconclusive": (
             planted(lake_D=[0, 16], ring_D=[16, 0], none_D=[16, 0]),
             ("INCONCLUSIVE", "does not bring the old lesson back")),
+        "a noisy miss that rules out a gain of 4 is not adopted": (
+            planted(lake_D=[0, 13], ring_D=6, none_D=6), ("NOT ADOPTED", "does not bring the old lesson back")),
         "one returned first answer on one seed": (
             planted(lake_D=8, lake_S_first=[2] + [0] * 15), ("NOT ADOPTED", "correction lost")),
         "two bad nights of 16 are allowed": (
