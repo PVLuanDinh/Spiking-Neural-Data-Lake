@@ -2,6 +2,7 @@
 
 Eight taught and eight exam texts per problem, exposed seed 9900: bookkeeping, not learning."""
 
+import gc
 import json
 import os
 import shutil
@@ -24,6 +25,8 @@ from snn_data_lake.substrate import home
 @pytest.fixture(autouse=True)
 def small(monkeypatch):
     _small(monkeypatch)
+    yield
+    gc.collect()  # a closed brain keeps some hundred MB until Python's own next cleanup
 
 
 def _pieces(size, problems=(ONE, TWO), **settings):
@@ -63,6 +66,8 @@ def _kill(brain):
         shutil.copytree(where, kept, dirs_exist_ok=True)
         brain._night_practice.stop = lambda: None
         _close_for_restart(brain)
+        del brain._night_practice.stop
+        brain._night_practice.stop()  # its waiting thread would keep the whole brain in memory
         shutil.rmtree(where)
         shutil.copytree(kept, where)
 
