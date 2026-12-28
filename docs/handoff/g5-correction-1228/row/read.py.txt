@@ -16,7 +16,6 @@ SRC_TREE = "a77599d136704cb514a177acbbee198171f0ec48"
 SEEDS_PASS, ONE, PILE = 18, 29, 7  # of 20 seeds, of 32 single corrections, of 8 in a row
 SPREAD_ONE, SPREAD_PILE = 0.10, 0.35  # never-taught answers changed: mean share per correction, and after eight
 WAYS = [("one", list(range(32))), ("same", list(range(32))), ("pile", list(range(0, 32, 4)))]
-UNITS = {"vrls160": lambda n: n == 0, "grown": lambda n: n > 0}
 
 
 def void(out):
@@ -51,8 +50,10 @@ def seed_result(row, cell, seed):
         raise ValueError(f"row names {row['cell']} {row['seed']} {row['flag']}")
     if not row["solved"] or row["wrong"]:
         return {"pass": False, "why": "not solved" if not row["solved"] else f"{row['wrong']} wrong before"}
-    if not UNITS[cell](row["units"]):
+    if cell == "vrls160" and row["units"]:
         raise ValueError(f"{row['units']} units")
+    if cell == "grown" and not row["units"]:
+        return {"pass": False, "why": "no unit grew"}
     if [(w, [r[1] for r in row["rows"] if r[0] == w]) for w, _ in WAYS] != WAYS or len(row["rows"]) != 72:
         raise ValueError("steps are not the plan's")
     if row["saved"] != 32 or not row["never_taught"]:
@@ -130,6 +131,8 @@ def selftest():
 
     for kw in ({"bad_one": 4}, {"bad_pile": 2}, {"solved": False, "rows": []}, {"wrong": 1, "rows": []}):
         assert (run(some(2, **kw)), run(some(3, **kw))) == (met, first), kw
+    no_unit = [run(lambda c, s, n=n: {"units": 0} if s < 100 + n else {}) for n in (2, 3)]
+    assert no_unit == [met, ("MET", "NOT MET")]
     assert run(some(20, bad_one=3, bad_pile=1)) == met
     assert run(some(20, spread=(2, 0))) == run(some(20, spread=(0, 5))) == first
     assert run(some(20, spread=(1, 4))) == met

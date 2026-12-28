@@ -26,7 +26,8 @@ From the solved state, going back to it before each step of `one` and `same`:
 
 ## Bars, for each cell
 1. **Clean.** A seed passes with at least 29 of 32 clean in `one` and at least 7 of 8 in `pile` (the looks' bars). At least 18 of 20
-   seeds pass. A seed whose problem ends unsolved, or that reads a saved answer wrong before any correction, counts as failed.
+   seeds pass. A seed whose problem ends unsolved, that reads a saved answer wrong before any correction, or (grown) that needed no unit, counts
+   as failed.
 2. **Never-taught answers, one correction.** Changed on average, over the seeds: at most 0.10 of them.
 3. **Never-taught answers, after eight.** Changed on average, over the seeds: at most 0.35 of them.
 
