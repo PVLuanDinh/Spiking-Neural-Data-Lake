@@ -1,6 +1,6 @@
 # A new seed block for growth tests: proposal, 2026-12-28
 
-**For reviewers A and B to answer. Nothing is claimed and nothing is run.** The code is a draft pull request on top of G9's PR 221.
+**Reviewers A and B said yes at 10:16Z, pending the keeper's search (section 6). Nothing is claimed and nothing is run.** The code is a draft pull request on top of G9's PR 221.
 
 ## 1. Why
 
@@ -10,9 +10,13 @@ Growth tests take their seeds from 9000-9999. After the next test about 97 to 12
 
 **832000-879999, for growth tests only. A run may use every 64th number as its seed (832000, 832064, and so on): 750 seeds, 648 of them clean (section 4).** That is about six tests of 100 seeds. The 63 numbers after a seed belong to that seed. Each test claims its own listed seeds later, with its own signed plan.
 
+Growth tests are test brains only, **never a living brain**: the stop at batch 64 would stop a living brain from growing. G10's exam, which is a growth test too, may take 101 of the clean seeds once its thread's text names them. That leaves 547.
+
+**Each plan lists its seeds from the clean list. Before its claim it shows, from the budget the ledger really opens and by the count it uses, that no brain can need 64 batches.** Today it is 15 per problem.
+
 This is the rule you signed for G9's block on 2026-12-24 (`g9-seed-block-PROPOSAL-1224.md`), with another range. SEEDS.md line 281 (2026-12-28) reserves the range. **The keeper's search of the remaining PC folders is still open,** and no seed is claimed before it ends.
 
-## 3. One admission seed for many brain seeds: my advice is no
+## 3. One admission seed for many brain seeds: no
 
 The admission seed decides where new units are placed: their position, their depth and their layer.
 
@@ -34,12 +38,14 @@ The refusal of G10's block as an admission seed stays as it is.
 - Every default stays 9000-9999. The other blocks keep their ranges and rules.
 - Tests use only 832000, 834944 and 835008, which are not on the clean list and so are never claimed.
 
-**What it does not do yet.** `growth_confirm.pose` can already name a block (PR 221). `shared_home.py`, which runs the shared-brain (`gs.`) problems, can't, so those tests need a small change before they can use the block.
+**The shared brain.** `shared_home.py`, which runs the shared-brain (`gs.`) problems, learns to name the block in its own pull request on top of this one. There a run past batch 64 ends as void, not as a crash (reviewers E and F).
 
 **When it lands.** Not before the growth confirmation's last seed is done, like PR 221. The confirmation's own checkout (6dcec8132) is not touched.
 
-## 6. What I ask A and B
+## 6. What A and B answered (2026-12-28, 10:16Z)
 
-1. The block and its spacing: yes or no?
-2. May one admission seed serve many brain seeds? My advice is no: one seed per brain, for both uses.
-3. In a shared brain the batch count starts again for each problem, so its problems get the same places, as today. May that stay in this block? G9 chose one count for the whole brain. My advice is yes: with one count, a brain could hold only four problems of 15 batches.
+1. **The block and its spacing: yes,** once the keeper's search of the remaining PC folders finds no seed in the range. If it finds one, this text comes back to them.
+2. **One admission seed for many brains: no.** One seed per brain, for both uses. Otherwise a result about places would rest on a single draw.
+3. **The count starts again for each problem in a shared brain: yes, with a limit.** With one count, a brain could hold only four problems of 15 batches. The price is that batch k of every problem in one brain lies on exactly the same places. G9 chose one count for the whole brain for that reason. So:
+
+**A test in which any answer, wiring or choice reads a unit's place, depth or layer may not use this count.** That holds for wiring by H01's distances, for cascaded units and for the layer readings. Such a test uses one count for the whole brain (at most four problems of 15 batches), or it waits for places drawn from a text that holds the seed, the problem and the batch, as the start weights are now. That text key would also end the need for the spacing. It is not built now, because it changes every placed unit. Owner: thread "Build the G3 growth runners", with the first test that reads places, or by 2027-02-28.
