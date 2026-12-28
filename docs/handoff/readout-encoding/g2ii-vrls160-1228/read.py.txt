@@ -1,0 +1,50 @@
+"""The judge of the G2(ii) read with vrls160. Usage: python read.py.txt ROWS FIRST_SEED N SRC_TREE | --self-check
+The verdict code is the December judge's (../g2ii-order-code-1222/read.py.txt, signed), loaded and not copied. Two tables
+change: the brain arms' reader is vrls160, and the onetick arm is gone."""
+
+import hashlib
+import json
+import runpy
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+old = runpy.run_path(str(HERE.parent / "g2ii-order-code-1222/read.py.txt"))
+READER, BUDGET = old["READER"], old["BUDGET"]
+VRLS160 = ["VrlsLearner", "event.v3/vrls160", None]
+READER.update(dict.fromkeys(("main", "ordrem", "shuf", "shared"), VRLS160))
+
+
+def self_check():
+    old["self_check"]()  # every reading of the December judge still fires, with the new reader in the table
+    del BUDGET["onetick"]
+    seeds, judge = [2, 3], old["judge"]
+    rows = old["planted"](seeds)
+    assert len(rows) == 20 and judge(rows, seeds, "tree", "sha")[0] == "MET"
+    for spoil in (
+        {"reader": ["Tick4CodeLearner", "event.v2/ticks4", "label_margin_v1"]},
+        {"reader": ["VrlsLearner", "event.v3/vrls", None]},
+        {"arm": "onetick"},
+    ):
+        assert judge([rows[0] | spoil, *rows[1:]], seeds, "tree", "sha")[0] == "VOID", spoil
+    print("vrls160 self-check OK: 1 MET, 3 VOID (an old reader, the old start, an arm that is not registered)")
+
+
+def main():
+    path, first, n, src = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
+    del BUDGET["onetick"]
+    driver = hashlib.sha256((HERE / "g2ii.py.txt").read_bytes()).hexdigest()
+    rows = []
+    for line in Path(path).read_text().splitlines():
+        try:
+            rows.append(json.loads(line))
+        except ValueError:
+            rows.append({})  # reads VOID
+    reading, why = old["judge"](rows, range(first, first + n), src, driver)
+    out = old["report"](rows, reading, why, first, n)
+    del out["onetick_solved_seeds"]
+    print(json.dumps(out | {"src_tree": src, "driver": driver}, indent=1))
+
+
+if __name__ == "__main__":
+    self_check() if sys.argv[1:] == ["--self-check"] else main()
