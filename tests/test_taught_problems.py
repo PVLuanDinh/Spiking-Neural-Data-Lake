@@ -90,7 +90,7 @@ def test_only_known_sources_reach_the_raw_partition_or_declare_a_purpose():
     import re
 
     src = Path(tp.__file__).resolve().parents[1]
-    raw = re.compile(r"\b(combo_partition|c1dw_partition)\(")
+    raw = re.compile(r"\b(combo_partition|c1dw_partition)\b")  # aliased imports too
     declared = re.compile(r"g6d_resolve|purpose=\"construction_check\"")
     found = {"raw": set(), "declared": set()}
     for f in src.rglob("*.py"):
