@@ -2682,7 +2682,7 @@ class GrownPopulation:
 def _unit_bits(u):
     """A unit's fields as exact text, `active` left out."""
     floats = [[float(v).hex() for v in x] for x in (u.w_in, u.out, (u.threshold,))]
-    return floats, u.window, u.sign
+    return floats, u.window, u.sign, repr(u.pre), u.depth, u.chain
 
 
 def _without(population, uid):

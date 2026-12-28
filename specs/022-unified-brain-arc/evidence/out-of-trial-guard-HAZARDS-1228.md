@@ -6,7 +6,7 @@ covered). Read at batch 15, 3f7104b2b. Practice settings and fixtures only. Test
 
 ## What is guarded
 A grown unit, once a solved problem relies on it: its out weights, and with them every other field of the unit except
-`active` (a silenced read). Which units:
+`active` (a silenced read switches it off and back; a guarded unit left off is refused at the next live event). Which units:
 - every unit in a solved problem's freeze set (`population.frozen`, port on);
 - every unit of the solved problem's own segment (wider than the plan's words, ruled by A and B; the freeze set
   holds only what fires on the taught texts, and with the port off there is none).
@@ -48,7 +48,7 @@ Shown not to need the guard:
 - Paths 1 and 2 are refused before the append. A refusal after it would latch all learning, or leave a row no boot can replay.
 - A census test reads `src/` and fails on a writer (`.units`, `.population`, `replace(..., out=...)`) that is not listed.
 - Cost per write at 2,500 units, cloud: 0.25 ms when unchanged units are the same objects (the usual case), 58 ms when
-  every unit is a new object.
+  every unit is a new object. It grows with the number of units: look again before a brain holds tens of thousands.
 
 A restored copy is unguarded by default, not only inside a `with`: the mask search (G6, frozen files) writes zeros onto its own
 restored copy of a solved problem.
@@ -62,7 +62,8 @@ restored copy of a solved problem.
 - A composite whose own unit another solved problem has frozen: it can learn no more. A composite takes no op in a trial
   either (`COMPOSITE_LIVE_ONLY`), so it stays open under that name until composite trials are built. No lesson is counted and
   nothing retries it: no growth loop teaches a composite. It needs a unit that fires on the other problem's texts; the
-  composites built so far have frozen input weights of zero, so their units do not.
+  composites built so far have frozen input weights of zero, so their units do not. Owed with composite trials: a way for
+  such a composite to go on. Owner: the thread that builds composite trials (until then this thread); review 2027-02-28.
 
 ## A legitimate correction (G5's correction rule)
 Agreed with its thread (2026-12-28 02:40Z): it changes only the solved problem's reader weights, tried on a copy and then
@@ -73,4 +74,5 @@ repeated as its own journaled operation. It never writes a grown unit, so the gu
 - Rebuilt populations are checked at the swap (A, B). They were never unguarded: only `PosedActor.restore` sets `judged`.
 - The whole unit is held, not only `out` (B); a solved problem's own segment is held against every writer (A, B).
 - Chat is refused before its row (B). An install that forgets the guard is refused by name (A).
+- Links, depth and chain are held too (A), and a guarded unit left switched off is refused (B): `OUT_OF_TRIAL_SILENCED`.
 - After a refusal the brain restarts with the same weights (B): tested on paths 1, 2 and 6. The others write no row.

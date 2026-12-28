@@ -19,6 +19,7 @@ from test_multi_problem_port_2di import _bind_b, _two
 from test_r1_solved_line_set import _solve
 from test_r2_replay_hydration import _close_for_restart, _private_brain
 
+from snn_data_lake.growth.grown_cascade import Link
 from snn_data_lake.readout.posed_problem import (
     GrownPopulation,
     PosedActor,
@@ -191,11 +192,11 @@ def test_path_3_another_actor_or_the_population_itself_cannot_move_a_frozen_weig
         _, a, b = _two(brain)  # ii.xor solved (units 0-2); ii.twin unsolved (units 10, 11)
         pop, uid = brain._g9_population, a.units[0].unit_id
         assert uid in pop.frozen and 10 not in pop.frozen
-        before = _outs(pop.units)
+        before, rows = _outs(pop.units), len(_sources())
         for holder in (a, b, pop):
             with pytest.raises(PosedRefused, match=REFUSED):
                 holder.units = _moved(pop.units, uid)
-            assert _outs(pop.units) == before
+            assert _outs(pop.units) == before and len(_sources()) == rows
         b.units = _moved(pop.units, 10)  # an unsolved problem's own unit still learns
         assert _outs(pop.units)[10] != before[10]
         a.units = tuple(u.silenced() for u in pop.units)  # path 10: `active` only, never `out`
@@ -230,13 +231,14 @@ def test_path_3_the_solved_problems_own_units_are_held_outside_its_freeze_set_to
             b.units = _moved(pop.units, uid)
 
 
-@pytest.mark.parametrize("field", ["w_in", "threshold", "window", "sign"])
+@pytest.mark.parametrize("field", ["w_in", "threshold", "window", "sign", "pre", "depth", "chain"])
 def test_path_3_the_whole_unit_is_held(field):
     with _port_brain() as (brain, _):
         _, a, b = _two(brain)
         u = a.units[0]
         new = {"w_in": (u.w_in[0] + 1, *u.w_in[1:]), "threshold": u.threshold + 1}
-        new |= {"window": u.window + 1, "sign": -u.sign}
+        new |= {"window": u.window + 1, "sign": -u.sign, "depth": 1, "chain": 1}
+        new["pre"] = (Link(1, 1, 0.5, 1, 10.0, 10.0),)
         with pytest.raises(PosedRefused, match=REFUSED):
             b.units = (replace(u, **{field: new[field]}), *a.units[1:])
 
@@ -257,12 +259,12 @@ def test_path_4_a_second_bind_that_moves_a_frozen_weight_is_refused(monkeypatch)
         _, _, a = _bind(brain, n=3)
         _teach(brain, a)
         _solve(brain)
-        before = _outs(a.population.units)
+        before, rows = _outs(a.population.units), len(_sources())
         monkeypatch.setattr(PosedActor, "_join", leaky)
         with pytest.raises(PosedRefused, match=REFUSED):
             _bind_b(brain)
         assert _outs(brain._g9_actors["ii.xor"].units) == before
-        assert "ii.twin" not in brain._g9_actors
+        assert "ii.twin" not in brain._g9_actors and len(_sources()) == rows
 
 
 def test_path_4_guard_2_refuses_a_moved_out_weight_by_itself(monkeypatch):
@@ -359,6 +361,19 @@ def test_path_6_a_trial_copy_may_move_it_and_the_guard_is_on_again_after_the_com
             assert outs == before
         finally:
             again.close()
+
+
+def test_a_solved_unit_left_switched_off_is_refused_at_the_next_live_event():
+    """Reviewer B: `active` passes the setter, for silenced reads; left off, answers change."""
+    with _port_brain() as (brain, _):
+        _, a, b = _two(brain)
+        pop, held, seq = brain._g9_population, brain._g9_population.units, brain._r2_seq
+        pop.units = tuple(u.silenced() if u.unit_id == 0 else u for u in held)
+        with pytest.raises(PosedRefused, match=r"OUT_OF_TRIAL_SILENCED: unit\(s\) \[0\]"):
+            _teach(brain, b)
+        assert brain._r2_seq == seq and brain._r2_fault is None
+        pop.units = held
+        _teach(brain, b)
 
 
 def test_an_install_that_forgets_the_guard_is_refused_at_the_next_live_event(monkeypatch):

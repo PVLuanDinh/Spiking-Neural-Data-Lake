@@ -7586,11 +7586,18 @@ class Brain:
             actor.population.judged = False
 
     def _g9_guard_is_on(self):
-        """Before any live append: an install that skipped `_g9_guard` is refused, not trusted."""
+        """Before any live append: refused if an install skipped `_g9_guard`, or if a unit that serves a
+        solved problem was left switched off (only a silenced read does that, and it puts it back)."""
         from snn_data_lake.readout.posed_problem import _need
 
         off = sorted(p for p, a in (self._g9_actors or {}).items() if a.population.judged)
         _need(not off, f"OUT_OF_TRIAL_GUARD_OFF: {off} were installed without `_g9_guard`")
+        for pop in {
+            id(a.population): a.population for a in (self._g9_actors or {}).values()
+        }.values():
+            ids = pop.guarded_ids()
+            silent = [u.unit_id for u in pop.units if not u.active and u.unit_id in ids]
+            _need(not silent, f"OUT_OF_TRIAL_SILENCED: unit(s) {silent} serve a solved problem")
 
     def _g9_chat_deposit_check(self):
         """Before a chat row's append: an installed context that would teach a guarded unit. Refused
