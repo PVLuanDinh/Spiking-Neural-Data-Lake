@@ -2321,9 +2321,25 @@ def held_out_check(brain, problem_id, stored, known_keys=()):
     return HELD_OUT_HELD if compare_held_out(stored, now, known_keys) else HELD_OUT_MOVED
 
 
+#: `held_digest`'s form, written in front of it. Without it: a build before 2026-12-28, whose digest
+#: covered neither the units' pulse nor their scopes
+HELD_DIGEST_V = "v2:"
+
+
+def held_digest_check(actor, stored):
+    """Judge a stored `held_digest` against `actor` now: held, moved or unread. An older seal can't
+    say whether a pulse or a scope was lost since, so at best it is unread, never held: ask the
+    problem again and store a new seal. A form this build doesn't know is unread too."""
+    if stored.startswith(HELD_DIGEST_V):
+        return HELD_OUT_HELD if stored == actor.held_digest() else HELD_OUT_MOVED
+    if ":" not in stored and stored != actor.held_digest(old=True):
+        return HELD_OUT_MOVED
+    return HELD_OUT_UNREAD
+
+
 def retention_digest(brain, problem_id):
     """Q3: the digest a retention check compares. A port (shared) actor: its held_out.v1 digest. Any
-    other actor: `held_digest`, byte-identical to before this row."""
+    other actor: `held_digest`."""
     actor = brain._g9_actors[problem_id]
     if getattr(actor, "shared", False):
         return brain.held_output_record(problem_id)["digest"]
@@ -4120,20 +4136,27 @@ class PosedActor:
                         fired.add(u.unit_id)
         return sorted(fired)
 
-    def held_digest(self):
+    def held_digest(self, old=False):
         """Posed solve snapshot (A+B 2026-12-06 02:53Z): a digest of everything a held read's answer
         depends on: the reader's state mark (learner weights, solved stamp, return-port weights),
-        the units, the feed, and the post-reset fingerprint of a fork of THE reservoir (what
-        `read_held` reads through). The held read's return context is not in it: it is always the
-        reset (empty) context. `read_held` rolls everything back, so a held read leaves it unchanged."""
+        the units, the feed, how each unit is heard (its pulse and its scope), and the post-reset
+        fingerprint of a fork of THE reservoir (what `read_held` reads through). `old`: the form
+        without pulse and scope, only to read a seal written in it (`held_digest_check`). The held
+        read's return context is not in it: it is always the reset (empty) context. `read_held`
+        rolls everything back, so a held read leaves it unchanged."""
         pool = reservoir_fork(self.reader.reservoir_of())
         pool.reset_carriers()
         pool.count = 0
         parts = [self.reader.state_mark(), unit_rows(self.units), self.feed, pool.fingerprint()]
         if self.factory.get("answer") == COMPOSITE_ANSWER:  # path piece 2: learned 1b sums
             parts.append(self.out_stats)
+        if not old:  # by unit: a retired unit's number may stay in both, a rebuilt brain lacks it
+            pulse, scopes = self.population.equal_pulse, self.population.scopes
+            parts.append(
+                [[u.unit_id, u.unit_id in pulse, scopes.get(u.unit_id)] for u in self.units]
+            )
         blob = json.dumps(parts, sort_keys=True)
-        return hashlib.sha256(blob.encode()).hexdigest()
+        return ("" if old else HELD_DIGEST_V) + hashlib.sha256(blob.encode()).hexdigest()
 
     def held_output(self, episodes, parts_list=None):
         """held_out.v1 items: per episode, the held read's answer and every label's drive on that read
