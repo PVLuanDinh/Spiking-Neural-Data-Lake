@@ -1178,3 +1178,17 @@ The number claimed is fixed from the practice's rate per try, before the exam's 
 - **So such a start counts as "passed at step 0" wherever that counts against the claim** (part 2, uncovered problem; part 3), in every arm alike. It is listed by name in the report, whatever happens later. The engine itself goes on.
 - **5.2's "24 to 30 attempts" and "four or five attempts without a pass"** are overruled by 5.8: steps 1 to 5 end at their second failure.
 - **5.2's "ALL gets as many attempts as PICK had" falls too.** ALL's steps end at their own second failure, so it may get more or fewer. Both counts are printed beside each other wherever ALL is reported.
+
+### 5.10 Dated line, 2026-12-28 18:32Z: the exam's program is written, read and signed as text; NOT RUN
+The program is `pick-exam-1228` in the shared folder: `exam.py` sha256 `8bcc7673bb7b9874ac4632dd7ca688140b38454b1fab2ff3abd0bf9a9e43e08b`, `test_exam.py` `1785106979a5`, `README.md` `3ed593f9ca14`, `run.sh` `33e4ce6b594f`.
+D confirmed the code at this sha (18:32Z). A and B signed it as text and judging (18:30Z). Everything was read and syntax-checked only: **no test and no brain has run.** `GO` is False for the trial and for the exam.
+
+What 5.1 to 5.9 left open, as A and B ruled (the README has all of it):
+- **Step 0 with three right and only the fourth wrong** counts as not solved by step 2 for PICK, RANDOM-PICK and GIVEN alike.
+- **"Units are added"** in part 2 means units still in use at the end, also when the problem was not solved. This stays open until a test with real growth has shown it. If it doesn't hold, the line comes back to A and B before the trial.
+- **One failed audit or one changed earlier answer in any arm,** ALL and FRESH too, fails part 2. Earlier problems' taught, exam and held-out answers are compared.
+- **A fault that is seen changes nothing by itself.** Only A and B may end the exam for it. Then it is reported as ended with its number of faults, its opened seeds are spent, nothing is read, and a repaired program starts on new seeds.
+- **The gate and the read stop** when a fresh start gave other rows, a restart changed an answer, or the parts of one seed ran on machines that compute differently. A and B may rule on such a line, from the line and its cause alone. That seed's problem is then missed by PICK and solved by RANDOM-PICK and ALL, and the read lists the ruling. The same cause a second time is no case for a ruling. A difference between PICK and the shared reader can't be ruled on (5.8).
+- **The trial** runs the five starts first, then the 25 rankings. ALL and FRESH run on its first two starts only.
+
+Before the trial: the program's tests on a tree with landing batch 22 and PRs 267, 269 and 268; 9030 on the main of that day; the owner's yes to the 660 core-hours. Before the exam, also: the growth confirmation read by A and B, and the seeds claimed.
