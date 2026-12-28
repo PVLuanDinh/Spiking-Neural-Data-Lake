@@ -126,3 +126,11 @@ The instrument stays while growth can go live. If no run is claimed by 2027-02-2
 reviewers for deletion.
 
 ## Practice lines (exposed seeds, no evidence)
+**Seed 9900, `four` in r1's layout, older code of this instrument (2026-12-28).** c1d, gc.easy and gc.u were
+solved (9, 0 and 72 units). gc.m1 spent its whole budget, 135 units in 16 attempts, and stayed unsolved. All
+135 fired on every one of the 52 sentences. In each solved problem no answer, no line pattern and no reader
+weight had changed, also after a restart. With the private lists opened (`leak`), all 52 line patterns changed
+in each, and 3 answers of c1d, 0 of gc.easy and 4 of gc.u.
+- The swap to gc.u as the new problem was chosen after this run and the growth rehearsal, both on exposed seeds.
+- `four` therefore no longer covers a new problem that spends its whole budget and stays unsolved. This one
+  seed, on older code, is all there is for that case.
