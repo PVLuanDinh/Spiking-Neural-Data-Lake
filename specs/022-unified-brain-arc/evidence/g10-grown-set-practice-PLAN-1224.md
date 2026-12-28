@@ -299,6 +299,9 @@ A good design is stopped about as often as with one problem a seed, a bad one is
     - All equal: the result is no longer held, and it says "repeated for seven brains on 4f9157675 and for one on main". Not equal: it stands for 4f9157675 only, and A and B decide.
     - The whole round of 5.7 stays on 4f9157675. The exam itself later runs on one head of main, named in its text.
     - If batch 14 lands alone, the lines above hold as they were and this one falls away.
+  - **Result of the repeat (2026-12-28, 02:23Z to 05:09Z), on 4f9157675: all seven brains are equal.** Every recorded number except times and memory: 490, 408, 788 and 254 values for 9000, 9015, 9030 (with its second problem) and 9048, and 129 each for 9063, 9078 and 9968. The readers' weights and the grown units, read back from both saved homes, have the same digests on all seven. Same programs (962622da, e55321cf), Python, packages and native module.
+    - 8.3 core-hours, not 5.8: this machine is slower (9030 alone took 2.75 instead of 1.86). About 79.4 of the 100 are used. By 5.7 the whole round's limit falls to 17.4.
+    - **The ten-seed result stays held** until 4f9157675 is in main and 9030 has run once more on main's head. That brain may cost over 2 core-hours here: A and B are told before it runs.
   3. Until then the result is called "held" and quoted only as "on a89c647af, not yet on main". "Go on" starts nothing, no new seed is asked of the owner from it and nothing is built on it. The exam's amendment may be drafted meanwhile.
   4. If the 13 core-hours stop the run, only the core-hours, the seeds done and the number of tries are looked at, no answers and no table, until the owner has said yes or no to more. A no reads as "not complete", never as a shorter test.
   5. Outputs and homes go to the shared folder before anyone reads them. Then A and B recount, and the owner hears after.
