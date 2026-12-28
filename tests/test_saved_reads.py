@@ -12,6 +12,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from test_g3_shared_home import _run_all, _small
 from test_g9_posed_actor import _bind
 from test_g10_shared_admit import _carriers, _counts, _pop, _value_and_ticket
 from test_g10_shared_admit import _unit as _new_unit
@@ -20,6 +21,7 @@ from test_multi_problem_port_2di import _two
 from test_r2_replay_hydration import _private_brain
 
 from snn_data_lake.instruments import g11_cost as g
+from snn_data_lake.instruments import shared_home
 from snn_data_lake.readout import posed_problem
 from snn_data_lake.readout import saved_reads as sr
 from snn_data_lake.readout.posed_problem import PosedRefused
@@ -438,3 +440,23 @@ def test_a_missed_change_closes_the_learning_and_writes_no_row():
         }
         with pytest.raises(PosedRefused, match="SAVED_READS_HOLD"):  # until A and B have seen it
             brain.saved_reads_on()
+
+
+def test_two_problems_grow_into_the_same_brain_with_and_without_it(monkeypatch):
+    """Two whole growths by `shared_home.teach`: all exams, rows, units and weights equal."""
+    _small(monkeypatch)
+    runs, reads, teach, check = [], [], shared_home.teach, sr.SavedReads.check
+    monkeypatch.setattr(
+        sr.SavedReads,
+        "check",
+        lambda s, *a, **k: (reads.append(k.get("full", False)), check(s, *a, **k))[1],
+    )
+    for saved in (False, True):
+        with monkeypatch.context() as m:
+            m.setattr(shared_home, "teach", lambda *a, s=saved, **k: teach(*a, saved=s, **k))
+            runs.append(_run_all(m, {"gs.t0.p3.0": 9, "gs.t1.q3.1": 9}))
+        assert saved or not reads  # off by default
+    assert runs[0] == runs[1]
+    assert (
+        True in reads and False in reads
+    )  # the full read before a commit, the limited ones between

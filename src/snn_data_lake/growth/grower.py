@@ -1223,9 +1223,7 @@ class Held:
     read: object
     texts: tuple = ()
     assert_silent: bool = True
-    item: tuple = (
-        None  # (problem id, seed): the limited check of saved answers can read it (row G11)
-    )
+    item: tuple | None = None  # (problem id, seed), where the limited check can read it (row G11)
 
 
 def _held_state(learner):

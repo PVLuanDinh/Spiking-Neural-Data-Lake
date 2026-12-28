@@ -1,7 +1,9 @@
 # The check of saved answers, limited to what a change can touch (G11, decision 2)
 
 Status: r4, 2026-12-28. SIGNED as a design by A (07:45Z) and B (07:44Z); their edits are in. The build may start.
-Nothing in the engine calls it yet. The prototype is `SavedReads` in `instruments/g11_cost.py`.
+BUILT, off by default, at
+876a11c6c: `readout/saved_reads.py`, turned on by `Brain.saved_reads_on` (`shared_home.teach(saved=True)`),
+refused on the live home. What the build settled is in section 7. Not yet confirmed by C and D.
 Times are cloud times (Xeon 2.10 GHz, 4 cores, 1 thread per process, Python 3.15.3t), practice brains of the
 exposed seed 9900 only.
 
@@ -131,14 +133,15 @@ Only (e) and (f) could catch them.
   `drive` (a read first puts its own pool fork there), `reservoir_of` (gives the pool, which is marked),
   `targets` and `birth_rows` (every read checks them whole).
 
-## 5. Where it goes after the signatures
+## 5. Where it is used
 
-One `SavedReads` per brain serves every place that reads solved plain problems:
+One `SavedReads` per brain serves every place in growth that reads solved plain problems, all of them in one check:
 
-- `Grower._guard_taught` (its report-only read stays, at the limited cost) and `_retention_loss`;
+- `Grower._guard_taught` (its report-only read stays, at the limited cost) and `_guard_retention`;
 - `Brain._g9_shared_admit_judge`: right before and wrong after, and the held_out.v1 records, both from
-  the same outputs;
-- `trial_on_copy`.
+  the same outputs.
+
+`trial_on_copy` stays as it is: it judges changes of the pool, and those are always read in full.
 
 No row, field or refusal changes its meaning. A composite's probe stays as it is. In a new brain the full check
 also runs beside the limited one until they have agreed on 25 checks that came after a real change of units
@@ -158,12 +161,20 @@ cannot change the rounding.
 2. Are eight reads per check enough? B: only together with (f). A: yes, as an alarm, not as proof.
 3. Is the side-by-side start wanted? B: yes, counted as in section 5. A: at commits, which (f) does.
 
-## 7. Due with the build, before the limited check may decide anything
+## 7. The build
 
-1. A batch refused by the judge itself: the same loud unit through a real admission, once with the full check and once
-   with the limited one. Same refusal, same problem and items named, the brain afterwards equal bit for bit.
-2. The shadow run once more on the final code over one whole growth. Each row says which problem was read again and
-   why; the last 128 items of the first run have only a likely reason.
-3. Several solved problems in one check, as the engine will call it. The shadow run asked one at a time.
-4. The "eleventh admission" wording goes in the same change.
-5. The build goes to C and D, on this branch, not into batch 15.
+- **Rule 3 (f)** sits in `Grower._guard_retention`: the read that decides a commit is full when the trial holds
+  new units or the problem is solved. It comes after the last lesson; the commit then replays the trial and
+  must reach the same state digest.
+- **A missed change**: the learning latches close, `saved_reads_missed.json` with every item that differs goes beside
+  the lake, no row is written by the check, and the brain is back on full reads. `saved_reads_on` refuses that
+  home until the file is gone, which is for A and B to say. A run by `shared_home.teach` that dies of it writes its
+  usual row about the crash.
+- **Refused by the judge itself** (`tests/test_saved_reads.py`): the same loud unit through a real admission, once with
+  each check. Same refusal, same problem and items, population, carriers, rows and counts equal. Three things
+  are planted and named: the labels of the held texts, the silence test before the judge (it would refuse a loud
+  unit first), and in the limited run `always` and `beside` at 0, so that only the marks can find it.
+- **The shadow run on the final code**: RUNNING.
+- **"Eleventh admission"**: no such code exists in the engine. The wording stands only in the threads of A and B and is
+  replaced by this text.
+- Next: C and D, on this branch, not in batch 15.
