@@ -283,6 +283,89 @@ def test_the_one_pass_rebuild_equals_the_row_by_row_replay(grow):
     assert one.plan_leave(257) == ref.plan_leave(257)
 
 
+def _with_leaves(joins=6):
+    """`joins` joins with leaves between and after them; a leaver had taken entries of an earlier
+    one. With seven, the last structure row is a join."""
+    from snn_data_lake.engine.brain import make_reservoir
+
+    pool = _fed(make_reservoir(0, 257), 3)
+    for j in range(joins):
+        row = pool.draw_join(1 if j % 2 == 0 else -1, 9100 + j, list(np.zeros(64) + 0.01 * j))
+        pool.apply_join(dict(row, unit_id=900 + j))
+        for unit in {2: (257, 259), 4: (258,), 5: (262,)}.get(j, ()):
+            pool.apply_leave(pool.plan_leave(unit))
+        _fed(pool, 20 + j, 2)
+    return pool
+
+
+@pytest.mark.parametrize("joins", [6, 7])
+def test_one_pass_places_the_leaves_as_the_row_by_row_replay_does(monkeypatch, joins):
+    from snn_data_lake.engine.brain import (
+        _replay_record_joins,
+        make_reservoir,
+        reservoir_carrier,
+        restore_reservoir,
+    )
+    from snn_data_lake.reservoir.recurrent_pool import KernelLsmPool
+
+    live = _with_leaves(joins)
+    rec = _roundtrip(reservoir_carrier(live, 0, 12))
+    ref = make_reservoir(0, 257)
+    _replay_record_joins(ref, rec["joins"], rec["leaves"], one_pass=False)
+
+    def no(*a, **k):
+        raise AssertionError("a row was replayed")
+
+    with monkeypatch.context() as m:
+        for name in ("apply_join", "draw_join", "apply_leave"):
+            m.setattr(KernelLsmPool, name, no)
+        one = make_reservoir(0, 257)
+        _replay_record_joins(one, rec["joins"], rec["leaves"])
+        back, _ = restore_reservoir(rec, 0)
+    assert one.batch_log[-1] == {"route": "one pass", "reason": ""}
+    for name in ("pre", "w", "signs", "w_in", "_model_ids", "_left_idx"):
+        assert np.array_equal(getattr(one, name), getattr(ref, name)), name
+    assert one._joined == ref._joined and one._left == ref._left == {257, 258, 259, 262}
+    assert one.left_unit_ids() == ref.left_unit_ids() == [900, 901, 902, 905]
+    assert one.fingerprint() == ref.fingerprint() and one.boundary == ref.boundary
+    assert one.structure_root() == ref.structure_root()
+    assert _roundtrip(one.joins) == _roundtrip(ref.joins)
+    assert _roundtrip(one.leaves) == _roundtrip(ref.leaves)
+    assert one.plan_leave(260) == ref.plan_leave(260)
+    assert back.fingerprint() == live.fingerprint()
+    drawn = [p.draw_join(1, 77, [0.0] * 64) for p in (one, ref)]  # and they grow on alike
+    assert drawn[0] == drawn[1]
+
+
+@pytest.mark.parametrize(
+    ("plant", "message"),
+    [
+        (
+            lambda v: v[0].update(n=259),
+            "makes|not its draw|matched count|prior|not the plan|joined",
+        ),
+        (lambda v: v[-1].update(n=300), "no place among its join rows"),
+        (lambda v: v[1].update(unit=v[0]["unit"]), "is not a joined unit that can leave"),
+        (lambda v: v[0].update(unit=3), "is not a joined unit that can leave"),
+        (lambda v: v[0]["restored"].pop(), "not the plan the pool's joins make"),
+        (lambda v: v[-1].update(params=v[-1]["params"] + 1), "other params"),
+        (lambda v: v[0].pop("params"), "leave row has no journaled params"),
+        (lambda v: v.pop(0), "REFUSED"),
+    ],
+)
+def test_a_tampered_leave_row_is_refused_in_one_pass(plant, message):
+    from snn_data_lake.engine.brain import _replay_record_joins, make_reservoir
+
+    live = _with_leaves()
+    joins, leaves = _roundtrip(live.joins), _roundtrip(live.leaves)
+    plant(leaves)
+    pool = make_reservoir(0, 257)
+    before = pool.params_fingerprint()
+    with pytest.raises(ValueError, match=message):
+        _replay_record_joins(pool, joins, leaves)
+    assert pool.n == 257 and pool.params_fingerprint() == before  # nothing written
+
+
 def test_restore_takes_the_one_pass_route_and_replays_no_join(monkeypatch):
     from snn_data_lake.engine.brain import reservoir_carrier, restore_reservoir
     from snn_data_lake.reservoir.recurrent_pool import KernelLsmPool

@@ -423,11 +423,11 @@ def _replay_record_joins(pool, rows, leaves=(), *, one_pass=True):
                 f"{JOIN_SCHEMA!r} (the record-only replay reads v2 rows only)"
             )
     reason = pool.rebuild_ineligible(rows) if one_pass else "the audit route"
-    if not reason and pending:  # R2 flip owed (2026-12-21): leave rows interleave with the joins
-        reason = "the record carries leave rows"
+    if not reason and any(row.get("params") is None for row in pending):
+        raise ValueError("REFUSED: a reservoir leave row has no journaled params")
     if not reason:
         try:
-            pool.rebuild_joins(rows)
+            pool.rebuild_joins(rows, pending)
         except Exception as e:
             raise ValueError(f"REFUSED: reservoir join row: {type(e).__name__}: {e}") from e
         pool._log_route("one pass")
