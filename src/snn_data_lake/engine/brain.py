@@ -45,6 +45,7 @@ Deterministic: per-instance seeding only (no wall-clock, no global RNG). ASCII-o
 import copy
 import hashlib
 import json
+import marshal
 import math
 import re
 import time
@@ -9287,11 +9288,16 @@ class Brain:
         """sha256 of the chat learner's whole snapshot, compared in memory only: a trial takes it twice
         for every taught text. A posed carrier is a saved state already (plain JSON), so it goes in as
         the digest of its own text, and its bound schedule and projections as a digest taken once for
-        each object: nothing edits them after the bind (`PosedActor._factory_copy`)."""
+        each object: nothing edits them after the bind (`PosedActor._factory_copy`). `marshal` 2 writes
+        plain values bit for bit, without references, about seven times faster than text; every solved
+        problem is read here for every lesson. What it refuses goes in as text."""
 
         def sha(tree):
-            blob = json.dumps(tree, sort_keys=True, default=repr)
-            return hashlib.sha256(blob.encode()).hexdigest()
+            try:
+                blob = marshal.dumps(tree, 2)
+            except ValueError:
+                blob = json.dumps(tree, sort_keys=True, default=repr).encode()
+            return hashlib.sha256(blob).hexdigest()
 
         ixn = copy.copy(self.brain._ixn)  # the live learner's attributes are never swapped
         fixed, now, carriers = self.__dict__.setdefault("_g9_fixed_digests", {}), {}, {}
