@@ -294,7 +294,7 @@ def test_two_held_recipes_at_36_lessons_wait_for_as_many_as_a_grown_step():
     usual = cp.Picker()
     bits = [
         cp.beyond_luck(lessons[:n], [a[:n], b[:n]], usual.grown, usual.combined)
-        for n in (36, 127, 128)
+        for n in (36, 95, 96)
     ]
     assert bits[:2] == [None, None] and bits[2] > 0
     assert cp.beyond_luck(lessons[:36], [a[:36], b[:36]], usual.grown, combined=36) > 0
