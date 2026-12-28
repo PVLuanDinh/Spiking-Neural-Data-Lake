@@ -425,7 +425,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-28 (G9 feed controls on batch 15): + g9_feed_controls.
     # 2026-12-28 (G9 wiring, freeze, shams): + g9_wiring_freeze, g9_shams.
     # 2026-12-28 (landing batch 18): measured by import on the merged tree: 419.
-    assert len(S._MOVED) == 419 and "claustrum" not in S._MOVED
+    # 2026-12-28 (landing batch 19): + sleep_length_arms, measured by import on it: 420.
+    assert len(S._MOVED) == 420 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

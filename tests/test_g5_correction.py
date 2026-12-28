@@ -212,6 +212,7 @@ LABEL_READS = {
     ),
     "instruments/g9_feed_controls.py": {"_active_lines": OWN, "source_check.check": OWN},
     "instruments/g9_recut_run.py": {"among_taught": OWN},
+    "instruments/g6_mask_binding.py": {"resolve_saved": "never-taught texts only; and " + OWN},
     "instruments/g6_posed_binding.py": dict.fromkeys(
         ("PosedReader.refit", "PosedReader.route_old", "main"), OWN
     ),
