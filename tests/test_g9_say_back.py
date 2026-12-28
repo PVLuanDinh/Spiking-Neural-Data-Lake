@@ -307,7 +307,7 @@ def test_a_restart_inside_a_pair_goes_on_as_if_there_was_none(monkeypatch):
     from snn_data_lake.engine.brain import make_brain
 
     class Stop(Exception):
-        """The run ends after its second attempt with the problem open: a solved one takes no lesson."""
+        """The run ends after its second attempt with the problem open: a solved one takes none."""
 
     real, done = gl.CanonicalGrowthAdapter.attempt, []
 
