@@ -216,6 +216,7 @@ CORE = [
     "instruments.hx_examinee",  # G10 held-out exam X1 B2: the compose examinee adapter; bare = import smoke (a sitting builds a brain: tests/test_hx_exam_b2.py, slow)
     "instruments.hx_exam",  # G10 held-out exam X1: hx.draw's scorer side; C-1, C-2, C-4, C-5 on 4 dev seeds and the C-6 static red
     "instruments.sealed_exam",  # G10 design rule 5: three processes, sealed chained store; rote stable-solved, const censored at the cap, 5 reds (store in home, no home, repeat sitting, dropped tail, tampered row)
+    "readout.saved_reads",  # G11 decision 2: NO __main__ -- import smoke only; tests/test_saved_reads.py holds the planted changes
     "readout.taught_problems",  # G2 P2 (GAP7 c6: moved from instruments): the Problem contract's B9 (predicate), B11 (cost budget), B12 (learning OFF) and its 4 reds incl. the future_d refusal
     "instruments.delayed_cue",  # G2 P1: the problem generators' construction checks (B1, B2, B2-A, B10, B13, B14, witnesses) on dev seed 8000 and all 17 constructed reds; no learner taught
     "instruments.g5_readout_cells",  # T113 (G5): deterministic runner, frozen generator, the reading's NOT MET cases (Part A deleted at 2.7a)

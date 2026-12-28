@@ -686,6 +686,7 @@ REGIONS = {
         # Reached from sensorimotor/recognizer_bank.py. Its blocker was an UNRESTORED process-global
         # `random.seed(0)`, fixed with infra/brain_bundle.py's snapshot-seed-restore pattern.
         "snn_moe_classifier",
+        "saved_reads",  # G11 decision 2: held reads limited to what a change can touch; off by default
         # GAP7 commit 6 (owner D-654): G2 / T110 P2, the Problem contract G3/G5/G6/G9 import (splits as episodes, the future_d guard, the solved predicate, the budget fields, learning OFF; evidence g2-taught-problems.md 2.6, 2.7, 2.15), with the problem vocabulary and Reader, moved here from instruments/taught_problems so engine code never imports that instrument
         "taught_problems",
         # G10 generator, the pure half (moved engine-side from instruments/problem_generator, PR 86 9ccdb2e7b; renamed from readout/problem_generator 2026-12-15 because the live tables key modules by bare name): generated taught problems by id, read by taught_problems

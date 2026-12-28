@@ -224,7 +224,7 @@ def _reached(brain, problem_id, start):
     return [*max((rows, lessons), _point(brain, problem_id)), seconds]
 
 
-def _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core=None):
+def _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core=None, saved=False):
     """Amendment (p) 9 points 4 to 6: write this start's row, or refuse it before anything is written.
     `_end`'s answer."""
     ledger = brain.grower.ledger
@@ -257,6 +257,7 @@ def _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core=None)
         "quiet": quiet,
         "floor": floor,
         **({} if core is None else {"core": core}),
+        **({"saved": "touched.v1"} if saved else {}),
         "code": code,
         "machine": [machine, _boot_id()],
         "check": check,
@@ -360,6 +361,7 @@ def teach(
     quiet=None,
     floor=None,
     core=None,
+    saved=False,
 ):
     """Pose one problem and run it: a further draw only when the last one is used up. Its ledger record.
     Called again after a stop it goes on where the ledger stands (amendment (p) 9); a problem that is
@@ -368,7 +370,8 @@ def teach(
     attempt after a whole epoch that taught it nothing (amendment (p) 13), None never; `floor`: "floor99.v1" makes the first growth 99
     units (amendment (p) 14), None nine; `core`: "many_brains.v1" lets the training core teach the trials (WIRING-NOTE-r2),
     "many_brains.v2" the live attempts too (STEP-2-r2),
-    None never. All five stay the same at every start of one problem."""
+    None never. All five stay the same at every start of one problem. `saved`: old problems are read by the
+    limited check (row G11, readout/saved_reads.py), which changes what is read and no answer."""
     launched = time.monotonic()
     known_as = (
         (exam, EXAMS),
@@ -444,7 +447,9 @@ def teach(
     for row in ledger.rows():  # A+B 2026-12-27: a void end voids its home, with or without the core
         if row.get("reason") == CORE_VOID:
             return ended(CORE_VOID, refusal=row["refusal"])
-    end = _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core)
+    if saved and brain._g9_saved is None:  # refused before anything is written
+        brain.saved_reads_on()
+    end = _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core, saved)
     if end is not None and not solved():
         return ended(end)
     posed = False

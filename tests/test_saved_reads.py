@@ -5,15 +5,24 @@ whether the full check itself moves, so a case that changes nothing cannot pass 
 Hand-placed units and throwaway homes only."""
 
 import collections
+import json
 import random
 from dataclasses import replace
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 from test_g9_posed_actor import _bind
+from test_g10_shared_admit import _carriers, _counts, _pop, _value_and_ticket
+from test_g10_shared_admit import _unit as _new_unit
+from test_multi_problem_port_2b import _port_brain, _sources
+from test_multi_problem_port_2di import _two
 from test_r2_replay_hydration import _private_brain
 
 from snn_data_lake.instruments import g11_cost as g
+from snn_data_lake.readout import posed_problem
+from snn_data_lake.readout import saved_reads as sr
+from snn_data_lake.readout.posed_problem import PosedRefused
 from snn_data_lake.readout.taught_problems import PROBLEMS
 
 PID = "ii.xor"
@@ -36,7 +45,7 @@ def kept(placed):
     actor, texts, before = placed
     pop, port = actor.population, actor.population.learned
     held = (pop.units, [r[:] for r in pop.feed], dict(pop.scopes), pop.equal_pulse, port.factory)
-    saved = g.SavedReads(always=0)
+    saved = sr.SavedReads(always=0, beside=0)
     assert saved.check({PID: actor}, {PID: texts}) == {PID: before}
     yield actor, texts, before, saved
     pop.units, pop.feed, pop.scopes, pop.equal_pulse, port.factory = held
@@ -208,7 +217,7 @@ class _Number(np.float64):
 def test_what_could_hide_a_value_is_refused_not_marked(thing):
     """F, 2026-12-28: a subclass with an attribute of its own had the mark of one without it."""
     with pytest.raises(TypeError, match="cannot see into|of its own"):
-        g.content(thing)
+        sr.content(thing)
 
 
 class _Slot:
@@ -226,7 +235,7 @@ class SparseRows:  # named like one that NOT_IN_MARK names
 @pytest.mark.parametrize("make", [_Slot, SparseRows])
 def test_two_values_never_have_one_mark(make):
     """E, 2026-12-28: a private slot and a class that only shares a name were left out unseen."""
-    assert g.content(make(1)) == g.content(make(1)) != g.content(make(2))
+    assert sr.content(make(1)) == sr.content(make(1)) != sr.content(make(2))
 
 
 def test_a_read_that_hears_the_return_port_is_never_kept(kept, monkeypatch):
@@ -253,10 +262,10 @@ def _left_out(actor):
     apart |= {"units", "_units", "feed", "scopes", "equal_pulse"}
     for thing in (actor, actor.reader, actor.port, actor.population):
         kind = type(thing)
-        for name in sorted(g.NOT_IN_MARK[f"{kind.__module__}.{kind.__qualname__}"] - apart):
+        for name in sorted(sr.NOT_IN_MARK[f"{kind.__module__}.{kind.__qualname__}"] - apart):
             if name in vars(thing):
                 yield vars(thing), name
-    for name in g.PER_UNIT:
+    for name in sr.PER_UNIT:
         if name in actor.port.factory:
             yield actor.port.factory, name
 
@@ -264,7 +273,7 @@ def _left_out(actor):
 def test_what_only_teaching_reads_moves_no_answer(kept, monkeypatch):
     actor, texts, before, _ = kept
     bound = dict(actor.factory.get("engine_binding") or {})
-    for name in g.TEACH_ONLY:
+    for name in sr.TEACH_ONLY:
         monkeypatch.setitem(actor.factory, "engine_binding", {**bound, name: "another"})
         assert actor.held_output(texts) == before, name
 
@@ -325,8 +334,107 @@ def test_the_cost_is_measured_on_the_same_answers(kept):
     assert g.saved_findings([row]) == []
 
 
+def test_the_first_checks_after_a_change_of_units_read_everything(placed):
+    """Side by side (B): only a check that came after a real change of units counts."""
+    actor, texts, before = placed
+    pop, port = actor.population, actor.population.learned
+    held = (pop.units, [r[:] for r in pop.feed], dict(pop.scopes), pop.equal_pulse, port.factory)
+    saved = sr.SavedReads(beside=2)
+    try:
+        left = []
+        for births in (0, 0, 1, 0, 1, 0):
+            if births:
+                g.add_units(pop, 1, ("another",))
+            assert saved.check({PID: actor}, {PID: texts}) == {PID: before}
+            left.append((saved.beside, saved.last["read"]))
+        n = len(texts)
+        assert left[:5] == [(2, n), (2, n), (1, n), (1, n), (0, n)] and saved.beside == 0
+        saved.always = 0
+        saved.check({PID: actor}, {PID: texts})
+        assert saved.last["read"] == 1
+    finally:
+        pop.units, pop.feed, pop.scopes, pop.equal_pulse, port.factory = held
+
+
+def test_a_full_check_names_every_answer_that_moved_unseen(kept):
+    actor, texts, _, saved = kept
+    keys = list(saved.kept[PID]["items"])
+    saved.kept[PID]["items"] = {**saved.kept[PID]["items"], keys[1]: ["x", []], keys[3]: ["x", []]}
+    with pytest.raises(sr.SavedReadsMissed) as missed:
+        saved.check({PID: actor}, {PID: texts}, full=True)
+    assert missed.value.items == {PID: [1, 3]}
+
+
 def test_red_a_check_that_reads_everything_after_each_birth_is_flagged(kept, monkeypatch):
     actor, texts, _, _ = kept
-    monkeypatch.setattr(g, "_fork_content", lambda pool: object())  # the pool never looks the same
+    monkeypatch.setattr(sr, "_fork_content", lambda pool: object())  # the pool never looks the same
     (row,) = g.saved_cost({PID: actor}, {PID: texts[:2]}, (1,), reps=1)
     assert [f[0] for f in g.saved_findings([row])] == ["SAVED_READ_AGAIN"]
+
+
+# ---- built in: a batch that the judge itself refuses, with both checks -------------------------
+
+
+def _answers_right(monkeypatch, brain):
+    """PLANTED: the labels of ii.xor's held texts are what its actor answers now, so every
+    item is right (the fixture knows none after one lesson). The reads, the judge and the
+    refusal are real."""
+    xor = PROBLEMS[PID]
+    real = type(xor).teach_epochs
+    (epoch,) = xor.teach_epochs(0, 1)
+    items = brain._g9_actors[PID].held_output(
+        [[[t.text, t.role, None] for t in ep] for ep in epoch]
+    )
+    right = [
+        (*ep[:-1], SimpleNamespace(text=ep[-1].text, role=ep[-1].role, label=answer))
+        for ep, (answer, _) in zip(epoch, items, strict=True)
+    ]
+
+    monkeypatch.setattr(
+        type(xor),
+        "teach_epochs",
+        lambda p, seed, n: [right] if p is xor and n == 1 else real(p, seed, n),
+    )
+
+
+def _refused(limited):
+    """(what the door says, every carrier, the lake's rows, the counts) after one loud unit."""
+    with _port_brain() as (brain, _), pytest.MonkeyPatch.context() as m:
+        _two(brain)
+        _answers_right(m, brain)
+        if limited:
+            brain.saved_reads_on()
+            brain._g9_saved.beside = brain._g9_saved.always = 0
+        # PLANTED: the silence test before the judge is off, or it refuses a loud unit first
+        m.setattr(posed_problem, "held_silence", lambda *a, **k: ({}, [], {}))
+        value, ticket = _value_and_ticket(brain, "ii.twin", _new_unit(12, loud=True))
+        value["w_feed"] = [[*row[:-1], 30.0 * (k % 2)] for k, row in enumerate(value["w_feed"])]
+        before = _pop(brain), _carriers(brain), len(_sources())
+        with pytest.raises(PosedRefused, match="shared admit: held items lost") as said:
+            brain._g9_apply_source(value, ticket=ticket)
+        assert (_pop(brain), _carriers(brain), len(_sources())) == before and not ticket.consumed
+        return str(said.value), before, _counts(brain)
+
+
+def test_the_judge_refuses_a_harmful_batch_the_same_with_both_checks():
+    full, limited = _refused(False), _refused(True)
+    assert full == limited and PID in full[0]
+
+
+def test_a_missed_change_closes_the_learning_and_writes_no_row():
+    with _port_brain() as (brain, _):
+        _two(brain)
+        brain.saved_reads_on()
+        first = brain._g9_saved_outputs(brain._g9_actors, [PID])
+        kept = brain._g9_saved.kept[PID]
+        kept["items"] = dict.fromkeys(kept["items"], ["wrong", []])
+        rows = len(_sources())
+        with pytest.raises(sr.SavedReadsMissed):
+            brain._g9_saved_outputs(brain._g9_actors, [PID])
+        assert brain._r2_fault["phase"] == "g9_saved_reads" and len(_sources()) == rows
+        assert brain._g9_saved is None  # full reads from here
+        assert json.loads(brain._g9_saved_report().read_text()) == {
+            PID: list(range(len(first[PID][0])))
+        }
+        with pytest.raises(PosedRefused, match="SAVED_READS_HOLD"):  # until A and B have seen it
+            brain.saved_reads_on()

@@ -2402,7 +2402,7 @@ def held_problem(problem, seed):
 
     (epoch,) = problem.teach_epochs(seed, 1)
     texts = tuple(dict.fromkeys(turn.text for episode in epoch for turn in episode))
-    return Held(lambda state: state.held_items_of(problem, seed), texts, True)
+    return Held(lambda state: state.held_items_of(problem, seed), texts, True, (problem.id, seed))
 
 
 class CanonicalGrowthAdapter:
@@ -2914,6 +2914,20 @@ class CanonicalGrowthAdapter:
         return held_items(
             owner, problem, seed, actors=actors if problem.id in actors else owner._g9_actors
         )
+
+    def held_items_many(self, held, full):
+        """`held_items_of` for all of `held` [(problem id, seed)] in one limited check, or None where that
+        check is off or an actor's own seed is another (they are then read one by one, in full)."""
+        binding, _ = self._require_engine()
+        owner = binding["owner"]
+        actors = {**owner._g9_actors, **self._registry(owner)}
+        if owner._g9_saved is None or any(
+            "composite" in actors[p].factory or actors[p].factory["seed"] != seed
+            for p, seed in held
+        ):
+            return None
+        read = owner._g9_saved_outputs(actors, [p for p, _ in held], full=full)
+        return {p: right for p, (_, right) in read.items()}
 
     def as_held(self):
         """This (solved) problem as another posed problem holds it."""

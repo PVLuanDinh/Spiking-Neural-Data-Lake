@@ -1223,6 +1223,9 @@ class Held:
     read: object
     texts: tuple = ()
     assert_silent: bool = True
+    item: tuple = (
+        None  # (problem id, seed): the limited check of saved answers can read it (row G11)
+    )
 
 
 def _held_state(learner):
@@ -1600,6 +1603,7 @@ class Grower:
                 "faulted": False,  # a run raised mid-trial: no further run until posed again
                 "since": (),  # the units admitted since the last commit: the trial
                 "trial_reads": [],  # report only: held items lost at each admit of the trial
+                "full": False,  # the read before a commit: the limited check reads everything
                 "refused": 0,  # retention-refused trials in the current run
                 "in_a_row": 0,  # of those, since the run's last commit
             }
@@ -2007,11 +2011,13 @@ class Grower:
     # ---- the binding retention read (record section 18, decided lines 4-6) ----
     def _held_now(self, pid):
         # the fork's current state: the trial when open
-        state = _held_state(self.problems[pid].learner)
-        return {
-            other: tuple(bool(x) for x in h.read(state))
-            for other, h in self._held[pid]["held"].items()
-        }
+        state, held = _held_state(self.problems[pid].learner), self._held[pid]["held"]
+        many = getattr(state, "held_items_many", None)
+        if many is not None and all(h.item for h in held.values()):
+            now = many([h.item for h in held.values()], self._held[pid]["full"])
+            if now is not None:
+                return {other: now[h.item[0]] for other, h in held.items()}
+        return {other: tuple(bool(x) for x in h.read(state)) for other, h in held.items()}
 
     def _retention_loss(self, pid):
         """None, or which held items (right at the pose's baseline) the current state (the trial,
@@ -2135,7 +2141,12 @@ class Grower:
         if fault is not None and fault[0] == "committed":
             learner.trial_discard()
             self._refuse_taught(pid, units, f"trial fork: {fault[1]}", False, "taught trial fork")
-        lost = None if fault is not None else self._retention_loss(pid)
+        # after the last lesson and the last change of units, before the commit (row G11, rule 3 (f))
+        held["full"] = bool(units or solved)
+        try:
+            lost = None if fault is not None else self._retention_loss(pid)
+        finally:
+            held["full"] = False
         if fault is None and lost is None:
             gained, gone = {}, {}
             for other, now in self._held_now(pid).items():
