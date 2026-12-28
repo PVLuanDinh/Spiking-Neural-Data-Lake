@@ -948,8 +948,8 @@ assert b._r2_fault is None
 for _ in range(20):
     b.tick()
 print("RESULT" + json.dumps({
-    "rest": [hashlib.sha256(p).hexdigest() for p in BinLog(home.knowledge_path()).replay()
-             if p[:1] != home._T_WEB],
+    "rest": [[hashlib.sha256(p).hexdigest(), repr(p[:120])]
+             for p in BinLog(home.knowledge_path()).replay() if p[:1] != home._T_WEB],
     "held": {p: a.held_digest() for p, a in b._g9_actors.items()},
     "open": [a["at"] for a in t.open_answers()],
     "answers": [[a["answer"], a["at"]] for a in answers],
@@ -979,4 +979,9 @@ def test_after_eight_nights_and_a_restart_nothing_was_learned_from_the_answers(t
     assert [said for said, _ in answers] == ["no", "no", "yes", "no"]
     assert got["web"].pop("open") == [answers[-1][1]]  # taken back, and still open after the nights
     assert got["none"].pop("answers") == got["none"].pop("open") == []
+    # Failed once, on 2026-12-28, with several test files side by side; not seen again and the cause
+    # isn't known. So a failure names the rows, and pytest keeps both lakes in tmp_path.
+    rows = itertools.zip_longest(got["web"].pop("rest"), got["none"].pop("rest"))
+    other = [(at, *pair) for at, pair in enumerate(rows) if pair[0] != pair[1]]
+    assert not other, (str(tmp_path), len(other), other[:3])
     assert got["web"] == got["none"] and got["web"]["again"] == LABELS[1]
