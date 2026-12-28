@@ -818,6 +818,47 @@ def r2_events(learner_checkpoint):
     return list(events)
 
 
+def ring_census(history, ring, tasks=None):
+    """What replay can still rehearse (G6-REPLAY-RING-BOUND-ROW-1221.md, step 1; reads only). `history` is
+    every wake interaction as (input key, label), oldest first; `ring` the keys the learner's replay ring
+    holds; `tasks` {name: input keys}, each label its own task when None. Per task: its inputs, how many the
+    ring still carries, its ring entries, and `last_age`, the interactions made since its last one (0 = the
+    newest; None = never taught). `covered` is True when any ring entry carries the task."""
+    if tasks is None:
+        tasks = {}
+        for key, label in history:
+            tasks.setdefault(label, set()).add(key)
+    last = {key: i for i, (key, _) in enumerate(history)}
+    held = set(ring)
+    out = {}
+    for name, keys in tasks.items():
+        seen = [last[k] for k in keys if k in last]
+        out[name] = {
+            "inputs": len(keys),
+            "inputs_in_ring": len(held & set(keys)),
+            "ring_entries": sum(k in keys for k in ring),
+            "last_age": len(history) - 1 - max(seen) if seen else None,
+            "covered": bool(held & set(keys)),
+        }
+    return out
+
+
+def home_ring_census(learner_checkpoint, tasks=None):
+    """`ring_census` of the current home, which must be a scratch home or a copy (refused on the live one).
+    The history is the teach and turn events `r2_events` verifies; the ring is their last `_REPLAY_CAP`,
+    which is what a boot rebuilds."""
+    from snn_data_lake.readout.interaction_learning import _REPLAY_CAP, _utterance_key
+    from snn_data_lake.substrate import home
+
+    home.require_isolated_home()
+    history = [
+        (_utterance_key(e["source"]), e["target"])
+        for e in r2_events(learner_checkpoint)
+        if e["kind"] in ("teach", "turn")
+    ]
+    return ring_census(history, [key for key, _ in history[-_REPLAY_CAP:]], tasks)
+
+
 def save_winner(ledger, factory, domain, prepared, *, store, crash_at=None):
     """(d)'s save of (b)'s frozen winner: exactly the prepared row (b) judged under, its verdicts, the
     apply and the commit, through `apply_transaction` (A12, C18 boundaries via `crash_at`). Refuses a row

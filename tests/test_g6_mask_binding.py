@@ -346,6 +346,60 @@ def test_o1_the_brains_own_saved_learner_file_and_lake_feed_restore_mask():
             sma.restore_mask([], {"checkpoint": net.checkpoint(moved)}, events=events)
 
 
+def test_ring_census_a_task_pushed_out_by_newer_interactions_reads_not_covered():
+    from snn_data_lake.readout.interaction_learning import _REPLAY_CAP
+
+    old = [("old one", "A"), ("old two", "A")]
+    new = [(f"new {i}", "B") for i in range(_REPLAY_CAP)]
+    history = old + new
+    ring = [k for k, _ in history[-_REPLAY_CAP:]]
+    got = g.ring_census(history, ring, {"A": {"old one", "old two"}, "never": {"unseen"}})
+    assert got["A"] == {
+        "inputs": 2,
+        "inputs_in_ring": 0,
+        "ring_entries": 0,
+        "last_age": _REPLAY_CAP,
+        "covered": False,
+    }
+    assert got["never"]["last_age"] is None and not got["never"]["covered"]
+    # one interaction fewer and the task's newest input is still in the ring, its older one is not
+    shorter = history[:-1]
+    kept = g.ring_census(shorter, [k for k, _ in shorter[-_REPLAY_CAP:]])
+    assert kept["A"]["covered"] and kept["A"]["inputs_in_ring"] == 1
+    assert kept["A"]["last_age"] == _REPLAY_CAP - 1 and kept["B"]["last_age"] == 0
+    # taught again, it is back
+    again = [*history, ("old one", "A")]
+    assert g.ring_census(again, [k for k, _ in again[-_REPLAY_CAP:]])["A"]["last_age"] == 0
+
+
+@pytest.mark.pool
+def test_home_ring_census_reads_the_ring_a_real_brain_holds(monkeypatch):
+    from test_r2_replay_hydration import _private_brain
+
+    from snn_data_lake.readout import interaction_learning as il
+    from snn_data_lake.substrate import home
+
+    with _private_brain() as (brain, _):
+        monkeypatch.setattr(il, "_REPLAY_CAP", 3)
+        ixn = brain.brain._ixn
+        brain.brain.teach("the oldest lesson", "GREET")
+        ixn.learn_turn("a second line", "GOAL")
+        assert brain._flush_interaction_learner()
+        assert all(r["covered"] for r in _census(home).values())
+        for i in range(3):
+            ixn.learn_turn(f"newer line {i}", "GOAL")
+        assert brain._flush_interaction_learner()
+        got = _census(home)
+        ring = [key for *_, key in ixn._replay]
+        assert not got["GREET"]["covered"] and got["GREET"]["last_age"] == 4
+        assert got["GOAL"]["ring_entries"] == len(ring) == 3
+        assert got["GOAL"]["inputs"] == 4 and got["GOAL"]["last_age"] == 0
+
+
+def _census(home):
+    return g.home_ring_census(home.load_state("interaction_learner.json"))
+
+
 def test_the_work_meter_puts_the_kernel_and_the_return_port_back_on_exit():
     from snn_data_lake.growth import grown_code
 
