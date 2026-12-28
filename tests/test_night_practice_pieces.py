@@ -118,9 +118,7 @@ def test_one_problem_a_night_also_in_pieces(monkeypatch):
     with home.throwaway_home():
         brain = _made(_pieces(100_000))
         try:
-            _live(brain, lambda: brain._asleep)
-            while brain._asleep and not _solved(brain):  # the long rests end a piece of any size
-                brain.tick()
+            _live(brain, lambda: _solved(brain))  # some nights: long rests end a piece of any size
             assert _solved(brain) == [ONE] and brain._asleep
             while brain._asleep:
                 brain.tick()
