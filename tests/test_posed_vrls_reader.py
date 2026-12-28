@@ -759,9 +759,9 @@ _VRLS_PIN = {
     "readout/posed_path.py": {"check_path": 1},
     "readout/posed_problem.py": {
         "": 3,
-        # 2026-12-28, G5 correction rule: two reads of the bound code, no bind
-        "PosedActor._correct_lessons.lesson": 1,
-        "PosedActor.correct_check": 1,
+        # 2026-12-28, G5 correction rule: two reads of the bound code, no bind (names as of PR 257)
+        "PosedActor._correct_texts.lesson": 1,
+        "PosedActor._correctable": 1,
         "PosedActor._effect_read_teach": 1,
         "PosedActor._turn_features": 1,
         "PosedActor.validate_effect": 1,
