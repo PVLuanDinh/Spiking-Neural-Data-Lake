@@ -7810,7 +7810,8 @@ class Brain:
         the one population. Every check comes before any write: no actor refused (a refused
         actor's segment is in the population but its reader is not here to judge silence), every
         solved problem has its freeze row, every new unit silent on every solved problem's taught
-        texts (held-read conditions, freeze_set's function; refusals counted). Then the append
+        texts (held-read conditions, freeze_set's function; refusals counted; a scoped unit: on the
+        problems in its scope, and no solved problem's held_out.v1 record may move). Then the append
         (new ids above every held id), every view grown, guard 2 over the population prefix, and
         each unsolved actor mid-episode at the bind recorded. The caller holds a snapshot that
         covers the population (P3). INVARIANT (A, 22:57Z): any check that asks which problems are
@@ -7822,6 +7823,7 @@ class Brain:
         from snn_data_lake.readout.posed_problem import (
             PosedActor,
             _need,
+            compare_held_out,
             population_prefix_holds,
             units_from_rows,
         )
@@ -7835,8 +7837,17 @@ class Brain:
             (only,) = actors.values()
             shared = only.population
         _need(all(a.population is shared for a in actors.values()), "one population per Brain")
-        new_units = units_from_rows(factory["units"], len(self.brain._ixn.responses))
+        units = units_from_rows(factory["units"], len(self.brain._ixn.responses))
+        # a scoped unit's silence is judged only on the actors in its scope, as `admit` does; the
+        # others are protected by the exact held_out records and the scope tripwire after the append
+        # (a unit placed by hand has no birth row and no scope)
+        rows = {} if replay else {u.unit_id: born.get(u.unit_id, {}) for u in units}
+        scope = {i: posed_problem.scope_of(row) for i, row in rows.items()}
+        scoped = any(s is not None for s in scope.values())
+        solved = sorted(p for p, a in actors.items() if a.reader.solved is not None)
+        records = {p: self.held_output_record(p) for p in solved} if scoped else {}
         for pid, a in sorted(actors.items()) if not replay else ():
+            new_units = [u for u in units if scope[u.unit_id] is None or pid in scope[u.unit_id]]
             # G10 step 3 (A+B 06:12Z MEDIUM): a composite's held read (compose_held_read) takes the
             # whole population's feed, so a joining unit is judged on every composite's cue texts,
             # solved or not. Its arrivals there are exactly empty: delivered packets carry keyed
@@ -7914,6 +7925,14 @@ class Brain:
         if mid:
             shared.mid_episode_binds.append([factory["problem_id"], mid])
         self._g9_population = shared
+        if scoped:
+            self._g9_scope_tripwire({**actors, factory["problem_id"]: staged})
+            moved = [
+                p
+                for p in records
+                if not compare_held_out(records[p], self.held_output_record(p), ())
+            ]
+            _need(not moved, f"multi-problem port: the joining moved the answers of solved {moved}")
         return staged
 
     def posed_port_report(self):

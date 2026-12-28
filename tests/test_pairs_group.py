@@ -25,13 +25,15 @@ from snn_data_lake.gates.unit_label_gate import AdmissionTicket, UnitLabelRefuse
 from snn_data_lake.growth import growth_loop, pairs_group
 from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, LedgerError
 from snn_data_lake.growth.pairs_group import PAIRS_UNITS, grow_pairs
+from snn_data_lake.readout import posed_problem
 from snn_data_lake.readout.posed_problem import PosedActor, PosedRefused, composite_sources
-from snn_data_lake.readout.taught_problems import LABELS, PROBLEMS, growth_problem
+from snn_data_lake.readout.taught_problems import LABELS, PROBLEMS, Turn, growth_problem
 from snn_data_lake.sensorimotor.web_inbox import folder
 from snn_data_lake.substrate import home
 
 OTHER = "aii"  # another problem over the same two parts
 GROUP, SECOND, AFTER = "gs.t2.p4.2", "gs.t3.q4.3", "gs.t4.p5.4"  # on the shared population
+FIRST_RULE, SECOND_RULE = list(RULES)[:2]
 
 
 def ledger(first=52):
@@ -443,16 +445,73 @@ def test_on_a_shared_population_one_group_joins_and_no_solved_problem_answers_di
     assert [brain.held_output_record(p) for p in solved] == before
     assert [small._answers(brain, p) for p in solved] == answers
 
-    # a second group is refused before its first birth, and the brain is as it was
-    refused(brain, f"fire on composite {GROUP}", problem=SECOND)
-    assert brain._g9_actors[GROUP] is actor
-
     # an ordinary problem still grows here, batch by batch, through `admit`
     said = [ask(actor, *row) for row in texts()[1]]
     assert small.sh.teach(brain, AFTER, small.SEED).state == "SOLVED"
     assert brain.grower.ledger.ledger(AFTER).spend_units == 9
     assert [ask(actor, *row) for row in texts()[1]] == said
     assert [brain.held_output_record(p) for p in solved] == before
+
+
+def lessons(brain, problem, rule):
+    """16 texts, 12 times, by the brain's own door. The two parts say what the lesson says they do,
+    and the digest that a lesson's row keeps of each part is left out (it re-reads its texts)."""
+    actor, parts = brain._g9_actors[problem], [brain._g9_actors[p] for p in PARTS]
+    brain.held_output_record = lambda part: {"digest": "0" * 16}
+    for _, (text, pair) in itertools.product(range(12), texts()[0]):
+        for part, said in zip(parts, pair, strict=True):
+            part.read_held = lambda turns, said=said: LABELS[said]
+        brain.learn_part_d_episode(
+            problem,
+            [Turn(text, "probe", LABELS[RULES[rule](*pair)])],
+            part_turns=[[Turn(text, "probe", None)]] * 2,
+            neuron_mask=[True] * len(actor.reader.learner.neurons),
+            return_mask=[True] * len(actor.port.rows),
+            return_neutered=False,
+        )
+    for held in (*parts, brain):
+        del held.__dict__["read_held" if held in parts else "held_output_record"]
+
+
+def wrong_by(actor, rule):
+    return sum(ask(actor, *row) != LABELS[RULES[rule](*row[1])] for row in texts()[1])
+
+
+def test_two_groups_on_the_same_parts_learn_two_rules_and_neither_moves_the_other(shared):
+    brain, held = shared, (small.ONE, small.TWO, *PARTS, GROUP)
+    grow(brain, GROUP)
+    lessons(brain, GROUP, FIRST_RULE)
+    assert wrong_by(brain._g9_actors[GROUP], FIRST_RULE) <= 1
+    before = [brain.held_output_record(p) for p in held]
+
+    second = grow_pairs(brain, start(brain, SECOND), 9915)
+    born = [r for r in births(brain).values() if r["problem_id"] == SECOND]
+    assert {tuple(r["scope"]) for r in born} == {(SECOND,)} and len(born) == PAIRS_UNITS
+    assert [brain.held_output_record(p) for p in held] == before
+
+    lessons(brain, SECOND, SECOND_RULE)
+    assert wrong_by(second, SECOND_RULE) <= 1
+    assert wrong_by(brain._g9_actors[GROUP], FIRST_RULE) <= 1
+    assert [brain.held_output_record(p) for p in held] == before
+
+    every = [brain.held_output_record(p) for p in (*held, SECOND)]
+    again = small._restarted(brain)
+    try:
+        assert [again.held_output_record(p) for p in (*held, SECOND)] == every
+        assert wrong_by(again._g9_actors[SECOND], SECOND_RULE) <= 1
+    finally:
+        again.close()
+
+
+def test_a_second_group_whose_neurons_could_reach_another_problem_is_refused(shared, monkeypatch):
+    brain = shared
+    grow(brain, GROUP)
+    with monkeypatch.context() as m:  # neurons without a scope reach every problem
+        m.setattr(posed_problem, "scope_of", lambda row: None)
+        refused(brain, f"fire on composite {GROUP}", problem=SECOND)
+    with monkeypatch.context() as m:  # a scope that doesn't hold is noticed after the joining
+        m.setattr(posed_problem, "scoped_feed", lambda feed, scopes, actor: feed)
+        refused(brain, "G9_SCOPE_LEAK", problem=SECOND)
 
 
 # ---- parts from the closed list of the shared population (the old-answers practice, T9) ----

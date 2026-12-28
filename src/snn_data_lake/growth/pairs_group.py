@@ -20,8 +20,6 @@ A part that is a recipe must be solved. The parts of a web group (`composite.web
 answers come from web records. What makes such a part ready is not settled, so they are not checked and
 nothing here marks them.
 
-LIMIT: one such group per brain where all problems share one population. The joining refuses a second one.
-
 Design: specs/022-unified-brain-arc/evidence/pairs-group-born-DESIGN-1227.md.
 
 NOT WIRED: nothing calls `grow_pairs`, and it refuses the living brain. Its checks need a whole brain, so
