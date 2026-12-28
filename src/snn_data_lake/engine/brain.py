@@ -5616,8 +5616,9 @@ class Brain:
             )
         return None
 
-    #: what one night of practice may write to the lake: a full-size problem solved at the eighth attempt wrote
-    #: at most 64 MB (measured 2026-12-28, seed 9900), so this leaves room for about 130 attempts
+    #: what one night of practice may write to the lake. Measured 2026-12-28 (seed 9900, two full-size
+    #: problems, eight attempts each): 58 MB for the first, 102 MB for the second, since each save holds every
+    #: problem so far. At that growth the limit is met near a brain's 23rd problem.
     PRACTICE_NIGHT_BYTES = 2**30
 
     def _practice_wrote(self):
