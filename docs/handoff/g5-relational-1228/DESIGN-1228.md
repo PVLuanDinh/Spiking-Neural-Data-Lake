@@ -1,4 +1,4 @@
-# G5: the two relational readings (design r1, 2026-12-28)
+# G5: the two relational readings (design r2, 2026-12-28)
 
 For reviewers A and B. Built and switched off in `src/snn_data_lake/readout/relational_readings.py`, on batch 18 (598583180).
 No fresh seed is used or asked for. The build order called both parts "not found"; that is only half right (section 1).
@@ -6,7 +6,7 @@ No fresh seed is used or asked for. The build order called both parts "not found
 **Short answer.** Both readings are built, and each solves the case planted for it and fails the other one. Neither has a case for a
 counted run today: a grown unit's layer still says nothing about what the unit does, and in practice the coupling never
 helped a real reader and usually hurt it. So each gets an entry gate that must be met before any fresh seed, a pass mark, and a date
-(2027-02-28) on which it is deleted if its gate is still shut.
+(2027-02-28) on which it is closed if its gate is still shut. Neither lands on main before that.
 
 ## 1. What was there before
 
@@ -91,8 +91,11 @@ brain with 9 grown units has none at all in about 19% of cases.
 - L-a. G4's layer x sign prior beats its matched twin, or G9's task half credits it. Today: inconclusive (PR 162, not claimed).
 - L-b. Grown units on the taught path are wired by a rule that uses the layer, and those wires change what the units do. Today:
   no. Links between column units change nothing on c1d and ii.twin (PR 235).
-- L-c. At least 4 deep +1 units on every practice brain. In a counted run a fresh brain with fewer stays in, with its score; with none, the
-  reading cannot answer and scores 0. Leaving a brain out after it has grown would be a selection.
+- L-c. The practice brains hold 81 or more grown units and at least 4 deep +1 units each. At 81 units a brain falls short of 4 in about
+  0.02% of cases; at 36 units it is 12%, which is why the size is named. In a counted run a fresh brain that falls short is counted with
+  its score, never replaced (with no deep unit the reading cannot answer and scores 0). Leaving a brain out after it has grown would
+  be a selection.
+- L-d. On used seeds SHUFFLED averages 0.90 or less. Above that a gain of 0.05 has no room, and the reading is NOT READ.
 
 **Coupling.**
 - C-a. A taught problem with three or more answers is registered. Today: none.
@@ -121,22 +124,25 @@ All limits are one-sided 95% t limits over seeds. A reading passes only if **eve
 6. both planted coupling cases still hold on the frozen code.
 
 - **effect of interest:** a true gain of 0.10 of the held-out texts. The bar on the observed mean stays 0.05.
-- **n:** the smallest n with (1.645 + 0.842) x SD / sqrt(n) <= 0.10, from the practice SD of line 1, at least 16 and at most 40. More
-  than 40 needed: the run is refused, not shrunk. That gives power 0.80 for line 1 alone (0.05 is then the weaker of its two
-  conditions). Every other line can only lower the power of the whole test, and the frozen plan must say by how much.
-- **SD today:** 0.03 to 0.22 for coupled minus held (the last from the full swap, which would need 30 seeds). None for the layer reading.
+- **n:** the smallest n, from 16 to 40, at which **all** lines pass together in at least 80% of simulated runs. The simulation redraws
+  whole seeds (all arms of a seed together) from the practice rows, with line 1's gain moved to a true 0.10 and every other arm left as
+  practice found it. More than 40 needed: the run is refused, not shrunk. It cannot be computed today, because the present rows show no
+  gain. For line 1 alone the floor is (1.645 + 0.842) x SD / sqrt(n) <= 0.10.
+- **SD today:** 0.00 to 0.22 for coupled minus held (the last from the full swap, which would need 30 seeds for line 1 alone). None for the layer reading.
 - **stopping:** fixed n, read once.
 - **seeds:** none claimed. The block is asked for when the gates are met.
 
-A miss deletes that reading and its tests (P8). It does not delete the plan's requirement on the return path (P4d).
+A miss with line 1's one-sided 95% upper limit below 0.05 closes that reading for good (P8). Any other miss is INCONCLUSIVE and goes back to
+A and B. Neither touches the plan's requirement on the return path (P4d).
 
 ## 6. Where they would go, and when they leave
 
 - Since 2026-09-25 the plan makes both readings properties of the return path: which layers it reaches, which answers couple. That
   place cannot be tested today: on G9's signed pose the return path carries nothing (R1.26). A reading that passes section 5 is
   wired there next, with its own neuter test. Section 5 alone is never cited for the return path.
-- Nothing in `src/` builds either class (a test holds this). `gates/dormancy_gate.py` lists the module as "wire", closing with T113.
-- **2027-02-28:** a reading whose gates are still shut is deleted, with its tests. If the gates open earlier, the counted plan is
+- Nothing in `src/` builds either class (a test holds this). `gates/dormancy_gate.py` lists the module as "wire", with the date 2027-02-28.
+- **Neither is landed.** Both stay on this branch and out of every landing batch (section 7), so main gets no idle code.
+- **2027-02-28:** a reading whose gates are still shut is closed with the pull request. If the gates open earlier, the counted plan is
   frozen as its own text first.
 - `g5_part_d_cells.py` is not changed.
 
@@ -145,6 +151,9 @@ A miss deletes that reading and its tests (P8). It does not delete the plan's re
 - B, 2026-12-28 06:23Z, on r0: signs the gates with the lower limit in C-b and the short-brain rule in L-c, and the pass marks once n is
   sized for a true gain of 0.10 and the planted layer case passes line 1 itself. All four are in r1; by B's words the signature then
   holds.
-- Keep or delete: B says neither. Both stay on this branch, out of every landing batch, and a reading whose gate is still shut on
-  2027-02-28 is closed with the pull request. The author agrees: landing would give main only idle lines.
-- A: pending.
+- A, 2026-12-28 06:24Z, on r0: signs gates and pass marks once four points are in: room for the layer reading (L-d), a unit count for L-c,
+  n from the chance that all lines pass, and INCONCLUSIVE beside the null. All four are in r2.
+- Keep or delete: A would take the coupled reading out before it lands and keep the code in the pull request's history; B would keep both on
+  the branch, out of every batch. Both are met by not landing it. The order to build both is met. This is a decision not to land and no
+  new null result, so no re-test is owed. Gates C-a and C-b are the condition for bringing it back.
+- F, on 8b57ba24c: code confirmed, three notes (shuffle overlap, non-finite scores, a weight digest), all taken in at 942531a7c.
