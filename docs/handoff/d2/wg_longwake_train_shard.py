@@ -30,6 +30,7 @@ NATIVE = "_native.cpython-314t-x86_64-linux-gnu.so"
 # one BLAS kernel set and one thread on every processor, so containers cannot differ by either
 ENV = {**os.environ, "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1",
        "OPENBLAS_CORETYPE": "Haswell", "NORD_HOME": str(WORK / "home"), "SNDL_LIVE_HOME_GUARD": "1"}
+KILLED = (-1, -2, -9, -15)  # a crash or abort of the native build (-11, -6) is an error, not a cut (D)
 CUT = ("MemoryError", "numpy._core._exceptions._ArrayMemoryError", "OSError: [Errno 28]")
 
 
@@ -131,9 +132,12 @@ def seed(n):
             time.sleep(20)
             if part.exists() and part.stat().st_size > size:
                 size = part.stat().st_size
-                share(part, SHARED / "parts" / f"{n}.{k}.part")
+                try:
+                    share(part, SHARED / "parts" / f"{n}.{k}.part")
+                except (OSError, SystemExit) as x:  # a network fault must not lose the seed (D)
+                    print(f"{n}: partial copy skipped ({x})")
     last = (err.read_text().strip().splitlines() or [""])[-1]
-    kind = "done" if p.returncode == 0 else "cut" if p.returncode < 0 or last.startswith(CUT) else "failed"
+    kind = "done" if p.returncode == 0 else "cut" if p.returncode in KILLED or last.startswith(CUT) else "failed"
     if kind == "done":
         share(out / f"{n}.jsonl", SHARED / "rows" / f"{n}.jsonl")
     elif kind == "failed":

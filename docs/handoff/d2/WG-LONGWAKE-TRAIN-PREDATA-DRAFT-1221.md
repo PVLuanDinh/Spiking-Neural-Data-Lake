@@ -185,14 +185,14 @@ the re-run rule. The frames, seeds, arms, blocks, probes, reds, lines, runner (8
    out). If they do not, that container runs no seed and it goes to A and B. The first two containers to pass are B's
    "one seed on two containers". Processor, Python, numpy and system are written beside every start of every seed.
 4. **Interruptions.** `wg_longwake_train_shard.py` applies these rules and prints no values.
-   a. *Stopped from outside* is a closed list: container lost, a kill (exit 137 included), the time limit, out of memory
+   a. *Stopped from outside* is a closed list: container lost, a kill (signals 1, 2, 9, 15; exit 137), the time limit, out of memory
       (MemoryError included), disk full (errno 28 included). Such a seed is repeated from the start until it finishes.
       The same build and seed give the same rows, so a repeat is no second chance. Every start is recorded, and the
       result note lists them all.
    b. *Time limit.* We set none. The platform stops a job after 2 hours, the same for every seed. The fixture gives
       70-80 minutes per seed with 3 running. That limit cannot be raised, so if it hits one seed twice, all seeds still
       to run go on with 2 processes per container, then 1. Out of memory is handled the same way in its container.
-   c. *Any other error*, a red included: that seed is never re-run. The others finish, nothing is read from any of
+   c. *Any other error*, a red or a crash of the native build (signals 6, 11) included: that seed is never re-run. The others finish, nothing is read from any of
       them, and it goes to A and B.
    d. *Check on repeats.* A cut seed's complete `.part` lines are kept in `parts/`, outside the folder the reader
       opens. After all 62 are in and before the reader runs, `compare` requires each of them to equal the finished
@@ -206,9 +206,10 @@ about 80 core-hours of work (about 100 of container time). With 8 containers tha
 
 **Checked:** `pack` then `unpack` on a full-size fixture (8,156 recordings, the pack tiled) returned the same sha256; the
 packed file was 37 MB. `pack` refuses the 312-recording fixture; a refused `unpack` leaves no file under the final name.
-With a stub runner, the shard tool repeats after MemoryError and after a kill, refuses to repeat after a red, skips a
-finished seed, and `compare` stops on one changed line.
+With a stub runner, the shard tool repeats after MemoryError and after a kill, refuses to repeat after a red or a
+signal 11, skips a finished seed, and `compare` stops on one changed line.
 
-**Reviewers.** Folded from the readings of 203414f31: A item 1, 3, 4a-d; B 1-4, a-e; C 1-5. Two points differ from what
+**Reviewers.** Folded from the readings of 203414f31: A item 1, 3, 4a-d; B 1-4, a-e; C 1-5; and D's
+reading of 23e64cf7c (crash signals, network fault in a partial copy). Two points differ from what
 was asked: B's (e) "raise the limit for all" is not possible on this platform, so 4b lowers the load instead; and A's
 "three times the slowest fixture time" would be about 4 hours, above the platform's 2.
