@@ -7591,14 +7591,16 @@ class Brain:
             entry = self._g9_refused[context["problem_id"]]
             entry["context"], entry["context_state"] = copy.deepcopy(context), state
 
-    def _g9_restore_carriers(self, saved):
+    def _g9_restore_carriers(self, saved, grants=None):
         """Binding note item 1: each saved posed carrier restores, or is refused BY NAME and
-        alone. Returns (actors, refused); a refused entry keeps its carrier untouched."""
+        alone. Returns (actors, refused); a refused entry keeps its carrier untouched. `grants` (the
+        boot): the gifts up to the checkpoint; the population's lists are checked against the record."""
         from snn_data_lake.readout.posed_problem import (
             GrownPopulation,
             PosedActor,
             PosedRefused,
             _need,
+            check_scopes,
             mark_reader_leaves,
         )
 
@@ -7612,9 +7614,12 @@ class Brain:
             try:
                 _need(self._g9_port_mode, "population carrier on a Brain built without the port")
                 population = GrownPopulation.from_state(population_state)
+                if grants is not None:
+                    check_scopes(population, self._g9_birth_records().values(), grants)
             except (MemoryError, OSError):
                 raise
             except Exception as exc:
+                population = None
                 whole = f"population carrier refused: {type(exc).__name__}: {exc}"
         self._g9_population = population
         _need(
@@ -7873,7 +7878,7 @@ class Brain:
         """The brain's CURRENT reservoir, for posed-episode forks (F32)."""
         return self.reservoir
 
-    def _g9_stage_registry(self, staged):
+    def _g9_stage_registry(self, staged, grants):
         from snn_data_lake.readout.posed_problem import _need
 
         saved = staged._g9_carriers
@@ -7882,7 +7887,7 @@ class Brain:
             "complete typed registry carrier required",
         )
         # no posed carrier to restore is fine (a live home may hold posed events: D-558)
-        actors, self._g9_refused = self._g9_restore_carriers(saved)
+        actors, self._g9_refused = self._g9_restore_carriers(saved, grants)
         context = staged._g9_context
         if type(context) is dict and context.get("problem_id") in self._g9_refused:
             # P11b drops every posed context below, so a refused problem's context (chat's own
@@ -10599,7 +10604,7 @@ class Brain:
                     cursor=staged._cursor,
                     observe=bracket_step,
                 )
-                staged_actors = self._g9_stage_registry(staged)
+                staged_actors = self._g9_stage_registry(staged, brackets.grants_to(staged._cursor))
                 if bracket_error:
                     raise bracket_error[0]
                 self._g9_bracket_skip, open_brackets, _ = brackets.result()

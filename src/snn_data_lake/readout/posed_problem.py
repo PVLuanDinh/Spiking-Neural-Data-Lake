@@ -333,6 +333,7 @@ class BracketScan:
 
     def __init__(self):
         self._current, self._opened, self._ended, self._closed = None, {}, set(), {}
+        self._grants = []  # (event id, bracket, value) of every gift row (G10 set grant)
 
     def step(self, event):
         if event.get("kind") != "posed_problem":
@@ -363,6 +364,8 @@ class BracketScan:
                 value["bracket"] == self._current,
                 f"BRACKET_TAG: {eid} is tagged {value['bracket']} outside that bracket's open span",
             )
+            if op == "grant":
+                self._grants.append((eid, value["bracket"], value))
         else:
             _need(
                 self._current is None,
@@ -373,6 +376,16 @@ class BracketScan:
     def result(self):
         skip = set(self._opened) - set(self._closed)
         return skip, {b: p for b, p in self._opened.items() if b not in self._ended}, self._closed
+
+    def grants_to(self, cursor):
+        """The gifts of closed brackets up to the checkpoint's `cursor`, in journal order."""
+        from snn_data_lake.readout.interaction_learning import _event_order
+
+        return [
+            value
+            for eid, bracket, value in self._grants
+            if bracket in self._closed and cursor is not None and _event_order(eid) <= cursor
+        ]
 
 
 def bracket_scan(events):
@@ -2518,6 +2531,15 @@ def replay_scopes(births, grants):
     for g in grants:
         scopes = granted_scopes(scopes, g)
     return scopes
+
+
+def check_scopes(population, births, grants):
+    """Section 6 of the set grant: the lists a checkpoint holds are, unit by unit, those of the birth rows
+    and the gifts up to it. A list widened, narrowed or lost would change what every reader hears."""
+    record = replay_scopes(births, grants)
+    ids = sorted(u.unit_id for u in population.units)
+    bad = [u for u in ids if population.scopes.get(u) != record.get(u)]
+    _need(not bad, f"SCOPES_DIFFER: the lists of units {bad} are not those of the record")
 
 
 def scoped_feed(feed, scopes, actor):

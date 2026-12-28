@@ -14,6 +14,7 @@ import pytest
 from test_g3_shared_home import FOUR, ONE, SEED, TWO, _answers, _script, _small
 from test_r2_replay_hydration import _close_for_restart
 
+from snn_data_lake.growth.grower import TaughtRefused
 from snn_data_lake.growth.grown_cascade import Link
 from snn_data_lake.instruments import g5_readout_cells as cells
 from snn_data_lake.instruments import growth_confirm as gc
@@ -612,3 +613,161 @@ def test_16_removing_a_unit_the_borrower_needs_is_refused(brain, monkeypatch):
     got = brain.retire_posed_unit(ONE, unit, ledger=brain.grower.ledger)
     assert got["reason"] == "held items lost" and got["lost"] == {TWO: [3]}
     assert unit in _ids(brain, ONE)
+
+
+# ---- 9: after a restart the lists are the record's (section 6) -----------------------------------
+
+
+@contextmanager
+def _damaged(brain, change):
+    """The next process, after `change` was made to the lists in the saved checkpoint."""
+    _close_for_restart(brain)
+    name = "interaction_learner.json"
+    saved = home.load_state(name)
+    carriers = saved["tree"]["attrs"]["_g9_carriers"]["items"]
+    change(carriers[type(brain)._G9_POPULATION]["items"])
+    assert home.save_state(name, saved)
+    again = gc.make(SEED)
+    try:
+        yield again
+    finally:
+        again.close()
+
+
+def _widen(people):
+    lists = people["scopes"]["items"]
+    unit = next(u for u, s in lists.items() if s == [THREE])
+    lists[unit] = sorted([THREE, TWO])
+
+
+def _narrow(people):
+    lists = people["scopes"]["items"]
+    unit = next(u for u, s in lists.items() if s == sorted([ONE, TWO]))
+    lists[unit] = [ONE]
+
+
+def _lose(people):
+    people["scopes"]["items"].popitem()
+
+
+def _strip(people):
+    del people["scopes"]
+
+
+@pytest.mark.parametrize("change", [_widen, _narrow, _lose, _strip])
+def test_9_a_checkpoint_whose_lists_differ_from_the_record_is_refused(brain, change):
+    _posed(brain)
+    _give(brain)
+    with _damaged(brain, change) as again:
+        assert not again._g9_actors and again._g9_population is None
+        assert sorted(again._g9_refused) == [ONE, TWO, THREE]
+        for entry in again._g9_refused.values():
+            assert "SCOPES_DIFFER" in entry["reason"] and entry["carrier"] is not None
+
+
+@pytest.mark.parametrize("change", [_widen, _lose, _strip])
+def test_9_the_lists_are_checked_on_a_brain_without_any_gift(brain, change):
+    with _damaged(brain, change) as again:
+        assert not again._g9_actors and sorted(again._g9_refused) == [ONE, THREE]
+
+
+def _healthy(again, lists):
+    assert not again._g9_refused and again._g9_population.scopes == lists
+
+
+def test_9_a_healthy_brain_boots_with_a_gift_after_and_before_its_checkpoint(brain):
+    _posed(brain)
+    _give(brain)
+    lists = brain._g9_population.scopes
+    with _crashed(brain) as again:  # its checkpoint is older than the gift
+        _healthy(again, lists)
+        _close_for_restart(again)
+        third = gc.make(SEED)  # and this one's is newer
+        try:
+            _healthy(third, lists)
+        finally:
+            third.close()
+
+
+def test_9_a_healthy_brain_boots_after_a_unit_was_removed(brain, monkeypatch):
+    unit = _ids(brain, ONE)[0]
+    monkeypatch.setattr(brain, "_g9_held", lambda actor, epoch, record=None: (True,) * len(epoch))
+    brain.retire_posed_unit(ONE, unit, ledger=brain.grower.ledger)
+    assert unit not in _ids(brain, ONE)
+    _close_for_restart(brain)
+    again = gc.make(SEED)
+    try:
+        assert not again._g9_refused and unit not in _ids(again, ONE)
+    finally:
+        again.close()
+
+
+def _broken_commits(brain, monkeypatch, units=0):
+    """Commits of `brain` with more than `units` units find a mismatch: the bracket stays open."""
+    real = brain._g9_slice_digest
+
+    def digest(actors, people, *ids):
+        broken = brain._g9_bracket and len(people.units) > units
+        return brain._g9_bracket if broken else real(actors, people, *ids)
+
+    monkeypatch.setattr(brain, "_g9_slice_digest", digest)
+
+
+def test_9_a_gift_in_an_abandoned_bracket_gives_nothing(brain, monkeypatch):
+    _posed(brain)
+    lists = brain._g9_population.scopes
+    _broken_commits(brain, monkeypatch)
+    with pytest.raises(pp.PosedRefused, match="G9_TRIAL_MISMATCH"):
+        _give(brain)
+    assert "grant" in {json.loads(e["source"])["op"] for e in _posed_events()}
+    with _crashed(brain) as again:  # the bracket is open at this boot
+        _healthy(again, lists)
+        _close_for_restart(again)
+        third = gc.make(SEED)  # and abandoned at this one, before its checkpoint
+        try:
+            _healthy(third, lists)
+        finally:
+            third.close()
+
+
+def test_9_a_birth_in_an_abandoned_bracket_gives_nothing(brain, monkeypatch):
+    loop = sh.pose(brain, TWO, SEED)
+    lists = brain._g9_population.scopes
+    born = len(brain._g9_birth_records())
+    _script(monkeypatch, loop, [*FOUR, "pass"])
+    _broken_commits(brain, monkeypatch, units=18)
+    with pytest.raises(TaughtRefused, match="G9_TRIAL_MISMATCH"):
+        brain.grower.run(TWO)
+    with _crashed(brain) as again:
+        assert len(again._g9_birth_records()) > born
+        _healthy(again, lists)
+        _close_for_restart(again)
+        third = gc.make(SEED)
+        try:
+            _healthy(third, lists)
+        finally:
+            third.close()
+
+
+def test_9_a_gift_after_the_checkpoint_counts_when_its_reader_is_refused(brain):
+    """The lists are the population's: the owner's units keep the record's lists, and a later boot,
+    whose checkpoint is newer than the gift, finds them equal."""
+    _posed(brain)
+    _close_for_restart(brain)
+    kept = home.load_state("interaction_learner.json")
+    second = gc.make(SEED)
+    _give(second)
+    lists = second._g9_population.scopes
+    with home.throwaway_home() as where:
+        shutil.copytree(second._boot_home, where, dirs_exist_ok=True)
+        carriers = kept["tree"]["attrs"]["_g9_carriers"]["items"]
+        carriers[TWO]["items"]["clock"] = "not a clock"
+        assert home.save_state("interaction_learner.json", kept)
+        for _ in range(2):
+            again = gc.make(SEED)
+            try:
+                assert sorted(again._g9_refused) == [TWO]
+                assert again._g9_population.scopes == lists
+            finally:
+                again.close()
+    second.close()
