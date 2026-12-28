@@ -551,6 +551,19 @@ class PrefrontalExecutive:
         self._stack.append(self._new_frame(winner))
         return self.goal
 
+    def write_top(self, evidence):
+        """Decide a stable commitment over `evidence` and overwrite the ACTIVE (top) goal with it,
+        ungated; the goals beneath stay held. The first goal when nothing is held. Returns it."""
+        self._stack[-1:] = [self._new_frame(self._stable_commit(evidence))]
+        return self.goal
+
+    def release(self):
+        """Drop the active SUB-goal now, not by fading; its parent is active again. The primary goal
+        is never dropped here. Returns the current goal (None when nothing is held)."""
+        if len(self._stack) > 1:
+            self._stack.pop()
+        return self.goal
+
     def _new_frame(self, index):
         """A fresh working-memory frame: [goal index, self-excitation drive=1.0, LIF membranes,
         rehearsal frame]. The synapse is seeded at u=U -- the committing decision itself was a
@@ -655,6 +668,141 @@ class PrefrontalExecutive:
         for frame in self._stack:
             bias[frame[0]] += strength
         return bias
+
+
+class GatedExecutive(PrefrontalExecutive):
+    """The executive as a memory for one word's number (goal 0 = one, 1 = many) across a sentence,
+    with two gates whose words it LEARNS from the verbs it hears.
+
+    A noun writes the active goal. A word learned as BLOCK keeps the next noun out. A word learned as
+    ASIDE turns the next noun's write into `push_subgoal`, so the number held before comes back when
+    its verb is over (`release`). A gate stands open between words as a persistent WM pool of its own.
+    One `maintain()` a word, so a number fades after about 75 words and a gate after about 50.
+
+    Given, not learned: which words are nouns, where a verb stands (`GAP`), that a gate acts on one
+    noun, that a finished verb releases, that a new sentence clears everything, and that a noun with no
+    number yet clears the active goal. Each lesson uses traces on the synapses that fade by
+    `FADE` a word; the verb heard is the only teacher. The rules are those of the frozen exam program
+    gate_forms.py (2026-12-28), whose own pools this replaces. No caller yet: parked on 2027-02-28
+    unless an answer of the brain needs it by then."""
+
+    GAP, FADE, OPEN = "_", 0.97, 0.5
+
+    def __init__(
+        self, nouns, seed=0, blocks=True, asides=True, lr_num=0.2, lr_word=0.1, up=0.1, down=0.5
+    ):
+        super().__init__(2, seed=seed)
+        self.blocks, self.asides = blocks, asides
+        self.lr_num, self.lr_word, self.up, self.down = lr_num, lr_word, up, down
+        self.number = {w: [0.0, 0.0] for w in nouns}  # noun -> drive of ONE, drive of MANY
+        self.block, self.aside = {}, {}  # word -> weight onto that gate
+        self._gates = {}
+
+    def state_dict(self):
+        return {
+            "number": {w: list(x) for w, x in self.number.items()},
+            "block": dict(self.block),
+            "aside": dict(self.aside),
+        }
+
+    def load_state_dict(self, state):
+        self.number = {w: list(x) for w, x in state["number"].items()}
+        self.block, self.aside = dict(state["block"]), dict(state["aside"])
+
+    def hear(self, words, verbs=None):
+        """The answer at each `GAP` (0 one, 1 many, None silent), given before that verb is heard.
+        With `verbs` (the number of each verb) it then learns from it."""
+        self._stack, self._gates = [], {}
+        self._new, self._let, self._in, self._fresh = {}, {}, {}, False
+        self._kept, self._put = ({}, {}), (({}, {}), ({}, {}))
+        said = []
+        for w in words:
+            self.maintain()
+            for frame in self._gates.values():
+                frame[1] *= self.recurrence
+            if w == self.GAP:
+                said.append(self.goal)
+                self.release()
+                if verbs is not None:
+                    self._learn(said[-1], verbs[len(said) - 1])
+                self._fresh = False
+            elif w in self.number:
+                self._noun(w)
+            else:
+                self._word(w)
+        return said
+
+    def _open(self, gate):
+        """Is this gate's pool still firing?"""
+        return gate in self._gates and self._run_wm_pool(self._gates[gate]) > 0
+
+    def _word(self, w):
+        self._fade()
+        self._new[w] = 1.0
+        if self.blocks and self.block.get(w, 0.0) > self.OPEN:
+            self._gates["block"] = self._new_frame(0)
+        if self.asides and self.aside.get(w, 0.0) > self.OPEN:
+            self._gates["aside"] = self._new_frame(0)
+
+    def _noun(self, w):
+        held, shut, aside = self.goal, self._open("block"), self._open("aside")
+        self._fade()
+        self._fresh = True
+        self._gates.pop("block", None)
+        one, many = self.number[w]
+        if shut:
+            self._mark(self._kept[0], one - many)
+            self._mark(self._kept[1], many - one)
+        else:
+            if held is not None:
+                self._mark(self._put[aside][held], 1.0)
+            self._let, self._in = self._new, {w: 1.0}
+            self._gates.pop("aside", None)
+            if one == many == 0.0:
+                self._stack = self._stack[:-1]  # it has no number yet: nothing is held in its place
+            elif aside and self._stack:
+                self.push_subgoal([2.0 * one, 2.0 * many])
+            else:
+                self.write_top([2.0 * one, 2.0 * many])
+        self._new = {}
+
+    def _fade(self):
+        for trace in (self._new, self._let, self._in, *self._kept, *self._put[0], *self._put[1]):
+            for w in trace:
+                trace[w] *= self.FADE
+
+    def _mark(self, trace, k):
+        """The words since the last noun get the credit `k` for what happened at this one."""
+        if k > 0:
+            for w, e in self._new.items():
+                trace[w] = max(trace.get(w, 0.0), e * k)
+
+    def _move(self, weights, trace, k):
+        for w, e in trace.items():
+            weights[w] = min(1.0, max(0.0, weights.get(w, 0.0) + k * e * self.lr_word))
+
+    def _learn(self, said, verb):
+        wrong = said != verb
+        if self.blocks and (self._fresh or not self.asides):
+            if said is not None:
+                self._move(self.block, self._let, 1.0 if wrong else -0.3)
+            if wrong:
+                self._move(self.block, self._kept[verb], -1.0)
+            else:  # they kept out a noun that would have misled
+                self._move(self.block, self._kept[1 - verb], self.up)
+        # a verb with no noun since the last one asks for the number set aside
+        if self.asides and not self._fresh:
+            if wrong:
+                self._move(self.aside, self._put[0][verb], 1.0)
+                self._move(self.aside, self._put[1][1 - verb], -1.0)
+            else:
+                self._move(self.aside, self._put[1][verb], self.up)
+                self._move(self.aside, self._put[0][1 - verb], -self.down)
+            return
+        for w, e in self._in.items():
+            for p in (0, 1):
+                step = self.lr_num if p == verb else -self.lr_num
+                self.number[w][p] = min(1.0, max(0.0, self.number[w][p] + e * step))
 
 
 def _argmax(values):
