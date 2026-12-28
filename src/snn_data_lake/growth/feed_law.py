@@ -10,10 +10,10 @@ import numpy as np
 
 
 def _feed_p(pool):
-    """A2's feed coin: A4's 2/(N+1), frozen with the on-hold contrast. Not the join coin
+    """A2's feed coin: A4's 2/(N+1), N the pool's BORN units, frozen with the on-hold contrast. Not the join coin
     (KernelLsmPool._retarget_p, rescaled 2026-12-11); the contrast cannot run above 256 units
     without its own amendment (the sign-mix drift moves the expected out-degree too)."""
-    return 2 / (pool.n + 1)
+    return 2 / (pool.n0 + 1)
 
 
 def join_law_feed_column(pool, seed, unit_id, sign):
@@ -26,11 +26,12 @@ def join_law_feed_column(pool, seed, unit_id, sign):
     weights are delivered directly), so one hit at full PSP delivers one joined unit's synaptic
     event. Entry (i, j) draws coin then weight from numpy's default_rng([seed, unit_id, i, j]) alone.
     The column is fixed at admission: a pool unit added later
-    takes a zero entry, never a re-derived one. Returns pool.n floats."""
+    takes a zero entry, never a re-derived one. Drawn on the born rows alone (2026-12-28), so a join
+    moves no later unit's column. Returns pool.n0 floats, one per born unit."""
     sign = 1 if sign > 0 else -1
     chance, bound = _feed_p(pool), float(pool.config["w"])
-    col = np.zeros(pool.n)
-    for i, j in zip(*np.nonzero(np.sign(pool.w) == sign), strict=True):
+    col = np.zeros(pool.n0)
+    for i, j in zip(*np.nonzero(np.sign(pool.w[: pool.n0]) == sign), strict=True):
         rng = np.random.default_rng([int(seed), int(unit_id), int(i), int(j)])
         if rng.random() < chance:
             col[i] += sign * float(rng.uniform(0.0, bound)) / float(pool.g)
@@ -89,6 +90,18 @@ def ordinal_law_column(pool, seed, problem_id, ordinal, batch, name=JOIN_LAW_ORD
     return [float(w) * gain for w in col]
 
 
+def check_law_pool(law, pool):
+    """FEED_LAW_POOL: the pool is the one the law's columns were drawn on. At the bind and, since
+    2026-12-28, at every admission (owed since 2026-12-05)."""
+    from snn_data_lake.readout.posed_problem import _need
+
+    now = [int(pool.n), int(pool.params_fingerprint())]
+    _need(
+        law["pool_fingerprint"] == now,
+        f"FEED_LAW_POOL: drawn on pool {law['pool_fingerprint']}, now {now}",
+    )
+
+
 def check_feed_law(law, projections, pool, problem_id, seed, *, batch):
     """F5 lift: bind's check. No law block -> every column zero (FEED_LAW_MISSING otherwise). A law
     block -> exactly the law's keys, name, problem, seed (the factory's), the problem's LIFETIME
@@ -121,11 +134,7 @@ def check_feed_law(law, projections, pool, problem_id, seed, *, batch):
         f"FEED_LAW_BATCH: the law block names batch {law['batch']}; the problem's lifetime "
         f"batch is {batch}",
     )
-    _need(
-        law["pool_fingerprint"] == [int(pool.n), int(pool.params_fingerprint())],
-        f"FEED_LAW_POOL: drawn on pool {law['pool_fingerprint']}, binding on "
-        f"{[int(pool.n), int(pool.params_fingerprint())]}",
-    )
+    check_law_pool(law, pool)
     for k, entry in sorted(projections.items(), key=lambda kv: int(kv[0])):
         want = ordinal_law_column(pool, seed, problem_id, int(k), law["batch"], law["name"])
         _need(entry["feed"] == want, f"FEED_LAW_MISMATCH: ordinal {k} is off the law")

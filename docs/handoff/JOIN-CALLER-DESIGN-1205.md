@@ -317,6 +317,8 @@ this pool's join, leave and reservoir_encoder_swap rows applied at flush, in lak
   and scaled to the born encoder rows' mean L2 norm (`rescale_rows` to `mean_row_norm` over rows of units that did not
   join; fixed, never tuned). A unit with no input is REFUSED. Fixture red in tests/test_join_leave.py. It is a
   candidate value for the contrast's V-R, not wired into any live path.
+  **2026-12-28 (A+B, JOIN-TEST-BRAIN-DESIGN-1228.md r2): the norm rule is deleted.** It changed the unit: 0 of 99 grown units
+  fired on the same sentences. The row is now the unit's weights x THR / (threshold x g), exact for one tick from rest.
 - **Named gap (reviewer C, read of the G5 Part C draft, relayed 09:11Z): P4d says wiring follows rules (layer target,
   distance, shared partners), but `KernelLsmPool.draw_join` draws a uniform random row with a sign and no layer.** The
   join design as built and decided does not meet that owner decision. The draw is not changed here: changing it needs
