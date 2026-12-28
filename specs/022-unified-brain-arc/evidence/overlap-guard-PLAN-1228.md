@@ -229,13 +229,16 @@ pattern and took 7, 1 and 5 right answers. `retaught` took 177 right answers of 
 **Cost of `five`:** 4.35 core-hours for this seed: 2.1 for the three old problems, 2.1 for the new one, the rest
 readings. For 4 to 6 seeds that is 17 to 26 core-hours, from one seed; the second practice seed is not finished.
 
-## Result of `four`, 2026-12-28 (half of the row; for A and B, not to be quoted before both have seen it)
-**OPEN, only because too few seeds learned gc.u: nothing was disturbed on 16 seeds; too few solves beside solved
-problems.** Sixteen exposed seeds, all 16 read, in the named order, from the untouched checkout b0147223c with the
+## Result of `four`, 2026-12-28 (half of the row; A and B recounted it from the rows and agree)
+**OPEN, only because too few seeds learned gc.u. On 16 exposed seeds nothing was disturbed, as expected by
+construction: held beside a problem that was not learned; beside a learned one on 1 seed only.** Quote this sentence
+whole or not at all. Sixteen exposed seeds, all 16 read, in the named order, from the untouched checkout b0147223c with the
 instrument of 1da58ad18. No phase failed or was stopped. 6.6 core-hours. By the freeze `four` gets no further seeds.
 
 - Beside a LEARNED new problem: 1 seed (9572, 99 units), HELD.
 - Beside a new problem that was NOT learned, its whole budget spent (135 units): 15 seeds, HELD.
+- Of the 32 taught sentences that c1d shares with gc.u, 12 to 24 want another answer, depending on the seed. For
+  gc.easy it is 16 of 32 on every seed.
 - On every seed all new units fired on all 52 sentences of both solved problems. No answer, no line pattern and
   nothing the readers had learned changed, before or after the restart. Answers and line patterns were compared a
   second time without the instrument's own comparison, with the same result.
@@ -264,6 +267,6 @@ instrument of 1da58ad18. No phase failed or was stopped. 6.6 core-hours. By the 
 **What the leak shows.** In `four` a leak of this size moved the line patterns on every seed and took 10 right answers in
 all, on 6 of 16 seeds. So HELD here does not mean that answers would have been lost otherwise.
 
-**What it leaves open.** Zero of 16 leaves room for a true rate of up to 17 % (95 %, one-sided), and beside a learned
-problem one seed says almost nothing. `five` needs at least 3 learned ones to bring both fixtures to 4. No growth goes
+**What it leaves open.** Beside a problem that was not learned, 0 of 15 leaves room for a true rate of up to 18 % (95 %,
+one-sided). Beside a learned one, 0 of 1 leaves up to 95 %, which is no limit at all. `five` needs at least 3 learned ones to bring both fixtures to 4. No growth goes
 live on this half. Rows and verdict lines: `/mnt/project-files/overlap-guard-1228/run/`.
