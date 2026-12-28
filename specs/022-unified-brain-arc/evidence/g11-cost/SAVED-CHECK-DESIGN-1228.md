@@ -4,7 +4,7 @@ Status: r4, 2026-12-28. SIGNED as a design by A (07:45Z) and B (07:44Z); their e
 BUILT, off by default, at
 876a11c6c: `readout/saved_reads.py`, turned on by `Brain.saved_reads_on` (`shared_home.teach(saved=True)`),
 refused on the live home. What the build settled is in section 7. 
-**Section 8 (2026-12-28) is new and not signed yet**: the version that looks only at what was added. Where it differs
+**Section 8 (2026-12-28) is new; A and B said yes to it for practice homes with the additions that r2 holds**: the version that looks only at what was added. Where it differs
 from sections 3 and 7 it says so.
 Times are cloud times (Xeon 2.10 GHz, 4 cores, 1 thread per process, Python 3.15.3t), practice brains of the
 exposed seed 9900 only.
@@ -245,7 +245,7 @@ cannot change the rounding.
 - C and D confirmed the build on batch 15 (fb26c94e5; D with nothing open, C with three folds, made here).
   D read the join at 4c0041fd4 and found the changed path. D confirmed 6a234ee6. What A and B asked for at 10:04Z came after it.
 
-## 8. The version that looks only at what was added (r1, 2026-12-28; asked of A and B)
+## 8. The version that looks only at what was added (r2, 2026-12-28; r1 answered by A and B)
 
 Built on batch 22, off by default, same switch. It is the version owed by section 3 and answers for the cost of
 rule (f). Kept answers, marks and refusals mean what they meant.
@@ -269,7 +269,9 @@ every unit in the brain, heard or not.
    scope adds exactly 0.0 to every feed, so answers and drive bits are the same (tested on every planted change). The
    whole actor is read where that does not hold: units that hear units, and a changed path.
 3. **The alarm for point 2**: the eight texts of rule (e) are read on the actor itself with ALL units at every check, as before.
-   In a check that reads everything, so is at least one text of every problem, in turn. A text read both ways must
+   In a check that reads everything, so is one more text of every problem: the one on which the most units fire that this
+   problem does NOT hear, of those born or changed since the last full read; if none of them fires, one on which any such unit does; else
+   the next in turn (B: a leak shows only where the unit fires). A text read both ways must
    give the same bits, else `SAVED_READS_MISSED`. These whole reads are now nearly all the cost, and the only part that still
    grows with the brain.
 4. **Rule (f) keeps its places and reasons; only how its reads are taken changes** (points 2 and 3). ESTIMATE at 25 problems (2,500
@@ -277,9 +279,13 @@ every unit in the brain, heard or not.
    6 hours to under 1, the 123 from about 40 to about 5. Not measured on a brain of that size.
 5. **Practice in pieces may use it.** The check stops after each text, as the full judge does. After the last stop all marks are
    taken again. If anything they cover moved, nothing is kept or judged, and it starts again; the third time it reads
-   without a stop, so that a brain that learns at every tick does get an answer. Chat waits for that one read (E). This also puts stops into the full reads of rule (f) at a
+   without a stop, so that a brain that learns at every tick does get an answer. Chat waits for that one read (E).
+   The `saved_full_read` row counts the rounds thrown away (`again`), and a thrown-away round's texts are asked again (A, B). **Not for the live brain**: there a
+   tick, and an E-STOP with it, would wait for that read. It needs another way first, for example no lessons while the check runs (B). This also puts stops into the full reads of rule (f) at a
    start and an end.
-6. **Beside a group of problems** (a composite) the plain problems now stay limited. Before, one group among the old problems sent all of
+6. **A counted run ends with one read of every text on ALL units** (`Brain.saved_reads_settle(whole=True)`, asked for by its driver; the row says
+   `whole`). What the run says about kept answers rests on that read (B). By the old figures about 20 minutes at 25 problems.
+7. **Beside a group of problems** (a composite) the plain problems now stay limited. Before, one group among the old problems sent all of
    them back to full reads. The group itself is read in full, on all units, every time, and is in no mark: its answers also
    rest on its parts' answers and on return weights. So groups are not cheaper yet.
 
@@ -288,12 +294,13 @@ The start row says `touched.v2`. A home taught by another code starts at 25 side
 **Checked, small runs only** (Luan, 17:23Z: no tests for now; no battery and no whole growth beside full reads was run):
 `tests/test_saved_reads.py`, all of it. New there: own-unit and whole reads equal on each planted change; a copy that leaves a heard unit out is
 loud; a move inside a stop keeps nothing; two small problems taught at night seven lessons a tick end equal with and
-without the check. Point 6 is tested with stand-ins, not with a grown group.
+without the check. A unit that leaks out of its
+scope on one text only is found by the next full read. Point 7 is tested with stand-ins, not with a grown group.
 **Owed before it is used for a counted run**: one whole growth held against full reads on all units, as for sections 4 and 7;
 a night in pieces and one real group belong to it (F).
 E and F confirmed b5722b1de by reading. E's folds: with the switch off nothing is looked at first, and a report also names the texts on
 which only the two ways of reading differ. Two folds from F: what can't be marked goes straight to the read without stops, and reads on
 own units leave the brain's kept latencies in place, which the next lesson needs.
 
-**Asked of A and B**: (i) is a read on the units a problem hears good enough for rule (f), with the alarm of point 3?
-(ii) is point 5's "third time without a stop" right?
+**Answered by A and B** (17:49Z and 17:52Z, for practice homes only): (i) a read on the units a problem hears is good enough for rule (f), with
+points 3 and 6 as they stand now; (ii) the third time without a stop is right in practice, not on the live brain.

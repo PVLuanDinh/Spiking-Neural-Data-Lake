@@ -9514,15 +9514,20 @@ class Brain:
                     "held": self._g9_saved_digests,
                     "code": self._g9_saved.code,
                     "beside": self._g9_saved.beside,
+                    "whole": self._g9_saved.last["full"] == "whole",
+                    "again": self._g9_saved.again,
                 }
             )
+            self._g9_saved.again = 0
 
-    def saved_reads_settle(self, start=None):
+    def saved_reads_settle(self, start=None, whole=False):
         """Before a problem starts (`start`: the code this process runs) and before its end is written: if
         commits stand after the last full read, everything is read now, and once in every new process
         whatever stands there. A new process has nothing kept to hold it against, so it is held against
         the ledger's row; an answer that moved over the stop is found there (A+B 2026-12-28). Also with
-        the check off, where the home was taught with it before (C 2026-12-28)."""
+        the check off, where the home was taught with it before (C 2026-12-28). `whole`: every text on
+        all units, whatever stands there: the last read of a counted run, whose driver asks for it (B
+        2026-12-28)."""
         from snn_data_lake.readout.posed_problem import _need, platform_key
         from snn_data_lake.readout.saved_reads import SavedReads, SavedReadsMissed
 
@@ -9546,13 +9551,13 @@ class Brain:
         behind = last["commits"] != self._g9_saved_commits()
         first = start is not None and not self._g9_saved_started and bool(solved)
         self._g9_saved_started = self._g9_saved_started or start is not None
-        if not (behind or first):
+        if not (behind or first or whole):
             return
         _need(same or not behind, "SAVED_READS_KEY: go on on the last full read's machine")
         self._g9_saved = saved
         fresh = not saved.kept and same and not seen
         try:
-            self._g9_saved_outputs(None, solved, full=True)
+            self._g9_saved_outputs(None, solved, full="whole" if whole else True)
             moved = [p for p, d in last["held"].items() if self._g9_saved_digests.get(p) != d]
             if fresh and moved:
                 exc = SavedReadsMissed(
