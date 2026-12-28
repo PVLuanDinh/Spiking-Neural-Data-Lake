@@ -5,6 +5,7 @@
   python run_small.py --means OUT           the table, and which candidates go on"""
 
 import collections
+import hashlib
 import json
 import pathlib
 import random
@@ -152,10 +153,12 @@ def main(argv):
         if subprocess.run(["git", "status", "--porcelain", "src"], capture_output=True, text=True).stdout:
             raise SystemExit("src has uncommitted edits")
         head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        drivers = {pathlib.Path(f).name: hashlib.sha256(pathlib.Path(f).read_bytes()).hexdigest()
+                   for f in (__file__, r.__file__)}
         out = pathlib.Path(argv[1])
         out.mkdir(parents=True)
         for seed in PRACTICE if argv[0] == "--practice" else SIZING:
-            rec = {"commit": head, **record(seed)}
+            rec = {"commit": head, "drivers": drivers, **record(seed)}
             (out / f"{seed}.json").write_text(json.dumps(rec, indent=1) + "\n", encoding="utf-8")
             print(seed, "written", rec["broken"] or "")
         return 0
