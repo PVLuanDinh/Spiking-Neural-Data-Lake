@@ -234,3 +234,9 @@ bigger or grown reader, or about lines that share a pattern.
   bars at the same shares (a gain of a quarter of D, a loss under an eighth of C).
 - For the never-forget row: replay from the lake can share out what a learner can hold. It can't add room. Past that
   point only growth can.
+
+### Ending confirmed
+
+Reviewers A and B, 2026-12-28 05:50Z. In practice the night brings the old lesson back and pushes the newest one out.
+This small learner did not hold all 56 answers in any way it was taught here, so the test could not separate a bad
+sampling rule from a full learner. The second and last text is docs/handoff/G6-LAKE-REPLAY-PREREG-2-DRAFT-1228.md.
