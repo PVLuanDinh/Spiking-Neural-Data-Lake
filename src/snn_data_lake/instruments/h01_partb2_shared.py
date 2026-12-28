@@ -21,13 +21,18 @@ until the planted record holds and names the reviewed design.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import math
+import os
 from dataclasses import dataclass
+from typing import NamedTuple
 
 import numpy as np
 import scipy.sparse as sp
 from scipy.spatial import cKDTree
 from scipy.special import digamma
+from scipy.stats import nct, norm
 
 from . import h01_distance_kernel as t3
 from . import h01_partb_tangential as pb
@@ -132,13 +137,19 @@ def neighbours(dom, rows):
 
 def shared(dom, s):
     """m for every pair. The pair's own link adds nothing: a unit is never its own neighbour."""
-    c = (s @ s).tocoo()
+    p, val = _entries(dom, s @ s)
+    m = np.zeros(len(dom.key), np.float32)
+    m[p] = val
+    return m
+
+
+def _entries(dom, a):
+    """(rows of `dom`, values) of a sparse matrix's stored entries that are domain pairs."""
+    c = a.tocoo()
     k = c.row.astype(np.int64) * dom.n + c.col
     p = np.minimum(np.searchsorted(dom.key, k), len(dom.key) - 1)
     ok = dom.key[p] == k
-    m = np.zeros(len(dom.key), np.float32)
-    m[p[ok]] = c.data[ok]
-    return m
+    return p[ok], c.data[ok]
 
 
 def near_shared(dom, s):
@@ -153,7 +164,7 @@ def near_shared(dom, s):
     x = np.asarray((sv @ ws).todense(), dtype=np.float32)
     out = 0.5 * (x[dom.i, dom.j] + x[dom.j, dom.i])
     del x
-    linked = np.flatnonzero(np.asarray(s[dom.i, dom.j]).ravel() > 0)
+    linked = _entries(dom, s)[0]
     i, j = dom.i[linked], dom.j[linked]
     wij = np.asarray(w[i, j]).ravel()
     through_j = v * ws.diagonal()  # k = j, for the direction i -> j
@@ -211,9 +222,9 @@ def _newton_beta(rate_m, m_edges, m_max, beta):
     return beta
 
 
-def fit_rate(i, j, base, k_bin, n_k, edges, n, m=None):
+def fit_rate(i, j, base, k_bin, n_k, edges, n, m=None, start=None):
     """Fit the rate on the pairs given. `edges` = rows of those pairs that are connected. Returns a dict of the
-    factors; `beta` is 0 unless m is given."""
+    factors; `beta` is 0 unless m is given. `start` = an earlier fit's factors (speed only)."""
     nb = pb.N_CELL * pb.F4_NR
     flat = base.astype(np.int64) * n_k + k_bin
     out = np.bincount(i[edges], minlength=n).astype(float)
@@ -224,6 +235,9 @@ def fit_rate(i, j, base, k_bin, n_k, edges, n, m=None):
     th, ph = np.ones(n, np.float32), np.ones(n, np.float32)
     a = np.full(pb.N_CELL, max(len(edges), 1) / max(len(i), 1))
     r, k = np.ones(pb.F4_NR), np.ones(n_k)
+    if start is not None:
+        th, ph, a, r = (start[x] for x in ("out", "in", "a", "r"))
+        k = np.repeat(start["k"], n_k // len(start["k"]))
     beta, prev = 0.0, None
     if m is not None:
         nz = np.flatnonzero(m)
@@ -298,10 +312,12 @@ def _fold(dom, y, train):
     te = None if train is None else np.flatnonzero(~train)
     edges = np.flatnonzero(y[tr])
     i, j, base, mt = dom.i[tr], dom.j[tr], dom.base[tr], m[tr]
-    out, ll = {}, {}
+    out, ll, plain = {}, {}, None
     for name, kb, nk in (("1", dom.lb, N_LAT), ("2", dom.lb * N_STRATA + q, N_LAT * N_STRATA)):
         for arm in ("0", "b"):
-            f = fit_rate(i, j, base, kb[tr], nk, edges, dom.n, m=mt if arm == "b" else None)
+            f = plain
+            f = fit_rate(i, j, base, kb[tr], nk, edges, dom.n, mt if arm == "b" else None, f)
+            plain = f if arm == "0" else plain
             if arm == "b":
                 out["beta" + name] = f["beta"]
             if te is not None:
@@ -403,3 +419,311 @@ def draw_world(dom, out_deg, in_deg, seed, beta=0.0, strength=0.0, sweeps=8, blo
             * np.where(ei > 0, fi, 1).astype(np.float32)[dom.j]
         )
     return np.flatnonzero(y)
+
+
+# ---- the planted plan, the bars and the reading --------------------------------------------------
+
+
+class PlanRow(NamedTuple):
+    name: str
+    beta: float
+    strength: float  # of the look-alike
+    n: int
+    role: str  # "null_bar" | "null_check" | "offset_bar" | "offset_check" | "bonus"
+
+
+PLAN = (
+    PlanRow("N0_bar", 0.0, 0.0, 12, "null_bar"),
+    PlanRow("N0_check", 0.0, 0.0, 8, "null_check"),
+    PlanRow("L05_bar", 0.0, 0.5, 6, "offset_bar"),
+    PlanRow("L1_bar", 0.0, 1.0, 6, "offset_bar"),
+    PlanRow("L2_bar", 0.0, 2.0, 6, "offset_bar"),
+    PlanRow("L3_bar", 0.0, 3.0, 6, "offset_bar"),
+    PlanRow("L05_check", 0.0, 0.5, 2, "offset_check"),
+    PlanRow("L1_check", 0.0, 1.0, 2, "offset_check"),
+    PlanRow("L2_check", 0.0, 2.0, 2, "offset_check"),
+    PlanRow("L3_check", 0.0, 3.0, 2, "offset_check"),
+    PlanRow("S01", 0.1, 0.0, 4, "bonus"),
+    PlanRow("S02", 0.2, 0.0, 4, "bonus"),
+    PlanRow("S02_L1", 0.2, 1.0, 4, "bonus"),
+)
+PLANTED_SEEDS = None  # the claimed block, one seed per world in PLAN order; None = no planted stage
+H01_SEEDS = None  # the eight pair partitions of the one H01 read; None = no read
+BLOCKED_SEEDS = frozenset(range(10350, 10358))  # spent by Part B-L
+MARGINS = ("gain1", "beta1", "gain2", "beta2")
+RECOVER_TOL = 0.25  # relative: a bonus row's mean beta2 against the planted beta
+EDGE_SHARE = 55156 / 70001  # RECORD-f4-h01.json: H01's share of links inside the shell
+
+
+def upper_bound(x, cover=0.95, conf=0.95):
+    """One-sided normal tolerance bound: with confidence `conf`, `cover` of such worlds fall below it."""
+    n = len(x)
+    if n < 3:
+        raise ValueError("a bar needs at least three worlds")
+    k = nct.ppf(conf, n - 1, norm.ppf(cover) * math.sqrt(n)) / math.sqrt(n)
+    return float(np.mean(x) + k * np.std(x, ddof=1))
+
+
+def bars(units):
+    """{"null": {margin: bar}, "offset": [{"strength", "gain_s", margin: bar}, ...]} from the *_bar rows."""
+    null = [u for u in units if u["role"] == "null_bar"]
+    out = {"null": {k: upper_bound([u[k] for u in null]) for k in MARGINS}, "offset": []}
+    for v in sorted({u["strength"] for u in units if u["role"] == "offset_bar"}):
+        rung = [u for u in units if u["role"] == "offset_bar" and u["strength"] == v]
+        out["offset"].append(
+            {"strength": v, "gain_s": min(u["gain_s"] for u in rung)}
+            | {k: upper_bound([u[k] for u in rung]) for k in MARGINS}
+        )
+    return out
+
+
+def _above(units, key, bar):
+    """One world: value > bar. Several partitions of one graph: the mean clears it and the paired t rule holds."""
+    x = [u[key] - bar for u in units]
+    return x[0] > 0 if len(x) == 1 else pb._state(x, 0.0) == 1
+
+
+def reading(units, b):
+    """First that applies. `units` = one graph under one or more pair partitions."""
+    if any(not u.get("converged", True) for u in units):
+        return "REFUSED_NO_CONVERGENCE"
+    if not all(_above(units, k, b["null"][k]) for k in ("gain1", "beta1")):
+        return "RED_NO_BONUS"
+    # the look-alike's strength is read from gain_s; its bar is the highest up to the first rung that is
+    # stronger than this graph in every one of its worlds
+    g, reach = math.fsum(u["gain_s"] for u in units) / len(units), []
+    for rung in b["offset"]:
+        reach.append(rung)
+        if rung["gain_s"] >= g:
+            break
+    else:
+        return "NOT_SEPARATED_LOCATION_TOO_STRONG"
+    for k in ("gain2", "beta2"):
+        if not _above(units, k, max([b["null"][k]] + [r[k] for r in reach])):
+            return "NOT_SEPARATED"
+    return "PASS"
+
+
+def planted_verdict(units):
+    """(holds, {row: [readings]}, reasons), recomputed from the units."""
+    b, seen, why = bars(units), {}, []
+    for row in PLAN:
+        mine = [u for u in units if u["name"] == row.name]
+        if len(mine) != row.n:
+            why.append(f"{row.name}: {len(mine)} worlds, not {row.n}")
+            continue
+        got = seen[row.name] = [reading([u], b) for u in mine]
+        if any(r == "REFUSED_NO_CONVERGENCE" for r in got):
+            why.append(f"{row.name}: a fit did not converge")
+        if row.role.endswith("_check") and "PASS" in got:
+            why.append(f"{row.name}: a world with no bonus passed")
+        if row.role == "bonus":
+            if sum(r == "PASS" for r in got) < row.n - 1:
+                why.append(f"{row.name}: planted bonus missed in more than one world")
+            mean = math.fsum(u["beta2"] for u in mine) / row.n
+            if abs(mean / row.beta - 1) > RECOVER_TOL:
+                why.append(f"{row.name}: beta {row.beta} read as {mean:.3f}")
+    return not why, seen, why
+
+
+# ---- the planted stage and the one H01 read ------------------------------------------------------
+
+EVIDENCE = t3.REPO / "specs/022-unified-brain-arc/evidence/g4-partb2"
+H01_RECORD = EVIDENCE / "RECORD-b2-h01.json"
+DESIGN = t3.REPO / "docs/handoff/g4-partb2-shared-partners-DESIGN-1228.md"
+IMPLEMENTATION = (
+    "src/snn_data_lake/instruments/h01_partb2_shared.py",
+    "src/snn_data_lake/instruments/h01_partb_tangential.py",
+    "src/snn_data_lake/instruments/h01_distance_kernel.py",
+    "src/snn_data_lake/infra/paired_statistic.py",
+)
+
+
+def identity():
+    """What a planted record is valid for: this source and this plan."""
+    return {
+        "impl_sha256": {f: pb._file_sha(f) for f in IMPLEMENTATION},
+        "plan": [list(r) for r in PLAN],
+        "planted_seeds": list(PLANTED_SEEDS or ()),
+        "h01_seeds": list(H01_SEEDS or ()),
+    }
+
+
+def planted_jobs():
+    n = sum(r.n for r in PLAN)
+    if PLANTED_SEEDS is None:
+        raise pb.ExposureRefused("the planted seeds are not claimed: no world is drawn")
+    if len(set(PLANTED_SEEDS)) != n or BLOCKED_SEEDS & set(PLANTED_SEEDS):
+        raise pb.ExposureRefused(f"the plan needs {n} distinct seeds, none of them spent")
+    seeds = iter(PLANTED_SEEDS)
+    return [(r, next(seeds)) for r in PLAN for _ in range(r.n)]
+
+
+def load_domain(path, pin=None):
+    """(domain, planted out-degrees, planted in-degrees, sha). Reads positions, layer, sign, type and the two degree
+    marginals (A8's whitelist); it never pairs pre_idx with post_idx."""
+    z, sha = t3._verified(path, pin)
+    pb.f4_check_types(z["type"])
+    pop = pb.make_pop_f4(t3.xyz_um(z["xyz_nm"]), z["layer"], z["sign"], d_max=D_MAX_UM)
+    dom, n = make_domain(pop), len(pop.xyz)
+    pb._F4_SHELL.clear()  # 17 M pairs, not needed again
+    deg = [np.bincount(z[k], minlength=n) * EDGE_SHARE for k in ("pre_idx", "post_idx")]
+    return dom, deg[0], deg[1], sha
+
+
+def run_world(dom, out_deg, in_deg, row, seed):
+    rows = draw_world(dom, out_deg, in_deg, seed, beta=row.beta, strength=row.strength)
+    return _unit(dom, rows, seed) | {
+        "name": row.name,
+        "beta": row.beta,
+        "strength": row.strength,
+        "role": row.role,
+    }
+
+
+def _unit(dom, rows, seed):
+    try:
+        return score_unit(dom, rows, seed) | {"converged": True}
+    except NotConverged as e:
+        zero = dict.fromkeys((*MARGINS, "gain_s"), 0.0)
+        return zero | {"seed": int(seed), "converged": False, "why": str(e)}
+
+
+def _write_once(path, obj):
+    """Exclusive and atomic: a killed write leaves nothing, an existing file is never replaced."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.tmp{os.getpid()}")
+    try:
+        with open(tmp, "x", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps(obj, indent=1, sort_keys=True))
+            f.flush()
+            os.fsync(f.fileno())
+        os.link(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def run_planted(path, unit_dir, part=0, parts=1):
+    """Resumable: one file per world, so `parts` processes can share the plan. Returns the record once every world
+    is on disk, else None."""
+    start, jobs = identity(), planted_jobs()
+    todo = [(r, s) for r, s in jobs[part::parts] if not (unit_dir / f"{s}.json").exists()]
+    if todo:
+        dom, out_deg, in_deg, _ = load_domain(path)
+        for row, seed in todo:
+            u = run_world(dom, out_deg, in_deg, row, seed)
+            if identity() != start:
+                raise pb.ExposureRefused("the source changed during the planted stage")
+            _write_once(unit_dir / f"{seed}.json", {"identity": start, "unit": u})
+    files = [unit_dir / f"{s}.json" for _, s in jobs]
+    if not all(f.exists() for f in files):
+        return None
+    got = [json.loads(f.read_text(encoding="utf-8")) for f in files]
+    if any(g["identity"] != start for g in got):
+        raise pb.ExposureRefused("a world was drawn by other source or another plan")
+    units = [g["unit"] for g in got]
+    holds, seen, why = planted_verdict(units)
+    return {"identity": start, "units": units, "bars": bars(units), "holds": holds} | {
+        "readings": seen,
+        "reasons": why,
+    }
+
+
+def validate_planted(record):
+    """The bars, recomputed from the record's units; refuses a record this source and plan did not make."""
+    if record is None or record.get("identity") != identity():
+        raise pb.ExposureRefused("no planted record made by this source and plan")
+    if [(u["name"], u["seed"]) for u in record["units"]] != [
+        (r.name, s) for r, s in planted_jobs()
+    ]:
+        raise pb.ExposureRefused("the planted record's worlds are not the plan's")
+    holds, _, why = planted_verdict(record["units"])
+    if not holds:
+        raise pb.ExposureRefused(f"the planted stage does not hold: {why}")
+    return bars(record["units"])
+
+
+def record_sha(record):
+    return hashlib.sha256(json.dumps(record, sort_keys=True).encode()).hexdigest()
+
+
+def read_h01(path, planted, signed):
+    """THE one H01 read. `signed` = {"A": who and when, "B": who and when, "design_sha256", "planted_sha256"}: the
+    reviewers sign the design and the planted record, and the read refuses for any other pair of files."""
+    if H01_RECORD.exists():
+        raise pb.ExposureRefused(f"single use: a record already exists at {H01_RECORD}")
+    if H01_SEEDS is None or len(set(H01_SEEDS)) != 8 or BLOCKED_SEEDS & set(H01_SEEDS):
+        raise pb.ExposureRefused("the read needs eight claimed, unspent partition seeds")
+    b = validate_planted(planted)
+    want = {
+        "design_sha256": pb._file_sha(DESIGN.relative_to(t3.REPO)),
+        "planted_sha256": record_sha(planted),
+    }
+    if not (signed.get("A") and signed.get("B")) or any(
+        signed.get(k) != v for k, v in want.items()
+    ):
+        raise pb.ExposureRefused("reviewers A and B have not signed this design and planted record")
+    z, sha = t3._verified(path, None)
+    dom, _, _, _ = load_domain(path)
+    rows = edge_rows(dom, z["pre_idx"], z["post_idx"])
+    units = [_unit(dom, rows, s) for s in H01_SEEDS]
+    out = {
+        "reading": reading(units, b),
+        "bars": b,
+        "units": units,
+        "signed": signed,
+        "artifact_sha256": sha,
+        "links_in_domain": len(rows),
+        "links_total": len(z["pre_idx"]),
+        "identity": identity(),
+    }
+    _write_once(H01_RECORD, out)
+    return out
+
+
+def _selfcheck():
+    """No-argument self-check: synthetic positions, development seeds, no H01 file."""
+    src = pb._synthetic_pop(n=400, seed=1)
+    dom = make_domain(pb.make_pop_f4(src.xyz, src.layer, src.sign, d_max=D_MAX_UM))
+    deg = np.random.default_rng(1).gamma(2.0, 3.0, (2, dom.n))
+    beta = []
+    for planted in (0.0, 0.5):
+        rows = draw_world(dom, *deg, seed=10008, beta=planted)
+        m = shared(dom, neighbours(dom, rows))
+        beta.append(fit_rate(dom.i, dom.j, dom.base, dom.lb, N_LAT, rows, dom.n, m=m)["beta"])
+    assert beta[1] > beta[0] + 0.1, f"planted bonus not seen: {beta}"
+    try:
+        read_h01("no such file", None, {})
+        raise AssertionError("the H01 read did not refuse")
+    except pb.ExposureRefused:
+        pass
+    print(
+        f"self-check OK: beta {beta[0]:.3f} with no bonus, {beta[1]:.3f} with 0.5 planted; read refused"
+    )
+
+
+def main(argv=None):
+    import argparse
+    from pathlib import Path
+
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--planted", metavar="H01_NPZ", help="run or resume the planted stage")
+    ap.add_argument("--units", type=Path, help="folder for one file per world")
+    ap.add_argument("--part", type=int, default=0)
+    ap.add_argument("--parts", type=int, default=1)
+    a = ap.parse_args(argv)
+    if a.planted is None:
+        _selfcheck()
+        return
+    record = run_planted(a.planted, a.units, a.part, a.parts)
+    if record is None:
+        print("this part is done; other worlds are still missing")
+    elif not (EVIDENCE / "RECORD-b2-planted.json").exists():
+        _write_once(EVIDENCE / "RECORD-b2-planted.json", record)
+        print(
+            "planted stage", "HOLDS" if record["holds"] else f"DOES NOT HOLD: {record['reasons']}"
+        )
+
+
+if __name__ == "__main__":
+    main()

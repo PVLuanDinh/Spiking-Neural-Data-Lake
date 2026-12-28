@@ -122,3 +122,143 @@ def test_planted_worlds_keep_the_degrees(dom, degrees):
 
 def test_the_same_seed_gives_the_same_world(dom, degrees, world):
     assert np.array_equal(world, b2.draw_world(dom, *degrees, seed=10050))
+
+
+# ---- bars, reading, planted record, the read's locks ---------------------------------------------
+
+
+def _u(name, role, strength, seed, gain1, beta1, gain_s, gain2, beta2, beta=0.0):
+    keys = ("name", "role", "strength", "seed", "gain1", "beta1", "gain_s", "gain2", "beta2")
+    vals = (name, role, strength, seed, gain1, beta1, gain_s, gain2, beta2)
+    return dict(zip(keys, vals, strict=True)) | {"beta": beta, "converged": True}
+
+
+def _plan_units(seeds, bonus_scale=1.0):
+    """A stand-in planted stage whose numbers sit where the development worlds put them."""
+    out = []
+    for (row, seed), z in zip(b2.planted_jobs(), np.tile([-1, 0, 1, 0], len(seeds)), strict=False):
+        v, b = row.strength, row.beta * bonus_scale
+        out.append(
+            _u(
+                row.name,
+                row.role,
+                v,
+                seed,
+                50 + 150 * v + 1500 * b + 4 * z,
+                0.02 + 0.09 * v + b + 0.004 * z,
+                -1000 + 850 * v + 20 * z,
+                40 + 40 * v + 1100 * b + 4 * z,
+                0.01 + 0.035 * v + b + 0.004 * z,
+                row.beta,
+            )
+        )
+    return out
+
+
+@pytest.fixture
+def claimed(monkeypatch):
+    n = sum(r.n for r in b2.PLAN)
+    monkeypatch.setattr(b2, "PLANTED_SEEDS", tuple(range(10008, 10008 + n)))
+    monkeypatch.setattr(b2, "H01_SEEDS", tuple(range(10090, 10098)))
+    return b2.PLANTED_SEEDS
+
+
+def test_tolerance_bound_covers():
+    rng = np.random.default_rng(0)
+    hit = [b2.upper_bound(rng.normal(size=8)) > 1.6449 for _ in range(4000)]
+    assert np.mean(hit) == pytest.approx(0.95, abs=0.015)
+
+
+def test_reading_reaches_every_outcome(claimed):
+    b = b2.bars(_plan_units(claimed))
+    far = 1e6
+
+    def read(gain1=400, beta1=0.3, gain_s=-1000, gain2=300, beta2=0.25):
+        return b2.reading([_u("x", "", 0, 0, gain1, beta1, gain_s, gain2, beta2)], b)
+
+    assert read() == "PASS"
+    assert read(gain1=50) == read(beta1=0.02) == "RED_NO_BONUS"
+    assert read(beta2=0.01) == read(gain2=40) == "NOT_SEPARATED"
+    # the same beta2 passes in a tissue with no location effect and not in one with a strong one
+    assert read(beta2=0.09) == "PASS" and read(beta2=0.09, gain_s=700) == "NOT_SEPARATED"
+    assert read(gain_s=far) == "NOT_SEPARATED_LOCATION_TOO_STRONG"
+    bad = _u("x", "", 0, 0, 400, 0.3, -1000, 300, 0.25) | {"converged": False}
+    assert b2.reading([bad], b) == "REFUSED_NO_CONVERGENCE"
+
+
+def test_partitions_that_disagree_do_not_pass(claimed):
+    b = b2.bars(_plan_units(claimed))
+    wide = [
+        _u("x", "", 0, s, 400 + s, 0.3 + s / 1e3, -1000, 300 + s, x)
+        for s, x in enumerate([2.0] + [0.0] * 7)
+    ]
+    assert b2.reading(wide, b) == "NOT_SEPARATED"
+
+
+def test_planted_stage_holds_and_each_failure_is_named(claimed):
+    units = _plan_units(claimed)
+    holds, seen, why = b2.planted_verdict(units)
+    assert holds and not why and set(seen["N0_check"]) == {"RED_NO_BONUS"}
+    holds, _, why = b2.planted_verdict(_plan_units(claimed, bonus_scale=0.0))
+    assert not holds and any("missed" in w for w in why)
+    _, _, why = b2.planted_verdict(_plan_units(claimed, bonus_scale=2.0))
+    assert any("read as" in w for w in why)
+    sneaky = [
+        u | ({"beta2": 0.5, "gain2": 900.0} if u["name"] == "L2_check" else {}) for u in units
+    ]
+    assert any("no bonus passed" in w for w in b2.planted_verdict(sneaky)[2])
+    assert any("worlds, not" in w for w in b2.planted_verdict(units[:-1])[2])
+
+
+def test_planted_record_is_tied_to_source_plan_and_seeds(claimed, monkeypatch):
+    rec = {"identity": b2.identity(), "units": _plan_units(claimed)}
+    assert b2.validate_planted(rec) == b2.bars(rec["units"])
+    with pytest.raises(pb.ExposureRefused, match="source and plan"):
+        b2.validate_planted(rec | {"identity": {}})
+    with pytest.raises(pb.ExposureRefused, match="not the plan's"):
+        b2.validate_planted(rec | {"units": rec["units"][1:]})
+    with pytest.raises(pb.ExposureRefused, match="does not hold"):
+        b2.validate_planted(rec | {"units": _plan_units(claimed, bonus_scale=0.0)})
+    monkeypatch.setattr(b2, "PLANTED_SEEDS", tuple(range(10350, 10350 + len(claimed))))
+    with pytest.raises(pb.ExposureRefused, match="spent"):
+        b2.planted_jobs()
+
+
+def test_h01_read_stays_locked(claimed, monkeypatch, tmp_path):
+    monkeypatch.setattr(b2, "H01_RECORD", tmp_path / "r.json")
+    monkeypatch.setattr(pb.t3, "_verified", lambda *a: pytest.fail("the file was opened"))
+    design = tmp_path / "design.md"
+    design.write_text("x")
+    monkeypatch.setattr(b2, "DESIGN", design)
+    monkeypatch.setattr(pb.t3, "REPO", tmp_path)
+    monkeypatch.setattr(b2, "identity", lambda: {"fixed": 1})
+    rec = {"identity": b2.identity(), "units": _plan_units(claimed)}
+    ok = {"A": "a", "B": "b", "planted_sha256": b2.record_sha(rec)}
+    ok["design_sha256"] = pb._file_sha("design.md")
+    with pytest.raises(pb.ExposureRefused, match="planted record"):
+        b2.read_h01("f", None, ok)
+    for broken in ({"B": ""}, {"design_sha256": "0"}, {"planted_sha256": "0"}):
+        with pytest.raises(pb.ExposureRefused, match="signed"):
+            b2.read_h01("f", rec, ok | broken)
+    with pytest.raises(
+        pytest.fail.Exception, match="opened"
+    ):  # fully signed: the next step is the file
+        b2.read_h01("f", rec, ok)
+    monkeypatch.setattr(b2, "H01_SEEDS", None)
+    with pytest.raises(pb.ExposureRefused, match="partition seeds"):
+        b2.read_h01("f", rec, ok)
+    b2.H01_RECORD.write_text("{}")
+    with pytest.raises(pb.ExposureRefused, match="single use"):
+        b2.read_h01("f", rec, ok)
+
+
+def test_records_are_written_once(tmp_path):
+    b2._write_once(tmp_path / "a" / "r.json", {"x": 1})
+    with pytest.raises(FileExistsError):
+        b2._write_once(tmp_path / "a" / "r.json", {"x": 2})
+    assert [p.name for p in (tmp_path / "a").iterdir()] == ["r.json"]
+
+
+def test_selfcheck_runs(capsys):
+    b2.main([])
+    assert "self-check OK" in capsys.readouterr().out
