@@ -86,6 +86,17 @@ def right(brain):
     return out
 
 
+def test_a_problem_picked_with_part_of_its_lessons_gets_no_group(ready):
+    """Reviewer C: a group doesn't keep which lessons it had; the picker narrows them in the process."""
+    (brain,) = ready
+    problem = tp.GS_PROBLEMS[NEW]
+    cp.Picker._narrow(problem, problem.items(SEED, "teach")[:6], SEED)
+    assert len(problem.items(SEED, "teach")) == 6
+    assert cs.combine(brain, NEW, SEED) is False
+    assert not cp._rows(brain.grower.ledger, cs.TRY_KIND)
+    assert not cp._rows(brain.grower.ledger, cs.BUILD_KIND)
+
+
 def test_a_night_builds_the_skill_from_two_old_ones_and_the_next_night_goes_on(ready):
     brain = again(ready, sh.night_practice([ONE, TWO, NEW, AFTER], SEED, combine=True, **OLD))
     before = [brain.held_output_record(p) for p in (ONE, TWO)]
