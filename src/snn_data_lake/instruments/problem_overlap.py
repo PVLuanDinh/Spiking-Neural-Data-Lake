@@ -3,10 +3,10 @@
 design of 2026-12-10; specs/022-unified-brain-arc/evidence/overlap-guard-PLAN-1228.md)
 
 One seed on one fixture, each phase in a process of its own, throwaway homes only:
-  old      three problems are taught, one after the other. Those that pass are read: every sentence of
+  old      two or three problems are taught, one after the other. Those that pass are read: every sentence of
            theirs and of the new problem, the answer, the lines it drives in the reader, and a digest of
            what the reader learned.
-  new      on a copy of that home, a fourth problem is taught. It shares taught sentences with the others
+  new      on a copy of that home, one more problem is taught. It shares taught sentences with the others
            and wants other answers for some of them. The solved ones are read again.
   restart  the brain is opened once more from disk and the solved ones are read.
   leak     on a copy, in memory only: the solved readers are let hear the new problem's units.
@@ -19,7 +19,7 @@ the lessons, and after a restart.
 
 Fixtures: `five`, the five-word family of the shared brain (every kept lesson was tried on a copy first and
 the held problems read there); `four`, the growth confirmation's four-word family (lessons are not tried on
-a copy; its last two problems grow units written by hand, which read no label).
+a copy; its new problem grows units written by hand, which read no label).
 
 `--seed N --fixture F --out DIR` runs every phase not yet written and prints the verdict; `--read` only
 prints it. The bare module is the self-check. It takes the practice seeds 9900 to 9907 and the run's `SEEDS`."""
@@ -39,9 +39,9 @@ from snn_data_lake.instruments.grow_on_failure import MACHINE_FAULT, _machine_fa
 
 FIXTURES = {
     "five": {"old": ("gs.t0.q3.9", "gs.t1.p5.4", "gs.t2.q4.3"), "new": "gs.t3.q5.7"},
-    "four": {"old": ("c1d", "gc.easy", "gc.u"), "new": "gc.m1"},
+    "four": {"old": ("c1d", "gc.easy"), "new": "gc.u"},
 }
-FOUR_ARMS = {"c1d": "learned", "gc.easy": "bare", "gc.u": "planted", "gc.m1": "planted"}
+FOUR_ARMS = {"c1d": "learned", "gc.easy": "bare", "gc.u": "planted"}
 FIVE_SETTING = {"exam": "exam.v2", "source": "column.v2", "floor": "floor99.v1"}
 #: the training core teaches the first problems, for speed. The new one gets the engine's own lessons:
 #: what those do to the solved problems is the question

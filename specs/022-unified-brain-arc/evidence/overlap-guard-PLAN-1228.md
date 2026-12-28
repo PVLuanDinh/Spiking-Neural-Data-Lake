@@ -30,8 +30,8 @@ must say so.
 
 ## 3. What is run
 One seed is one brain, five phases, each in its own process, each on a throwaway home.
-1. **old**: three problems are taught in order. Those that pass are read.
-2. **new**: the fourth problem is taught on a copy. The solved ones are read again.
+1. **old**: three problems (`four`: two) are taught in order. Those that pass are read.
+2. **new**: one more problem is taught on a copy. The solved ones are read again.
 3. **restart**: the brain is opened from disk. The solved ones are read again.
 4. **leak**: on a copy, the solved readers are let hear the new problem's units.
 5. **retaught**: on a copy, one solved reader gets one round of the new problem's lessons.
@@ -44,12 +44,14 @@ weights to every port, and that is not counted). Learning is off, and a reading 
 | fixture | solved first | new | sentences read, each | taught to both, wanting another answer (seed 9900) |
 |---|---|---|---|---|
 | `five` (five words) | gs.t0.q3.9, gs.t1.p5.4, gs.t2.q4.3 | gs.t3.q5.7 | 352 | 32 of 64, 38 of 76, 44 of 72 |
-| `four` (four words) | c1d, gc.easy, gc.u | gc.m1 | 52 | 16 of 32, each |
+| `four` (four words) | c1d, gc.easy | gc.u | 52 | 16 of 32, each |
 
 They differ in more than words. In `five` every lesson of the new problem is first tried on a copy where the
 held problems are read, and the units are learned columns. In `four` lessons are not tried on a copy, one
-solved problem has no units, and gc.u and gc.m1 get units written by hand. Those read no label, so the
-growth confirmation's freeze is kept. In `five` the training core teaches the first three problems, for
+solved problem has no units, and gc.u gets units written by hand. Those read no label, so the growth
+confirmation's freeze is kept. `four` holds two solved problems, not three. r1 had gc.u as a third and gc.m1
+as the new one, but in practice gc.m1 spent its whole budget of 135 units unsolved (section "Practice lines"),
+so every such seed would have been NOT READ. In `five` the training core teaches the first three problems, for
 speed. The new problem always gets the engine's own lessons, because they are what is being judged.
 
 **Breadth, report only.** For each solved problem: how many new units fire on one of its sentences or more,
