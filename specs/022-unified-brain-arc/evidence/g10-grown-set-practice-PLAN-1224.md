@@ -328,3 +328,5 @@ A good design is stopped about as often as with one problem a seed, a bad one is
 - **It says nothing about discovery in general:** `column.v2` searches exactly the form this family is built from. "Better than `column.v1`" is not shown: no arm compared them here.
 - **The miss shows the exam's own limit:** a reader right on all 128 texts four times can still be wrong on one held-out text, and a brain would not know.
 - "Go on" starts nothing until all of `src/` is compared after growth's PR 209 has landed (terms 1 to 3).
+
+**Dated line, 2026-12-28 17:56Z, A and B, joint: stages 2 and 3 are dropped.** A trial of 5 starts takes their place. The reasons, what is given up and the trial's line stand in the exam's text, `g10-composition-criterion-DRAFT-2026-12-06.md` 5.7, last dated line. This overrules sections 3 to 5 wherever they ask for practice starts before the exam.

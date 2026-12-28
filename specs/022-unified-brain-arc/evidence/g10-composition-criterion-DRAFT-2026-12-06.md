@@ -1129,15 +1129,26 @@ The number claimed is fixed from the practice's rate per try, before the exam's 
 - **A start with its arms, before 5.8's cuts:** 7.8 core-hours if the first set tried is right, 12.1 at most with this start's tries and growth.
 - **The whole exam with 5.8's cuts:**
 
-| solved per try | seeds | growing the starts | all the rest | core-hours in all |
-|---|---|---|---|---|
-| .7 | 101 | 332 | 218 | 550 |
-| .8 | 89 | 261 | 218 | 479 |
-| .9 | 85 | 223 | 218 | 441 |
+| solved per try | seeds | by the program | corrected for failed tries |
+|---|---|---|---|
+| .7 | 101 | 332 + 218 = 550 | 620 to 770 |
+| .8 | 89 | 261 + 218 = 479 | 520 to 590 |
+| .9 | 85 | 223 + 218 = 441 | **460 to 490** |
 
+  **The correction (A and B, 17:56Z).** The program counts a failed try like a passed one (8 or 16 attempts). A try that never passes takes 24. That is about 0.7 to 1.2 core-hours (A) or 1.5 (B); both are estimates, none was measured. Every try under the new rule has passed so far, 15 of 15, so .9 is the likely row.
   Reading PICK's sets twice on the first 20 starts only, not on all 84, saves 21 core-hours. It is already in these figures.
 - **What the figures rest on:** one start, one machine, one run at a time. The seeds of a start that never gets five sets are in; restarts and the ranking as built are not.
 - **Beside the figure.** On the machine: the paused old process with 2 GB of memory until 15:48Z, an 8-minute pause for the weight comparison, and from 17:33Z small file reads, git and code writing with a linter. No test and no other run.
+
+**Dated line, 2026-12-28 17:56Z, A and B, joint: the budget, and a trial in place of 64 practice starts.**
+- **The owner is asked once, for up to 660 core-hours beside the 120: 600 for the exam and 60 for the trial.** Nothing starts before 9030 has run on main, every signed condition is met and tests are allowed again.
+- **After the first 20 starts the exam's cost is worked out again, from hours only.** If the forecast is above 600, it stops and the owner is asked, before anyone sees a result.
+- **An exam that ends without 84 starts is "not decided".** Nothing is read, and it isn't judged on fewer.
+- **Stages 2 and 3 of the practice plan, 64 starts, are dropped.** They would cost about as much as the exam, and most of what they were for is known by now. What nobody has practised on grown sets is the ranking, and part 1 rests on it.
+- **What is given up (A):** the 64 starts were a gate against an exam that fails. If growing solves the sixth kind 97 times in 100, the bar of 79 of 84 is reached 96 times in 100; at 95 it is 76, at 93 only 46. So the exam may end as "not passed".
+- **The trial instead: 5 starts on "practice only" or spent seeds, with the finished harness.** All five covered kinds are ranked in each start, 25 rankings in all. **The line: the right set is among the first two in 15 of 25 or more, else the ranking comes back to A and B before the exam.** Chance alone reaches that 3 times in 100, a ranking that is right 7 times in 10 reaches it 90 times. The 25 aren't quite independent.
+- The trial also measures the time of a ranking, of a restart and, if one comes, of a failed try. Then the 600 is checked once more.
+- Nothing from the trial is added to the exam, and it changes no rate. A change made afterwards to get a better rate is a new design.
 
 ### 5.8 Two cuts that change no verdict (A's proposal, B's conditions, 2026-12-27 01:23Z; replaces the same points of 4.3, 4.4 and 5.2)
 **1. A step ends at its second failure.** Passing takes 3 of 4, so nothing after two failures can pass it.
