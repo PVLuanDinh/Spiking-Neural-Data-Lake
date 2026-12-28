@@ -1693,7 +1693,12 @@ class Grower:
                 if r["unit_id"] in kept:
                     batches.setdefault(r["batch_id"], []).append(r)
             before = {u.unit_id for u in learner.segment}
-            learner.trial_take_up(list(batches.values()))
+            try:
+                learner.trial_take_up(list(batches.values()))
+            except BaseException:  # as in `run`: the copy is dropped, never kept
+                self._held[problem_id]["faulted"] = True
+                learner.trial_discard()
+                raise
             self._held[problem_id]["since"] = tuple(
                 u for u in learner.segment if u.unit_id not in before
             )

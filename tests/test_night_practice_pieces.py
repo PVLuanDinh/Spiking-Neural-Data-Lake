@@ -15,6 +15,7 @@ from test_r2_replay_hydration import _close_for_restart
 
 from snn_data_lake.engine.brain import Brain
 from snn_data_lake.growth import growth_loop as gl
+from snn_data_lake.growth.grower import AdmissionRefused
 from snn_data_lake.instruments import shared_home as sh
 from snn_data_lake.readout import taught_problems as tp
 from snn_data_lake.substrate import home
@@ -317,7 +318,11 @@ def test_three_starts_without_an_attempt_stop_practice_until_the_pieces_are_larg
             brain.close()
 
 
-def test_an_error_in_a_piece_is_shown_and_its_trial_is_not_taken_up_again(monkeypatch):
+@pytest.mark.parametrize("stopped_again", [False, True])
+def test_an_error_in_a_piece_is_shown_and_its_trial_is_not_taken_up_again(
+    monkeypatch, stopped_again
+):
+    """Also not when the start after the error ends before it wrote the trial off (reviewer E)."""
     _exams(monkeypatch, PASSES)
     with home.throwaway_home():
         brain = _made(None)
@@ -341,11 +346,44 @@ def test_an_error_in_a_piece_is_shown_and_its_trial_is_not_taken_up_again(monkey
         assert brain.state()["night_practice"] == {"fault": "RuntimeError: boom"}
         assert not brain._night_practice.running and brain._practice_rest is None
         brain.close()
+        if stopped_again:
+            practice = _pieces(50)
+            brain = _made(practice)
+            _live(brain, lambda: practice.running)
+            assert TWO not in brain.grower.problems  # the first rest: before the pose
+            brain.close()
         practice = _pieces(50)
         brain = _made(practice)
         try:
             _live(brain, lambda: TWO in brain.grower.problems)
             _live(brain, lambda: sh.outcome(brain, TWO)["batches_lost"] == 1)
+        finally:
+            brain.close()
+
+
+def test_a_refusal_while_a_trial_is_taken_up_ends_that_problem_alone(monkeypatch):
+    """The brain can still learn: not "brain lost", which would stop practice (reviewer E)."""
+    _exams(monkeypatch, PASSES)
+    with home.throwaway_home():
+        brain = _made(None)
+        _solve_one_first(brain)
+        brain._night_practice = _pieces(5)
+        _live(brain, lambda: brain._g9_trial and any(ids for _, ids in brain._g9_trial["ops"]))
+        brain.close()
+        brain = _made(_pieces(50))
+
+        def refused(self, units, rows, ticket):
+            raise AdmissionRefused("refused")
+
+        monkeypatch.setattr(gl.CanonicalGrowthAdapter, "admit", refused)
+        try:
+            _live(brain, lambda: brain.grower.ledger.run_ended(TWO))
+            assert sh.outcome(brain, TWO)["result"] == sh.REFUSED
+            assert brain._g9_trial is None and brain._r2_fault is None
+            _live(brain, lambda: brain._asleep)
+            while brain._asleep:
+                brain.tick()
+            assert brain._practice_fault is None
         finally:
             brain.close()
 
