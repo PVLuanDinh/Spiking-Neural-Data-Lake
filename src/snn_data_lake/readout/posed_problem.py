@@ -118,6 +118,10 @@ CORRECT_OPS = ("correct", "correct_held")
 #: the rule step (docs/handoff/rule-correction-1228/DESIGN-1228-r2.md): the teacher names a case by words, and every
 #: saved text of it gets the new answer in one row. Same expiry, same lock.
 RULE_OPS = ("correct_rule", "correct_rule_held", "correct_rule_undo")
+#: LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1228-r3.md): a problem whose saved reader was refused at a restart was
+#: taught its journaled lessons again (`relearn`), or tried and failed its check (`relearn_failed`). Records, not
+#: recipes: boot never repeats the lessons. P3 DISPOSITION (2026-12-28): no live caller (RELEARN_LIVE); expires 2027-02-28.
+RELEARN_OPS = ("relearn", "relearn_failed")
 #: k of the plan row: a rule change rests on at least this many saved texts with the same old and new answer
 RULE_TEXTS = 3
 #: of the never-taught texts outside the case, at most this share may change its answer
@@ -308,6 +312,42 @@ COMMIT_FIELDS = frozenset(
 
 def _count(v):
     return type(v) is int and v >= 0
+
+
+def _relearn_ok(value):
+    """Field shapes of the two rows of `Brain.relearn_posed`."""
+
+    def sha(v):
+        return type(v) is str and len(v) == 64 and all(c in "0123456789abcdef" for c in v)
+
+    def part(v):  # [some, of all]
+        return type(v) is list and len(v) == 2 and all(map(_count, v)) and v[0] <= v[1] > 0
+
+    keys = {"op", "problem_id", "check", "attempts", "saved"}
+    if not (
+        part(value.get("check"))
+        and part(value.get("saved"))
+        and type(value.get("attempts")) is list
+        and all(type(a) is bool for a in value["attempts"])
+    ):
+        return False
+    if value["op"] == "relearn_failed":
+        return (
+            set(value) == keys | {"population", "code", "lost", "groups"}
+            and all(sha(value[k]) for k in ("population", "code"))
+            and type(value["lost"]) is list
+            and all(map(_count, value["lost"]))
+            and type(value["groups"]) is list
+            and all(type(g) is str for g in value["groups"])
+        )
+    return (
+        set(value) == keys | {"was", "reader", "saved_was", "same_as_solved", "failed_before"}
+        and (value["was"] is None or sha(value["was"]))
+        and sha(value["reader"])
+        and (value["saved_was"] is None or _count(value["saved_was"]))
+        and value["same_as_solved"] in (True, False, None)
+        and _count(value["failed_before"])
+    )
 
 
 def _bracket_mark_ok(value):
@@ -1229,6 +1269,10 @@ def posed_source(value):
         need(type(value.get("problem_id")) is str and value["problem_id"], "problem identity")
         need(_bracket_mark_ok(value), f"{value['op']} fields")
         return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    if type(value) is dict and value.get("op") in RELEARN_OPS:
+        need(type(value.get("problem_id")) is str and value["problem_id"], "problem identity")
+        need(_relearn_ok(value), f"{value['op']} fields")
+        return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
     need(
         type(value) is dict
         and value.get("op")
@@ -2065,7 +2109,14 @@ SOLVED_LEARNED = "SOLVED-LEARNED"
 #: Q4 (A+B): one install per night until a timing row sizes it
 CONSOLIDATE_PER_NIGHT = 1
 #: factory entries written by rows AFTER the bind (never bind fields)
-POST_BIND_MARKS = ("composite_solved", "installed", "corrections", "rule_undo", "path_held")
+POST_BIND_MARKS = (
+    "composite_solved",
+    "installed",
+    "corrections",
+    "rule_undo",
+    "path_held",
+    "relearned",
+)
 #: teach_cap's registered source (A+B 2026-12-07 11:05Z item 3 owed line 1; per-problem 11:14Z): 400
 #: teach EPOCHS, the L1 cap of amendment A1 (c1040d31, stated before data). The door counts teach
 #: EVENTS (one learn_part_d_episode = one item), so a bind's cap is teach_cap_for(problem, seed)
@@ -5357,6 +5408,47 @@ class PosedActor:
             "(eligibility row r1: refused, never replayed under the new rule)",
         )
         return staged
+
+
+def growth_exam(factory):
+    """The exam that a problem's binding names ("exam.v1", "exam.v2"), or None."""
+    fix = (factory.get("engine_binding") or {}).get("growth_fix") or {}
+    return fix["check"] if fix.get("check") in ("exam.v1", "exam.v2") else None
+
+
+def exam_lessons(factory):
+    """How many lessons one attempt of a problem with a growth exam has."""
+    binding = factory["engine_binding"]
+    return sum(map(len, binding["schedule"][: binding["growth_fix"]["fit_epochs"]]))
+
+
+def relearn_check(actor):
+    """The check a plain problem was solved by, on `actor`'s held reads: (texts read, wrong ones). The growth exam
+    its binding names, else the validation split."""
+    from snn_data_lake.readout import taught_problems as tp
+
+    problem, seed = tp.growth_problem(actor.factory["problem_id"]), actor.factory["seed"]
+    if check := growth_exam(actor.factory):
+        reads = [
+            (
+                actor.read_held([[tp.combo_text(problem.family, item), "probe", None]]),
+                problem.label(seed, item),
+            )
+            for item in tp.exam_items(problem, seed, check)
+        ]
+    else:
+        reads = tp.read_split(
+            problem,
+            seed,
+            "validation",
+            lambda seen: (
+                actor.read_held([[t.text, t.role, None] for t in seen])
+                if seen[-1].role == "probe"
+                else None
+            ),
+        )
+    _need(reads, "RELEARN_CHECK: no text to judge this problem on")
+    return len(reads), sum(answer != label for answer, label in reads)
 
 
 def actor_context(actor):

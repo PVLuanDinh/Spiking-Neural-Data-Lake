@@ -1,0 +1,405 @@
+"""LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1228-r3.md): a solved problem whose saved reader
+was refused at a restart is taught its journaled lessons again and swapped in. Constructed homes
+only (seed 0); refused on the live home (RELEARN_LIVE). In the two-problem homes the fixture marks
+its readers solved after a few lessons, so the check is planted there; the single-problem home is
+learned and judged for real."""
+
+import json
+
+import pytest
+from test_g5_correction import PID, _solved
+from test_g9_posed_actor import _bind, _tamper_behaviour, _teach
+from test_g10_alpha_route import Q
+from test_g10_composite_port import _bind_q, _quiet_parts
+from test_multi_problem_port_2b import _port_brain
+from test_multi_problem_port_2di import _bind_b, _pop, _two
+from test_r2_replay_hydration import _close_for_restart, _private_brain
+
+from snn_data_lake.growth.grower import SOLVE_SNAPSHOT_KIND
+from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
+from snn_data_lake.readout import posed_problem as pp
+from snn_data_lake.readout.posed_problem import PosedRefused
+from snn_data_lake.substrate import home
+
+A, B = "ii.xor", "ii.twin"
+
+
+def _again(brain, **kw):
+    """The next boot of this home, in this process."""
+    from snn_data_lake.engine.brain import make_brain
+
+    if not getattr(brain, "_r2_draft_closed", False):
+        _close_for_restart(brain)
+    return make_brain(seed=0, persist=True, **kw)
+
+
+def _refused(brain, pid, **kw):
+    """The next boot, which refuses the saved reader of `pid`."""
+    assert brain._flush_interaction_learner()
+    _close_for_restart(brain)
+    _tamper_behaviour(pid)
+    brain = _again(brain, **kw)
+    assert list(brain._g9_refused) == [pid] and brain._r2_fault is None
+    return brain
+
+
+def _rows(pid):
+    from snn_data_lake.substrate.learner_events import scan_learner_events
+
+    events = scan_learner_events(("posed_problem",))[0]
+    return [v for v in (json.loads(e["source"]) for e in events) if v["problem_id"] == pid]
+
+
+def _ops(pid):
+    return [v["op"] for v in _rows(pid)]
+
+
+def _plant(monkeypatch, wrong=0):
+    monkeypatch.setattr(pp, "relearn_check", lambda actor: (32, wrong))
+
+
+@pytest.fixture
+def one():
+    """One problem really learned (event.v3/vrls160), solved, and refused at the next boot."""
+    with _private_brain() as (brain, _):
+        actor = _solved(brain, PID, pp.READER_CODE_VRLS)
+        was = (actor._learner_mark(), list(actor.port.weights), actor.teaches)
+        brain = _refused(brain, PID)
+        yield brain, was
+        if not getattr(brain, "_r2_draft_closed", False):
+            brain.close()
+
+
+@pytest.fixture
+def two(request):
+    """Two problems in one shared population, both solved; the first, refused at the next boot."""
+    with _port_brain() as (brain, _):
+        late = getattr(request, "param", False)
+        _, a, b = _two(brain, solve=not late)
+        if late:  # lessons of the first problem on both sides of the second one's birth
+            _teach(brain, a)
+            brain._g9_apply_source({"op": "solved", "problem_id": A})
+        else:
+            _teach(brain, b)
+        brain._g9_apply_source({"op": "solved", "problem_id": B})
+        was = a._learner_mark()
+        brain = _refused(brain, A, multi_problem_port=True)
+        yield brain, was
+        if not getattr(brain, "_r2_draft_closed", False):
+            brain.close()
+
+
+def test_it_comes_back_with_the_same_weights_and_survives_a_restart(one):
+    brain, was = one
+    kept = brain._g9_refused[PID]["carrier"]
+    row = brain.relearn_posed(PID)
+    actor = brain._g9_actors[PID]
+    assert (actor._learner_mark(), list(actor.port.weights), actor.teaches) == was
+    assert row["check"][0] == 0 and row["saved"][0] == row["saved"][1] > 0
+    assert row["reader"] == was[0] and row["saved_was"] == row["saved"][0] and not brain._g9_refused
+    assert home.load_state(f"posed_replaced.{PID}.{row['was']}.json") is not None and kept
+    (mark,) = actor.factory["relearned"]
+    assert brain.posed_port_report()["relearned"] == {PID: [mark]}
+    with pytest.raises(PosedRefused, match="RELEARN_NOT_REFUSED"):
+        brain.relearn_posed(PID)
+    after = _again(brain)
+    try:
+        assert after._r2_fault is None and not after._g9_refused
+        assert after._g9_actors[PID]._learner_mark() == was[0]
+        assert after.posed_port_report()["relearned"] == {PID: [mark]}
+    finally:
+        after.close()
+
+
+@pytest.mark.parametrize("two", [False, True], indirect=True)
+def test_the_first_of_two_problems_is_learned_on_the_units_of_its_time(two, monkeypatch):
+    """A 17:35Z point 1: its lesson rows name fewer return connections than there are today."""
+    brain, was = two
+    _plant(monkeypatch)
+    masks = [len(v["return_mask"]) for v in _rows(A) if v["op"] == "teach"]
+    assert min(masks) < len(brain._g9_population.learned.rows)
+    before, other = _pop(brain), brain._g9_actors[B].state_dict()
+    brain.relearn_posed(A)
+    actor = brain._g9_actors[A]
+    assert actor._learner_mark() == was and actor.population is brain._g9_population
+    assert _pop(brain) == before and brain._g9_actors[B].state_dict() == other
+    assert not brain._g9_population.judged  # the out-of-trial guard is on again
+    assert brain._r2_fault is None
+
+
+def test_a_failed_check_changes_nothing_and_is_not_asked_again(two, monkeypatch):
+    brain, _ = two
+    _plant(monkeypatch, wrong=3)
+    before, entry = _pop(brain), json.dumps(brain._g9_refused[A], default=repr)
+    with pytest.raises(PosedRefused, match="RELEARN_FAILED: ii.xor got 3 of 32"):
+        brain.relearn_posed(A)
+    assert _pop(brain) == before and json.dumps(brain._g9_refused[A], default=repr) == entry
+    assert _ops(A)[-1] == "relearn_failed" and brain._r2_fault is None
+    _plant(monkeypatch)
+    with pytest.raises(PosedRefused, match="RELEARN_SAME_AGAIN"):
+        brain.relearn_posed(A)
+    after = _again(brain, multi_problem_port=True)
+    try:  # the failed try is no event the kept carrier missed
+        assert after._r2_fault is None and after._g9_refused[A]["skipped"] == 0
+        monkeypatch.setattr(pp, "_source_receipt", lambda: {"another": "build"})
+        assert after.relearn_posed(A)["failed_before"] == 1
+    finally:
+        after.close()
+
+
+@pytest.mark.parametrize("loads", [False, True])
+@pytest.mark.parametrize("later", [False, True])
+def test_a_boot_from_a_save_before_the_row_refuses_only_this_problem(loads, later, monkeypatch):
+    """B 17:32Z change 2, A 17:35Z point 2: also if the old carrier loads, and with a later bind."""
+    with _port_brain() as (brain, _):
+        _two(brain)
+        brain._g9_apply_source({"op": "solved", "problem_id": B})
+        assert brain._flush_interaction_learner()
+        whole = home.load_state("interaction_learner.json")
+        brain = _refused(brain, A, multi_problem_port=True)
+        assert brain._flush_interaction_learner()  # the refusal itself is on record
+        old = whole if loads else home.load_state("interaction_learner.json")
+        _plant(monkeypatch)
+        brain.relearn_posed(A)
+        if later:
+            _bind_b(brain, first=20, problem_id="i.S0C0")
+        _close_for_restart(brain)
+        assert home.save_state("interaction_learner.json", old)
+        brain = _again(brain, multi_problem_port=True)
+        assert brain._r2_fault is None and list(brain._g9_refused) == [A]
+        assert ("i.S0C0" in brain._g9_actors) is later and B in brain._g9_actors
+        assert brain._g9_refused[A]["skipped"] == 1
+        brain.relearn_posed(A)  # and it can be learned again, beside the later problem
+        assert not brain._g9_refused and _ops(A).count("relearn") == 2
+        assert len(brain._g9_actors[A].factory["relearned"]) == 2
+        brain.close()
+
+
+def test_a_checkpoint_that_fails_after_the_row_closes_learning(one, monkeypatch):
+    brain, _ = one
+    with monkeypatch.context() as patch, pytest.raises(RuntimeError, match="was not written"):
+        patch.setattr(brain, "_flush_interaction_learner", lambda: False)
+        brain.relearn_posed(PID)
+    assert brain._r2_fault["phase"] == "relearn" and _ops(PID)[-1] == "relearn"
+    after = _again(brain)
+    try:
+        assert after._r2_fault is None and list(after._g9_refused) == [PID]
+        assert after.relearn_posed(PID)["op"] == "relearn"
+    finally:
+        after.close()
+
+
+def test_a_brain_that_changed_meanwhile_is_left_alone(two, monkeypatch):
+    brain, _ = two  # chat may learn meanwhile (A 17:39Z change 2); the units may not
+
+    def check(actor):
+        brain._g9_population.learned.weights[0] += 0.5
+        return 32, 0
+
+    monkeypatch.setattr(pp, "relearn_check", check)
+    with pytest.raises(PosedRefused, match="RELEARN_MOVED"):
+        brain.relearn_posed(A)
+    assert list(brain._g9_refused) == [A] and "relearn" not in _ops(A)
+
+
+def test_what_can_not_simply_be_repeated_is_refused_by_name(one, monkeypatch):
+    brain, _ = one
+    entry, real = brain._g9_refused[PID], brain._g9_refused
+    for held in ({"unsynced": 1}, {"context": {"problem_id": PID}}):
+        brain._g9_refused = {PID: {**entry, **held}}
+        with pytest.raises(PosedRefused, match="RELEARN_CHAT_HELD"):
+            brain.relearn_posed(PID)
+    brain._g9_refused = real
+    from snn_data_lake.substrate import learner_events
+
+    scan, n = learner_events.scan_learner_events, len(_ops(PID))
+    for op, name in (("correct", "CORRECTED"), ("consolidate", "INSTALLED"), (None, "OPEN")):
+
+        def other(kinds, op=op):
+            events, *rest = scan(kinds)
+            last = json.loads(events[-1]["source"])
+            assert last["op"] == "solved"
+            more = [] if op is None else [events[-1]]
+            source = json.dumps({**last, "op": op or "read"})
+            return [*events[:-1], *more, {**events[-1], "source": source}], *rest
+
+        with monkeypatch.context() as patch:
+            patch.setattr(learner_events, "scan_learner_events", other)
+            with pytest.raises(PosedRefused, match=f"RELEARN_{name}"):
+                brain.relearn_posed(PID)
+    assert len(_ops(PID)) == n and list(brain._g9_refused) == [PID]
+
+
+def test_a_missing_shared_population_and_a_missing_carrier(two, monkeypatch):
+    brain, _ = two
+    _plant(monkeypatch)
+    population = brain._g9_population
+    brain._g9_population = None
+    with pytest.raises(PosedRefused, match="RELEARN_POPULATION"):
+        brain.relearn_posed(A)
+    brain._g9_population = population
+    brain._g9_refused[A]["carrier"] = None  # the first carrier held the units, so none was kept
+    assert brain.relearn_posed(A)["was"] is None and A in brain._g9_actors
+
+
+def test_the_live_home_refuses(one, monkeypatch):
+    brain, _ = one
+    monkeypatch.setattr(brain, "_g9_on_live_home", lambda: True)
+    with pytest.raises(PosedRefused, match="RELEARN_LIVE"):
+        brain.relearn_posed(PID)
+    assert list(brain._g9_refused) == [PID]
+
+
+def test_a_night_learns_one_refused_problem_and_nothing_else(monkeypatch):
+    from types import SimpleNamespace
+
+    from snn_data_lake.instruments import shared_home
+
+    done = []
+    brain = SimpleNamespace(
+        _g9_port_mode=True,
+        _append_budget=1,
+        _g9_refused={"b": 1, "a": 1},
+        relearn_posed=done.append,
+    )
+    shared_home.night_practice([], 0, relearn=True)(brain)
+    assert done == ["a"]
+    with pytest.raises(RuntimeError, match="_g9_refused is set"):  # off, as before
+        shared_home.night_practice([], 0)(brain)
+    with pytest.raises(ValueError, match="relearn"):
+        shared_home.night_practice([], 0, piece=8, relearn=True)
+
+
+def test_an_exam_v2_problem_needs_three_of_four_with_the_fourth(two, monkeypatch):
+    """B change 5: the attempts since the last new units, earlier ones judged where they ended."""
+    brain, _ = two
+    seen = []
+    monkeypatch.setattr(pp, "growth_exam", lambda factory: "exam.v2")
+    monkeypatch.setattr(pp, "exam_lessons", lambda factory: 1)
+    monkeypatch.setattr(pp, "relearn_check", lambda actor: seen.append(actor.teaches) or (32, 0))
+    with pytest.raises(PosedRefused, match=r"RELEARN_FAILED.*attempts right: \[True\]"):
+        brain.relearn_posed(A)  # one lesson, so one attempt: never the four that the exam asks
+    assert seen == [1] and _rows(A)[-1]["attempts"] == [True]
+
+
+@pytest.mark.parametrize(
+    ("wrong_at", "attempts", "passes"),
+    [((2,), 4, True), ((1, 2), 4, False), ((4,), 4, False), ((4,), 5, True), ((5,), 5, False)],
+)
+def test_the_rule_of_exam_v2_decides_with_its_fifth_attempt(
+    wrong_at, attempts, passes, monkeypatch
+):
+    with _port_brain() as (brain, _):
+        _, _, a = _bind(brain, n=3)
+        for _ in range(attempts):
+            _teach(brain, a)
+        brain._g9_apply_source({"op": "solved", "problem_id": A})
+        brain = _refused(brain, A, multi_problem_port=True)
+        monkeypatch.setattr(pp, "growth_exam", lambda factory: "exam.v2")
+        monkeypatch.setattr(pp, "exam_lessons", lambda factory: 1)
+        monkeypatch.setattr(pp, "relearn_check", lambda actor: (32, int(actor.teaches in wrong_at)))
+        if passes:
+            brain.relearn_posed(A)
+        else:
+            with pytest.raises(PosedRefused, match="RELEARN_FAILED"):
+                brain.relearn_posed(A)
+        want = [k not in wrong_at for k in range(1, attempts + 1)]
+        assert _rows(A)[-1]["attempts"] == want and (A in brain._g9_actors) is passes
+        brain.close()
+
+
+def test_the_second_problem_hears_the_first_as_it_was(monkeypatch):
+    """The first one's lessons are not repeated: its frozen connections get today's weights."""
+    with _port_brain() as (brain, _):
+        _, _, a = _bind(brain, n=3)
+        for _ in range(4):
+            _teach(brain, a)
+        brain._g9_apply_source({"op": "solved", "problem_id": A})
+        _, _, b = _bind_b(brain)
+        _teach(brain, b)
+        _teach(brain, b)
+        brain._g9_apply_source({"op": "solved", "problem_id": B})
+        was = b._learner_mark()
+        brain = _refused(brain, B, multi_problem_port=True)
+        rows, today = brain._relearn_rows(B), brain._g9_population.state()
+        got = []
+        for given in (today, None):  # None: the control, start weights
+            stand = brain._relearn_stand_in()
+            stand._relearn_lessons(B, rows, given)
+            got.append(list(stand._g9_population.learned.weights))
+        assert got[0] == today["learned"]["weights"] != got[1]
+        _plant(monkeypatch)
+        brain.relearn_posed(B)
+        assert brain._g9_actors[B]._learner_mark() == was
+        brain.close()
+
+
+@pytest.mark.parametrize("moved", [False, True])
+def test_a_solved_group_that_hears_it_is_asked_as_at_a_retire(moved, monkeypatch):
+    from snn_data_lake.engine.brain import Brain
+
+    real, asked = Brain._g9_composite_retire_check, []
+
+    def check(self, cid, copies):
+        asked.append((cid, self._g9_actors[A] is not None, real(self, cid, copies)[1]))
+        return 1, ("composite held items changed", {}) if moved else None
+
+    with _port_brain() as (brain, _):
+        _quiet_parts(brain)
+        _bind_q(brain)
+        for pid in (A, B, Q):
+            brain._g9_apply_source({"op": "solved", "problem_id": pid})
+        brain = _refused(brain, A, multi_problem_port=True)
+        _plant(monkeypatch)
+        monkeypatch.setattr(Brain, "_g9_composite_retire_check", check)
+        if moved:
+            with pytest.raises(PosedRefused, match=r"answers changed: \['"):
+                brain.relearn_posed(A)
+            assert _rows(A)[-1]["groups"] == [Q]
+        else:
+            brain.relearn_posed(A)
+        assert asked == [(Q, True, None)]  # the real check, on real reads, finds nothing changed
+        brain.close()
+
+
+def test_a_saved_text_that_was_right_at_the_solve_must_be_right_again(two, monkeypatch):
+    """A 17:39Z change 1: a later pose would refuse a home that lost one. Texts that were wrong at
+    the solve are no bar: this fixture's reader has some of both."""
+    from snn_data_lake.growth.growth_loop import held_items
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    brain, _ = two
+    _plant(monkeypatch)
+    n = len(brain._g9_actors[B].saved_episodes())
+    monkeypatch.setattr(brain, "_relearn_snapshots", lambda pid: ([True] * n, {"x"}))
+    with pytest.raises(PosedRefused, match="RELEARN_FAILED"):
+        brain.relearn_posed(A)
+    lost = _rows(A)[-1]["lost"]
+    assert 0 < len(lost) <= n
+    monkeypatch.setattr(pp, "_source_receipt", lambda: {"another": "build"})
+    must = [k not in lost for k in range(n)]
+    monkeypatch.setattr(brain, "_relearn_snapshots", lambda pid: (must, {"x"}))
+    row = brain.relearn_posed(A)
+    assert row["saved"] == [n - len(lost), n] and row["same_as_solved"] is False
+    assert row["saved_was"] == n - len(lost)  # the refused reader could still be read
+    assert list(held_items(brain, PROBLEMS[A], 0)) == must
+
+
+def test_the_grower_s_solve_snapshots_are_what_is_read(one):
+    brain, _ = one
+    assert brain._relearn_snapshots(PID) == ([], set())
+    ledger = Ledger(home.knowledge_path(), BudgetValues(52, None))
+    for items, digest in (([True, False, False], "d1"), ([False, True, False], "d2")):
+        ledger.record_event(
+            {
+                "kind": SOLVE_SNAPSHOT_KIND,
+                "problem_id": PID,
+                "items": items,
+                "items_false": 2,
+                "reader": "fixture",
+                "digest": digest,
+                "route": "loop",
+                "max_abs_out": 0.0,
+            }
+        )
+    assert brain._relearn_snapshots(PID) == ([True, True, False], {"d1", "d2"})
