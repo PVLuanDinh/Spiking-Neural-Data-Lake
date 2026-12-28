@@ -5,6 +5,7 @@ ever asks the web.
 Text: web-group-ready-DESIGN-1228.md (for reviewers A and B). Off by default.
 """
 
+import hashlib
 import inspect
 import json
 import os
@@ -149,6 +150,8 @@ def test_a_web_group_is_taught_marked_and_asked_and_a_restart_changes_nothing(tm
         part: {"ready": "web-line", "line": line, "reader": web_records.READER}
         for part, line in zip(PARTS, WEB["lines"], strict=True)
     }
+    listed = json.dumps([list(row) for row in EXAM_PROBLEMS[GROUP].items(0, "teach")])
+    assert first["mark"]["lessons"] == hashlib.sha256(listed.encode()).hexdigest()
     assert first["lesson"] == [[SAYS[a] for a in texts()[0][0][1]], [True, True]]
 
 
@@ -223,6 +226,44 @@ def test_a_group_whose_problem_does_not_state_its_facts_is_not_marked(learned, m
     monkeypatch.setitem(EXAM_PROBLEMS, GROUP, plain)
     with pytest.raises(PosedRefused, match="WEB_FACTS_UNSTATED"):
         mark(learned)
+
+
+def test_a_group_whose_lessons_never_state_one_of_the_four_pairs_is_not_marked(
+    learned, monkeypatch
+):
+    before = lake(learned)
+    rows = [lesson(*row) for row in texts()[0] if row[1] != (1, 0)]
+    monkeypatch.setitem(EXAM_PROBLEMS, GROUP, Problem(GROUP, "stated", lessons=rows))
+    with pytest.raises(PosedRefused, match="WEB_PAIRS_UNSTATED: .*yes, no"):
+        mark(learned)
+    assert lake(learned) == before and learned._g9_actors[GROUP].reader.solved is None
+
+
+@pytest.mark.parametrize("change", ["a word", "a label", "the order", "one lesson less"])
+def test_every_check_of_a_marked_group_refuses_another_list_of_lessons(mind, monkeypatch, change):
+    actor, rows = mind._g9_actors[GROUP], [lesson(*row) for row in texts()[0]]
+    monkeypatch.setattr(actor.reader, "solved", None)
+    marked = mind._g9_composite_solved({"op": "solved", "problem_id": GROUP})["composite_solved"]
+    monkeypatch.setitem(actor.factory, "composite_solved", marked)
+    monkeypatch.setattr(actor.reader, "solved", actor.reader.line_stamp())
+    before = checks(mind)
+    text, *said, label = rows[0]
+    other = {
+        "a word": [(f"{text} too", *said, label), *rows[1:]],
+        "a label": [(text, *said, LABELS[LABELS.index(label) ^ 1]), *rows[1:]],
+        "the order": rows[::-1],
+        "one lesson less": rows[1:],
+    }[change]
+    with monkeypatch.context() as m:
+        m.setitem(EXAM_PROBLEMS, GROUP, Problem(GROUP, "stated", lessons=other))
+        for check in (
+            lambda: mind._g9_composite_probe(GROUP, {}),
+            lambda: mind.held_output_record(GROUP),
+            lambda: held_items(mind, EXAM_PROBLEMS[GROUP], actor.factory["seed"]),
+        ):
+            with pytest.raises(PosedRefused, match=f"WEB_LESSONS_CHANGED: {GROUP}"):
+                check()
+    assert checks(mind) == before
 
 
 def test_the_living_brain_teaches_it_only_while_its_questions_are_ready(learned, monkeypatch):

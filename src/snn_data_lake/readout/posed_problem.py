@@ -1635,10 +1635,13 @@ def posed_source(value):
             and all(type(u) is int and u >= 0 for u in frozen)
             and frozen == sorted(set(frozen))
             and type(base) is dict
+            and type(base.get("lessons", ""))
+            is str  # a web group's own list of lessons, its sha256
             and (
-                set(base) == {"parts", "probe"}
+                set(base) - {"lessons"} == {"parts", "probe"}
                 # SRC DIGEST ROW one-way door: a port Brain's row names held_out.v1 and its key
-                or set(base) == {"parts", "probe", "digest_v", "held_out_key", "held_out_records"}
+                or set(base) - {"lessons"}
+                == {"parts", "probe", "digest_v", "held_out_key", "held_out_records"}
                 and base["digest_v"] == HELD_OUT_V
                 and type(base["held_out_key"]) is str
                 and base["held_out_key"]
@@ -2421,15 +2424,37 @@ def web_labels(factory, said):
     return [{"yes": yes, "no": no}[fact] for fact in said]
 
 
-def stated_answers(factory, seed):
-    """What a web group's two parts say on each lesson of its first round: the facts that the lesson itself
-    states. Every check of a web group asks this, so none reads the web, a record or the clock."""
+def _stated_problem(factory):
+    """A web group's problem: each of its lessons is a text, two facts and a label."""
     from snn_data_lake.readout.taught_problems import growth_problem
 
     problem = growth_problem(factory["problem_id"])
     _need(
         problem.kind == "stated",
         f"WEB_FACTS_UNSTATED: {problem.id}'s lessons don't state their two facts",
+    )
+    return problem
+
+
+def stated_lessons(factory):
+    """sha256 of the lessons as the program lists them now, for a web group's mark. Each pair of facts must
+    be among them: one that isn't would never be checked."""
+    lessons = _stated_problem(factory).items(factory["seed"], "teach")
+    pairs = set(itertools.product(("yes", "no"), repeat=2)) - {tuple(row[1:3]) for row in lessons}
+    missing = "; ".join(", ".join(pair) for pair in sorted(pairs))
+    _need(not pairs, f"WEB_PAIRS_UNSTATED: no lesson of {factory['problem_id']} states {missing}")
+    return hashlib.sha256(json.dumps(lessons).encode()).hexdigest()
+
+
+def stated_answers(factory, seed):
+    """What a web group's two parts say on each lesson of its first round: the facts that the lesson itself
+    states. Every check of a web group asks this, so none reads the web, a record or the clock. The list
+    of lessons lives in the program: a marked group refuses another one than its mark names."""
+    problem = _stated_problem(factory)
+    marked = (factory.get("composite_solved") or {}).get("lessons")
+    _need(
+        marked is None or marked == stated_lessons(factory),
+        f"WEB_LESSONS_CHANGED: {problem.id} was marked on another list of lessons",
     )
     return [web_labels(factory, item[1:3]) for item in problem.items_in_order(seed, "teach", 1)]
 

@@ -9498,7 +9498,7 @@ class Brain:
         Posing and teaching a composite with unsolved parts stays allowed; only the mark is refused.
         The parts of a web group are questions: there `web_records.ready` stands for solved, and the row
         keeps each part's line and the page reader's sha256."""
-        from snn_data_lake.readout.posed_problem import WEB_LINE_READY, _need
+        from snn_data_lake.readout.posed_problem import WEB_LINE_READY, _need, stated_lessons
         from snn_data_lake.sensorimotor import web_records
 
         actor = (self._g9_actors or {}).get(value.get("problem_id"))
@@ -9521,6 +9521,8 @@ class Brain:
             },
             "probe": list(self._g9_composite_probe(value["problem_id"], {})),
         }
+        if lines:
+            solved["lessons"] = stated_lessons(actor.factory)
         if actor.shared:  # SRC DIGEST ROW one-way door: a port Brain's row carries held_out.v1
             from snn_data_lake.readout.posed_problem import HELD_OUT_V, platform_key
 
