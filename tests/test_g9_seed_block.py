@@ -4,6 +4,8 @@ Only grid seeds that are never claimed for a run are used: 672000, and the neigh
 675008. Throwaway homes, problem c1d.
 """
 
+import contextlib
+
 import numpy as np
 import pytest
 import test_module_home_isolation
@@ -168,6 +170,29 @@ def test_an_arm_that_could_need_64_batches_is_refused_before_it_is_taught(monkey
                 _arm().check_batches(brain, ("c1d",))
         finally:
             brain.close()
+
+
+def test_a_controls_batches_are_counted_under_its_own_switch(monkeypatch):
+    on, seen = [], []
+
+    @contextlib.contextmanager
+    def switch(brain, pid):
+        on.append(pid)
+        yield
+        on.clear()
+
+    control = g9_arms.Control(
+        check=lambda *_: {}, teach=switch, pose=lambda b, p, kw: seen.append(list(on)) or kw
+    )
+    monkeypatch.setitem(g9_arms.CONTROL_MODULES, "T", __name__)
+    monkeypatch.setattr(g9_arms, "control_of", lambda module, arm_id: control)
+    with home.throwaway_home():
+        brain = make_brain(seed=SEED, persist=True)
+        try:
+            _arm("T").check_batches(brain, ("c1d",))
+        finally:
+            brain.close()
+    assert seen == [["c1d"]] and on == []
 
 
 def test_a_run_refuses_too_many_batches_before_the_first_teach(monkeypatch):
