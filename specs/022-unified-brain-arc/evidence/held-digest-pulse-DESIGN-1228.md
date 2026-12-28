@@ -47,6 +47,8 @@ and look harmless.
 - No code in the engine compares a digest from the lake today, but one: the practice list of the web lookup (off, not on main)
   compares the group's digest with the one on an old answer. After this change each such answer is worked out again once.
   That is harmless, and we leave that code alone.
+- An older build knows no form mark. Where it compares a `v2:` digest with its own, it finds them different. That is the safe
+  direction (F).
 - `part_reads` on a lesson's row keeps the first 16 characters of a part's digest: now `v2:` and 13 characters. Nobody compares
   them. Such a short piece can't be judged by `held_digest_check` and is never compared across builds (A).
 - `composite_held_digest` (`engine/brain.py`), the digest over a group's and its parts' digests, changes with this too and has
