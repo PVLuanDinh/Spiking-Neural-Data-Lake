@@ -1,6 +1,6 @@
 # The slow leak read again with the repaired reader: the counted row (G5, 2026-12-28)
 
-r1. Text signed by B (05:08Z) and A (05:09Z) on r0 (6e57d5b1f); r1 holds only their edits. Not frozen: no block is claimed, and the scripts refuse every block seed until it is.
+r1. Text signed by B (05:08Z) and A (05:09Z) on r0 (6e57d5b1f); r1 holds only their edits. FROZEN r2: see the last section.
 It answers row 3 of docs/handoff/G5-LEAK-MASK-OWED-1224.md. A pass does not turn the mask on; that needs row 2's refusals and
 the owner's own yes.
 
@@ -66,3 +66,15 @@ canary/ holds the fixture seed's three rows; the run repeats them byte for byte 
 ## Order
 1. A and B on this text. 2. The seed keeper claims 16 seeds (proposed: 261401-261416). 3. Freeze: BLOCK, SLOW_COUNT, SEEDS, PINS
 and SRC_TREE filled and nothing else changed; this text names the commit beside SRC_TREE and says whether it is on main. 4. A and B sign the freeze. 5. One run, one read, both sign the result.
+
+## Freeze (r2, 2026-12-28)
+- **Block:** 261401-261416, held for this row at SEEDS.md line 270. Nothing is drawn before A and B sign this section.
+- **Is the block free?** The keeper read main 0a63fdfd5, this branch, the lanes' ticket and research text files and the memory
+  folders. This thread searched the heads of all 486 branches on GitHub on 2026-12-28: these seeds appear only in this plan,
+  and no text or script names a range ending at 261400, 261440 to 261499 or 261500 to 261599.
+  Not searched: the PC's other lanes, its binary files and its run outputs.
+- **Filled:** BLOCK (row.py.txt, read.py.txt), SEEDS (run.sh.txt), SLOW_COUNT (from the mask's own seed; no brain made or taught;
+  the same line gives the 8 rehearsal seeds' recorded counts), PINS and SRC_TREE.
+- **SRC_TREE** e96954284f89 is `src/` at 4f9157675 (batch 14, PR 215). That commit is not on main.
+- **One change beyond those five:** `read.py.txt --selftest` now empties PINS and SRC_TREE itself before it checks the "no freeze"
+  refusal. Without that line it failed on the frozen file. The reading code is unchanged. Self-test passes.

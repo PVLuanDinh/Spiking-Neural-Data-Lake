@@ -20,7 +20,7 @@ import numpy as np
 
 SLOW = {"frac": 0.25, "decay": 0.99}
 WAKE = 50
-DEV, FIXTURE, BLOCK = range(261003, 261011), (3,), ()  # BLOCK: filled at the freeze; empty, every block seed is refused
+DEV, FIXTURE, BLOCK = range(261003, 261011), (3,), range(261401, 261417)  # BLOCK: single use
 # config -> (problem, epochs, reader_code, arm, taught by label_margin_v1 + band + cap, shuffled labels)
 CONFIGS = {
     "gain.f64": ("i.S1C0.f64", 60, "event.v3/vrls160", "RSTDP_D", False, False),

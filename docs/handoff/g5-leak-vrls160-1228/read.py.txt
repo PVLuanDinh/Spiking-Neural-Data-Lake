@@ -9,7 +9,13 @@ import statistics
 import sys
 import tempfile
 
-BLOCK, SLOW_COUNT, PINS, SRC_TREE = (), {}, {}, None
+BLOCK = range(261401, 261417)
+SLOW_COUNT = dict(zip(BLOCK, (76, 63, 54, 86, 70, 65, 76, 66, 57, 62, 73, 66, 61, 67, 67, 66), strict=True))
+PINS = {
+    "docs/handoff/g5-leak-vrls160-1228/row.py.txt": "737b9568fd5bd3101a6635779d46dcf8377d46b4",
+    "docs/handoff/g5-leak-vrls160-1228/run.sh.txt": "5832ad6de35e1528db0dbc288cabafbab797a58c",
+}
+SRC_TREE = "e96954284f897a8fbf98d7a9f759afab56774dd5"
 ENV_PY, ENV_NUMPY = "3.15.0b4 free-threading", "2.5.5"
 ARMS, SLOW, HELD, TEACH, POOL_N = ("base", "slow"), {"frac": 0.25, "decay": 0.99}, 32, 480, 256
 JUDGED, CONTROL, NOHARM = CONFIGS = ("gain.f64", "shuf.f64", "noharm.f16")
@@ -195,6 +201,7 @@ def selftest():
             write(plant())
         (out / "rows" / "extra_1.json").write_text("{}")
         assert load(out)[1]
+        globals().update(PINS={}, SRC_TREE=None)
         assert env_reasons(out, here) == ["no freeze: PINS is empty"]
         globals().update(PINS={"a": "1"}, SRC_TREE="t")
         env = f"STATUS_LINES 0\nSRC_TREE t\nPYTHON Python {ENV_PY} build\nNUMPY {ENV_NUMPY}\nBLOB a 1\n"
