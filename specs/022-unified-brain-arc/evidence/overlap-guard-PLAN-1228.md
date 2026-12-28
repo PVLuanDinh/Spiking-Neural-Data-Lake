@@ -181,3 +181,10 @@ spent budget were all decided by A and B on exposed seeds 9900 and 9901, before 
 changes to the rules. After the cost, the plan and the instrument are frozen at one commit. A further weak spot in
 practice brings the whole design back to A and B. One on a named seed stops the run, and no rule changes between
 named seeds.
+
+**Seed 9902, `four`, 7f84e481e.** gc.u was not learned (135 units, 16 attempts). Nothing had changed in c1d and
+gc.easy, also after a restart. So gc.u was learned on 1 of 3 practice seeds. At that rate a fixture has 4 learned
+ones within its 16 seeds about 83 times in 100.
+
+**Cost of `four`:** 13, 28 and 24 core-minutes for the three seeds, about 1.3 GB of memory. For 12 to 16 seeds
+that is 4 to 6 core-hours.
