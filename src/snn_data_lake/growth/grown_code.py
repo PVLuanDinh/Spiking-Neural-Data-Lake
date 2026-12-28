@@ -78,7 +78,8 @@ def _psp(dt, tau):
 def once_for(memo, key, make):
     """`make()`, computed once for each `key` and kept in the list `memo` for the last two keys (a brain and
     its staged copy). A key holds the objects themselves, compared by identity (numbers by value), so it is
-    for objects that are replaced when they change, as a population's tuple of frozen units is."""
+    for objects that are replaced when they change, as a population's tuple of frozen units is. A scope
+    or a feed value edited in place is not seen: put in a new object (reviewer A, for G10's set grant)."""
     for known, answer in list(memo):
         if all(
             a is b or type(a) in (int, float) and a == b for a, b in zip(known, key, strict=True)

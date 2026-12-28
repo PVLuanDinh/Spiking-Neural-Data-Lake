@@ -333,7 +333,7 @@ def _instrumented(fn):
         pp.PosedActor._effect_read_teach,
         pp.grown_drives,
     )
-    real_lat = grown_code.latencies
+    real_lat = grown_code.kept_latencies
 
     def planted(self, features):
         home = state["home"]
@@ -393,7 +393,7 @@ def _instrumented(fn):
     SpikingInteractionLearner.respond = planted
     pp.PosedActor._effect_read_teach = effect
     pp.grown_drives = grown
-    grown_code.latencies = lat
+    grown_code.kept_latencies = lat
     try:
         with _port_brain() as (brain, _):
 
@@ -408,7 +408,7 @@ def _instrumented(fn):
         SpikingInteractionLearner.respond = real_respond
         pp.PosedActor._effect_read_teach = real_effect
         pp.grown_drives = real_grown
-        grown_code.latencies = real_lat
+        grown_code.kept_latencies = real_lat
         state["home"] = None
 
 
@@ -585,6 +585,7 @@ def one_run(args):
         finally:
             pp.held_silence = real_hs
         p_spy = {"q_fired": spy["q_fired"], "calls": spy["calls"]}
+        assert p_spy["calls"] > 0  # the spy sat on the reads
         spy.update({"q_fired": 0, "calls": 0})
         joined = sum(r.get("joined", 0) for r in checkpoints)
         offered = sum(r.get("offered", 0) for r in checkpoints)
