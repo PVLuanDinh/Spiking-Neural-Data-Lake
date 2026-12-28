@@ -1,0 +1,94 @@
+# G4 T2 positive control, r7: earned credit on the wide problem (DRAFT for reviewers A and B, 2026-12-28)
+
+Status: built behind a switch that is off by default. Practice runs only, on spent or exposed seeds. No counted run,
+no new seed. Builds on DESIGN-PCX-1214.md (section 7 stays in force except where section 4 below changes it), on the
+O2 arm (PR 127) and on `o2-power-1221/DESIGN-r2.md` (PR 143).
+
+## 1. Question
+T2 asks whether H01's wiring kernel beats its position-shuffled twin on growth. T2 may only be read once a control
+with a KNOWN right kernel separates. That control has read REFUSED since Dec 5: the learner cannot pick a useful unit
+out of a crowd. Can earned credit (O2) do the picking on a problem with 256 taught texts?
+
+## 2. What r6 got wrong, and what was not its fault
+r6 (Dec 18) read "L1 LIMITED on c1d": PORT solved 0 of 4. Three separate causes, found today by reading and practice:
+1. **Too few texts (r6's own finding, stands).** On c1d a cell unit fires on 8 of 32 texts, which chance reaches.
+2. **The run stopped before a credited unit could be used.** An attempt was taught, then reviewed. With budget 2, a
+   unit adopted at the last review never got a taught attempt. Seed 10580's row shows unit 1001 adopted, then CENSORED.
+   So "PORT 0 of 4" does not show that an adopted unit fails to solve.
+3. **One of the two witnesses cannot earn, by arithmetic.** The OR unit fires on three cells, one of which has the
+   other label: its trace tends to 2/3 - 1/2 = 0.17, under theta = 0.2875, whatever the number of texts.
+
+## 3. The sham in r6 was not a sham
+`o2_sham` paired each error with the spikes of the item a fixed ROTATION away in sorted text order. Sorted texts sit
+in (p, q) blocks, so a rotation often moves a whole cell onto another whole cell, and the shifted unit is still pure
+for one label. Share of rotations that leave the (1, 1) unit at least 90 % pure: 55 % on c1d, 60 % on c1dw.t64. In
+practice (seed 10581) the rotated sham adopted the cell unit, on the wrong label. **Fix:** a seeded random permutation.
+Over 2,000 permutations on each of four seeds the purity never passed 0.72. No counted result used the old sham.
+
+## 4. Changes from r6
+| | r6 | r7 |
+|---|---|---|
+| Problem | c1d, 32 texts | c1dw.t64, 256 texts, certified CAPACITY exactly (g10-large-item-kind-DESIGN section 10) |
+| Witness pair | OR, AND | detectors of cells (1, 1) and (0, 0), both label GREET |
+| INCAPABLE pair | one word slot each | the same rule on the new pair |
+| Floor, cap | not frozen | 64 distinct texts, 1 epoch (power design r2, section 12.3) |
+| Windows | 1 (more only after another unit's adoption) | up to 3, back to back |
+| Review | every 40 epochs | every epoch while a unit is on probation |
+| Attempt of 40 epochs | after every admission | only after an adoption |
+| Sham | rotation | permutation |
+
+- **Three windows.** P_MAX = 0.01 / (9 labels x 3 windows) already pays for three. This departs from the pinned O2
+  text (7.6), where a second window needs another unit's adoption. A and B must accept or refuse it.
+- **No attempt without an adoption.** An unadopted unit's outputs are masked at zero, so the learner reads the frozen
+  code alone, and the exact certificate says no weights on that code solve the problem. The skipped teaching cannot
+  have solved it. It changes the learner's state at later windows, which is why section 5 looks at every epoch.
+- **Alignment.** Every window opens at an epoch's start and each epoch teaches each text once. So the random-phase
+  problem of the power design (section 12.4 there) does not arise.
+- Unchanged: theta 0.2875, T = W = 64, warm-up 256, K = 2, `keep1`, the planted record (30 um, 9e3 per mm^2),
+  budget 64, the five cells, the reading rule and its licence, c1d's rows (pinned digests).
+
+## 5. Practice results (NOT COUNTED; seeds 10580-10583 spent, `dev/`)
+- **PORT:** solves at U = 1 on 4 of 4, held-out texts right on 4 of 4. Two of the four needed the second window.
+  Before windows were retried it was 3 of 4 (the unit on 10583 was refused in its only window).
+- **PORT under the repaired sham:** 0 adoptions on 4 of 4 (run with one window; the three-window sham is in `dev/`).
+- **Every window of 80 epochs** (`windows_dev.py`, the ungrown learner): a cell detector earns in 79-94 % of windows,
+  never on a wrong label. The OR unit never earns.
+- **Real decoys, real learner:** 3,992 decoys x 80 windows, 0 earn. The windows of one decoy are not independent, so
+  this bounds the rate per decoy at 1.2e-3 (99 %), no lower. The bound that decides is section 6's.
+- **One full CORRECT cell** (10580): solved at U = 10. The other full cells on this seed: `dev/`.
+
+## 6. Chance side (`null256.py`)
+200,000 independent decoys in each of 125 planted states and unit sizes, three windows each. The array version agrees
+with `O2Gate` itself on 1,500 of 1,500 draws, 650 of which earn. Bound: 0.01 / 9 per label over all windows.
+RESULT_NULL
+
+## Sample size (P1)
+- Primary read: d = U(POS-SHUFFLED) - U(CORRECT), paired, S = 8, the frozen rule of DESIGN-PCX section 7.
+- Effect: from the wiring draw alone, with no learner (`power_reach.py`, the 32 exposed reach seeds 10500-10531). The
+  median first witness is unit 15.5 for the right kernel and beyond the budget for the shuffled one. The budget runs
+  out on 2 of 32 seeds against 25 of 32.
+- Power: resampling 8 of the 32 pairs, the rule reads SEPARATES in 98.8 % and never has under 4 solved CORRECT seeds.
+  That assumes a drawn witness is kept, credited and solves. A cell detector earns within three windows with
+  probability about 0.997 (0.86 a window, taken as independent), so the assumption costs little.
+- PORT's bar of 7 of 8 passes with probability above 0.99 at that rate; at one window (0.86) it would be 0.69.
+- S stays 8.
+
+## 7. Reading, and what it may say
+- PORT bar, INCAPABLE censored on every seed, at least 4 solved CORRECT seeds, then the contrast. As section 7 of
+  DESIGN-PCX. Added: CORRECT under `o2_sham` on the same 8 seeds must adopt nothing on at least 7 of 8 seeds, else
+  REFUSED. (A and B: is 7 of 8 right? By section 6's bound a 64-unit cell could adopt by chance in at most 47 % of
+  runs, a very loose ceiling; the measured rate is far lower.)
+- **SEPARATES may say:** with a known right kernel at the planted density, wiring by distance reaches a useful unit
+  sooner than the same units shuffled, and earned credit turns that into an earlier solve. It lets T2 be designed.
+- **It may not say:** anything about H01's kernel or density (this is 30 um at 9e3 per mm^2, all excitatory); that
+  growth finds cell detectors by itself (they are planted); anything about combining, delays or layers; or that the
+  posed reader needs growth (c1dw is separable on its 256-line code).
+
+## 8. What is asked of A and B
+1. Accept or refuse the three back-to-back windows (section 4).
+2. Accept or refuse skipping attempts with no adopted unit.
+3. The new witness pair, chosen after r6's result and by the arithmetic in section 2.3.
+4. The sham rule of section 7.
+5. Whether r5's stop rule (DESIGN-PCX 15.2, "no r6 on 10584-10591") leaves only fresh seeds for a practice reading.
+Then: C and D on the code, a keeper's claim for seeds (the counted block 10410-10417 is registered and unspent), and
+the counted run in the cloud.

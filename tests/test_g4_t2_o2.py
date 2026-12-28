@@ -173,6 +173,9 @@ def test_r_sel_4_no_other_module_or_script_reaches_the_o2_arm():
         "specs/022-unified-brain-arc/evidence/g4-t2-cascade/o2-fixture-1218/measure.py",
         # the planted-unit power runner (O2-POWER-RUN-DESIGN r1, dev, no learner)
         "specs/022-unified-brain-arc/evidence/g4-t2-cascade/o2-power-1221/power.py",
+        # r7 on the wide problem: the chance side and the cell runner (DESIGN-r7, 2026-12-28)
+        "specs/022-unified-brain-arc/evidence/g4-t2-cascade/o2-c1dw-1228/null256.py",
+        "specs/022-unified-brain-arc/evidence/g4-t2-cascade/o2-c1dw-1228/run_cell.py",
     }
     hits = []
     for f in ROOT.rglob("*.py"):
@@ -204,14 +207,13 @@ def test_r_sel_5_the_sham_pairs_each_items_error_with_a_fixed_other_items_spike(
     for n, i in enumerate(order):
         g.turn(i, {"s": i}, i % 2, 100 + i)
         assert seen == [] or n == 7
-    lag = g.lag
-    assert seen == [((i + lag) % 8, (i + lag) % 8, i % 2, 100 + i) for i in order]
+    assert seen == [(g.pi[i], g.pi[i], i % 2, 100 + i) for i in order]
     seen.clear()
     g = _gate("o2_permsham", turns=8, cls=_Spy)
     for i in order:
         g.turn(i, {"s": i}, i, 100 + i)
-    assert seen == [(i, i, (i + g.lag) % 8, 100 + i) for i in order]
-    assert 1 <= g.lag <= 7
+    assert seen == [(i, i, g.pi[i], 100 + i) for i in order]
+    assert sorted(g.pi) == list(range(8)) and g.pi != list(range(8))
     g = _gate("o2_sham", turns=8)
     g.turn(0, {}, 0, 0)
     with pytest.raises(x.O2Refused):  # lens A fold 8: a review inside an epoch
@@ -352,3 +354,77 @@ def test_o2_cell_on_the_real_path_adopts_and_deposits_only_on_earned_labels(monk
     earned_by = {int(u): e for u, e in o2["earned"].items()}
     assert any(ok for m in masks for (_, ok) in m.values())
     assert all(not ok or li in earned_by.get(u, ()) for m in masks for u, (li, ok) in m.items())
+
+
+# ---- r7: the wide problem c1dw.t64 (o2-c1dw-1228/DESIGN-r7.md) ----
+def _shifted_purity(pi):
+    """The label purity of the items whose partner is a (1, 1)-cell text (sorted c1dw.t64 texts)."""
+    from snn_data_lake.readout import taught_problems as tp
+
+    items = tp.resolve(x.WIDE).items(10580, "teach")
+    by_text = {tp.combo_text(tp.C1DW, it): it for it in items}
+    keys = sorted(by_text)
+    hit = [by_text[k] for k, j in zip(keys, pi, strict=True) if by_text[keys[j]][:2] == (1, 1)]
+    same = sum(p == q for p, q, *_ in hit)
+    return max(same, len(hit) - same) / len(hit)
+
+
+def test_r7_the_sham_destroys_the_cell_and_a_rotation_does_not():
+    pure = [_shifted_purity([(j + lag) % 256 for j in range(256)]) for lag in range(1, 256)]
+    assert sum(p >= 0.9 for p in pure) > 128  # r6's sham: most rotations leave a pure unit
+    for seed in range(200):
+        g = x.O2Gate(
+            _Reader(_Fake()), 0, "o2_sham", seed, theta=0.3, cap_epochs=1, min_items=64,
+            turns_per_epoch=256,
+        )  # fmt: skip
+        assert _shifted_purity(g.pi) < 0.75
+
+
+def test_r7_an_unearned_window_is_retried_up_to_the_paid_for_count():
+    g = _gate(cap=1)
+    g.admit(0)
+    _warm(g)
+    for w in (1, 2):
+        for i in range(2 * x.O2_W):  # fires on both labels alike: never earns
+            g.turn(i, {0: True}, i % 2, 1 - i % 2)
+        assert g.review(retry=True)["extended"] == [0] and g.units[0]["window"] == w + 1
+    for i in range(2 * x.O2_W):
+        g.turn(i, {0: True}, i % 2, 1 - i % 2)
+    assert g.review(retry=True)["pruned"] == [0]
+
+
+def test_r7_the_wide_problem_needs_an_o2_readout():
+    with pytest.raises(x.O2Refused):
+        x.run_cell(DEV[0], "PORT", x.planted_record(), problem=x.WIDE)
+    with pytest.raises(x.O2Refused):
+        x.run_cell(DEV[0], "PORT", x.planted_record(), problem="c1dw.t128", readout="o2")
+
+
+def test_r7_port_earns_and_solves_and_its_sham_buys_no_attempt():
+    """On a spent fixture seed: a cell detector's relay is adopted on that cell's label only."""
+    kw = dict(budget=2, problem=x.WIDE)
+    r = x.run_cell(10581, "PORT", x.planted_record(), readout="o2", **kw)
+    assert (r["state"], r["u"], r["future_solved"], r["problem"]) == ("SOLVED", 1, True, x.WIDE)
+    assert list(r["o2"]["earned"].values()) == [[0]]  # GREET, the label of cell (1, 1)
+    sham = x.run_cell(10581, "PORT", x.planted_record(), readout="o2_sham", **kw)
+    assert (sham["censored"], sham["attempts"], sham["o2"]["adopted"]) == (True, 0, 0)
+
+
+def test_r7_the_quick_decoy_stream_is_g2s_decoy_stream():
+    """The array skip never drops a decoy c16_embed would build, on either problem."""
+    from snn_data_lake.instruments import delayed_cue as dc
+    from snn_data_lake.instruments import growth_campaign as gc
+    from snn_data_lake.readout import taught_problems as tp
+
+    for problem in (x.PROBLEM, x.WIDE):
+        learner = tp.canonical_incumbent(10581)
+        learner.stack = None
+        arm = gc.ArmLearner(learner, tp.resolve(problem), 10581, allowed_block=x.G4_BLOCK)
+        want = []
+        for u in dc.decoy_units(sorted(set(arm.texts)), 60, arm.seed):
+            try:
+                want.append(gc.c16_embed(arm, 2 + len(want), u.w, u.fires))
+            except gc.C16Refused:
+                continue
+        got = x.Sources(arm, "WITNESS", problem)
+        assert len(want) > 2 and [got.get(2 + k) for k in range(len(want))] == want
