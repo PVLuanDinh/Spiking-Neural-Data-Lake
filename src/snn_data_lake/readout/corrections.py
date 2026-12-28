@@ -4,10 +4,11 @@ One line, the same in the cockpit's chat and at the PC's command line:
 
   correct c1d: awl bun cab dip = GOAL        this saved text has another answer
   correct c1d: every awl bun = GOAL          every text with these words has another answer (the rule)
+  correct c1d: undo                          take the newest corrected rule back, exactly
 
 " / " stands between two lines of a text, as in chat. Each line becomes one file in <home>/corrections. `step`
 is the brain's side: it takes the files, oldest first, one text at once, a rule only while the brain sleeps, and
-hands them to `Brain.correct_posed` and `Brain.correct_rule`, the only two ways in. What came of each line is
+hands them to `Brain.correct_posed`, `Brain.correct_rule` and `Brain.undo_rule`, the only ways in. What came of each line is
 one line in told.jsonl, for a person to read. The journal keeps what was changed.
 
 From the phone: the owner says the line in the project chat, and the session on the PC runs the command. The
@@ -32,7 +33,7 @@ from pathlib import Path
 
 from snn_data_lake.substrate import home as _home
 
-LINE = re.compile(r"[Cc]orrect (\S+): (every )?(.+) = (\S+)")
+LINE = re.compile(r"[Cc]orrect (\S+): (?:(every )?(.+) = (\S+)|undo)")
 TEACHER = "person:owner"
 #: refusals that pass by themselves: the line waits
 LATER = ("G9_TRIAL_OPEN",)
@@ -45,20 +46,22 @@ def folder():
 
 
 def parse(line):
-    """{problem, rule, words or lines, new} of a correction line, or None if it is none."""
+    """{problem, new, words or lines} of a correction line, {problem} of an undo, or None if it is neither."""
     found = LINE.fullmatch(" ".join(str(line).split()))
     if found is None:
         return None
     problem, every, text, new = found.groups()
+    if new is None:
+        return {"problem": problem}
     said = {"words": text.split()} if every else {"lines": text.split(" / ")}
-    return {"problem": problem, "rule": bool(every), "new": new, **said}
+    return {"problem": problem, "new": new, **said}
 
 
 def say(line):
     """Leave one line for the brain. Returns its file."""
     if parse(line) is None:
         raise ValueError(
-            'a correction is "correct <problem>: <text> = <answer>", or "every <words>"'
+            'a correction is "correct <problem>: <text> = <answer>", "every <words> = <answer>" or "undo"'
         )
     at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     path = folder() / f"{time.time_ns()}-{uuid.uuid4().hex[:8]}.json"
@@ -70,8 +73,11 @@ def say(line):
 
 def _try(brain, said, at):
     """What came of one correction, in one sentence."""
-    who, pid, new = {"teacher": TEACHER, "time": at}, said["problem"], said["new"]
-    if said["rule"]:
+    who, pid, new = {"teacher": TEACHER, "time": at}, said["problem"], said.get("new")
+    if new is None:
+        brain.undo_rule(pid, **who)
+        return f"done: {pid} is exactly as it was before the last corrected rule."
+    if "words" in said:
         row = brain.correct_rule(pid, said["words"], new, **who)
         n, (follow, read), rest = len(row["texts"]), row["case"], row["rest"]
         if row["op"] == "correct_rule":
@@ -113,7 +119,7 @@ def step(brain):
         except (ValueError, TypeError, KeyError) as exc:
             line, at, came = path.name, None, f"thrown away, a broken file: {exc}"
         else:
-            if said["rule"] and not brain._asleep:
+            if "words" in said and not brain._asleep:
                 continue
             try:
                 came = _try(brain, said, at)
@@ -140,7 +146,7 @@ def chat(brain, message):
     name = say(message).name
     return step(brain).get(name) or (
         "I will try this rule on a copy when I sleep."
-        if said["rule"]
+        if "words" in said
         else "I cannot take this up right now; it waits, and I will try it later."
     )
 

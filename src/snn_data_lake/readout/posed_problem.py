@@ -112,7 +112,7 @@ QUIET_OPS = ("rest",)
 CORRECT_OPS = ("correct", "correct_held")
 #: the rule step (docs/handoff/rule-correction-1228/DESIGN-1228.md): the teacher names a case by words, and every
 #: saved text of it gets the new answer in one row. Same expiry, same lock.
-RULE_OPS = ("correct_rule", "correct_rule_held")
+RULE_OPS = ("correct_rule", "correct_rule_held", "correct_rule_undo")
 #: k of the plan row: a rule change rests on at least this many saved texts with the same old and new answer
 RULE_TEXTS = 3
 #: of the never-taught texts outside the case, at most this share may change its answer
@@ -1834,6 +1834,13 @@ def posed_source(value):
                 and (value["moved"] or not value["fixed"]),
                 "correct_held row: why it was refused",
             )
+    elif op == "correct_rule_undo":
+        need(
+            set(value) == common | {"teacher", "time"}
+            and all(type(value[k]) is str and value[k] for k in ("teacher", "time")),
+            "correct_rule_undo row: teacher, time",
+        )
+        correct_teacher(value["teacher"])
     elif op in RULE_OPS:
         own = {"lessons"} if op == "correct_rule" else {"missed", "moved"}
 
@@ -2032,7 +2039,7 @@ SOLVED_LEARNED = "SOLVED-LEARNED"
 #: Q4 (A+B): one install per night until a timing row sizes it
 CONSOLIDATE_PER_NIGHT = 1
 #: factory entries written by rows AFTER the bind (never bind fields)
-POST_BIND_MARKS = ("composite_solved", "installed", "corrections", "path_held")
+POST_BIND_MARKS = ("composite_solved", "installed", "corrections", "rule_undo", "path_held")
 #: teach_cap's registered source (A+B 2026-12-07 11:05Z item 3 owed line 1; per-problem 11:14Z): 400
 #: teach EPOCHS, the L1 cap of amendment A1 (c1040d31, stated before data). The door counts teach
 #: EVENTS (one learn_part_d_episode = one item), so a bind's cap is teach_cap_for(problem, seed)
@@ -3572,6 +3579,9 @@ class PosedActor:
         if value["op"] in CORRECT_OPS:
             self.correct_check(value["turns"], value["old"], value["new"])
             return
+        if value["op"] == "correct_rule_undo":
+            self.undo_check()
+            return
         if value["op"] in RULE_OPS:
             texts, old = self.rule_check(value["words"], value["new"])
             _need(
@@ -4089,6 +4099,16 @@ class PosedActor:
         )
         return texts, olds.pop()
 
+    def undo_check(self):
+        """The newest corrected rule can be taken back exactly while the reader is as it left it."""
+        self._correctable()
+        undo = self.factory.get("rule_undo")
+        _need(undo is not None, "UNDO_NONE: no corrected rule to take back")
+        _need(
+            undo["mark"] == self.reader.state_mark(),
+            "UNDO_LATER: this problem was corrected or changed again since; correct it instead",
+        )
+
     def _correct_lessons(self, turns, new, event_id):
         """The lessons of a correction of one text."""
         return self._correct_texts([turns], new, event_id)
@@ -4166,6 +4186,7 @@ class PosedActor:
         if value["op"] == "correct_rule":
             saved = self.saved_episodes()
             turns = [saved[k] for k in value["texts"]]
+            before = json.dumps(self.reader.learner._snapshot())
             used = self._correct_texts(turns, value["new"], event_id, settle=True)
             _need(used == value["lessons"], "CORRECT_REPLAY: not the lessons the trial took")
             row = {k: value[k] for k in ("old", "new", "teacher", "time")}
@@ -4175,6 +4196,27 @@ class PosedActor:
                     *self.factory.get("corrections", ()),
                     *({"turns": t, **row} for t in turns),
                 ],
+                # one string, so that the many copies of a factory cost nothing
+                "rule_undo": {
+                    "texts": value["texts"],
+                    "old": value["old"],
+                    "new": value["new"],
+                    "mark": self.reader.state_mark(),
+                    "learner": before,
+                },
+            }
+        if value["op"] == "correct_rule_undo":
+            undo, saved = self.factory["rule_undo"], self.saved_episodes()
+            self.reader.learner._restore_snapshot(json.loads(undo["learner"]))
+            row = {
+                "old": undo["new"],
+                "new": undo["old"],
+                **{k: value[k] for k in ("teacher", "time")},
+            }
+            rows = [{"turns": saved[k], **row} for k in undo["texts"]]
+            self.factory = {
+                **{k: v for k, v in self.factory.items() if k != "rule_undo"},
+                "corrections": [*self.factory["corrections"], *rows],
             }
         self.last_event_id = event_id
         return None

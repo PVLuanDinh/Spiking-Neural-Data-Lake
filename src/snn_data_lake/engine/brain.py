@@ -8548,6 +8548,15 @@ class Brain:
                 value |= {"op": "correct_rule", "lessons": lessons}
             return self._correct_apply(value)
 
+    def undo_rule(self, problem_id, *, teacher, time):
+        """Take the newest corrected rule of `problem_id` back: its reader gets the exact weights it had before,
+        so nothing is learned and no limit is asked. ONE transaction. Returns the row."""
+        with self._r2_lock:
+            actor, _ = self._correct_copy(problem_id, teacher)
+            actor.undo_check()
+            value = {"op": "correct_rule_undo", "problem_id": problem_id}
+            return self._correct_apply(value | {"teacher": teacher, "time": time})
+
     def retire_posed_unit(self, problem_id, unit_id, *, ledger):
         """The retire guard (C+D 2026-12-05 20:56Z, rule Q; chat leg 21:00Z; folds 21:09Z; row in
         PR 48 BATTERY-OWED-f32.md): a retire of posed actor `problem_id`'s unit `unit_id` as ONE
@@ -9093,7 +9102,7 @@ class Brain:
         if value.get("op") in (*posed_problem.CORRECT_OPS, *posed_problem.RULE_OPS):
             _need(
                 getattr(self, "_g9_correct_pass", None) == value.get("problem_id"),
-                "CORRECT_ONE_TRANSACTION: a correction goes through correct_posed or correct_rule",
+                "CORRECT_ONE_TRANSACTION: a correction goes through correct_posed, correct_rule or undo_rule",
             )
         if (
             mode == "live"

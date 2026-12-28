@@ -20,8 +20,8 @@ RULE = ["awl", "bun"]  # both words of this problem's own rule, one of each kind
 
 @pytest.fixture(scope="module")
 def solved():
-    """This small brain changes 2 or 3 of its 15 other never-taught texts, so the true limit of 10% holds
-    every rule on it (the first test); the other tests give it 20%."""
+    """This small brain changes 2 or 3 of its 15 other never-taught texts, so the true
+    limit of 10% holds every rule on it (the first test); the other tests give it 20%."""
     with _private_brain() as (brain, path), pytest.MonkeyPatch.context() as m:
         m.setattr(pp, "RULE_REST", 0.2)
         _solved(brain, PID, pp.READER_CODE_EVENT)
@@ -38,8 +38,7 @@ def awake(solved, monkeypatch):
     for path in corrections.folder().glob("*"):
         path.unlink()
     if _answers(brain, PID) != before:
-        old = {before[k] for k in _case(brain)}
-        assert brain.correct_rule(PID, RULE, old.pop(), **WHO)["op"] == "correct_rule"
+        brain.undo_rule(PID, **WHO)
     assert _answers(brain, PID) == before
 
 
@@ -98,8 +97,8 @@ def test_a_rule_that_fails_one_bar_is_held_and_changes_nothing(awake, monkeypatc
     real = pp.PosedActor.read_held
 
     # the plant: the copy, and only the copy, answers these texts the other way
-    def read(self, turns):
-        answer = real(self, turns)
+    def read(self, turns, **how):
+        answer = real(self, turns, **how)
         return FLIP[answer] if self is not actor and turns in wrong else answer
 
     monkeypatch.setattr(pp.PosedActor, "read_held", read)
@@ -115,10 +114,11 @@ def test_what_is_refused_by_name_before_anything_is_written(awake, monkeypatch):
     brain, actor = awake, awake._g9_actors[PID]
     new, last = _new(brain), actor.last_event_id
     two = actor.saved_episodes()[0][-1][0].split()
+    third = next(a for a in actor.reader.labels if a not in FLIP)
     for words, answer, name in (
         (RULE, FLIP[new], "RULE_FEW"),  # already so
         (two, FLIP[_answers(brain, PID)[0]], "RULE_FEW"),  # one saved text
-        (["awl"], new, "RULE_MIXED"),
+        (["awl"], third, "RULE_MIXED"),
         (RULE, "no such label", "CORRECT_LABEL"),
     ):
         with pytest.raises(PosedRefused, match=name):
@@ -145,13 +145,16 @@ def test_what_is_refused_by_name_before_anything_is_written(awake, monkeypatch):
     assert actor.last_event_id == last and brain._r2_fault is None
 
 
+@pytest.mark.parametrize("undo", [False, True])
 @pytest.mark.parametrize("saved_first", [False, True])
-def test_a_corrected_rule_survives_a_crash_and_a_restart(saved_first, monkeypatch):
+def test_a_corrected_rule_survives_a_crash_and_a_restart(saved_first, undo, monkeypatch):
     monkeypatch.setattr(pp, "RULE_REST", 0.2)
     with _private_brain() as (brain, private):
         _solved(brain, PID, pp.READER_CODE_EVENT)
         assert brain._flush_interaction_learner()
         assert brain.correct_rule(PID, RULE, _new(brain), **WHO)["op"] == "correct_rule"
+        if undo:
+            brain.undo_rule(PID, **WHO)
         if saved_first:
             assert brain._flush_interaction_learner()
         expected = _semantic(brain)
@@ -159,7 +162,7 @@ def test_a_corrected_rule_survives_a_crash_and_a_restart(saved_first, monkeypatc
         _close_for_restart(brain)
         restarted = _restart(private)
         assert restarted["fault"] is None and restarted["semantic"] == expected
-        assert restarted["redo"] == (0 if saved_first else 1)
+        assert restarted["redo"] == (0 if saved_first else 1 + undo)
 
 
 # ---- how the owner's line reaches the brain
@@ -257,4 +260,29 @@ def test_the_command_only_leaves_a_file(awake, capsys, monkeypatch):
 
 def test_several_lines_of_a_text_and_an_unsolved_problem(awake):
     said = corrections.parse(f"correct {OTHER}: jar / box = GOAL")
-    assert said == {"problem": OTHER, "rule": False, "new": "GOAL", "lines": ["jar", "box"]}
+    assert said == {"problem": OTHER, "new": "GOAL", "lines": ["jar", "box"]}
+
+
+def test_a_corrected_rule_can_be_taken_back_exactly_until_something_else_changed(awake):
+    brain, actor = awake, awake._g9_actors[PID]
+    with pytest.raises(PosedRefused, match="UNDO_NONE"):
+        brain.undo_rule(PID, **WHO)
+    before, mark = _answers(brain, PID), actor.held_digest()
+    brain.correct_rule(PID, RULE, _new(brain), **WHO)
+    assert actor.held_digest() != mark
+    brain.undo_rule(PID, **WHO)
+    assert actor.held_digest() == mark and _answers(brain, PID) == before
+    saved = actor.saved_episodes()
+    newest = actor.factory["corrections"][-8:]
+    assert [r["turns"] for r in newest] == [saved[k] for k in _case(brain)]
+    assert {r["new"] for r in newest} == {before[_case(brain)[0]]}
+    assert "rule_undo" not in actor.factory
+    brain.correct_rule(PID, RULE, _new(brain), **WHO)
+    one = next(k for k in range(len(saved)) if k not in _case(brain))
+    brain.correct_posed(PID, saved[one], FLIP[before[one]], **WHO)
+    with pytest.raises(PosedRefused, match="UNDO_LATER"):
+        brain.undo_rule(PID, **WHO)
+    # put the fixture back: one text after the other
+    for k, answer in enumerate(before):
+        if actor.read_held(saved[k]) != answer:
+            assert brain.correct_posed(PID, saved[k], answer, **WHO)["op"] == "correct"
