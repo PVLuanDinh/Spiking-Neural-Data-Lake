@@ -134,7 +134,7 @@ def code(text):
     """The text's code as the encoder's inputs, zero-padded (`g5_readout_cells.pool_features`)."""
     import numpy as np
 
-    from snn_data_lake.instruments.inseparable_mapping import code as code_of
+    from snn_data_lake.readout.inseparable_problem import code as code_of
 
     x, got = np.zeros(N_IN), code_of(text)
     x[: len(got)] = got
@@ -262,3 +262,46 @@ def sent(factory, answer, lesson):
     k = random.Random(f"g9.return:{factory['path']['seed']}:{lesson}").randrange(block)
     out, held[k] = held[k], answer
     return out, held
+
+
+# ---- self-check -----------------------------------------------------------------------------------
+
+
+def main():
+    """Cheap planted cases: no brain, no home."""
+    removed = {"path": {"hook": "reservoir", "change": "removed"}}
+    pool = types.SimpleNamespace(n=4)
+    shuffled = {"path": {"hook": "return", "change": "shuffled", "seed": 0, "block": 2}}
+    answers, out = list("abcdefgh"), []
+    for i, a in enumerate(answers):
+        got, held = sent(shuffled, a, i)
+        shuffled = {**shuffled, "path_held": held}
+        out.append(got)
+    checks = [
+        (
+            "A1 reads units, not the pool",
+            pool_read(removed, None, pool, None, [0.2, 0.0], "", None) == [1.0, 0.0, 0.0, 1.0],
+        ),
+        ("every answer is sent once or held", sorted(out[2:] + shuffled["path_held"]) == answers),
+        (
+            "no answer is sent at its own lesson",
+            all(a != b for a, b in zip(out, answers, strict=True)),
+        ),
+        (
+            "an unknown change refuses",
+            check_path({"path": {"hook": "return", "change": "removed"}}),
+        ),
+        (
+            "a zero weight row refuses",
+            check_path({"path": {"hook": "weights", "change": "brain", "w": [[0.0] * N_IN]}}),
+        ),
+    ]
+    for name, ok in checks:
+        print(f"{'OK' if ok else 'FAIL'} {name}")
+    return 0 if all(ok for _, ok in checks) else 1
+
+
+if __name__ == "__main__":
+    import sys
+
+    sys.exit(main())

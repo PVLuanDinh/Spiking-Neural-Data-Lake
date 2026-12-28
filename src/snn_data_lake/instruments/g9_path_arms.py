@@ -236,34 +236,28 @@ CONTROLS = {
 
 def main():
     """Cheap planted cases: no brain, no home."""
-    removed = {"path": {"hook": "reservoir", "change": "removed"}}
-    pool = types.SimpleNamespace(n=4)
-    shuffled = {"path": {"hook": "return", "change": "shuffled", "seed": 0, "block": 2}}
-    answers, out = list("abcdefgh"), []
-    for i, a in enumerate(answers):
-        got, held = posed_path.sent(shuffled, a, i)
-        shuffled = {**shuffled, "path_held": held}
-        out.append(got)
+
+    def refuses(fn, name):
+        try:
+            fn()
+        except G9ArmRefused as e:
+            return str(e).startswith(name)
+        return False
+
+    label = {f"t{i}": "AB"[i % 2] for i in range(16)}
+    reads = shuffled_reads({"taught": sorted(label)}, label, 0)
+    same, chance = _kept(reads.items(), label)
+    empty = types.SimpleNamespace(neuro=types.SimpleNamespace(_model=None))
     checks = [
+        ("a shuffle moves every text", all(a != b for a, b in reads.items())),
+        ("a shuffle keeps labels at chance", abs(same - chance) <= CHANCE_SLACK),
         (
-            "A1 reads units, not the pool",
-            posed_path.pool_read(removed, None, pool, None, [0.2, 0.0], "", None)
-            == [1.0, 0.0, 0.0, 1.0],
-        ),
-        ("every answer is sent once or held", sorted(out[2:] + shuffled["path_held"]) == answers),
-        (
-            "no answer is sent at its own lesson",
-            all(a != b for a, b in zip(out, answers, strict=True)),
+            "one text alone refuses",
+            refuses(lambda: shuffled_reads({"taught": ["t0"]}, label, 0), "G9_A3A_LABELS"),
         ),
         (
-            "an unknown change refuses",
-            posed_path.check_path({"path": {"hook": "return", "change": "removed"}}),
-        ),
-        (
-            "a zero weight row refuses",
-            posed_path.check_path(
-                {"path": {"hook": "weights", "change": "brain", "w": [[0.0] * posed_path.N_IN]}}
-            ),
+            "a brain with no percept unit refuses",
+            refuses(lambda: percept_units(empty, "A0c", 256), "G9_A0c_NO_UNITS"),
         ),
     ]
     for name, ok in checks:
