@@ -1542,7 +1542,7 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "_emergent_emotion _emotion _evc_cost _evc_value _feeling_salience "
         "_grid_held_* _growth_feed_refusals _gsm_prev _help_drive _homeo_x _imagined_best "
         "_imagined_surprise _interval_timer _lake_kept _lake_night _lake_pruned "
-        "_lake_refus* _last_res _lp_mean _metacog_explore _metacog_hold _metacog_rel "
+        "_lake_refus* _last_res _learner_saved_bytes _lp_mean _metacog_explore _metacog_hold _metacog_rel "
         "_neuro_feed_refusals _nights _novelty_live _pc_surprise _perc_hits _perc_seen "
         "_perceived_digit _perceived_word _percept_conf _perception_acc "
         "_perception_unified _place_correction _place_fault* _place_from_spiking_bump "
