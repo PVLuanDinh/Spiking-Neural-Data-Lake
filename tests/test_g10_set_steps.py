@@ -7,7 +7,7 @@ import errno
 import itertools
 import json
 import shutil
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 
 import pytest
 from test_g3_shared_home import FOUR, SEED, _answers, _script, _small
@@ -888,6 +888,24 @@ def test_8_two_stops_at_one_point_end_nothing_and_five_hold_the_run(brain, monke
         elif isinstance(how, KeyboardInterrupt):  # they have seen the list: it goes on to its end
             left = _plan(monkeypatch, KEPT[5:])
             assert _teach(again, seen=5).state == "SOLVED" and not left
+
+
+def test_8_four_starts_stopped_in_the_same_exam_do_not_end_the_problem(brain, monkeypatch):
+    """5.2: stops never count against it, where any other problem has ended after three ("no
+    progress"). Each start gets as far as the lessons of the same attempt."""
+    with monkeypatch.context() as m:
+        _run_to(m, brain, "in an exam", KeyboardInterrupt())
+    with ExitStack() as later:
+        for _ in range(3):
+            brain = later.enter_context(_next(brain))
+            with monkeypatch.context() as m, pytest.raises(KeyboardInterrupt):
+                _plan(m, [KeyboardInterrupt()])
+                _teach(brain)
+        brain = later.enter_context(_next(brain))
+        left = _plan(monkeypatch, KEPT[5:])
+        assert _teach(brain).state == "SOLVED" and not left, _end(brain)
+        reached = [r["last_reached"] for r in sh._rows(brain.grower.ledger, NEW, sh.START_KIND)[1:]]
+        assert len(reached) == 4 and sh._end(reached, 0) == sh.NO_PROGRESS  # what is left out
 
 
 def test_8_a_run_that_is_not_held_is_not_ended_by_hand(brain, monkeypatch):
