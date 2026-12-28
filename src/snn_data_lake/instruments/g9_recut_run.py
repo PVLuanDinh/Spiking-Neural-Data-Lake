@@ -22,7 +22,7 @@ An instrument, not a mechanism. Three pieces, each owed by the lifting amendment
     arms are `instruments/g9_arms.py` (prereg section 6 item 1, partly).
 
 Seeds: no seed is read before the campaign pre-registration carries it (the retention note). This
-driver accepts three nondeciding seeds (`SEEDS`): make_brain's default 0, 9900 from
+driver accepts three nondeciding seeds and the screen's eight (`SEEDS`): make_brain's default 0, 9900 from
 `growth_campaign.RED_SEEDS` and 672000, G9's own block's test seed; the freeze adds its seeds
 by a dated line, never here by hand.
 
@@ -48,6 +48,10 @@ SEEDS = {
     "takes G3's block by default and G9's own (`growth_loop.G9_BLOCK`) by name",
     672000: "tests only: first number of G9's block, not on its clean list, never claimed for a run. "
     "It is no fixture seed to the arms, so their checks for a counted seed apply",
+    **dict.fromkeys(
+        (672064, 672192, 672256, 672320, 672448, 672512, 672576, 672640),
+        "G9's screen (sign-off text r9, S5 and S9): exposed once, uncounted, only through g9_screen",
+    ),
 }
 ROW_PREFIX = "G9 ERET "
 MODULE = "snn_data_lake.instruments.g9_recut_run"

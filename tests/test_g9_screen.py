@@ -16,20 +16,20 @@ from snn_data_lake.substrate import home
 _post_test_homes = test_module_home_isolation.post_test_homes
 
 CODE = {"clean": True, "digest": "x"}
-CLAIMED = tuple(range(9080, 9088))
+CLAIMED = sc.SEEDS  # numbers only: no brain is built on one here
+PASS = {"name": "PASS", "learned": 68, "no_units": 12, "record": "planted"}
 
 
 @pytest.fixture
 def lifted(monkeypatch):
-    """The lock as a later, reviewed commit would leave it."""
-    monkeypatch.setattr(sc, "HOLD", None)
-    monkeypatch.setattr(sc, "PROBLEM", "gc.m1")
-    monkeypatch.setattr(sc, "SEEDS", CLAIMED)
+    """The lock with a passing verdict filled in."""
+    monkeypatch.setattr(sc, "VERDICT", PASS)
+    monkeypatch.setattr(sc, "BOARD_LINE", 999)
     monkeypatch.setattr(growth_confirm, "code_identity", lambda: CODE)
 
 
 def test_the_screen_ships_locked():
-    assert sc.HOLD and sc.PROBLEM is None and sc.SEEDS == ()
+    assert {*sc.VERDICT.values(), sc.BOARD_LINE} == {None}
     for seed in (*CLAIMED, 9901, 0):
         with pytest.raises(sc.ScreenRefused, match="^HOLD"):
             sc.check_run(seed, "gc.m1", sc.EPOCHS)
@@ -38,9 +38,63 @@ def test_the_screen_ships_locked():
     sc.check_run(9900, "c1d", 1)
 
 
+def test_the_screens_seeds_are_eight_of_g9s_own_and_registered_for_the_driver():
+    from snn_data_lake.growth.growth_loop import G9_BLOCK, check_spacing
+    from snn_data_lake.instruments.g9_recut_run import SEEDS
+
+    assert len(set(sc.SEEDS)) == sc.SEEDS_WANTED and sc.PROBLEM == "gc.m1"
+    for seed in sc.SEEDS:
+        check_spacing(seed, G9_BLOCK)
+        assert SEEDS[seed].startswith("G9's screen")
+    assert set(SEEDS) == {0, 9900, 672000, *sc.SEEDS}
+
+
+@pytest.mark.parametrize(
+    "verdict, why",
+    [
+        ({"name": "NOT SHOWN"}, "NOT SHOWN"),
+        ({"name": "FAIL"}, "FAIL"),
+        ({"name": "VOID"}, "VOID"),
+        ({"learned": 46}, "46 of 84"),
+        ({"no_units": 47}, "net lead 21"),
+        ({"learned": None}, "not filled in"),
+        ({"record": None}, "not filled in"),
+    ],
+)
+def test_the_hold_stands_unless_the_growth_test_passed_clear_of_its_stop_rule(
+    lifted, monkeypatch, verdict, why
+):
+    assert sc.hold() is None
+    monkeypatch.setattr(sc, "VERDICT", {**PASS, **verdict})
+    assert why in sc.hold()
+    with pytest.raises(sc.ScreenRefused, match="^HOLD"):
+        sc.check_run(CLAIMED[0], "gc.m1", sc.EPOCHS)
+
+
+def test_a_pass_without_the_boards_claim_starts_nothing(lifted, monkeypatch):
+    monkeypatch.setattr(sc, "BOARD_LINE", None)
+    with pytest.raises(sc.ScreenRefused, match="^HOLD: the seed board"):
+        sc.check_run(CLAIMED[0], "gc.m1", sc.EPOCHS)
+
+
+def test_the_stop_rules_edges_let_the_screen_start(lifted, monkeypatch):
+    monkeypatch.setattr(sc, "VERDICT", {**PASS, "learned": 47, "no_units": 25})  # net lead 22
+    assert sc.hold() is None
+
+
+def test_a_claimed_seed_writes_to_the_one_folder_only(lifted, tmp_path, monkeypatch):
+    args = ["--seed", str(CLAIMED[0]), "--out", str(tmp_path)]
+    with pytest.raises(sc.ScreenRefused, match="^OUT"):
+        sc.main(args)
+    assert not list(tmp_path.glob("*.jsonl"))
+    monkeypatch.setattr(sc, "OUT", str(tmp_path))
+    monkeypatch.setattr(sc, "run_seed", lambda *a: None)
+    assert sc.main(args) == 0 and len(list(tmp_path.glob("*.jsonl"))) == 1
+
+
 def test_the_command_line_refuses_a_seed_before_it_writes_anything(tmp_path):
     with pytest.raises(sc.ScreenRefused, match="^HOLD"):
-        sc.main(["--seed", "9080", "--out", str(tmp_path)])
+        sc.main(["--seed", str(CLAIMED[0]), "--out", str(tmp_path)])
     assert not list(tmp_path.glob("*.json*"))
 
 
@@ -85,17 +139,17 @@ def test_a_failure_in_a5_keeps_the_three_finished_arms(tmp_path, monkeypatch):
 
 
 def test_after_the_hold_only_the_registered_run_starts(lifted, monkeypatch):
-    sc.check_run(9080, "gc.m1", sc.EPOCHS)
+    sc.check_run(CLAIMED[0], "gc.m1", sc.EPOCHS)
     for name, args in {
-        "SEED": (9088, "gc.m1", sc.EPOCHS),
-        "PROBLEM": (9080, "c1d", sc.EPOCHS),
-        "EPOCHS": (9080, "gc.m1", 1),
+        "SEED": (672128, "gc.m1", sc.EPOCHS),
+        "PROBLEM": (CLAIMED[0], "c1d", sc.EPOCHS),
+        "EPOCHS": (CLAIMED[0], "gc.m1", 1),
     }.items():
         with pytest.raises(sc.ScreenRefused, match=f"^{name}"):
             sc.check_run(*args)
     monkeypatch.setattr(growth_confirm, "code_identity", lambda: {**CODE, "clean": False})
     with pytest.raises(sc.ScreenRefused, match="^CODE"):
-        sc.check_run(9080, "gc.m1", sc.EPOCHS)
+        sc.check_run(CLAIMED[0], "gc.m1", sc.EPOCHS)
 
 
 def test_the_arms_differ_only_where_the_signed_text_says():
@@ -265,10 +319,10 @@ def test_the_reading_follows_the_signed_rule(lifted, solved, reach, name):
 def test_a_void_row_in_a_gating_arm_goes_back_and_in_a5_does_not(lifted):
     solved = dict(N0=0, N0R=0, A0=8, A5=8)
     for arm in sc.GATES:
-        out = sc.reading(_rows(solved, void={(9080, arm)}))
+        out = sc.reading(_rows(solved, void={(CLAIMED[0], arm)}))
         assert out["reading"].startswith("BACK TO C AND D") and out["valid"][arm] == 7
-        assert out["void"] == [[9080, arm, "G9_SCHEDULE_SHORT: planted"]]
-    assert sc.reading(_rows(solved, void={(9080, "A5")}))["reading"] == "GO"
+        assert out["void"] == [[CLAIMED[0], arm, "G9_SCHEDULE_SHORT: planted"]]
+    assert sc.reading(_rows(solved, void={(CLAIMED[0], "A5")}))["reading"] == "GO"
 
 
 def test_the_reading_of_the_files_takes_a_lost_arm_as_void(lifted, tmp_path, capsys):
@@ -283,11 +337,11 @@ def test_the_reading_of_the_files_takes_a_lost_arm_as_void(lifted, tmp_path, cap
         return json.loads(capsys.readouterr().out)
 
     assert read(None)["reading"] == "GO"
-    assert read((9083, "A5"))["reading"] == "GO"
-    out = read((9083, "A0"))
+    assert read((CLAIMED[3], "A5"))["reading"] == "GO"
+    out = read((CLAIMED[3], "A0"))
     assert out["reading"].startswith("BACK TO C AND D")
-    assert [v[:2] for v in out["void"]] == [[9083, "A0"]]
-    (tmp_path / "gc.m1-9083.jsonl").unlink()
+    assert [v[:2] for v in out["void"]] == [[CLAIMED[3], "A0"]]
+    (tmp_path / f"gc.m1-{CLAIMED[3]}.jsonl").unlink()
     with pytest.raises(sc.ScreenRefused, match="^ROWS"):
         sc.main(["--read", str(tmp_path)])
 
@@ -304,7 +358,7 @@ def test_right_first_and_wrong_at_the_end_is_counted_as_harm(lifted):
         {"rehearsal": True},
         {"problem": "c1d"},
         {"code": {"clean": True, "digest": "y"}},
-        {"seed": 9088},
+        {"seed": 672128},
         {"arm": "A5"},
     ],
 )

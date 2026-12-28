@@ -11,11 +11,10 @@ Every arm runs all 16 attempts and is scored once, by the fresh process's held-o
 items are also read after the first attempt: by then A0 and both N0 forms have had the same teaching and
 no unit, so an answer that differs is a fault and voids their rows.
 
-LOCKED. `HOLD` refuses every seed but the exposed fixture seed until the growth confirmation has passed
-and its stop rule does not apply; the problem and the seeds are not registered either. Lifting it is a
-dated commit that C and D review, never an argument or an environment variable, and it also adds the
-seeds to `g9_recut_run.SEEDS`, which holds only fixture seeds today, and names the one `--out` folder:
-"a seed is read once" holds per folder.
+LOCKED while `VERDICT` or `BOARD_LINE` is blank. `hold` refuses every seed but the exposed fixture seed until the growth
+confirmation has passed and its stop rule does not apply. Filling them in is a dated commit that C
+and D review, never an argument or an environment variable. A claimed seed writes to the one folder
+`OUT`: "a seed is read once" holds per folder.
 
 Bare invocation is the self-check. `--seed 9900 --epochs 1 --out DIR` is a rehearsal on c1d.
 """
@@ -28,9 +27,17 @@ import sys
 
 from snn_data_lake.instruments.g9_arms import G9Arm, G9ArmRefused
 
-HOLD = "the growth confirmation has no verdict (sign-off text r9, HOLD)"
-PROBLEM = None  # S3: M1, registered for G9 by its own dated line after the verdict
-SEEDS = ()  # S9: 8 seeds, claimed by the keeper after the hold is lifted
+#: the growth confirmation's verdict on its 84 main seeds of `PROBLEM`, copied from its own record:
+#: the verdict's name, the seeds its `learned` and `none` arms got right, the record's sha256
+VERDICT = {"name": None, "learned": None, "no_units": None, "record": None}
+LEARNED_STOP, LEAD_STOP = 46, 21  # the stop rule: at or under either, no screen (sign-off r9, HOLD)
+PROBLEM = "gc.m1"  # S3: M1, whose verdict lifts the hold
+#: S9: the first 8 of the clean list in g9-seed-block-PROPOSAL-1224.md
+SEEDS = (672064, 672192, 672256, 672320, 672448, 672512, 672576, 672640)
+BOARD_LINE = (
+    None  # the seed board's line that claims these 8, written by the keeper after the verdict
+)
+OUT = "/mnt/project-files/g9/screen-1228"  # the one folder of the claimed seeds' files
 REHEARSAL_SEED, REHEARSAL_PROBLEM = 9900, "c1d"
 
 ARMS = ("N0", "N0R", "A0", "A5")  # A0 before A5, whose size is A0's
@@ -59,6 +66,20 @@ def _need(ok, why):
         raise ScreenRefused(why)
 
 
+def hold():
+    """Why no claimed seed may run (sign-off text r9, HOLD and its stop rule), or None."""
+    if None in VERDICT.values():
+        return "the growth confirmation's verdict is not filled in"
+    if VERDICT["name"] != "PASS":
+        return f"the growth confirmation says {VERDICT['name']}"
+    learned, lead = VERDICT["learned"], VERDICT["learned"] - VERDICT["no_units"]
+    if learned <= LEARNED_STOP or lead <= LEAD_STOP:
+        return f"growth helps, but too weakly for G9: {learned} of 84 right, net lead {lead}"
+    if BOARD_LINE is None:
+        return "the seed board does not claim the screen's seeds yet"
+    return None
+
+
 def check_run(seed, problem_id, epochs):
     """Refuse what this run may not touch, before anything is built."""
     from snn_data_lake.instruments.growth_confirm import code_identity
@@ -69,9 +90,10 @@ def check_run(seed, problem_id, epochs):
             f"PROBLEM: a rehearsal runs on {REHEARSAL_PROBLEM}, not {problem_id!r}",
         )
         return
-    _need(HOLD is None, f"HOLD: {HOLD}")
+    why = hold()
+    _need(why is None, f"HOLD: {why}")
     _need(seed in SEEDS, f"SEED: {seed!r} is not claimed for the screen")
-    _need(PROBLEM is not None and problem_id == PROBLEM, f"PROBLEM: {problem_id!r}")
+    _need(problem_id == PROBLEM, f"PROBLEM: {problem_id!r}")
     _need(epochs == EPOCHS, f"EPOCHS: a claimed seed runs {EPOCHS}")
     _need(code_identity()["clean"], "CODE: a claimed seed runs on committed code only")
 
@@ -276,8 +298,8 @@ def _refuses(fn, name):
 
 def self_check():
     checks = {
-        "a seed is refused while the hold stands": _refuses(
-            lambda: check_run(9080, "gc.m1", EPOCHS), "HOLD"
+        "an unclaimed seed is refused, by the hold while it stands": _refuses(
+            lambda: check_run(9080, "gc.m1", EPOCHS), ("HOLD", "SEED")
         ),
         "a rehearsal on the confirmation's problem is refused": _refuses(
             lambda: check_run(REHEARSAL_SEED, "gc.m1", 1), "PROBLEM"
@@ -309,6 +331,10 @@ def main(argv=None):
         ap.error("--seed needs --out")
     problem_id = REHEARSAL_PROBLEM if args.seed == REHEARSAL_SEED else PROBLEM
     check_run(args.seed, problem_id, args.epochs)
+    _need(
+        args.seed == REHEARSAL_SEED or os.path.abspath(args.out) == OUT,
+        f"OUT: a claimed seed's file goes to {OUT}",
+    )
     path = os.path.join(args.out, f"{problem_id}-{args.seed}.jsonl")
     _need(not os.path.exists(path), f"DONE: {path} exists; a seed is read once")
 

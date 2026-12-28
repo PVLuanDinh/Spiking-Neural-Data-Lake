@@ -1,0 +1,110 @@
+# G9: lifting the hold on the screen (DRAFT 2026-12-28, for reviewers C and D, pre-data)
+
+**The screen stays locked. Nothing here is a verdict, a claim or a run.** This file and its commit are written before the growth
+confirmation (PR 169, run on PR 198) has been read, so that only the blanks are left to fill in. It changes no line of S1-S10
+(`g9-first-counted-run-SIGNOFF-DRAFT-1223.md`, r9).
+
+## 1. What the code does
+
+`instruments/g9_screen.py` no longer has a hand-written `HOLD` text. `hold()` works it out from what is filled in, and a claimed
+seed is refused while any of these is true:
+
+| The record says | The screen |
+|---|---|
+| a blank anywhere in `VERDICT` | stays locked (today) |
+| NOT SHOWN, FAIL or VOID | stays locked |
+| PASS, and learned right on 46 of 84 or fewer | stays locked (stop rule) |
+| PASS, and learned minus "no units" 21 seeds or fewer | stays locked (stop rule) |
+| PASS clear of both, `BOARD_LINE` blank | stays locked until the keeper has claimed the 8 seeds |
+| PASS clear of both, seeds claimed | runs, on committed code only, 25 epochs, on M1 |
+
+Named in the same commit, as the signed text asks:
+- **Problem:** `gc.m1` (M1, S3).
+- **Seeds:** 672064, 672192, 672256, 672320, 672448, 672512, 672576, 672640, the first 8 of the clean list (S9's dated line). They are
+  in `g9_screen.SEEDS` and in `g9_recut_run.SEEDS`. No brain has been built on any of them.
+- **The one folder:** `/mnt/project-files/g9/screen-1228`. A claimed seed that names another folder is refused (`OUT`).
+
+**Where it runs: proposed, the cloud.** One A0 arm at the full 25 epochs took 500 s of teaching on one core there (seed 9901, c1d).
+At that rate the 32 arms are about 5 core-hours, plus the reads. M1's time is not measured there. All 8 seeds run on one machine and
+one Python, because the reading asks for one code version. If C and D want the PC, only the folder changes.
+
+## 2. The blanks, and who fills them
+
+1. The growth confirmation's record is read and agreed by A and B.
+2. `VERDICT`: the name, `arms.learned.right`, `arms.none.right`, the record's sha256. All from the confirmation's own verdict record (`growth_confirm.verdict`).
+3. If `hold()` then names only the missing claim: the keeper claims the 8 seeds; `BOARD_LINE` gets the line number.
+4. The dated line below goes under HOLD in the sign-off text.
+5. C and D read those four changes. S2's check is run again on the landed tree. Then the screen starts.
+
+> **DATED ____-__-__.** The growth confirmation says ____ on `gc.m1`: learned ____ of 84, "no units" ____ of 84, net lead ____ (record
+> sha256 ____). The stop rule (46 or fewer; lead 21 or fewer) applies / does not apply. The hold is / is not lifted. Seeds: board line ____.
+> Output folder: `/mnt/project-files/g9/screen-1228`. A0 is planned at ____, N0 at .25 until the pilot; need size ____ (table below).
+
+## 3. S2's check before any dev seed: done once, to repeat on the landed tree
+
+Exposed fixture seed 9901, c1d, through the screen's own poses, at PR 221's bb9b51e30 (2026-12-28). A check that the arms run, not a score.
+
+| Arm | Epochs per attempt | Attempts | Teaches | Units | Check passed at attempts |
+|---|---|---|---|---|---|
+| N0 | 1 | 16 | 512 | 135 | none |
+| N0R | 1 | 16 | 512 | 135 | 11 |
+| A0 | 1 | 16 | 512 | 135 | 3, 4, 6 to 16 |
+| A5 | 1 | 16 | 512 | 135 | 1 to 16 |
+| A0 | 25 | 16 | 12,800 | 135 | 2 to 16 |
+
+Each ran its whole schedule past passed checks, slept once for 10 ticks and had no sleep fault.
+
+**S2's condition 4 had no code.** The drive share of the top lines was to be "run beside S5", and nothing in a screen row held it, so it
+could not have been worked out afterwards. PR 221 adds it, reported only: for each held-out text after the last attempt, the lines that
+spoke for the winning label, how many carry 95% of its drive, and their effective count (the measures of `widening_runs.py`).
+
+## 4. What each possible count would plan
+
+By S7: A0 is planned at the one-sided 80% lower limit of learned's count. N0 is planned at .25 until the pilot, and then at the 80% upper
+limit of its own count (the worse of the two forms). Need sizes are for both contrasts together at .8 power, margin .25, one-sided .0304.
+"A0's own bar" is the seeds A0 needs to show it is above .5. The largest number sets the size. Other legs may need more.
+Script: `g9-verdict-sizes-1228.py.txt` (the size functions of `g9-need-sizes-r7-1223.py.txt`, unchanged; it gives the signed 49 at
+.80 against .25).
+
+| learned right of 84 | A0 planned | need, N0 .25 (before the pilot) | after a pilot with 2 of 17 | 1 of 17 | 0 of 17 | A0's own bar |
+|---|---|---|---|---|---|---|
+| 53 | 0.580 | over 400 | over 400 | 152 | 66 | 291 |
+| 54 | 0.592 | over 400 | 388 | 134 | 62 | 221 |
+| 55 | 0.604 | over 400 | 314 | 117 | 56 | 174 |
+| 56 | 0.616 | 326 | 257 | 104 | 52 | 137 |
+| 57 | 0.628 | 271 | 216 | 96 | 46 | 113 |
+| 58 | 0.640 | 227 | 184 | 86 | 43 | 96 |
+| 59 | 0.653 | 191 | 159 | 76 | 42 | 80 |
+| 60 | 0.665 | 163 | 141 | 70 | 39 | 69 |
+| 61 | 0.677 | 145 | 123 | 62 | 36 | 60 |
+| 62 | 0.689 | 124 | 104 | 59 | 36 | 53 |
+| 63 | 0.702 | 110 | 96 | 55 | 33 | 46 |
+| 64 | 0.714 | 97 | 86 | 49 | 30 | 39 |
+| 65 | 0.727 | 86 | 76 | 46 | 27 | 34 |
+| 66 | 0.739 | 76 | 70 | 43 | 25 | 32 |
+| 67 | 0.752 | 70 | 62 | 39 | 24 | 30 |
+| 68 | 0.764 | 63 | 59 | 36 | 22 | 27 |
+| 69 | 0.777 | 59 | 55 | 36 | 21 | 25 |
+| 70 | 0.790 | 55 | 47 | 33 | 21 | 22 |
+| 71 | 0.802 | 49 | 46 | 30 | 20 | 20 |
+| 72 | 0.815 | 46 | 42 | 27 | 18 | 17 |
+| 73 | 0.828 | 42 | 39 | 25 | 18 | 17 |
+| 74 | 0.841 | 39 | 36 | 22 | 17 | 14 |
+| 75 | 0.854 | 36 | 33 | 22 | 16 | 14 |
+| 76 | 0.867 | 33 | 32 | 21 | 16 | 14 |
+| 77 | 0.881 | 30 | 27 | 20 | 14 | 12 |
+| 78 | 0.894 | 27 | 25 | 18 | 13 | 12 |
+| 79 | 0.908 | 25 | 22 | 18 | 13 | 9 |
+| 80 | 0.921 | 22 | 21 | 16 | 12 | 9 |
+| 81 | 0.935 | 21 | 20 | 16 | 12 | 9 |
+| 82 | 0.950 | 20 | 18 | 13 | 11 | 9 |
+| 83 | 0.965 | 18 | 16 | 13 | 11 | 6 |
+| 84 | 0.981 | 16 | 15 | 12 | 9 | 6 |
+
+**What it says.** The line that matters is 69 seeds: above it R1.11 asks Luan.
+- 68 of 84 or more: at most 69 with N0 planned at .25. (3 or more of 17 in the pilot would raise N0 above .25, and the size with it.)
+- 60 to 67: at most 69 only if the pilot's N0 arms solve few seeds: at most 2 of 17 at 67, 1 of 17 from 61, 0 of 17 at 60.
+- 47 to 59: over 69 even at 0 of 17, because A0's own bar alone passes it (80 at 59, over 700 at 47). The stop rule still lets the screen
+  start there. Rows 48 to 52 were not computed; 47 needs 127 at 0 of 17.
+
+A pilot can also lower A0's plan (S7), never raise it. This is arithmetic on the signed rules. It forecasts no result.

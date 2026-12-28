@@ -1,0 +1,19 @@
+# G9: what each possible count of the growth confirmation (learned right of 84) plans for A0, and the
+# seeds a need test would then take before the pilot. Rules: sign-off text r9, S7. Run from this folder:
+#   python g9-verdict-sizes-1228.py.txt
+# The size functions are those of g9-need-sizes-r7-1223.py.txt, unchanged; only this table is new.
+r7=open(__file__.replace("g9-verdict-sizes-1228","g9-need-sizes-r7-1223")).read()
+__file__=__file__.replace("g9-verdict-sizes-1228","g9-need-sizes-r7-1223")
+exec(r7[:r7.index('print("low 46')]); exec(r7[r7.index("def go("):r7.index("for pa,pn in((.8,.25)")])
+def bar(p,t=.8):
+    for n in range(5,700):
+        k=next(k for k in range(n+2) if sum(comb(n,j) for j in range(k,n+1))/2**n<=a)
+        if sum(comb(n,j)*p**j*(1-p)**(n-j) for j in range(k,n+1))>=t: return n
+import sys
+# N0's planned rate: .25 before the pilot (S7), then the 80% upper limit of the worse form's own count of 17
+N0=(.25,up(2,17),up(1,17),up(0,17))
+print("| learned right of 84 | A0 planned | need, N0 .25 (before the pilot) | after a pilot with 2 of 17 | 1 of 17 | 0 of 17 | A0's own bar |")
+print("|"+"---|"*7)
+for k in range(int(sys.argv[1]),int(sys.argv[2])):
+    p=low(k,84); need=["gap .25 or less" if p-n<=.25 else go(p,n,.25,.8**.5,400) or "over 400" for n in N0]
+    print("|",k,"|",f"{p:.3f}","|"," | ".join(map(str,need)),"|",bar(p) or "over 700","|",flush=True)
