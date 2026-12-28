@@ -662,7 +662,9 @@ def night_practice(
             if getattr(brain, name, None):  # `teach` would end a listed problem for good
                 raise RuntimeError(f"NIGHT_NOT_READY: {name} is set, no problem was opened")
         ledger = brain.grower.ledger
-        for row in ledger.rows():  # each would end, or crash on, every listed problem from here on
+        # each would end, or crash on, every listed problem from here on. So a brain with a solved combined
+        # problem or a marked pairs group can't practise at night yet: who joins them changes this first
+        for row in ledger.rows():
             pid = row.get("problem_id")
             if row.get("state") == "SOLVED" and pid not in GS_PROBLEMS:
                 raise RuntimeError(f"NIGHT_NOT_READY: {pid} was solved, but is not on the list")
