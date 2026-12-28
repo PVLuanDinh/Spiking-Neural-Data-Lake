@@ -8,7 +8,7 @@ means yes.
 
 What comes back is the stored answer with its mark: the sha256 of both web records. A fact that is missing,
 unsettled, contradicted, withdrawn or left alone by the owner gives no answer, and the problem waits on the
-practice list (`web_records.Known.open`). A question that was never looked up goes out, the brain's guess
+practice list (`web_records.Known.open`). So does one whose page reader isn't the signed one any more. A question that was never looked up goes out, the brain's guess
 first. `look_again` works that list out again, and only it asks a question a second time.
 
 Designs: two-answers-group-DESIGN-1227.md and web-again-and-corrections-DESIGN-1227.md, both in

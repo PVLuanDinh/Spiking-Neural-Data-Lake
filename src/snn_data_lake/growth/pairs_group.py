@@ -17,8 +17,7 @@ the shared population in between: then the units' ids are too low to join. That 
 before its spend row (`batch_reconciler`), is refused by name, and the problem stays closed for good.
 
 A part that is a recipe must be solved. The parts of a web group (`composite.web`) are questions, and their
-answers come from web records. What makes such a part ready is not settled, so they are not checked and
-nothing here marks them.
+answers come from web records: such a part must be ready (`web_records.ready`).
 
 Design: specs/022-unified-brain-arc/evidence/pairs-group-born-DESIGN-1227.md.
 
@@ -48,6 +47,7 @@ from snn_data_lake.readout.posed_problem import (
     units_from_rows,
 )
 from snn_data_lake.readout.taught_problems import LABELS, growth_refusal
+from snn_data_lake.sensorimotor.web_records import ready
 
 #: Nine units for each of the four pairs, every ninth unit inhibitory. Fixed: no stop rule, nothing to tune.
 PAIRS_UNITS = 36
@@ -128,9 +128,11 @@ def grow_pairs(brain, start, seed):
         _need(problem not in actors, f"PAIRS_BOUND: {problem} already has its neurons")
         away = [part for part in parts if part not in actors]
         _need(not away, f"PAIRS_PARTS: {away} not bound")
-        if "web" not in start["composite"]:
+        if "web" in start["composite"]:
+            unsolved = [line for line in start["composite"]["web"]["lines"] if not ready(line)]
+        else:
             unsolved = [part for part in parts if actors[part].reader.solved is None]
-            _need(not unsolved, f"PAIRS_PARTS: {unsolved} not solved")
+        _need(not unsolved, f"PAIRS_PARTS: {unsolved} not solved")
         _need(
             all(actors[part].factory.get("teach_key") == start.get("teach_key") for part in parts),
             "PAIRS_TEACH_KEY: the group and its parts are taught under one key",

@@ -1369,6 +1369,8 @@ def test_held_items_reads_each_taught_episode_through_the_given_pool_copy():
     seen = []
 
     class Actor:
+        factory = {}  # an ordinary problem, not a group
+
         def read_held(self, turns, *, pool=None, return_neutered=False):
             seen.append((tuple(map(tuple, turns)), pool))
             k = (len(seen) - 1) % len(epoch)

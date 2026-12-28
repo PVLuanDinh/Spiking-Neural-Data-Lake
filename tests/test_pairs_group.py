@@ -14,12 +14,13 @@ from pathlib import Path
 
 import pytest
 import test_g3_shared_home as small
+import test_web_group as stated
 from test_g9_posed_actor import _bind
 from test_g10_alpha_route import PARTS, Q, _q_factory
 from test_r2_replay_hydration import _private_brain
 from test_two_answers import RULES, ask, learned, teach, texts
 from test_web_records import BORN, HEIGHT
-from test_web_think import RULE, WEB, fact, teach_at_the_door, think
+from test_web_think import RULE, WEB, fact, teach_at_the_door, teach_stated, think
 
 from snn_data_lake.gates.unit_label_gate import AdmissionTicket, UnitLabelRefused
 from snn_data_lake.growth import growth_loop, pairs_group
@@ -27,7 +28,15 @@ from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, LedgerError
 from snn_data_lake.growth.pairs_group import PAIRS_UNITS, grow_pairs
 from snn_data_lake.readout import posed_problem
 from snn_data_lake.readout.posed_problem import PosedActor, PosedRefused, composite_sources
-from snn_data_lake.readout.taught_problems import LABELS, PROBLEMS, Turn, growth_problem
+from snn_data_lake.readout.taught_problems import (
+    EXAM_PROBLEMS,
+    LABELS,
+    PROBLEMS,
+    Problem,
+    Turn,
+    growth_problem,
+)
+from snn_data_lake.sensorimotor import web_records
 from snn_data_lake.sensorimotor.web_inbox import folder
 from snn_data_lake.substrate import home
 
@@ -245,6 +254,12 @@ def test_a_part_that_is_not_solved_is_refused():
     with _private_brain() as (brain, _):
         ready(brain, solved=False)
         refused(brain, "PAIRS_PARTS.*ii.xor.*ii.twin.*not solved")
+
+
+def test_a_web_group_is_not_born_for_a_question_that_is_not_ready(brain, monkeypatch):
+    with monkeypatch.context() as m:
+        m.setattr(web_records, "READER", "0" * 64)
+        refused(brain, f"PAIRS_PARTS.*{HEIGHT}.*not solved", web=WEB)
 
 
 def test_a_group_and_parts_taught_under_different_keys_are_refused(brain, monkeypatch):
@@ -707,3 +722,35 @@ def test_a_part_that_is_no_problem_is_refused_at_the_bind():
             row["source"] = rename[row["source"]]
         with pytest.raises(PosedRefused, match="composite: registered parts"):
             PosedActor(f, {}, brain._reservoir_of)
+
+
+def test_a_later_problem_is_learned_beside_a_marked_web_group(shared, monkeypatch):
+    """The shared population opens only problems of its own family, so the web problem borrows the
+    open name of one."""
+    brain, held = shared, (small.ONE, small.TWO, GROUP)
+    lessons = EXAM_PROBLEMS[stated.GROUP].lessons
+    monkeypatch.setitem(EXAM_PROBLEMS, GROUP, Problem(GROUP, "stated", lessons=lessons))
+    grow(brain, GROUP, WEB)
+    teach_stated(brain, GROUP)
+    brain._g9_apply_source({"op": "solved", "problem_id": GROUP})
+    brain.grower.ledger.set_state(GROUP, "SOLVED")
+    mark = brain._g9_actors[GROUP].factory["composite_solved"]
+    assert mark["held_out_records"] == {}  # a question has no record of answers
+    assert [part["ready"] for part in mark["parts"].values()] == ["web-line"] * 2
+
+    def state(brain):
+        items = growth_loop.held_items(brain, growth_problem(GROUP), small.SEED)
+        said = [ask(brain._g9_actors[GROUP], *row) for row in texts()[1]]
+        return [brain.held_output_record(p) for p in held], items, said
+
+    before = state(brain)
+    assert small.sh.teach(brain, AFTER, small.SEED).state == "SOLVED"
+    posed = [r for r in brain.grower.ledger.events() if r.get("held_assert") is not None][-1]
+    assert GROUP in posed["held_assert"]
+    assert state(brain) == before and brain._g9_composite_retire_check(GROUP, {})[1] is None
+    again = small._restarted(brain)
+    try:
+        assert again._g9_actors[GROUP].factory["composite_solved"] == mark
+        assert state(again) == before
+    finally:
+        again.close()

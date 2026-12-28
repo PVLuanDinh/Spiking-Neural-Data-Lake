@@ -608,6 +608,7 @@ class Problem:
         delay_turns=0,
         parts=None,
         teach_combos=None,
+        lessons=None,
     ):
         self.id, self.kind, self.cell, self.family = pid, kind, cell, family
         self.parts = parts
@@ -615,6 +616,8 @@ class Problem:
             teach_combos is not None
         ):  # c1dw and gf only (an attribute absent elsewhere keeps vars() unchanged)
             self.teach_combos = int(teach_combos)
+        if lessons is not None:  # "stated" only: (text, "yes" or "no", "yes" or "no", label) each
+            self.lessons = tuple(tuple(lesson) for lesson in lessons)
         self.labelling = labelling
         self.intents = LABELS
         self.delay_turns = int(delay_turns)
@@ -643,6 +646,8 @@ class Problem:
             return combo_items(parts[split])
         if self.kind in ("i", "u", "us", "if"):
             return ITEMS_I
+        if self.kind == "stated":
+            return self.lessons
         if self.id == HX_ID:  # sec 12 B-3: teach and validation -> demos, future -> held-out
             demos, held_out, _ = hx_split(seed)
             return held_out if split == "future" else demos
@@ -661,6 +666,8 @@ class Problem:
             return tuple(Turn(t, r, None) for t, r in context) + (Turn(probe[0], "probe", label),)
         if self.kind == "combo":
             return (Turn(combo_text(self.family, item), "probe", label),)
+        if self.kind == "stated":
+            return (Turn(item[0], "probe", label),)
         if self.kind == "compose":
             return (Turn(CQ_CUE, "probe", label),)  # constant: Q's text never carries its label
         texts = TEXTS_AII if self.kind == "aii" else im.TEXTS
@@ -681,6 +688,8 @@ class Problem:
             return label_aii(*item)
         if self.kind == "compose":
             return self.labelling(seed, item)
+        if self.kind == "stated":
+            return item[3]
         return self.labelling(*item)
 
     # ---- compose only (2.19.1, 2.19.7 item 5): how a driver pairs a Q episode with its part episodes ---------
@@ -692,8 +701,9 @@ class Problem:
 
     def items_in_order(self, seed, split, epochs=None):
         """The items in the exact order `teach_epochs(seed, epochs)` (split "teach") or `episodes(seed, split)`
-        presents them, from the same streams; every Q episode has the same text, so this is the only pairing."""
-        if self.kind != "compose":
+        presents them, from the same streams; every Q episode has the same text, so this is the only pairing.
+        A "stated" problem (a group that hears looked-up facts) has it too: its items hold the facts."""
+        if self.kind not in ("compose", "stated"):
             raise ValueError(f"{self.id} is not a compose problem")
         items = self.items(seed, "teach")
         if split == "teach":

@@ -1467,7 +1467,8 @@ def posed_source(value):
         # `delivered` (the door's fill from those answers) travel together, or not at all
         # owed line (a) (A+B 22:36Z): the on-demand form carries `part_reads` (provenance of the door's
         # cold part reads) instead of `part_events`; a composite teach also carries `part_solved`
-        form = [k for k in ("part_events", "part_reads") if k in value]
+        # a group that hears looked-up facts: `part_said` (the two facts its lesson states) instead
+        form = [k for k in ("part_events", "part_reads", "part_said") if k in value]
         composite = "delivered" in value and len(form) == 1
         extra = {"delivered", *form, "part_solved"} if composite else set()
         if op == "read" and "silenced" in value:
@@ -1505,6 +1506,8 @@ def posed_source(value):
                 and len(value["part_events"]) == 2
                 and all(type(e) is str and e for e in value["part_events"])
                 if form == ["part_events"]
+                else op == "teach" and said_facts(value["part_said"])
+                if form == ["part_said"]
                 else type(value["part_reads"]) is list
                 and len(value["part_reads"]) == 2
                 and all(
@@ -1526,7 +1529,7 @@ def posed_source(value):
                 type(d) is list and len(d) == 2 and type(d[0]) is str and type(d[1]) is int
                 for d in value["delivered"]
             ),
-            "composite pose: two part events or part reads, two delivered (source, offset) packets, and "
+            "composite pose: two part events, part reads or stated facts, two delivered (source, offset) packets, and "
             "part_solved on a teach",
         )
         turns = value["turns"]
@@ -1655,6 +1658,9 @@ def posed_source(value):
             and all(
                 type(p) is str
                 and type(r) is dict
+                and _web_part(r)
+                or type(p) is str
+                and type(r) is dict
                 and set(r)
                 == (
                     {"solved", "digest", "held_out"} if "digest_v" in base else {"solved", "digest"}
@@ -1670,7 +1676,7 @@ def posed_source(value):
             )
             and type(base["probe"]) is list
             and all(type(a) is str for a in base["probe"]),
-            "composite solve row: every part solved, its digest, the probe answers",
+            "composite solve row: every part solved (or a ready web line), its digest, the probe answers",
         )
     elif op == "solved" and "frozen" in value:
         # port step 2b: the freeze set written on the solve row (flag-on Brains only); read, never
@@ -1829,6 +1835,8 @@ COMPOSITE_SCHEMA = "g9.posed.actor.composite.v1"
 #: a group of units that hears two answers and learns any rule over them (design
 #: specs/022-unified-brain-arc/evidence/two-answers-group-DESIGN-1227.md, A+B 2026-12-27)
 COMPOSITE_PAIRS = "pairs.v1"
+#: a web group's solve row: this part is a question whose line and page reader were the signed ones
+WEB_LINE_READY = "web-line"
 #: halfway between one arrival's peak and two's (weight 1.0, both at the pinned offset, trace tau 8)
 PAIRS_THRESHOLD = (
     1.3237453538768933  # 1.5 * exp(-1/8), written out: a saved group must match it exactly
@@ -2387,6 +2395,43 @@ def pairs_check(f):
     ):
         return "web: the two questions, in the parts' order, and the answer that means yes"
     return None
+
+
+def said_facts(said):
+    """What a lesson for a web group states: its two facts, yes or no, in the parts' order."""
+    return type(said) is list and len(said) == 2 and all(s in ("yes", "no") for s in said)
+
+
+def _web_part(row):
+    """A web group's solve row holds this for each part: the question's line and the page reader's sha256
+    at the mark. Its shape only: a reader that changes later undoes no mark."""
+    return (
+        set(row) == {"ready", "line", "reader"}
+        and row["ready"] == WEB_LINE_READY
+        and all(type(row[k]) is str and row[k] for k in ("line", "reader"))
+    )
+
+
+def web_labels(factory, said):
+    """Two facts, yes or no, as the answers that a web group's parts deliver."""
+    from snn_data_lake.readout.taught_problems import LABELS
+
+    yes = factory["composite"]["web"]["yes"]
+    (no,) = set(LABELS) - {yes}
+    return [{"yes": yes, "no": no}[fact] for fact in said]
+
+
+def stated_answers(factory, seed):
+    """What a web group's two parts say on each lesson of its first round: the facts that the lesson itself
+    states. Every check of a web group asks this, so none reads the web, a record or the clock."""
+    from snn_data_lake.readout.taught_problems import growth_problem
+
+    problem = growth_problem(factory["problem_id"])
+    _need(
+        problem.kind == "stated",
+        f"WEB_FACTS_UNSTATED: {problem.id}'s lessons don't state their two facts",
+    )
+    return [web_labels(factory, item[1:3]) for item in problem.items_in_order(seed, "teach", 1)]
 
 
 def check_source_namespace(names):

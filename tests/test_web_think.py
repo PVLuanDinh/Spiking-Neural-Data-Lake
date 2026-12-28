@@ -21,7 +21,7 @@ from test_r2_replay_hydration import _private_brain
 from test_two_answers import RULES, pairs_factory, teach, texts
 from test_web_records import BORN, HEIGHT, library, satellite, wikipedia
 
-from snn_data_lake.readout.posed_problem import PosedRefused
+from snn_data_lake.readout.posed_problem import PosedRefused, teach_cap_for
 from snn_data_lake.readout.taught_problems import LABELS, Turn
 from snn_data_lake.sensorimotor import web_fetch, web_inbox, web_lookup, web_records, web_think
 from snn_data_lake.sensorimotor.web_inbox import folder
@@ -60,14 +60,17 @@ def fact(name, line, says, day=27):
     return record_id(held)
 
 
-def bind(brain, web=WEB):
-    for part, first in zip(PARTS, (0, 10), strict=True):
-        _bind(brain, problem_id=part, first=first, origin="constructed")
-    f = pairs_factory(brain, first=40)
+def bind(brain, web=WEB, problem=Q, parts=True, first=40):
+    """The group for `problem`, and its two parts unless they are there already."""
+    if parts:
+        for part, at in zip(PARTS, (0, 10), strict=True):
+            _bind(brain, problem_id=part, first=at, origin="constructed")
+    f = pairs_factory(brain, first=first) | {"problem_id": problem}
+    f["teach_cap"] = teach_cap_for(problem, f["seed"])
     if web:
         f["composite"] = {**f["composite"], "web": web}
     brain.bind_part_d_reader(f)
-    return brain._g9_actors[Q]
+    return brain._g9_actors[problem]
 
 
 @pytest.fixture(scope="module")
@@ -91,8 +94,8 @@ def mind(taught, tmp_path, monkeypatch):
 
 
 def teach_at_the_door(brain):
-    """The same lessons through the brain's own door, so that a restart keeps them. The two parts
-    say what the lesson says they do."""
+    """A group of recipes: the same lessons through the brain's own door, so that a restart keeps
+    them. The two parts say what the lesson says they do."""
     actor, parts = brain._g9_actors[Q], [brain._g9_actors[p] for p in PARTS]
     for _, (text, pair) in itertools.product(range(12), texts()[0]):
         for part, said in zip(parts, pair, strict=True):
@@ -107,6 +110,20 @@ def teach_at_the_door(brain):
         )
     for part in parts:
         del part.read_held
+
+
+def teach_stated(brain, problem=Q):
+    """The same lessons for a web group: each states both facts."""
+    actor = brain._g9_actors[problem]
+    for _, (text, pair) in itertools.product(range(12), texts()[0]):
+        brain.learn_part_d_episode(
+            problem,
+            [Turn(text, "probe", LABELS[RULES[RULE](*pair)])],
+            part_said=[["no", "yes"][a] for a in pair],
+            neuron_mask=[True] * len(actor.reader.learner.neurons),
+            return_mask=[True] * len(actor.port.rows),
+            return_neutered=False,
+        )
 
 
 def think(brain, first="K2", second="Ada"):
@@ -903,7 +920,7 @@ def test_show_says_what_stands_from_whom_and_what_waits(mind, capsys):
 LIFE = r"""
 import hashlib, json, sys
 sys.path.insert(0, sys.argv[2])
-import test_web_think as t
+import test_web_group as g, test_web_think as t
 from test_two_answers import ask
 from snn_data_lake.engine.brain import make_brain
 from snn_data_lake.sensorimotor.web_inbox import folder
@@ -912,16 +929,15 @@ from snn_data_lake.substrate.binlog import BinLog
 
 (folder() / "ON").touch()
 b = make_brain(seed=0, persist=True)
-t.bind(b)
-t.teach_at_the_door(b)
-for problem in (*t.PARTS, t.Q):
-    b._g9_apply_source({"op": "solved", "problem_id": problem})
+t.bind(b, problem=g.GROUP)
+t.teach_stated(b, g.GROUP)
+g.mark(b)
 answers = []
 if sys.argv[1] == "web":
     for k in range(4):
         k2 = t.fact("K2", t.HEIGHT, ["no", "yes"][k // 2], day=k + 1)
         ada = t.fact("Ada", t.BORN, ["no", "yes"][k % 2], day=k + 1)
-        answers.append(t.think(b))
+        answers.append(g.think(b))
         t.withdraw(k2, "next"), t.withdraw(ada, "next")
 while b._nights < 8:
     b.tick()
@@ -937,7 +953,7 @@ print("RESULT" + json.dumps({
     "held": {p: a.held_digest() for p, a in b._g9_actors.items()},
     "open": [a["at"] for a in t.open_answers()],
     "answers": [[a["answer"], a["at"]] for a in answers],
-    "again": ask(b._g9_actors[t.Q], t.SENTENCE, (1, 0))}))
+    "again": ask(b._g9_actors[g.GROUP], t.SENTENCE, (1, 0))}))
 b.close()
 """
 

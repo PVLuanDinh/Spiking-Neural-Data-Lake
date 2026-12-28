@@ -30,6 +30,7 @@ import re
 import sys
 import uuid
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from snn_data_lake.sensorimotor.ingest_guard import LicenseRefused, guard
@@ -56,6 +57,9 @@ LINES = {
     "born before 1850": ("id.loc.gov", "d-nb.info"),
     "higher than 4,000 m": ("api.opentopodata.org",),
 }
+#: sha256 of web_lookup.py, which reads the pages for these questions, as A, B, C and D signed it on 2026-12-27
+#: (web-lookup-ROW-1227-notes.md). Another reader, even with only a comment changed, is signed anew here.
+READER = "14bdc3f68cdb5221c54d158a32ac96041ecebc9164fed66e39bc47764bb65b9e"
 MAX_RAW = 300  # characters of the source's own words; a year or a height needs far fewer
 MAX_NAME = 255  # Wikipedia's own limit for a title
 MAX_ADDRESS = 8000  # the longest so far is a satellite request with 2,050
@@ -75,6 +79,7 @@ WEB, HUMAN = "the web", "the owner"
 #: Why a question has no answer now. Only the first one is asked again by itself; a person decides the rest.
 UNSETTLED, TAKEN_BACK = "not settled", "withdrawn"
 DISAGREE, LEFT = "two settled records disagree", "left alone by the owner"
+UNREADY = "its page reader isn't the signed one"
 #: Days until a question that didn't settle goes out again: 1, 2, 4 and so on, never more than this.
 LONGEST_WAIT = 32
 #: What a problem hears of a question that nobody asked yet.
@@ -84,6 +89,19 @@ STAMP = "%Y-%m-%dT%H:%M:%S.%fZ"
 
 class WebRecordRefused(ValueError):
     """The record lacks a field, or a field isn't what the signed text allows."""
+
+
+def reader():
+    """sha256 of web_lookup.py as it stands beside this file; Windows' line ends count as LF."""
+    data = Path(__file__).with_name("web_lookup.py").read_bytes().replace(b"\r\n", b"\n")
+    return hashlib.sha256(data).hexdigest()
+
+
+def ready(line):
+    """Whether the web's answer to this question may be trusted: its line is in the signed table and the code
+    that reads its sources is the signed one. It needs no network. A part of a web group is a question, so
+    this stands where "solved" stands for a part that is a recipe."""
+    return line in LINES and reader() == READER
 
 
 def _need(ok, why):
@@ -329,13 +347,15 @@ class Known:
               but not
               - when it was withdrawn;
               - when another settled record says the opposite, until one of the two is withdrawn;
-              - when one source of a later record says the opposite. A later "can't tell" changes nothing.
+              - when one source of a later record says the opposite. A later "can't tell" changes nothing;
+              - while the code that reads the pages isn't the signed one (`ready`).
     records   {sha256: web record}, names: the names in them, gone: the sha256 of the withdrawn ones.
     taken     the ids of the owner's words that are in the lake."""
 
     def __init__(self, path=None):
         self.records, self.now, self.names, self.gone, self.taken = {}, {}, set(), set(), set()
         self._of, self._looks, self._asked, self._answers = {}, {}, {}, {}
+        self._signed = reader() == READER
         self._words, self._said = {}, {}  # the owner's words, without and with the withdrawals
         for place, row in enumerate(_stored(path)):
             schema = row and row.get("schema")
@@ -395,6 +415,8 @@ class Known:
         said = self._said.get(question)
         if said and not stands and _newest(said)[1]["schema"] == WITHDRAWN:
             return NOTHING | {"why": TAKEN_BACK}
+        if stands and not self._signed:
+            return NOTHING | {"why": UNREADY}
         return stands or NOTHING | {"why": UNSETTLED}
 
     def due(self, question):
@@ -458,6 +480,13 @@ def _stored(path):
             except ValueError:
                 held = None
             yield held if isinstance(held, dict) else None
+
+
+def names(path=None):
+    """Every name under the web tag: looked up, guessed about, answered with or spoken about."""
+    rows = [row for row in _stored(path) if row]
+    rows += [heard for row in rows if row.get("schema") == ANSWER for heard in row["heard"]]
+    return {row["name"] for row in rows if type(row.get("name")) is str}
 
 
 def leave_list(known, overdue, recipes=None):
