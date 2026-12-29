@@ -601,7 +601,11 @@ def test_night_practice_opens_no_problem_on_another_marks_home(tmp_path, which):
     (engine_generation.mark_flat_first if which == "(n)" else mark_memory)(ledger)
     before = list(ledger.rows())
     brain = SimpleNamespace(
-        _g9_port_mode=True, _append_budget=1, grower=SimpleNamespace(ledger=ledger)
+        _g9_port_mode=True,
+        _append_budget=1,
+        _g9_waiting=dict,  # no refused problem
+        _g9_actors={},
+        grower=SimpleNamespace(ledger=ledger),
     )
     with pytest.raises(RuntimeError, match="NIGHT_NOT_READY: this home is marked"):
         shared_home.night_practice(["gs.t0.p3.0"], SEED)(brain)
