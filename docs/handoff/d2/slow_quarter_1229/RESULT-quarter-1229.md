@@ -1,7 +1,7 @@
 # Result: the slow quarter against today's reservoir, read from rest (2026-12-29)
-**MET, only for new brains, for reads from rest, and for events of up to about 80 steps.** For A and B to sign, from the rows.
+**MET, only for new brains, for reads from rest, and for events of up to about 80 steps.** SIGNED by A and B from the rows (0448a4051209, 15:50Z); their two text points are in here.
 
-Freeze bf2672c06b92 (plan 72667d5cec0a, row4 f8b1bf361e95, read4 d9ccce91f96b). 48 fresh seeds, 261746-261793, 15:45Z to 15:49Z, 48 of 48 ended with exit 0, none stopped or repeated, 0.15 core-hours, read once at 15:50Z. No brain, no engine change. **The seeds are SPENT.**
+Freeze bf2672c06b92 (plan 72667d5cec0a, row4 f8b1bf361e95, read4 d9ccce91f96b). 48 fresh seeds, 261746-261793, 15:45Z to 15:48Z, 48 of 48 ended with exit 0, none stopped or repeated, 0.15 core-hours, read once at 15:48Z. No brain, no engine change. **The seeds are SPENT.**
 
 ## 1. Better where it should be (share wrong, 1,600 lessons, today to quarter, 95% interval)
 | | start 160 (today's reader) | start 1 (older) |
@@ -22,6 +22,8 @@ All seven counted problems hold the limit of 0.05 at both starts; the worst boun
 | one stream (printed) | 1.097 to 0.892 | 0.600 to 0.571 | 2.306 to 1.902 | 0.813 to 0.793 |
 
 **The narrow place** is the charge of rank1 at 80 steps: it holds, by a hundredth. At 160 steps and in one stream the loss is over a tenth, so the limit on event length is real.
+
+**The measure used before this plan would have missed:** rank1 0.036 of 0.029, multi 0.011 of 0.041. It reads spikes in one stream without a reset, which is outside what MET covers. The measure was changed, with A and B, before the seeds were drawn; by the old terms the word would have been "harm not ruled out".
 
 ## What it doesn't say
 - Nothing the brain solves today changes. Kept readers taught without the quarter break with it (practice, look 3): only for new brains.
