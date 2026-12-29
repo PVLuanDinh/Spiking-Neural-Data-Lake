@@ -1,4 +1,4 @@
-"""LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1228-r6.md): a solved problem whose saved reader
+"""LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1229-r7.md): a solved problem whose saved reader
 was refused at a restart is taught its journaled lessons again and swapped in. Constructed homes
 only (seed 0); refused on the live home (RELEARN_LIVE). In the two-problem homes the fixture marks
 its readers solved after a few lessons, so the check is planted there; the single-problem home is
@@ -232,21 +232,18 @@ def test_what_can_not_simply_be_repeated_is_refused_by_name(one, monkeypatch):
     from snn_data_lake.substrate import learner_events
 
     scan, n = learner_events.scan_learner_events, len(_ops(PID))
-    named = {"consolidate": "INSTALLED", "grant": "SETS", None: "OPEN"}
-    for op, name in named.items():
 
-        def other(kinds, op=op):
-            events, *rest = scan(kinds)
-            last = json.loads(events[-1]["source"])
-            assert last["op"] == "solved"
-            more = [] if op is None else [events[-1]]
-            source = json.dumps({**last, "op": op or "read"})
-            return [*events[:-1], *more, {**events[-1], "source": source}], *rest
+    def other(kinds):
+        events, *rest = scan(kinds)
+        last = json.loads(events[-1]["source"])
+        assert last["op"] == "solved"
+        source = json.dumps({**last, "op": "consolidate"})
+        return [*events, {**events[-1], "source": source}], *rest
 
-        with monkeypatch.context() as patch:
-            patch.setattr(learner_events, "scan_learner_events", other)
-            with pytest.raises(PosedRefused, match=f"RELEARN_{name}"):
-                brain.relearn_posed(PID)
+    with monkeypatch.context() as patch:
+        patch.setattr(learner_events, "scan_learner_events", other)
+        with pytest.raises(PosedRefused, match="RELEARN_INSTALLED"):
+            brain.relearn_posed(PID)
     assert len(_ops(PID)) == n and list(brain._g9_refused) == [PID]
 
 

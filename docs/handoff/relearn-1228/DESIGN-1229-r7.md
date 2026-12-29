@@ -1,10 +1,12 @@
-# Learning a problem again when its saved reader could not be restored: text for reviewers A and B, r6
+# Learning a problem again when its saved reader could not be restored: text for reviewers A and B, r7
 
 2026-12-28, thread "Relearn answers that can't be restored". Replaces r4 (3bb09bbf832a), which A and B signed (18:10Z)
 and which is built at PR 282 head f1beb3c17 (in batch 23). **r5 adds part 8 of UNBUILT-PARTS-1228-b24.md: stops between
 the lessons, corrected problems and combined problems.** What is new is in section 6; sections 1 to 5 are r4, with B's
 sentence about the failed check (3d) and the lines of section 4 that no longer hold. **r6 is r5 (1d2151453e07) with the
 changes A (18:43Z) and B (18:44Z) signed it with;** 6.5 lists them.
+**r7 (2026-12-29) is r6 (384232ec926b, in batch 25) with section 7: unsolved problems, and problems that were given
+another problem's units.** Two rows of section 4 and one line of its "owed" are gone with it.
 
 **Off.** `Brain.relearn_posed(problem_id)` refuses the live home by name (`RELEARN_LIVE`). The first live use is Luan's
 own yes. If it is not switched on or renewed by **2027-02-28**, the code is deleted. Counted runs keep it off.
@@ -68,7 +70,7 @@ texts are right now, and how many were right in the refused reader where that ca
 - **(c) Counts as lost.** The factory keeps `relearned: [event ids]`; `posed_port_report` lists them.
 - **(d) Night practice**, `night_practice(..., relearn=True)`, default False: a night that finds refused problems learns
   one of them again and does nothing else. With `piece=` too (6.1). It takes them in name order and goes on to the next one
-  when a problem is refused by name before any lesson (chat held, group, parts, open, sets, installed, same again), so
+  when a problem is refused by name before any lesson (chat held, group, parts, installed, same again), so
   one that can't be learned doesn't hold up the others (F). A failed check ends practice until the next start of the
   brain, because the error stays as the practice fault (B). The same holds when none of the refused can be learned.
 - **A failed check writes `relearn_failed`** (B3): `{op, problem_id, check, attempts, saved, lost, groups, population,
@@ -80,11 +82,9 @@ texts are right now, and how many were right in the refused reader where that ca
 
 | Name | When | Why |
 |---|---|---|
-| `RELEARN_OPEN` | the journal holds no solve row of it | A's choice: its later admissions need its factory at boot. Owed |
 | `RELEARN_CHAT_HELD` | the refusal holds a chat context or a skipped chat sync | chat's own updates win |
 | `RELEARN_GROUP` | a combined problem that is not a `pairs.v1` group (the older hand-placed form) | its lessons also change units |
 | `RELEARN_PARTS` | a group of problems, one of whose parts is refused or not solved | the part comes first |
-| `RELEARN_SETS` | it was given another problem's units (`grant`) | added when batch 23 was composed; owed |
 | `RELEARN_INSTALLED` | its weights came from the sleep install | they were not learned |
 | `RELEARN_POPULATION` | the shared population is missing, or the stand-in ends on other units | the neurons are missing, not the reader |
 
@@ -93,7 +93,7 @@ known only if that problem was solved before it or untaught. For one that was st
 weights. The same holds for another problem or group that was corrected after it was solved (B). (2) The lessons run
 on a fork of today's reservoir, so units that joined or left it since are heard differently than they were (F).
 
-**Owed before live use:** open problems (`RELEARN_OPEN`) and problems with another's units (`RELEARN_SETS`); the time of
+**Owed before live use:** the time of
 the two places without a stop (6.1) on a real brain; and 3d: a failed or refused try is reported and the night goes on,
 so that one lost problem can't keep the brain from practising. Only a fault after the `relearn` row stops practice (A).
 
@@ -170,3 +170,62 @@ On small homes: a corrected problem with and without an undo; a stricter limit r
 web group with and without a correction; a corrected group of recipes (with PR 283's `fixed` and `harmed`); a group that
 a night built, one whose part is missing, and one with a spoiled reader, which must fail its mark (A); pieces with the
 lock free between them, units that move meanwhile, and a brain that closes halfway.
+
+## 7. New in r7
+
+### 7.1 Problems that were given another problem's units (G10's set steps)
+A `grant` row changes only which units the reader hears. The stand-in repeats it by its own effect, as boot does, and
+the lessons after it count as "since the last new units". Of a set step only the kept attempt is in the journal; the
+attempts before it were made on copies that were thrown away. What each of those gave stands in the closing commit
+(`report.step.earlier`). So the solve's rule is asked as it was: `step_passed([*earlier, now])`, where only the last one is
+read again. The row's `attempts` lists them all.
+
+### 7.2 Unsolved problems
+Nothing was mastered, so there is no solve to earn again and no saved text to keep. The aim is that growth goes on from
+where it stood. **What must hold instead: the attempts on record.** The ledger holds the wrong answers of each finished
+exam. Every finished attempt since the last new units is examined again, the last one on today's population, and must
+give the same wrong answers to the same texts. Else `RELEARN_ATTEMPTS`, with a `relearn_failed` row, so it isn't
+repeated every night.
+- The ledger may hold fewer than the journal: a stop came before the last row, or a batch was paid and never joined
+  (the record starts again at the payment). Then the ones on record must match the journal's last ones. More on record
+  than in the journal is refused.
+- A set that was kept but whose solve row is missing: the one exam in the closing commit.
+- **Not compared:** a half-done attempt, and a problem without a growth exam or without a finished attempt. Its next real
+  exam judges the reader, as it would have anyway.
+- The row says how much was compared: `open: [exams on record, exams in the journal, last]`, with `check: null`. `[0, n,
+  false]` means nothing was compared (B). `last` says whether the attempt that was asked among today's units is on
+  record; the others are asked on the stand-in (A).
+- **A combined problem that a night was still teaching** comes back without a check, because it has no mark yet. The night
+  then finishes the lessons, asks its exam and marks it, all as usual. Its parts must be here (`RELEARN_PARTS`).
+
+**Its own return weights.** For a solved problem they are frozen and today's are right, unless this start skipped rows of
+it: then its units may have joined with start weights (7.3) and been frozen so (B). An unsolved one's still learn, and
+the lessons after the last save are in none of today's. So for an unsolved problem, and for a solved one with skipped
+rows, the weights that end in its own units come from the stand-in. If that changes a number of today's population, every solved problem's saved answers and drive are taken on a
+copy before and after (`held_output_record`, the check of a shared admission). Any change: `relearn_failed` with
+`why: RELEARN_HEARD` and the names. A solved problem that is itself refused can't be asked; the row names it
+(`not_asked`), and it gets its own whole check on these weights when it is learned again (A). The swap then puts the reader and these weights in together, and `RELEARN_SWAP` expects
+exactly that population. If anything fails before the row, the old weights go back.
+
+**Not exact, beside the two cases of section 4:** return weights of another problem that is still open. The exams on
+record decide.
+
+### 7.3 A start that used to stop altogether (row dated 2026-12-07; this changes a path that is not off)
+If the last good save is older than a shared admission and that problem's reader is refused, the whole start refused
+(`SHARED_ADMIT_REPLAY_OWNER_REFUSED`). Now the units join as recorded: the factory comes from the problem's own bind row
+in the lake, its units, feed and attachments from the admit row, through the same label contract and the same prefix
+check as every admission. The reader stays refused. Which of the units' outputs may learn is the reader's matter and is
+not decided here; `relearn_posed` takes it from the admission itself. Nothing changes for a home whose readers all load.
+**One limit (B): if another problem was taught or corrected after such an admission,** its lessons would be repeated beside
+units with start weights, and it would silently become another reader. Then the whole start refuses as before, by the
+old name. This is counted within one start only; a save taken after it ends it.
+**The log's order still holds (A):** an admission after a refusal that a save had already recorded stops the start, as
+a bind does.
+
+### 7.4 Tests
+Written, **not run**: Luan asked for no tests until 9 PM on Dec 28 (Chicago). An unsolved problem stopped in an attempt,
+before an exam, before its row, after a batch and beside a solved problem, each compared with the run without a stop
+(weights, population, every exam as read, the solve); a changed record (none wrong, and another text with the same answers); units that joined after the last good save, unsolved
+and solved, with another problem taught beside them, and after a recorded refusal; a
+problem solved with a given set, and one whose units were given; a kept set without its solve row; a combined problem
+that a night was still teaching.
