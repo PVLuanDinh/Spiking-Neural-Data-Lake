@@ -1351,6 +1351,20 @@ def correct_teacher(teacher):
     )
 
 
+def short_row(value):
+    """A teach or read row whose return rows are all open names their number in place of one `true` for each
+    (the brain's switch `short_rows`). In a brain with 25 rules those lists were 4.35 of its 6.01 GB (2026-12-29)."""
+    mask = value.get("return_mask")
+    if type(mask) is not list or not mask or not all(m is True for m in mask):
+        return value
+    return {**value, "return_mask": len(mask)}
+
+
+def open_mask(mask):
+    """The return mask of a row in either form, as a list."""
+    return [True] * mask if type(mask) is int else mask
+
+
 def posed_source(value):
     """Strict canonical source JSON; no construction, feature extraction or draw."""
 
@@ -1774,12 +1788,12 @@ def posed_source(value):
             value["shifted_label"] is None or op == "teach" and type(value["shifted_label"]) is str,
             "shuffle identity",
         )
+        masks = [value["neuron_mask"], value["return_mask"]]
+        if type(masks[1]) is int and masks[1] > 0:  # `short_row`: that many, all open
+            masks.pop()
         need(
             type(value["return_neutered"]) is bool
-            and all(
-                type(m) is list and all(type(b) is bool for b in m)
-                for m in (value["neuron_mask"], value["return_mask"])
-            ),
+            and all(type(m) is list and all(type(b) is bool for b in m) for m in masks),
             "actual circuit masks",
         )
     elif op == "admit":
@@ -4154,14 +4168,18 @@ class PosedActor:
             self.reader.solved is not None or self.reader.open_width_ok(),
             "G9_POOL_WIDTH_CHANGED: an open learner on a pool of another width (R2 held)",
         )
-        _need(
+        mask = value["return_mask"]
+        _need(  # a number is compared as it stands: a damaged row's could be too large to write out
             len(value["neuron_mask"]) == len(self.reader.learner.neurons)
-            and len(value["return_mask"]) == (0 if self.port is None else len(self.port.rows)),
+            and (mask if type(mask) is int else len(mask))
+            == (0 if self.port is None else len(self.port.rows)),
             "complete actual readout and return circuit masks",
         )
         if value["op"] == "teach" and self.picks_sets():
             _need(
-                not any(m and not o for m, o in zip(value["return_mask"], self.open_rows())),
+                not any(
+                    m and not o for m, o in zip(open_mask(value["return_mask"]), self.open_rows())
+                ),
                 "GRANT_FOREIGN_ROW: this reader's lessons open return rows of its own units only",
             )
         _need(
@@ -5125,10 +5143,10 @@ class PosedActor:
                 learn=value["op"] == "teach" and self.reader.arm != "RSTDP_NOTUNE",
                 eligible=tuple(
                     m and r["target"] not in self.population.frozen
-                    for m, r in zip(value["return_mask"], self.port.rows, strict=True)
+                    for m, r in zip(open_mask(value["return_mask"]), self.port.rows, strict=True)
                 )
                 if self.population.frozen
-                else tuple(value["return_mask"]),
+                else tuple(open_mask(value["return_mask"])),
                 neutered=neutered,
                 delivered=delivered,
                 per_event=self.factory.get("trace") == TRACE_PER_EVENT,
