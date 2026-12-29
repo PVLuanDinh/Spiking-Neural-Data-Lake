@@ -9886,6 +9886,12 @@ class Brain:
         base = (q.factory.get("composite_solved") or {}).get("probe")
         if base is None:
             return 0, ("no solve baseline", {"composite": cid})
+        # first of all: a web group on another list of lessons than its mark's refuses here by name
+        if probes is None:
+            before = self._g9_composite_probe(cid, {})
+            after = self._g9_composite_probe(cid, copies) if copies else before
+        else:
+            before, after = probes
         # a corrected rule is what this group is held to from then on, not what its mark recorded
         if "web" in q.factory["composite"]:
             fixed = {json.dumps(r["turns"]): r["new"] for r in q.factory.get("corrections", ())}
@@ -9895,11 +9901,6 @@ class Brain:
             fixed = known["fixed"] | {k: now for k, (_, now) in known["harmed"].items()}
             asked = [str(k) for k in range(len(base))]
         base = [fixed.get(ep, a) for ep, a in zip(asked, base, strict=True)]
-        if probes is None:
-            before = self._g9_composite_probe(cid, {})
-            after = self._g9_composite_probe(cid, copies) if copies else before
-        else:
-            before, after = probes
         changed = [
             i
             for i, (s, b, a) in enumerate(zip(base, before, after, strict=True))

@@ -16,8 +16,8 @@ specs/022-unified-brain-arc/evidence.
 
 NOT WIRED LIVE: `look_again` is called by night practice's picker alone (instruments/curiosity_pick.py), in
 scratch homes. `reply` is the chat's side of `work_out`: a person's line "<problem id>: K2 / Ada" names the
-group and the two things. The chat has it only where a caller hands it in, `make_brain(web_chat=reply)`,
-and none does; the chat of the living brain refuses such a line before it gets here. Turning the lookup on
+group and the two things. The chat has it only where a caller hands it to the brain (`web_chat=reply`), and
+none does; the chat of the living brain refuses such a line before it gets here. Turning the lookup on
 in the living brain is the owner's own yes after its test.
 
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.sensorimotor.web_think

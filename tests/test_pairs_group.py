@@ -827,6 +827,24 @@ def web_marked(shared, monkeypatch):
     return shared
 
 
+@pytest.mark.parametrize("limited", [False, True])
+def test_another_list_of_lessons_under_a_marked_web_group_stops_the_next_problem_before_a_row(
+    web_marked, monkeypatch, limited
+):
+    brain, lessons = web_marked, EXAM_PROBLEMS[GROUP].lessons
+    if limited:
+        brain.saved_reads_on()
+    rows = len(brain.grower.ledger.events())
+    with monkeypatch.context() as m:
+        m.setitem(EXAM_PROBLEMS, GROUP, Problem(GROUP, "stated", lessons=lessons[1:]))
+        with pytest.raises(
+            LedgerError, match=f"^SHARED_GROUP_BROKEN: .*WEB_LESSONS_CHANGED: {GROUP}"
+        ):
+            small.sh.teach(brain, AFTER, small.SEED, saved=limited)
+    assert len(brain.grower.ledger.events()) == rows and AFTER not in brain._g9_actors
+    assert brain._g9_marked_groups_moved([GROUP], {}) is None  # with its own list it stands
+
+
 def test_the_picker_beside_a_web_group_works_out_what_waits_and_the_brain_lives_after_each(
     web_marked,
 ):
