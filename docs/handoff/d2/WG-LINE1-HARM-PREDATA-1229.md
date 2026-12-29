@@ -2,7 +2,10 @@
 **SIGNED by A and B 2026-12-29 08:33Z at ff3141d95, on the points folded in here. Not run.** It follows `WG-LINE1-LOOK-RESULT-1229.md`, whose scores were seen before this text.
 - **Question:** on fresh seeds, does w 0.8125 make the pool, read by today's reader, worse than w 0.25 at `i.S1C0.f16` (hold one cue word over 16 filler turns)?
 - **Run:** `wg_line1_look_1229/look.py.txt run i.S1C0.f16 SEED OUT`, once a seed, both arms on the same seed and lessons. Pool alone, 256 neurons, no brain, no live home.
-- **Seeds:** 24 fresh ones from the keeper's board line; named here in a later commit than the reading program. Spent once started.
+- **Seeds: 54516-54539**, board line 296, named here one commit after the reading program. Spent once started.
+  - They follow this family's spent block 54500-54515; line 265 names 54516 only as the number next to it.
+  - Searched 2026-12-29: all text of 17,265 distinct files on every remote head (531 refs), as numbers and inside written ranges (`seedsearch.sh.txt`). No use as a seed: three hits are inside hashes or
+    edge counts, one is `TWIN-HARM-PREDATA-1228.md` naming 54516 as searched, and one range is a G10 sentence saying 53000-54999 was unnamed. Files that exist only on the PC were not searched.
 - **Figure:** held score, w 0.8125 minus w 0.25, paired by seed; one-sided 95% t bound (23 df, 1.714).
 - **Words** (`harm_read.py.txt`, read once): HARM = the upper bound is below 0 after 200 lessons AND after 1,600. NOT SHOWN = anything else. VOID = a row that can't be made, or w 0.25 solving fewer than 20 of 24 seeds after 1,600.
 - **Stops:** a seed stopped from outside (machine, full memory) runs again from nothing with the same number and is listed in the result; the run repeats to the bit. An error of the program itself is a missing row, so VOID.
