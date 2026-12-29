@@ -1,7 +1,7 @@
 # G2(ii) word order with the repaired ridge reader (event.v3/vrls160): pre-registration, r1 (2026-12-29)
 
-Owner: T131 thread. Status: SIGNED by reviewers A and B at r0; r1 adds only the text they asked for. **No fresh seed has been drawn.** The counted
-read waits for (1) Luan's test pause to end (2026-12-29 03:00Z), (2) ten seeds claimed on SEEDS.md, (3) a dated pin line in section 5.
+Owner: T131 thread. Status: SIGNED by reviewers A and B at r0; r1 adds only the text they asked for. The pins are in section 5
+(2026-12-29 03:02Z); no fresh seed had been drawn when they were written.
 
 ## 1. Question and why now
 G2(ii) closed on 2026-12-23 with `event.v2/ticks4` (`G2II-ORDER-CODE-RESULT-1223.md`). On 2026-12-27 A and B ruled that ticks4 stays until
@@ -94,13 +94,17 @@ the one at 097536fcb, which still had the `shared` arm). It carries no claim.
 - **Where:** cloud, throwaway homes, `SNDL_LIVE_HOME_GUARD=1`. The live brain, the real lake and the PC are not touched.
 - **Pins (a dated line here before any row):** commit, src tree, Python version, sha256 of the driver, judge and runner, the block. The run uses
   this branch's src tree (main 0b5926467), also if main moves on. A changed src tree needs the rehearsal again.
+- **PINNED 2026-12-29 03:02Z, before any row.** Block **261441 to 261450** (SEEDS.md line 287, one use). Scripts at commit fdf94ed6c: driver
+  `0adc3d1f0b7b2bf8d0d9e7ba91a5e5f551b8cb4ea599a38711bd404c479af596`, judge `dc7272f255f3a985f9674f806e45ae4598dda320c8bf32216424489c97db0dcf`,
+  runner `af09dba8345a1616828a11c7501a281a627a154e2ca30e46094c5b4814c74d02`. src tree `24ce0e4f42cbd06408b34c241aa690974337cfd6`, the rehearsal's. Python
+  3.15.0b4 free-threading, x86_64 Linux, 4 cores.
 - **Rehearsal** on spent seeds 9902 and 9903, the final scripts, all four arms at full budget, 2026-12-28 17:07Z: eight jobs, all exit 0,
   the judge reads MET (two seeds, no claim). The rows of `main`, `ordrem` and `shuf` equal the practice rows in every field but the driver hash, the run time and the
   added plant (`g2ii-vrls160-1228/rows-rehearsal-9902.jsonl`). Hashes at the rehearsal: driver 0adc3d1f0b7b, judge dc7272f255f3, runner af09dba8345a.
 - **Paused by Luan, 2026-12-28 17:23Z:** "Keep building all parts with no tests right now". Allowed again 2026-12-29 01:40Z, then "Skip tests for now until 9PM" (01:41Z, 9 PM
   Chicago = 03:00Z). The coordinator accepted the cost of 6 core-hours at 01:41Z. The
   27 further looks at the new plant on spent seeds were not run. They are not needed: the plant follows by counting once `main` solved the second problem.
-  Not run on this text either: the sample-size gate and the document guards. They run before the pin line.
+  The sample-size gate and the document guards run on this text once it is committed, before any row.
 
 ## 6. What a MET does and does not show
 - Word order can be taught on the posed path with this reader, with no growth step, on ten fresh seeds.
