@@ -133,7 +133,9 @@ RULE_OPS = ("correct_rule", "correct_rule_held", "correct_rule_undo")
 #: LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1229-r7.md): a problem whose saved reader was refused at a restart was
 #: taught its journaled lessons again (`relearn`), or tried and failed its check (`relearn_failed`). Records, not
 #: recipes: boot never repeats the lessons. P3 DISPOSITION (2026-12-28): no live caller (RELEARN_LIVE); expires 2027-02-28.
-RELEARN_OPS = ("relearn", "relearn_failed")
+#: `aside` (docs/handoff/set-aside-1229/DESIGN-1229-r3.md): the owner said that a lost problem no longer holds up new
+#: ones (`Brain.set_aside`). No live caller either (ASIDE_LIVE); same expiry.
+RELEARN_OPS = ("relearn", "relearn_failed", "aside")
 #: k of the plan row: a rule change rests on at least this many saved texts with the same old and new answer
 RULE_TEXTS = 3
 #: of the never-taught texts outside the case, at most this share may change its answer
@@ -328,7 +330,7 @@ def _count(v):
 
 
 def _relearn_ok(value):
-    """Field shapes of the two rows of `Brain.relearn_posed`."""
+    """Field shapes of the two rows of `Brain.relearn_posed` and of the one of `Brain.set_aside`."""
 
     def sha(v):
         return type(v) is str and len(v) == 64 and all(c in "0123456789abcdef" for c in v)
@@ -336,6 +338,13 @@ def _relearn_ok(value):
     def part(v):  # [some, of all]
         return type(v) is list and len(v) == 2 and all(map(_count, v)) and v[0] <= v[1] > 0
 
+    if value["op"] == "aside":
+        return (
+            set(value) == {"op", "problem_id", "said", "last", "population", "counts_for_a_claim"}
+            and all(type(value[k]) is str and value[k].strip() for k in ("said", "last"))
+            and sha(value["population"])
+            and value["counts_for_a_claim"] is False
+        )
     keys = {"op", "problem_id", "check", "attempts", "saved"}
     if "not_asked" in value:
         value = dict(value)
@@ -441,6 +450,7 @@ class BracketScan:
     def __init__(self):
         self._current, self._opened, self._ended, self._closed = None, {}, set(), {}
         self._grants = []  # (event id, bracket, value) of every gift row (G10 set grant)
+        self._asides = []  # (event id, value) of every row that sets a problem aside or ends that
 
     def step(self, event):
         if event.get("kind") != "posed_problem":
@@ -479,6 +489,8 @@ class BracketScan:
                 f"BRACKET_INCONSISTENT: untagged posed event {eid} after open bracket {self._current} "
                 "with no close or abandon row",
             )
+            if op in ("aside", "relearn"):
+                self._asides.append((eid, value))
 
     def result(self):
         skip = set(self._opened) - set(self._closed)
@@ -493,6 +505,25 @@ class BracketScan:
             for eid, bracket, value in self._grants
             if bracket in self._closed and cursor is not None and _event_order(eid) <= cursor
         ]
+
+    def asides_to(self, cursor):
+        """{problem: {"said", "on"}} as of the checkpoint's `cursor` (`Brain._g9_laid_aside`)."""
+        from snn_data_lake.readout.interaction_learning import _event_order
+
+        out = {}
+        for eid, value in self._asides:
+            if cursor is not None and _event_order(eid) <= cursor:
+                note_aside(out, value)
+        return out
+
+
+def note_aside(asides, value):
+    """An `aside` row sets its problem aside in `asides`; a later `relearn` row ends that, and it stays listed."""
+    pid = value["problem_id"]
+    if value["op"] == "aside":
+        asides[pid] = {"said": value["said"], "on": True}
+    elif pid in asides:
+        asides[pid]["on"] = False
 
 
 def bracket_scan(events):

@@ -1427,6 +1427,7 @@ class Grower:
         report=None,
         claimed=False,
         keep_trial=False,
+        gone=(),
         **loop,
     ):
         """One-grower T6b: build a taught problem's loop HERE, on the grower's own ledger, and hold it. The
@@ -1437,7 +1438,8 @@ class Grower:
         and mints the ticket the learner spends; a source's reported evaluations are a non-negative int,
         else the batch is refused with one `taught_count_refused` row (r2) and nothing paid.
         `keep_trial` (night practice in pieces): an unfinished trial's units are not retired but taken up
-        again in a new trial, as they were born."""
+        again in a new trial, as they were born. `gone`: problems the owner set aside (`Brain.set_aside`), which
+        a re-pose need not hold any more."""
         from snn_data_lake.gates.unit_label_gate import require_admissible
         from snn_data_lake.growth.growth_loop import MEMORY_GROWTH_PROBLEMS, GrowthLoop
 
@@ -1578,6 +1580,7 @@ class Grower:
                     f"problem {problem_id!r}: the silent check was posed as {changed}; a re-pose "
                     "keeps it for every held problem"
                 )
+            recorded = {p: v for p, v in recorded.items() if p in baseline or p not in gone}
             if not set(recorded) <= set(baseline):
                 raise AdmissionRefused(
                     f"problem {problem_id!r} was posed holding {sorted(recorded)}: a re-pose names "
@@ -1720,6 +1723,7 @@ class Grower:
 
     def solo_refusal(self, owner, problem_id):
         """Why `problem_id` may not share this brain with the problems it holds, or None."""
+        from snn_data_lake.readout.posed_problem import COMBINED_BUILD_KIND
         from snn_data_lake.readout.taught_problems import GS, GS_NEW, solo_home
 
         ledger = self.ledger
@@ -1735,6 +1739,13 @@ class Grower:
             and (actor := (owner._g9_actors or {}).get(pid)) is not None
             and "composite" in actor.factory
             and actor.reader.solved is not None
+        ]
+        # nor does such a group that its owner set aside: none of its answers is left to check
+        gone = {p for p, note in getattr(owner, "_g9_laid_aside", {}).items() if note["on"]}
+        marked += [
+            r["problem_id"]
+            for r in (ledger.events() if gone else ())
+            if r.get("kind") == COMBINED_BUILD_KIND and r["problem_id"] in gone
         ]
         return solo_home([pid for pid in held if pid != "percept"], problem_id, marked)
 
@@ -1913,7 +1924,13 @@ class Grower:
         ledger.values = taught_values()  # after the owner binding: a refused binding sets nothing
         try:
             return self.pose_arm(
-                adapter, problem.id, adapter.grown_source(ledger), unit_arm=unit_arm, k=k, **loop
+                adapter,
+                problem.id,
+                adapter.grown_source(ledger),
+                unit_arm=unit_arm,
+                k=k,
+                gone=[p for p, note in getattr(owner, "_g9_laid_aside", {}).items() if note["on"]],
+                **loop,
             )
         except Exception:
             ledger.values = before

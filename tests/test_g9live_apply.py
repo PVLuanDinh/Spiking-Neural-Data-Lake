@@ -260,12 +260,16 @@ LIVE_ONLY_CENSUS = {
         "RELEARN_LIVE",
         "test_relearn_posed::test_the_live_home_refuses",
     ),
+    "set_aside": (  # 2026-12-29: a lost problem no longer holds up new ones
+        "ASIDE_LIVE",
+        "test_set_aside::test_what_is_refused_by_name_writes_nothing",
+    ),
 }
 
 
 def test_the_live_predicate_census_is_complete_and_every_red_exists():
-    """B condition 1: src reads `_g9_on_live_home` at exactly 28 call sites in engine/brain.py (the
-    census's 30 lines name the refusals those sites gate), every refusal text exists in src, and
+    """B condition 1: src reads `_g9_on_live_home` at exactly 29 call sites in engine/brain.py (the
+    census's 31 lines name the refusals those sites gate), every refusal text exists in src, and
     every covering red exists as a test function. (growth_loop.py's two reads are pinned in
     test_only_tests_can_switch_the_live_predicate_off.)"""
     import ast
@@ -297,7 +301,8 @@ def test_the_live_predicate_census_is_complete_and_every_red_exists():
     # RE-PIN dated 2026-12-28 (needs A+B to sign): 24 + `saved_reads_on` = 25.
     # RE-PIN dated 2026-12-28 (needs A+B to sign): 25 + `relearn_posed` = 26.
     # RE-PIN dated 2026-12-28 (A+B signed 12:54Z): 26 + `_g9_door` grant + `_g9_set_offer` = 28.
-    assert len(calls) == 28, len(calls)
+    # RE-PIN dated 2026-12-29 (needs A+B to sign): 28 + `set_aside` = 29.
+    assert len(calls) == 29, len(calls)
     for refusal, red in LIVE_ONLY_CENSUS.values():
         assert f"{refusal}:" in brain_src, refusal
         mod, fn = red.split("::")

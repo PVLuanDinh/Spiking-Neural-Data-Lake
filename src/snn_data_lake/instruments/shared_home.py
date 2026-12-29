@@ -197,13 +197,18 @@ def mark_report_only(brain):
 
 
 def require_judged(brain):
-    """What a judged read of G10's exam asks first: this brain never carried the report-only setting."""
+    """What a judged read of G10's exam asks first: this brain never carried the report-only setting, and none
+    of its problems was ever set aside."""
     from snn_data_lake.readout.posed_problem import REPORT_ONLY_KIND
 
     if any(r.get("kind") == REPORT_ONLY_KIND for r in brain.grower.ledger.events()) or any(
         a.picks_every_set() for a in brain._g9_actors.values()
     ):
         raise LedgerError("REPORT_ONLY_HOME: no judged read on a brain that may hold many sets")
+    if brain._g9_laid_aside:
+        raise LedgerError(
+            f"ASIDE_HOME: no judged read, {sorted(brain._g9_laid_aside)} was set aside"
+        )
 
 
 def pose(
@@ -230,7 +235,8 @@ def pose(
 
     problem, grower, epochs = tp.GS_PROBLEMS[problem_id], brain.grower, tp.GS_FIT_EPOCHS
     ledger = grower.ledger
-    solved = _solved(ledger, problem_id)
+    aside = brain._aside_now()  # lost, and its owner said so
+    solved = [p for p in _solved(ledger, problem_id) if p not in aside]
     if lost := [p for p in solved if p not in brain._g9_actors]:  # nothing can be held against it
         raise LedgerError(f"SOLVED_REFUSED: {lost} was solved and has no reader in this process")
     factory, kw = _start_factory(brain, problem_id, seed)
@@ -932,11 +938,12 @@ def night_practice(
             raise RuntimeError("NIGHT_NOT_READY: no multi_problem_port, no problem was opened")
         if brain._append_budget is None:
             raise RuntimeError("NIGHT_NOT_READY: nothing counts what a night writes, so no limit")
-        if relearn and brain._g9_refused:
-            moved = {p: w for p, w in brain._relearn_moved.items() if p in brain._g9_refused}
+        waiting = brain._g9_waiting()
+        if relearn and waiting:
+            moved = {p: w for p, w in brain._relearn_moved.items() if p in waiting}
             brain._relearn_moved, brain._relearn_refused = moved, {}
             # one that the living brain disturbed three nights in a row holds up no other
-            for pid in sorted(brain._g9_refused, key=lambda p: (len(moved.get(p, ())) >= 3, p)):
+            for pid in sorted(waiting, key=lambda p: (len(moved.get(p, ())) >= 3, p)):
                 try:
                     brain.relearn_posed(pid)
                     moved.pop(pid, None)
@@ -955,7 +962,8 @@ def night_practice(
             save_state(RELEARN_STATE, moved)
             return
         for name in ("_r2_fault", "_g9_refused", "_g9_unabandoned", "_g9_bracket", "_g9_trial"):
-            if getattr(brain, name, None):  # `teach` would end a listed problem for good
+            held = waiting if name == "_g9_refused" else getattr(brain, name, None)
+            if held:  # `teach` would end a listed problem for good
                 raise RuntimeError(f"NIGHT_NOT_READY: {name} is set, no problem was opened")
         ledger = brain.grower.ledger
         # each would end, or crash on, every listed problem from here on. A combined problem is on the list
@@ -969,7 +977,14 @@ def night_practice(
             raise RuntimeError(f"NIGHT_NOT_READY: {pid} ended void, so this home is void")
         if ledger.flat_rule() is None:
             mark(ledger)
-        begun = combined_skill.begun(ledger)
+        # a problem set aside, and a group that hears one, are passed over without a fault
+        aside = brain._aside_now()
+        aside |= {
+            r["problem_id"]
+            for r in ledger.events()
+            if r.get("kind") == combined_skill.BUILD_KIND and aside & set(r["parts"])
+        }
+        begun = [p for p in combined_skill.begun(ledger) if p not in aside]
         if begun and not combine:  # `teach` would grow neurons for a group's reader
             raise RuntimeError(f"COMBINED_BEGUN: {begun} isn't finished, go on with combine=True")
         started = [r["problem_id"] for r in ledger.events() if r.get("kind") == START_KIND]
@@ -988,6 +1003,8 @@ def night_practice(
                 yield pid
 
         for pid in in_turn():
+            if pid in aside:
+                continue
             before = len(_rows(ledger, pid, START_KIND))
             fresh = not before and not ledger.run_ended(pid)  # a void end may stand without a start
             if combine and fresh and combined_skill.combine(brain, pid, seed):
