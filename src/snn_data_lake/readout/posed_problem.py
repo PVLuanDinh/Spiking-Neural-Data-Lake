@@ -4036,7 +4036,8 @@ class PosedActor:
             },
             "no owner/common-writer admitted-effect binding",
         )
-        return self.effect(value, event_id=event_id)
+        # the door ran `validate_effect` on this value and this actor just before: read the text once
+        return self.effect(value, event_id=event_id, percept_checked=True)
 
     def _arrivals(self, neutered, delivered):
         """The return arrivals this event's units read with."""
@@ -4075,7 +4076,7 @@ class PosedActor:
         except ValueError as e:
             _need(False, f"READER_CODE_PERCEPT: {e}")
 
-    def validate_effect(self, value):
+    def validate_effect(self, value, *, percept_checked=False):
         # distinct-from: gates/selfcheck_cache.py -- that reads source-file inputs; this is the
         # pure width/vocabulary refusal of a posed teach/read source against this actor.
         # The owner runs it BEFORE the common writer appends (a deterministic input error must
@@ -4086,7 +4087,11 @@ class PosedActor:
                 ("memory" in value) == any(u.cell for u in self.units),
                 "MEMORY_ROW: a row names its turns' digest exactly when a memory unit is there",
             )
-        if self.reader.code is not None and value["op"] in ("teach", "read"):
+        if (
+            self.reader.code is not None
+            and value["op"] in ("teach", "read")
+            and not percept_checked  # only `apply` says so: the same value, the same actor
+        ):
             self._event_percept_check(value)
         if value["op"] == "solved":
             # idempotent on the same line set; a different one never replaces it
@@ -4533,7 +4538,7 @@ class PosedActor:
         self.units = tuple(new.get(u.unit_id, u) if u.unit_id in mine else u for u in self.units)
         self.out_stats = {labels[li]: [float(v[0]), v[1]] for li, v in sorted(stats.items())}
 
-    def effect(self, value, *, event_id):
+    def effect(self, value, *, event_id, percept_checked=False):
         """The router (cold teach r1 sec 10.2): a `teach_v: 2` teach runs its cold and warm passes;
         every other event goes to `_effect` unchanged. The owner path and replay call this."""
         if type(value) is dict and value.get("op") == "teach" and "teach_v" in value:
@@ -4544,7 +4549,7 @@ class PosedActor:
             return self._correct(value, event_id=event_id)
         if type(value) is dict and value.get("op") in RULE_OPS:
             return self._correct_rule(value, event_id=event_id)
-        return self._effect(value, event_id=event_id)
+        return self._effect(value, event_id=event_id, percept_checked=percept_checked)
 
     def consolidate_check(self):
         """Sleep install sec 2 conditions 1-2, by name: unsolved, plain, not installed, at its cap."""
@@ -4915,7 +4920,7 @@ class PosedActor:
             and self.reader.arm != "RSTDP_NOTUNE"
         )
 
-    def _effect(self, value, *, event_id):
+    def _effect(self, value, *, event_id, percept_checked=False):
         """One effect implementation; live caller admits first, boot caller validates full receipt."""
         posed_source(value)
         _need(event_id != self.last_event_id, "duplicate actor event")
@@ -4956,7 +4961,7 @@ class PosedActor:
             value["op"] in {"teach", "read"}, "bind/admit belongs to owner atomic registry staging"
         )
         self.return_neutered = value["return_neutered"]
-        self.validate_effect(value)
+        self.validate_effect(value, percept_checked=percept_checked)
         cold = None
         if value["op"] == "read" and value.get("read_v") == 2 and self.port is not None:
             # H: taught episodes carry return arrivals by design; a judged read is cold. It runs on
