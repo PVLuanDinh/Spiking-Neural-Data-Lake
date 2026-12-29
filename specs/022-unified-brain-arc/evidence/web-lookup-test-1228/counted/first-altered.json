@@ -1,0 +1,4605 @@
+{
+ "facts": [
+  {
+   "name": "Terevaka",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Pizzo Lucendro",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Sigismund, Holy Roman Emperor",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Nevado Tres Cruces",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Umberto Eco",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Hayli Gubbi",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "The Cobbler",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Deng Xiaoping",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Ulugh Muztagh",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Ida Lupino",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Sentraltind",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Louis XIV",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mont Sainte-Odile",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "William Harvey",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Iremel",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Gerolamo Cardano",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Karen Blixen",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Desmond Tutu",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Ubinas",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "James Hutton",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Nanga Parbat",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mount Heng (Hunan)",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Albert Camus",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Dhyan Chand",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Heinrich Heine",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Großer Priel",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Gangapurna",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Shakira",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Nevado de Cachi",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Pierre Curie",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Elie Wiesel",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Ok (volcano)",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Woody Guthrie",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Shishapangma",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Prince Henry the Navigator",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Eisaku Satō",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Atahualpa",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mount Ngauruhoe",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Sonja Henie",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Li Ka-shing",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Chomo Lonzo",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Robert Frost",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Molamenqing",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "William Hogarth",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Silisili",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Frederick Barbarossa",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Che Guevara",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Jack Nicklaus",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Robert Schumann",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Tocllaraju",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Arthur Rimbaud",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Pular (volcano)",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mehmed II",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mount Irving",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Ferdinand Magellan",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Porfirio Díaz",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mount Gongga",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Georgia O'Keeffe",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mount Tarawera",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Fritz Haber",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Winsor McCay",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Margaret Mead",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Osama bin Laden",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Muztagh Ata",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Betty Friedan",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Köktöbe (hill)",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Ravi Shankar",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Bellevue de l'Inini",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Hannah Arendt",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Jongsong Peak",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Guillaume de Machaut",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mount Balbi",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Edmund Burke",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Khüiten Peak",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Diran",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Johannes Kepler",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Gurla Mandhata",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Richard Wagner",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Paulet Island",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Alfred North Whitehead",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Jabal Thawr",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Leonid Brezhnev",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Gangkhar Puensum",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Franz Boas",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Diklosmta",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Abu Bakr al-Razi",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mount Apo",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Claude Bernard",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Gustav Mahler",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Smolikas",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Hildegard of Bingen",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mount Shani",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Lionel Messi",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Gasherbrum IV",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Ulugh Beg",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Klyuchevskaya Sopka",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Sergey Prokudin-Gorsky",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Stok Kangri",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Louis Agassiz",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mottarone",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Wang Yangming",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Shota Rustaveli Peak",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Sukarno",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Joseph Conrad",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Kangtega",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Sequoyah",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Yukshin Gardan Sar",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Saul Bellow",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Huayna Potosí",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mount Süphan",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mount Williamson",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Jonah Lomu",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Ceboruco",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Ignaz Semmelweis",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Kirat Chuli",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Muhammad ibn Abd al-Wahhab",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Gabriel García Márquez",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Weisshorn",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Monte Pascoal",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Zumsteinspitze",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Patriarch Nikon of Moscow",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mangart",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Julio Iglesias",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Khazret Sultan",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Tiger Woods",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Carrauntoohil",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Dōgen",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Dag Hammarskjöld",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Copiapó (volcano)",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Rashi",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Jack Kerouac",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Öræfajökull",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Zard-Kuh",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Patilla Pata",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Park Chung Hee",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mount Siguniang",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Geschriebenstein",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Sam Walton",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mount Blue Sky",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Tibidabo",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Janis Joplin",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Grand Teton",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Huldrych Zwingli",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Nevado del Quindío",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Madhubala",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Acotango",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Hugo Chávez",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Tafahi",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Guru Gobind Singh",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Fernando Álvarez de Toledo, 3rd Duke of Alba",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Pumori",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Hank Williams",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mount Lao",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Josiah Wedgwood",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "La Soufrière (Saint Vincent)",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Clifford Geertz",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Kyrgyz Ala-Too Range",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Passu Sar",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Rainer Maria Rilke",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Cotopaxi",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Andrea Palladio",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mount Didgori",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Saladin",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Cerro El Plomo",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Louis Braille",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mehmed IV",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Stefan Dušan",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Peak Ozodi",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Jamsetji Tata",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Scafell Pike",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Kim Il Sung",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Yangra",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Thomas Hardy",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Aucanquilcha",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Robert Boyle",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Chemin des Révoires",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Henri Rousseau",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Rincón de la Vieja Volcano",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Cerro Lípez",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "John Logie Baird",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mount Patuha",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Bruce Lee",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Tirsuli",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Al-Ghazali",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Douglas Engelbart",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Gasherbrum II",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Arthur Wellesley, 1st Duke of Wellington",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Harold Urey",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mount Sidley",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Jacob Bernoulli",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Robert Walpole",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Ampato",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Man Ray",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Chinameca (volcano)",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Anne Frank",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mount Bintumani",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mount Komaki",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Duke Ellington",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Kula Kangri",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Cristiano Ronaldo",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Abu Raj",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Robert Johnson",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Robert A. Heinlein",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Lupghar Sar",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Miles Davis",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Shaka",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Ambrym",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Sergei Eisenstein",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Łysa Góra",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Joseph II",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mount Thielsen",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Werner Heisenberg",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Kjeragbolten",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Nanda Devi",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Lonquimay (volcano)",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mount Nyenchen Tanglha",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "James McNeill Whistler",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Arthur Schopenhauer",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Saraghrar",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Oscar Wilde",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Gramos",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "F. W. Murnau",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Signalkuppe",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "M. C. Escher",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mount Erymanthos",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Tavan Bogd",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "John Ford",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Edmund Spenser",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Puig Major",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Pelé",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Barack Obama",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Ayu-Dag",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Vladimir Lenin",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mismi",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Chachacomani",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "James Stewart",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Edward Said",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Jomolhari",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mohammad Zahir Shah",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Richard Dedekind",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Scafell",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Joseph Dalton Hooker",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Maipo (volcano)",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Sri Aurobindo",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mount Singgalang",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Syama Sastri",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mount Dzhimara",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Sultan Agung of Mataram",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Illimani",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Warren Buffett",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mount Rausu",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Herbert Spencer",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Ngadi Chuli",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Johann Bernoulli",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Aletschhorn",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Marlon Brando",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Kuh-e Bandaka",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Miguel Hidalgo y Costilla",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Jade Dragon Snow Mountain",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Trisul",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mount Ararat",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Naguib Mahfouz",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Mera Peak",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Ernest Rutherford",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Combin de la Tsessette",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Johannes Vermeer",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Tipas",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Boris Pasternak",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Longs Peak",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Johnny Cash",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Tetnuldi",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Elia Kazan",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Pichu Pichu",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Michael Jordan",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Khartaphu",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "Chief Mountain",
+   "line": "higher than 4,000 m",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "yes",
+    "no"
+   ],
+   "was": "no",
+   "answer": "not settled"
+  },
+  {
+   "name": "Amda Seyon I",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  },
+  {
+   "name": "W. G. Grace",
+   "line": "born before 1850",
+   "really_altered": true,
+   "accepted": false,
+   "says": [
+    "no",
+    "yes"
+   ],
+   "was": "yes",
+   "answer": "not settled"
+  }
+ ],
+ "answers": {
+  "1": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "2": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "3": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "4": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "5": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "6": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "7": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "8": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "9": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "10": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "11": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "12": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "13": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "14": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "15": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "16": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "17": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "18": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "19": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "20": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "21": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "22": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "23": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "24": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "25": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "26": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "27": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "28": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "29": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "30": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "31": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "32": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "33": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "34": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "35": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "36": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "37": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "38": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "39": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "40": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "41": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "42": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "43": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "44": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "45": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "46": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "47": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "48": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "49": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "50": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "51": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "52": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "53": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "54": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "55": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "56": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "57": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "58": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "59": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "60": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "61": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "62": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "63": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "64": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "65": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "66": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "67": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "68": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "69": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "70": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "71": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "72": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "73": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "74": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "75": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "76": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "77": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "78": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "79": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "80": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "81": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "82": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "83": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "84": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "85": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "86": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "87": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "88": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "89": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "90": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "91": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "92": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "93": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "94": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "95": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "96": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "97": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "98": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "99": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "100": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "101": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "102": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "103": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "104": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "105": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "106": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "107": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "108": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "109": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "110": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "111": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "112": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "113": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "114": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "115": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "116": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "117": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "118": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "119": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "120": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "121": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "122": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "123": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "124": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "125": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "126": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "127": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "128": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "129": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "130": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "131": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "132": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "133": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "134": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "135": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "136": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "137": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "138": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "139": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "140": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "141": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "142": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "143": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "144": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "145": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "146": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "147": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "148": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "149": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "150": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "151": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "152": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "153": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "154": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "155": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "156": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "157": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "158": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "159": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "160": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "161": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "162": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "163": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "164": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "165": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "166": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "167": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "168": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "169": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "170": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "171": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "172": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "173": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "174": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "175": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "176": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "177": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "178": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "179": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  },
+  "180": {
+   "facts": [
+    null,
+    null
+   ],
+   "said": null
+  }
+ },
+ "tripwire": {},
+ "cpu_s": 54,
+ "starts": 1
+}

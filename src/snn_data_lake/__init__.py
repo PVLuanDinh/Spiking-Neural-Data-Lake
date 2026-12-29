@@ -465,6 +465,10 @@ REGIONS = {
         "shared_home",
         # Curiosity's picker (curiosity-pick-DESIGN-1228-r3.md): which unsolved problem of a list night practice teaches next; off
         "curiosity_pick",
+        # Combined skills by night (2026-12-28): two solved problems explain a new one, so the brain gets the group that hears them; off
+        "combined_skill",
+        # Hidden steps by night (2026-12-29): two simple steps explain a new problem, so they are learned first and then combined; off
+        "hidden_step",
         # Guard across problems (row P5b, 2026-12-28): solved problems sharing sentences with a new one, read before and after it; offline
         "problem_overlap",
         # Training core judge (evidence/training-core-same-answers-RULE-1227.md): is a batched core byte-identical to the engine; offline
@@ -556,6 +560,10 @@ REGIONS = {
         "web_ingest",
         # what the brain looked up, apart from what it learns (nothing calls the writer yet)
         "web_records",
+        "web_lookup",
+        "web_inbox",
+        "web_fetch",
+        "web_think",
         # PROMOTED 2026-08-11 (#10 family C2b): the curated world-KB (605 real triples) + masked-slot adapter
         "world_kb_stream",
     ],
@@ -651,6 +659,10 @@ REGIONS = {
         "lif_neuron",
         # merges: recognizer ensemble / encoder bank / neuron population
         "neuron_zoo",
+        # the group that hears two answers, born whole at the bind (web lookup row); no caller yet
+        "pairs_group",
+        # a new problem tries the solved problems' units before it may grow (G10 set grant); off
+        "set_steps",
         # every grown unit gets a cortical depth, a layer and an immutable Dale sign
         "placement",
         # specs/022 T112 (G4) Part C: the anatomical attachment rule (layer target x tangential kernel x shared partners); fixtures only until T3/Part B gate its consumers

@@ -2304,6 +2304,49 @@ Unparks amendment 2026-10-06 (f)'s memory hook for the posed path, as test arms 
 - **What a pass may say.** Practice showed that shuffled labels do not remove the gain. Any result carries: "grown units with
   memory solve it; nothing here shows that growth picked them."
 
+### DRAFT addition 2026-12-28: memory units while solved problems are held (NOT signed; awaits reviewers A and B)
+
+- **Silence.** One text cannot say whether a memory unit fires. The grower's check and the door's step new cells through every
+  epoch the solved problem was taught so far, a begun one whole (a problem with fillers draws new ones in each); one spike in any
+  turn refuses the unit. The lessons are rebuilt from the seed; no pose checks that its schedule is those lessons. The grower's row then has `text` null. Plain units are judged as before. Lessons in another order,
+  or with other fillers, are not judged: silence here means silence on what was taught.
+- **Order.** The memory source reads lessons already taught, so its problem needs one attempt before it grows. A memory problem
+  may therefore be posed with both `attempt_first` and `held=`. That attempt runs in a trial without units and is
+  committed or refused by the same retention read, as an exam's attempts are. If the trial is discarded (a chat turn landed in it,
+  or a held item was lost), the run pauses with that reason, writes no run row, and the next run tries the first attempt again. `G9_ATTEMPT_FIRST_HELD` stays for every other problem.
+- **A stop between the two attempts, for A and B to weigh.** The first attempt has written its run row, so the old retry rule holds:
+  the next run gives one attempt without units and freezes growth under that budget. The problem then never gets its units
+  until `new_teaching`, and on a ledger marked by (q) there is none: the run starts again in a new home. The rule is the same without `held=`, but growth comes second here, so a stop there is likely.
+  A stop after the bracket closes and before the attempt row teaches one epoch more without units; that is harmless.
+- **Plain units beside fillers, open.** `freeze_set` says that the first epoch holds every taught text. With fillers that is not
+  assured, and plain units are still judged on the first epoch only. To settle before a problem is held after a filler problem.
+- **Not in it.** A batch with one loud unit is refused whole and the run stops, as for plain units: the source does not leave
+  loud candidates out. A second problem after one solved WITH units still stops at `BETA_UNSET`,
+  except on a ledger marked by amendment (q) below, which gives it a flat first budget.
+
+## Amendment (q), 2026-12-29 (dated, PRE-DATA): a flat first budget for memory problems beside a solved one (for A and B to sign)
+
+`taught_problems.BETA` stays None. (h) allows a value only from its own signed read, never by hand, and that read can't be taken today.
+**(q) sets aside (h) point 1's "second growing problems stay refused" and (h) point 9's "no part-, run- or dated value", within its scope only.**
+
+1. **Scope.** A ledger whose `budget_rule` marker `flat_memory_v1` stands before every other non-standing problem row and pose row; only
+   the problems of `MEMORY_GROWTH_PROBLEMS`, and ii.xor and c1d as the plain problems beside them; only throwaway homes. One module writes
+   the marker, and it refuses the live home. (n), (o) and (p) keep their own text, and no ledger carries two markers.
+2. **Rule.** Every problem on such a ledger opens at the first budget, 52, whatever was solved before it, with no baseline. That admits five
+   batches of nine, 45 units. The floor stays: a budget below the number of taught texts is refused. There is ONE draw: `new_teaching` is
+   refused on this marker. A run that was cut and can't grow any more starts again in a new home. The opening row carries the label
+   "flat budget (q), not beta".
+3. **Why 52.** It is what every first problem gets, and what (n), (o) and (p) give a later one. In practice a memory problem (f64) was right
+   with nine units of each of the three kinds, on two used seeds, so 45 leaves room. It is an allowance, no claim that it is enough: a
+   run that ends without a solve says "not solved within 45 units", never "growth cannot solve this".
+4. **BETA.** A marked ledger never sets, checks or reads BETA. BETA and POSED_PATH_CHECK stay None. (h)'s runners refuse the ledger. An unmarked
+   ledger still stops at BETA_UNSET.
+5. **End.** (q) covers the build of memory units beside solved problems (PR 264, part two) and its tests. It is no precedent for the live
+   brain, and the counted run of the 28 seeds doesn't use it. It ends on 2027-02-28 with the memory units' own date. The rule for the live
+   brain, with a limit for the whole brain, stays due on 2027-03-31 ((p) 6); that text also says whether BETA is still needed or goes.
+
+Signed, (q): reviewer A and reviewer B, 2026-12-29, on 43fac7950faf (their file, word for word above).
+
 ## Dated fault row 2026-12-23: carried return signals slow teaching (opened on reviewer A's ruling; nothing built)
 
 - **Fault.** `GrownReturnPort.prune_pending` drops a carried return signal only once its later effect is exactly

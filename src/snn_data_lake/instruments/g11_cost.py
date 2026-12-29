@@ -377,17 +377,14 @@ def run_saved(seed, problems, add, reps, every=4):
     """`saved_cost` on the solved problems of the practice brain at NORD_HOME (a scratch copy: opening writes),
     every `every`-th of each problem's held texts."""
     from snn_data_lake.instruments.growth_confirm import make
-    from snn_data_lake.readout.taught_problems import growth_problem
 
     if os.environ.get("SNDL_LIVE_HOME_GUARD") != "1":
         raise SystemExit(
             "--saved opens the home at NORD_HOME: set SNDL_LIVE_HOME_GUARD=1 and a copy"
         )
-    brain, texts = make(seed), {}
+    brain = make(seed)
     actors = {p: a for p, a in brain._g9_actors.items() if a.reader.solved is not None}
-    for p in actors:
-        (epoch,) = growth_problem(p).teach_epochs(actors[p].factory["seed"], 1)
-        texts[p] = [[[t.text, t.role, None] for t in ep] for ep in epoch][::every]
+    texts = {p: a.saved_episodes()[::every] for p, a in actors.items()}
     rows = saved_cost(actors, texts, problems, add, reps)
     first = [r for r in rows if r["added"] == add[0]]
     fits = {k: fit([(r["items"], r[k]) for r in first]) for k in ("full_s", "limited_s")}

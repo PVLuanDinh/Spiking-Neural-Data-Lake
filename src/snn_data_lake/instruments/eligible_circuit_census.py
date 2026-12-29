@@ -817,6 +817,10 @@ EXCLUDED: tuple[Excluded, ...] = (
         "Cortisol is a neuromodulatory controller scalar, not a "
         "plastic population; neuromodulation admission fails closed.",
     ),
+    Excluded(
+        "Brain._practice_worker",
+        "The thread that runs one piece of live night practice; it holds no learned state.",
+    ),
     Excluded("AutonomousArm.cpg", "MatsuokaCPG is a fixed oscillator with no learned weights."),
     Excluded(
         "AutonomousArm._coalition_ring",

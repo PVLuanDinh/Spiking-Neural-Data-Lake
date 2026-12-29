@@ -11,9 +11,11 @@ from test_g3_shared_home import ONE, SEED, TWO, Stop, _exams, _stop
 from test_night_practice import OLD, _made, _night, _result
 from test_r2_replay_hydration import _close_for_restart
 
+from snn_data_lake.growth.growth_loop import held_problem
 from snn_data_lake.instruments import curiosity_pick as cp
 from snn_data_lake.instruments import shared_home as sh
 from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.sensorimotor import web_inbox, web_records
 from snn_data_lake.substrate import home
 
 THREE = "gs.t2.p4.5"
@@ -293,7 +295,7 @@ def test_two_held_recipes_at_36_lessons_wait_for_as_many_as_a_grown_step():
     usual = cp.Picker()
     bits = [
         cp.beyond_luck(lessons[:n], [a[:n], b[:n]], usual.grown, usual.combined)
-        for n in (36, 127, 128)
+        for n in (36, 95, 96)
     ]
     assert bits[:2] == [None, None] and bits[2] > 0
     assert cp.beyond_luck(lessons[:36], [a[:36], b[:36]], usual.grown, combined=36) > 0
@@ -386,5 +388,98 @@ def test_corrections_of_a_picked_problem_survive_a_crash(small):
             assert actor.held_digest() == digest and len(actor.saved_episodes()) == 26
             # by day, before any night narrows it again: judged on the same 26 texts
             assert [correct(turns) for turns in actor.saved_episodes()[6:8]] == ["correct"] * 2
+        finally:
+            brain.close()
+
+
+@pytest.mark.parametrize("saved", [False, True])
+def test_after_a_restart_a_night_without_the_picker_asks_the_taught_lessons_alone(small, saved):
+    """Reviewers C and D: the solved problem was read on all its lessons, so the next one ended
+    for good as "brain lost", or (`saved`) learning closed over a missed change that was none."""
+    plan = {"saved": True} if saved else {}
+    with home.throwaway_home():
+        brain = _made(None)
+        try:
+            _arrive(brain, TWO, 26)
+            sh.night_practice([TWO], SEED, picker=cp.Picker(grown=24), **plan, **OLD)(brain)
+            assert brain._g9_actors[TWO].reader.solved is not None
+            texts = {ep[0][0] for ep in brain._g9_actors[TWO].saved_episodes()}
+            record = brain.held_output_record(TWO)
+            assert len(texts) == len(record["items"]) == 26
+            vars(tp.GS_PROBLEMS[TWO]).pop("_items", None)  # a fresh process has not met the picker
+            _close_for_restart(brain)
+            brain = _made(sh.night_practice([TWO, THREE], SEED, **plan, **OLD))
+            assert brain.held_output_record(TWO) == record
+            held = held_problem(tp.GS_PROBLEMS[TWO], SEED, brain._g9_actors[TWO].first_round())
+            assert set(held.texts) == texts
+            _night(brain)
+            assert brain.state()["night_practice"] == {"fault": None} and brain._r2_fault is None
+            assert brain.grower.ledger.ledger(THREE).state == "SOLVED"
+            assert brain.held_output_record(TWO) == record
+        finally:
+            brain.close()
+
+
+def _look_up(name="K2", line="higher than 4,000 m"):
+    """The owner wants one question looked up; the lookup's switch is not touched."""
+    (web_inbox.folder() / "titles.txt").write_bytes(b"K2\n")
+    web_records.main(["--says", name, line, "look it up"])
+
+
+def _waiting():
+    return [web_inbox.question(p) for p in web_inbox.folder("outbox").glob("*.json")]
+
+
+@pytest.mark.parametrize("on", [True, False])
+def test_web_questions_go_out_before_the_look_and_only_with_the_lookup_on(small, monkeypatch, on):
+    with home.throwaway_home():
+        brain = _made(_nightly(grown=24))
+        try:
+            _look_up()
+            if on:
+                (web_inbox.folder() / "ON").touch()
+            _arrive(brain, TWO, 26)
+            out, real = [], cp.choose
+            monkeypatch.setattr(cp, "choose", lambda looks: out.append(_waiting()) or real(looks))
+            _night(brain)
+            assert out == [[("K2", "higher than 4,000 m")] if on else []]
+            assert _opened(brain) == [TWO] and _looks(brain)[-1]["lessons"] == 26
+            assert brain.state()["night_practice"] == {"fault": None}
+        finally:
+            brain.close()
+
+
+def test_an_error_in_the_web_step_costs_no_practice_and_a_stopped_brain_opens_nothing(
+    small, monkeypatch
+):
+    def broken(brain):
+        brain._r2_fault = fault
+        raise OSError("a file is in use")
+
+    monkeypatch.setattr(cp.web_think, "look_again", broken)
+    for fault, opened in ((None, [TWO]), ({"cause": "made up"}, [])):
+        with home.throwaway_home():
+            brain = _made(None)
+            try:
+                _arrive(brain, TWO, 26)
+                night = _nightly(grown=24)
+                if fault is None:
+                    night(brain)
+                else:
+                    with pytest.raises(RuntimeError, match="NIGHT_NOT_READY"):
+                        night(brain)
+                assert _opened(brain) == opened
+            finally:
+                brain._r2_fault = None
+                brain.close()
+
+
+def test_a_night_without_a_picker_leaves_web_questions_alone(small, monkeypatch):
+    monkeypatch.setattr(cp.web_think, "look_again", lambda brain: pytest.fail("no picker"))
+    with home.throwaway_home():
+        brain = _made(sh.night_practice([ONE], SEED, **OLD))
+        try:
+            _night(brain)
+            assert _opened(brain) == [ONE]
         finally:
             brain.close()

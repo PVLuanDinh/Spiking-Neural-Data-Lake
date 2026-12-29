@@ -7,6 +7,7 @@ Intents committed before the build (bc3fe56d2). Exposed fixture seed 9900 and th
 nothing here is measured. `attempt` is stubbed or cut to one epoch where teaching is not needed."""
 
 import copy
+import gc
 import hashlib
 import inspect
 
@@ -29,6 +30,13 @@ def _brain(port=False):
     from snn_data_lake.engine.brain import make_brain
 
     return make_brain(seed=SEED, persist=True, multi_problem_port=port)
+
+
+@pytest.fixture(autouse=True)
+def release_brain_cycles():
+    """Closed brains stay in memory until their loops are cleared: they piled up in every worker."""
+    yield
+    gc.collect()
 
 
 @pytest.fixture

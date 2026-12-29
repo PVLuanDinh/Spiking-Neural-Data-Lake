@@ -2031,6 +2031,13 @@ _DOOR_FLAGS_KNOWN = {
 }
 
 
+#: Read literals without read_v 2, pinned by EXACT equality like `_DOOR_FLAGS_KNOWN`: only
+#: `PosedActor.read_pair` (say.back, PR 289).
+#: read_v 2 empties the port, and the second text of a pair must hear the first answer
+#: come back. It clears the port itself before the first text, and journals nothing.
+_READS_WITHOUT_V2_KNOWN = {"readout/posed_problem.py": 1}
+
+
 def test_census_every_in_tree_read_literal_carries_read_v_2():
     """H fold (A's census): `_effect` cannot tell replay from a direct caller, so every judged-read
     literal under src/ (Part D episode, read_held, growth-loop retention read) carries read_v 2.
@@ -2038,12 +2045,18 @@ def test_census_every_in_tree_read_literal_carries_read_v_2():
     import ast
     from pathlib import Path
 
-    src = Path(__file__).resolve().parents[1] / "src"
-    found = bad = 0
+    src = Path(__file__).resolve().parents[1] / "src" / "snn_data_lake"
+    found, bad = 0, {}
     for path in sorted(src.rglob("*.py")):
-        f, b = _reads_without_v2(ast.parse(path.read_text(encoding="utf-8")))
-        found, bad = found + f, bad + b
-    assert found >= 3 and bad == 0, (found, bad)
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        f, b = _reads_without_v2(tree)
+        found += f
+        if b:
+            bad[path.relative_to(src).as_posix()] = b
+        for node in ast.walk(tree):
+            if isinstance(node, ast.FunctionDef) and node.name == "read_pair":
+                assert _reads_without_v2(node) == (1, 1)  # it is that one
+    assert found >= 3 and bad == _READS_WITHOUT_V2_KNOWN, (found, bad)
     assert _reads_without_v2(ast.parse('x = {"op": "read", "problem_id": "p"}')) == (1, 1)
 
 

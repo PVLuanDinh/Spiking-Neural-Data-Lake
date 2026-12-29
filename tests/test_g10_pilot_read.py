@@ -245,7 +245,7 @@ def test_price_keeps_aa_and_redraw_cpu_apart(ok):
             {"role": "aa-before", "generation": 0, "solved": True, "ticks": 1, "cpu_s": 7.0}
         )
     lines = _read(res)[0]
-    assert any("A/A and redraw sittings (apart): g0 7.000" in x for x in lines)
+    assert any("A/A, redraw and live sittings (apart): g0 7.000" in x for x in lines)
     assert any(
         "LOOP: examinee CPU s per seed by generation, EXAM and KEEP sittings: g0 1.500" in x
         for x in lines
@@ -618,3 +618,133 @@ def test_a_malformed_units_admitted_refuses(ok, bad):
     _set_admitted(res, bad, arm="LOOP", seed=res[0]["seed"])
     with pytest.raises(gp.PilotRefused, match="units_admitted"):
         _read(res)
+
+
+def _live(results, move):
+    """Each seed's live comparisons, moving the KEEP cost by `move(seed)` between the range ends."""
+    for r in results:
+        r["live_reads"] = [
+            {"generation": g, "cost": {"before": 5.0, "after": 5.0 + move(r["seed"])}}
+            for g in range(gp.fixture_spec()["G"] - 1)
+        ]
+    return results
+
+
+def _live_ctx(results, margin=0.5, spec=None):
+    return {"spec": spec or _spec(), "seeds": results, "margin": margin}
+
+
+def test_liveness_needs_more_than_half_of_the_seeds_above_the_margin():
+    for n_live, verdict in ((5, ": LIVE (5 of 8"), (4, ": NOT LIVE (4 of 8"), (0, ": NOT LIVE (0")):
+        res = _live(_results(8), lambda s, n=n_live: -1.0 if s <= n else 0.5)  # 0.5 = the margin
+        lines, status = gp.step_liveness(_live_ctx(res))
+        assert status == gp.REPORT and any(verdict in x for x in lines)
+        assert any("INCONCLUSIVE" in x for x in lines) == (n_live < 5)
+
+
+def test_liveness_without_its_rows_or_a_margin_is_owed_and_blocked_on_the_port_stream():
+    res = _live(_results(4), lambda s: 1.0)
+    assert gp.step_liveness(_live_ctx(res, margin=None))[1] == gp.OWED
+    res[1]["live_reads"].pop()
+    lines, status = gp.step_liveness(_live_ctx(res))
+    assert status == gp.OWED and "seed 2" in lines[0]
+    lines, status = gp.step_liveness(_live_ctx([], spec=gp.SPECS["cap4d"]))
+    assert status == gp.REPORT and "BLOCKED, not run" in lines[0]
+
+
+def _priced(results, cpu=2.0):
+    for r in results:
+        for arm, rec in r["records"].items():
+            rec["prices"] = [
+                {
+                    "generation": g,
+                    "train_wall_s": 3.0,
+                    "train_cpu_s": cpu,
+                    "exam_wall_s": 1.0,
+                    "exam_cpu_s": 0.5,
+                    "hash_s": 0.1,
+                    "copy_and_two_hashes_s": 0.4,
+                    "home_bytes": 1000 + g,
+                    "peak_rss": 10**9,
+                    "replay_asked": 0,
+                    "ticks": 20,
+                    "tick_cpu_s": 0.5,
+                    "replay_steps": 10,
+                    "replay_cpu_s": 0.1,
+                }
+                for g in range(gp.fixture_spec()["G"])
+            ]
+            for s in rec["sittings"]:
+                s["examinee_peak_rss"] = 5 * 10**8
+            if arm != "FROZEN":
+                rec["forks"] = [
+                    {"generation": g, "kind": "keep", "side": s, "ticks": 4, "cpu_s": 1.0}
+                    for g in range(gp.fixture_spec()["G"] - 1)
+                    for s in ("before", "after")
+                ]
+    return results
+
+
+def test_the_prices_print_and_the_campaign_price_names_its_borrowed_cap(ok, monkeypatch):
+    monkeypatch.setattr(gp, "_worked_cap", lambda: 60)
+    text = "\n".join(
+        gp.step_price({"spec": _spec(), "seeds": _priced(_results(4)), "priced": 1})[0]
+    )
+    assert "TRAIN CPU s per seed by generation: g0 2.000, g1 2.000, g2 2.000" in text
+    assert "without its replay 0.020000 over 240 ticks; per replay step 0.010000 over 120" in text
+    assert "home size in bytes by generation: g0 1000, g1 1001, g2 1002" in text
+    assert "peak memory of one examinee, bytes: 500000000" in text
+    # the two arms' planted rows differ only in LOOP's 4 KEEP forks of 1.0 s
+    frozen = gp._arm_seed_cpu(_priced(_results(1))[0]["records"]["FROZEN"])
+    loop = gp._arm_seed_cpu(_priced(_results(1))[0]["records"]["LOOP"])
+    assert loop - frozen == pytest.approx(4 * 1.0)
+    assert "x 60 seeds" in text and "NOT the campaign's" in text
+    assert text.count("NOT RECORDED: not run") == 2 and gp.PRICE_BUILT is True
+
+
+def test_13c_prints_seconds_and_counts_or_the_reason_and_never_a_score(ok):
+    res = _priced(_results(4))
+    res[0]["prices_13c"] = {
+        "twin": {
+            "status": "PRICED",
+            "wall_s": 9.5,
+            "cpu_s": 8.25,
+            "yoke": [{"problem": "p", "taught": 20, "units": 18}],
+            "rows": [{"taught": 20, "units_admitted": 9}],
+        },
+        "silenced": {"status": "NOT RECORDED", "why": "generation 2 carries no grown unit"},
+    }
+    twin, counts, silenced = gp._lines_13c({"seeds": res})
+    assert twin.endswith("wall s 9.500, CPU s 8.250") and "SHUFFLED-TWIN" in twin
+    assert "20 of FROZEN's 20 lessons, 9 of its 18 units: SHORT" in counts
+    assert silenced.endswith("NOT RECORDED: generation 2 carries no grown unit")
+    res[0]["prices_13c"]["twin"]["rows"][0]["units_admitted"] = 18
+    ordinary = {"wall_s": 3.0, "cpu_s": 2.0}
+    res[0]["prices_13c"]["silenced"] = {
+        "status": "PRICED", "wall_s": 5.0, "cpu_s": 4.0, "ordinary": ordinary
+    }  # fmt: skip
+    _, counts, silenced, same = gp._lines_13c({"seeds": res})
+    assert "SHORT" not in counts and silenced.endswith("wall s 5.000, CPU s 4.000")
+    assert same.endswith("wall s 3.000, CPU s 2.000")
+
+
+def test_red_a_missing_price_is_named_never_zero(ok):
+    res = _priced(_results(4))
+    res[2]["records"]["LOOP"]["prices"].pop()
+    res[1]["records"]["FROZEN"]["sittings"][0]["examinee_peak_rss"] = None
+    text = "\n".join(gp.step_price({"spec": _spec(), "seeds": res, "priced": 1})[0])
+    assert "LOOP: per-generation prices NOT RECORDED" in text
+    assert "campaign price at the design instrument's cap: NOT RECORDED" in text
+    assert "peak memory of one examinee, bytes: NOT RECORDED" in text
+
+
+def test_the_sd_step_prints_cpu_and_unit_spreads_and_names_what_is_missing(ok):
+    text = "\n".join(_read(_priced(_results()))[0])
+    for arm in gp.ARMS:
+        assert f"{arm}: seed-to-seed SD of TRAINING CPU s: 0.0000" in text
+        assert f"{arm}: seed-to-seed SD of units admitted per sitting: 0.0000" in text
+    assert "LOOP: seed-to-seed SD of SELECTION CPU s, KEEP forks and sittings: 0.0000" in text
+    assert "FROZEN: seed-to-seed SD of SELECTION" not in text
+    assert "LOOP: seed-to-seed SD of TRAINING CPU s: NOT RECORDED" in "\n".join(
+        _read(_results())[0]
+    )

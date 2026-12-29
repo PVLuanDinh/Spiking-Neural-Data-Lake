@@ -431,8 +431,18 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-28 (curiosity picker): + instruments.curiosity_pick, measured by import: 421.
     # 2026-12-28 (landing batch 20, with the picker): measured by import on the merged tree: 422.
     # 2026-12-28 (limited check of saved answers): + readout.saved_reads, measured by import: 423.
-    # 2026-12-28 (G4 Part B2): + instruments.h01_partb2_shared, measured by import: 424.
-    assert len(S._MOVED) == 424 and "claustrum" not in S._MOVED
+    # 2026-12-27 (web lookup, readers): + sensorimotor.web_lookup, measured by import: 413.
+    # 2026-12-27 (web lookup, fetching): + sensorimotor.web_inbox, web_fetch, by import: 415.
+    # 2026-12-27 (web lookup, into a problem): + sensorimotor.web_think, by import: 416.
+    # 2026-12-27 (web lookup, the group is born): + growth.pairs_group, by import: 417.
+    # 2026-12-27 (local merge of batch 14 and the web lookup): measured by import: 418.
+    # 2026-12-28 (merged onto landing batch 15): measured by import on the merged tree: 418.
+    # 2026-12-28 (landing batch 22, web lookup and pairs): measured by import: 428.
+    # 2026-12-28 (combined skills by night): + instruments.combined_skill, by import: 429.
+    # 2026-12-28 (landing batch 24): + growth.set_steps, measured by import: 430.
+    # 2026-12-29 (hidden steps by night): + instruments.hidden_step, by import: 431.
+    # 2026-12-29 (G4 Part B2): + instruments.h01_partb2_shared, measured by import: 432.
+    assert len(S._MOVED) == 432 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

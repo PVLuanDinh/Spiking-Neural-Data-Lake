@@ -113,70 +113,93 @@ def content(x, h=None, inside=()):
 
 
 class _Units:
-    """What each unit of a population gives any read, as arrays: its input weights, its feed column, and
-    everything else but `out` (which only a composite reads)."""
+    """What each unit of a population gives any read: its input weights, its feed column, and everything else but
+    `out` (which only a composite reads). `last` {unit id: (weights, column, rest)}: what was seen of each unit
+    before. A unit that is still so is not copied again; what a unit holds is compared, never what it says."""
 
-    def __init__(self, population):
+    def __init__(self, population, last):
         from dataclasses import fields
 
         us = population.units
+        names = [f.name for f in fields(us[0]) if f.name not in ("w_in", "out")] if us else []
         self.linked = any(u.pre for u in us)  # a unit that hears a unit: not limited, read in full
         self.ids = [u.unit_id for u in us]
-        self.w_in = np.array([u.w_in for u in us], dtype=np.float64)
-        self.feed = np.array(population.feed, dtype=np.float64)  # one row for each pool line
-        names = [f.name for f in fields(us[0]) if f.name not in ("w_in", "out")] if us else []
-        self.scopes = [population.scopes.get(i) for i in self.ids]
-        self.rest = [
-            (*(repr(getattr(u, n)) for n in names), s, i in population.equal_pulse)
-            for u, i, s in zip(us, self.ids, self.scopes, strict=True)
-        ]
-        self.threshold = np.array([u.threshold for u in us], dtype=np.float64)
-        self.window = np.array([u.window for u in us])
+        self.lines, self.width = len(population.feed), len(us[0].w_in) if us else 0
         self.same = (
-            not us or self.w_in.ndim == self.feed.ndim == 2 and len(set(self.ids)) == len(us)
+            len(set(self.ids)) == len(us)
+            and (self.lines > 0 or not us)
+            and all(len(row) == len(us) for row in population.feed)
+            and all(len(u.w_in) == self.width for u in us)
         )
+        self.held = []
+        # one column at a time: nothing here is as long as the population but the lists of names
+        for u, column in zip(us, zip(*population.feed)) if self.same else ():
+            scope = population.scopes.get(u.unit_id)
+            rest = (
+                *(repr(getattr(u, n)) for n in names),
+                scope,
+                u.unit_id in population.equal_pulse,
+            )
+            new = (u.w_in, column, rest, (u.threshold, u.window, scope))
+            old = last.get(u.unit_id)
+            if old is None or old != new:
+                last[u.unit_id] = old = new
+            self.held.append(old)
+        if self.same:
+            for gone in last.keys() - set(self.ids):
+                del last[gone]
 
     def moved_from(self, old):
         """(rows here, rows in `old`) of the units that differ or stand in one of the two only, or None when
         nothing can be said and every text counts as touched."""
         if self.linked or old.linked or not (self.same and old.same):
             return None
-        if self.ids and old.ids:
-            if self.w_in.shape[1] != old.w_in.shape[1] or len(self.feed) != len(old.feed):
-                return None
+        if self.ids and old.ids and (self.width, self.lines) != (old.width, old.lines):
+            return None
         at = {i: k for k, i in enumerate(old.ids)}
         here = [k for k, i in enumerate(self.ids) if i in at]
         there = [at[self.ids[k]] for k in here]
         if there != sorted(there):  # the drives would be added in another order
             return None
-        differ = np.zeros(len(here), dtype=bool)
-        if here:
-            differ |= (self.w_in[here] != old.w_in[there]).any(axis=1)
-            differ |= (self.feed[:, here] != old.feed[:, there]).any(axis=0)
-            differ |= [self.rest[a] != old.rest[b] for a, b in zip(here, there, strict=True)]
+        differ = [
+            (a, b)
+            for a, b in zip(here, there, strict=True)
+            if self.held[a] is not old.held[b] and self.held[a] != old.held[b]
+        ]
         both, both_old = set(here), set(there)
         new = [k for k in range(len(self.ids)) if k not in both]
         gone = [k for k in range(len(old.ids)) if k not in both_old]
-        return (
-            sorted(new + [k for k, d in zip(here, differ, strict=True) if d]),
-            sorted(gone + [k for k, d in zip(there, differ, strict=True) if d]),
-        )
+        return sorted(new + [a for a, _ in differ]), sorted(gone + [b for _, b in differ])
+
+    def still(self, old):
+        return self.same and old.same and self.ids == old.ids and self.held == old.held
 
     def may_fire(self, rows, problem_id, ranks, tau):
         """Per row of `ranks` (one text each): may any of the units `rows` that `problem_id` hears cross its
         threshold on it? The drive of `grown_code._drive` with no arrivals, never under it by more than
         rounding: SLACK is far above that, and a NaN counts as firing."""
-        rows = [k for k in rows if self.scopes[k] is None or problem_id in self.scopes[k]]
-        hit = np.zeros(len(ranks), dtype=bool)
+        rows = [k for k in rows if self.hears(problem_id, k)]
+        return self.fire(rows, ranks, tau).any(axis=1)
+
+    def hears(self, problem_id, k):
+        scope = self.held[k][3][2]
+        return scope is None or problem_id in scope
+
+    def fire(self, rows, ranks, tau):
+        """`may_fire`'s answer for each of the units `rows` by itself, heard or not: (texts, units)."""
+        rows = [self.held[k] for k in rows]
+        hit = np.zeros((len(ranks), len(rows)), dtype=bool)
         if not rows:
             return hit
-        n = min(self.w_in.shape[1], ranks.shape[1])
-        w, bar, window = self.w_in[rows][:, :n], self.threshold[rows], self.window[rows]
+        n = min(self.width, ranks.shape[1])
+        w = np.array([r[0][:n] for r in rows], dtype=np.float64)
+        bar = np.array([r[3][0] for r in rows], dtype=np.float64)
+        window = np.array([r[3][1] for r in rows])
         bar = bar - SLACK * (np.abs(w).sum(axis=1) + np.abs(bar))
         for t in range(1, int(window.max()) + 1):
             dt = t - ranks[:, :n]
             psp = np.where(dt > 0, np.exp(-np.maximum(dt, 0) / tau), 0.0)
-            hit |= (~(psp @ w.T < bar) & (window >= t)).any(axis=1)
+            hit |= ~(psp @ w.T < bar) & (window >= t)
         return hit
 
 
@@ -199,6 +222,9 @@ class SavedReads:
     unit that differs may fire on one of its texts, as it was or as it is. Nothing here asks what a change
     says about itself. `always` items per check are read whatever the marks say, in turn: one of them always
     goes through the shared return port, and one that disagrees with its kept value raises.
+    A text is read on a copy of its actor that holds only the units it hears (`on_own_units`), so a read costs
+    the same in a brain of any size. The `always` items, and one of each problem when everything is read, are
+    also read on the actor itself with all units: a difference between the two raises as well.
     A new process has nothing kept: its first check is the full one. Until `beside` checks that came after a
     real change of units have agreed, every check reads everything; the ledger's row carries what is left."""
 
@@ -206,61 +232,71 @@ class SavedReads:
         self.kept, self.always, self.turn, self.beside = {}, always, 0, beside
         # the last check's {"items", "touched", "read", "why": {problem: reason}, "full": why all was read}
         self.last = None
+        self.seen = {}  # what was last seen of each unit: `_Units` copies what is not in here
+        # {unit id: what it held} at the last check that read everything; rounds thrown away since the
+        # ledger's last row, because something moved in a stop
+        self.base, self.again = {}, 0
         # why the next commit needs a full read, the return port's weights and rows when the last one was
         # committed, and whether one passed whose commit is still to come
         self.owed, self.port, self.passed = "", None, False
         # the code these checks ran on: only a process on the same goes on from this `beside`
         self.code = None
 
-    def check(self, actors, episodes, *, full=False):
+    def check(self, actors, episodes, *, full=False, rest=None):
         """{problem_id: held_output items} for `actors` {problem_id: actor} on `episodes`
         {problem_id: [turns, ...]}. Composite actors are refused: their reads take other actors' answers.
         `full`: True reads everything, and holds it against what this check would have kept; "commit" does so
         when anything here moved since the last full read that was committed (`committed`), or the
-        return port's weights or rows are not bit for bit what they were then."""
-        out, plan, why, pools, populations = {}, {}, {}, {}, {}
+        return port's weights or rows are not bit for bit what they were then; "whole" reads everything
+        on all units, as the last read of a counted run does.
+        `rest`: called after each text read, to let the brain live in between (practice in pieces). None
+        comes back, and nothing is kept, if anything a mark covers moved in one: the caller starts again."""
+        plan, why, marks = {}, {}, self._marks(actors)
+        if rest is not None and any(None in m[:2] for m in marks.values()):
+            return None  # no mark could say that nothing moved in a stop
         for pid, actor in actors.items():
-            if "composite" in actor.factory:
-                raise ValueError(f"SAVED_READS: {pid} is a composite: read it in full")
-            pool = actor.reader.reservoir_of()
-            if id(pool) not in pools:
-                pools[id(pool)] = _mark(lambda p=pool: _fork_content(p))
-            pop = actor.population
-            if id(pop) not in populations:
-                populations[id(pop)] = _Units(pop)
-            units, name = populations[id(pop)], actor.factory["problem_id"]
-            own = _mark(lambda a=actor: _actor_content(a))
+            own, pool, units = marks[pid]
             keys = [json.dumps(turns) for turns in episodes[pid]]
-            old = self.kept.get(pid)
-            touched, why[pid] = self._touched(name, actor, keys, old, own, pools[id(pool)], units)
-            plan[pid] = (keys, touched, own, pools[id(pool)], units)
-        due, missed, read, before = self._due(plan), {}, 0, dict(self.kept)
+            name, old = actor.factory["problem_id"], self.kept.get(pid)
+            touched, why[pid] = self._touched(name, actor, keys, old, own, pool, units)
+            plan[pid] = (keys, touched, own, pool, units)
+        turn, before = self.turn, dict(self.kept)
+        due, missed, read, asked = self._due(plan), {}, 0, {}
         self.owed = self.owed or next(filter(None, why.values()), "")
         reason = "side by side" if self.beside > 0 else ""
         if full:
             port = _mark(lambda: _port_content(actors))
             still = port is not None and port == self.port
-            reason = "asked" if full is True else self.owed or reason
+            reason = {True: "asked", "whole": "whole"}.get(full) or self.owed or reason
             reason = reason or ("" if still else "the return port")
             self.passed = False
+        got = {}
+        for pid, (keys, touched, _, _, units) in plan.items():
+            every, whole = list(range(len(keys))), due.get(pid, set())
+            if full == "whole":
+                whole = set(every)
+            elif reason and keys:
+                whole = whole | {self._where_a_leak_shows(actors[pid], keys, units)}
+            asked[pid] = sorted(whole)
+            todo = every if reason else sorted(set(np.flatnonzero(touched).tolist()) | whole)
+            got[pid] = _read(actors[pid], episodes[pid], todo, sorted(whole), rest)
+        if rest is not None:
+            now = self._marks(actors)
+            for pid, (own, pool, units) in marks.items():
+                if now[pid][:2] != (own, pool) or not now[pid][2].still(units):
+                    self.turn, self.again = turn, self.again + 1  # the same texts are asked again
+                    return None
+        out = {}
         for pid, (keys, touched, own, pool, units) in plan.items():
             items = self.kept[pid]["items"] if pid in self.kept else {}
-            every = list(range(len(keys)))
-            some = sorted(set(np.flatnonzero(touched).tolist()) | due.get(pid, set()))
-            todo = every if reason else some
-            got = actors[pid].held_output([episodes[pid][k] for k in todo]) if todo else []
-            if todo and not _read_cold(
-                actors[pid]
-            ):  # it heard the return weights: no mark has them
-                own, todo, got = None, every, actors[pid].held_output(episodes[pid])
-            fresh = dict(zip(todo, got, strict=True))
-            read += len(todo)
-            wrong = [k for k in todo if not touched[k] and items[keys[k]] != fresh[k]]
-            if wrong:
-                missed[pid] = wrong
-            out[pid] = [fresh[k] if k in fresh else items[keys[k]] for k in every]
+            fresh, differ, cold = got[pid]
+            read += len(fresh)
+            wrong = {k for k in fresh if not touched[k] and items[keys[k]] != fresh[k]}
+            if wrong | differ:
+                missed[pid] = sorted(wrong | differ)
+            out[pid] = [fresh[k] if k in fresh else items[key] for k, key in enumerate(keys)]
             self.kept[pid] = {
-                "own": own,
+                "own": own if cold else None,  # it heard the return weights: no mark has them
                 "pool": pool,
                 "units": units,
                 # an item of another episode list was not looked at here: it goes. The caller's are copies
@@ -270,6 +306,7 @@ class SavedReads:
             "items": sum(len(p[0]) for p in plan.values()),
             "touched": int(sum(p[1].sum() for p in plan.values())),
             "read": read,
+            "whole": asked,  # {problem: the texts read on all units}
             "why": why,
             "full": reason,
         }
@@ -279,8 +316,11 @@ class SavedReads:
                 now = actors[pid].held_output(episodes[pid])
                 was = before[pid]["items"] if pid in before else {}
                 wrong = [k for k, x in enumerate(now) if not touched[k] and was[keys[k]] != x]
-                missed |= {pid: wrong} if wrong else {}
+                if wrong:
+                    missed[pid] = sorted({*missed.get(pid, ()), *wrong})
             raise SavedReadsMissed(missed)
+        if reason:
+            self.base = {i: h for *_, u in plan.values() for i, h in zip(u.ids, u.held)}
         # "all units" (reordered, linked): everything was touched, so nothing was held against anything
         self.beside -= self.beside > 0 and any(
             w.endswith(" units") and w != "all units" for w in why.values()
@@ -295,6 +335,21 @@ class SavedReads:
             return False
         self.port, self.owed, self.passed = _mark(lambda: _port_content(actors)), "", False
         return True
+
+    def _marks(self, actors):
+        """{problem_id: (its own state, the reservoir's, the units of its population)}."""
+        pools, populations, out = {}, {}, {}
+        for pid, actor in actors.items():
+            if "composite" in actor.factory:
+                raise ValueError(f"SAVED_READS: {pid} is a composite: read it in full")
+            pool, pop = actor.reader.reservoir_of(), actor.population
+            if id(pool) not in pools:
+                pools[id(pool)] = _mark(lambda p=pool: _fork_content(p))
+            if id(pop) not in populations:
+                populations[id(pop)] = _Units(pop, self.seen)
+            own = _mark(lambda a=actor: _actor_content(a))
+            out[pid] = own, pools[id(pool)], populations[id(pop)]
+        return out
 
     def _touched(self, pid, actor, keys, old, own, pool, units):
         everything = np.ones(len(keys), dtype=bool)
@@ -316,6 +371,24 @@ class SavedReads:
             touched[item[hit]] = True
         return touched, f"{len(set(rows[0]) | set(rows[1]))} units" if rows[0] or rows[1] else ""
 
+    def _where_a_leak_shows(self, actor, keys, units):
+        """The text to read on all units: a read on its own units can't see one that leaks out of its scope,
+        and that shows only where it fires (B 2026-12-28). So the text on which the most units that this
+        problem does not hear fire, of those born or changed since the last full read; if none does, one
+        on which any fires; else any. In turn where there is a choice."""
+        ranks, item = _ranks(tuple(keys))
+        name, tau, texts = actor.factory["problem_id"], actor.reader.learner.tau, range(len(keys))
+        deaf = [k for k in range(len(units.held)) if not units.hears(name, k)]
+        new = [k for k in deaf if self.base.get(units.ids[k]) != units.held[k]]
+        for rows in (new, deaf):
+            fire = units.fire(rows, ranks, tau)
+            count = [int(fire[item == k].any(axis=0).sum()) for k in texts]
+            if max(count):
+                most = max(count) if rows is new else 1
+                texts = [k for k in texts if count[k] >= most]
+                break
+        return texts[self.turn % len(texts)]
+
     def _due(self, plan):
         """The next `always` items in turn, over all problems of this check, one per population at least."""
         flat = [(pid, k) for pid, (keys, *_) in plan.items() for k in range(len(keys))]
@@ -329,6 +402,69 @@ class SavedReads:
         for pid, k in chosen:
             due.setdefault(pid, set()).add(k)
         return due
+
+
+def on_own_units(actor):
+    """A copy of `actor`, for held reads only, whose population holds the units it hears and no other: a unit
+    outside its scope adds exactly 0.0 to every feed. The reader is shared, and a held read puts it back. The
+    actor itself where that is not so: units that hear units, and a changed path."""
+    from weakref import WeakValueDictionary
+
+    from snn_data_lake.growth.grown_code import ReturnLearned
+
+    pop, pid = actor.population, actor.factory["problem_id"]
+    scopes = [pop.scopes.get(u.unit_id) for u in pop.units]
+    keep = [k for k, scope in enumerate(scopes) if scope is None or pid in scope]
+    if len(keep) == len(scopes) or "path" in actor.factory or any(u.pre for u in pop.units):
+        return actor
+    own, small, learned = copy.copy(actor), copy.copy(pop), pop.learned
+    small.holders = WeakValueDictionary()
+    small._units = tuple(pop.units[k] for k in keep)
+    small.feed = [[row[k] for k in keep] for row in pop.feed]
+    if learned is not None:
+        ids, record = {u.unit_id for u in small._units}, learned.factory
+        rows = [k for k, r in enumerate(learned.rows) if r["target"] in ids]
+        small.learned = ReturnLearned(
+            {
+                **record,
+                "targets": [t for t in record["targets"] if t in ids],
+                "birth_rows": [b for b in dict(record["birth_rows"]).items() if b[0] in ids],
+                "attachments": [a for a in record["attachments"] if a["target"] in ids],
+            },
+            [learned.rows[k] for k in rows],
+            [learned.weights[k] for k in rows],
+        )
+        own.port = type(actor.port).episode_view(small.learned)
+    own.population = small
+    return own
+
+
+def _read(actor, episodes, todo, whole, rest):
+    """({text: its item} for `todo`, the texts of `whole` that read otherwise on all units, whether every read
+    was cold). A read that was not cold heard the return port: then all is read, on all units."""
+    from snn_data_lake.growth import grown_code
+
+    own, cold = on_own_units(actor), True
+
+    def items(who, texts):
+        nonlocal cold
+        out = {}
+        for part in [[k] for k in texts] if rest else [texts] if texts else []:
+            out |= zip(part, who.held_output([episodes[k] for k in part]), strict=True)
+            cold = cold and _read_cold(who)
+            if rest:
+                rest()
+        return out
+
+    memos = [(memo, list(memo)) for memo in (grown_code._QUIET, grown_code._CHECKED)]
+    got = items(own, todo)
+    if own is not actor:  # they keep the last two populations': the brain's, not this copy's
+        for memo, was in memos:
+            memo[:] = was
+    real = got if own is actor else items(actor, whole)
+    if not cold:
+        got = real = items(actor, list(range(len(episodes))))
+    return got, {k for k in whole if real[k] != got[k]}, cold
 
 
 def _read_cold(actor):

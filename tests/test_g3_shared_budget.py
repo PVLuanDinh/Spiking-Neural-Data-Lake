@@ -139,6 +139,7 @@ def test_a_pose_without_the_exam_binds_and_writes_nothing(marked):
 
     fake = SimpleNamespace(percept=object(), ledger=marked, problems={"percept": object()})
     fake._refuse_live_home = fake._require_open = lambda: None
+    fake.solo_refusal = lambda *_: None
     before = list(marked._store.events())
     with pytest.raises(AdmissionRefused, match="SHARED_NO_EXAM"):
         Grower.pose_taught(

@@ -156,6 +156,10 @@ program refuses them until a file `CLAIMED` with the board's line stands beside 
   them. What names them: the web lookup test's early note (9680-9694; its owner confirms only 9680 was used), RIW's first plan (9610-9699, never started, replaced by 52010 on), G9's proposal 9456-9472 (dropped, never claimed), G3's spares
   9516-9519 (never needed), one script's simulation number 9696 (no brain), a test's made-up values 9500-9599.
 
+**Correction, 2026-12-29 (the keeper's check at the claim, board line 288).** "No run used them" above is wrong for three seeds: on 2026-11-06
+runs on the PC used 9516, 9517 and 9518 as starting-weight numbers of a separate speech network. That was no Brain and none of this
+design's problems. No other use was found for the 28.
+
 **The program**: `run.py.txt` (one seed, one problem), `run.sh.txt` (all of them, 4 at a time), `read.py.txt` (once, at the end). It
 starts nothing new once 26 core-hours are used, so that what still runs ends below 30; a run cut short that way gives no verdict. Every
 start writes what it runs on (commit, clean tree, shas, Python, NumPy, processor), and the reader refuses two different codes.

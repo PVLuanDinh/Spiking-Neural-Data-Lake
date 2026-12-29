@@ -195,7 +195,7 @@ def pose(brain, problem_id, seed, arm, epochs):
     from snn_data_lake.readout import taught_problems as tp
 
     problem, labels, code = (
-        tp.PROBLEMS[problem_id],
+        tp.resolve(problem_id),
         list(brain.brain._ixn.responses),
         "event.v1/raw",
     )

@@ -1,0 +1,88 @@
+"""The web test's 180 questions: 180 mountains and 180 people that no check has used. usage: draw.py TITLES
+Drawn before any page of a source is fetched. The key is Wikidata, as in the signed count: heights from the
+signed pool.json, birth years from Wikidata's own pages, which this program asks for and keeps in key-pages/.
+Writes questions.csv. TITLES: the folder home whose web/titles.txt is the full list of article titles."""
+import csv, glob, hashlib, json, os, random, sys, time, urllib.error, urllib.parse, urllib.request
+A = "/mnt/project-files/architecture-1226/"
+S = A + "code/web-sources-signed/"
+UA = "generic-research-client/1.0"
+SEED = "web test, 180 questions, 2026-12-28"
+#: in every arm the same words; the names are the only thing that changes
+FORM = "is exactly one of these true? {} is higher than 4,000 m; {} was born before 1850"
+
+os.environ["NORD_HOME"] = sys.argv[1]
+from snn_data_lake.sensorimotor.web_inbox import in_titles
+
+def used():
+    """Every name of an earlier look-up, count or try, and every name in the tests of the readers."""
+    names = {"Yr Wyddfa", "Snowdon", "Sabalan", "Doi Suthep", "Ante Pavelić"}
+    files = [S + "lookups.csv", S + "set1-readings.csv", S + "set2-readings.csv", *glob.glob(A + "results/web-*.csv"),
+             A + "build-web-record/set3/set3-readings.csv"]
+    for path in files:
+        for row in csv.DictReader(open(path, encoding="utf-8")):
+            names |= {str(value) for value in row.values() if value}
+    return names
+
+def page(address):
+    path = "key-pages/" + hashlib.sha256(address.encode()).hexdigest()[:24]
+    if not os.path.exists(path):
+        ask = urllib.request.Request(address, headers={"User-Agent": UA})
+        for tried in range(1, 13):
+            time.sleep(6.5)  # Wikimedia: ten a minute for a client without contact data
+            try:
+                text = urllib.request.urlopen(ask, timeout=60).read()
+                break
+            except urllib.error.HTTPError as exc:
+                if exc.code != 429: raise
+                wait = max(20 * tried, int(exc.headers.get("Retry-After") or 0) + 1)
+                print("429, waiting", wait, flush=True)
+                time.sleep(wait)
+        else:
+            sys.exit("Wikidata does not answer; call again later")
+        assert "entities" in json.loads(text)
+        open(path, "wb").write(text)
+        with open("key-pages.csv", "a", encoding="utf-8") as log:
+            log.write(f"{path[10:]},{hashlib.sha256(open(path, 'rb').read()).hexdigest()},{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())},{address}\n")
+    return json.load(open(path, encoding="utf-8"))
+
+def born(names):
+    """{name: birth year by Wikidata}, B.C. below zero; the signed draw's own rule (`best`, to the year)."""
+    query = dict(action="wbgetentities", sites="enwiki", titles="|".join(names), props="claims|sitelinks", sitefilter="enwiki", format="json", formatversion=2)
+    out = {}
+    for item in page("https://www.wikidata.org/w/api.php?" + urllib.parse.urlencode(query))["entities"].values():
+        title = item.get("sitelinks", {}).get("enwiki", {}).get("title")
+        held = [c for c in item.get("claims", {}).get("P569", []) if c["rank"] != "deprecated" and "datavalue" in c["mainsnak"]]
+        held.sort(key=lambda c: c["rank"] != "preferred")
+        if title and held and held[0]["mainsnak"]["datavalue"]["value"]["precision"] >= 9:
+            when = held[0]["mainsnak"]["datavalue"]["value"]["time"]
+            out[title] = int(when[1:].split("-")[0]) * (1 if when[0] == "+" else -1)
+    return out
+
+os.makedirs("key-pages", exist_ok=True)
+pool, out, R = json.load(open(S + "pool.json", encoding="utf-8")), used(), random.Random(SEED)
+people = [n for n in pool["people"] if n not in out and in_titles(n)]
+mountains = [m for m in pool["mountains"] if m[0] not in out and in_titles(m[0])]
+R.shuffle(people), R.shuffle(mountains)
+print(len(out), "used values;", len(people), "people and", len(mountains), "mountains left,", sum(m[1] > 4000 for m in mountains), "above 4,000 m")
+high, low = [m for m in mountains if m[1] > 4000][:90], [m for m in mountains if m[1] <= 4000][:90]
+early, late = [], []
+for i in range(0, len(people), 50):
+    years = born(people[i:i + 50])
+    for name in people[i:i + 50]:
+        if name in years:
+            side = early if years[name] < 1850 else late
+            if len(side) < 90: side.append((name, years[name]))
+    if len(early) == len(late) == 90: break
+assert [len(x) for x in (high, low, early, late)] == [90] * 4
+rows = [(m[0], m[1], "yes", p, y, "yes") for m, (p, y) in zip(high[:45], early[:45])]
+rows += [(m[0], m[1], "yes", p, y, "no") for m, (p, y) in zip(high[45:], late[:45])]
+rows += [(m[0], m[1], "no", p, y, "yes") for m, (p, y) in zip(low[:45], early[45:])]
+rows += [(m[0], m[1], "no", p, y, "no") for m, (p, y) in zip(low[45:], late[45:])]
+R.shuffle(rows)
+assert len({r[0] for r in rows} | {r[3] for r in rows}) == 360
+with open("questions.csv", "w", newline="", encoding="utf-8") as file:
+    write = csv.writer(file)
+    write.writerow("number,mountain,metres,higher,person,born,before_1850,exactly_one,sentence".split(","))
+    for k, (m, h, a, p, y, b) in enumerate(rows, 1):
+        write.writerow([k, m, h, a, p, y, b, "yes" if a != b else "no", FORM.format(m, p)])
+print("180 questions; sha256", hashlib.sha256(open("questions.csv", "rb").read()).hexdigest())

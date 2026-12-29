@@ -45,8 +45,14 @@ Seed 261404 lost one answer. The mean, 0.936, is a little below practice (0.965)
 ## What it does not say
 - Nothing about other problems, larger pools, other readers or a live home. **The mask stays off everywhere.** A pass meets row 3 of
   docs/handoff/G5-LEAK-MASK-OWED-1224.md only; rows 1 and 2, and the owner's own yes, stand between it and any home.
-- The code is batch 14's (`src/` tree e96954284f89, commit 4f9157675), not on main. When it lands, one line here says whether
-  `src/` is the same. If a file this row loads differs, A and B decide what is needed.
+- The run used batch 14's code (`src/` tree e96954284f89, commit 4f9157675). Batches 13 to 15 reached main together on 2026-12-28 as
+  0b5926467, whose `src/` differs in 13 files. The row loads some of them (engine/brain.py, substrate/home.py). So its scripts ran
+  again on 0b5926467 with the fixture seed and the 8 used practice seeds: **all 27 rows are the same, byte for byte.** No block
+  seed was drawn again. **A and B, 2026-12-28 16:46Z: enough, the result stands for main 0b5926467.** A asked for proof of which code
+  ran. The first run had not noted it, so all 27 rows ran once more (16:49Z to 17:22Z): HEAD 0b5926467, `src/` tree 24ce0e4f42cb, no
+  local change in `src/`, and each main process listed the files it had loaded. All 197 Python modules lie in that worktree's `src/` and
+  equal main's, 7 of the 13 changed files among them; the one other module is the compiled `_native`, whose sources did not
+  change. The 27 rows are the same again. Whoever switches the mask on for a home runs these rows once more on that code.
 - Earlier use of the seeds was searched for in main, this branch, the lanes' text files, the memory folders and all 486 branch heads.
   The PC's other lanes, binary files and run outputs were not searched.
 

@@ -220,6 +220,14 @@ def test_two_brains_in_one_process_keep_their_own_setting(monkeypatch):
 #: finalizers; no `__del__` exists), with why it cannot leak a persist=False brain's writes into
 #: its home (A+B r1 build check 2). A new site turns this red until it is given a disposition.
 _OFF_CALL_SITES = {
+    # dated 2026-12-28 (landing batch 23, PR 280): a living brain's practice on a thread of its own
+    ("snn_data_lake/engine/brain.py", "Brain._practice_start", "Thread"): (
+        "started inside the brain's own tick, inherits its scope, works on that brain only; no "
+        "practice starts where nothing counts its writes (PRACTICE_LIVE_COUNT)"
+    ),
+    ("snn_data_lake/engine/learn_daemon.py", "_aside", "ThreadPoolExecutor"): (
+        "daemon only (persist=True): corrections, while the main thread looks for a stop"
+    ),
     ("snn_data_lake/engine/learn_daemon.py", "main", "register"): "daemon only (persist=True)",
     ("snn_data_lake/engine/live_brain.py", "LiveBrain._reasoning_reply", "register"): (
         "closes LakeChat's LakeMemory(path=None): a temp .spkl, never the home"

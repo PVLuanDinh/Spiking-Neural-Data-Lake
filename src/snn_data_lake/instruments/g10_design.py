@@ -36,6 +36,8 @@ GRADIENT_CLAIM = {
 }
 
 ALPHA, TARGET, SIMS, SEED = 0.05, 0.8, 8000, 20261205
+#: (k, effect, slack, rho, r12) of the worked example below: rung 2's four required contrasts, arithmetic only
+WORKED = (4, 0.5, 0.5, 0.5, 0.3)
 
 
 def _looks(cap):
@@ -82,13 +84,7 @@ def size_joint(k, effect, slack, rho, r12, *, target=TARGET, limit=600, sims=SIM
 
 
 def main():
-    k, effect, slack, rho, r12 = (
-        4,
-        0.5,
-        0.5,
-        0.5,
-        0.3,
-    )  # rung 2's four required contrasts; arithmetic only
+    k, effect, slack, rho, r12 = WORKED
     one = single_cap(effect)
     null = joint_power(one, k, 0.0, 0.0, rho, r12)
     one_null = joint_power(one, k, effect, slack, rho, r12, null_contrasts=1)

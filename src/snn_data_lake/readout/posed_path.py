@@ -16,7 +16,8 @@ every live bind) calls none of them. The brain refuses a path on the live home (
              shuffled       A4-shuf, A4's control: each lesson sends a random one of `block` stored
                             answers and stores its own in that place, so each answer is sent once, on
                             average `block` lessons late and sometimes much later. The first `block`
-                            lessons only fill the store and send nothing.
+                            lessons only fill the store and send nothing. A pair read (`say.back`)
+                            sends the first answer or its opposite, by the fixed mask of `turned`.
   weights    the text's way into the pool: rows 0..L-1 of the encoder, on the posed problem's own fork
              (never THE reservoir), each at the encoder's mean row norm (`transported_encoder`).
              brain          A0c: the L weight rows of the brain's percept grower, copied into the bind
@@ -33,6 +34,7 @@ Every hook also has `pass` (the signal unchanged, for a sham) and `half` (a know
 hook: every second line, encoder row or input silent, or arrivals at half weight).
 """
 
+import itertools
 import math
 import random
 import types
@@ -265,6 +267,36 @@ def sent(factory, answer, lesson):
     return out, held
 
 
+def turned(factory, items):
+    """A4-shuf's pair reads: which of a "back" problem's pairs send back the OPPOSITE of the brain's own
+    first answer. For each second text, and in each of the two classes of first texts, one of the two
+    first texts. Then no rule from (second text, answer sent) to an answer is right on more than 4 of
+    the 8 pairs, whatever the first answers are: the main check below counts them all."""
+    if not _is(factory, "return", "shuffled"):
+        return frozenset()
+    rng, groups = random.Random(f"g9.pairs:{factory['path']['seed']}"), {}
+    for (u, v), flip in items:
+        groups.setdefault((flip, u), []).append(((u, v), flip))
+    return frozenset(rng.choice(sorted(pairs)) for _, pairs in sorted(groups.items()))
+
+
+def ceiling(items, mask):
+    """The most pairs any stateless second reader can get right under `mask`, over every reader and every
+    set of first answers (0 or 1 each). A pair is right when both answers are."""
+    best, firsts = 0, sorted({first for first, _ in items})
+    asks = sorted({flip for _, flip in items})
+    for said in itertools.product((0, 1), repeat=len(firsts)):
+        first = dict(zip(firsts, said, strict=True))
+        for table in itertools.product((0, 1), repeat=2 * len(asks)):
+            right = 0
+            for uv, flip in items:
+                sent = first[uv] ^ ((uv, flip) in mask)
+                reply = table[2 * asks.index(flip) + sent]
+                right += first[uv] == uv[0] and reply == uv[0] ^ flip
+            best = max(best, right)
+    return best
+
+
 # ---- self-check -----------------------------------------------------------------------------------
 
 
@@ -278,7 +310,11 @@ def main():
         got, held = sent(shuffled, a, i)
         shuffled = {**shuffled, "path_held": held}
         out.append(got)
+    pairs = [((u, v), flip) for u in (0, 1) for v in (0, 1) for flip in (0, 1)]
+    masks = [turned({"path": {**shuffled["path"], "seed": s}}, pairs) for s in range(16)]
     checks = [
+        ("shuffled pair reads can't pass 4 of 8", {ceiling(pairs, m) for m in masks} == {4}),
+        ("true pair reads can reach 8 of 8", ceiling(pairs, frozenset()) == 8),
         (
             "A1 reads units, not the pool",
             pool_read(removed, None, pool, None, [0.2, 0.0], "", None) == [1.0, 0.0, 0.0, 1.0],
