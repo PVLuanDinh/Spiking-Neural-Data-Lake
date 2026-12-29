@@ -12,9 +12,10 @@ WHAT THIS BUILDS (G3's port is on the compose tree, PR 89):
       ZERO     the same arrivals with zero weight (the untrained return)
       LATE     the same learned arrivals delivered after the unit's window closes (`late_delivery`). Review
                fold (r1): a late arrival adds exactly 0 at every step the unit integrates, so LATE is a
-               neuter by timing, counted ONCE with NEUTER, and is NOT the time-shuffled return of D.6. The
-               time-shuffled return (A2's per-event packet replay, circularly shifted, to a same-taught twin,
-               with a materiality floor) is OWED and is not built here
+               neuter by timing, counted ONCE with NEUTER, and is NOT the time-shuffled return of D.6
+      TSHUF    the time-shuffled return of D.6, built after step 1. Chat channel: `time_shuffle` (packets
+               moved to another event's slot, with a materiality rule; reported only). Q's re-attempt, the
+               counted read: `cq_read(shift=CQ_SHIFT)`, another item's delivered answers at the same offsets
   * PD-P2, the planted positive control: a CONSTRUCTED population (the construction of
     tests/test_g9_posed_actor.py::test_learned_return_changes_brains_own_next_answer..., one rank coordinate
     whose learned return flips the chat answer to a planted target) on a private throwaway Brain per seed.
