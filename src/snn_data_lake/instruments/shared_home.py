@@ -27,6 +27,7 @@ from snn_data_lake.growth.grower import (
 from snn_data_lake.growth.growth_loop import (
     CORE_VOID,
     EXAMS,
+    FLAT_SHARED_RULE,
     FLOOR_SOURCES,
     FLOOR_STOPPED,
     FLOOR_UNDONE,
@@ -1055,8 +1056,10 @@ def night_practice(
         if (void := void_row(ledger)) is not None:
             pid = void["problem_id"]
             raise RuntimeError(f"NIGHT_NOT_READY: {pid} ended void, so this home is void")
-        if ledger.flat_rule() is None:
+        if (rule := ledger.flat_rule()) is None:
             mark(ledger)
+        elif rule != FLAT_SHARED_RULE:  # its first listed problem would end "brain lost" for good
+            raise RuntimeError(f"NIGHT_NOT_READY: this home is marked {rule}")
         if seals:
             ask_old_answers(brain, seed, code)
         # a problem set aside, and a group that hears one, are passed over without a fault
