@@ -741,7 +741,7 @@ def test_red_a_taught_refusal_not_rolled_back_voids_the_seed(root, monkeypatch):
     false), so the home is VOID for the seed and the driver stops; a planted mismatch trips it."""
     from snn_data_lake.growth import grower
 
-    def planted(self, pid, seg):  # only once a batch is in: the pose itself stays clean
+    def planted(self, pid, seg, trial=()):  # only once a batch is in: the pose itself stays clean
         return "planted" if seg else None
 
     monkeypatch.setattr(grower.Grower, "_taught_mismatch", planted)

@@ -76,12 +76,12 @@ def test_a_restarted_brain_still_answers():
             again.close()
 
 
-def test_a_problem_of_more_than_one_line_is_refused_by_name():
+def test_a_problem_of_several_lines_says_how_many_it_takes():
     pid = "i.S0C0"
     with _private_brain() as (brain, _):
         _bind(brain, problem_id=pid)
         _solve(brain, pid)
-        assert "more than one line" in brain._posed_answer(f"{pid}: elm fox")[0]
+        assert f"{pid} takes 3 lines" in brain._posed_answer(f"{pid}: elm fox")[0]
 
 
 def test_an_open_trial_is_not_read():

@@ -1,0 +1,12 @@
+import json,sys
+from snn_data_lake.instruments import sleep_pressure as sp
+S=range(12201,12209); R={(a,s):json.load(open(f"/tmp/w/oc/{a}_{s}.json")) for a in("clock","oracle") for s in S}
+rows=[]
+for s in S:
+    c,o=R["clock",s],R["oracle",s]
+    k=lambda r:(len(r["nights"]),sum(n[2] for n in r["nights"]),sum(n[4] for n in r["nights"]),r["plan"].count("s"))
+    bad=[n for r in (c,o) for n in r["nights"] if n[2]!=n[3]]
+    print(s,"clock",c["right"],c["n"],"oracle",o["right"],o["n"],"nights/parts/presentations/sleep",k(c),k(o),"equal",k(c)==k(o),"moved",len(o["advanced"]),"unfinished",len(bad))
+    rows.append({"clock":c["right"]/c["n"],"oracle":o["right"]/o["n"]})
+print("clock pooled",sum(R["clock",s]["right"] for s in S)/sum(R["clock",s]["n"] for s in S),"oracle",sum(R["oracle",s]["right"] for s in S)/sum(R["oracle",s]["n"] for s in S))
+v=sp._beats("oracle","clock",rows); print(v)

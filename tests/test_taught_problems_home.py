@@ -24,6 +24,8 @@ from snn_data_lake.readout import taught_problems as tp
 HOME = "snn_data_lake.readout.taught_problems"
 # The names delayed_cue's remaining (witness / LP / check) half uses, imported back by name.
 USED_BY_DELAYED_CUE = (
+    "C1DW",  # 2026-12-28, G4 T2 (PR 231)
+    "C1DW_WORDS",
     "COMBO_FAMILIES",
     "COMBOS",
     "CUE",

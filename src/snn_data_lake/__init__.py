@@ -445,6 +445,14 @@ REGIONS = {
         "g9_recut_run",
         # G9 re-cut arms (prereg 2.1, 2.3): teach on the grower's posed loop and the brain's real sleep, per arm; offline
         "g9_arms",
+        # G9 controls (prereg 2.1, 2.3): the whole-engine freeze with its planted twin, and drawn wirings between grown units; offline
+        "g9_wiring_freeze",
+        # G9 path arms (prereg 2.1): A1, A4, A0c, A3c, A0a, A3a, one path of a posed read changed by its bind row; offline
+        "g9_path_arms",
+        # G9 feed and source controls (prereg 2.1, 2.2): A2 and A6 as matched growth sources, A9 and A0-shuf as twin reads of A0; offline
+        "g9_feed_controls",
+        # G9 O3 shams (prereg 2.2, 3.4): per path the neuter arm's hook passing the signal unchanged, and its planted twin; offline
+        "g9_shams",
         # G9 screen (sign-off text r9 S5, 2026-12-23): 8 seeds, arms N0, N0R, A0, A5 on one problem; locked by HOLD; offline
         "g9_screen",
         # G3 growth confirmation (plan r4, 2026-12-23): per seed, every unit source grows one new problem from one saved brain; offline
@@ -453,6 +461,10 @@ REGIONS = {
         "grow_on_failure",
         # G3 shared brain (design r3, 2026-12-24): several five-word problems in one throwaway home; offline
         "shared_home",
+        # Curiosity's picker (curiosity-pick-DESIGN-1228-r3.md): which unsolved problem of a list night practice teaches next; off
+        "curiosity_pick",
+        # Guard across problems (row P5b, 2026-12-28): solved problems sharing sentences with a new one, read before and after it; offline
+        "problem_overlap",
         # Training core judge (evidence/training-core-same-answers-RULE-1227.md): is a batched core byte-identical to the engine; offline
         "training_core_check",
         # P9e (PREREG-P9E-DRAFT.md d1): one reader and one growth form, the two-stage A/B reading and its reds; offline
@@ -494,6 +506,8 @@ REGIONS = {
         "sleep_mask_apply",
         # specs/022 R3 / T104 P1: the 2026-09-27 sleep-plasticity arms F1-F4 (two-process scratch-home arm-seeds, the presentation ledger, K1-K14, rulings 9 / 9a); never the live lake
         "sleep_plasticity_ab",
+        # specs/022 G6 (T114) part (e): short / medium / long nights at equal work, shuffled order, a night stopped and gone on with; practice only
+        "sleep_length_arms",
         "snn_mnist_stdp_genn",
         # G2 / T110 P3: the taught campaign -- the canonical incumbent through G0's channel, the presized and NGSNN front-ends, the explicit-history control, B3-B8, the G-R2 reading and the driver (evidence g2-taught-problems.md 2.4, 2.5, 2.8, 2.9, 2.15)
         "taught_campaign",
@@ -677,6 +691,10 @@ REGIONS = {
         "online_ridge",
         "interaction_learning",
         "posed_problem",
+        # G9 path arms (2026-12-28): one path of a posed read changed by its bind row; refused on the live home, off by default
+        "posed_path",
+        # rule correction (2026-12-28): the owner's line, from chat or command, to correct_posed / correct_rule; takes nothing on the live home
+        "corrections",
         # PROMOTED from reasoning/brain_adapters/ 2026-08-12 (#10 lane 4c): the ONE live-tick
         # percept readout (feedback alignment + fixed-random L6, no weight transport) --
         # engine/brain.py constructs it lazily on every real percept; numpy-only, CORE tier.
@@ -691,6 +709,7 @@ REGIONS = {
         # Reached from sensorimotor/recognizer_bank.py. Its blocker was an UNRESTORED process-global
         # `random.seed(0)`, fixed with infra/brain_bundle.py's snapshot-seed-restore pattern.
         "snn_moe_classifier",
+        "saved_reads",  # G11 decision 2: held reads limited to what a change can touch; off by default
         # GAP7 commit 6 (owner D-654): G2 / T110 P2, the Problem contract G3/G5/G6/G9 import (splits as episodes, the future_d guard, the solved predicate, the budget fields, learning OFF; evidence g2-taught-problems.md 2.6, 2.7, 2.15), with the problem vocabulary and Reader, moved here from instruments/taught_problems so engine code never imports that instrument
         "taught_problems",
         # G10 generator, the pure half (moved engine-side from instruments/problem_generator, PR 86 9ccdb2e7b; renamed from readout/problem_generator 2026-12-15 because the live tables key modules by bare name): generated taught problems by id, read by taught_problems

@@ -33,12 +33,14 @@ half of `run_row` (scratch NORD_HOME, armed live-home guard; never the live lake
 """
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
 import subprocess
 import sys
 import time
+from unittest import mock
 
 BORN_N = 256  # the joins-off pilot pool (amendment section 4: "born 256 pool")
 SEEDS = {
@@ -142,6 +144,45 @@ def eret_split(problem, seed):
     return "future", "held-out"
 
 
+@contextlib.contextmanager
+def answer_drives(learner):
+    """(the label neurons' drives, the answer) at each pick of `learner`. Watched on the class: the learning
+    digest holds every attribute of the learner itself, so nothing may be set there during a read."""
+    cls, seen = type(learner), []
+    pick = cls._pick
+
+    def watched(self, drives):
+        answer = pick(self, drives)
+        if self is learner:
+            seen.append((list(drives), self.responses[answer]))
+        return answer
+
+    with mock.patch.object(cls, "_pick", watched):
+        yield seen
+
+
+def among_taught(problem, seed, names, drives, labels):
+    """The read scored again with answers limited to the labels of the problem's TAUGHT texts (reviewers
+    A and B, 2026-12-28): only the pick changes. A read with a tie, or with no positive drive, among them
+    is a guess and counts 1 / their number."""
+    epoch = [e for es in problem.teach_epochs(seed, 1) for e in es]
+    taught = {turn.label for episode in epoch for turn in episode if turn.label is not None}
+    at, right, guesses = [i for i, name in enumerate(names) if name in taught], 0, 0
+    for d, label in zip(drives, labels, strict=True):
+        best = max(d[i] for i in at)
+        top = [names[i] for i in at if d[i] == best]
+        if best <= 0 or len(top) > 1:
+            guesses += 1
+        else:
+            right += top[0] == label
+    return {
+        "taught_labels": [names[i] for i in at],
+        "taught_right": right,
+        "taught_guesses": guesses,
+        "taught_score": right + guesses / len(at),
+    }
+
+
 def eret_read(brain, problem_id, seed, silenced=None):
     """The one learning-OFF read of `problem_id` through the brain's posed read path. Each read
     journals a durable `posed_problem` read event in the scratch home; it moves no weight. With
@@ -154,7 +195,16 @@ def eret_read(brain, problem_id, seed, silenced=None):
         raise G9RunRefused(f"G9_SEED_MISMATCH: taught on {actor.reader.seed}, read on {seed}")
     split, kind = eret_split(problem, seed)
 
+    picks = []
+
     def route(episode):
+        with answer_drives(actor.reader.learner) as seen:
+            answer = posed(episode)
+        if episode[-1].role == "probe":
+            picks.extend(seen[-1:])  # the read is worked out twice (validated, then applied)
+        return answer
+
+    def posed(episode):
         return brain.read_part_d_episode(
             problem_id,
             episode,
@@ -173,6 +223,11 @@ def eret_read(brain, problem_id, seed, silenced=None):
         return out
 
     reads = learning_off(lambda: learning_digest(brain), read)
+    names = actor.reader.learner.responses
+    _need_run(  # no pick at all: a control that answers without the drives, and has no such score
+        not picks or [given for _, given in picks] == [answer for answer, _ in reads],
+        f"G9_DRIVES: {problem_id}: the drives kept are not those behind the answers",
+    )
     (cpu_s,) = spent
     right = sum(answer == label for answer, label in reads)
     return {
@@ -182,6 +237,11 @@ def eret_read(brain, problem_id, seed, silenced=None):
         "right": right,
         "n": len(reads),
         "answers": [answer for answer, _ in reads],
+        **(
+            among_taught(problem, seed, names, [d for d, _ in picks], [label for _, label in reads])
+            if picks
+            else {"taught_score": None}
+        ),
         "cpu_s": cpu_s,
         **({"silenced": len(silenced)} if silenced else {}),
     }
@@ -287,16 +347,22 @@ def _save(brain):
         raise G9RunRefused("G9_SAVE_FAILED: a checkpoint or the reservoir record was not written")
 
 
-def run_row(order, arm, *, seed=0, timeout=1200):
+def run_row(order, arm, *, seed=0, timeout=1200, twins=()):
     """E-RET for one arm and seed. `arm.teach(brain, pid)` teaches one problem (solved or paused at
     its budget) and `arm.sleep(brain)` is its sleep; the driver saves after each. Returns the row:
     the width row at birth and after every sleep (every posed actor's pool is checked too), the
-    saved binding, the fresh process's VOID reason (or None) and its reads, first problem first."""
+    saved binding, the fresh process's VOID reason (or None) and its reads, first problem first.
+    `twins`: read-only controls of A0 (A9, A0-shuf), read last from the same saved brain (`twin_reads`)."""
     from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.instruments.g9_arms import CONTROL_MODULES
     from snn_data_lake.instruments.growth_confirm import return_signals
     from snn_data_lake.substrate import home
 
     _check_seed(seed)
+    _need_run(
+        not twins or getattr(arm, "id", None) == "A0" and set(twins) <= set(CONTROL_MODULES),
+        f"G9_TWIN_OF_A0: {twins!r} are read from A0's saved brain only, each a named control",
+    )
     order = tuple(order)
     if not order or len(set(order)) != len(order):
         raise G9RunRefused(f"G9_ORDER: a registered order of distinct problems, got {order!r}")
@@ -322,6 +388,10 @@ def run_row(order, arm, *, seed=0, timeout=1200):
             t["problem"]: t["unit_ids"] for t in getattr(arm, "taught", ()) if t.get("unit_ids")
         }
         child += ["--silence", json.dumps(silence)]
+        if getattr(arm, "control", None) is not None:  # its switch is set again in the child
+            child += ["--control", f"{CONTROL_MODULES[arm.id]}:{arm.id}"]
+        if twins:
+            child += ["--twins", ",".join(f"{CONTROL_MODULES[t]}:{t}" for t in twins)]
         try:
             done = subprocess.run(
                 child, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout
@@ -349,10 +419,13 @@ def run_row(order, arm, *, seed=0, timeout=1200):
     }
 
 
-def fresh_read(order, seed, saved, silence=None):
+def fresh_read(order, seed, saved, silence=None, control=None, twins=()):
     """The fresh-process half: boot the saved scratch brain, check (a) and the booted state, read
-    every problem once in the registered order with (b) (the first is E-RET's headline), close."""
+    every problem once in the registered order with (b) (the first is E-RET's headline), close. A
+    control arm's own read switch (`g9_arms.Control.read`) is on for every read. Each of `twins` then
+    reads every problem under its own switch, which must leave the brain as it was."""
     from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.instruments.g9_arms import control_of
     from snn_data_lake.substrate import home
 
     _check_seed(seed)
@@ -366,7 +439,13 @@ def fresh_read(order, seed, saved, silence=None):
             booted = state_binding(brain)
             if booted != {k: saved[k] for k in booted}:
                 void = f"E_RET_VOID_STATE: saved {saved}, booted {booted} (regrowth or teaching)"
-        reads = None if void is not None else [eret_read(brain, pid, seed) for pid in order]
+        switch = None if control is None else control_of(*control.split(":")).read
+
+        def read(*args):
+            with contextlib.nullcontext() if switch is None else switch(brain):
+                return eret_read(brain, *args)
+
+        reads = None if void is not None else [read(pid, seed) for pid in order]
         # SC-012b: after every intact read (the headline stays the first), each problem with kept
         # units is read again with all of them silenced
         silence = silence or {}
@@ -378,10 +457,21 @@ def fresh_read(order, seed, saved, silence=None):
                     off.append({"problem": p, "empty": True})
                     continue
                 try:  # a refused silenced read is recorded; it never voids the intact headline
-                    off.append(eret_read(brain, p, seed, silence[p]))
+                    off.append(read(p, seed, silence[p]))
                 except (ValueError, RuntimeError) as e:
                     off.append({"problem": p, "refused": f"{type(e).__name__}: {e}"})
-        return {"fresh_width": width, "void": void, "reads": reads, "silenced_reads": off}
+        row = {"fresh_width": width, "void": void, "reads": reads, "silenced_reads": off}
+        for name in twins if void is None else ():
+            module, twin = name.split(":")
+            try:  # as a silenced read: a refusal is recorded and voids no other read
+                with control_of(module, twin).read(brain) as did:
+                    _need_run(type(did) is dict, f"G9_NOT_A_TWIN: {twin} has no read switch")
+                    got = {"control": did, "reads": [eret_read(brain, p, seed) for p in order]}
+            except (ValueError, RuntimeError) as e:
+                got = {"refused": f"{type(e).__name__}: {e}"}
+            _need_run(state_binding(brain) == booted, f"G9_TWIN_MOVED_A0: {twin} left A0 changed")
+            row.setdefault("twin_reads", {})[twin] = got
+        return row
     finally:
         brain.close()
 
@@ -558,13 +648,20 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--saved", help="the saved pool binding (JSON)")
     ap.add_argument("--silence", default="{}", help="SC-012b: {problem: unit ids} (JSON)")
+    ap.add_argument("--control", help="MODULE:ARM, whose read switch the child sets again")
+    ap.add_argument("--twins", default="", help="MODULE:ARM,...: read-only twins, read last")
     a = ap.parse_args(argv)
     if a.read:
         from snn_data_lake.instruments.growth_confirm import return_signals
 
         with return_signals() as signals:
             row = fresh_read(
-                tuple(a.read.split(",")), a.seed, json.loads(a.saved), json.loads(a.silence)
+                tuple(a.read.split(",")),
+                a.seed,
+                json.loads(a.saved),
+                json.loads(a.silence),
+                a.control,
+                tuple(filter(None, a.twins.split(","))),
             )
         row["return_signals"] = signals[0]
         print(ROW_PREFIX + json.dumps(row, sort_keys=True), flush=True)

@@ -189,3 +189,25 @@ with fold 9.
   (lenses A+B accepted). *(Build-review fold 1.)* `sealed_exam.serve` refuses any `tp.DEV_PROBLEMS` id inside its
   refusal block, as `Unsealed`, before any row is written; the red drives `serve` itself (code fabae00ab). Solo-home is enforced at `Grower.pose_taught` and
   `EngineBinder._ids` (reds each way).
+
+## 10. Exact CAPACITY certificate (2026-12-28, G4 thread; text and tests, for lenses A+B)
+- **Claim.** No setting of the frozen reader's weights answers all of c1dw's taught texts, at either id, at any
+  seed. Shown in exact arithmetic, by the growth trigger's own check (`capacity_certificate.check_farkas`).
+- **Why the section 4 record was not enough.** It gives exact rank SUMS plus a float LP. Equal sums do not imply
+  equal pairs ({1, 4} and {2, 3} sum alike), and the certificate is defined on the (synapse, rank) one-hot lift.
+- **Witness.** For one distractor combo, multiplier 1 on each of its four texts against the other label, 0 on every
+  other text. It cancels exactly on all 192 combos: on every line, the two GREET texts hold the same two ranks as
+  the two GOAL texts. So it holds for any PSP kernel and any read time.
+- **Every split.** A split is a set of whole combos, so any split holds at least one combo's four texts. The other
+  seven responses of the incumbent do not matter: the witness uses only the GREET / GOAL constraints.
+- **Reds.** A separable label (p alone) admits no witness. The plain first-fit words that section 3 rejects break it.
+- **Scope, three limits.**
+  1. The 52-line frozen rank code of the canonical incumbent (`canonical_incumbent`), the reader G4's arm uses,
+     before any unit is grown.
+  2. NOT the posed reader's 256-wide code: there c1dw is separable (`g10/red7-probe/c1dw/RESULT-C1DW.md`), so no
+     posed run may say that c1dw needed growth.
+  3. It says a unit is needed. It does not say that growth finds one, or that O2 can credit it.
+- **On the arm itself.** `ArmLearner.diagnose()` (the growth trigger) reads CAPACITY for both ids on spent fixture seed
+  10580, stack off, no grown unit.
+- **Tests.** `tests/test_c1dw_large_item_kind.py`: `test_exact_farkas_witness_on_every_combo`,
+  `test_exact_farkas_reds`, `test_exact_ranks_are_the_canonical_learners`.

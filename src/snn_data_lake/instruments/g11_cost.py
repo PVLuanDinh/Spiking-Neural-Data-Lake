@@ -296,6 +296,104 @@ def run(sizes, reps):
     }
 
 
+# ---- the check of saved answers (readout/saved_reads.py): its cost by saved items ---------------------
+
+
+def add_units(population, count, scope):
+    """`count` copies of the first unit for another problem (`scope`), with their feed columns and the return
+    port's record of them: what a birth adds for the problems that do not hear it. For measuring only."""
+    from dataclasses import replace
+
+    first, port = population.units[0], population.learned
+    born, record = dict(port.factory["birth_rows"]), dict(port.factory)
+    ids = range(max(u.unit_id for u in population.units) + 1, sys.maxsize)
+    ids = [i for i, _ in zip(ids, range(count))]
+    kind = type(record["birth_rows"])
+    born |= {i: {**born[first.unit_id], "unit_id": i} for i in ids}
+    record["birth_rows"] = born if kind is dict else kind(born.items())
+    record["targets"] = type(record["targets"])(sorted(born))
+    port.factory = record
+    population.units = (*population.units, *(replace(first, unit_id=i) for i in ids))
+    population.feed = [[*row, *[row[0]] * count] for row in population.feed]
+    population.scopes = {**population.scopes, **dict.fromkeys(ids, scope)}
+    if first.unit_id in population.equal_pulse:
+        population.equal_pulse |= set(ids)
+
+
+def saved_cost(actors, episodes, problems, add=(0,), reps=3):
+    """Seconds of one check after one birth for another problem, full and limited, by saved items and units.
+    `actors` {problem_id: actor} of one population stand for `problems` problems by being read again under
+    other names (a read and a mark cost the same each time); `add` units are added before each round."""
+    from snn_data_lake.readout.saved_reads import SavedReads
+
+    rows, base = [], list(actors)
+    population = actors[base[0]].population
+    for more in add:
+        add_units(population, more, ("planted",)) if more else None
+        for n in problems:
+            named = {f"{base[k % len(base)]}#{k}": actors[base[k % len(base)]] for k in range(n)}
+            texts = {name: episodes[name.split("#")[0]] for name in named}
+            saved = SavedReads(beside=0)
+            saved.check(named, texts)
+            full, limited = [], []
+            for _ in range(reps):
+                add_units(population, 1, ("planted",))
+                t0 = time.perf_counter()
+                want = {name: a.held_output(texts[name]) for name, a in named.items()}
+                t1 = time.perf_counter()
+                got = saved.check(named, texts)
+                limited.append(time.perf_counter() - t1)
+                full.append(t1 - t0)
+                if got != want:
+                    raise RuntimeError(
+                        "SAVED_READS_MISSED: the limited check and the full one differ"
+                    )
+            rows.append(
+                {
+                    "added": more,
+                    "units": len(population.units),
+                    "problems": n,
+                    "items": saved.last["items"],
+                    "read_again": saved.last["touched"],
+                    "full_s": statistics.median(full),
+                    "full_spread": [min(full), max(full)],
+                    "limited_s": statistics.median(limited),
+                    "limited_spread": [min(limited), max(limited)],
+                }
+            )
+    return rows
+
+
+def saved_findings(rows):
+    """[(kind, units, items, read again)]: a birth nobody hears must not send the check back to every item."""
+    return [
+        ("SAVED_READ_AGAIN", r["units"], r["items"], r["read_again"])
+        for r in rows
+        if r["read_again"]
+    ]
+
+
+def run_saved(seed, problems, add, reps, every=4):
+    """`saved_cost` on the solved problems of the practice brain at NORD_HOME (a scratch copy: opening writes),
+    every `every`-th of each problem's held texts."""
+    from snn_data_lake.instruments.growth_confirm import make
+    from snn_data_lake.readout.taught_problems import growth_problem
+
+    if os.environ.get("SNDL_LIVE_HOME_GUARD") != "1":
+        raise SystemExit(
+            "--saved opens the home at NORD_HOME: set SNDL_LIVE_HOME_GUARD=1 and a copy"
+        )
+    brain, texts = make(seed), {}
+    actors = {p: a for p, a in brain._g9_actors.items() if a.reader.solved is not None}
+    for p in actors:
+        (epoch,) = growth_problem(p).teach_epochs(actors[p].factory["seed"], 1)
+        texts[p] = [[[t.text, t.role, None] for t in ep] for ep in epoch][::every]
+    rows = saved_cost(actors, texts, problems, add, reps)
+    first = [r for r in rows if r["added"] == add[0]]
+    fits = {k: fit([(r["items"], r[k]) for r in first]) for k in ("full_s", "limited_s")}
+    return {"rows": rows, "fits_by_items": fits, "findings": saved_findings(rows)}
+
+
 # ---- the self-check: planted reds and their clean twins -------------------------------------------
 
 
@@ -387,9 +485,14 @@ def main(argv=None):
         "--sizes", help="comma-separated pool sizes to construct and measure (e.g. 2560,10000)"
     )
     ap.add_argument("--reps", type=int, default=5)
+    ap.add_argument("--saved", type=int, metavar="SEED", help="cost of the saved-answer check")
+    ap.add_argument(
+        "--problems", default="2,4,8", help="with --saved: solved problems to stand for"
+    )
+    ap.add_argument("--add", default="0", help="with --saved: units to add before each round")
     ap.add_argument("--out", help="write the JSON result here")
     a = ap.parse_args(argv)
-    if not a.sizes:
+    if a.saved is None and not a.sizes:
         bad, checks = 0, planted_checks()
         for name, want, got in checks:
             ok = want == got
@@ -397,7 +500,11 @@ def main(argv=None):
             print(f"{'OK' if ok else 'FAIL'} {name}: flagged={got} expected={want}")
         print(f"g11_cost self-check: {len(checks) - bad}/{len(checks)}")
         return 1 if bad else 0
-    result = run(tuple(int(s) for s in a.sizes.split(",")), a.reps)
+    if a.saved is None:
+        result = run(tuple(int(s) for s in a.sizes.split(",")), a.reps)
+    else:
+        many, add = (tuple(int(s) for s in x.split(",")) for x in (a.problems, a.add))
+        result = run_saved(a.saved, many, add, a.reps)
     for f in result["findings"]:
         print("FINDING", *f)
     if a.out:

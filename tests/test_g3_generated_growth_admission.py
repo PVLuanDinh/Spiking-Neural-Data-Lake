@@ -226,6 +226,7 @@ def _brain_stub(actors):
         _g9_refused=set(),
         _g9_population=None,
         brain=SimpleNamespace(_ixn=SimpleNamespace(_g9_context=None)),
+        reservoir=SimpleNamespace(_unit_ids={}, left_unit_ids=lambda: []),  # nothing joined
     )
 
 
@@ -261,10 +262,11 @@ def test_admit_family_admits_a_solved_generated_actor(opened, monkeypatch):
     pid = _served()
     stub = _brain_stub({pid: _actor(solved=1)})
 
-    def held_output_record(p):
+    def held_output_record(p, **_):
         raise _Stop(p)
 
     stub.held_output_record = held_output_record
+    stub._g9_trial, stub._g9_judged, stub._practice_rest = None, {}, None  # nothing kept
     with pytest.raises(_Stop):
         Brain._g9_shared_admit_judge(stub, {"problem_id": pid}, ())
     monkeypatch.delitem(tp.C16G_PASSED, "cap4d")
