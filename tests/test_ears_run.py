@@ -135,7 +135,7 @@ def test_nothing_of_the_practice_may_come_back_in_the_exam(data):
         {"facts": [[card | {"answers": turned}, right]]},  # the same pair, asked the other way
     ):
         with pytest.raises(SystemExit, match="practice file"):
-            er.check(exam | change, data)
+            er.check(exam | change, data | {"facts": data["facts"][:1]})
 
 
 def test_a_reply_that_was_cut_says_nothing():
