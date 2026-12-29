@@ -131,6 +131,44 @@ def test_a_night_stops_by_name_and_goes_on_once_it_is_set_aside(damaged, monkeyp
     assert set(brain._g9_actors) == {TWO, AFTER} and not brain._g9_waiting()
 
 
+def test_beside_it_a_new_problem_is_not_tried_as_a_group(damaged, monkeypatch):
+    """D 2026-12-29: the try would hear its wrong answers, and one try is all a problem gets, so
+    after the mend it would be grown."""
+    brain = damaged[0]
+    ledger = brain.grower.ledger
+    night = sh.night_practice([ONE, TWO, NEW], SEED, combine=True, **OLD)
+    monkeypatch.setattr(brain, "_append_budget", 1 << 30, raising=False)
+    with pytest.raises(LedgerError, match=f"^SHARED_OLD_BROKEN: {ONE} no longer has its saved"):
+        night(brain)
+    assert not [r for r in ledger.events() if r.get("problem_id") == NEW]
+    _damage(brain)  # mended
+    night(brain)
+    assert ledger.ledger(NEW).state == "SOLVED" and "composite" in brain._g9_actors[NEW].factory
+
+
+@pytest.mark.parametrize("group", [False, True])
+def test_what_is_set_aside_while_the_look_rests_is_passed_over(ready, group):  # noqa: F811
+    brain = ready[0]
+    if group:
+        _close_for_restart(brain)
+        brain = ready[0] = _made(sh.night_practice([ONE, TWO, NEW], SEED, combine=True, **OLD))
+        _night(brain)
+    lost = NEW if group else TWO
+    _damage(brain, lost)
+    asked = [lost]
+
+    def rest(long=False):
+        if asked:
+            brain.set_aside(asked.pop(), f"{lost} gives wrong answers.")
+
+    brain._practice_rest = rest
+    try:
+        assert sh.teach(brain, AFTER, SEED, **OLD).state == "SOLVED"
+    finally:
+        brain._practice_rest = None
+    assert not asked and set(brain._g9_actors) >= {ONE, AFTER} and lost not in brain._g9_actors
+
+
 def test_it_is_learned_again_after_its_row(damaged):
     brain = damaged[0]
     brain.set_aside(ONE, SAID)
@@ -184,5 +222,10 @@ def test_the_look_at_an_old_group_stops_after_each_text(ready):  # noqa: F811
         assert stops[: texts + 1] == [(False, 0)] * texts + [(True, 0)]
         stops.clear()
         assert brain._g9_marked_groups_moved([NEW], {}) is None and not stops  # as inside a trial
+        # the owner may set the next group aside at a stop (D 2026-12-29)
+        group = brain._g9_actors[NEW]
+        brain._practice_rest = lambda long=False: long and brain._g9_actors.pop(NEW, None)
+        assert brain._g9_marked_groups_moved([NEW, NEW], {}, rest=True) is None
+        brain._g9_actors[NEW] = group
     finally:
         brain._practice_rest = None

@@ -12063,6 +12063,8 @@ class Brain:
             if full:
                 self._g9_saved_group_digests(there, staged)
         for p in groups:
+            if rest and p not in self._g9_actors:  # set aside by the owner while this look rested
+                continue
             probes = None
             if p in live and p in staged:
                 probes = [tuple(answer for answer, _ in out[p]) for out in (live, staged)]
