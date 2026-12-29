@@ -2920,7 +2920,9 @@ class CanonicalGrowthAdapter:
             factory["seed"],
             batch=lifetime_batch,
         )
-        posed_source({"op": "bind", "problem_id": self.problem.id, "factory": bound_factory})
+        # a problem learned again before its solve is posed again with the mark of that on it
+        fields = {k: v for k, v in bound_factory.items() if k != "relearned"}
+        posed_source({"op": "bind", "problem_id": self.problem.id, "factory": fields})
         with owner._r2_lock:
             _need(owner._r2_fault is None, "common all-learning latch is closed")
             # A14 freezes each OLD task's validation/future order before search.
