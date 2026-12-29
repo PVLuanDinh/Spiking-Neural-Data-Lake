@@ -6,9 +6,11 @@ import json
 
 import pytest
 from test_g3_shared_home import ONE, SEED, TWO, _exams, _small
+from test_g9_posed_actor import _bind
+from test_g9_trial_door import _teach_value
 from test_live_core import _spare
 from test_night_practice import OLD, PASSES, _result
-from test_r2_replay_hydration import _close_for_restart
+from test_r2_replay_hydration import _close_for_restart, _private_brain
 
 from snn_data_lake.engine.brain import make_brain
 from snn_data_lake.instruments import shared_home as sh
@@ -91,3 +93,16 @@ def test_only_a_wholly_open_mask_is_shortened():
 def test_another_mask_is_no_row(bad):
     with pytest.raises(pp.PosedRefused, match="actual circuit masks"):
         pp.posed_source({**ROW, "return_mask": bad})
+
+
+@pytest.mark.parametrize("wrong", [1, 10**12])
+def test_a_wrong_number_is_refused_by_name_and_never_written_out(wrong):
+    """RED: a list made from the number before its length is compared; 10**12 fills the machine."""
+    with _private_brain() as (brain, _):
+        _bind(brain)
+        actor = brain._g9_actors["ii.xor"]
+        assert len(actor.port.rows) > 1
+        row = pp.short_row(_teach_value(actor))
+        actor.validate_effect(row)
+        with pytest.raises(pp.PosedRefused, match="complete actual readout"):
+            actor.validate_effect({**row, "return_mask": wrong})

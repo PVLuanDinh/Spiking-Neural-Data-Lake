@@ -4168,9 +4168,10 @@ class PosedActor:
             self.reader.solved is not None or self.reader.open_width_ok(),
             "G9_POOL_WIDTH_CHANGED: an open learner on a pool of another width (R2 held)",
         )
-        _need(
+        mask = value["return_mask"]
+        _need(  # a number is compared as it stands: a damaged row's could be too large to write out
             len(value["neuron_mask"]) == len(self.reader.learner.neurons)
-            and len(open_mask(value["return_mask"]))
+            and (mask if type(mask) is int else len(mask))
             == (0 if self.port is None else len(self.port.rows)),
             "complete actual readout and return circuit masks",
         )
