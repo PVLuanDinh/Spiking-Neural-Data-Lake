@@ -1,0 +1,250 @@
+{
+ "PD-R4": "NOT READ",
+ "accuracy": {
+  "9520": {
+   "INTACT": 1.0,
+   "NEUTER": 0.5,
+   "RESET": 0.5,
+   "TSHUF": 0.5
+  },
+  "9521": {
+   "INTACT": 1.0,
+   "NEUTER": 0.5,
+   "RESET": 0.5,
+   "TSHUF": 0.5
+  },
+  "9522": {
+   "INTACT": 1.0,
+   "NEUTER": 0.5,
+   "RESET": 0.5,
+   "TSHUF": 0.0
+  },
+  "9523": {
+   "INTACT": 1.0,
+   "NEUTER": 0.5,
+   "RESET": 0.5,
+   "TSHUF": 0.5
+  },
+  "9524": {
+   "INTACT": 1.0,
+   "NEUTER": 0.5,
+   "RESET": 0.5,
+   "TSHUF": 0.0
+  },
+  "9525": {
+   "INTACT": 1.0,
+   "NEUTER": 0.5,
+   "RESET": 0.5,
+   "TSHUF": 0.0
+  },
+  "9526": {
+   "INTACT": 1.0,
+   "NEUTER": 0.5,
+   "RESET": 0.5,
+   "TSHUF": 0.0
+  },
+  "9527": {
+   "INTACT": 1.0,
+   "NEUTER": 0.5,
+   "RESET": 0.5,
+   "TSHUF": 0.5
+  }
+ },
+ "answer_specific": false,
+ "beside": {
+  "counts_for_deleting_ticks4": false,
+  "leads": {
+   "9520 ii.twin": {
+    "lead": 1.0003264070985207,
+    "lessons": 8192,
+    "signed_form": 0.5002054582632556
+   },
+   "9520 ii.xor": {
+    "lead": 0.9891739523026136,
+    "lessons": 8192,
+    "signed_form": 0.49458973981997323
+   },
+   "9521 ii.twin": {
+    "lead": 1.0003888176422493,
+    "lessons": 8192,
+    "signed_form": 0.5001353286478895
+   },
+   "9521 ii.xor": {
+    "lead": 0.9719667979935631,
+    "lessons": 8192,
+    "signed_form": 0.4858611842833022
+   },
+   "9522 ii.twin": {
+    "lead": 1.0003721873867226,
+    "lessons": 8192,
+    "signed_form": 0.5002268213756387
+   },
+   "9522 ii.xor": {
+    "lead": 0.9450222486270875,
+    "lessons": 8192,
+    "signed_form": 0.4727408992058686
+   },
+   "9523 ii.twin": {
+    "lead": 1.000373496764203,
+    "lessons": 8192,
+    "signed_form": 0.5001946740823581
+   },
+   "9523 ii.xor": {
+    "lead": 0.9743464727612864,
+    "lessons": 8192,
+    "signed_form": 0.48721788623024986
+   },
+   "9524 ii.twin": {
+    "lead": 1.0003350436893057,
+    "lessons": 8192,
+    "signed_form": 0.500291428777363
+   },
+   "9524 ii.xor": {
+    "lead": 0.9828646929639371,
+    "lessons": 8192,
+    "signed_form": 0.49150320904402084
+   },
+   "9525 ii.twin": {
+    "lead": 1.000395534038916,
+    "lessons": 8192,
+    "signed_form": 0.5002081854611995
+   },
+   "9525 ii.xor": {
+    "lead": 0.9720596262118983,
+    "lessons": 8192,
+    "signed_form": 0.485922333638489
+   },
+   "9526 ii.twin": {
+    "lead": 1.000372201944204,
+    "lessons": 8192,
+    "signed_form": 0.5001549972301664
+   },
+   "9526 ii.xor": {
+    "lead": 0.9882009491767538,
+    "lessons": 8192,
+    "signed_form": 0.49412757408051855
+   },
+   "9527 ii.twin": {
+    "lead": 1.0003720601844166,
+    "lessons": 8192,
+    "signed_form": 0.5002682924262833
+   },
+   "9527 ii.xor": {
+    "lead": 0.9739866182163079,
+    "lessons": 8192,
+    "signed_form": 0.4871092277434589
+   }
+  },
+  "met_without_9520_and_9521": "6 of 6 seeds",
+  "more_than_one_attempt": [],
+  "released_in": "8 of 8 brains",
+  "seeds_not_read": [],
+  "under_0.05_in_signed_form": "0 of 16 parts"
+ },
+ "code_sha256": "82ef31268f713008a210e2c12a30821bf71bf916d3be8fe3a115451b7a8e4fd8",
+ "errors": {},
+ "label": "role planted (NOT_AND), vote learned, out step tuned (x2); label_1a, out term included, no margin floor; unclipped reader",
+ "leaks": [],
+ "met_reasons": {
+  "9520": [],
+  "9521": [],
+  "9522": [],
+  "9523": [],
+  "9524": [],
+  "9525": [],
+  "9526": [],
+  "9527": []
+ },
+ "not_read": {},
+ "null_pooled_shuffled": {
+  "cells": 16,
+  "passed": false,
+  "pooled": 0.65625
+ },
+ "nulls": {
+  "9520": {
+   "broken": false,
+   "exercised": true,
+   "leak": false,
+   "signatures": []
+  },
+  "9521": {
+   "broken": false,
+   "exercised": true,
+   "leak": false,
+   "signatures": []
+  },
+  "9522": {
+   "broken": false,
+   "exercised": true,
+   "leak": false,
+   "signatures": []
+  },
+  "9523": {
+   "broken": false,
+   "exercised": true,
+   "leak": false,
+   "signatures": []
+  },
+  "9524": {
+   "broken": false,
+   "exercised": true,
+   "leak": false,
+   "signatures": []
+  },
+  "9525": {
+   "broken": false,
+   "exercised": true,
+   "leak": false,
+   "signatures": []
+  },
+  "9526": {
+   "broken": false,
+   "exercised": true,
+   "leak": false,
+   "signatures": []
+  },
+  "9527": {
+   "broken": false,
+   "exercised": true,
+   "leak": false,
+   "signatures": []
+  }
+ },
+ "per_seed": {
+  "9520": "MET",
+  "9521": "MET",
+  "9522": "MET",
+  "9523": "MET",
+  "9524": "MET",
+  "9525": "MET",
+  "9526": "MET",
+  "9527": "MET"
+ },
+ "pooled_shuffled": {
+  "cells": 16,
+  "passed": false,
+  "pooled": 0.65625
+ },
+ "read_seeds": [
+  9520,
+  9521,
+  9522,
+  9523,
+  9524,
+  9525,
+  9526,
+  9527
+ ],
+ "screened": [],
+ "spent_seeds": [
+  9520,
+  9521,
+  9522,
+  9523,
+  9524,
+  9525,
+  9526,
+  9527
+ ]
+}

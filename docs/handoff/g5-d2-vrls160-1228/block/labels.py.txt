@@ -1,0 +1,29 @@
+# Exploratory, after the read, no brain: for each text, right minus wrong labels that the shuffled twin heard (2,048 lessons a text).
+import json,sys,time,random
+from snn_data_lake.instruments import g5_part_d2 as d2
+from snn_data_lake.readout.taught_problems import PROBLEMS
+def cells(seed):
+    r={}
+    for q in ('ii.xor','ii.twin'):
+        sch=tuple(tuple(tuple(e) for e in ep) for ep in PROBLEMS[q].teach_epochs(seed,2048))
+        sh=d2.shuffle_schedule_labels_t131(sch,seed); c={}
+        for a,b in zip(sch,sh):
+            for x,y in zip(a,b):
+                k=tuple(t[0] for t in x); m=c.setdefault(k,[0,0]); m[0]+=x[-1][2]==y[-1][2]; m[1]+=1
+        r[q]=c
+    return r
+import multiprocessing
+O='/home/claude/crx/'
+def one(s):
+    c=cells(s); return s,{q:[(2*m-n) for m,n in v.values()] for q,v in c.items()}
+if __name__=='__main__':
+    B=list(range(9520,9528)); P=[9551,9902,9533,9529,9530,9545,9901,9528]
+    with multiprocessing.Pool(4) as p: R=dict(p.map(one,B+P))
+    for name,S,d in(('block',B,O+'block/'),('practice',P,O+'fin/all/')):
+        tot={}
+        for s in S:
+            a=json.load(open(f'{d}{s}_cq.and.json'))['part_release']; row=[]
+            for q in R[s]:
+                v=R[s][q]; pr=sum((x>0)+.5*(x==0) for x in v)/len(v); row.append((q,v,'majority',pr,'twin',a[q]['shuffled_acc'])); tot.setdefault(q,[]).append((pr,a[q]['shuffled_acc'],sum(v)))
+            print(name,s,*row)
+        print({q:[sum(x[i] for x in t)/len(t) for i in(0,1)]+[sum(x[2] for x in t)] for q,t in tot.items()})
