@@ -1153,6 +1153,7 @@ The number claimed is fixed from the practice's rate per try, before the exam's 
 
 **Dated line, 2026-12-28 17:56Z, A and B, joint: the budget, and a trial in place of 64 practice starts.**
 - **The owner is asked once, for up to 660 core-hours beside the 120: 600 for the exam and 60 for the trial.** Nothing starts before 9030 has run on main, every signed condition is met and tests are allowed again.
+  **Answered 2026-12-29 01:20Z (the owner, on the card): "Yes, up to 660 core-hours".** It lifts none of the conditions above; tests are still held.
 - **After the first 20 starts the exam's cost is worked out again, from hours only.** If the forecast is above 600, it stops and the owner is asked, before anyone sees a result.
 - **An exam that ends without 84 starts is "not decided".** Nothing is read, and it isn't judged on fewer.
 - **Stages 2 and 3 of the practice plan, 64 starts, are dropped.** They would cost about as much as the exam, and most of what they were for is known by now. What nobody has practised on grown sets is the ranking, and part 1 rests on it.
