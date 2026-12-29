@@ -74,9 +74,19 @@ def parse(line):
     return {"problem": problem, "new": new, **said}
 
 
-def _aside_cost(problem):
-    """What the owner reads before `set aside` is taken: the first fact is reviewer A's."""
-    return (
+def _aside_cost(problem, brain=None):
+    """What the owner reads before `set aside` is taken: the first fact is reviewer A's, and so is the one about a
+    group that broke. The command doesn't know the brain, so it says that one with an if."""
+    untried = "has not been learned again yet: that try comes right after it is set aside. "
+    group = (
+        f"If {problem} is a combined skill that broke while its parts still answer, it {untried}"
+    )
+    if brain is not None:
+        actor = (getattr(brain, "_g9_actors", None) or {}).get(problem)
+        parts = [] if actor is None else (actor.factory.get("composite") or {}).get("parts", [])
+        alone = parts and all(p in brain._g9_actors for p in parts)
+        group = f"{problem} {untried}" if alone else ""
+    return group + (
         f"The more I learn while {problem} is set aside, the likelier it stays lost. It counts as lost from then on, "
         "and nothing in this home counts for a measured claim any more. My other problems keep their answers, and I "
         f'learn new ones again. If you want that, say: "set aside {problem}: I know it may stay lost"'
@@ -162,15 +172,34 @@ def _lift(brain, held):
 
 
 def _set_aside(brain, held, pid):
-    """What came of `set aside`, in one sentence."""
-    brain.set_aside(pid, _said_words(held))
+    """What came of `set aside`, in a few sentences: of a group that broke also what it answers now."""
+    broke = brain.set_aside(pid, _said_words(held)).get("broke")
     wait = sorted(brain._g9_waiting())
     if brain._practice_fault and not wait:
-        return f"done: {pid} is set aside. Practice was stopped in this run, so it begins again after my next start."
-    return f"done: {pid} is set aside. " + (
-        f"{', '.join(wait)} still holds up new problems."
-        if wait
-        else "I can learn new problems again."
+        came = "Practice was stopped in this run, so it begins again after my next start."
+    elif wait:
+        came = f"{', '.join(wait)} still holds up new problems."
+    else:
+        came = "I can learn new problems again."
+    return f"done: {pid} is set aside. {came}" + (_broke(broke) if broke else "")
+
+
+def _broke(broke):
+    """What a combined skill that broke answers now, and whether its parts are damaged too."""
+    asked = "; ".join(
+        f'"{text}" ({", ".join(map(str, said))}): was {was}, is {now}'
+        for text, said, was, now in broke["shown"]
+    )
+    parts = "".join(
+        f" I have no record of what its part {p} could do, so I can't tell whether it is damaged."
+        if gone is None
+        else f" Its part {p} is damaged too: it lost {len(gone)} of its own saved answers."
+        for p, gone in broke["parts"].items()
+        if gone != ()
+    )
+    return (
+        f" {len(broke['changed'])} of its check questions have another answer now, first: {asked}."
+        f"{parts or ' Its parts keep all their own saved answers.'} It has not been learned again yet: that try comes next."
     )
 
 
@@ -339,7 +368,7 @@ def chat(brain, message):
             *(getattr(brain, "_g9_actors", None) or {}),
             *(getattr(brain, "_g9_refused", None) or {}),
         }
-        return _aside_cost(aside[1]) if aside[1] in mine else None
+        return _aside_cost(aside[1], brain) if aside[1] in mine else None
     if "why" in said:
         return _void_chat(brain, message)
     if "aside" in said:

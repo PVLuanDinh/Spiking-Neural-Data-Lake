@@ -368,29 +368,75 @@ def test_a_group_goes_before_its_part(ready, monkeypatch):  # noqa: F811
     assert sorted(again.state()["set_aside"]) == sorted([ONE, NEW]) and not again._g9_waiting()
 
 
-def test_a_group_that_broke_by_itself(ready, monkeypatch):  # noqa: F811
-    """Both parts answer, the group fails its solved mark: nothing else took it away."""
+@pytest.fixture
+def broken(ready):  # noqa: F811
+    """A solved group beside its two live parts, before and after its reader is damaged."""
     brain = ready[0]
     _close_for_restart(brain)
     brain = ready[0] = _made(sh.night_practice([ONE, TWO, NEW], SEED, combine=True, **OLD))
     _night(brain)
-    group = f"{NEW} gives wrong answers."
     with pytest.raises(PosedRefused, match="ASIDE_NOT_REFUSED"):  # it holds
-        brain.set_aside(NEW, group)
+        brain.set_aside(NEW, f"{NEW} gives wrong answers.")
     for neuron in brain._g9_actors[NEW].reader.learner.neurons:
         neuron.w[:] = neuron.w[::-1]
     assert brain._g9_composite_retire_check(NEW, {})[1] is not None, "the fixture breaks it"
+    return ready
+
+
+def test_a_group_that_broke_by_itself(broken, monkeypatch):
+    """Both parts answer, the group fails its solved mark: nothing else took it away."""
+    brain = broken[0]
     night = sh.night_practice([ONE, TWO, NEW, AFTER], SEED, combine=True, relearn=True, **OLD)
     monkeypatch.setattr(brain, "_append_budget", 1 << 30, raising=False)
     with pytest.raises(LedgerError, match="SHARED_GROUP_BROKEN"):
         night(brain)
-    row = brain.set_aside(NEW, group)
+    row = brain.set_aside(NEW, f"{NEW} gives wrong answers.")
     assert row["last"].startswith("GROUP_BROKEN") and list(brain._g9_refused) == [NEW]
+    assert f"{ONE} keeps its saved answers; {TWO} keeps" in row["last"]
+    assert "broke" not in _rows(NEW)[-1]
     night(brain)
     assert brain.grower.ledger.ledger(AFTER).state == "SOLVED"
-    ready[0] = again = _from_nights(brain)
+    broken[0] = again = _from_nights(brain)
     assert again._r2_fault is None and list(again._g9_refused) == [NEW]
     assert set(again._g9_actors) == {ONE, TWO, AFTER} and not again._g9_waiting()
+
+
+def test_a_group_that_broke_is_learned_again_after_its_row(broken):
+    """The one try there is (reviewer B): no night asks for a problem that is set aside."""
+    brain = broken[0]
+    brain.set_aside(NEW, f"{NEW} gives wrong answers.")
+    brain.relearn_posed(NEW)
+    assert brain._g9_composite_retire_check(NEW, {})[1] is None and not brain._g9_refused
+    assert brain.state()["set_aside"][NEW]["on"] is False
+    broken[0] = again = _from_nights(brain)
+    assert again._r2_fault is None and NEW in again._g9_actors
+    assert again.state()["set_aside"][NEW]["on"] is False
+    with pytest.raises(LedgerError, match="ASIDE_HOME"):
+        sh.require_judged(again)
+
+
+def test_the_owner_hears_what_a_broken_group_answers_and_which_part_is_damaged(broken, monkeypatch):
+    brain = broken[0]
+    line = f"set aside {NEW}: I know it may stay lost"
+    cost = brain.respond(f"set aside {NEW}", human=True)["reply"]
+    assert cost.startswith(f"{NEW} has not been learned again yet") and line in cost
+    other = brain.respond(f"set aside {ONE}", human=True)["reply"]
+    assert "learned again yet" not in other
+    had = brain.grower._solve_snapshots()
+    one = had[ONE]
+    monkeypatch.setattr(brain.grower, "_solve_snapshots", lambda: {ONE: one})
+    real = gl.held_items
+
+    def damaged(brain, problem, *a, **kw):
+        items = real(brain, problem, *a, **kw)
+        return (False,) * len(items) if problem.id == ONE else items
+
+    monkeypatch.setattr(gl, "held_items", damaged)
+    reply = brain.respond(line, human=True)["reply"]
+    assert "done:" in reply and ": was " in reply and "that try comes next" in reply
+    assert f"part {ONE} is damaged too: it lost {sum(one)} of its own saved answers" in reply
+    assert f"no record of what its part {TWO}" in reply
+    assert f"{ONE} lost its saved texts" in _rows(NEW)[-1]["last"]
 
 
 def test_the_saved_check_lets_it_go(ready, monkeypatch):  # noqa: F811
