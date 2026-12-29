@@ -359,3 +359,22 @@ def test_beside_a_group_a_solve_still_writes_the_all_read_row(ready):
     rows = cp._rows(brain.grower.ledger, "saved_full_read")[len(before) :]
     assert rows and rows[-1]["commits"] == brain._g9_saved_commits()
     assert {ONE, TWO, NEW} <= set(rows[-1]["held"])
+
+
+def test_beside_a_group_the_training_core_teaches_what_the_engine_teaches(ready, monkeypatch):
+    """A group's neurons hear the answers of its parts. The core took those for spikes on their way
+    and left every problem after the first group to the engine. `.checked`: the engine repeats it
+    all, and must be left the same."""
+    brain = again(ready, sh.night_practice([NEW], SEED, combine=True, **OLD))
+    _night(brain)
+    assert "composite" in brain._g9_actors[NEW].factory
+    real = tp.gs_spare
+    monkeypatch.setattr(tp, "gs_spare", lambda seed, slot: real(seed, slot)[:2])  # a small exam.v2
+    core = "many_brains.v3.checked"
+    brain = again(ready, sh.night_practice([AFTER], SEED, floor=None, core=core))
+    _night(brain)
+    assert brain.state()["night_practice"] == {"fault": None}
+    assert brain.grower.ledger.ledger(AFTER).state == "SOLVED"
+    rows = [r for r in brain.grower.ledger._problem_rows(AFTER) if r["op"] == "attempt"]
+    by = f"{core}, cpu, repeated by the engine"
+    assert {(r["check"]["taught_by"], r["check"]["read_by"]) for r in rows} == {(by, by)}

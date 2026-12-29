@@ -373,7 +373,8 @@ def from_actor(actor, lessons_, more=()):
     _need(set(ids) <= set(people.equal_pulse or ()), "PULSE: not the equal pulse")
     silent = -1
     if actor.port is not None:
-        heard = {r["source"] for r in actor.port.rows}
+        # a group's units hear its parts' answers, which this reader never gives: silent in its lessons
+        heard = {r["source"] for r in actor.port.rows} & set(learner.responses)
         _need(len(heard) == 1 and not actor.port.pending, "RETURN: a return spike is on its way")
         silent = learner.responses.index(heard.pop())
     neuron, tau = learner.neurons[0], learner.tau
