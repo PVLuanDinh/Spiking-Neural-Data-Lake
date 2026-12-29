@@ -353,6 +353,8 @@ class SavedReads:
         call, live or staged. Another group's unit hears no words, so it leaks by the pair and not by the text;
         for one that hears words the text is taken on which it fires. No stop inside: the parts' answers and
         the group's belong to one moment."""
+        from snn_data_lake.growth.grown_code import every_unit
+
         out, missed, pools, seen, stood = {}, {}, {}, {}, False
         for pid, actor in sorted(actors.items()):
             keys = [json.dumps(turns) for turns in episodes[pid]]
@@ -385,8 +387,9 @@ class SavedReads:
             ]
             if full == "whole":
                 whole = list(range(len(asks)))
-            fresh, cold = _read_group(own, episodes[pid], said[pid], todo)
-            real, _ = _read_group(actor, episodes[pid], said[pid], whole)
+            with every_unit() if full == "whole" else contextlib.nullcontext():  # as in `check`
+                fresh, cold = _read_group(own, episodes[pid], said[pid], todo)
+                real, _ = _read_group(actor, episodes[pid], said[pid], whole)
             items = kept | {asks[k]: item for k, item in fresh.items()}
             wrong = {k for k in fresh if asks[k] in kept and kept[asks[k]] != fresh[k]}
             wrong |= {k for k in whole if items[asks[k]] != real[k]}

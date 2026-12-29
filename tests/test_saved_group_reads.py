@@ -12,7 +12,7 @@ import test_g3_shared_home as small
 import test_pairs_group as pairs
 from test_pairs_group import AFTER, GROUP
 
-from snn_data_lake.growth import growth_loop
+from snn_data_lake.growth import grown_code, growth_loop
 from snn_data_lake.readout import saved_reads as sr
 from snn_data_lake.readout.posed_problem import PosedActor, stated_answers
 from snn_data_lake.readout.taught_problems import LABELS, growth_problem
@@ -218,6 +218,20 @@ def test_the_whole_read_takes_every_text_of_a_group_on_all_units(marked, reads):
     )
     assert [t for _, t in reads] == [len(texts)] * 2
     assert reads[0][0] < reads[1][0] == len(actor.population.units)
+
+
+def test_the_whole_read_of_a_group_goes_without_the_word_index(marked, monkeypatch):
+    """Reviewer D: the last read of a counted run rests on no shortcut, a group's neither."""
+    actor, texts, said = marked._g9_actors[GROUP], _texts(marked), _said(marked)
+    monkeypatch.setattr(grown_code, "WORD_INDEX", True)
+    monkeypatch.setattr(grown_code, "_QUIET", [])
+    asked, real = [], grown_code._within_reach
+    monkeypatch.setattr(grown_code, "_within_reach", lambda *a: asked.append(1) or real(*a))
+    saved = sr.SavedReads(beside=0)
+    whole = saved.check_groups({GROUP: actor}, {GROUP: texts}, {GROUP: said}, full="whole")
+    assert not asked and grown_code.WORD_INDEX is True
+    assert saved.check_groups({GROUP: actor}, {GROUP: texts}, {GROUP: said}, full=True) == whole
+    assert asked
 
 
 def test_a_brain_of_groups_alone_has_its_full_reads_too(web_marked, reads):
