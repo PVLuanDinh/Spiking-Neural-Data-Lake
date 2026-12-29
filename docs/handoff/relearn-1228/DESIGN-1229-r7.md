@@ -207,6 +207,9 @@ copy before and after (`held_output_record`, the check of a shared admission). A
 (`not_asked`), and it gets its own whole check on these weights when it is learned again (A). The swap then puts the reader and these weights in together, and `RELEARN_SWAP` expects
 exactly that population. If anything fails before the row, the old weights go back.
 
+Where another problem's solve row freezes units on the stand-in, only units that no earlier row froze and that are not
+this problem's own get today's weights; its own come from its lessons (found by PR 291's thread).
+
 **Not exact, beside the two cases of section 4:** return weights of another problem that is still open. The exams on
 record decide.
 
