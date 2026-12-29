@@ -66,7 +66,7 @@ def look(monkeypatch, rule, held=(), listed=(), solved=()):
     """The steps named for FULL, taught by `rule`, in a brain that holds `held` {problem: rule}."""
     brain = type("Brain", (), {})()
     brain.grower = type("Grower", (), {})()
-    brain.grower.ledger = Ledger(dict.fromkeys([*held, *solved], "SOLVED"))
+    brain.grower.ledger = Ledger(dict.fromkeys(["percept", *held, *solved], "SOLVED"))
     items = {tp.combo_text(tp.GS, i): i for i in tp.GS_PROBLEMS[FULL].items(SEED, "teach")}
     monkeypatch.setattr(hs, "recipes", lambda brain: list(held))
     monkeypatch.setattr(
@@ -203,6 +203,17 @@ def test_a_step_that_was_not_learned_leaves_the_problem_to_growth(fresh, monkeyp
     _night(brain)
     assert fine(brain) and states(brain) == {ONE: "UNSOLVED", NEW: "SOLVED"}
     assert "composite" not in brain._g9_actors[NEW].factory
+
+
+def test_a_step_whose_slot_is_taken_meanwhile_leaves_the_problem_to_growth(fresh):
+    other = "gs.t29.p4.1"  # what a later list put where ONE was to go
+    brain = fresh(combine=True, hidden=True)
+    row = {"kind": cs.TRY_KIND, "problem_id": NEW, "parts": None, "lessons": 8, "wrong": None}
+    brain.grower.ledger.record_event(row)
+    brain.grower.ledger.record_event(row | {"kind": cs.FOUND_KIND, "steps": [ONE, TWO]})
+    brain.grower.ledger.open_problem(other, 1, exam=True)
+    assert hs.next_step(brain, NEW, SEED, [NEW]) is None
+    assert ONE not in brain.grower.ledger.problem_ids()
 
 
 def test_off_no_step_is_looked_for(fresh, monkeypatch):
