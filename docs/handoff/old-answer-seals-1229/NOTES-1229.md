@@ -16,9 +16,15 @@ last asked (or it never was), the problem's saved texts are asked again, learnin
    and growth/growth_loop.py. They call the reads and hold none of the arithmetic, and nearly every landing touches them.
 3. **What a lost answer does:** practice stops by name (`OLD_ANSWERS_LOST`), as at other faults, and nothing is repaired. The next problem's pose
    refuses such a brain anyway. `OLD_ANSWERS_SEAL` = other answers under the same seal: the seal then misses something.
-4. "A few at random" is two problems (`SEAL_SPOT`), a builder's figure.
-5. A solved problem without a solve record isn't asked: nothing says what it had right.
+   A problem that moved under its seal is marked in the record and asked every night until its answers agree or its seal changes (B).
+4. "A few at random" is two problems (`SEAL_SPOT`), a builder's figure. With 20 solved problems each comes about every ten nights.
+5. A solved problem without a solve record isn't asked: nothing says what it had right. The record and `state()` name it (B).
 6. A night that learns a lost problem again (`relearn=True`) does nothing else, so it doesn't look either.
 
 Cost, not measured: a night after a join or a landing asks everything, about one exam's time per solved problem. In pieces the brain lives on between texts.
+On a night that teaches something new the look comes on top, because the pose of the new problem asks every solved one anyway. It is of use on
+nights that teach nothing, and later with the limited check.
+
+B, 02:25Z Dec 29: points 1, 3, 4, 5, 6 accepted with the two changes marked (B). **Dated line for section 6 of the amendment, 2026-12-29:** `held_digest` and
+`held_out.v1` keep their form; the seal stands around them. (The signed file itself is never edited.)
 Owed: tests/test_old_answer_seals.py, then the night-practice, shared-home and combined-skill files; a red with one planted change per file kind.

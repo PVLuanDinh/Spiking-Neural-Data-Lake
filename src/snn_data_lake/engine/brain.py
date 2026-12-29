@@ -1129,6 +1129,7 @@ class Brain:
         # fast; declined or lapsed = this argument and that function are removed.
         self._night_practice, self._practice_fault = night_practice, None
         self._relearn_moved, self._relearn_refused = {}, {}
+        self._answers_unjudged = []  # solved problems last night's look found no solve record of
         self._practice_bytes = 0  # what this night's practice wrote (`_practice_wrote`)
         # `practice_live`: the three rules a living brain's practice needs (`_practice_start`): limits on what
         # it writes, pieces only, and a thread of its own, so the tick returns at once. P3 DISPOSITION, dated
@@ -5683,6 +5684,8 @@ class Brain:
                 out["night_practice"]["not_learned_again"] = moved
             if self._relearn_refused:  # {problem: why it can't be, or failed its check}, last night
                 out["night_practice"]["can_not_be_learned_again"] = dict(self._relearn_refused)
+            if self._answers_unjudged:
+                out["night_practice"]["answers_not_checked"] = list(self._answers_unjudged)
             if self._practice_live:
                 out["night_practice"] |= {
                     "waits": self._practice_waits,

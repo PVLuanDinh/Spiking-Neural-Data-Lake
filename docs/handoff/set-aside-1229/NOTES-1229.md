@@ -10,7 +10,8 @@ Not in the design text, for the reviewers to accept or change:
    A group that a night built and that is set aside counts there too: none of its answers is left to check. A plain problem in the last slot
    still ends the home, as before.
 3. **An open group that heard the lost problem.** Its answers can't be read any more, so a joining problem is not held against them (it was a
-   KeyError). `night_practice` without `combine` no longer stops at it (`COMBINED_BEGUN`).
+   KeyError). `night_practice` without `combine` no longer stops at it (`COMBINED_BEGUN`). While its part is away nothing checks this group's
+   answers, so if the part comes back, the group goes on from a state that nobody held (B).
 4. **A home whose only live problems were all lost.** `bind` made a population of its own when no actor was live; it now joins the shared one.
 5. **`ASIDE_POPULATION` also covers a home with one problem** whose units were never shared: they are only inside its refused reader.
 6. More names: `ASIDE_TWICE` (it is set aside already), `ASIDE_NOT_REFUSED` (it is not lost), `ASIDE_HOME` (`require_judged`).

@@ -918,7 +918,8 @@ NOT_LEARNABLE = tuple(
 
 
 SEALS_STATE = "old_answer_seals.json"
-#: how many problems with an unbroken seal a night asks all the same, drawn at random
+#: how many problems with an unbroken seal a night asks all the same, drawn at random: with 20 solved problems
+#: each comes about every ten nights
 SEAL_SPOT = 2
 
 
@@ -928,21 +929,28 @@ def ask_old_answers(brain, seed):
     `SEAL_SPOT` of the others at random. One joined neuron, or a change in a file that the seal names, breaks every
     seal, and then every problem is asked. An answer that the solve had and that is gone, or that moved under an
     unbroken seal, raises, and so stops practice: the next problem's pose would refuse the brain anyway. A
-    problem without a record of its solve can't be judged and is left out.
+    problem that moved under its seal is asked every night until its answers agree again or its seal changes (B,
+    2026-12-29). One without a record of its solve can't be judged: the record and `state()` name it.
     What was asked is written down after each problem, so a night that is cut short goes on from there."""
     from snn_data_lake.growth.growth_loop import held_items
     from snn_data_lake.readout.posed_problem import answer_seal, seal_source
     from snn_data_lake.readout.taught_problems import growth_problem
 
-    kept = load_state(SEALS_STATE) or {"nights": 0, "asked": {}}
+    kept = load_state(SEALS_STATE) or {"nights": 0, "asked": {}, "no_solve_record": []}
     had, source, actors = brain.grower._solve_snapshots(), seal_source(), brain._g9_actors
+    solved = sorted(p for p, a in actors.items() if a.reader.solved is not None)
+    unjudged = kept["no_solve_record"] = [p for p in solved if p not in had]
+    brain._answers_unjudged = unjudged
+    save_state(SEALS_STATE, kept)
     seals = {}
-    for pid in sorted(p for p, a in actors.items() if a.reader.solved is not None and p in had):
+    for pid in (p for p in solved if p in had):
         seals[pid] = answer_seal(actors, pid, source)
         practice_rest(brain, long=True)
     same = [p for p, seal in seals.items() if kept["asked"].get(p, {}).get("seal") == seal]
+    again = {p for p in same if kept["asked"][p].get("moved")}
+    rest = [p for p in same if p not in again]
     spot = random.Random(f"old answers {seed} {kept['nights']}")
-    again = set(spot.sample(same, min(SEAL_SPOT, len(same))))
+    again |= set(spot.sample(rest, min(SEAL_SPOT, len(rest))))
     faults = []
     for pid, seal in seals.items():
         if pid in same and pid not in again:
@@ -952,13 +960,15 @@ def ask_old_answers(brain, seed):
         if answer_seal(brain._g9_actors, pid, source) != seal:
             continue  # the living brain changed it between two texts: asked again on the next night
         gone = [i for i, (x, y) in enumerate(zip(had[pid], items, strict=True)) if x and not y]
+        moved = pid in again and items != kept["asked"][pid]["items"]
         if gone:
             faults.append(f"OLD_ANSWERS_LOST: {pid} no longer has texts {gone} right")
-        elif pid in again and items != kept["asked"][pid]["items"]:
+        if moved:
             faults.append(f"OLD_ANSWERS_SEAL: {pid} answers otherwise under the same seal")
-        else:
+            kept["asked"][pid]["moved"] = True
+        elif not gone:
             kept["asked"][pid] = {"seal": seal, "items": items}
-            save_state(SEALS_STATE, kept)
+        save_state(SEALS_STATE, kept)
     if faults:
         raise RuntimeError("; ".join(faults))
     kept["nights"] += 1

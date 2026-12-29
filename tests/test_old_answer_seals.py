@@ -116,9 +116,51 @@ def test_an_answer_that_is_gone_or_moved_stops_practice_by_name(asked, monkeypat
             before = _kept()
             _night(brain)
             assert fault in brain.state()["night_practice"]["fault"]
-            assert ((_kept() or {}).get("asked") or {}).get(ONE) == (
-                before["asked"][ONE] if before else None
-            )
+            want = {**before["asked"][ONE], "moved": True} if before else None
+            assert _kept()["asked"].get(ONE) == want
+        finally:
+            brain.close()
+
+
+def test_a_fault_under_the_seal_is_asked_every_night_until_it_agrees(asked, monkeypatch):
+    """One new seal and one such fault in the same night: the next night's draw can't miss it."""
+    with home.throwaway_home():
+        brain = _taught()
+        try:
+            _look(brain, asked)
+            kept = _kept()
+            del kept["asked"][TWO]  # as if TWO was solved since
+            right = kept["asked"][ONE]["items"]
+            kept["asked"][ONE]["items"] = [not right[0], *right[1:]]
+            home.save_state(sh.SEALS_STATE, kept)
+            monkeypatch.setattr(sh, "SEAL_SPOT", 1)
+            assert _look(brain, asked) == sorted([ONE, TWO])
+            assert f"OLD_ANSWERS_SEAL: {ONE}" in brain._practice_fault
+            monkeypatch.setattr(sh, "SEAL_SPOT", 0)
+            for _ in range(2):  # as after a restart
+                brain._practice_fault = None
+                assert _look(brain, asked) == [ONE]
+                assert "OLD_ANSWERS_SEAL" in brain._practice_fault
+            kept = _kept()
+            assert kept["asked"][ONE]["moved"] and TWO in kept["asked"]
+            kept["asked"][ONE]["items"] = right  # they agree again
+            home.save_state(sh.SEALS_STATE, kept)
+            brain._practice_fault = None
+            assert _look(brain, asked) == [ONE] and brain._practice_fault is None
+            assert "moved" not in _kept()["asked"][ONE] and _look(brain, asked) == []
+        finally:
+            brain.close()
+
+
+def test_a_solved_problem_without_a_solve_record_is_named(asked, monkeypatch):
+    with home.throwaway_home():
+        brain = _taught()
+        try:
+            had = brain.grower._solve_snapshots()
+            monkeypatch.setattr(brain.grower, "_solve_snapshots", lambda: {ONE: had[ONE]})
+            assert _look(brain, asked) == [ONE] and _kept()["no_solve_record"] == [TWO]
+            told = {"fault": None, "answers_not_checked": [TWO]}
+            assert brain.state()["night_practice"] == told
         finally:
             brain.close()
 
