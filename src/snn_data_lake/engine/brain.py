@@ -9468,7 +9468,12 @@ class Brain:
                 if op in ("bind", "admit", "retire"):
                     self._g9_replay_event(ixn, actors, event, False)
                 elif op == "solved" and "frozen" in value:
-                    population, ids = actors[pid].population, set(value["frozen"])
+                    # a row names what was frozen before it too: that has its weights already. And this
+                    # problem's own get theirs from its lessons, which today's may lack
+                    population = actors[pid].population
+                    ids = set(value["frozen"]) - set(population.frozen)
+                    if problem_id in actors:
+                        ids -= set(actors[problem_id].segment_ids())
                     population.freeze(pid, value["frozen"])
                     back = population.learned
                     for i, row in enumerate(back.rows if back is not None else ()):
