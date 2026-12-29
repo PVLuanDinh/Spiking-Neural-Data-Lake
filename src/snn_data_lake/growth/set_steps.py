@@ -347,19 +347,23 @@ def _commit(loop, grower, report):
 
 def _undisturbed(loop, make, **where):
     """`make`'s answer, once it is not None (a chat turn dropped what it made): the same lessons again.
-    After `DROPS` drops practice rests until the next night, which goes on right here: no stop, no new
-    start. `where`: the attempt, for the row of such a night; the rows also count across a restart."""
+    After `DROPS` drops (a waking in between takes none back) practice rests until the next night, which
+    goes on right here: no stop, no new start. `where`: the attempt, for the row of such a night. The rows
+    also count across a restart, a night once: it is named by the step at which it began."""
     ledger, pid = loop.ledger, loop.problem_id
     owner = loop.learner._require_engine()[0]["owner"]
 
     def nights():
-        return sum(where.items() <= r.items() for r in _rows(ledger, pid, DROPS_KIND))
+        rows = _rows(ledger, pid, DROPS_KIND)
+        return len({r["night"] for r in rows if where.items() <= r.items()})
 
     while nights() < DISTURBED_NIGHTS:
         for _ in range(DROPS):
             if (made := make()) is not None:
                 return made
-        ledger.record_event({"kind": DROPS_KIND, "problem_id": pid, "drops": DROPS, **where})
+        row = {"kind": DROPS_KIND, "problem_id": pid, "drops": DROPS, "night": owner._night_onset}
+        ledger.record_event({**row, **where})
+        owner._flush_circadian()  # a restart goes on in this night or after it, never before it
         if nights() < DISTURBED_NIGHTS:
             _rest_tonight(owner, f"TRY_DROPPED: {pid!r} {where}, night {nights()} in a row")
     raise LedgerError(
@@ -370,9 +374,9 @@ def _undisturbed(loop, make, **where):
 
 def _rest_tonight(owner, why):
     """No more practice until the brain has woken and sleeps again; `state()` says why."""
-    night, owner._practice_disturbed = owner._nights, why
+    night, owner._practice_disturbed = owner._night_onset, why
     try:
-        while owner._nights == night:
+        while owner._night_onset == night:
             practice_rest(owner, long=True)
     finally:
         owner._practice_disturbed = None

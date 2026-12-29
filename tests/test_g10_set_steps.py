@@ -1209,9 +1209,9 @@ def _disturbed(brain, nights):
 
 
 def _next_night(brain, practice):
-    """Tick until the brain has woken; at each tick practice is asked and does nothing."""
-    night, rows = brain._nights, len(ss._rows(brain.grower.ledger, NEW, ss.START_KIND))
-    while brain._nights == night:
+    """Tick until the brain has woken and sleeps again; practice, asked each tick, does nothing."""
+    night, rows = brain._night_onset, len(ss._rows(brain.grower.ledger, NEW, ss.START_KIND))
+    while brain._night_onset == night:
         practice.night(brain)
         assert len(ss._rows(brain.grower.ledger, NEW, ss.START_KIND)) == rows
         brain.tick()
@@ -1248,14 +1248,40 @@ def test_the_third_disturbed_night_in_a_row_ends_the_run_by_name(brain, monkeypa
     with _Practice(brain, 50) as practice:
         for night in (1, 2):
             assert practice.go(_disturbed(brain, night))
-            brain._nights += 1
+            brain._night_onset = night
         practice.go()
     assert len(calls) == 3 * ss.DROPS and "TRY_DROPPED" in _end(brain)[1]
     assert not _heard_units(brain) and brain._practice_disturbed is None
 
 
+def test_the_disturbed_nights_of_one_attempt_do_not_count_for_the_next(brain, monkeypatch):
+    from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter as Adapter
+
+    real = Adapter.trial_fault
+
+    def fault(self):
+        """The first two attempts with a set are dropped for two nights each."""
+        starts = ss._rows(brain.grower.ledger, NEW, ss.START_KIND)
+        made = [r["attempt"] for r in starts if r.get("step") == 1]
+        if made and made[-1] <= 2 and made.count(made[-1]) <= 2 * ss.DROPS:
+            return "concurrent", "a chat turn landed"
+        return real(self)
+
+    monkeypatch.setattr(Adapter, "trial_fault", fault)
+    _plan(monkeypatch, [*FOUR, *["fail"] * 99])
+    with _Practice(brain, 50) as practice:
+        for night in (1, 2, 3, 4):
+            assert practice.go(_disturbed(brain, night)), _end(brain)
+            brain._night_onset = night
+        practice.go(lambda: len(_tries(brain)) >= 2)
+    assert [r["attempt"] for r in ss._rows(brain.grower.ledger, NEW, ss.DROPS_KIND)] == [1, 1, 2, 2]
+    assert len(_tries(brain)) >= 2
+
+
 @pytest.mark.parametrize("kill", [False, True])
 def test_a_stop_after_a_disturbed_night_changes_nothing(brain, whole, monkeypatch, kill):
+    for _ in range(5):
+        brain.tick()
     with _Practice(brain, 50) as practice:
         with monkeypatch.context() as m:
             _drops(m, brain, 99)
@@ -1264,10 +1290,15 @@ def test_a_stop_after_a_disturbed_night_changes_nothing(brain, whole, monkeypatc
         if not kill:
             practice.night.stop()
         with _next(brain) as again, _Practice(again, 50) as more:
-            calls = _drops(monkeypatch, again, ss.DROPS)
-            _plan(monkeypatch, ["pass"] * (ss.DROPS + 1))
-            assert more.go(_disturbed(again, 2))  # the night before it still counts
-            again._nights += 1
+            calls = _drops(monkeypatch, again, 2 * ss.DROPS)
+            _plan(monkeypatch, ["pass"] * (2 * ss.DROPS + 1))
+            for rows in (2, 3):  # the first is of the night before the restart
+                again._night_onset = {2: None, 3: 1}[rows]
+                assert more.go(_disturbed(again, rows))
+                nights = again._practice_disturbed
+                assert f"night {rows - 1} in a row" in nights, nights  # the same night counts once
+            assert again._step == brain._step == 5  # it didn't go back to before that night
+            again._night_onset = 2
             more.go()
             assert _result(again) == whole["kept"], _end(again)
             assert _same_attempts(again, len(calls))
@@ -1281,7 +1312,7 @@ def test_a_stop_between_the_third_nights_row_and_the_end_still_ends_it(brain, mo
         m.setattr(sh, "_ended", _stop)
         for night in (1, 2):
             assert practice.go(_disturbed(brain, night))
-            brain._nights += 1
+            brain._night_onset = night
         with pytest.raises(KeyboardInterrupt):
             practice.go()
     with _next(brain) as again, _Practice(again, 50) as more:
