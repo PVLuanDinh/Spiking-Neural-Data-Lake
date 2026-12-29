@@ -182,7 +182,9 @@ READER_CODES = {
 def _known_codes(code):
     """The refusal's list of reader codes, and the one it got. ticks4 was deleted on 2026-12-29
     (docs/handoff/readout-encoding/TICKS4-OUT-1229.md); only the build that saved such a home gives its answers back."""
-    gone = " (deleted; open this home with the build that saved it: its lessons stay in its journal)"
+    gone = (
+        " (deleted; open this home with the build that saved it: its lessons stay in its journal)"
+    )
     return f"only {sorted(READER_CODES)}, got {code}{gone if code == 'event.v2/ticks4' else ''}"
 
 
