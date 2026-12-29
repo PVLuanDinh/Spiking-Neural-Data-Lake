@@ -325,7 +325,7 @@ build, since native/ is identical between the two commits):
 
 **Machine steps (no live change).**
 1. `git worktree add --detach <WT> f37dd1bf` from the main checkout, after fetching origin. Build `_native` into
-   `<WT>/src` (maturin develop, or an editable install into a scratch venv). Never touch the main checkout's own
+   `<WT>/src` (`maturin develop -m native/sndl-python/Cargo.toml`, or an editable install into a scratch venv). Never touch the main checkout's own
    tree or .venv-lake's install.
 2. `python -I <branch>\docs\handoff\d2\wg_line3_record.py D:\AI-project\lanes\lake-copy-1206\g10-copy <WORK> --src <WT>\src`
    - Use a free-threaded interpreter whose packages satisfy f37dd1bf.
