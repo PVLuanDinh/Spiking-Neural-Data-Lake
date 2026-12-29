@@ -710,16 +710,35 @@ def test_a_new_problem_learned_alone_stays_the_last_one(shared):
     refused_after_new(shared, AFTER)
 
 
-def test_a_group_that_lost_an_answer_before_the_trial_stops_growth_before_a_try(marked):
-    brain, born = marked, births(marked)
-    mark = brain._g9_actors[GROUP].factory["composite_solved"]
-    mark["probe"] = (LABELS[mark["probe"][0] == LABELS[0]], *mark["probe"][1:])
-    assert small.sh.teach(brain, AFTER, small.SEED).attempts == 0
-    assert small.sh.outcome(brain, AFTER)["result"] == "refused" and births(brain) == born
-    rows = [r for r in brain.grower.ledger.events() if r.get("problem_id") == AFTER]
-    assert "taught_trial_refused" not in {r.get("kind") for r in rows}
-    (why,) = [r["refusal"] for r in brain.grower.ledger._problem_rows(AFTER) if "refusal" in r]
-    assert f"SOLVED_GROUP_MOVED: composite {GROUP}: " in why
+def test_a_group_that_lost_an_answer_ends_no_other_problem_and_it_is_learned_after_the_repair(
+    marked,
+):
+    brain, born, rows = marked, births(marked), len(marked.grower.ledger.events())
+
+    def mark():  # read again each time: a held read rolls the factory back to a copy
+        return brain._g9_actors[GROUP].factory["composite_solved"]
+
+    whole = mark()["probe"]
+    mark()["probe"] = (LABELS[whole[0] == LABELS[0]], *whole[1:])
+    why = f"SOLVED_GROUP_MOVED: composite {GROUP}: "
+    with pytest.raises(LedgerError, match=f"^SHARED_GROUP_BROKEN: {why}"):
+        small.sh.teach(brain, AFTER, small.SEED)
+    assert len(brain.grower.ledger.events()) == rows and AFTER not in brain._g9_actors
+    with pytest.raises(PosedRefused, match=f"^{why}"):  # the same look when a trial opens
+        brain._g9_trial_open(small.ONE)
+    assert births(brain) == born and brain._g9_trial is None
+    mark()["probe"] = whole  # mended: the same call goes through
+    assert small.sh.teach(brain, AFTER, small.SEED).state == "SOLVED"
+
+
+def test_a_look_at_a_group_that_nothing_replaces_reads_it_once(marked, monkeypatch):
+    real, reads = type(marked)._g9_composite_probe, []
+    monkeypatch.setattr(
+        type(marked), "_g9_composite_probe", lambda *a: reads.append(a[2]) or real(*a)
+    )
+    assert marked._g9_marked_groups_moved([GROUP], {}) is None and reads == [{}]
+    copies = {small.ONE: marked._g9_actors[small.ONE]}
+    assert marked._g9_marked_groups_moved([GROUP], copies) is None and reads == [{}, {}, copies]
 
 
 def test_no_group_is_born_beside_one_that_lost_an_answer(marked):

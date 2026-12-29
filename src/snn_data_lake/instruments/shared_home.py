@@ -752,6 +752,9 @@ def teach(
         raise LedgerError(  # growth would teach beside them without checking their answers
             f"SHARED_MARKED_GROUP: {unheld} marked solved, but not on the ledger"
         )
+    # a trial would refuse beside a broken one, and that ends this problem for good though it did nothing
+    if moved := brain._g9_marked_groups_moved(sorted(groups), {}):
+        raise LedgerError(f"SHARED_GROUP_BROKEN: {moved}: mend it, then call again")
     if problem_id in brain.grower.problems:  # after an error in this process: write nothing
         raise LedgerError(f"SHARED_HELD: this process ran {problem_id!r}; go on in a new one")
     _solved(ledger, problem_id)

@@ -9713,7 +9713,7 @@ class Brain:
             asked = [str(k) for k in range(len(base))]
         base = [fixed.get(ep, a) for ep, a in zip(asked, base, strict=True)]
         before = self._g9_composite_probe(cid, {})
-        after = self._g9_composite_probe(cid, copies)
+        after = self._g9_composite_probe(cid, copies) if copies else before
         changed = [
             i
             for i, (s, b, a) in enumerate(zip(base, before, after, strict=True))
