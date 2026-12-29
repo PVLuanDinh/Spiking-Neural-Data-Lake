@@ -6,7 +6,7 @@ learning. Throwaway homes only."""
 
 import pytest
 import test_g3_shared_home as small
-from test_combined_skill import NEW, explained_by_both, right
+from test_combined_skill import NEW, again, explained_by_both, ready, right
 from test_night_practice import OLD, _made, _night
 from test_r2_replay_hydration import _close_for_restart
 
@@ -17,6 +17,7 @@ from snn_data_lake.instruments import shared_home as sh
 from snn_data_lake.readout import taught_problems as tp
 from snn_data_lake.substrate import home
 
+ready = ready  # test_combined_skill's: a brain that solved two problems, and NEW needs both
 SEED = small.SEED
 P, Q = ("p", 0, 3), ("q", 2, 7)
 ONE, TWO = "gs.t29.p3.3", "gs.t28.q5.7"  # where the two steps are taught: the last free slots
@@ -64,7 +65,7 @@ def look(monkeypatch, rule, held=(), listed=(), solved=()):
     """The steps named for FULL, taught by `rule`, in a brain that holds `held` {problem: rule}."""
     brain = type("Brain", (), {})()
     brain.grower = type("Grower", (), {})()
-    brain.grower.ledger = Ledger(dict.fromkeys([*held, *solved], "SOLVED"))
+    brain.grower.ledger = Ledger(dict.fromkeys(["percept", *held, *solved], "SOLVED"))
     items = {tp.combo_text(tp.GS, i): i for i in tp.GS_PROBLEMS[FULL].items(SEED, "teach")}
     monkeypatch.setattr(hs, "recipes", lambda brain: list(held))
     monkeypatch.setattr(
@@ -190,6 +191,17 @@ def test_a_step_that_was_not_learned_leaves_the_problem_to_growth(fresh, monkeyp
     assert "composite" not in brain._g9_actors[NEW].factory
 
 
+def test_a_step_whose_slot_is_taken_meanwhile_leaves_the_problem_to_growth(fresh):
+    other = "gs.t29.p4.1"  # what a later list put where ONE was to go
+    brain = fresh(combine=True, hidden=True)
+    row = {"kind": cs.TRY_KIND, "problem_id": NEW, "parts": None, "lessons": 8, "wrong": None}
+    brain.grower.ledger.record_event(row)
+    brain.grower.ledger.record_event(row | {"kind": cs.FOUND_KIND, "steps": [ONE, TWO]})
+    brain.grower.ledger.open_problem(other, 1, exam=True)
+    assert hs.next_step(brain, NEW, SEED, [NEW]) is None
+    assert ONE not in brain.grower.ledger.problem_ids()
+
+
 def test_off_no_step_is_looked_for(fresh, monkeypatch):
     monkeypatch.setattr(hs, "next_step", small.Stop)
     brain = fresh(combine=True)
@@ -197,3 +209,122 @@ def test_off_no_step_is_looked_for(fresh, monkeypatch):
     assert fine(brain) and states(brain) == {NEW: "SOLVED"}
     with pytest.raises(ValueError, match="HIDDEN_ALONE"):
         sh.night_practice([NEW], SEED, hidden=True)
+
+
+def test_a_problem_is_taken_apart_early_only_when_both_steps_are_new():
+    p, q = (lambda i: hs.says(P, i)), (lambda i: hs.says(Q, i))
+    either = lessons(lambda i: p(i) or q(i), 48)
+    said = lambda *rules: [[int(r(i)) for i, _ in either] for r in rules]  # noqa: E731
+    other = lambda i: hs.says(("q", 1, 5), i)  # noqa: E731
+    assert hs.early(either, []) == hs.early(either, said(other)) == (P, Q)
+    assert hs.early(either, said(q)) is None  # the picker's own idea: an old recipe and one step
+    # in the program's order four lessons in a row share their letters, so 48 may leave six rules
+    assert hs.early(lessons(lambda i: p(i) ^ q(i), 48), []) is None
+    one_of = lessons(lambda i: p(i) ^ q(i), 64)
+    assert hs.early(one_of, []) == (("p", 0, 3), Q)
+    twin = [[int(hs.says(("q", 0, 3), i)) for i, _ in one_of]]  # a step of the other pair
+    assert hs.early(one_of, twin) is None
+    # one step whose twelve cells weren't all seen: beside it any other step would do
+    few = lessons(p, 10)
+    assert cp.beyond_luck(few, [], grown=0) is None and hs.early(few, []) is None
+
+
+def early(**more):
+    return {"combine": True, "hidden": True, "picker": cp.Picker(grown=24, apart=6), **more}
+
+
+def items(n=None):
+    return tp.Problem._items(tp.GS_PROBLEMS[NEW], SEED, "teach")[:n]
+
+
+def rows(brain, kind):
+    return [r for r in brain.grower.ledger.events() if r.get("kind") == kind]
+
+
+def test_from_enough_lessons_on_the_steps_go_first_and_the_problem_stays_on_the_list(fresh):
+    brain = fresh(**early())
+    cp.arrive(brain, NEW, SEED, items(5))
+    _night(brain)
+    assert fine(brain) and states(brain) == {} and not rows(brain, cs.FOUND_KIND)  # too few
+    cp.arrive(brain, NEW, SEED, items(6))
+    _night(brain)
+    assert fine(brain) and states(brain) == {ONE: "SOLVED"}
+    (found,) = rows(brain, cs.FOUND_KIND)
+    assert (found["steps"], found["lessons"], found["early"]) == ([ONE, TWO], 6, True)
+    look = rows(brain, cp.LOOK_KIND)[-1]
+    assert (look["problem_id"], look["why"], look["apart"]) == (None, "apart", NEW)
+    brain = fresh(**early())  # in a new process
+    cp.arrive(brain, NEW, SEED, items(7))
+    _night(brain)
+    assert fine(brain) and states(brain) == {ONE: "SOLVED", TWO: "SOLVED"}
+    assert len(rows(brain, cs.FOUND_KIND)) == 1 and not rows(brain, cs.TRY_KIND)
+    assert tp.GS_PROBLEMS[NEW].items(SEED, "teach") == items()  # not narrowed: it isn't picked
+
+
+def test_a_failed_step_sends_the_problem_back_until_it_has_all_its_lessons(fresh, monkeypatch):
+    brain = fresh(**early())
+    cp.arrive(brain, NEW, SEED, items(6))
+    with monkeypatch.context() as m, pytest.raises(small.Stop):
+        small._stop(m, "mid lessons", ONE)
+        _night(brain)
+    brain.grower.ledger.set_state(ONE, "UNSOLVED", reason=sh.CRASHED_TWICE)
+    brain = fresh(**early())
+    _night(brain)
+    assert fine(brain) and states(brain) == {ONE: "UNSOLVED"}
+    cp.arrive(brain, NEW, SEED, items())
+    _night(brain)
+    assert fine(brain) and states(brain) == {ONE: "UNSOLVED", NEW: "SOLVED"}
+    assert "composite" not in brain._g9_actors[NEW].factory
+
+
+def taken_apart(held, lessons=6):
+    """NEW was taken apart with `lessons` of its lessons, and both steps are learned since."""
+    row = {"kind": cs.FOUND_KIND, "problem_id": NEW, "steps": [small.ONE, small.TWO]}
+    held[0].grower.ledger.record_event(row | {"lessons": lessons, "early": True})
+    brain = again(held, sh.night_practice([NEW], SEED, **early(), **OLD))
+    cp.arrive(brain, NEW, SEED, items(7)[1:])  # six, and every pair of answers is among them
+    return brain
+
+
+def test_the_group_is_taught_the_lessons_that_came_by_then(ready):
+    brain = taken_apart(ready)
+    _night(brain)
+    assert fine(brain) and states(brain)[NEW] == "SOLVED" and all(right(brain))
+    actor = brain._g9_actors[NEW]
+    assert len(actor.factory["composite"]["lessons"]) == 6 and actor.teaches == 25 * 6
+
+
+def test_a_failed_group_sends_the_problem_back_until_it_has_all_its_lessons(ready, monkeypatch):
+    monkeypatch.setattr(cs, "_tried", lambda *a: cs.WRONG + 1)
+    brain = taken_apart(ready)
+    for _ in range(2):
+        _night(brain)
+        assert fine(brain) and NEW not in states(brain)
+    assert [r["lessons"] for r in rows(brain, cs.TRY_KIND) if r["problem_id"] == NEW] == [6]
+    brain = again(ready, sh.night_practice([NEW], SEED, **early(), **OLD))
+    _night(brain)
+    assert fine(brain) and NEW not in states(brain)
+    cp.arrive(brain, NEW, SEED, items())
+    _night(brain)
+    assert fine(brain) and states(brain)[NEW] == "SOLVED"
+    actor = brain._g9_actors[NEW]
+    assert "composite" not in actor.factory and len(actor.first_round()) == len(items())
+
+
+def test_a_list_that_wants_a_step_s_slot_is_refused_before_anything_is_opened(fresh):
+    brain = fresh(**early())
+    cp.arrive(brain, NEW, SEED, items(6))
+    _night(brain)
+    before = brain.grower.ledger.events()
+    wants = "gs.t28.p4.1"  # the second step's: not learned yet, so the list has it
+    assert hs.due(brain, [NEW]) == TWO and hs.due(brain, [NEW, wants]) is None
+    assert hs.slot_taken(brain.grower.ledger, [NEW, wants, ONE]) is None
+    night = sh.night_practice([NEW, "gs.t29.p4.1"], SEED, **early(), **OLD)
+    with pytest.raises(RuntimeError, match=f"NIGHT_NOT_READY: LIST_SLOT: gs.t29.p4.1: .*{ONE}"):
+        night(brain)
+    assert brain.grower.ledger.events() == before
+
+
+def test_a_picker_that_takes_apart_needs_the_night_to_do_it():
+    with pytest.raises(ValueError, match="APART_ALONE"):
+        sh.night_practice([NEW], SEED, combine=True, picker=cp.Picker(apart=48))
