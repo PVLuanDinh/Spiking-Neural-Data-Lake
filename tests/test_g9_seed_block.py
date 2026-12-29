@@ -162,6 +162,7 @@ def test_an_arm_that_could_need_64_batches_is_refused_before_it_is_taught(monkey
             real._pose = lambda b, problem: one  # the count, not the poses
             four = ("c1d", "ii.xor", "ii.twin", "gc.easy")
             real.check_batches(brain, four)  # 60
+            real.check_batches(brain, ("say.back",))  # registered beside PROBLEMS (reviewer C)
             with pytest.raises(g9_arms.G9ArmRefused, match="^G9_BLOCK_BATCHES: 75 "):
                 real.check_batches(brain, (*four, "gc.m1x6"))
             # the budget the ledger opens is read, not a typed 15
