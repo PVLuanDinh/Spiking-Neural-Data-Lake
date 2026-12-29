@@ -264,7 +264,7 @@ def check_may_run(spec, seed, done):
         raise PilotRefused(f"seed {seed}: {NO_CARRY} on 2 of the first 4 run seeds: {BLOCKED}")
 
 
-def run_seed(spec, seed, make_binder, lake_of, factor=None, done=()):
+def run_seed(spec, seed, make_binder, lake_of, factor=None, done=(), save=None):
     """One seed's arms (E3), in order. `make_binder(arm, world)` builds each arm's binder (SHAM-RANDOM's with
     `judged=False`); `lake_of(arm)` its own archive. Returns {"seed", "world", "arms": {arm: rows}, "loop_reads",
     "live_reads", "void", "outcome"}. A SEED VOID from any binder ends the seed for every arm; it is recorded, never retaken (E2).
@@ -272,14 +272,15 @@ def run_seed(spec, seed, make_binder, lake_of, factor=None, done=()):
     "what", "why", "gen0_train"} (FROZEN's generation-0 TRAIN rows) and no arm's rows are kept. It is decided on
     FROZEN; on a later arm, after an earlier arm carried, it is a SEED VOID, and so are generation-0 population
     digests that differ across the arms (N40.7 item 10). `done` holds the run block's results so far, for the
-    2-of-4 stop (`check_may_run`). A source file changed during an arm's run refuses (red 8)."""
+    2-of-4 stop (`check_may_run`). A source file changed during an arm's run refuses (red 8). `save(out)` keeps the
+    four finished arms before 13c's prices start, so a stop during a price loses no arm (reviewer D)."""
     check_spec(spec)
     world = world_of(spec, seed)
     check_may_run(spec, seed, done)
     initial = initial_values(spec)
     factor = spec["chooser"]["factor"] if factor is None else factor
     out = {"seed": seed, "world": world, "arms": {}, "loop_reads": [], "records": {}, "void": None}
-    out["prices_13c"] = {}  # at the end of a seed, until one seed holds both
+    out["prices_13c"] = {}  # at the end of a seed, each one until a seed holds it
     out["outcome"], out["live_reads"], digests, paths = None, [], {}, {}
     with pinned(spec):
         for arm in ARMS:
@@ -287,6 +288,10 @@ def run_seed(spec, seed, make_binder, lake_of, factor=None, done=()):
             inner = make_binder(arm, world)
             if getattr(inner, "margin", 0.0) != 0.0:  # E3 (r24, A4): margin 0, strict "lower"
                 raise PilotRefused(f"{arm}: the pilot decides with margin 0, not {inner.margin}")
+            if save is None and hasattr(inner, "silenced_price"):
+                raise PilotRefused(
+                    "13c's prices come after the arms: `save` must keep the arms first"
+                )
             lake = lake_of(arm)
             if hasattr(inner, "archive") and str(inner.archive) != str(lake):
                 raise PilotRefused(
@@ -370,17 +375,18 @@ def run_seed(spec, seed, make_binder, lake_of, factor=None, done=()):
             }
             if arm == ARMS[0]:
                 frozen = inner
-        priced = any(
-            r.get("prices_13c") and all(x["status"] == "PRICED" for x in r["prices_13c"].values())
-            for r in done
-        )
-        if hasattr(frozen, "silenced_price") and not priced:
-            out["prices_13c"] = {
-                "twin": _priced(
-                    lambda: make_binder(TWIN, world).twin_price(out["records"][ARMS[0]]["training"])
-                ),
-                "silenced": _priced(frozen.silenced_price),
-            }
+        priced = {
+            k for r in done for k, x in r.get("prices_13c", {}).items() if x["status"] == "PRICED"
+        }
+        if hasattr(frozen, "silenced_price") and priced != {"twin", "silenced"}:
+            save(out)
+            if "twin" not in priced:
+                training = out["records"][ARMS[0]]["training"]
+                out["prices_13c"]["twin"] = _priced(
+                    lambda: make_binder(TWIN, world).twin_price(training)
+                )
+            if "silenced" not in priced:
+                out["prices_13c"]["silenced"] = _priced(frozen.silenced_price)
     return out
 
 
