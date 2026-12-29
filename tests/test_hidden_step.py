@@ -7,6 +7,7 @@ learning. Throwaway homes only."""
 import pytest
 import test_g3_shared_home as small
 from test_combined_skill import NEW, explained_by_both, right
+from test_g10_set_steps import _smaller, _units
 from test_night_practice import OLD, _made, _night
 from test_r2_replay_hydration import _close_for_restart
 
@@ -14,6 +15,7 @@ from snn_data_lake.instruments import combined_skill as cs
 from snn_data_lake.instruments import curiosity_pick as cp
 from snn_data_lake.instruments import hidden_step as hs
 from snn_data_lake.instruments import shared_home as sh
+from snn_data_lake.readout import posed_problem as pp
 from snn_data_lake.readout import taught_problems as tp
 from snn_data_lake.substrate import home
 
@@ -121,7 +123,7 @@ def fresh(monkeypatch):
     def open_with(**switches):
         if held:
             _close_for_restart(held.pop())
-        held.append(_made(sh.night_practice([NEW], SEED, **switches, **OLD)))
+        held.append(_made(sh.night_practice([NEW], SEED, **{**OLD, **switches})))
         return held[0]
 
     with home.throwaway_home():
@@ -166,6 +168,19 @@ def test_the_steps_are_learned_first_and_then_combined(fresh, monkeypatch, picke
         assert kinds == [cs.TRY_KIND, cs.FOUND_KIND, cs.BUILD_KIND]
         _night(brain)  # nothing is left to do
         assert fine(brain) and len(states(brain)) == 3
+
+
+def test_the_step_that_is_taught_gets_the_set_offer(fresh, monkeypatch):
+    """Not the problem it stands before (reviewer D, 2026-12-29)."""
+    _smaller(monkeypatch)
+    brain = fresh(combine=True, hidden=True, exam="exam.v2", pick_sets=pp.PICK_SETS)
+    _night(brain)
+    assert fine(brain) and states(brain) == {ONE: "SOLVED"}
+    _night(brain)
+    assert fine(brain) and states(brain) == {ONE: "SOLVED", TWO: "SOLVED"}
+    rows = [r for r in brain.grower.ledger.events() if r.get("kind") == pp.SET_OFFER_KIND]
+    offers = [(r["problem_id"], r["offered"]) for r in rows]
+    assert offers == [(ONE, {}), (TWO, {ONE: _units(brain, ONE)})]
 
 
 def test_a_stop_inside_a_step_goes_on_with_it(fresh, monkeypatch):

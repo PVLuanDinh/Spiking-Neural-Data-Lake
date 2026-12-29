@@ -2535,6 +2535,7 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
 
 
 #: a shared home's ends (`instruments/shared_home.py`), here because the owner's line reads them (`readout/corrections.py`)
+#: the training core taught another state than the engine (A+B 2026-12-27): no answer about the brain
 CORE_VOID = "void: a fault of the training core"
 VOID_LIFTED = "shared_void_lifted"  # the one way back after such an end (`lift_void`)
 
