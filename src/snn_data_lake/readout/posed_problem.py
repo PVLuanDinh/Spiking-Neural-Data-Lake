@@ -2706,7 +2706,8 @@ def held_digest_check(actor, stored):
 
 
 #: What a saved answer's read runs through besides `_source_receipt`'s files: the words' code, the lessons and
-#: their right answers, linked units, memory units, the reader's block form (reviewers C and D read this list)
+#: their right answers, linked units, memory units and their cells, the reader's block form, the pool's own tick
+#: (reviewers C and D read this list)
 SEAL_FILES = (
     "snn_data_lake.readout.inseparable_problem",
     "snn_data_lake.readout.taught_problems",
@@ -2714,13 +2715,20 @@ SEAL_FILES = (
     "snn_data_lake.sensorimotor.rank_order_coding",
     "snn_data_lake.growth.grown_cascade",
     "snn_data_lake.growth.neuron_zoo",
+    "snn_data_lake.growth.lif_neuron",
+    "snn_data_lake.growth.alif_neuron",
+    "snn_data_lake.growth.autapse_neuron",
+    "snn_data_lake.growth.dendritic_neuron",
+    "snn_data_lake.reservoir.kernel_tick",
+    "snn_data_lake.reservoir.kernel_state",
+    "snn_data_lake.readout.problem_generator_pure",
 )
 SEAL_V = "seal.v1:"
 
 
 def seal_source():
     """The version of the code that a seal covers: {file: sha256}, by name, so that not every landing breaks
-    every seal."""
+    every seal. Taken as a process starts: later the files may be newer than the code that runs."""
     return {
         **_source_receipt(),
         **{

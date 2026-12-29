@@ -923,7 +923,7 @@ SEALS_STATE = "old_answer_seals.json"
 SEAL_SPOT = 2
 
 
-def ask_old_answers(brain, seed):
+def ask_old_answers(brain, seed, code):
     """A night's look at the solved problems (old-answers amendment, section 6): one is asked its saved texts
     again only if its recipe's seal (`posed_problem.answer_seal`) changed since it was last asked, plus
     `SEAL_SPOT` of the others at random. One joined neuron, or a change in a file that the seal names, breaks every
@@ -931,20 +931,20 @@ def ask_old_answers(brain, seed):
     unbroken seal, raises, and so stops practice: the next problem's pose would refuse the brain anyway. A
     problem that moved under its seal is asked every night until its answers agree again or its seal changes (B,
     2026-12-29). One without a record of its solve can't be judged: the record and `state()` name it.
-    What was asked is written down after each problem, so a night that is cut short goes on from there."""
+    `code`: `seal_source` as this process started. What was asked is written down after each problem, so a night that is cut short goes on from there."""
     from snn_data_lake.growth.growth_loop import held_items
-    from snn_data_lake.readout.posed_problem import answer_seal, seal_source
+    from snn_data_lake.readout.posed_problem import answer_seal
     from snn_data_lake.readout.taught_problems import growth_problem
 
     kept = load_state(SEALS_STATE) or {"nights": 0, "asked": {}, "no_solve_record": []}
-    had, source, actors = brain.grower._solve_snapshots(), seal_source(), brain._g9_actors
+    had, actors = brain.grower._solve_snapshots(), brain._g9_actors
     solved = sorted(p for p, a in actors.items() if a.reader.solved is not None)
     unjudged = kept["no_solve_record"] = [p for p in solved if p not in had]
     brain._answers_unjudged = unjudged
     save_state(SEALS_STATE, kept)
     seals = {}
     for pid in (p for p in solved if p in had):
-        seals[pid] = answer_seal(actors, pid, source)
+        seals[pid] = answer_seal(actors, pid, code)
         practice_rest(brain, long=True)
     same = [p for p, seal in seals.items() if kept["asked"].get(p, {}).get("seal") == seal]
     again = {p for p in same if kept["asked"][p].get("moved")}
@@ -957,7 +957,7 @@ def ask_old_answers(brain, seed):
             continue
         own = brain._g9_actors[pid].factory["seed"]
         items = list(map(bool, held_items(brain, growth_problem(pid), own)))
-        if answer_seal(brain._g9_actors, pid, source) != seal:
+        if answer_seal(brain._g9_actors, pid, code) != seal:
             continue  # the living brain changed it between two texts: asked again on the next night
         gone = [i for i, (x, y) in enumerate(zip(had[pid], items, strict=True)) if x and not y]
         moved = pid in again and items != kept["asked"][pid]["items"]
@@ -1007,8 +1007,10 @@ def night_practice(
     thread "Connect all built engine parts", gone by 2027-02-28 unless a list run uses it)."""
     from snn_data_lake.engine.brain import RELEARN_STATE
     from snn_data_lake.instruments import combined_skill, hidden_step
-    from snn_data_lake.readout.posed_problem import PosedRefused
+    from snn_data_lake.readout.posed_problem import PosedRefused, seal_source
     from snn_data_lake.readout.taught_problems import GS_PROBLEMS
+
+    code = seal_source() if seals else None
 
     def night(brain):
         if not brain._g9_port_mode:
@@ -1055,7 +1057,7 @@ def night_practice(
         if ledger.flat_rule() is None:
             mark(ledger)
         if seals:
-            ask_old_answers(brain, seed)
+            ask_old_answers(brain, seed, code)
         # a problem set aside, and a group that hears one, are passed over without a fault
         aside = brain._aside_now()
         aside |= {

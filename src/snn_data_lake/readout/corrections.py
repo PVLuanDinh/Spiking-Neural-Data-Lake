@@ -165,6 +165,8 @@ def _set_aside(brain, held, pid):
     """What came of `set aside`, in one sentence."""
     brain.set_aside(pid, _said_words(held))
     wait = sorted(brain._g9_waiting())
+    if brain._practice_fault and not wait:
+        return f"done: {pid} is set aside. Practice was stopped in this run, so it begins again after my next start."
     return f"done: {pid} is set aside. " + (
         f"{', '.join(wait)} still holds up new problems."
         if wait

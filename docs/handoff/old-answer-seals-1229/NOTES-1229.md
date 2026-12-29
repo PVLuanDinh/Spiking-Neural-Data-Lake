@@ -12,7 +12,8 @@ last asked (or it never was), the problem's saved texts are asked again, learnin
    source version would make every solve record and every carrier read as "moved" after each landing (`relearn_posed`, `held_digest_check`
    and the solve snapshots compare it across versions). So `answer_seal` = `held_digest` + the reader's code + source version + `platform_key` + the
    parts' seals. `held_digest`'s own form and the `held_out.v1` rows stay as they are.
-2. **C and D: the list of files** (the text gives it to you): `_source_receipt`'s twelve and `SEAL_FILES`' six, in posed_problem.py. Not in it: engine/brain.py
+2. **C and D: the list of files** (the text gives it to you): `_source_receipt`'s twelve and `SEAL_FILES`' thirteen (seven of them named by E), in posed_problem.py. They are read
+   once, when the practice is made as the process starts, so a pull under a running brain isn't taken as asked (E). Not in it: engine/brain.py
    and growth/growth_loop.py. They call the reads and hold none of the arithmetic, and nearly every landing touches them.
 3. **What a lost answer does:** practice stops by name (`OLD_ANSWERS_LOST`), as at other faults, and nothing is repaired. The next problem's pose
    refuses such a brain anyway. `OLD_ANSWERS_SEAL` = other answers under the same seal: the seal then misses something.

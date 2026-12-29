@@ -74,12 +74,35 @@ def test_only_a_problem_whose_seal_changed_is_asked_again(asked, monkeypatch):
             monkeypatch.setattr(sh, "SEAL_SPOT", 1)  # one of the unbroken ones all the same
             assert len(_look(brain, asked)) == 1
             assert brain.state()["night_practice"] == {"fault": None}
-            monkeypatch.setattr(sh, "SEAL_SPOT", 0)
-            source = {**pp.seal_source(), pp.SEAL_FILES[0]: "another version"}
-            monkeypatch.setattr(pp, "seal_source", lambda: source)
-            assert _look(brain, asked) == sorted([ONE, TWO])
         finally:
             brain.close()
+
+
+def test_the_seal_names_the_code_that_runs_and_not_the_files_of_the_night(asked, monkeypatch):
+    """A pull under a running brain: the new code is asked after the restart, not taken as asked."""
+    with home.throwaway_home():
+        brain = _taught()
+        assert _look(brain, asked) == sorted([ONE, TWO])
+        code = {**pp.seal_source(), pp.SEAL_FILES[0]: "another version"}
+        monkeypatch.setattr(pp, "seal_source", lambda: code)
+        assert _look(brain, asked) == []
+        _close_for_restart(brain)
+        again = _made(_practice())
+        try:
+            assert _look(again, asked) == sorted([ONE, TWO])
+        finally:
+            again.close()
+
+
+def test_the_seal_covers_the_code_a_held_read_runs_through():
+    """By name (reviewer E, 2026-12-29): the pool's tick, the memory cells, the generated problems."""
+    from snn_data_lake.growth import neuron_zoo as zoo
+
+    names = {name.removeprefix("snn_data_lake.") for name in pp.seal_source()}
+    assert {"reservoir.kernel_tick", "reservoir.kernel_state", "reservoir.recurrent_pool"} <= names
+    assert {f"growth.{k}_neuron" for k in ("lif", *zoo.MEMORY_KINDS)} <= names
+    assert {"growth.neuron_zoo", "growth.grown_code", "readout.posed_problem"} <= names
+    assert {"readout.problem_generator_pure", "readout.taught_problems"} <= names
 
 
 def test_a_seal_holds_over_a_restart(asked):
