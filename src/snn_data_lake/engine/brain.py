@@ -7976,9 +7976,13 @@ class Brain:
         for actor in actors.values():
             actor.population.judged = False
 
+    #: units G10's 13b switched off for good on this discarded exam copy (`engine_generation.silence_carried`)
+    _g9_silenced_here = frozenset()
+
     def _g9_guard_is_on(self):
         """Before any live append: refused if an install skipped `_g9_guard`, or if a unit that serves a
-        solved problem was left switched off (only a silenced read does that, and it puts it back)."""
+        solved problem was left switched off (a silenced read does that, and it puts it back; so does 13b,
+        which names its units in `_g9_silenced_here`)."""
         from snn_data_lake.readout.posed_problem import _need
 
         off = sorted(p for p, a in (self._g9_actors or {}).items() if a.population.judged)
@@ -7986,7 +7990,7 @@ class Brain:
         for pop in {
             id(a.population): a.population for a in (self._g9_actors or {}).values()
         }.values():
-            ids = pop.guarded_ids()
+            ids = pop.guarded_ids() - self._g9_silenced_here
             silent = [u.unit_id for u in pop.units if not u.active and u.unit_id in ids]
             _need(not silent, f"OUT_OF_TRIAL_SILENCED: unit(s) {silent} serve a solved problem")
 
