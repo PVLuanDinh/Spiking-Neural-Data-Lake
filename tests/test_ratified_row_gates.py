@@ -149,7 +149,7 @@ def test_the_retention_label_is_consistent_and_every_reclaimer_is_accounted_for(
     assert len(scratch) >= 1  # the scratch-home deletions are EXCLUDED and still listed
     imm = immortal_retention.immortal_tags()
     assert (
-        len(imm) == 9 and 0x0C not in imm and 0x03 not in imm and 0x08 not in imm
+        len(imm) == 10 and 0x0C not in imm and 0x03 not in imm and 0x08 not in imm
     )  # the grown substrate is COMPACTABLE. 0x0C joined the IMMORTAL class on 2026-09-08
     # (specs/022 T066) and LEFT IT on 2026-09-09 with the paging layer it was minted for, which
     # T068 measured at a 35.2x tick cost against a 3.0x bound and deleted on its null
@@ -158,6 +158,7 @@ def test_the_retention_label_is_consistent_and_every_reclaimer_is_accounted_for(
     # than left in the commit: no lake has ever held a 0x0C or 0x0D record -- the live home has no
     # `segments/` and no `lake_index.db` -- so no durable record changes class, and "never
     # forgets" is untouched.
+    # 9 -> 10 on 2026-12-27: 0x0E `_T_WEB`, looked-up facts (sensorimotor/web_records.py), joined.
     # The count is PINNED, never derived from immortal_tags() -- immortal_tags() reads RETENTION,
     # so an expected count derived from it would be a tautology and this detector would be zero.
 

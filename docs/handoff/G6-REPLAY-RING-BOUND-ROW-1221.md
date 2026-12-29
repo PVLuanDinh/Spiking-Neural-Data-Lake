@@ -22,6 +22,8 @@ Reviewer A routed this never-forget finding to the sleep owner, which is this th
 - Census: for each taught task, report how many interactions ago it was last in the ring, and whether any
   ring entry still carries it.
 - Planted red: a task pushed out by 64 newer interactions must read "not covered", with the right recency.
+- BUILT 2026-12-28 (exploratory, no read): `g6_mask_binding.ring_census` and `home_ring_census`, with the
+  planted red and a real scratch brain's own home as tests. No home has been censused yet.
 - Runs on scratch homes or copies of a home only. Automatic replay is retired on the live brain. On the live
   brain, the census reads only a copy of the home.
 

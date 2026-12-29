@@ -26,8 +26,10 @@ anything else) can be pointed at the brain.
    you trained on. And it does not claim the flag list is complete -- pattern matching cannot be, and
    a guard whose value rests on catching every phrasing is a guard that fails the first time someone
    rephrases. The load-bearing protection is STRUCTURAL: ingested text is a training corpus written
-   to a file, never a fact written into the durable knowledge lake, and never a string handed to
-   anything that acts. The flags are an observability aid on top of that boundary, not the boundary.
+   to a file, and never a string handed to anything that acts. Fetched text is never stored as a
+   fact. A looked-up fact is stored as a web record, which nothing promotes and nothing learns from.
+   That record is sensorimotor/web_records.py. The flags are an observability aid on top of that
+   boundary, not the boundary.
 
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.sensorimotor.ingest_guard
 """
@@ -54,6 +56,8 @@ LICENSE_ALLOW = frozenset(
         "public-domain",
         "unlicense",
         "gfdl",
+        # ASTER GDEM version 3 only. LP DAAC: "no restrictions on reuse, sale, or redistribution"
+        "lpdaac-aster-gdem-v3",
     }
 )
 
@@ -197,6 +201,12 @@ def main():
         "this assertion documents a LIMIT, not a feature: trivial obfuscation defeats pattern "
         "matching, which is why the real boundary is structural (corpus file, never a fact, never "
         "handed to anything that acts) and these flags are only an observability aid"
+    )
+
+    # ---- 5. where a looked-up fact goes, in the words A and B signed (2026-12-27) ----
+    assert (
+        "Fetched text is never stored as a fact. A looked-up fact is stored as a web record, which "
+        "nothing promotes and nothing learns from." in " ".join(__doc__.split())
     )
 
     print(f"licence allowlist : {len(LICENSE_ALLOW)} permissive ids, deny-by-default")

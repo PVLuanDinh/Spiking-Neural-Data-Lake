@@ -218,6 +218,32 @@ EXEMPT = {
         "grower's posed loop and sleep through Brain.tick, for g9_recut_run.run_row in scratch homes only. A governed "
         "measurement instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g9_arms.py and run_selfchecks.",
     ),
+    "g9_wiring_freeze": (
+        "permanent",
+        "G9 controls (g9-campaign-prereg-DRAFT.md 2.1, 2.3): A11 (whole-engine freeze), A11-planted, A8-imp, A8-rand and "
+        "the drawn reference A8-rule, run by g9_arms.G9Arm in scratch homes only; the three wiring arms are off (WIRING is "
+        "None). A governed measurement instrument, not a mechanism, never reached from a live root. Consumers: "
+        "tests/test_g9_wiring_freeze.py and run_selfchecks.",
+    ),
+    "g9_feed_controls": (
+        "permanent",
+        "G9's feed and source controls (g9-campaign-prereg-DRAFT.md 2.1, 2.2): A2 and A6 pose A0 on a matched random growth "
+        "source, A9 and A0-shuf re-read A0's saved brain with other reader weights, through g9_arms' Control hook in scratch "
+        "homes only. A governed measurement instrument, not a mechanism, never reached from a live root. Consumers: "
+        "tests/test_g9_feed_controls.py and run_selfchecks.",
+    ),
+    "g9_shams": (
+        "permanent",
+        "G9's O3 shams (g9-campaign-prereg-DRAFT.md 2.2, 3.4): the hooks of A1, A2, A3c, A3a and A4 passing the signal unchanged, and "
+        "a planted twin of each, through g9_arms' Control hook in scratch homes only. A governed measurement instrument, not "
+        "a mechanism, never reached from a live root. Consumers: tests/test_g9_shams.py and run_selfchecks.",
+    ),
+    "g9_path_arms": (
+        "permanent",
+        "G9's path arms (g9-campaign-prereg-DRAFT.md 2.1): A1, A4 and its shuffled control, A0c, A3c, A0a and A3a, each "
+        "A0's pose with one path of the posed read changed, for g9_arms in scratch homes only. A governed measurement "
+        "instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g9_path_arms.py and run_selfchecks.",
+    ),
     "g9_screen": (
         "permanent",
         "G9's screen driver (g9-first-counted-run-SIGNOFF-DRAFT-1223.md S5): four arms per seed through g9_recut_run.run_row "
@@ -236,17 +262,24 @@ EXEMPT = {
         "throwaway homes and counts right and wrong first growth decisions. A governed measurement instrument, not a "
         "mechanism, never reached from a live root. Consumers: tests/test_g3_grow_on_failure.py and run_selfchecks.",
     ),
-    "many_brains": (
-        "permanent",
-        "Training core (2026-12-27, Luan's order: a separate core, the engine stays as it is): the posed reader's lessons "
-        "for many small brains in one batch. Nothing calls it until reviewers A+B sign its wiring; no wiring by 2027-02-28 "
-        "retires it. Consumers: tests/test_many_brains.py and run_selfchecks.",
-    ),
     "shared_home": (
         "permanent",
         "G3's shared-brain driver (g3-five-word-shared-home-DESIGN-1223.md r3): marks a throwaway home's ledger under "
         "amendment (p). A governed measurement instrument, not a mechanism, never reached from a live root. "
         "Consumers: tests/test_g3_shared_budget.py and run_selfchecks.",
+    ),
+    "curiosity_pick": (
+        "wire",
+        "Curiosity's picker (curiosity-pick-DESIGN-1228-r3.md, signed by A and B 2026-12-28): which unsolved problem of a "
+        "list night practice teaches next. Off by default, throwaway homes only; its one caller, shared_home.night_practice, "
+        "is itself never reached from a live root. Consumers: tests/test_curiosity_pick.py and run_selfchecks. Goes by "
+        "2027-02-28 unless a list run uses it.",
+    ),
+    "problem_overlap": (
+        "permanent",
+        "The guard across problems (overlap-guard-PLAN-1228.md, row P5b): teaches one problem beside solved ones that share "
+        "its sentences, in throwaway homes only, and reads what changed. A governed measurement instrument, not a mechanism, "
+        "never reached from a live root. Consumers: tests/test_problem_overlap.py and run_selfchecks.",
     ),
     "training_core_check": (
         "permanent",
@@ -1219,6 +1252,16 @@ EXEMPT = {
         "into a live path would be the dead consumer P3's own honesty guard forbids -- it OBSERVES "
         "the two curiosity chains and must not perturb them",
     ),
+    "web_records": (
+        "wire",
+        "the web lookup's record type, 2026-12-27, first slice of the row A and B signed "
+        "(evidence/web-lookup-ROW-1227.md, section 3). It reads and writes one tag of the lake and has no "
+        "live caller by design: the fetcher, the inbox and the port into a problem are later slices, and "
+        "the lookup stays off until its test has passed and the owner says yes. Consumers today: "
+        "run_selfchecks and tests/test_web_records.py. OWNER: the web lookup row. RETIRE CONDITION: the "
+        "inbox slice calls save_web_record from a live path (reachability then replaces this row), or the "
+        "row is withdrawn and the module, its tag and its tests are deleted. Decided by 2027-02-28.",
+    ),
     "everyday_battery": (
         "wire",
         "specs/022 Phase 4 row C0, DATED 2026-09-17: the L12 audit's 20-item everyday battery as a "
@@ -1262,6 +1305,13 @@ EXEMPT = {
         "the gate answered from a plan). Retires at G6's P4: the pressure input lands in "
         "sleep/circadian_clock.py + Brain.tick after the deciding test (C13), or the input is deleted "
         "on its null and this harness with it",
+    ),
+    "sleep_length_arms": (
+        "retire",
+        "specs/022 G6 (T114) part (e), docs/handoff/G6-SOLVE-SLEEP-DESIGN-1228.md section 3, dated 2026-12-28: "
+        "the PRACTICE harness for longer sleep in stages (equal-work arms on R3's exposed seeds, each arm its own "
+        "scratch home and processes), run by hand, never on a tick. Owner = the thread 'Let solved problems ask "
+        "for sleep'; expires 2027-02-28: deleted then unless a registered read of (e) names it",
     ),
     "g5_part_d2": (
         "permanent",

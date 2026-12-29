@@ -114,6 +114,12 @@ def walk(root, unknown=None):
     return out
 
 
+def _refit(b):
+    """The growth gate's one question, for a life too short to reach a refit that asks it."""
+    if b._growth_stop is None:
+        b._growth_gate_verdict([(20, 3, 0.6)])
+
+
 def parent(home, kill_home, ticks):
     from snn_data_lake.engine.brain import PROTOTYPES_STATE, make_brain
     from snn_data_lake.substrate.home import load_state
@@ -124,6 +130,10 @@ def parent(home, kill_home, ticks):
         b.tick()
         if i == 20:  # the contact no safe tick has: the amygdala learns from it
             b.brain.tick(dict(b._safe_ctx(), distance=0.0))
+        if i == 30:  # a chat: the person saw the first move and not the second
+            b._tom_update("I put the ball in the basket")
+            b._tom_update("you moved the ball to the box while I was away")
+    _refit(b)
     b._flush_prototypes()
     saved = load_state(PROTOTYPES_STATE)
     shutil.copytree(home, kill_home, dirs_exist_ok=True)  # what a kill here leaves behind
@@ -162,6 +172,7 @@ def child(_home):
         return ok
 
     records.load = spy
+    _refit(b)
     for _ in range(40):  # it boots asleep; the first waking ticks build the rest
         if not b._prototypes_carried:
             break
@@ -247,6 +258,7 @@ def faults(_home, empty_home):
             break
         b.tick()
 
+    _refit(b)
     records, arm_id = b._learner_records, b._arm_record_id
     out["accepted"], out["changed"] = [], []
     for name in NAMES:

@@ -1,0 +1,18 @@
+-- rank1 (n 106) --
+gain  0.1: twin-const +1.330 [+1.294, +1.366] | twin-tmatch +0.154 [+0.109, +0.200] | rate twin 0.2841 const 0.0212
+gain  0.3: twin-const +1.193 [+1.165, +1.221] | twin-tmatch +0.680 [+0.649, +0.711] | rate twin 0.2394 const 0.0933
+gain  1.0: twin-const +0.751 [+0.719, +0.784] | twin-tmatch +0.784 [+0.753, +0.815] | rate twin 0.2342 const 0.2358
+gain  3.0: twin-const +0.477 [+0.449, +0.506] | twin-tmatch +0.511 [+0.484, +0.538] | rate twin 0.2348 const 0.3579
+gain 10.0: twin-const +0.394 [+0.367, +0.420] | twin-tmatch +0.430 [+0.405, +0.455] | rate twin 0.2356 const 0.4388
+-- multi (n 106) --
+gain  0.1: twin-const +0.857 [+0.823, +0.890] | twin-tmatch +0.454 [+0.422, +0.486] | rate twin 0.2261 const 0.1160
+gain  0.3: twin-const +0.469 [+0.433, +0.505] | twin-tmatch +0.598 [+0.568, +0.628] | rate twin 0.2223 const 0.2763
+gain  1.0: twin-const +0.408 [+0.374, +0.442] | twin-tmatch +0.550 [+0.518, +0.581] | rate twin 0.2226 const 0.4087
+gain  3.0: twin-const +0.479 [+0.445, +0.514] | twin-tmatch +0.552 [+0.520, +0.584] | rate twin 0.2226 const 0.4522
+gain 10.0: twin-const +0.475 [+0.440, +0.510] | twin-tmatch +0.545 [+0.513, +0.576] | rate twin 0.2227 const 0.4666
+-- wake (n 66) --
+gain  0.1: twin-const +7.990 [+7.440, +8.540] | twin-ratematched +0.047 [-0.047, +0.141] | rate twin 0.2832 const 0.0064
+gain  0.3: twin-const +3.045 [+2.692, +3.398] | twin-ratematched +0.002 [-0.076, +0.081] | rate twin 0.1844 const 0.0559
+gain  1.0: twin-const -0.189 [-0.306, -0.072] | twin-ratematched +0.092 [-0.011, +0.194] | rate twin 0.1694 const 0.1789
+gain  3.0: twin-const -0.762 [-0.944, -0.579] | twin-ratematched -0.033 [-0.201, +0.135] | rate twin 0.1684 const 0.2961
+gain 10.0: twin-const -1.006 [-1.319, -0.694] | twin-ratematched +0.133 [-0.075, +0.342] | rate twin 0.1685 const 0.3555

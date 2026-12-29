@@ -96,12 +96,12 @@ def _counts(brain):
 
 def _plant(monkeypatch, rule):
     """PLANTED held items (disclosed): the transaction's per-item read
-    `Brain._g9_held(actor, epoch)`
+    `Brain._g9_held(actor, epoch, rest)`
     answers rule(actor, k) for item k. `read_held` itself stays real, so held_out.v1 (which reads
     through it) is never planted here."""
     from snn_data_lake.engine.brain import Brain
 
-    def fake(actor, epoch):
+    def fake(actor, epoch, rest=None):
         return tuple(bool(rule(actor, k)) for k in range(len(epoch)))
 
     monkeypatch.setattr(Brain, "_g9_held", staticmethod(fake))
