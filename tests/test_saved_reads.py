@@ -696,6 +696,33 @@ def test_a_whole_read_takes_every_text_on_all_units(kept):
     assert saved.last["full"] == "whole"
 
 
+def test_the_whole_last_read_goes_without_the_word_index(kept, monkeypatch):
+    actor, texts, before, saved = kept
+    g.add_units(actor.population, 5, ("another",))
+    monkeypatch.setattr(grown_code, "WORD_INDEX", True)
+    asked, real = [], grown_code._within_reach
+    monkeypatch.setattr(grown_code, "_within_reach", lambda *a: asked.append(1) or real(*a))
+    monkeypatch.setattr(grown_code, "_QUIET", [])
+    assert saved.check({PID: actor}, {PID: texts}, full="whole") == {PID: before}
+    assert not asked and grown_code.WORD_INDEX is True
+    assert saved.check({PID: actor}, {PID: texts}, full=True) == {PID: before}
+    assert asked
+
+
+def test_two_problems_grow_into_the_same_brain_with_and_without_the_word_index(monkeypatch):
+    """Row G11: whole growths by `shared_home.teach`: all exams, rows, units and weights equal."""
+    _small(monkeypatch)
+    monkeypatch.setattr(grown_code, "WORD_INDEX", False)  # put back at the end
+    runs, asked, teach, real = [], [], shared_home.teach, grown_code._within_reach
+    monkeypatch.setattr(grown_code, "_within_reach", lambda *a: asked.append(1) or real(*a))
+    for words in (False, True):
+        with monkeypatch.context() as m:
+            m.setattr(shared_home, "teach", lambda *a, w=words, **k: teach(*a, words=w, **k))
+            runs.append(_run_all(m, {ONE: 9, TWO: 9}))
+        assert bool(asked) == words  # off by default
+    assert runs[0] == runs[1]
+
+
 def test_a_round_that_is_thrown_away_is_counted_and_its_texts_are_asked_again(kept):
     """A 2026-12-28."""
     actor, texts, _, saved = kept

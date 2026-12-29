@@ -17,7 +17,7 @@ import time
 import traceback
 from pathlib import Path
 
-from snn_data_lake.growth import set_steps
+from snn_data_lake.growth import grown_code, set_steps
 from snn_data_lake.growth.grower import (
     COMMIT_KIND,
     TRIAL_KIND,
@@ -443,6 +443,7 @@ def _start(
     rank=None,
     piece=None,
     saved=False,
+    words=False,
 ):
     """Amendment (p) 9 points 4 to 6: write this start's row, or refuse it before anything is written.
     `_end`'s answer."""
@@ -483,6 +484,7 @@ def _start(
         **({} if core is None else {"core": core}),
         **({} if pick_sets is None else {"pick_sets": pick_sets, "rank": rank}),
         **({"saved": "touched.v2"} if saved else {}),
+        **({"words": "index.v1"} if words else {}),
         "code": code,
         "machine": [machine, _boot_id()],
         "check": check,
@@ -669,6 +671,7 @@ def teach(
     rank=None,
     piece=None,
     saved=False,
+    words=False,
 ):
     """Pose one problem and run it: a further draw only when the last one is used up. Its ledger record.
     Called again after a stop it goes on where the ledger stands (amendment (p) 9); a problem that is
@@ -679,7 +682,8 @@ def teach(
     "many_brains.v2" the live attempts too (STEP-2-r2), None never. `pick_sets`: "one_set.v1" tries the
     solved problems' sets before growth (G10's set grant, growth/set_steps.py), None not. `rank`: how those
     sets are put in order, None by refits. All seven stay the same at every start of one problem.
-    `saved`: old problems are read by the limited check (row G11, readout/saved_reads.py), which changes what is read and no answer."""
+    `saved`: old problems are read by the limited check (row G11, readout/saved_reads.py), which changes what is read and no answer.
+    `words`: a read works out only the units whose words are present (`grown_code.WORD_INDEX`); no answer changes."""
     # `piece`: how many lessons a tick of a night in pieces teaches, for the start row; None: not in pieces.
     # in pieces only the time spent practising counts, not the ticks and days between
     clock = time.monotonic if piece is None else time.thread_time
@@ -799,12 +803,13 @@ def teach(
         brain.saved_reads_on()
     if not saved and brain._g9_saved is not None:
         raise LedgerError("SHARED_SAVED: the limited check is on in this brain, say saved=True")
+    grown_code.WORD_INDEX = words  # for this process: the last start says it
     brain.saved_reads_settle(start={"source": _loaded(), "core": core})
     if piece is not None:
         _pieces_too_small(ledger, problem_id, _point(brain, problem_id)[1], piece)
     settings = {"exam": exam, "source": source, "quiet": quiet, "floor": floor, "core": core}
     settings |= {"pick_sets": pick_sets, "rank": rank}
-    end = _start(brain, problem_id, seed, seen, **settings, piece=piece, saved=saved)
+    end = _start(brain, problem_id, seed, seen, **settings, piece=piece, saved=saved, words=words)
     if end is not None and not solved():
         return ended(end)
     posed = keep = False
