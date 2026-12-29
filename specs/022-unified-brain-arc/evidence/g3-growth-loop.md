@@ -2324,8 +2324,8 @@ Unparks amendment 2026-10-06 (f)'s memory hook for the posed path, as test arms 
   or a held item was lost), the run pauses with that reason, writes no run row, and the next run tries the first attempt again. `G9_ATTEMPT_FIRST_HELD` stays for every other problem.
   If that attempt already solves the problem, it is solved without units, and no result counts it for memory growth. In a comparison
   every arm gets this attempt, on the same held problems.
-  A first attempt refused for a lost held item will likely be refused every time: after three such refusals in a row the problem gets
-  no further attempt, and its run ends with `FIRST_REFUSED`. A trial dropped for another cause is not counted.
+  A first attempt refused for a lost held item will likely be refused every time: after three such refusals the problem gets
+  no further attempt, and its run ends with `FIRST_REFUSED`. A trial dropped for another cause between them is not counted.
 - **A stop between the two attempts, accepted for throwaway homes.** The first attempt has written its run row, so the old retry rule holds:
   the next run gives one attempt without units and freezes growth under that budget. The problem then never gets its units
   until `new_teaching`, and on a ledger marked by (q) there is none: the run starts again in a new home. The rule is the same without `held=`, but growth comes second here, so a stop there is likely.
@@ -2334,7 +2334,8 @@ Unparks amendment 2026-10-06 (f)'s memory hook for the posed path, as test arms 
   A stop after the bracket closes and before the attempt row teaches one epoch more without units; that is harmless.
 - **Plain units beside fillers: refused.** `freeze_set` says that the first epoch holds every taught text. With fillers that is not
   assured, and plain units are still judged on the first epoch only. Until they
-  are judged on whole lessons, no plain unit grows while a problem with fillers is held or solved on the ledger (`HELD_FILLERS`).
+  are judged on whole lessons, no plain unit grows while a problem with fillers is held or solved on the ledger (`HELD_FILLERS`):
+  asked at the pose and again before every plain batch. A problem that is itself solved grows nothing, so its re-pose is not refused.
 - **Not in it.** A batch with one loud unit is refused whole and the run stops, as for plain units: the source does not leave
   loud candidates out. A second problem after one solved WITH units still stops at `BETA_UNSET`,
   except on a ledger marked by amendment (q) below, which gives it a flat first budget.

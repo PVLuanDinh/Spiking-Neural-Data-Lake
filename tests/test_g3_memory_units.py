@@ -535,6 +535,35 @@ def test_a_pose_beside_lessons_that_silence_cannot_judge_is_refused_by_name(brai
     assert "HELD_SCHEDULE" in ask(f16, fix, {xor.id: None})
 
 
+def test_plain_units_wait_while_a_filler_problem_is_solved_in_every_order(monkeypatch):
+    """Reviewer E: c1d is posed while f16 is open and grows after its solve: refused before any
+    birth; ii.xor, solved before, is posed again after a restart and stays solved."""
+    from test_posed_trial_grower import _args
+
+    with home.throwaway_home():
+        b = _brain(port=True)
+        _beside_solved(b, monkeypatch, "alif")
+        problem, kw = _args(b, "c1d")
+        kw["factory"]["t_post_g"] = 15.0
+        b.grower.pose_taught(b, problem, **kw)
+        assert b.grower.run("i.S1C0.f16").state == "SOLVED"
+        born = b.grower.ledger.units()
+        monkeypatch.setattr(tp, "solved", lambda *a, **k: False)
+        with pytest.raises(gr.TaughtRefused, match="HELD_FILLERS: 'c1d'"):
+            b.grower.run("c1d")
+        assert b.grower.ledger.units() == born
+        assert b._g9_actors["c1d"].segment_units() == ()
+        b.close()
+        b = _brain(port=True)
+        try:
+            problem, kw = _args(b, "ii.xor")
+            kw["factory"] = b._g9_actors["ii.xor"].factory
+            b.grower.pose_taught(b, problem, **kw)
+            assert b.grower.run("ii.xor").state == "SOLVED"
+        finally:
+            b.close()
+
+
 def test_a_stop_between_the_two_attempts_leaves_no_growth_to_the_next_run(monkeypatch):
     """The old retry rule, named here because growth comes second: one attempt, no units."""
     pid = "i.S1C0.f16"
