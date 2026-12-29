@@ -63,7 +63,7 @@ texts are right now, and how many were right in the refused reader where that ca
 - **(b) The row is a record.** `{op: relearn, problem_id, was, reader, saved, saved_was, same_as_solved, check,
   attempts,
   failed_before}`: sha of the old carrier, digest of the new learner, saved texts [right, of], how many the old reader
-  had right (or null), whether the new reader's digest, taken without the solved mark, is the solve snapshot's (null: no snapshot), check [wrong, of],
+  had right (or null), whether the new reader's digest, taken without the solved mark, is the solve snapshot's (null: no snapshot, or it was solved alone and shares its units now, so the two digests have different forms), check [wrong, of],
   exam.v2's attempts, failed tries before.
   **Boot from a save before the row (B2, A2):** the problem is refused by name, whether or not the old carrier loads,
   and can be learned again. Binds of other problems after that row replay, and the home starts.

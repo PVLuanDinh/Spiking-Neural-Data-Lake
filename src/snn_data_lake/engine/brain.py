@@ -9228,7 +9228,10 @@ class Brain:
         value["saved"] = [sum(saved), len(saved)]
         same = None
         if digests and not comp:
-            same = (solve["digest"] if solve else digest(tried)) in digests
+            now = solve["digest"] if solve else digest(tried)
+            # solved while it was alone, a problem has another form of digest ("v2:...") than beside others
+            alike = [d for d in digests if d.rpartition(":")[0] == now.rpartition(":")[0]]
+            same = now in alike if alike else None
         try:  # how many the refused reader had right, where it can still be read; no bar
             old = copy.deepcopy(entry["carrier"])
             old["reader"] |= {"source_receipt": pp._source_receipt(), "behaviour": None}
