@@ -1,7 +1,7 @@
-# G2(ii) word order with the repaired ridge reader (event.v3/vrls160): pre-registration, r0 (2026-12-28)
+# G2(ii) word order with the repaired ridge reader (event.v3/vrls160): pre-registration, r1 (2026-12-29)
 
-Owner: T131 thread. Status: DRAFT for reviewers A and B. **No fresh seed has been drawn.** The counted read waits for (1) both
-signatures, (2) Luan allowing tests again and the coordinator's word on the cost, (3) ten seeds claimed on SEEDS.md, (4) a dated pin line in section 5.
+Owner: T131 thread. Status: SIGNED by reviewers A and B at r0; r1 adds only the text they asked for. **No fresh seed has been drawn.** The counted
+read waits for (1) Luan's test pause to end (2026-12-29 03:00Z), (2) ten seeds claimed on SEEDS.md, (3) a dated pin line in section 5.
 
 ## 1. Question and why now
 G2(ii) closed on 2026-12-23 with `event.v2/ticks4` (`G2II-ORDER-CODE-RESULT-1223.md`). On 2026-12-27 A and B ruled that ticks4 stays until
@@ -37,21 +37,27 @@ lessons). Every clause must hold on EVERY seed.
    epochs of the second. It forgets nothing, so a contradicting lesson must outweigh the old ones. With that arm a good reader would read
    HALT. The new plant asks the **second problem's reader the first problem's questions**, by the same code. The two problems disagree
    on two of the four texts, so it must get exactly 8 of 16 on both splits. It shows that the re-ask can report a wrong answer. Like
-   December's plant, it says nothing about forgetting.
+   December's plant, it says nothing about forgetting. It guards against mixed-up readers and labels and nothing more. A change inside
+   the first problem's reader is caught by the other check, the bit-for-bit drives.
 
 ## 4. Readings (the judge is `g2ii-vrls160-1228/read.py.txt`; the first that applies decides)
 
 | reading | when | what follows |
 |---|---|---|
 | VOID | a row is missing, doubled, not registered or incomplete; src tree or driver is not the pin; the reader, teach count or growth record is wrong | no result; the block is spent; a new read needs A's and B's yes |
-| HALT | on any seed `presized` fails, `ordrem` tells the texts apart, or `shuf` is solved | the instrument is blind or leaks; no claim |
+| HALT | on any seed `presized` fails, `ordrem` tells the texts apart, or `shuf` is solved | the instrument is blind or leaks; no claim. **ticks4 stays, the block is spent, a new read needs A's and B's yes** |
 | NOT MET | `main` fails a problem on any seed | G2(ii) stays closed by ticks4 alone; **ticks4 stays**. Report "k of 10" and which problem. No rerun without a new idea and A's and B's yes |
-| HALT (re-ask) | `main` solved both, and the plant is not exactly 8 of 16 on both splits | the re-ask is not shown able to see a wrong answer |
+| HALT (re-ask) | `main` solved both, and the plant is not exactly 8 of 16 on both splits | the re-ask is not shown able to see a wrong answer. **ticks4 stays, the block is spent, a new read needs A's and B's yes** |
 | NOT KEPT | the first problem is not solved when asked again | as NOT MET, and reported as a never-forget failure (P4b) |
 | MET | none of the above | **G2(ii) also holds with vrls160, and this row no longer keeps ticks4.** ticks4 is deleted only after G5's D2 also passes, in its own reviewed build |
 
 - The judge is a copy of the signed one with these three changes. Its self-check fires every reading: 2 MET, 23 VOID, 4 HALT, 4 NOT MET, 2 HALT
   (re-ask), 1 NOT KEPT. It lists `main`'s failures whatever the reading; they are carried into any later read.
+- **A HALT (re-ask) is reported with the plant's counts and is not called an instrument fault before A and B have looked.** The plant also asks the
+  second split, on which the second problem's own reader is never checked. If that reader misses an answer there, the cause is the reader.
+- **When ticks4's deletion comes up, A and B also see how much slower vrls160 is:** by G5's estimate about one brain in six needs more than 1,000
+  lessons for the lead that D2's release check asks for. That build also lists every saved home and record that names ticks4, because a
+  home saved with it could no longer be opened.
 - A seed whose drives are not bit-identical at the re-ask may not be called "kept by separation" (`reask_drives_moved`).
 - **No reruns.** A job that ended without rows may be started once more, with a RUN-NOTE that gives its log.
 
@@ -91,7 +97,8 @@ the one at 097536fcb, which still had the `shared` arm). It carries no claim.
 - **Rehearsal** on spent seeds 9902 and 9903, the final scripts, all four arms at full budget, 2026-12-28 17:07Z: eight jobs, all exit 0,
   the judge reads MET (two seeds, no claim). The rows of `main`, `ordrem` and `shuf` equal the practice rows in every field but the driver hash, the run time and the
   added plant (`g2ii-vrls160-1228/rows-rehearsal-9902.jsonl`). Hashes at the rehearsal: driver 0adc3d1f0b7b, judge dc7272f255f3, runner af09dba8345a.
-- **Paused by Luan, 2026-12-28 17:23Z:** "Keep building all parts with no tests right now". No practice or counted run starts until Luan allows tests again. The
+- **Paused by Luan, 2026-12-28 17:23Z:** "Keep building all parts with no tests right now". Allowed again 2026-12-29 01:40Z, then "Skip tests for now until 9PM" (01:41Z, 9 PM
+  Chicago = 03:00Z). The coordinator accepted the cost of 6 core-hours at 01:41Z. The
   27 further looks at the new plant on spent seeds were not run. They are not needed: the plant follows by counting once `main` solved the second problem.
   Not run on this text either: the sample-size gate and the document guards. They run before the pin line.
 
@@ -117,4 +124,7 @@ the one at 097536fcb, which still had the `shared` arm). It carries no claim.
   streams today. Left as it is (coordinator, 2026-12-28).
 
 ## 9. Review record
-- r0: with A and B.
+- r0 (cc32563ac): **SIGNED by A and by B** (2026-12-28 17:28Z, `/mnt/project-files/reviews/A-ANSWERS-1228.md` and `B-ANSWERS-1228.md`): text, driver, judge and runner.
+  Both compared the scripts with December's and recounted the practice rows; neither ran anything. Both signatures carry if only their lines,
+  the seeds and the pins are added.
+- r1: their lines (section 3, change 3; section 4, the two HALT rows, HALT (re-ask), ticks4's deletion). No script changed.
