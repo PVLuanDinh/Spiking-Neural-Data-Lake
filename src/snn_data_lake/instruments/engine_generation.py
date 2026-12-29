@@ -607,6 +607,27 @@ def scoped_units_field(actors, pid):
     return {"count": len(actors[pid].population.scopes), "declared_served": sorted(declared)}
 
 
+def silence_carried(brain, ids):
+    """G10 13b (N43.3 item 4): the carried units `ids` stop firing for the rest of this process, by the
+    grown segment's `active` flag (`silence_units`), and in each older actor's own rows, which an admission
+    compares with the population. Only on a discarded exam copy (the caller's check)."""
+    from snn_data_lake.growth.candidate_lifecycle import silence_units
+
+    if type(ids) is not list or not ids or any(type(i) is not int for i in ids):
+        raise EngineRefused(f"13b: a list of unit ids is silenced, got {ids!r}")
+    population = brain._g9_population
+    if population is None and len(brain._g9_actors) == 1:  # one problem: its own population
+        (only,) = brain._g9_actors.values()
+        population = only.population
+    if population is None:
+        raise EngineRefused("13b: this home carries no shared population to silence")
+    population.units = silence_units(population.units, ids)
+    for actor in brain._g9_actors.values():
+        for row in actor.factory["units"]:
+            if row["unit_id"] in ids:
+                row["active"] = False
+
+
 def _served_sitting(brain, seed, budget, teach_ticks, served, inp, out, take):
     """G3 (m): one served sitting on this copy. The scorer's turns come through `ServedFeed`; the pose
     values come from G10's `served["pose"]` ("module:function", called (brain, problem, seed,
@@ -620,7 +641,7 @@ def _served_sitting(brain, seed, budget, teach_ticks, served, inp, out, take):
     from snn_data_lake.readout import problem_generator_pure as pg
     from snn_data_lake.readout.posed_problem import SERVED_N_CODES
 
-    if set(served) != {"problem_id", "job", "pose", "admission_seed"}:
+    if set(served) - {"silenced"} != {"problem_id", "job", "pose", "admission_seed"}:
         raise EngineRefused(
             f"a served sitting names problem_id, job, pose and admission_seed, got {sorted(served)}"
         )
@@ -638,6 +659,9 @@ def _served_sitting(brain, seed, budget, teach_ticks, served, inp, out, take):
     if {"teach_schedule", "diagnosis", "epochs", "served"} & set(kw):
         raise EngineRefused("the served pose names no schedule, diagnosis, epochs or served")
     ledger = brain.grower.ledger
+    silenced = served.get("silenced")
+    if silenced is not None:  # G10 13b: before the pose, so no read of this sitting hears them
+        silence_carried(brain, silenced)
     feed = ServedFeed(take, inp, out, budget, teach_ticks)
     schedule = ScorerSchedule(job=job, n_codes=SERVED_N_CODES[pg.parse(pid)[0]], feed=feed)
     feed.start()
@@ -658,7 +682,13 @@ def _served_sitting(brain, seed, budget, teach_ticks, served, inp, out, take):
     if feed.error is not None:
         raise EngineRefused(f"the served scorer worker failed: {feed.error!r}") from feed.error
     units = sum(u["problem_id"] == pid for u in ledger.units())  # N9: all born this sitting
+    if silenced is not None:
+        actors = brain._g9_actors.values()
+        still = {u.unit_id for a in actors for u in a.population.units if not u.active}
+        if not set(silenced) <= still:
+            raise EngineRefused(f"13b: silenced units woke: {sorted(set(silenced) - still)}")
     return {
+        **({} if silenced is None else {"silenced": silenced}),
         "acked": feed.acked,
         "ticks": budget.spent,
         "growth_evals": ledger.ledger(pid).spend_evals,  # r2 point 5: reported, never charged here
@@ -838,6 +868,9 @@ def grow_stream(engine, stream):
     ticks = ("B", "G", "teach_ticks", "wake_ticks", "sleep_ticks")
     setting.update({k: getattr(engine, k) for k in ticks})
     head = {"what": "stream", "stream": stream, "seed": engine.seed, "setting": setting}
+    head = json.loads(
+        json.dumps(head)
+    )  # as read back: a tuple in the setting is a list in the file
     log = _stream_log(path)
     if not log and (engine.root / "carried").exists():
         raise EngineRefused(f"{engine.root} holds a brain, but {path.name} names no stream")
@@ -1220,7 +1253,7 @@ class CarriedLakeEngine:
             sitting.attempts.append({"epochs": epochs, "solved": solved})
             return solved
 
-        from snn_data_lake.growth.grower import REFUSAL_KIND, AdmissionRefused
+        from snn_data_lake.growth.grower import AdmissionRefused
 
         adapter.attempt, state, refused = charged, None, None
         try:
@@ -1231,15 +1264,7 @@ class CarriedLakeEngine:
             state, refused = "REFUSED", str(exc)
         finally:
             del adapter.attempt
-        # T6c (A+B): a taught_refusal row that was NOT rolled back voids this seed in every instrument
-        void = [
-            r
-            for r in ledger.events()
-            if r.get("kind") == REFUSAL_KIND and r.get("rolled_back") is False
-        ]
-        if void:
-            self.void = void[0]
-            raise EngineRefused(f"VOID seed {self.seed}: taught_refusal not rolled back: {void[0]}")
+        self._void_on_refusal(ledger, EngineRefused)
         solved = state == "SOLVED"
         out = {
             "solved": solved,
@@ -1257,6 +1282,15 @@ class CarriedLakeEngine:
         self.ticks["training"] += self.budget.spent
         self.budget = None
         return out
+
+    def _void_on_refusal(self, ledger, error):
+        """T6c (A+B): a taught_refusal row that was NOT rolled back voids this seed in every instrument."""
+        from snn_data_lake.growth.grower import REFUSAL_KIND
+
+        for r in ledger.events():
+            if r.get("kind") == REFUSAL_KIND and r.get("rolled_back") is False:
+                self.void = r
+                raise error(f"VOID seed {self.seed}: taught_refusal not rolled back: {r}")
 
     def _run_shared(self, sitting, ledger):
         """One `gs.` problem to its end under `shared_home.teach`, which has its own allowance: B must cover
@@ -1278,6 +1312,7 @@ class CarriedLakeEngine:
             )
 
         rec = sh.teach(brain, pid, sitting.seed, **self._bind_arg.setting)
+        self._void_on_refusal(ledger, StreamEnded)
         out = sh.outcome(brain, pid)
         if out["result"] == sh.CORE_VOID:
             self.void = f"{pid}: {sh.CORE_VOID}"

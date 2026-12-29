@@ -415,3 +415,36 @@ def test_the_rate_frozen_stream_runs_no_live_comparison(tmp_path):
     spec = dict(gp.SPECS["cap4d"], block=gp.FIXTURE_BLOCK, reserve=tuple(range(17, 25)))
     out, binders = _run(tmp_path, spec=spec)
     assert out["live_reads"] == [] and "live" not in {c[0] for c in binders["FROZEN"].calls}
+
+
+def test_13c_is_priced_once_after_the_four_arms_and_a_failure_costs_no_seed(tmp_path):
+    asked = []
+
+    class Priced(gp.FixtureLoopBinder):
+        training = [{"problem": "p"}]
+
+        def silenced_price(self):
+            asked.append("silenced")
+            raise RuntimeError("planted")
+
+        def twin_price(self, frozen_train):
+            asked.append(("twin", frozen_train))
+            return {"status": "PRICED", "wall_s": 1.0, "cpu_s": 1.0}
+
+    names = []
+
+    def make(arm, world):
+        names.append(arm)
+        return Priced(gp.RATE, best=0.03, shifted=0.15, shift_at=2)
+
+    out, _ = _run(tmp_path, make=make)
+    assert names == [*gp.ARMS, gp.TWIN] and list(out["arms"]) == list(gp.ARMS)
+    assert asked == [("twin", [{"problem": "p"}]), "silenced"] and out["void"] is None
+    assert out["prices_13c"]["silenced"] == {
+        "status": "NOT RECORDED",
+        "why": "RuntimeError: planted",
+    }
+    (tmp_path / "b").mkdir()
+    done = [{**out, "prices_13c": {"twin": out["prices_13c"]["twin"]}}]
+    again, _ = _run(tmp_path / "b", make=make, seed=2, done=done)
+    assert again["prices_13c"] == {} and names[-1] != gp.TWIN

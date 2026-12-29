@@ -1755,6 +1755,7 @@ class Grower:
         feed_law=None,
         growth_fix=None,
         pick_sets=None,
+        twin=None,
         **loop,
     ):
         """One-grower T6b, the owner-binding line: pose `problem` on the Brain `owner` whose grower this is.
@@ -1765,7 +1766,8 @@ class Grower:
         yes to the whole live-lift ask of one-grower-t6-fold-1205.md sections 13 and 15 (the retention
         read, the Brain retire op, the row kinds, the boot-time guard, ...; DESIGN-1221 r2, lens A 2).
         `allowed_block` (G10 N39 B2) is the seed block the factory seed is checked against, handed on
-        to `for_brain`; omitted, it is G3's SEED_BLOCK."""
+        to `for_brain`; omitted, it is G3's SEED_BLOCK. `twin` (G10 13a) = {"labels", "units"}: growth
+        reads these labels and stops at that many units (`twin_source`); its schedule is the caller's."""
         from snn_data_lake.growth.growth_loop import (
             CONFIRM_PROBLEMS,
             FLAT_SHARED_RULE,
@@ -1914,9 +1916,12 @@ class Grower:
         loop.setdefault("resolve_problem", lambda pid: pid == problem.id)
         ledger.values = taught_values()  # after the owner binding: a refused binding sets nothing
         try:
-            return self.pose_arm(
-                adapter, problem.id, adapter.grown_source(ledger), unit_arm=unit_arm, k=k, **loop
+            source = (
+                adapter.grown_source(ledger)
+                if twin is None
+                else adapter.twin_source(ledger, **twin)
             )
+            return self.pose_arm(adapter, problem.id, source, unit_arm=unit_arm, k=k, **loop)
         except Exception:
             ledger.values = before
             raise

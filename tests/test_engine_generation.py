@@ -807,6 +807,20 @@ def test_a_generation_grows_units_and_the_next_one_starts_with_them(root, monkey
     assert "grown_segment_carry" not in first["receipt"]["not_on_path"]
 
 
+def test_a_tuple_in_the_setting_is_the_same_stream_when_it_starts_again(root, monkeypatch):
+    """Reviewer C: `block` is a tuple for `teach` and a list in the file. Any tuple shows it."""
+    from snn_data_lake.instruments import shared_home as sh
+
+    real = sh.teach
+    monkeypatch.setattr(sh, "teach", lambda *a, a_pair=None, **k: real(*a, **k))
+    monkeypatch.setitem(GROW, "a_pair", (1, 2))
+    one, _ = _ids()
+    with _growing(root, monkeypatch, {one: 9}) as e:
+        rows = eg.grow_stream(e, [[one]])
+    with _growing(root, monkeypatch, {one: 9}, resume=True) as e:
+        assert eg.grow_stream(e, [[one]]) == rows
+
+
 def test_a_stream_stopped_inside_a_problem_goes_on_with_it(root, monkeypatch):
     from tests import test_g3_shared_home as g3
 
@@ -934,6 +948,24 @@ def test_red_a_lost_brain_is_taught_no_further_problem(root, monkeypatch):
         with pytest.raises(eg.StreamEnded, match="brain lost"):
             eg.grow_stream(e, [[one, two]])
         assert asked == [one] and len(_log(e, "ended")) == 1
+
+
+def test_red_a_refusal_that_was_not_rolled_back_voids_a_shared_stream(root, monkeypatch):
+    """T6c, as `_run_taught` reads it (reviewer C, 2026-12-29): the stream ends with that name."""
+    from snn_data_lake.growth import grower
+
+    one, two = _ids()
+    monkeypatch.setattr(
+        grower.Grower,
+        "_taught_mismatch",
+        lambda self, pid, seg, trial=(): "planted" if pid == one and seg else None,
+    )
+    with _growing(root, monkeypatch, {one: 9, two: 9}) as e:
+        with pytest.raises(eg.StreamEnded, match="VOID seed .*not rolled back"):
+            eg.grow_stream(e, [[one], [two]])
+        assert e.void["rolled_back"] is False and _log(e, "row") == []
+        (ended,) = _log(e, "ended")
+        assert ended["why"].startswith("VOID seed")
 
 
 def test_red_a_grown_home_without_its_stream_is_not_started_from_zero(root, monkeypatch):

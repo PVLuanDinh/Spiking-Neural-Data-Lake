@@ -3431,6 +3431,21 @@ class CanonicalGrowthAdapter:
 
         return source
 
+    def twin_source(self, ledger, labels, units):
+        """G10's shuffled twin (prereg 13a): `grown_source` on the taught texts with `labels` ({text: label},
+        the problem's own labels dealt anew) in place of the true ones, and at most `units` births. Past
+        them it has no batch to give, which ends the run."""
+        if set(labels) != set(self._texts) or sorted(labels.values()) != sorted(self._labels):
+            raise ValueError("a twin's labels are the problem's own, dealt anew over its texts")
+        self._labels = tuple(labels[text] for text in self._texts)
+        draw, pid = self.grown_source(ledger), self.problem.id
+
+        def source(count):
+            born = sum(r["problem_id"] == pid for r in ledger.units())
+            return draw(count) if born + count <= units else []
+
+        return source
+
     def diagnose(self, band_margin=False):
         """The certificate on the code the learner READS (dated 2026-12-05, A+B): the taught items, plus
         the grown segment and its return queue taken from the learner's OWN context by the reader's own
