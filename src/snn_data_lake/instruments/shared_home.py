@@ -385,9 +385,11 @@ def _reached(brain, problem_id, start):
 
 
 def _attempts(ledger, problem_id):
-    """0 also for a problem that is not opened: its first start may end before the pose."""
+    """0 also for a problem that is not opened: its first start may end before the pose. A finished ranking
+    of the sets and each finished attempt with one (G10) count too: a stop never undoes them."""
     known = problem_id in ledger.problem_ids()
-    return ledger.ledger(problem_id).attempts if known else 0
+    sets = sum(len(_rows(ledger, problem_id, k)) for k in (set_steps.RANK_KIND, set_steps.TRY_KIND))
+    return ledger.ledger(problem_id).attempts + sets if known else 0
 
 
 def _trial_goes_on(ledger, problem_id):
@@ -669,10 +671,6 @@ def teach(
     )
     if pick_sets is not None and (exam != "exam.v2" or core is not None):
         raise LedgerError(f"SHARED_SETTING: {pick_sets!r} needs exam.v2 and no training core")
-    if pick_sets is not None and (piece is not None or saved):  # neither was built for a gift
-        raise LedgerError(
-            f"SHARED_SETTING: {pick_sets!r} runs without pieces and the limited check"
-        )
     if pick_sets is None and rank is not None:
         raise LedgerError("SHARED_SETTING: `rank` orders sets, and no `pick_sets` was asked")
     if pick_sets is not None:
@@ -726,12 +724,17 @@ def teach(
         start = len(_rows(ledger, problem_id, START_KIND))
         path = _reach_path(ledger, problem_id)
 
-        def note(lessons):
+        def write(lessons):
             with open(path + ".new", "w", encoding="ascii") as f:
                 f.write(json.dumps([start, rows, lessons, round(clock() - launched, 3)]))
             os.replace(path + ".new", path)  # whole or not at all
+
+        def note(lessons):
+            write(lessons)
             practice_rest(brain)
 
+        if piece is not None and pick_sets is not None:
+            write(_point(brain, problem_id)[1])  # the finished attempt before took nothing back
         return note
 
     def crashed(exc, cause=CRASH):
@@ -758,7 +761,8 @@ def teach(
     # A+B 2026-12-27: a void end voids its home, with or without the core, until it is lifted
     if (void := void_row(ledger)) is not None:
         return ended(CORE_VOID, refusal=void["refusal"])
-    if pick_sets is not None and rank["rule"] == "given":  # also before anything is written
+    if pick_sets is not None and (rank["rule"] == "given" or piece is not None):
+        # also before anything is written: at night an offer that no longer fits must end no problem
         set_steps.check_rule(rank, problem_id, brain._g9_set_offer(problem_id))
     if saved and brain._g9_saved is None:  # refused before anything is written
         brain.saved_reads_on()
