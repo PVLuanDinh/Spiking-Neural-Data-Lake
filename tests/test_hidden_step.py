@@ -211,6 +211,8 @@ def test_a_step_whose_slot_is_taken_meanwhile_leaves_the_problem_to_growth(fresh
     row = {"kind": cs.TRY_KIND, "problem_id": NEW, "parts": None, "lessons": 8, "wrong": None}
     brain.grower.ledger.record_event(row)
     brain.grower.ledger.record_event(row | {"kind": cs.FOUND_KIND, "steps": [ONE, TWO]})
+    brain.grower.ledger.values = sh.taught_values()
+    sh.mark(brain.grower.ledger)
     brain.grower.ledger.open_problem(other, 1, exam=True)
     assert hs.next_step(brain, NEW, SEED, [NEW]) is None
     assert ONE not in brain.grower.ledger.problem_ids()
