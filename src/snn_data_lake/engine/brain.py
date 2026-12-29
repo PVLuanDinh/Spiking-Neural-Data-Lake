@@ -1136,6 +1136,7 @@ class Brain:
         # Practice in pieces (`shared_home.Pieces`): called on its thread where teaching may stop for a
         # tick, each time with `_r2_lock` held and nothing half done. None = nothing stops anywhere.
         self._practice_rest = None
+        self._practice_disturbed = None  # in pieces: why this night teaches no more (set_steps.py)
         # while a trial op works on the trial registry: the committed (actors, population) set aside,
         # and the chat learner's digest (None: not checked), see `_g9_rest_inside`
         self._g9_aside = None
@@ -1625,6 +1626,7 @@ class Brain:
         self._baseline = self.clock.baseline()
         self._was_asleep = self.clock.consolidation_gate()
         self._asleep = self._was_asleep
+        self._night_onset = None  # the step at which this process last fell asleep: a night's name
 
         # ---- neurogenesis (torch tier, LAZY): grow neurons to predict own perception ----
         # T047 (panel: construction-order): the growth gate's attributes exist BEFORE the
@@ -5171,6 +5173,7 @@ class Brain:
         asleep = self.clock.consolidation_gate()
         night_begins = asleep and not self._was_asleep
         if night_begins:
+            self._night_onset = self._step
             self._enter_sleep()
         elif (not asleep) and self._was_asleep:
             self._enter_wake()
@@ -5671,6 +5674,8 @@ class Brain:
                 out["night_practice"]["not_learned_again"] = moved
             if self._relearn_refused:  # {problem: why it can't be, or failed its check}, last night
                 out["night_practice"]["can_not_be_learned_again"] = dict(self._relearn_refused)
+            if self._practice_disturbed is not None:
+                out["night_practice"]["disturbed"] = self._practice_disturbed
             if self._practice_live:
                 out["night_practice"] |= {
                     "waits": self._practice_waits,
