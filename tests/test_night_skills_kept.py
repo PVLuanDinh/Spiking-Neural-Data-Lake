@@ -190,3 +190,14 @@ def test_the_web_switch_refuses_before_a_name_is_looked_up(monkeypatch):
     for ask in (web_ingest.validate_url, web_ingest.fetch_bytes):
         with pytest.raises(ValueError, match="NORD_WEB=0"):
             ask("https://example.org/a")
+
+
+@pytest.mark.parametrize("summary", [b"{broken", b'{"last": {"math": "x"}}'])
+def test_the_open_world_record_outlives_a_damaged_summary(monkeypatch, summary):
+    """Reviewer C: it was read after the summary, so a new empty one was saved over it."""
+    monkeypatch.setenv("NORD_NIGHT_OW", "120")
+    _start(monkeypatch, FILES, nights=5)
+    seen = int(ns._load_arrays(ns._skill_state("open_world"))["pos"])
+    h.save_named_state(ns._STATE_JSON, summary)
+    _start(monkeypatch, FILES, nights=2)
+    assert int(ns._load_arrays(ns._skill_state("open_world"))["pos"]) == seen + 240

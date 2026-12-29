@@ -845,6 +845,19 @@ class NightlySkills:
         made structural instead: an already-open index is dropped first, so the rebuild below is
         appending into an empty file no matter who calls load(). The drop is a no-op on the boot
         path, where there is nothing to drop."""
+        # before the summary: without one, or with a damaged one, save() would write over this too
+        try:
+            z = _load_arrays(_skill_state("open_world"))
+            if z is not None and not len(z["dids"]) == len(z["cents"]) == len(z["counts"]):
+                raise ValueError("its lists are not of one length")
+            if z is not None:
+                int(z["pos"])
+            self._pending_ow = z
+        except Exception as exc:  # no discovery in this process, so save() can't write over it
+            _say(f"[nightly-skills] skills/open_world.npz stays as saved, not loaded: {exc!r}")
+            self._pending_ow = None
+            self._ow_batch = 0
+            self._left_out.add("open_world")
         st = load_state(_STATE_JSON)
         if st is None:
             return
@@ -868,18 +881,6 @@ class NightlySkills:
         self._skill_ids.update({k: int(v) for k, v in st.get("skill_ids", {}).items()})
         self._spawned_dids = set(int(x) for x in st.get("spawned_dids", []))
         self._pending = {}
-        try:
-            z = _load_arrays(_skill_state("open_world"))
-            if z is not None and not len(z["dids"]) == len(z["cents"]) == len(z["counts"]):
-                raise ValueError("its lists are not of one length")
-            if z is not None:
-                int(z["pos"])
-            self._pending_ow = z
-        except Exception as exc:  # no discovery in this process, so save() can't write over it
-            _say(f"[nightly-skills] skills/open_world.npz stays as saved, not loaded: {exc!r}")
-            self._pending_ow = None
-            self._ow_batch = 0
-            self._left_out.add("open_world")
         # Names come from the summary's saved domains, not the fixed seed roster, so a discovered-N
         # skill's readout is found. The open-world dids are added too: a
         # crash after save()'s array writes but before its summary write leaves a spawned domain's
