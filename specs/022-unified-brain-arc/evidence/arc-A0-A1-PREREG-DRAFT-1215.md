@@ -606,3 +606,17 @@ and a chat answer for posed problems, and its lifelong learner no longer prunes;
 hold stands. The A+B read owed in section 28 covers this too. Merged build (cloud): gate on seed 5, L0 103 of 103, L1
 PASS at epoch 11 (`arc-a0a1-dev-1222/gate-seed5-main-0b5926467.jsonl`); the same four test groups as section 28 pass
 (move gate 416). No A-read was made.
+
+## 34. Dated note 2026-12-29: gate-driver re-pin at main 2b8887865 (landing batches 16 to 21)
+
+`taught_problems.py` moved to df31ddd6b895592912e50365d871f21a2ac6d64f: more `gs` slots, a declared purpose for reading
+`future_d`, and the memory problems. The other drivers and both grid pins are unchanged, and so is the `i.S0C0` episode
+hash. `reservoir/recurrent_pool.py`, which the grid path uses, changed: one block moved into a helper, and a rebuild
+can now replay units that left. Neither is meant to change what a fresh pool computes, so two A0 DEV reads were made on
+seed 5 (ledger rows appended): reservoir 6 of 8 and phi 4 of 8, with attempts, confidence and passes on every task
+equal to the section 25 reads. This checks A0 on one seed only.
+
+The hold stands: this change is about restarts, not a fix to how the engine reads grids. The A+B read owed in section
+28 covers this too. Merged build (cloud): gate on seed 5, L0 103 of 103, L1 PASS at epoch 11
+(`arc-a0a1-dev-1222/gate-seed5-main-2b8887865.jsonl`); the same four test groups as section 28 pass (move gate 426).
+No A1 read was made.
