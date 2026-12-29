@@ -1,6 +1,6 @@
 # The posed reader event.v2/ticks4 is deleted (2026-12-29)
 
-Status: **for A and B (this text), C and D (the code).** Written by the T131 thread.
+Status: **text SIGNED by A and B (2026-12-29, 16:25Z, at d614ceb7e); their corrections are in.** C and D read the code. Written by the T131 thread.
 
 ## Why now
 The rule was: ticks4 goes only when `event.v3/vrls160` has passed both tests that ticks4 had passed. **Both halves hold:**
@@ -22,14 +22,21 @@ This commit turns nothing on. No live home has ever accepted a coded reader, and
 - On 2 of 29 practice seeds old lessons outvoted 200 epochs of contradicting new ones. Nothing here is never-forget evidence.
 
 ## What happens to a brain saved with ticks4
-It is **refused by name** when it is opened, and its journal is not touched. The error names the reader and the build that still opens the home:
-> reader_code: only ['event.v1/raw', 'event.v2/ticks2', 'event.v3/vrls160'], got event.v2/ticks4 (deleted; main 2b8887865 still opens such a home,
-> and its lessons stay in its journal)
+It is **refused by name** when it is opened, and its journal is not touched. The error names the reader and says what to do:
+> reader_code: only ['event.v1/raw', 'event.v2/ticks2', 'event.v3/vrls160'], got event.v2/ticks4 (deleted; open this home with the build that saved
+> it: its lessons stay in its journal)
 
 - One such row stops the replay of that home's whole learner, as every unknown reader code did before this commit. New is only that the error says which
   row and why. Before, it said "R2 incomplete or mismatched same-pass receipt". Homes saved with the older `event.v3/vrls` get the same clear error.
-- **Tried on a real home:** saved with main 2b8887865, opened with this code: refused with the text above, 2 journal rows before and 2 after, both
-  unchanged. Opened again with 2b8887865: no fault, same answers, same drives.
+- **Use the build that saved the home, not just any older one.** Tried on two real homes, each saved with one solved problem:
+
+| home saved with | opened with this code | opened with main 2b8887865 | opened with its own build again |
+|---|---|---|---|
+| main 2b8887865 | refused by name | no fault, same answers, same drives | the same build |
+| fe9b714c9 (December 15) | refused by name | **starts, but this one problem is refused** (`G9_CODE_CHANGED`: its files changed since the save), its lessons kept | no fault, same answers, same drives |
+
+  The journal held the same 2 rows before and after every opening. The second row's limit is not new: any later build refuses a solved problem saved by an
+  older one.
 - Tests: `test_posed_order_code.py`, the two tests with `ticks4` in their names. Both were red before the change.
 
 ## Where the old results can still be run
@@ -37,9 +44,10 @@ It is **refused by name** when it is opened, and its journal is not touched. The
 |---|---|
 | D2 with ticks4, signed 2026-12-15 (`g5-d2-cq-counted-1215`) | **fe9b714c92862f738816b4def84e9d5d8ad09ab6**, the head in its own record |
 | ticks4's release check, 50460-50467 (`order-code-k4-1215/run-50460`) | 1b654637b |
-| any saved home with ticks4 | **main 2b8887865**, the newest commit on main that has the reader |
+| a saved home with ticks4 | **the build that saved it** (above) |
+| newest build on main that has the reader | 2b8887865 today. Batches 22 to 27 land first and still have it: **the last main before batch 28 goes here at the landing** |
 
-All three are on main, so they can't be lost. **Checked today on spent seed 9528:** at fe9b714c9 both arms give the signed record field by field except the wall
+The first two and 2b8887865 are on main, so they can't be lost. **Checked today on spent seed 9528:** at fe9b714c9 both arms give the signed record field by field except the wall
 time; at 2b8887865 the same, except for one check-up field (`preflight`) that is newer than the record.
 
 ## Who taught ticks4, and who takes over
@@ -55,7 +63,8 @@ time; at 2b8887865 the same, except for one check-up field (`preflight`) that is
 | benchmark, leak row, correction and start-value scripts under `docs/` and `specs/` | finished | - | not run again; with ticks4 only at the commits above |
 
 Every other builder of posed problems reads through `event.v1/raw` and never named ticks4: G3's growth confirmation, `pairs_group`, `many_brains`.
-`composite_dev` also passes a part at 12 of 16 right, for any reader. That is older than this change and stays a development number.
+`composite_dev` also passes a part at 12 of 16 right, for any reader. That is older than this change. No counted number may come from it; it goes with the next change of
+that function or is looked at by 2027-02-28.
 
 ## What still names ticks4
 - **Code:** the refusal text in `readout/posed_problem.py`; one comment in `instruments/g5_part_d2.py`; the name `Tick4CodeLearner` in a list in
@@ -66,7 +75,7 @@ Every other builder of posed problems reads through `event.v1/raw` and never nam
   vrls160-1226 and their texts), `docs/handoff/g5-correction-1228`, `docs/handoff/g5-d2-vrls160-1228`, `docs/handoff/G5-LEAK-MASK-OWED-1224.md`,
   `docs/handoff/R2-CODED-READER-WIDENING-1228.md`, and in `specs/022-unified-brain-arc/`: PLAN-FINAL, `evidence/g5-d2-cq-counted-1215`, `g5-d2-cq-ctl-1215`,
   `g5-d2-es1-dev-1215`, `hx-b0-1215/rows`, `g5-d1-cg-1215/leak-live-pool-row`, `g5-readout-variants.md` and the two D2 and leak design drafts.
-  `docs/ENGINE_STATUS.json` names it in the state of G2.
+- **Status:** `docs/ENGINE_STATUS.json`, rows G2 and G5, now names vrls160 beside it.
 - **PR 25** (never merged) froze `event_code.py` as a source of D1's record. That record stays on its own branch, so main may change the file.
 
 ## Saved homes that name ticks4
@@ -82,7 +91,8 @@ only the reader codes of its binds (it finds a home saved with ticks4 on purpose
 | G6's counted run | not opened; its owner says it binds no posed problem |
 | the PC's scratch homes | **pending**: the keeper runs the same script about 21:00Z today; the list goes here |
 
-If one turns up on the PC, nothing is lost: 2b8887865 opens it.
+If one turns up on the PC, nothing is lost: the build that saved it opens it. The PC list goes in **before** this reaches main, with the number of unreadable lakes beside it.
+The script opens folders, `.tar` and `.tgz` only; homes kept in a `.zip` are not looked at.
 
 ## Sample size (P1)
 No new counted run. The figures above are quoted from the signed results they name.

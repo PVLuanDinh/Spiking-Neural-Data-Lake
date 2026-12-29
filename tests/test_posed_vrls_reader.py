@@ -981,7 +981,11 @@ def test_16_no_src_caller_binds_the_vrls_code_while_the_reader_is_dormant():
     # 2026-12-28, the first caller: G5's D2 instrument names the code once and binds it on scratch
     # brains only. VrlsLearner's docstring still says "no src caller": its file is in every vrls
     # home's code digest, so that line is corrected with the next real change there, not alone.
-    assert [f.split(":")[0] for f in found] == ["instruments/g5_part_d2.py"], found
+    # 2026-12-29: ticks4 is gone, so vrls160 is also that instrument's default: one name, one bind
+    # (compose_dev), still on scratch brains only. A third place turns this red.
+    sites = [f.split(":")[0] + " " + f.split()[-1] for f in found]
+    d2 = "instruments/g5_part_d2.py"
+    assert sorted(sites) == [f"{d2} bind", f"{d2} name"], found
     assert census == _VRLS_PIN
 
 

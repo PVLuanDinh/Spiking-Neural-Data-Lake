@@ -158,7 +158,10 @@ def _the_build_that_had_ticks4(monkeypatch):
 
 def test_ticks4_is_refused_by_name_and_the_text_says_what_can_still_open_it():
     assert V4 not in posed_problem.READER_CODES
-    with pytest.raises(posed_problem.PosedRefused, match="ticks4 .deleted; main 2b8887865"):
+    with pytest.raises(
+        posed_problem.PosedRefused,
+        match="ticks4 .deleted; open this home with the build that saved it",
+    ):
         posed_problem._reader_learner(["A", "B"], 3, V4)
     with pytest.raises(posed_problem.PosedRefused, match="reader_code: only") as other:
         posed_problem._reader_learner(["A", "B"], 3, "event.v2/raw")
@@ -188,7 +191,7 @@ def test_a_home_saved_with_ticks4_is_refused_by_name_and_keeps_its_lessons(monke
         again = make_brain(seed=0, persist=True)
         try:
             assert again._r2_fault["phase"] == "reconcile" and "ii.xor" not in again._g9_actors
-            assert "got event.v2/ticks4 (deleted; main 2b8887865" in again._r2_fault["cause"]
+            assert "got event.v2/ticks4 (deleted; open this home with" in again._r2_fault["cause"]
         finally:
             again.close()
         assert rows()[: len(saved)] == saved
