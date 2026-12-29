@@ -136,6 +136,9 @@ def next_step(brain, problem_id, seed, listed):
     if row is None:
         if brain.grower.solo_refusal(brain, problem_id):  # growth refuses it by name
             return None
+        from snn_data_lake.instruments.shared_home import old_whole
+
+        old_whole(brain, recipes(brain))  # the look asks them, and its row is final (D 2026-12-29)
         row = _look(brain, problem_id, seed, listed)
     return _next(brain, row, listed)
 
