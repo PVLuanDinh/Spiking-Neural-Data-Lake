@@ -130,7 +130,7 @@ CORRECT_OPS = ("correct", "correct_held")
 #: the rule step (docs/handoff/rule-correction-1228/DESIGN-1228-r2.md): the teacher names a case by words, and every
 #: saved text of it gets the new answer in one row. Same expiry, same lock.
 RULE_OPS = ("correct_rule", "correct_rule_held", "correct_rule_undo")
-#: LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1228-r6.md): a problem whose saved reader was refused at a restart was
+#: LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1229-r7.md): a problem whose saved reader was refused at a restart was
 #: taught its journaled lessons again (`relearn`), or tried and failed its check (`relearn_failed`). Records, not
 #: recipes: boot never repeats the lessons. P3 DISPOSITION (2026-12-28): no live caller (RELEARN_LIVE); expires 2027-02-28.
 RELEARN_OPS = ("relearn", "relearn_failed")
@@ -337,12 +337,31 @@ def _relearn_ok(value):
         return type(v) is list and len(v) == 2 and all(map(_count, v)) and v[0] <= v[1] > 0
 
     keys = {"op", "problem_id", "check", "attempts", "saved"}
+    if "not_asked" in value:
+        value = dict(value)
+        away = value.pop("not_asked")
+        if type(away) is not list or not all(type(p) is str for p in away):
+            return False
     early = value["op"] == "relearn_failed" and "why" in value  # it ended before its check
+    if value["op"] == "relearn" and "open" in value:  # an unsolved problem has passed no check yet
+        value = dict(value)
+        compared = value.pop(
+            "open"
+        )  # exams: [on record, in the journal, the last one is on record]
+        if (
+            type(compared) is not list
+            or len(compared) != 3
+            or not all(map(_count, compared[:2]))
+            or type(compared[2]) is not bool
+            or value.get("check", 0) is not None
+        ):
+            return False
+        value["check"] = [0, 1]
     if early:
         value = dict(value)
         if (
             type(value.pop("why")) is not str
-            or [value.get("check"), value.get("saved")] != [None] * 2
+            or [value.get("check", 0), value.get("saved", 0)] != [None] * 2
         ):
             return False
         value |= {"check": [0, 1], "saved": [0, 1]}
@@ -5737,6 +5756,15 @@ def pair_reads(actor, silenced=()):
             }
         )
     return rows
+
+
+def exam_texts(actor):
+    """The texts of the growth exam that `actor`'s binding names, in the exam's order."""
+    from snn_data_lake.readout import taught_problems as tp
+
+    problem = tp.growth_problem(actor.factory["problem_id"])
+    items = tp.exam_items(problem, actor.factory["seed"], growth_exam(actor.factory))
+    return [tp.combo_text(problem.family, item) for item in items]
 
 
 def relearn_reads(actor, said=None, rest=lambda: None):
