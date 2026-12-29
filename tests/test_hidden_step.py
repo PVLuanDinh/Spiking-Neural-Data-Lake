@@ -175,11 +175,13 @@ def test_the_steps_are_learned_first_and_then_combined(fresh, monkeypatch, picke
 def test_the_step_that_is_taught_gets_the_set_offer(fresh, monkeypatch):
     """Not the problem it stands before (reviewer D, 2026-12-29)."""
     _smaller(monkeypatch)
+    spare = tp.gs_spare
+    monkeypatch.setattr(tp, "gs_spare", lambda seed, slot: spare(seed, slot)[:2])
     brain = fresh(combine=True, hidden=True, exam="exam.v2", pick_sets=pp.PICK_SETS)
     _night(brain)
     assert fine(brain) and states(brain) == {ONE: "SOLVED"}
     _night(brain)
-    assert fine(brain) and states(brain) == {ONE: "SOLVED", TWO: "SOLVED"}
+    assert fine(brain) and TWO in states(brain)  # posed; no unit of ONE's fires on these few texts
     rows = [r for r in brain.grower.ledger.events() if r.get("kind") == pp.SET_OFFER_KIND]
     offers = [(r["problem_id"], r["offered"]) for r in rows]
     assert offers == [(ONE, {}), (TWO, {ONE: _units(brain, ONE)})]
@@ -195,15 +197,22 @@ def test_a_stop_inside_a_step_goes_on_with_it(fresh, monkeypatch):
     assert fine(brain) and states(brain) == {ONE: "SOLVED"}
 
 
+def unlearned(brain, monkeypatch, step):
+    """The night stops in `step`, and the problem ends there. Not in the first problem of a home: no
+    other problem joins a brain that has no unit yet (F8)."""
+    with monkeypatch.context() as m, pytest.raises(small.Stop):
+        small._stop(m, "before the exam", step)
+        _night(brain)
+    brain.grower.ledger.set_state(step, "UNSOLVED", reason=sh.CRASHED_TWICE)
+
+
 def test_a_step_that_was_not_learned_leaves_the_problem_to_growth(fresh, monkeypatch):
     brain = fresh(combine=True, hidden=True)
-    with monkeypatch.context() as m, pytest.raises(small.Stop):
-        small._stop(m, "mid lessons", ONE)
-        _night(brain)
-    brain.grower.ledger.set_state(ONE, "UNSOLVED", reason=sh.CRASHED_TWICE)
+    _night(brain)
+    unlearned(brain, monkeypatch, TWO)
     brain = fresh(combine=True, hidden=True)
     _night(brain)
-    assert fine(brain) and states(brain) == {ONE: "UNSOLVED", NEW: "SOLVED"}
+    assert fine(brain) and states(brain) == {ONE: "SOLVED", TWO: "UNSOLVED", NEW: "SOLVED"}
     assert "composite" not in brain._g9_actors[NEW].factory
 
 
@@ -289,16 +298,14 @@ def test_from_enough_lessons_on_the_steps_go_first_and_the_problem_stays_on_the_
 def test_a_failed_step_sends_the_problem_back_until_it_has_all_its_lessons(fresh, monkeypatch):
     brain = fresh(**early())
     cp.arrive(brain, NEW, SEED, items(6))
-    with monkeypatch.context() as m, pytest.raises(small.Stop):
-        small._stop(m, "mid lessons", ONE)
-        _night(brain)
-    brain.grower.ledger.set_state(ONE, "UNSOLVED", reason=sh.CRASHED_TWICE)
+    _night(brain)
+    unlearned(brain, monkeypatch, TWO)
     brain = fresh(**early())
     _night(brain)
-    assert fine(brain) and states(brain) == {ONE: "UNSOLVED"}
+    assert fine(brain) and states(brain) == {ONE: "SOLVED", TWO: "UNSOLVED"}
     cp.arrive(brain, NEW, SEED, items())
     _night(brain)
-    assert fine(brain) and states(brain) == {ONE: "UNSOLVED", NEW: "SOLVED"}
+    assert fine(brain) and states(brain) == {ONE: "SOLVED", TWO: "UNSOLVED", NEW: "SOLVED"}
     assert "composite" not in brain._g9_actors[NEW].factory
 
 

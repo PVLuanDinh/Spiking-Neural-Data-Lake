@@ -98,7 +98,6 @@ def test_a_group_is_read_again_only_where_something_it_uses_moved(marked, reads)
 
     changes = {
         "a vote": lambda: _change_unit(pop, own[0], out=tuple(w + 0.5 for w in unit.out)),
-        "a threshold": lambda: _change_unit(pop, own[0], threshold=unit.threshold * 2),
         "a feed column": louder,
         "a return weight": lambda: port.weights.__setitem__(row, held * 0.5),
     }
@@ -108,6 +107,11 @@ def test_a_group_is_read_again_only_where_something_it_uses_moved(marked, reads)
         _, took = check()
         assert took == [(len(own), n), alarm()], name
         put_back()
+    assert check()[0] == before
+    _change_unit(pop, own[0], threshold=unit.threshold * 2)  # fixed at birth
+    with pytest.raises(ValueError, match="frozen target semantics changed"):
+        check()
+    put_back()
     assert check()[0] == before
 
     weights = actor.reader.reservoir_of().w_in
@@ -134,7 +138,7 @@ def test_a_group_s_answer_that_moved_unseen_is_loud(marked):
     saved.check_groups(*ask)
     _, items, *_ = saved.heard[GROUP]
     first = next(iter(items))
-    items[first][0] = LABELS[LABELS.index(items[first][0]) ^ 1]
+    items[first][0] = next(a for a in LABELS if a != items[first][0])
     with pytest.raises(sr.SavedReadsMissed, match=GROUP):  # a full read holds all against them
         saved.check_groups(*ask, full=True)
 
@@ -186,7 +190,13 @@ def test_the_groups_count_their_own_checks_side_by_side(marked, reads):
     ask, n, pop = ({GROUP: actor}, {GROUP: texts}, {GROUP: said}), len(texts), actor.population
     alarm, saved = len({tuple(s) for s in said}), sr.SavedReads(beside=2)
     saved.beside = 0
-    deaf = next(u for u in pop.units if GROUP not in (pop.scopes.get(u.unit_id) or (GROUP,)))
+    deaf = next(
+        k for k, u in enumerate(pop.units) if GROUP not in (pop.scopes.get(u.unit_id) or (GROUP,))
+    )
+
+    def louder(by):
+        for line in pop.feed:
+            line[deaf] += by
 
     def check():
         reads.clear()
@@ -195,9 +205,9 @@ def test_the_groups_count_their_own_checks_side_by_side(marked, reads):
 
     assert check() == check() == (n + alarm, 2)  # nothing changed in between: it shows nothing
     for left in (1, 0):
-        _change_unit(pop, deaf.unit_id, threshold=deaf.threshold * (3 - left))
+        louder(0.5)
         assert check() == (n + alarm, left)
-    _change_unit(pop, deaf.unit_id, threshold=deaf.threshold)
+    louder(-1.0)
     assert check() == (alarm, 0)
 
 
