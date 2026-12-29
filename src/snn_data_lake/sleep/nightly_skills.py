@@ -495,6 +495,8 @@ class NightlySkills:
         self._exemplars = {}  # name -> [<=150 signature vectors] (the router build set)
         self._router_order = []  # consolidation order (band alignment across reloads)
         self._pending = {}  # name -> raw npz dict, applied when the domain is built
+        self._left_out = set()  # names whose record stays as saved, not used in this process
+        self._unrouted = []  # names in the saved router order whose exemplars could not be read
         self.meta = SpikingCuriosityDrive(seed=self.seed)
         self._curio_log = []  # bounded chronological [(name, error)] -> drive replay
         self._last = {}  # name -> last cycle studied (staleness guard)
@@ -691,6 +693,7 @@ class NightlySkills:
             return True
         except Exception as exc:
             _say(f"[nightly-skills] '{name}' stays as saved, left out of this process ({exc!r})")
+            self._left_out.add(name)
             return False
 
     def _restore_domain(self, name, d, z, small=False):
@@ -798,7 +801,8 @@ class NightlySkills:
             "cycle": int(self._cycle),
             "last": {k: int(v) for k, v in self._last.items()},
             "curio_log": [[n, float(e)] for n, e in self._curio_log],
-            "router_order": list(self._router_order),
+            "router_order": self._router_order
+            + [n for n in self._unrouted if n not in self._router_order],
             "domains": doms,
             "autotelic": {
                 "labels": {f"{s},{g}": int(a) for (s, g), a in self._auto_labels.items()},
@@ -865,10 +869,17 @@ class NightlySkills:
         self._spawned_dids = set(int(x) for x in st.get("spawned_dids", []))
         self._pending = {}
         try:
-            self._pending_ow = _load_arrays(_skill_state("open_world"))
+            z = _load_arrays(_skill_state("open_world"))
+            if z is not None and not len(z["dids"]) == len(z["cents"]) == len(z["counts"]):
+                raise ValueError("its lists are not of one length")
+            if z is not None:
+                int(z["pos"])
+            self._pending_ow = z
         except Exception as exc:  # no discovery in this process, so save() can't write over it
             _say(f"[nightly-skills] skills/open_world.npz stays as saved, not loaded: {exc!r}")
+            self._pending_ow = None
             self._ow_batch = 0
+            self._left_out.add("open_world")
         # Names come from the summary's saved domains, not the fixed seed roster, so a discovered-N
         # skill's readout is found. The open-world dids are added too: a
         # crash after save()'s array writes but before its summary write leaves a spawned domain's
@@ -882,6 +893,7 @@ class NightlySkills:
             except Exception as exc:
                 # an unreadable one skips itself only; `_restored` keeps it from being written over
                 _say(f"skills/{name}.npz not loaded: {exc!r}")
+                self._left_out.add(name)
                 continue
             if z is None:
                 continue
@@ -891,7 +903,9 @@ class NightlySkills:
                 # ndarray.tolist(), not a per-element float() loop over a (150, 64) array (P7).
                 # float64 -> python float is exact, so this is the identical nested list.
                 self._exemplars[name] = ex.tolist()
-        order = [n for n in st.get("router_order", []) if self._exemplars.get(n)]
+        saved = st.get("router_order", [])
+        order = [n for n in saved if self._exemplars.get(n)]
+        self._unrouted = [n for n in saved if not self._exemplars.get(n)]
         if order:
             self._router_order = order
             if self._lake is not None:  # re-entrant load(): drop the open index so the rebuild
@@ -1065,6 +1079,8 @@ class NightlySkills:
             self.save()
         except Exception as exc:
             errors.append(f"save: {exc!r}")
+        if self._left_out:
+            out["left_out"] = sorted(self._left_out)
         if errors:
             out["errors"] = errors
         return out
