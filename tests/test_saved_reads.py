@@ -815,21 +815,23 @@ def test_practice_in_pieces_ends_the_same_with_the_limited_check(monkeypatch):
 
 
 def test_beside_a_group_the_plain_problems_stay_limited(monkeypatch):
-    """A problem made of others is read in full, on its own; it no longer sends the rest there."""
-    owner = SimpleNamespace(_g9_saved=object(), _g9_actors={}, _practice_rest=None)
+    """A problem made of others has a check of its own; the rest stays limited beside it."""
+    last = SimpleNamespace(last={"full": "asked"})
+    owner = SimpleNamespace(_g9_saved=last, _g9_actors={}, _practice_rest=None)
     for pid, more in ((ONE, {}), (TWO, {}), ("group", {"composite": {}})):
         owner._g9_actors[pid] = SimpleNamespace(factory={"seed": 1, **more})
     asked = []
     owner._g9_saved_outputs = lambda actors, pids, full: (
         asked.append((pids, full)) or {p: ([], (True,)) for p in pids}
     )
+    owner._g9_group_outputs = lambda actors, pids, full, own: asked.append((pids, full, own)) or {}
     adapter = SimpleNamespace(
         _require_engine=lambda: ({"owner": owner}, None), _registry=lambda o: {}
     )
     many = growth_loop.CanonicalGrowthAdapter.held_items_many
     held = [(ONE, 1), ("group", 1), (TWO, 1)]
     assert many(adapter, held, True) == {ONE: (True,), TWO: (True,)}
-    assert asked == [([ONE, TWO], True)]
+    assert asked == [([ONE, TWO], True), (["group"], True, True)]
 
 
 def test_the_live_home_refuses_the_limited_check(monkeypatch):
