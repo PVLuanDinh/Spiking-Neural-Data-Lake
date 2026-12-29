@@ -893,8 +893,7 @@ class Pieces:
 
 #: `Brain.relearn_posed` refuses these about one problem, before any lesson
 NOT_LEARNABLE = tuple(
-    f"RELEARN_{name}:"
-    for name in ("CHAT_HELD", "GROUP", "PARTS", "OPEN", "INSTALLED", "SETS", "SAME_AGAIN")
+    f"RELEARN_{name}:" for name in ("CHAT_HELD", "GROUP", "PARTS", "INSTALLED", "SAME_AGAIN")
 )
 
 

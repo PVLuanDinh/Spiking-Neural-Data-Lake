@@ -130,7 +130,7 @@ CORRECT_OPS = ("correct", "correct_held")
 #: the rule step (docs/handoff/rule-correction-1228/DESIGN-1228-r2.md): the teacher names a case by words, and every
 #: saved text of it gets the new answer in one row. Same expiry, same lock.
 RULE_OPS = ("correct_rule", "correct_rule_held", "correct_rule_undo")
-#: LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1228-r6.md): a problem whose saved reader was refused at a restart was
+#: LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1229-r7.md): a problem whose saved reader was refused at a restart was
 #: taught its journaled lessons again (`relearn`), or tried and failed its check (`relearn_failed`). Records, not
 #: recipes: boot never repeats the lessons. P3 DISPOSITION (2026-12-28): no live caller (RELEARN_LIVE); expires 2027-02-28.
 RELEARN_OPS = ("relearn", "relearn_failed")
@@ -338,11 +338,16 @@ def _relearn_ok(value):
 
     keys = {"op", "problem_id", "check", "attempts", "saved"}
     early = value["op"] == "relearn_failed" and "why" in value  # it ended before its check
+    if value["op"] == "relearn" and "open" in value:  # an unsolved problem has passed no check yet
+        value = dict(value)
+        if value.pop("open") is not True or value.get("check", 0) is not None:
+            return False
+        value["check"] = [0, 1]
     if early:
         value = dict(value)
         if (
             type(value.pop("why")) is not str
-            or [value.get("check"), value.get("saved")] != [None] * 2
+            or [value.get("check", 0), value.get("saved", 0)] != [None] * 2
         ):
             return False
         value |= {"check": [0, 1], "saved": [0, 1]}

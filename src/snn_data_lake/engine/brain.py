@@ -8239,15 +8239,15 @@ class Brain:
                 people = self._g9_population
                 people.scopes = granted_scopes(people.scopes, value)
                 staged._g9_carriers = self._g9_carrier_map(actors)
-            # shared-admit row (y) r1: apply refuses a shared admit while any actor is refused, so
-            # such a row was written while its owner was live. Replaying it needs the owner's
-            # factory, which the refused carrier holds: OWED (dated 2026-12-07); until it is built
-            # the boot refuses by name rather than skip a population-changing row
-            _need(
-                not (value["op"] == "admit" and "population_admit" in value),
-                f"SHARED_ADMIT_REPLAY_OWNER_REFUSED: {pid}'s carrier is refused; its shared admit "
-                "row cannot replay without the owner's factory (owed)",
-            )
+            if value["op"] == "admit" and "population_admit" in value:
+                # written while its owner was live: the units join as recorded, with the factory of the
+                # owner's own bind row in place of the refused carrier's
+                born = self._g9_birth_records()
+                self._g9_admit_labels(actors, value, {u.unit_id for u in self._g9_population.units})
+                restaged, self._g9_population = self._g9_population_admit(actors, value, born)
+                actors.clear()
+                actors.update(restaged)
+                staged._g9_carriers = self._g9_carrier_map(actors)
         if pid in self._g9_refused:
             # never applied to a refused actor; the event stays in the lake for `relearn_posed`
             entry = self._g9_refused[pid]
@@ -8305,23 +8305,7 @@ class Brain:
             actors[pid] = actor
         elif op == "admit":
             _need(pid in actors, "admission before actual posed owner binding")
-            from snn_data_lake.gates.unit_label_gate import require_admissible
-            from snn_data_lake.readout.taught_problems import growth_refusal
-
-            new_rows = [
-                r
-                for r in value["birth_rows"]
-                if r["unit_id"] not in {u.unit_id for u in actors[pid].units}
-            ]
-            known = {u.unit_id for actor in actors.values() for u in actor.units}
-            known |= self._g9_refused_unit_ids()
-            # This is the existing pure G7 label/provenance contract, not a re-run
-            # of its deciding campaign or an invented runtime AdmissionTicket.
-            require_admissible(
-                new_rows,
-                resolve_problem=lambda p: growth_refusal(p) is None,
-                known_unit=lambda uid: uid in known,
-            )
+            self._g9_admit_labels(actors, value, {u.unit_id for u in actors[pid].units})
             if "population_admit" in value:  # shared-admit row (y): as decided at apply
                 _need(self._g9_population is not None, "a shared admit row needs the population")
                 restaged, self._g9_population = self._g9_population_admit(actors, value, born)
@@ -8359,6 +8343,31 @@ class Brain:
             late.append(pid)
             return
         staged._g9_carriers = self._g9_carrier_map(actors)
+
+    def _g9_admit_labels(self, actors, value, held):
+        """An `admit` row at boot: the pure G7 label/provenance contract of its units beyond `held`, not a re-run
+        of its deciding campaign or an invented runtime AdmissionTicket."""
+        from snn_data_lake.gates.unit_label_gate import require_admissible
+        from snn_data_lake.readout.taught_problems import growth_refusal
+
+        known = {u.unit_id for actor in actors.values() for u in actor.units}
+        known |= self._g9_refused_unit_ids()
+        require_admissible(
+            [r for r in value["birth_rows"] if r["unit_id"] not in held],
+            resolve_problem=lambda p: growth_refusal(p) is None,
+            known_unit=lambda uid: uid in known,
+        )
+
+    def _g9_bound_factory(self, problem_id):
+        """The factory of a problem's own bind row in the lake."""
+        from snn_data_lake.substrate.learner_events import scan_learner_events
+
+        for event in scan_learner_events(("posed_problem",))[0]:
+            if event["target"] == problem_id:
+                value = json.loads(event["source"])
+                if value["op"] == "bind":
+                    return value["factory"]
+        raise RuntimeError(f"no bind row of {problem_id}")
 
     def _g9_port_join(self, actors, factory, born, *, replay=False):
         """Multi-problem port step 2d-i (A+B 21:56Z; part 2 plan r1 22:09Z): a second bind JOINS
@@ -8951,9 +8960,10 @@ class Brain:
             return self._correct_apply(value | {"teacher": teacher, "time": time})
 
     def relearn_posed(self, problem_id):
-        """LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1228-r6.md): a solved problem whose saved reader was
+        """LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1229-r7.md): a problem whose saved reader was
         refused at a restart is taught its journaled lessons again, on the same units, and must pass the whole check
-        it was solved by; its corrections are repeated after it. No unit is born or changed. The lessons run on a
+        it was solved by; its corrections are repeated after it. An unsolved one passed no check yet: each exam on
+        record since its last units must come out with the same wrong answers. No unit is born. The lessons run on a
         stand-in without the lock; the live brain is touched only at the end, under the lock: the solved groups that
         hear the problem are asked, then the swap. In practice in pieces there is a stop after each lesson and text. A
         failed check writes a `relearn_failed` row and raises, and the problem stays refused. Any no-forgetting claim
@@ -8962,6 +8972,7 @@ class Brain:
         from functools import partial
 
         from snn_data_lake.growth.growth_loop import held_items, level_passed, practice_rest
+        from snn_data_lake.growth.set_steps import step_passed
         from snn_data_lake.readout import posed_problem as pp
         from snn_data_lake.readout.posed_problem import _need
         from snn_data_lake.readout.taught_problems import growth_problem
@@ -8973,6 +8984,9 @@ class Brain:
             )
             entry, rows = self._relearn_entry(problem_id), self._relearn_rows(problem_id)
             must, digests = self._relearn_snapshots(problem_id)
+            own = [v for _, v in rows if v["problem_id"] == problem_id]
+            solved = any(v["op"] == "solved" for v in own)
+            step, recorded = self._relearn_record(problem_id, own)
             start, born, shared = self._relearn_state(), self._g9_birth_records(), None
             if self._g9_population is not None:
                 shared = self._g9_population.state()
@@ -9011,8 +9025,13 @@ class Brain:
 
         # a web group, or a group that no night built, was solved by its mark alone, asked below
         exam = not comp or built
+        asked = []  # an unsolved problem's finished exams since its last units, as they come out now
 
         def check(actor):
+            if not solved:
+                reads = pp.relearn_reads(actor, None, rest)
+                asked.append([[a, label] for a, label in reads if a != label])
+                return len(reads), len(asked[-1])
             return pp.relearn_check(actor, said if comp else None, rest) if exam else (0, 0)
 
         def digest(actor):  # as of a solve snapshot, which is written just before the solved mark
@@ -9045,6 +9064,9 @@ class Brain:
         try:
             rights = stand._relearn_lessons(problem_id, rows, shared, check, said, at_solve)
             done = stand._g9_actors[problem_id]
+            if not solved and shared is not None and stand._g9_population is not None:
+                # its own return weights learn with it, and the lessons since the last save are in none today
+                shared = self._relearn_weights(shared, stand._g9_population, done.segment_ids())
             today = None if shared is None else pp.GrownPopulation.from_state(shared)
             _need(
                 (today is None) == (stand._g9_population is None)
@@ -9057,7 +9079,17 @@ class Brain:
             )
             state = done.state_dict(bind=True)
             tried = pp.PosedActor.restore(state, born, stand._reservoir_of, population=today)
-            read, wrong = solve["check"] if solve else check(tried)
+            finished = solved or self._relearn_finished(tried)
+            read, wrong = solve["check"] if solve else check(tried) if finished else (0, 0)
+            if recorded and not solved:
+                # the record may start later (a batch that was paid and never joined), and a stop may
+                # have come before the row of the last one
+                was, n = [[w[1:] for w in row["wrong"]] for row in recorded], len(recorded)
+                _need(
+                    was in (asked[-n:], asked[-n - 1 : -1]),
+                    f"RELEARN_ATTEMPTS: the exams on record had {[len(w) for w in was]} wrong answers, now "
+                    f"there are {[len(w) for w in asked]}, or other ones",
+                )
             if solve and exam:  # corrected: its new texts are asked once more, now on today's units
                 there, here = (
                     pp.relearn_reads(a, said if comp else None, rest) for a in (done, tried)
@@ -9074,8 +9106,13 @@ class Brain:
                 self._g9_mark_append({**value, "why": str(exc), **at})
             raise pp.PosedRefused(f"RELEARN_FAILED: {exc}") from exc
         good = wrong <= (pp.COMBINED_WRONG if comp else 0)
-        rights, passed = [*rights, good], good
-        if pp.growth_exam(tried.factory) == "exam.v2":
+        rights, passed = [*rights, good] if finished else rights, good
+        if not solved:
+            passed = True
+        elif step is not None:  # given a set: the attempts before the kept one were made on copies
+            rights = [*step["earlier"], good]
+            passed = step_passed(rights) is True
+        elif pp.growth_exam(tried.factory) == "exam.v2":
             try:
                 passed = level_passed(rights, fifth=len(rights) > 4) is True
             except ValueError:  # a fifth attempt, but not after the fourth alone was wrong
@@ -9093,7 +9130,7 @@ class Brain:
         must |= {i for i, turns in enumerate(texts) if turns in fixed}  # with its newest answer
         lost = sorted(i for i in must if not (i < len(saved) and saved[i]))
         stand._g9_actors = {problem_id: tried}
-        value = {"problem_id": problem_id, "attempts": rights}
+        value = {"problem_id": problem_id, "attempts": rights} | ({} if solved else {"open": True})
         value["saved"] = [sum(saved), len(saved)]
         same = None
         if digests and not comp:
@@ -9120,40 +9157,55 @@ class Brain:
                 if set(stand._g9_actors[c].factory["composite"]["parts"]) <= set(stand._g9_actors)
                 and stand._g9_composite_retire_check(c, {})[1] is not None
             ]
-            if comp:
+            if comp and solved:
                 asked, moved = stand._g9_composite_retire_check(problem_id, {})
                 groups += [problem_id] if moved else []
                 if not exam:  # its mark is the whole check
                     read, wrong = max(asked, 1), len(moved[1].get("changed", [0])) if moved else 0
+            if self._g9_population is not None and shared != self._g9_population.state():
+                groups += self._relearn_heard(shared)
             unmoved()
-            value["check"] = [wrong, read]
+            value["check"] = [wrong, read] if solved else None
             if not passed or lost or groups:
                 value |= {"lost": lost, "groups": groups}
+                if value.pop("open", False):
+                    value |= {"why": "RELEARN_HEARD", "saved": None}
                 self._g9_mark_append({"op": "relearn_failed", **value, **at})
                 _need(
                     False,
                     f"RELEARN_FAILED: {problem_id} got {wrong} of {read} check texts wrong (attempts right: "
-                    f"{rights}; saved texts right when it was solved and wrong now: {lost}; solved groups "
+                    f"{rights}; saved texts right when it was solved and wrong now: {lost}; solved problems "
                     f"whose answers changed: {groups}); it stays refused",
                 )
             population, chat = self._g9_population, self._g9_chat_digest()
+            kept = None
+            if population is not None and shared != population.state():
+                # an unsolved one's own return weights, taken back if this ends before its row
+                kept, population.learned.weights = population.learned.weights, []
+                population.learned.weights += shared["learned"]["weights"]
+                start["population"] = self._g9_sha(shared)
             try:
-                actor = pp.PosedActor.restore(
-                    state, born, self._reservoir_of, population=population
+                try:
+                    actor = pp.PosedActor.restore(
+                        state, born, self._reservoir_of, population=population
+                    )
+                finally:  # `restore` switches the out-of-trial guard off, for a copy; this is the live one
+                    if population is not None:
+                        population.judged = False
+                if actor.factory["population_origin"] == "born":
+                    self._g9_reconcile([problem_id])
+                value |= {"op": "relearn", "was": self._relearn_keep(problem_id, entry["carrier"])}
+                value |= {"reader": actor._learner_mark(), "saved_was": was, "same_as_solved": same}
+                value["failed_before"] = failed
+                _need(  # chat may have learned during the lessons, but the try itself moves nothing
+                    self._relearn_state() == start and self._g9_chat_digest() == chat,
+                    "RELEARN_SWAP: today's units took the reader and something else changed",
                 )
-            finally:  # `restore` switches the out-of-trial guard off, for a copy; this is the live one
-                if population is not None:
-                    population.judged = False
-            if actor.factory["population_origin"] == "born":
-                self._g9_reconcile([problem_id])
-            value |= {"op": "relearn", "was": self._relearn_keep(problem_id, entry["carrier"])}
-            value |= {"reader": actor._learner_mark(), "saved_was": was, "same_as_solved": same}
-            value["failed_before"] = failed
-            _need(  # chat may have learned during the lessons, but the try itself moves nothing
-                self._relearn_state() == start and self._g9_chat_digest() == chat,
-                "RELEARN_SWAP: today's units took the reader and something else changed",
-            )
-            eid = self._g9_mark_append(value)
+                eid = self._g9_mark_append(value)
+            except BaseException:
+                if kept is not None:
+                    population.learned.weights = kept
+                raise
             try:
                 actor.factory = {**actor.factory, "relearned": [*again, eid]}
                 self._g9_guard({problem_id: actor})
@@ -9218,12 +9270,66 @@ class Brain:
             and self._g9_actors[p].reader.solved is None
         ]
         _need(not away, f"RELEARN_PARTS: {away} not here or not solved; they come first")
-        _need("solved" in ops, "RELEARN_OPEN: only a problem that was solved is learned again")
         _need("consolidate" not in ops, "RELEARN_INSTALLED: this reader was installed, not taught")
-        _need(
-            "grant" not in ops, "RELEARN_SETS: a problem given another's units is not learned again"
-        )
         return rows
+
+    def _relearn_record(self, problem_id, own):
+        """What stands on record about the attempts since the problem's last units: (the report of the kept
+        attempt if these were another problem's, else None; the finished exams, oldest first)."""
+        units = [v["op"] for v in own if v["op"] in ("bind", "admit", "grant")]
+        if units[-1] == "grant":
+            commits = self._g9_closed_commits.get(problem_id) or [{"report": {}}]
+            step = commits[-1]["report"].get("step")
+            return step, [] if step is None else [step["check"]]
+        ledger = getattr(getattr(self, "grower", None), "ledger", None)
+        exams = []
+        for row in ledger._problem_rows(problem_id) if ledger is not None else ():
+            if row["op"] == "spend" and row["units"]:
+                exams = []
+            elif row["op"] == "attempt" and "wrong" in (row.get("check") or {}):
+                exams.append(row["check"])
+        return None, exams
+
+    @staticmethod
+    def _relearn_finished(actor):
+        """Whether the last lesson of an unsolved reader ended an attempt that an exam judges."""
+        from snn_data_lake.readout import posed_problem as pp
+
+        return bool(
+            pp.growth_exam(actor.factory)
+            and actor.teaches
+            and not actor.teaches % pp.exam_lessons(actor.factory)
+        )
+
+    @staticmethod
+    def _relearn_weights(today, stand, units):
+        """`today` (a population state) with the return weights of `units` that the lessons on `stand` gave."""
+        learned = stand.learned
+        if learned is None or today["learned"] is None:
+            return today
+        keys = [json.dumps(r, sort_keys=True) for r in learned.rows]
+        own = {k: w for k, r, w in zip(keys, learned.rows, learned.weights) if r["target"] in units}
+        out = copy.deepcopy(today)
+        out["learned"]["weights"] = [
+            own.get(json.dumps(r, sort_keys=True), w)
+            for r, w in zip(out["learned"]["rows"], out["learned"]["weights"], strict=True)
+        ]
+        return out
+
+    def _relearn_heard(self, population):
+        """The solved problems whose held answers would change on `population` (a state): today's units with an
+        unsolved problem's own return weights learned again."""
+        from snn_data_lake.growth.growth_loop import practice_rest
+
+        solved = [p for p, a in self._g9_actors.items() if a.reader.solved is not None]
+        copies, people = self._g9_copy_slice(list(self._g9_actors))
+        people.learned.weights[:] = population["learned"]["weights"]
+        lost = []
+        for pid in solved:
+            now, then = (self.held_output_record(pid, actors=a) for a in (self._g9_actors, copies))
+            lost += [pid] if now["digest"] != then["digest"] else []
+            practice_rest(self, long=True)
+        return lost
 
     def _relearn_state(self):
         """What the lessons rest on, and the other readers, as digests: none may change meanwhile."""
@@ -9285,10 +9391,16 @@ class Brain:
         units_at = max(
             k
             for k, (_, v) in enumerate(rows)
-            if v["problem_id"] == problem_id and v["op"] in ("bind", "admit")
+            if v["problem_id"] == problem_id and v["op"] in ("bind", "admit", "grant")
         )
         fixes = ("correct", "correct_rule", "correct_rule_undo")
         corrected = any(v["problem_id"] == problem_id and v["op"] in fixes for _, v in rows)
+        # an unsolved problem's finished exams are compared under exam.v1 too
+        exams = (
+            ("exam.v2",)
+            if any(v["problem_id"] == problem_id and v["op"] == "solved" for _, v in rows)
+            else ("exam.v1", "exam.v2")
+        )
         rights, begun = [], False
         for k, (event, value) in enumerate(rows):
             practice_rest(self)
@@ -9319,7 +9431,7 @@ class Brain:
                 at_solve(actors[pid])  # later the exam's own labels are not all right any more
             if op == "teach":
                 factory, taught = actors[pid].factory, actors[pid].teaches
-                exam = pp.growth_exam(factory) == "exam.v2" and k > units_at
+                exam = pp.growth_exam(factory) in exams and k > units_at
                 if (
                     exam and begun and not taught % pp.exam_lessons(factory)
                 ):  # an attempt is over and another begins
@@ -10008,18 +10120,26 @@ class Brain:
         """Shared-admit row (y) r1: (staged actors, staged population) for an admit onto the shared
         population: the admitting actor is built on its own new segment, its new units are appended
         to a copy of the population (`_with_units`, `_join`'s order), and every actor is restaged on
-        it. New objects only; the live registry is untouched until the commit installs them."""
+        it. New objects only; the live registry is untouched until the commit installs them. An owner
+        that was refused at this boot is not in `actors`: only its units join."""
         from snn_data_lake.readout.posed_problem import (
             PosedActor,
             _with_units,
             population_prefix_holds,
+            units_from_rows,
         )
 
-        pid = value["problem_id"]
-        old = actors[pid]
+        old = actors.get(value["problem_id"])
         held = {u.unit_id for u in self._g9_population.units}
         new_ids = [r["unit_id"] for r in value["units"] if r["unit_id"] not in held]
-        own = PosedActor(old.admit_factory(value, old.segment_ids()), born, self._reservoir_of)
+        if old is not None:
+            factory = old.admit_factory(value, old.segment_ids())
+        else:  # which outputs may learn is its reader's matter, and that is not here
+            segment = {k: value[k] for k in ("units", "birth_rows", "w_feed", "attachments")}
+            outs = units_from_rows(value["units"], len(self.brain._ixn.responses))
+            factory = {**self._g9_bound_factory(value["problem_id"]), **segment}
+            factory["out_eligible"] = [[True] * len(u.out) for u in outs]
+        own = PosedActor(factory, born, self._reservoir_of)
         population = _with_units(self._g9_population, own.population, new_ids)
         population_prefix_holds(self._g9_population.state(), population)
         return {p: a.admitted_onto(value, born, population) for p, a in actors.items()}, population

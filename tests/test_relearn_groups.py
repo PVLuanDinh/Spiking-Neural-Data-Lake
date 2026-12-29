@@ -1,4 +1,4 @@
-"""LEARNED AGAIN, part 2 (docs/handoff/relearn-1228/DESIGN-1228-r6.md section 6): corrected and
+"""LEARNED AGAIN, part 2 (docs/handoff/relearn-1228/DESIGN-1229-r7.md section 6): corrected and
 combined problems, and practice in pieces. Small constructed homes; bookkeeping, not a measure of
 learning."""
 
