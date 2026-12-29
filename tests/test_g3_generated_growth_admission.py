@@ -245,6 +245,29 @@ def test_consolidate_family_resolves_a_generated_id(opened, spy):
     assert spy == [pid]
 
 
+def test_the_sleep_install_reads_the_lessons_the_problem_was_taught(monkeypatch):
+    """A problem that curiosity picked was taught fewer texts than this process's list holds."""
+    from types import SimpleNamespace
+
+    from snn_data_lake.engine.brain import Brain
+    from snn_data_lake.readout import posed_problem as pp
+
+    seen = []
+
+    def certificate(actor, episodes, labels):
+        seen.append((episodes, labels))
+        raise _Stop
+
+    monkeypatch.setattr(pp, "consolidate_certificate", certificate)
+    schedule = [[[["a", "probe", "+"]], [["b", "probe", "-"]]]]
+    factory = {"problem_id": "ii.xor", "seed": 0, "engine_binding": {"schedule": schedule}}
+    actor = SimpleNamespace(factory=factory, consolidate_check=lambda: None)
+    actor.first_round = lambda: pp.PosedActor.first_round(actor)
+    with pytest.raises(_Stop):
+        Brain.consolidate_posed(_brain_stub({"ii.xor": actor}), "ii.xor", night=0)
+    assert seen == [([[("a", "probe", None)], [("b", "probe", None)]], ["+", "-"])]
+
+
 def test_retire_family_resolves_and_refuses(opened, spy, monkeypatch):
     from types import SimpleNamespace
 

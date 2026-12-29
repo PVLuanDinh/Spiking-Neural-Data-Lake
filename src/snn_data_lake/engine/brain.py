@@ -1104,7 +1104,7 @@ class Brain:
         # expires 2027-02-28. Adopted = Luan's yes to live taught growth, with a worker so the tick returns
         # fast; declined or lapsed = this argument and that function are removed.
         self._night_practice, self._practice_fault = night_practice, None
-        self._relearn_moved = {}
+        self._relearn_moved, self._relearn_refused = {}, {}
         self._practice_bytes = 0  # what this night's practice wrote (`_practice_wrote`)
         # `practice_live`: the three rules a living brain's practice needs (`_practice_start`): limits on what
         # it writes, pieces only, and a thread of its own, so the tick returns at once. P3 DISPOSITION, dated
@@ -5650,10 +5650,11 @@ class Brain:
             out["harness_settings"] = dict(self._harness_settings)
         if self._night_practice is not None:
             out["night_practice"] = {"fault": self._practice_fault}
-            if (
-                self._relearn_moved
-            ):  # {problem: what moved, each night in a row that it was not learned again}
-                out["night_practice"]["not_learned_again"] = dict(self._relearn_moved)
+            # {problem: what moved, each night in a row that it was not learned again}, kept over a restart
+            if moved := {p: w for p, w in self._relearn_moved.items() if p in self._g9_refused}:
+                out["night_practice"]["not_learned_again"] = moved
+            if self._relearn_refused:  # {problem: why it can't be, or failed its check}, last night
+                out["night_practice"]["can_not_be_learned_again"] = dict(self._relearn_refused)
             if self._practice_live:
                 out["night_practice"] |= {
                     "waits": self._practice_waits,
@@ -5811,11 +5812,13 @@ class Brain:
         save_state(PRACTICE_STATE, {"total": self._practice_total, "piece_from": piece_from})
 
     def _practice_restore(self):
-        """At boot: the home's total. A piece that was killed counts all the lake grew since it started."""
+        """At boot: the home's total. A piece that was killed counts all the lake grew since it started.
+        And the nights that disturbed `relearn_posed`."""
         from snn_data_lake.substrate.home import load_state
 
         if self._append_budget is None:  # nothing is kept, or nothing counts: no practice
             return
+        self._relearn_moved = load_state(RELEARN_STATE) or {}
         kept = load_state(PRACTICE_STATE)
         if kept is None:
             return
@@ -8572,7 +8575,6 @@ class Brain:
         from snn_data_lake.growth import capacity_certificate as cc
         from snn_data_lake.readout import posed_problem as pp
         from snn_data_lake.readout.posed_problem import _need, reader_d1
-        from snn_data_lake.readout.taught_problems import growth_problem
 
         _need(
             not self._g9_on_live_home(),
@@ -8596,7 +8598,7 @@ class Brain:
             over[problem_id] = over.get(problem_id, 0) + 1
             return None
         counts["consolidate_nights"][night] = spent + 1
-        (epoch,) = growth_problem(problem_id).teach_epochs(actor.factory["seed"], 1)
+        epoch = actor.first_round()
         episodes = [[(t.text, t.role, None) for t in ep] for ep in epoch]
         labels = [ep[-1].label for ep in epoch]
         diag, record = pp.consolidate_certificate(actor, episodes, labels)
@@ -13611,6 +13613,8 @@ del _name, _fn
 RUN_ENV_STATE = "run_env.json"
 #: what night practice wrote in this home's life (`Brain._practice_keep`)
 PRACTICE_STATE = "night_practice.json"
+#: {problem: what moved, each night in a row that `relearn_posed` was disturbed} (instruments/shared_home.py)
+RELEARN_STATE = "relearn_moved.json"
 _THREAD_ENV_VARS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
 _RUN_ENV_KEYS = ("platform", "python", "free_threaded", "torch", "torch_threads", *_THREAD_ENV_VARS)
 

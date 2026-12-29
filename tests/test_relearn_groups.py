@@ -176,6 +176,10 @@ def test_in_pieces_the_brain_lives_between_the_lessons(how, monkeypatch):
             assert list(brain._g9_refused) == [A] and "relearn" not in json.dumps(_ops(A))
             (told,) = brain.state()["night_practice"]["not_learned_again"][A]
             assert "population" in told and brain._practice_fault is None
+            _close_for_restart(brain)
+            practice = sh.night_practice([], 0, piece=1, relearn=True)
+            brain = _again(brain, multi_problem_port=True, night_practice=practice)
+            assert brain.state()["night_practice"]["not_learned_again"] == {A: [told]}  # still
         else:
             assert brain._g9_actors[A]._learner_mark() == was and not brain._g9_refused
         brain.close()

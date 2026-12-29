@@ -34,6 +34,7 @@ from snn_data_lake.growth.growth_loop import (
 from snn_data_lake.instruments import growth_confirm as gc
 from snn_data_lake.instruments.growth_confirm import BUDGET_KIND, K_MAX
 from snn_data_lake.readout.posed_problem import PICK_EVERY_SET, PICK_SETS
+from snn_data_lake.substrate.home import save_state
 
 #: amendment (p) 9: one row for each start of a problem's teaching, and the two ends it adds
 START_KIND = "shared_start"
@@ -919,8 +920,10 @@ def night_practice(
     is then one whose lessons arrive over time. None = the list's order (P3: owner the architecture thread, gone by
     2027-02-28 unless a list run uses it). `relearn`: a night that finds refused problems teaches one of them its
     saved lessons again (`Brain.relearn_posed`) and does nothing else (P3: off; gone by 2027-02-28 with it).
+    One that can't be, or fails its check, is no fault: `state()` names it, and the next night takes the next one.
     `combine`: a problem that two solved ones explain gets a group that hears their answers (`combined_skill`),
     before anything is grown for it."""
+    from snn_data_lake.engine.brain import RELEARN_STATE
     from snn_data_lake.instruments import combined_skill
     from snn_data_lake.readout.posed_problem import PosedRefused
     from snn_data_lake.readout.taught_problems import GS_PROBLEMS
@@ -931,21 +934,27 @@ def night_practice(
         if brain._append_budget is None:
             raise RuntimeError("NIGHT_NOT_READY: nothing counts what a night writes, so no limit")
         if relearn and brain._g9_refused:
-            moved = brain._relearn_moved
+            moved = {p: w for p, w in brain._relearn_moved.items() if p in brain._g9_refused}
+            brain._relearn_moved, brain._relearn_refused = moved, {}
             # one that the living brain disturbed three nights in a row holds up no other
             for pid in sorted(brain._g9_refused, key=lambda p: (len(moved.get(p, ())) >= 3, p)):
                 try:
                     brain.relearn_posed(pid)
                     moved.pop(pid, None)
-                    return
+                    break
                 except PosedRefused as exc:
                     if str(exc).startswith("RELEARN_MOVED:"):  # no fault, and nothing was written
                         moved.setdefault(pid, []).append(str(exc))
-                        return
-                    if not str(exc).startswith(NOT_LEARNABLE):
+                        break
+                    failed = str(exc).startswith("RELEARN_FAILED:")
+                    if not failed and not str(exc).startswith(NOT_LEARNABLE):
                         raise
-                    refusal = exc  # refused before any lesson: the next one may be learnable
-            raise refusal
+                    # no fault either (A, 2026-12-28): the live brain is as it was, and the next night goes on
+                    brain._relearn_refused[pid] = str(exc)
+                    if failed:  # its lessons ran, enough for one night
+                        break
+            save_state(RELEARN_STATE, moved)
+            return
         for name in ("_r2_fault", "_g9_refused", "_g9_unabandoned", "_g9_bracket", "_g9_trial"):
             if getattr(brain, name, None):  # `teach` would end a listed problem for good
                 raise RuntimeError(f"NIGHT_NOT_READY: {name} is set, no problem was opened")
