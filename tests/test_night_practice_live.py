@@ -17,6 +17,7 @@ from snn_data_lake.infra.cockpit import Acts, Turns
 from snn_data_lake.instruments import combined_skill
 from snn_data_lake.instruments import shared_home as sh
 from snn_data_lake.instruments.curiosity_pick import Picker
+from snn_data_lake.readout import corrections
 from snn_data_lake.readout.taught_problems import GS_PROBLEMS
 from snn_data_lake.substrate import home
 from snn_data_lake.training import many_brains as mb
@@ -373,5 +374,45 @@ def test_a_problem_picked_with_fewer_lessons_is_checked_on_those(monkeypatch):
         try:
             row = sh.lift_void(brain, "Luan: go on")
             assert sum(map(bool, had)) <= row["still_right"][ONE] <= len(had)
+        finally:
+            brain.close()
+
+
+def test_the_owners_line_lifts_a_void_end_after_the_restart(monkeypatch):
+    """From chat to the ledger; the line waits while the fault of this process stands."""
+
+    def broken(*a, **kw):
+        raise IndexError("x")
+
+    line = "lift void: the core is repaired"
+    with home.throwaway_home():
+        brain = _made(None, live=False)
+        sh.mark(brain.grower.ledger)
+        assert "no void end" in brain.respond(line, human=True)["reply"]
+        with monkeypatch.context() as m:
+            m.setattr(mb, "attempt", broken)
+            sh.teach(brain, ONE, SEED, core="many_brains.v2", **{**OLD, "exam": "exam.v2"})
+        with monkeypatch.context() as m:
+            m.setattr(brain, "corrections_off", lambda: True)
+            assert "CORRECT_LIVE" in brain.respond(line, human=True)["reply"]
+        assert not list(corrections.folder().glob("*.json"))
+        assert "Restart me first" in brain.respond(line, human=True)["reply"]
+        assert corrections.step(brain) == {}
+        (path,) = corrections.folder().glob("*.json")
+        kept = path.read_text()
+        _close_for_restart(brain)
+        brain = _made(None, live=False)
+        try:
+            ledger = brain.grower.ledger
+            assert sh.void_row(ledger)["problem_id"] == ONE
+            assert corrections.step(brain)[path.name].startswith("done: this home may learn again")
+            assert sh.void_row(ledger) is None and not path.exists()
+            (row,) = [r for r in ledger.events() if r.get("kind") == sh.VOID_LIFTED]
+            assert line in row["said"] and corrections.TEACHERS[0] in row["said"]
+            path.write_text(kept)  # a stop before the file was removed
+            assert "in effect already" in corrections.step(brain)[path.name]
+            corrections.say(line)
+            ((_, came),) = corrections.step(brain).items()
+            assert came.startswith("not changed: VOID_NONE")
         finally:
             brain.close()
