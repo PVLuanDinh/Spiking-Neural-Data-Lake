@@ -580,6 +580,7 @@ CORE = [
     "instruments.grow_on_failure",  # G3 grow on failure: a check that disagrees with the truth stays and counts as not passed
     "instruments.shared_home",  # G3 shared brain: two crashes end a problem, a kill ends it only without progress
     "instruments.curiosity_pick",  # curiosity's picker: a problem waits until one idea fits all its lessons and it holds enough
+    "instruments.combined_skill",  # skills by night: one pair of old answers that explains every lesson is found, none is not
     "instruments.hidden_step",  # hidden steps: two of them are found when one rule explains every lesson, none when no rule does
     "instruments.problem_overlap",  # guard across problems: a lost right answer is told from one that was wrong, every fixture overlaps
     "instruments.training_core_check",  # training core judge: the engine's own step passes, one weight a rounding step off and an unexposed seed refuse
