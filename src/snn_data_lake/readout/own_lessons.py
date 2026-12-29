@@ -508,7 +508,7 @@ def question(brain, pid, text):
     """The text that the neurons hear for this question, and what to say about a word that was left out. A place is
     filled only if the table has one answer whatever stands there (reviewer B). The table answers nothing."""
     events = brain.grower.ledger.events()
-    mine = names(events, pid)
+    mine, text = names(events, pid), text.rstrip("? ")
     if not mine:
         return text, ""
     at, places = _in_places(mine, text.split()), list(tp.GS_WORDS.values())

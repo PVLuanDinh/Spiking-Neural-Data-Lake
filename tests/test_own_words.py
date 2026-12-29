@@ -247,6 +247,11 @@ def test_a_place_that_makes_no_difference_is_filled(asked):
     )
 
 
+def test_a_question_mark_is_no_word(asked):
+    assert asked("rain dog?") == asked("rain dog ?") == asked("rain dog")  # reviewer F
+    assert asked("ace add arc beg cue?", lines=RULE)[0] == "ace add arc beg cue"
+
+
 def test_a_place_that_makes_a_difference_is_asked_for(asked):
     with pytest.raises(PosedRefused, match="OWN_OPEN: .* tell me also: dog or cat$"):
         asked("rain")

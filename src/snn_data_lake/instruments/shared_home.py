@@ -1088,8 +1088,6 @@ def night_practice(
         # growth would end that problem for good
         if why := hidden_step.slot_taken(ledger, listed):
             raise RuntimeError(f"NIGHT_NOT_READY: {why}")
-        mine = own_lessons.tonight(brain, seed) if own else []
-        problems = [*mine, *listed]
         if (rule := ledger.flat_rule()) is None:
             mark(ledger)
         elif rule != FLAT_SHARED_RULE:  # its first listed problem would end "brain lost" for good
@@ -1106,6 +1104,9 @@ def night_practice(
         begun = [p for p in combined_skill.begun(ledger) if p not in aside]
         if begun and not combine:  # `teach` would grow neurons for a group's reader
             raise RuntimeError(f"COMBINED_BEGUN: {begun} isn't finished, go on with combine=True")
+        # closes the owner's problems, so only once nothing above refuses the night
+        mine = own_lessons.tonight(brain, seed) if own else []
+        problems = [*mine, *listed]
         started = [r["problem_id"] for r in ledger.events() if r.get("kind") == START_KIND]
         started = [*begun, *started]
         if picker is not None:  # a picked one may have been stopped before its first start
