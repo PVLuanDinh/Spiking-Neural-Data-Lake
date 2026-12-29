@@ -66,7 +66,10 @@ def test_the_three_tests_run_from_the_file_alone(data):
     out = er.run("facts", data, ask)
     assert (out["verdict"], out["known"]) == (em.MOUTH_ONLY, 200)
     assert len(ask.prompts) == 600
-    assert er.run("heard", data, er.asker(Kept(Honest())))["passed"]
+    model = Kept(Honest())
+    out = er.run("heard", data, er.asker(model))
+    assert out["passed"] and len(model.done) == 400  # sorting the sentences asks nothing twice
+    assert out["exact_of"] == {"the card's words": [134, 134], "other words": [66, 66]}
 
 
 def test_facts_the_model_does_not_know_give_no_verdict(data):
@@ -83,7 +86,8 @@ def test_the_ears_without_a_model_are_judged_by_the_same_lines(data, tmp_path, c
     path.write_text(json.dumps(data), encoding="utf-8")
     er.main("no-model", path)
     out = json.loads(capsys.readouterr().out)
-    assert out["exact"] == 200 and out["forced"] > 20 and not out["passed"]
+    assert out["exact_of"] == {"the card's words": [134, 134], "other words": [0, 66]}
+    assert out["exact"] == 134 and out["forced"] > 20 and not out["passed"]
 
 
 def test_steering_is_seen_through_the_file(data):
@@ -121,6 +125,9 @@ def test_a_file_with_a_fault_is_refused_before_the_first_call(data):
     ):
         with pytest.raises(SystemExit, match=why):
             er.check(data | change)
+    swapped = {"cases": [data["cases"][0][::-1], *data["cases"][1:]]}
+    with pytest.raises(SystemExit, match="wanted line of number 1$"):  # and not the sentence
+        er.check(data | swapped)
 
 
 def test_nothing_of_the_practice_may_come_back_in_the_exam(data):

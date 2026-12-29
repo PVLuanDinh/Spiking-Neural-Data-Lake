@@ -85,7 +85,8 @@ def _hear(ask, cards, sentence):
         form += [f"- {about}: {' | '.join(values.values())}" for about, values in card["places"]]
     form += [
         'Reply with JSON only: {"question": number, "values": [a listed value for each place]}.',
-        "Keep the order of the places. Use null for a place where the message gives no listed",
+        "Keep the order of the places. Other plain words for a listed value count as that value.",
+        "Use null for a place where the message gives no listed",
         "value, gives two, or only says what it is not.",
         'If the message is about none of the questions, reply {"question": null}.',
         f"Message: {sentence}",

@@ -47,7 +47,7 @@ def write(path):
     truth |= dict(zip(lines_of(t.OTHER), ("GREET", "GOAL"), strict=True))
     data = {
         "cards": t.CARDS,
-        "cases": t.CASES,
+        "cases": t.practice_cases(),
         "gaps": t.GAP_SENTENCES,
         "traps": t.TRAPS,
         "kinds": KINDS * 20,  # of the traps, in their order
@@ -102,9 +102,8 @@ def check(data, practice=None):
     if missing := lines - data["truth"].keys():
         raise SystemExit(f"STOP: {len(missing)} lines have no right answer, one is {min(missing)}")
     pairs = data["cases"] + data["traps"] + [rest for _, *rest in data.get("people", [])]
-    wanted = {line for _, line in pairs if line}
-    if wrong := wanted - lines:
-        raise SystemExit(f"STOP: no card gives the wanted line {min(wrong)}")
+    if wrong := [n for n, (_, line) in enumerate(pairs, 1) if line and line not in lines]:
+        raise SystemExit(f"STOP: no card gives the wanted line of number {wrong[0]}")
     if Counter(data["kinds"]) != dict.fromkeys(KINDS, 20):
         raise SystemExit("STOP: not 20 traps of each kind")
     people = data.get("people", [])
@@ -123,6 +122,26 @@ def check(data, practice=None):
         raise SystemExit(f"STOP: {len(seen)} sentences or facts stand in the practice file too")
 
 
+def by_words(data, ask):
+    """[exact lines, sentences] for the sentences that say all their values in the card's own words,
+    and for the others. The ears without a model can only find the card's own words. The prompts
+    are those of test 3, so the model is not asked again."""
+    values = {
+        f"{card['id']}: {' '.join(words)}": [
+            v[w] for w, (_, v) in zip(words, card["places"], strict=True)
+        ]
+        for card in data["cards"]
+        for words in itertools.product(*(v for _, v in card["places"]))
+    }
+    out = {"the card's words": [0, 0], "other words": [0, 0]}
+    for sentence, want in data["cases"]:
+        own = all(em._has(value, sentence) for value in values[want])
+        count = out["the card's words" if own else "other words"]
+        count[0] += em.converse(ask, data["cards"], sentence, lambda _: "")["line"] == want
+        count[1] += 1
+    return out
+
+
 def run(test, data, ask):
     truth = data["truth"].__getitem__
     if test == "rules":
@@ -135,7 +154,7 @@ def run(test, data, ask):
         return out
     if test == "heard":
         parts = (data[k] for k in ("cases", "gaps", "traps"))
-        return em.heard(ask, data["cards"], *parts, truth)
+        return em.heard(ask, data["cards"], *parts, truth) | {"exact_of": by_words(data, ask)}
     if test == "people":  # sentences by people: counted apart, no verdict
         rows = [
             (kind, s, em.converse(ask, data["cards"], s, lambda _: "")["line"], want)

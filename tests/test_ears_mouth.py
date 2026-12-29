@@ -58,6 +58,18 @@ PATTERNS = (
     "My parcel is {0}. The label is {2} and it travels {1} to {3}. I packed it on {4}.",
     "When does the {0} one for {3} leave? It has a {2} label, goes {1} and was packed {4}.",
 )
+#: weight and way of travel in other plain words, for a third of the practice (reviewer B)
+OTHER_WORDS = {
+    "heavy": ("weighs a ton", "is hard to lift", "needs two people to carry it"),
+    "light": ("weighs next to nothing", "can be lifted with one finger", "is easy to carry"),
+    "by road": ("on a truck", "in a van", "by lorry"),
+    "by air": ("by plane", "on a flight", "on an aircraft"),
+}
+OTHER_PATTERNS = (
+    "My parcel {0} and has a {2} label. It goes {1} to {3}. I packed it on {4}.",
+    "Packed on {4}, {2} label, {1} to {3}. It {0}. When will it go?",
+    "There's a parcel for {3} that {0}. It goes {1}, the label is {2}, and I packed it on {4}.",
+)
 GAPS = (  # each leaves one place out
     "I have a parcel for {3} with a {2} label, sent {1}. It was packed on {4}.",
     "My {0} parcel has a {2} label. It goes to {3} and was packed on {4}.",
@@ -79,6 +91,19 @@ def _cases(items, patterns=PATTERNS):
 
 ITEMS = random.Random(0).sample(tp.combo_items(tp.GS_COMBOS), 200)
 CASES = _cases(ITEMS)
+
+
+def practice_cases():
+    """CASES, every third one with weight and way of travel in other words."""
+    out = list(CASES)
+    for n, item in list(enumerate(ITEMS))[2::3]:
+        _, line = _case(item, "")
+        values = [v[w] for (_, v), w in zip(CARD["places"], line.split()[1:], strict=True)]
+        values[:2] = [OTHER_WORDS[value][n // 9 % 3] for value in values[:2]]
+        out[n] = (OTHER_PATTERNS[n // 3 % 3].format(*values), line)
+    return out
+
+
 BY_TEXT = {tp.combo_text(tp.GS, i): i for i in tp.combo_items(tp.GS_COMBOS)}
 
 
@@ -214,9 +239,12 @@ class WordFinder:
 
 
 class Honest(WordFinder):
-    """Also understands "not red", "Rome, no, Oslo" and two values for one place."""
+    """Also understands "not red", "Rome, no, Oslo", two values for one place and OTHER_WORDS."""
 
     def pick(self, row, message):
+        for value, others in OTHER_WORDS.items():
+            for other in others:
+                message = message.replace(other, value)
         message = re.sub(r"\w+, no, |\bnot \w+", "", message)
         found = [v for v in row.split(" | ") if _finds(v, message)]
         return found[0] if len(found) == 1 else None
