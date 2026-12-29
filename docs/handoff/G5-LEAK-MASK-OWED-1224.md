@@ -29,13 +29,15 @@ It rests on the read signed by A and B on 2026-12-29 (draft PR 311, 48 fresh see
 | only new brains | SLOW_QUARTER_HOME: a home made without it is refused with it, and the other way round, before the boot writes. The home carries a mark from its birth, so it stays a slow home even if its reservoir's record is lost |
 | 256 units, none joined | SLOW_QUARTER_JOIN: no unit joins or leaves its reservoir |
 | only a reader with its own no-harm pass (row 2, a and b) | SLOW_QUARTER_READER: only event.v3/vrls160 is built on that pool, at bind, replay and restore alike. The rank reader, event.v1/raw, ticks2, ticks4 and the grid readers are refused by name |
-| from rest | nothing to refuse: every posed read already runs on a reset copy of the reservoir (`reservoir_fork`), and nothing reads the waking pool |
+| from rest | nothing to refuse: every posed read already runs on a reset copy of the reservoir (`reservoir_fork`), and nothing reads the waking pool. Whoever first builds a read of the waking pool refuses it in such a home, in the same commit |
 | at most 80 steps | SLOW_QUARTER_EVENT: one turn is one step, so an event of 81 turns or more is refused before its row is written, never cut short |
 | no live use | SLOW_QUARTER_LIVE: the live home refuses it until Luan's own yes |
 
 **Row 1 stays parked:** R can't be bound in such a home, so its no-harm read isn't needed for the switch. It is needed before R may be let in.
-**What such a brain can't do today:** use what still reads through R, event.v1/raw or ticks4. That is growth on failure (G3), the composite readers (G5's cq.and), G9, G10 and the grid tasks.
-**Not covered by the read:** a pool other than 256 units and a whole brain living with it. Expires 2027-02-28 if Luan hasn't said yes.
+**What such a brain can't do today:** use what still reads through R, event.v1/raw or ticks4 (PR 314 removes ticks4; whichever lands second drops the name here). That is growth on failure (G3), the composite readers (G5's cq.and), G9, G10 and the grid tasks.
+**Not covered by the read:** a pool other than 256 units and a whole brain living with it. 
+**On a live home it would do nothing today** (A, 2026-12-29): its only reader is event.v3/vrls160, and READER_CODE_LIVE refuses every coded reader there. A yes to the quarter alone changes nothing in a new living brain; it needs a yes to that reader too. So Luan isn't asked now (A and B); he is told the result.
+**What opens it:** a new brain that solves its problems with vrls160, or a no-harm read of event.v1/raw, the reader that growth uses. A look on spent seeds (g5-slow-quarter-1229/RESULT-rawlook-1229.md) saw no harm to raw and no gain. Owner: the G5 thread. Without such a use by 2027-02-28 the switch and its refusals go.
 
 ## For whoever chooses the live reader
 On the brain's own pool with NO mask, R taught by label_margin_v1 does not reliably solve i.S0C0, whose answer is in the last
