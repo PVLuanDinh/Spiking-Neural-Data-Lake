@@ -262,8 +262,8 @@ def join_fed_unit(
     ledger,
     *,
     pool_tag,
+    coin,
     judged=None,
-    coin=True,
     order=None,
 ):
     """An admitted fed unit becomes pool unit N (RULING items 5-7). The join follows only from
@@ -279,8 +279,8 @@ def join_fed_unit(
     "held_read": item counts} goes into the row; a row without it is a PRE-TRANSACTION join
     (pre_transaction_joins lists them; a direct call writes one). Returns (w_feed, the fed units
     left, the applied row). `coin=False` (join_in_transaction, the live caller): no old entry is
-    re-pointed and the row carries REPOINT_RULE. `order` (join_sleep_batch): the row's place in its
-    sleep's join order."""
+    re-pointed and the row carries REPOINT_RULE; it has no default
+    (2026-12-29). `order` (join_sleep_batch): the row's place in its sleep's join order."""
     if type(pool) is not KernelLsmPool:
         raise ValueError("REFUSED: G1(c)'s hosted KernelLsmPool required")
     if not ledger.known_unit(unit_id):
@@ -1334,7 +1334,7 @@ def pool_arm(seed, arm, m=POOL_M, *, plant=None):
         return pool
     cells = []
     for sign, join_seed, row in _join_rows(seed, m):
-        record = pool.draw_join(sign, join_seed, row)
+        record = pool.draw_join(sign, join_seed, row, coin=True)
         if arm == "ISOLATED":
             record = {
                 **record,

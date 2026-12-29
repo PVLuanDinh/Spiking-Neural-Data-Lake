@@ -246,7 +246,7 @@ def measure_size(n, reps):
     seeds = iter(range(n, n + reps))
 
     def join():
-        row = pool.draw_join(1, next(seeds), [0.0] * N_IN)
+        row = pool.draw_join(1, next(seeds), [0.0] * N_IN, coin=True)
         pool.apply_join(dict(row, params=pool.apply_join(row, dry=True)))
 
     try:

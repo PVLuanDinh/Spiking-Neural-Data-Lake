@@ -27,7 +27,7 @@ def _grown(joins=3, seed=0, born=None):
     pool = _fed(make_reservoir(seed, born), 3)
     for j in range(joins):
         row = np.random.default_rng(100 + j).standard_normal(64) / 8
-        pool.join(1 if j % 2 == 0 else -1, 9000 + j, row)
+        pool.join(1 if j % 2 == 0 else -1, 9000 + j, row, coin=True)
         _fed(pool, 10 + j, 2)
     return pool
 
@@ -114,7 +114,7 @@ def test_a_forged_join_row_with_self_consistent_params_is_refused():
     from snn_data_lake.engine.brain import make_reservoir, reservoir_carrier, restore_reservoir
 
     pool = make_reservoir(0)
-    row = pool.draw_join(1, 9000, list(np.zeros(64) + 0.01))
+    row = pool.draw_join(1, 9000, list(np.zeros(64) + 0.01), coin=True)
     row["w_row"] = [abs(x) * 0.5 for x in row["w_row"]]
     row["pre_row"] = [0] * len(row["pre_row"])
     row["retargeted"] = []
@@ -290,7 +290,9 @@ def _with_leaves(joins=6):
 
     pool = _fed(make_reservoir(0, 257), 3)
     for j in range(joins):
-        row = pool.draw_join(1 if j % 2 == 0 else -1, 9100 + j, list(np.zeros(64) + 0.01 * j))
+        row = pool.draw_join(
+            1 if j % 2 == 0 else -1, 9100 + j, list(np.zeros(64) + 0.01 * j), coin=True
+        )
         pool.apply_join(dict(row, unit_id=900 + j))
         for unit in {2: (257, 259), 4: (258,), 5: (262,)}.get(j, ()):
             pool.apply_leave(pool.plan_leave(unit))
@@ -333,7 +335,9 @@ def test_one_pass_places_the_leaves_as_the_row_by_row_replay_does(monkeypatch, j
     assert _roundtrip(one.leaves) == _roundtrip(ref.leaves)
     assert one.plan_leave(260) == ref.plan_leave(260)
     assert back.fingerprint() == live.fingerprint()
-    drawn = [p.draw_join(1, 77, [0.0] * 64) for p in (one, ref)]  # and they grow on alike
+    drawn = [
+        p.draw_join(1, 77, [0.0] * 64, coin=True) for p in (one, ref)
+    ]  # and they grow on alike
     assert drawn[0] == drawn[1]
 
 

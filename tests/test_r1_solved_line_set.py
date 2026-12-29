@@ -31,7 +31,7 @@ def _read(brain, actor, episode=None):
 def _join_one(brain, seed=7):
     """One unit joins THE reservoir (the pool's own draw and apply; no caller is wired yet)."""
     pool = brain.reservoir
-    return pool.apply_join(pool.draw_join(1, seed, pool.w_in[0].copy()))
+    return pool.apply_join(pool.draw_join(1, seed, pool.w_in[0].copy(), coin=True))
 
 
 def _reset(brain, pid="ii.xor"):
@@ -256,7 +256,7 @@ def test_a_held_read_on_a_pool_copy_changes_nothing_and_appends_nothing(monkeypa
         assert here == _read(brain, actor)  # the control: the journaled read answers the same
         seq = brain._r2_seq
         copy_pool = copy.deepcopy(brain.reservoir)
-        copy_pool.apply_join(copy_pool.draw_join(1, 7, copy_pool.w_in[0].copy()))
+        copy_pool.apply_join(copy_pool.draw_join(1, 7, copy_pool.w_in[0].copy(), coin=True))
         assert actor.read_held(turns, pool=copy_pool) in actor.reader.labels
         assert actor.read_held(turns, pool=copy_pool, left_units=(5,)) in actor.reader.labels
         assert brain._r2_seq == seq and brain.reservoir.params_fingerprint() == live
@@ -285,7 +285,7 @@ def test_an_open_actor_refuses_a_held_read_on_a_wider_copy():
         _teach(brain, actor)
         turns = [[t.text, t.role, None] for t in _episode()]
         wider = copy.deepcopy(brain.reservoir)
-        wider.apply_join(wider.draw_join(1, 7, wider.w_in[0].copy()))
+        wider.apply_join(wider.draw_join(1, 7, wider.w_in[0].copy(), coin=True))
         with pytest.raises(PosedRefused, match="G9_POOL_WIDTH_CHANGED"):
             actor.read_held(turns, pool=wider)
         assert actor.reader.drive._pool.n == 256
