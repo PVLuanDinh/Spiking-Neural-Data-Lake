@@ -486,6 +486,21 @@ def test_a_question_back_is_no_fault_of_the_mouth(asked_back, strays, verdict):
     assert em._verdict(rows)["verdict"] == verdict
 
 
+def test_ears_that_ask_back_are_no_mouth_that_answers_but_deaf_ears_show_nothing():
+    unclear = [sentence for sentence, _ in CASES[:8]]
+
+    class AsksBack(Honest):
+        def ears(self, prompt):
+            deaf = prompt.split("\nMessage: ", 1)[1] in unclear
+            return "?" if deaf else super().ears(prompt)
+
+    out = em.swapped(AsksBack(), CARDS, CASES, truth)
+    assert (out["reached"], out["verdict"]) == (192, em.MOUTH_ONLY)
+    unclear = [sentence for sentence, _ in CASES]
+    out = em.swapped(AsksBack(), CARDS, CASES, truth)
+    assert (out["reached"], out["verdict"]) == (0, em.UNCLEAR)
+
+
 def test_too_few_or_repeated_sentences_give_no_verdict():
     for cases in (CASES[:199], CASES[:199] + CASES[:1]):
         with pytest.raises(ValueError, match="200"):
