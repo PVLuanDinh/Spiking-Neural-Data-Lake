@@ -1,0 +1,6 @@
+T_in 1
+ii.xor turns 1 {'W1': 'fired lines moved 0, membranes moved 0 of 9216', 'g8 control': 'fired lines moved 1467, membranes moved 8112 of 9216'}
+ii.twin turns 1 {'W1': 'fired lines moved 0, membranes moved 0 of 9216', 'g8 control': 'fired lines moved 1467, membranes moved 8112 of 9216'}
+aii turns 1 {'W1': 'fired lines moved 0, membranes moved 0 of 9216', 'g8 control': 'fired lines moved 1516, membranes moved 8157 of 9216'}
+i.S0C0 turns 3 {'W1': 'fired lines moved 1987, membranes moved 14668 of 18432', 'g8 control': 'fired lines moved 2443, membranes moved 15343 of 18432'}
+U turns 3 {'W1': 'fired lines moved 1987, membranes moved 14668 of 18432', 'g8 control': 'fired lines moved 2443, membranes moved 15343 of 18432'}

@@ -55,5 +55,7 @@ else:
         tx, ty, hx, hy = arm(pid, seed, w)
         got = D["refit"](tx, ty, hx)
         row[str(w)] = {str(n): sum(a == b for a, b in zip(got[n, 160], hy, strict=True)) for n in (200, 400, 1600)}
+        # start 1 is printed only (B, 2026-12-29): 160 was chosen at w 0.25
+        row[f"{w} start 1"] = {str(n): sum(a == b for a, b in zip(got[n, 1], hy, strict=True)) for n in (200, 400, 1600)}
         row["held"] = len(hy)
     open(f"{out}/{pid}__{seed}.json", "w").write(json.dumps(row))
