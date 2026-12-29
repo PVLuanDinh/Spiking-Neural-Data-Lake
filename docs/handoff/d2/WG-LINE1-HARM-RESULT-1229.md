@@ -1,5 +1,5 @@
 # D2 line 1: w 0.8125 HARMS holding a cue word over 16 filler turns, on fresh seeds (2026-12-29)
-**HARM. Awaits A and B.** Plan `WG-LINE1-HARM-PREDATA-1229.md`, frozen at 0d0253888; A and B both said yes to the run there (08:43Z, 08:41Z). Seeds 54516-54539 (board line 296) are SPENT.
+**HARM. SIGNED by B (08:45:47Z) and A (08:45:49Z), 2026-12-29, at 50cd422fb.** Plan `WG-LINE1-HARM-PREDATA-1229.md`, frozen at 0d0253888; A and B both said yes to the run there (08:43Z, 08:41Z). Seeds 54516-54539 (board line 296) are SPENT.
 
 The program's lines, read once:
 ```
@@ -24,3 +24,9 @@ At power 0.8: 0.021 planned after 1,600 lessons (SD 0.039). Found: 0.037.
 
 ## The run
 24 seeds, 08:43:28Z to 08:44:43Z on 4 cores in the cloud, all exit 0, none stopped or repeated (`wg_line1_look_1229/harm_run/`: rows, `rc.out`, `read.out`, `start1.out`). Pinned files and the `src` tree checked just before. Files that exist only on the PC were not searched for these seeds.
+
+## How to repeat it, and where the closed scripts are
+- `look.py.txt`, `harm_read.py.txt`, the checksum stand-in, `wg_measure.py`, `d2_sweep.py`, `probe_basis.py`, `e1_run.py` and `driver3.py.txt` stay in the tree. After the clean-up, on main's `src`, seeds 54516 and 54525 gave the same files byte for byte.
+- The other D2 scripts left the tree, because they only served this raise. All of them, read 1b's included, run at commit 50cd422fb, which also holds the wider pool's code that they need.
+  A copy is in the project's files: `d2-line1-1229/d2-scripts-and-rows-50cd422fb.tar.gz`, sha256 3765228c0d37fd162d60a8dc81517e1f37c25f1c178015a031fc23278e1d7a65. Their texts and rows stay here.
+- The wider pool's code, its test and the `riw` evidence also left this branch. They belong to PR 17; 50cd422fb is the last commit where that code sits on a current main.

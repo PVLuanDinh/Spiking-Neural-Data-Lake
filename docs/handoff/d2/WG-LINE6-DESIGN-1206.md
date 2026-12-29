@@ -1,4 +1,5 @@
 # Owed line 6: what a TUNED change to w 0.8125 re-opens, and the params_crc migration (design row r2, 2026-12-06)
+**CLOSED 2026-12-29, never run.** The change it prepares (w 0.8125) was found harmful (`WG-LINE1-HARM-RESULT-1229.md`, signed by A and B). TUNED stays at w 0.25, so nothing is re-opened or migrated. Kept as a record.
 
 r2 (log-only) folds C+D round 2 (03:36Z): zero margin on held items (C); census items with no teach rows go on the
 loss list by default (D); refused states renamed and kept byte-identical for rollback (D). Confirmed by both as a
