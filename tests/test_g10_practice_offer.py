@@ -266,6 +266,21 @@ def test_8b_a_refused_giver_makes_the_problem_wait(brain, monkeypatch):
         assert _state(again, NEW) == "SOLVED" and not left[NEW]
 
 
+def test_8c_a_giver_set_aside_counts_as_gone_and_nobody_waits(brain, monkeypatch):
+    _stopped_in_a_step(brain, monkeypatch)
+    with _next(brain) as again, monkeypatch.context() as m:
+        lost, held = OLD[0], again._g9_actors
+        m.setattr(again, "_g9_refused", {lost: {"reason": "planted"}})
+        m.setattr(again, "_g9_laid_aside", {lost: {"on": True}})
+        m.setattr(again, "_g9_actors", {p: a for p, a in held.items() if p != lost})
+        sh.offer_sets_to(again, NEXT)
+        assert lost not in _offers(again, NEXT)[-1]["offered"]
+        with pytest.raises(
+            pp.PosedRefused, match="SET_OFFER_CHANGED"
+        ):  # it was offered to this one
+            again._g9_set_offer(NEW)
+
+
 def test_9_a_problem_that_a_group_explains_gets_no_offer(brain, monkeypatch):
     monkeypatch.setattr(combined_skill, "combine", lambda *a: True)
     _night(brain, combine=True)
