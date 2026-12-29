@@ -1,6 +1,6 @@
 # The posed reader event.v2/ticks4 is deleted (2026-12-29)
 
-Status: **text SIGNED by A and B (2026-12-29, 16:25Z, at d614ceb7e); their corrections are in.** C and D read the code. Written by the T131 thread.
+Status: **text SIGNED by A and B, code CONFIRMED by C and D** (2026-12-29, at 0496c3e23; A's, B's and C's last sentences are in since). Written by the T131 thread.
 
 ## Why now
 The rule was: ticks4 goes only when `event.v3/vrls160` has passed both tests that ticks4 had passed. **Both halves hold:**
@@ -26,8 +26,8 @@ It is **refused by name** when it is opened, and its journal is not touched. The
 > reader_code: only ['event.v1/raw', 'event.v2/ticks2', 'event.v3/vrls160'], got event.v2/ticks4 (deleted; open this home with the build that saved
 > it: its lessons stay in its journal)
 
-- One such row stops the replay of that home's whole learner, as every unknown reader code did before this commit. New is only that the error says which
-  row and why. Before, it said "R2 incomplete or mismatched same-pass receipt". Homes saved with the older `event.v3/vrls` get the same clear error.
+- One such row stops the replay of that home's whole learner, as every unknown reader code did before this commit. New is only that the error says
+  why (it does not name the problem). Before, it said "R2 incomplete or mismatched same-pass receipt". Homes saved with the older `event.v3/vrls` get the same clear error.
 - **Use the build that saved the home, not just any older one.** Tried on two real homes, each saved with one solved problem:
 
 | home saved with | opened with this code | opened with main 2b8887865 | opened with its own build again |
@@ -35,8 +35,13 @@ It is **refused by name** when it is opened, and its journal is not touched. The
 | main 2b8887865 | refused by name | no fault, same answers, same drives | the same build |
 | fe9b714c9 (December 15) | refused by name | **starts, but this one problem is refused** (`G9_CODE_CHANGED`: its files changed since the save), its lessons kept | no fault, same answers, same drives |
 
-  The journal held the same 2 rows before and after every opening. The second row's limit is not new: any later build refuses a solved problem saved by an
-  older one.
+  The journal held the same 2 rows before and after every opening.
+- **Why the December home loses its problem at 2b8887865.** By default a later build refuses a solved problem when one of the listed files changed since the
+  save. A start with `posed_code_crossing=True` on the same machine takes it back if the behaviour probe is equal. **Tried:** with that option 2b8887865 opens the
+  December home with its problem, "code changed, probe equal", same answers, same drives. This code can't do that: it no longer has the reader.
+- **This landing changes two files of the save's receipt** (`event_code.py`, `posed_problem.py`). Every solved posed problem saved by an older build, with ANY reader, is
+  therefore refused at the next opening (`G9_CODE_CHANGED`), with its lessons kept. This is not new: every landing that touches one of these files does it. A brain
+  built with `posed_code_crossing=True` keeps the problem if the reader still answers the probe as saved.
 - Tests: `test_posed_order_code.py`, the two tests with `ticks4` in their names. Both were red before the change.
 
 ## Where the old results can still be run
@@ -45,7 +50,7 @@ It is **refused by name** when it is opened, and its journal is not touched. The
 | D2 with ticks4, signed 2026-12-15 (`g5-d2-cq-counted-1215`) | **fe9b714c92862f738816b4def84e9d5d8ad09ab6**, the head in its own record |
 | ticks4's release check, 50460-50467 (`order-code-k4-1215/run-50460`) | 1b654637b |
 | a saved home with ticks4 | **the build that saved it** (above) |
-| newest build on main that has the reader | 2b8887865 today. Batches 22 to 27 land first and still have it: **the last main before batch 28 goes here at the landing** |
+| newest build on main that has the reader | 2b8887865 today. Batches 22 to 27 land first and still have it: **the last main before batch 28 goes here at the landing**. A home saved by one of them is opened with that one |
 
 The first two and 2b8887865 are on main, so they can't be lost. **Checked today on spent seed 9528:** at fe9b714c9 both arms give the signed record field by field except the wall
 time; at 2b8887865 the same, except for one check-up field (`preflight`) that is newer than the record.
