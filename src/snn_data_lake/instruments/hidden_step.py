@@ -177,9 +177,9 @@ def _failed(ledger, problem_id):
 
 
 def due(brain, listed):
-    """The step to teach tonight for a problem that was taken apart with part of its lessons, or None."""
+    """The step to teach tonight for a problem of the list that was taken apart with part of its lessons, or None."""
     ledger = brain.grower.ledger
-    rows = [r for r in _found(ledger) if r.get("early")]
+    rows = [r for r in _found(ledger) if r.get("early") and r["problem_id"] in listed]
     open_ = (r for r in rows if r["problem_id"] not in ledger.problem_ids())
     return next(filter(None, (_next(brain, r, listed) for r in open_)), None)
 

@@ -43,7 +43,8 @@ def reads(monkeypatch):
 
 
 def _change_unit(pop, unit_id, **new):
-    pop.units = tuple(replace(u, **new) if u.unit_id == unit_id else u for u in pop.units)
+    with pop.judging():  # PLANTED past the out-of-trial guard
+        pop.units = tuple(replace(u, **new) if u.unit_id == unit_id else u for u in pop.units)
 
 
 def test_a_group_is_read_again_only_where_something_it_uses_moved(marked, reads):
@@ -86,7 +87,8 @@ def test_a_group_is_read_again_only_where_something_it_uses_moved(marked, reads)
     held, units = port.weights[row], pop.units
 
     def put_back():
-        pop.units, port.weights[row] = units, held
+        with pop.judging():
+            pop.units, port.weights[row] = units, held
         for line, old in zip(pop.feed, feed, strict=True):
             line[:] = old
 
@@ -247,8 +249,12 @@ def test_the_row_holds_the_groups_and_a_start_is_held_against_it(marked, monkeyp
         return items if parts_list is None else [["wrong", drives] for _, drives in items]
 
     monkeypatch.setattr(PosedActor, "held_output", moved)
+    brain._g9_saved, brain._g9_saved_started = None, False
+    brain.saved_reads_on()
+    brain._g9_group_outputs(None, [GROUP])  # a look before the first problem hides nothing (F)
+    assert brain._g9_saved.kept
     with pytest.raises(sr.SavedReadsMissed, match=GROUP):
-        begin()
+        brain.saved_reads_settle(start=start)
 
 
 @pytest.mark.parametrize("beside", [25, 0])
@@ -259,12 +265,13 @@ def test_a_later_problem_ends_the_same_beside_a_group_with_the_limited_check(
     before = pairs.group_state(brain)
     brain.saved_reads_on()
     brain._g9_saved.beside = brain._g9_saved.beside_groups = beside
+    brain._g9_saved.code = {"source": small.sh._loaded(), "core": None}  # else 25 again
     real, full = type(brain)._g9_composite_probe, []
     monkeypatch.setattr(
         type(brain), "_g9_composite_probe", lambda *a: full.append(a[1]) or real(*a)
     )
     reads.clear()
-    assert small.sh.teach(brain, AFTER, small.SEED).state == "SOLVED"
+    assert small.sh.teach(brain, AFTER, small.SEED, saved=True).state == "SOLVED"
     assert brain._g9_saved is not None and brain._g9_saved.heard[GROUP][0] is not None
     assert not full  # no look at the group went round the check
     if not beside:

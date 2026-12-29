@@ -119,6 +119,7 @@ def fresh(monkeypatch):
     monkeypatch.setitem(tp.GS_PROBLEMS, NEW, problem)
     monkeypatch.setitem(tp.EXAM_PROBLEMS, NEW, problem)
     monkeypatch.setattr(hs, "find", lambda lessons: [(P, Q)])
+    monkeypatch.setattr(hs, "COST", 0)  # these problems have nine lessons
     held = []
 
     def open_with(**switches):
@@ -234,6 +235,8 @@ def test_a_problem_is_taken_apart_early_only_when_both_steps_are_new():
     said = lambda *rules: [[int(r(i)) for i, _ in either] for r in rules]  # noqa: E731
     other = lambda i: hs.says(("q", 1, 5), i)  # noqa: E731
     assert hs.early(either, []) == hs.early(either, said(other)) == (P, Q)
+    # 48 yes-or-no answers are far beyond the luck of the best of all pairs
+    assert cp.choose({0: (48 - hs.COST, False)}) == (0, "ready") and 14 < hs.COST < 15
     assert hs.early(either, said(q)) is None  # the picker's own idea: an old recipe and one step
     # in the program's order four lessons in a row share their letters, so 48 may leave six rules
     assert hs.early(lessons(lambda i: p(i) ^ q(i), 48), []) is None
@@ -340,6 +343,7 @@ def test_a_list_that_wants_a_step_s_slot_is_refused_before_anything_is_opened(fr
     before = brain.grower.ledger.events()
     wants = "gs.t28.p4.1"  # the second step's: not learned yet, so the list has it
     assert hs.due(brain, [NEW]) == TWO and hs.due(brain, [NEW, wants]) is None
+    assert hs.due(brain, ["gs.t27.p4.1"]) is None  # another list: nobody asked for NEW
     assert hs.slot_taken(brain.grower.ledger, [NEW, wants, ONE]) is None
     night = sh.night_practice([NEW, "gs.t29.p4.1"], SEED, **early(), **OLD)
     with pytest.raises(RuntimeError, match=f"NIGHT_NOT_READY: LIST_SLOT: gs.t29.p4.1: .*{ONE}"):

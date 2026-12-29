@@ -10142,7 +10142,8 @@ class Brain:
             return
         _need(same or not behind, "SAVED_READS_KEY: go on on the last full read's machine")
         self._g9_saved = saved
-        fresh = not saved.kept and same and not seen
+        # (a look at the marked groups may have filled `kept` before a process's first problem: F 2026-12-29)
+        fresh = (first or not saved.kept) and same and not seen
         try:
             full = "whole" if whole else True
             read = self._g9_saved_outputs(None, solved, full=full)
