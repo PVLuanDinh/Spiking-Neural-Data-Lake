@@ -3290,10 +3290,11 @@ class CanonicalGrowthAdapter:
         actors = {**owner._g9_actors, **self._registry(owner)}
         same = [p for p, seed in held if actors[p].factory["seed"] == seed]
         plain = [p for p in same if "composite" not in actors[p].factory]
-        read = owner._g9_saved_outputs(actors, plain, full=full) if plain else {}
+        # a brain of groups alone (web facts) has its full reads too: the empty check counts them
+        read = owner._g9_saved_outputs(actors, plain, full=full if plain else bool(full))
         groups = [p for p in same if p not in plain]
-        # where the problems were read in full, so are the groups (rule (f)), and in a brain of groups alone
-        every = bool(owner._g9_saved.last["full"]) if plain else bool(full)
+        # where the problems were read in full, so are the groups (rule (f))
+        every = bool(full and owner._g9_saved.last["full"])
         heard = owner._g9_group_outputs(actors, groups, full=every, own=True)
         return {p: right for p, (_, right) in read.items()} | {
             p: tuple(

@@ -1007,6 +1007,7 @@ def night_practice(
             if picker is None:
                 yield from (p for p in dict.fromkeys(problems) if p not in started)
             elif step := hidden and hidden_step.due(brain, problems):
+                picker.web_first(brain)  # web questions wait for no step (B 2026-12-29)
                 yield step
             elif pid := picker.pick(brain, problems, seed):
                 yield pid

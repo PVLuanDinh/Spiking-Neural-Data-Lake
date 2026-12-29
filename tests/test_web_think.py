@@ -1001,6 +1001,16 @@ def test_the_chat_looks_nothing_up_while_a_switch_is_off(mind, chat, monkeypatch
     assert rows() == 0 and outbox() == []
 
 
+def test_a_group_that_can_not_be_read_is_said_and_stops_no_talk(mind, chat, monkeypatch):
+    """E 2026-12-29."""
+
+    def refused(*a):
+        raise PosedRefused("why")
+
+    monkeypatch.setattr(mind, "_web_chat", refused)
+    assert chat("K2 / Ada") == f"I cannot read {Q}: why"
+
+
 def test_a_reply_passes_on_whether_a_person_asked(mind, monkeypatch):
     monkeypatch.setattr(mind, "_posed_answer", lambda message, human: (f"by a person: {human}", ""))
     for human in (True, False):

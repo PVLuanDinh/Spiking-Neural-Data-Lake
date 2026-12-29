@@ -543,6 +543,14 @@ def test_a_corrected_answer_counts_as_right_in_both_checks(monkeypatch):
             full = held_items(brain, growth_problem(ONE), 9900)
             assert brain._g9_saved_outputs(brain._g9_actors, [ONE])[ONE][1] == full
             assert True in full
+            # and after a restart it is no answer that moved unseen since the last row (2026-12-29)
+            row = brain._g9_saved_rows()[-1]
+            assert row["held"][ONE] != brain.held_output_record(ONE)["digest"]
+            assert row["corrected"] == {}
+            brain = _restarted(brain)
+            brain.saved_reads_on()
+            brain.saved_reads_settle(start={"source": "one", "core": None})
+            assert set(brain._g9_saved_rows()[-1]["corrected"]) == {ONE}
         finally:
             brain.close()
 

@@ -4,6 +4,7 @@ Each planted change is held against the full read. One small shared population w
 problems and a group on them; throwaway homes only."""
 
 from dataclasses import replace
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -13,7 +14,7 @@ from test_pairs_group import AFTER, GROUP
 
 from snn_data_lake.growth import growth_loop
 from snn_data_lake.readout import saved_reads as sr
-from snn_data_lake.readout.posed_problem import PosedActor
+from snn_data_lake.readout.posed_problem import PosedActor, stated_answers
 from snn_data_lake.readout.taught_problems import LABELS, growth_problem
 
 shared, marked, web_marked = pairs.shared, pairs.marked, pairs.web_marked
@@ -52,6 +53,9 @@ def test_a_group_is_read_again_only_where_something_it_uses_moved(marked, reads)
     saved, n = sr.SavedReads(beside=0), len(texts)
     assert 0 < len(own) < len(pop.units) and len({tuple(s) for s in said}) > 1
 
+    def alarm(said=said):  # one text of each pair of answers, on all units
+        return (len(pop.units), len({tuple(s) for s in said}))
+
     def check(said=said):
         reads.clear()
         out = saved.check_groups({GROUP: actor}, {GROUP: texts}, {GROUP: said})[GROUP]
@@ -61,16 +65,16 @@ def test_a_group_is_read_again_only_where_something_it_uses_moved(marked, reads)
         return full, took
 
     before, took = check()
-    assert took == [(len(own), n), (len(pop.units), 1)]  # all on its own units, one text on all
+    assert took == [(len(own), n), alarm()]  # all on its own units, a few texts on all
     assert saved.heard[GROUP][0] is not None  # its mark can be taken
-    assert check() == (before, [(len(pop.units), 1)])  # nothing moved: the alarm only
+    assert check() == (before, [alarm()])  # nothing moved: the alarm only
 
     # another answer of a part: that text alone
     k = next(k for k, s in enumerate(said) if said.count(s) < n)
     other = [list(s) for s in said]
     other[k][0] = LABELS[LABELS.index(said[k][0]) ^ 1]
     _, took = check(other)
-    assert took in ([(len(pop.units), 1)], [(len(own), 1), (len(pop.units), 1)])
+    assert took in ([alarm(other)], [(len(own), 1), alarm(other)])
     # (none, where the same text with these two answers was read before)
     fresh = [[LABELS[LABELS.index(a) ^ 1] for a in s] for s in said]
     assert sum(t for units, t in check(fresh)[1] if units == len(own)) > 0
@@ -100,7 +104,7 @@ def test_a_group_is_read_again_only_where_something_it_uses_moved(marked, reads)
         assert check()[0] == before
         change()
         _, took = check()
-        assert took == [(len(own), n), (len(pop.units), 1)], name
+        assert took == [(len(own), n), alarm()], name
         put_back()
     assert check()[0] == before
 
@@ -108,7 +112,7 @@ def test_a_group_is_read_again_only_where_something_it_uses_moved(marked, reads)
     kept = weights.copy()
     weights *= 3
     try:
-        assert check()[1] == [(len(own), n), (len(pop.units), 1)]
+        assert check()[1] == [(len(own), n), alarm()]
     finally:
         weights[:] = kept
     assert np.array_equal(actor.reader.reservoir_of().w_in, kept) and check()[0] == before
@@ -126,7 +130,7 @@ def test_a_group_s_answer_that_moved_unseen_is_loud(marked):
         saved.check_groups(*ask)
     assert not saved.heard and not saved.kept
     saved.check_groups(*ask)
-    _, items, _ = saved.heard[GROUP]
+    _, items, *_ = saved.heard[GROUP]
     first = next(iter(items))
     items[first][0] = LABELS[LABELS.index(items[first][0]) ^ 1]
     with pytest.raises(sr.SavedReadsMissed, match=GROUP):  # a full read holds all against them
@@ -136,20 +140,115 @@ def test_a_group_s_answer_that_moved_unseen_is_loud(marked):
 def test_side_by_side_and_a_full_read_take_every_text_once(marked, reads):
     actor, texts, said = marked._g9_actors[GROUP], _texts(marked), _said(marked)
     ask, n = ({GROUP: actor}, {GROUP: texts}, {GROUP: said}), len(texts)
+    alarm = len({tuple(s) for s in said})
     saved = sr.SavedReads(beside=1)
     for _ in range(2):
         reads.clear()
         saved.check_groups(*ask)
-        assert sum(t for _, t in reads) == n + 1
-    saved.beside, saved.fulls = 0, 1
-    for took in (n + 1, 1):  # asked twice within one full read of the problems: read once
+        assert sum(t for _, t in reads) == n + alarm
+    saved.beside_groups, saved.fulls = 0, 1
+    for took in (n + alarm, alarm):  # asked twice within one full read of the problems: read once
         reads.clear()
         saved.check_groups(*ask, full=True)
         assert sum(t for _, t in reads) == took
     saved.fulls += 1
     reads.clear()
     saved.check_groups(*ask, full=True)
-    assert sum(t for _, t in reads) == n + 1
+    assert sum(t for _, t in reads) == n + alarm
+
+
+def test_the_alarm_asks_every_group_with_every_pair_of_answers_at_each_call(marked, monkeypatch):
+    """2026-12-29 (four reviewers): an admission asks twice, live and then staged. A
+    turn by the call gave half of the groups their live state only."""
+    actor, texts, said = marked._g9_actors[GROUP], _texts(marked), _said(marked)
+    ask = [dict.fromkeys((GROUP, "another"), x) for x in (actor, texts, said)]
+    saved, pairs = sr.SavedReads(beside=0), sorted({tuple(s) for s in said})
+    saved.check_groups(*ask)
+    asked, real = [], PosedActor.held_output
+
+    def seen(self, episodes, parts_list=None):
+        if parts_list is not None:
+            asked.append((len(self.population.units), sorted(tuple(s) for s in parts_list)))
+        return real(self, episodes, parts_list)
+
+    monkeypatch.setattr(PosedActor, "held_output", seen)
+    for _ in ("live", "staged"):
+        asked.clear()
+        saved.check_groups(*ask)
+        assert asked == [(len(actor.population.units), pairs)] * 2
+
+
+def test_the_groups_count_their_own_checks_side_by_side(marked, reads):
+    """A and B 2026-12-29: the problems' count may be used up before the first group is born."""
+    actor, texts, said = marked._g9_actors[GROUP], _texts(marked), _said(marked)
+    ask, n, pop = ({GROUP: actor}, {GROUP: texts}, {GROUP: said}), len(texts), actor.population
+    alarm, saved = len({tuple(s) for s in said}), sr.SavedReads(beside=2)
+    saved.beside = 0
+    deaf = next(u for u in pop.units if GROUP not in (pop.scopes.get(u.unit_id) or (GROUP,)))
+
+    def check():
+        reads.clear()
+        saved.check_groups(*ask)
+        return sum(t for _, t in reads), saved.beside_groups
+
+    assert check() == check() == (n + alarm, 2)  # nothing changed in between: it shows nothing
+    for left in (1, 0):
+        _change_unit(pop, deaf.unit_id, threshold=deaf.threshold * (3 - left))
+        assert check() == (n + alarm, left)
+    _change_unit(pop, deaf.unit_id, threshold=deaf.threshold)
+    assert check() == (alarm, 0)
+
+
+def test_the_whole_read_takes_every_text_of_a_group_on_all_units(marked, reads):
+    actor, texts, said = marked._g9_actors[GROUP], _texts(marked), _said(marked)
+    sr.SavedReads(beside=0).check_groups(
+        {GROUP: actor}, {GROUP: texts}, {GROUP: said}, full="whole"
+    )
+    assert [t for _, t in reads] == [len(texts)] * 2
+    assert reads[0][0] < reads[1][0] == len(actor.population.units)
+
+
+def test_a_brain_of_groups_alone_has_its_full_reads_too(web_marked, reads):
+    """A 2026-12-29: no plain problem counted the full reads, so the second one read nothing."""
+    brain = web_marked
+    brain.saved_reads_on()
+    brain._g9_saved.beside = brain._g9_saved.beside_groups = 0
+    adapter = SimpleNamespace(
+        _require_engine=lambda: ({"owner": brain}, None), _registry=lambda owner: {}
+    )
+    many, asked = growth_loop.CanonicalGrowthAdapter.held_items_many, []
+    for full in ("commit", "commit", False):
+        reads.clear()
+        many(adapter, [(GROUP, brain._g9_actors[GROUP].factory["seed"])], full)
+        asked.append(sum(t for _, t in reads))
+    assert asked[0] == asked[1] > asked[2] > 0
+
+
+def test_the_row_holds_the_groups_and_a_start_is_held_against_it(marked, monkeypatch):
+    """A 2026-12-29: the first read of a process and the last one of a run read no group."""
+    brain, start = marked, {"source": "one", "core": None}
+
+    def begin():
+        brain._g9_saved, brain._g9_saved_started = None, False
+        brain.saved_reads_on()
+        brain.saved_reads_settle(start=start)
+        return brain._g9_saved_rows()[-1]
+
+    row = begin()
+    assert row["held"][GROUP] == brain.held_output_record(GROUP)["digest"]
+    assert row["beside_groups"] == 25 and row["corrected"] == {}
+    brain._g9_saved.beside_groups = 3
+    brain.saved_reads_settle(whole=True)
+    assert begin()["beside_groups"] == 3  # carried over a restart
+    real = PosedActor.held_output
+
+    def moved(self, episodes, parts_list=None):
+        items = real(self, episodes, parts_list)
+        return items if parts_list is None else [["wrong", drives] for _, drives in items]
+
+    monkeypatch.setattr(PosedActor, "held_output", moved)
+    with pytest.raises(sr.SavedReadsMissed, match=GROUP):
+        begin()
 
 
 @pytest.mark.parametrize("beside", [25, 0])
@@ -159,7 +258,7 @@ def test_a_later_problem_ends_the_same_beside_a_group_with_the_limited_check(
     brain = marked
     before = pairs.group_state(brain)
     brain.saved_reads_on()
-    brain._g9_saved.beside = beside
+    brain._g9_saved.beside = brain._g9_saved.beside_groups = beside
     real, full = type(brain)._g9_composite_probe, []
     monkeypatch.setattr(
         type(brain), "_g9_composite_probe", lambda *a: full.append(a[1]) or real(*a)
@@ -213,8 +312,10 @@ def test_a_web_group_is_read_with_the_facts_that_its_lessons_state(web_marked, r
     brain = web_marked
     items = brain.held_output_record(GROUP)["items"]
     brain.saved_reads_on()
-    brain._g9_saved.beside = 0
+    brain._g9_saved.beside_groups = 0
     assert brain._g9_group_outputs(None, [GROUP]) == {GROUP: items}
     reads.clear()
     assert brain._g9_group_outputs(None, [GROUP], own=True) == {GROUP: items}
-    assert sum(t for _, t in reads) == 1
+    factory = brain._g9_actors[GROUP].factory
+    said = stated_answers(factory, factory["seed"])
+    assert sum(t for _, t in reads) == len({tuple(s) for s in said})

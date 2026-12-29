@@ -160,7 +160,7 @@ class Picker:
         of one, which is not picked then: it goes on getting lessons."""
         from snn_data_lake.instruments import hidden_step
 
-        self._web_first(brain)
+        self.web_first(brain)
         ledger = brain.grower.ledger
         lessons, tried = _arrived(ledger), set(ledger.problem_ids())
         recipes = [  # with its corrections counted: a corrected one is asked again
@@ -228,7 +228,7 @@ class Picker:
         return pid
 
     @staticmethod
-    def _web_first(brain):
+    def web_first(brain):
         """No problem is half taught and no trial is open here: `night` asks only then. An error costs the web
         step alone, but in a brain that it stopped a picked problem would end for good."""
         try:

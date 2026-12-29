@@ -5955,7 +5955,10 @@ class Brain:
             if "composite" in factory and not combined:
                 if human and self._web_chat is not None and "web" in factory["composite"]:
                     names = [name.strip() for name in text.split(" / ")]
-                    return self._web_chat(self, pid, names), route
+                    try:
+                        return self._web_chat(self, pid, names), route
+                    except PosedRefused as exc:
+                        return f"I cannot read {pid}: {exc}", route
                 return f"{pid} combines other answers; I cannot answer it from its text yet.", route
             read = [pid] if not combined else factory["composite"]["parts"]
             lost = [p for p in read if p not in actors]
@@ -10030,7 +10033,7 @@ class Brain:
         except SavedReadsMissed as exc:
             self._g9_saved_miss(exc)
             raise
-        if full and pids and self._g9_saved.last["full"]:
+        if full and (pids or not asked) and self._g9_saved.last["full"]:
             self._g9_saved_digests = {
                 p: self.held_output_record(p, actors, out[p])["digest"] for p in pids
             }
@@ -10045,6 +10048,12 @@ class Brain:
                 else None,
             )
             for p, items in out.items()
+        }
+
+    def _g9_saved_group_digests(self, actors, read):
+        """The groups of a full read stand in the ledger's row beside the problems."""
+        self._g9_saved_digests = self._g9_saved_digests | {
+            p: self.held_output_record(p, actors, items)["digest"] for p, items in read.items()
         }
 
     def _g9_saved_miss(self, exc):
@@ -10064,6 +10073,17 @@ class Brain:
     def _g9_saved_commits(self):
         return {p: len(c) for p, c in sorted(self._g9_closed_commits.items())}
 
+    def _g9_saved_corrected(self, pids):
+        """{problem: a digest of its corrections and its parts'}: an answer that a person corrected since the
+        last full read's row is no answer that moved unseen."""
+        held, out = self._g9_actors, {}
+        for p in held.keys() & set(pids):
+            parts = (held[p].factory.get("composite") or {}).get("parts", ())
+            rows = [held[q].factory.get("corrections") for q in (p, *parts) if q in held]
+            if any(rows):
+                out[p] = hashlib.sha256(json.dumps(rows, default=repr).encode()).hexdigest()
+        return dict(sorted(out.items()))
+
     def saved_reads_committed(self):
         """After a commit, or a full read outside one: a full read's digest per old problem goes into the
         ledger, with the commits it stands behind. After a restart the next one is held against it."""
@@ -10076,8 +10096,10 @@ class Brain:
                     "key": platform_key(),
                     "commits": self._g9_saved_commits(),
                     "held": self._g9_saved_digests,
+                    "corrected": self._g9_saved_corrected(self._g9_saved_digests),
                     "code": self._g9_saved.code,
                     "beside": self._g9_saved.beside,
+                    "beside_groups": self._g9_saved.beside_groups,
                     "whole": self._g9_saved.last["full"] == "whole",
                     "again": self._g9_saved.again,
                 }
@@ -10108,13 +10130,13 @@ class Brain:
             saved.code = start or last.get("code")
             carried = same and not seen and saved.code == last.get("code")
             saved.beside = last["beside"] if carried and "beside" in last else SavedReads().beside
-        solved = sorted(
-            p
-            for p, a in self._g9_actors.items()
-            if a.reader.solved is not None and "composite" not in a.factory
-        )
+            new = SavedReads().beside_groups
+            saved.beside_groups = last.get("beside_groups", new) if carried else new
+        held = sorted(p for p, a in self._g9_actors.items() if a.reader.solved is not None)
+        solved = [p for p in held if "composite" not in self._g9_actors[p].factory]
+        groups = [p for p in held if p not in solved]
         behind = last["commits"] != self._g9_saved_commits()
-        first = start is not None and not self._g9_saved_started and bool(solved)
+        first = start is not None and not self._g9_saved_started and bool(held)
         self._g9_saved_started = self._g9_saved_started or start is not None
         if not (behind or first or whole):
             return
@@ -10122,8 +10144,16 @@ class Brain:
         self._g9_saved = saved
         fresh = not saved.kept and same and not seen
         try:
-            self._g9_saved_outputs(None, solved, full="whole" if whole else True)
-            moved = [p for p, d in last["held"].items() if self._g9_saved_digests.get(p) != d]
+            full = "whole" if whole else True
+            read = self._g9_saved_outputs(None, solved, full=full)
+            read = self._g9_group_outputs(None, groups, read=read, full=full)
+            self._g9_saved_group_digests(self._g9_actors, read)
+            then, now = last.get("corrected", {}), self._g9_saved_corrected(last["held"])
+            moved = [
+                p
+                for p, d in last["held"].items()
+                if self._g9_saved_digests.get(p) != d and then.get(p) == now.get(p)
+            ]
             if fresh and moved:
                 exc = SavedReadsMissed(
                     dict.fromkeys(moved, "not the answers of the last full read")
@@ -11729,6 +11759,8 @@ class Brain:
         staged = live
         if copies and live:
             staged = self._g9_group_outputs(there, groups, full=full, still=True)
+            if full:
+                self._g9_saved_group_digests(there, staged)
         for p in groups:
             probes = None
             if p in live and p in staged:

@@ -258,7 +258,11 @@ def rows(brain, kind):
     return [r for r in brain.grower.ledger.events() if r.get("kind") == kind]
 
 
-def test_from_enough_lessons_on_the_steps_go_first_and_the_problem_stays_on_the_list(fresh):
+def test_from_enough_lessons_on_the_steps_go_first_and_the_problem_stays_on_the_list(
+    fresh, monkeypatch
+):
+    asked = []  # the web questions come first on a night with a step too (B 2026-12-29)
+    monkeypatch.setattr(cp.web_think, "look_again", lambda brain: asked.append(states(brain)))
     brain = fresh(**early())
     cp.arrive(brain, NEW, SEED, items(5))
     _night(brain)
@@ -276,6 +280,7 @@ def test_from_enough_lessons_on_the_steps_go_first_and_the_problem_stays_on_the_
     assert fine(brain) and states(brain) == {ONE: "SOLVED", TWO: "SOLVED"}
     assert len(rows(brain, cs.FOUND_KIND)) == 1 and not rows(brain, cs.TRY_KIND)
     assert tp.GS_PROBLEMS[NEW].items(SEED, "teach") == items()  # not narrowed: it isn't picked
+    assert asked == [{}, {}, {ONE: "SOLVED"}]
 
 
 def test_a_failed_step_sends_the_problem_back_until_it_has_all_its_lessons(fresh, monkeypatch):

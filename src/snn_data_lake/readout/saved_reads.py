@@ -242,8 +242,9 @@ class SavedReads:
         # the code these checks ran on: only a process on the same goes on from this `beside`
         self.code = None
         # `check_groups`: {group: (its mark, {(text, what its two parts say): its item}, the full read these
-        # items were read again for)}, how many full reads there were, and whose turn the alarm is
-        self.heard, self.fulls, self.alarm = {}, 0, 0
+        # items were read again for, the units of its population)}, how many full reads there were, and
+        # the checks side by side that the groups still have to come: a count of their own
+        self.heard, self.fulls, self.beside_groups = {}, 0, beside
 
     def check(self, actors, episodes, *, full=False, rest=None):
         """{problem_id: held_output items} for `actors` {problem_id: actor} on `episodes`
@@ -342,12 +343,14 @@ class SavedReads:
         the reservoir's reset fork, the units it hears with their votes, and the return rows of those units, through
         which the two answers arrive. The mark is compared whole: one difference and all is read, on the units it
         hears. A new process has none. `full` (once for each full read of `check`), or a check that is still side
-        by side: all is read and held against what was kept. One text is read on ALL units as the alarm: of every
-        group where all is read (where a leak shows most), else of one group in turn. No stop inside: the parts'
-        answers and the group's belong to one moment."""
-        out, missed, pools, seen = {}, {}, {}, {}
-        self.alarm += 1
-        for n, (pid, actor) in enumerate(sorted(actors.items())):
+        by side: all is read, on the units it hears, and held against what was kept; "whole": on all units too.
+        Side by side counts only a check in which a group's mark stood while other units had changed.
+        The alarm: of every group one text for each different pair of answers is read on ALL units, at each
+        call, live or staged. Another group's unit hears no words, so it leaks by the pair and not by the text;
+        for one that hears words the text is taken on which it fires. No stop inside: the parts' answers and
+        the group's belong to one moment."""
+        out, missed, pools, seen, stood = {}, {}, {}, {}, False
+        for pid, actor in sorted(actors.items()):
             keys = [json.dumps(turns) for turns in episodes[pid]]
             asks = [json.dumps(ask) for ask in zip(keys, said[pid], strict=True)]
             own, pool, pop = on_own_units(actor), actor.reader.reservoir_of(), actor.population
@@ -355,20 +358,29 @@ class SavedReads:
                 pools[id(pool)] = _mark(lambda p=pool: _fork_content(p))
             mark = _mark(lambda o=own: _group_mark(o))
             mark = None if mark is None or pools[id(pool)] is None else (mark, pools[id(pool)])
-            old, kept, read_at = self.heard.get(pid, (None, {}, {}))
+            if id(pop) not in seen:
+                seen[id(pop)] = _Units(pop, self.seen)
+            units = seen[id(pop)]
+            old, kept, read_at, before = self.heard.get(pid, (None, {}, {}, units))
             if mark is None or mark != old:
                 kept, read_at = {}, {}
-            every = self.beside > 0
+            elif rows := units.moved_from(before):
+                stood = stood or any(rows)
+            every = self.beside_groups > 0
             todo = [
                 k
                 for k, ask in enumerate(asks)
                 if every or ask not in kept or full and read_at.get(ask) != self.fulls
             ]
-            whole = []
-            if asks and (len(todo) == len(asks) or n == self.alarm % len(actors)):
-                if id(pop) not in seen:
-                    seen[id(pop)] = _Units(pop, self.seen)
-                whole = [self._where_a_leak_shows(actor, keys, seen[id(pop)])]
+            pairs = {}
+            for k, both in enumerate(said[pid]):
+                pairs.setdefault(tuple(both), []).append(k)
+            whole = [
+                at[self._where_a_leak_shows(actor, [keys[k] for k in at], units)]
+                for at in pairs.values()
+            ]
+            if full == "whole":
+                whole = list(range(len(asks)))
             fresh, cold = _read_group(own, episodes[pid], said[pid], todo)
             real, _ = _read_group(actor, episodes[pid], said[pid], whole)
             items = kept | {asks[k]: item for k, item in fresh.items()}
@@ -378,11 +390,12 @@ class SavedReads:
                 missed[pid] = sorted(wrong)
             out[pid] = [copy.deepcopy(items[ask]) for ask in asks]
             read_at = read_at | {asks[k]: self.fulls for k in fresh if full}
-            self.heard[pid] = mark if cold else None, items, read_at
+            self.heard[pid] = mark if cold else None, items, read_at, units
         if missed:
             self.kept.clear()
             self.heard.clear()
             raise SavedReadsMissed(missed)
+        self.beside_groups -= self.beside_groups > 0 and stood
         return out
 
     def committed(self, actors):
