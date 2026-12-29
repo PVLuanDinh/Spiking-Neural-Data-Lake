@@ -466,6 +466,22 @@ def test_a_later_problem_is_learned_beside_it_after_a_restart(opened):
     assert "OWN" not in said and "error" not in said  # it is corrected like any solved one
 
 
+@pytest.mark.parametrize("why", ["this home is marked", "COMBINED_BEGUN"])
+def test_a_night_that_is_refused_closes_no_problem(opened, monkeypatch, why):
+    """No night would begin it there, and no line of it could be taken back (reviewers E, F)."""
+    brain = opened()
+    for text in (*RULE, REST):
+        chat(brain, text)
+    if why == "COMBINED_BEGUN":
+        monkeypatch.setattr(cs, "begun", lambda ledger: ["gs.t1.p0.1"])
+    else:
+        sh.mark_memory(brain.grower.ledger)
+    _night(brain)
+    assert why in brain.state()["night_practice"]["fault"]
+    assert own.CLOSED_KIND not in [r["kind"] for r in brain.grower.ledger.events()]
+    assert "OWN_CLOSED" not in chat(brain, "undo")
+
+
 def test_only_a_person_in_a_throwaway_home_is_heard(opened, monkeypatch):
     brain = opened()
     brain.respond(f"lesson {OWN}: {REST}", human=False)  # a page, a transcript, a model
