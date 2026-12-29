@@ -1374,8 +1374,10 @@ class Grower:
             raise AdmissionRefused(
                 "a values change needs a ledger, its dated amendment note and the amendment's record"
             )
-        if ledger.flat_first():  # G3 amendments (n), (p): beta never enters a marked ledger
-            raise AdmissionRefused(f"no values change on a {ledger.flat_rule()} ledger ((n), (p))")
+        if ledger.flat_first():  # G3 amendments (n), (p), (q): beta never enters a marked ledger
+            raise AdmissionRefused(
+                f"no values change on a {ledger.flat_rule()} ledger ((n), (p), (q))"
+            )
         self._refuse_live_home()
         rows = [r for r in ledger.events() if r.get("kind") in (POSE_KIND, VALUES_KIND)]
         if not rows:

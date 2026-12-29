@@ -135,11 +135,15 @@ FLAT_FIRST_LABEL = "flat budget (n), not beta"
 # because they open only with exam.v1. Written only by instruments/shared_home.py.
 FLAT_SHARED_RULE = "flat_shared_gs_v1"
 SHARED_PREFIX = "gs."
+# G3 amendment (q), 2026-12-29: the same marker for memory problems beside a solved one (FLAT_MEMORY_PROBLEMS),
+# one draw each. Written only by instruments/shared_home.py; no live caller, goes with the memory units (2027-02-28).
+FLAT_MEMORY_RULE = "flat_memory_v1"
 SHARED_BATCH = 9  # a shared problem's draw is used up when no further batch fits
 #: rule -> (the label its open rows carry, the one module that may write its marker)
 FLAT_RULES = {
     FLAT_FIRST_RULE: (FLAT_FIRST_LABEL, "snn_data_lake.instruments.engine_generation"),
     FLAT_SHARED_RULE: ("flat budget (p), not beta", "snn_data_lake.instruments.shared_home"),
+    FLAT_MEMORY_RULE: ("flat budget (q), not beta", "snn_data_lake.instruments.shared_home"),
 }
 
 
@@ -253,7 +257,7 @@ class Ledger:
 
     # ---- amendment (n): the flat-first marker -----------------------------------------------------------
     def flat_first(self):
-        """True iff this ledger carries a flat-budget marker, amendment (n)'s or (p)'s."""
+        """True iff this ledger carries a flat-budget marker, amendment (n)'s, (p)'s or (q)'s."""
         return self.flat_rule() is not None
 
     def flat_rule(self):
@@ -288,6 +292,10 @@ class Ledger:
         """Write amendment (p)'s marker, under the same two refusals. Only `instruments/shared_home.py`."""
         self._mark_flat(FLAT_SHARED_RULE)
 
+    def mark_flat_memory(self):
+        """Write amendment (q)'s marker, under the same two refusals. Only `instruments/shared_home.py`."""
+        self._mark_flat(FLAT_MEMORY_RULE)
+
     def _mark_flat(self, rule):
         import sys
 
@@ -314,7 +322,7 @@ class Ledger:
         if self.flat_first():
             raise LedgerError(
                 f"FLAT_FIRST_NOT_A_G3_READ: a {self.flat_rule()} ledger is never a G3 read "
-                "(no baseline, no positive-solve read; amendments (n) and (p))"
+                "(no baseline, no positive-solve read; amendments (n), (p) and (q))"
             )
 
     @staticmethod
@@ -524,7 +532,7 @@ class Ledger:
         rule = self.flat_rule()
         if rule == FLAT_SHARED_RULE and not exam:
             raise LedgerError(f"SHARED_NO_EXAM: {problem_id!r} opens only with an exam (p)")
-        if rule is not None:  # amendments (n), (p): no baseline is read or written
+        if rule is not None:  # amendments (n), (p), (q): no baseline is read or written
             budget = self.budget_for(problem_id, n_codes)
             self._write(
                 problem_id,
@@ -560,8 +568,13 @@ class Ledger:
                     f"FLAT_FIRST_SCOPE: {problem_id!r} is not a {SHARED_PREFIX} problem"
                 )
             return values.first
-        if rule is not None:  # amendment (n): every admitted generated problem at `first`
-            self._flat_first_scope(problem_id)
+        if rule is not None:  # amendments (n) and (q): every problem of the rule's scope at `first`
+            if rule != FLAT_MEMORY_RULE:
+                self._flat_first_scope(problem_id)
+            elif problem_id not in FLAT_MEMORY_PROBLEMS:
+                raise LedgerError(
+                    f"FLAT_FIRST_SCOPE: {problem_id!r} is not one of {FLAT_MEMORY_PROBLEMS} (q)"
+                )
             budget = values.first
             if budget < n_codes:
                 raise LedgerError(
@@ -647,6 +660,10 @@ class Ledger:
             raise LedgerError(f"problem {problem_id!r}: a taught problem's budget is fixed at open")
         if self._compose_parts(problem_id) is not None:  # G2 2.19.7 item 2: K does not apply
             raise LedgerError(f"COMPOSE_NO_ATTEMPT: {problem_id!r} draws no fresh budget")
+        if self.flat_rule() == FLAT_MEMORY_RULE:
+            raise LedgerError(
+                f"FLAT_ONE_DRAW: {problem_id!r} has one draw (q); a cut run starts again in a new home"
+            )
         rec = self.ledger(problem_id)
         if rec.budgets_drawn >= self.values.k_max:
             raise LedgerError(
@@ -1434,6 +1451,8 @@ MEMORY_SOURCES = {
 }
 #: the closed list a memory source is posed on: 16 fillers (the pool alone holds the cue), 64 and 256
 MEMORY_GROWTH_PROBLEMS = ("i.S1C0.f16", "i.S1C0.f64", "i.S1C0.f256")
+#: amendment (q)'s closed list: the memory problems and the plain ones beside them
+FLAT_MEMORY_PROBLEMS = (*MEMORY_GROWTH_PROBLEMS, "ii.xor", "c1d")
 MEMORY_TAUGHT = 64  # the source reads the problem's first 64 taught episodes
 MEMORY_WORDS = 3  # and tries every set of one to three of their words
 #: G3 growth fix (2026-12-23, plan r2 section 10): the pose settings, each off unless named.

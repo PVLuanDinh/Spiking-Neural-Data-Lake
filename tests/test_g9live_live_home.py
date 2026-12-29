@@ -176,6 +176,8 @@ LEDGER_PUBLIC_NAMES = set(
     "problem_batches flat_first mark_flat_first_gen "
     # flat_rule, mark_flat_shared: amendment (p), 2026-12-24 (instruments/shared_home.py)
     "flat_rule mark_flat_shared "
+    # mark_flat_memory: amendment (q), 2026-12-29 (instruments/shared_home.py)
+    "mark_flat_memory "
     # failed_exams, run_ended, shared_draw_used_up: PR 185 (amendment (p)), three reads, each
     # with a caller outside Ledger; pin dated 2026-12-24 on landing batch 10
     "failed_exams run_ended shared_draw_used_up "

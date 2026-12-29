@@ -69,6 +69,19 @@ def _raised_in_core(exc):
 
 def mark(ledger):
     """G3 amendment (p): every `gs.` problem on `ledger` opens at the first budget. The marker's one writer."""
+    _refuse_mark(ledger)
+    ledger.mark_flat_shared()
+
+
+def mark_memory(ledger):
+    """G3 amendment (q): a memory problem, ii.xor or c1d on `ledger` opens at the first budget, whatever was
+    solved before it, and draws once. The marker's one writer. No live caller; goes by 2027-02-28."""
+    _refuse_mark(ledger)
+    ledger.mark_flat_memory()
+
+
+def _refuse_mark(ledger):
+    """Never on the live home, never on the growth confirmation's ledger."""
     from snn_data_lake.substrate.home import assert_not_live_home
 
     assert_not_live_home(os.path.dirname(os.path.realpath(ledger._store._bin.path)))
@@ -76,7 +89,6 @@ def mark(ledger):
         raise LedgerError(
             "FLAT_FIRST_ORDER: this ledger is the growth confirmation's (amendment (o))"
         )
-    ledger.mark_flat_shared()
 
 
 def _solved(ledger, problem_id):
