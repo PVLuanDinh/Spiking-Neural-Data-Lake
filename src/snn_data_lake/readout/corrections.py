@@ -77,7 +77,7 @@ def parse(line):
 def _aside_cost(problem, brain=None):
     """What the owner reads before `set aside` is taken: the first fact is reviewer A's, and so is the one about a
     group that broke. The command doesn't know the brain, so it says that one with an if."""
-    untried = "has not been learned again yet: that try comes right after it is set aside. "
+    untried = "has not been learned again yet. I won't try that by myself: the session on the PC does it once, right after. "
     group = (
         f"If {problem} is a combined skill that broke while its parts still answer, it {untried}"
     )
@@ -199,7 +199,7 @@ def _broke(broke):
     )
     return (
         f" {len(broke['changed'])} of its check questions have another answer now, first: {asked}."
-        f"{parts or ' Its parts keep all their own saved answers.'} It has not been learned again yet: that try comes next."
+        f"{parts or ' Its parts keep all their own saved answers.'} It has not been learned again yet, and I won't try that by myself: the session on the PC does it once now."
     )
 
 

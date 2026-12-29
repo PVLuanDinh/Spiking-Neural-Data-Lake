@@ -433,7 +433,7 @@ def test_the_owner_hears_what_a_broken_group_answers_and_which_part_is_damaged(b
 
     monkeypatch.setattr(gl, "held_items", damaged)
     reply = brain.respond(line, human=True)["reply"]
-    assert "done:" in reply and ": was " in reply and "that try comes next" in reply
+    assert "done:" in reply and ": was " in reply and "I won't try that by myself" in reply
     assert f"part {ONE} is damaged too: it lost {sum(one)} of its own saved answers" in reply
     assert f"no record of what its part {TWO}" in reply
     assert f"{ONE} lost its saved texts" in _rows(NEW)[-1]["last"]
