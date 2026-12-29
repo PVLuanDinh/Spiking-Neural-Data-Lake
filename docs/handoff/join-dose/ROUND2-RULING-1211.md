@@ -16,6 +16,11 @@ and the static `test_coin_true_is_reachable_only_from_the_guarded_live_join_and_
 dose_snapshots, KernelLsmPool.join; no src caller passes coin to join_in_transaction). The coin=True
 code stays as a dev arm only.
 
+**2026-12-29 (owed since 2026-12-14, PLAN-FINAL section 5 item 8):** `draw_join`, `join_fed_unit` and `KernelLsmPool.join` no longer default
+to the coin. `coin` is keyword-required in all three, so a caller that doesn't name it stops before any draw. Red:
+`test_no_join_tosses_the_coin_unless_its_caller_says_so`. Every earlier caller writes `coin=True`, the same draw as before, except
+`g9_recut_run.planted_checks`, which only needs a wider pool and now joins without the coin.
+
 Luan's line: "Item 4 applied as: coin with a frozen readout, or with a refit on fewer rows than
 features, is retired. The live path allows the coin only with a full-coverage refit. The coin=True code
 stays only as a dev arm; deleting it is your call."

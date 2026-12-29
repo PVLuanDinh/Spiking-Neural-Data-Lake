@@ -246,7 +246,9 @@ def worker(n, step, base, seed, ticks, joins, plant):
     draws, applies = [], []
     for j in range(joins):
         row, d = _timed(
-            lambda j=j: pool.draw_join(1 if j % 2 == 0 else -1, 10_000 * step + j, [0.0] * N_IN)
+            lambda j=j: pool.draw_join(
+                1 if j % 2 == 0 else -1, 10_000 * step + j, [0.0] * N_IN, coin=True
+            )
         )
         _, a = _timed(lambda row=row: pool.apply_join(row))
         draws.append(d)

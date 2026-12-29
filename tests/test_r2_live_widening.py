@@ -572,7 +572,7 @@ def test_the_live_leave_marks_an_open_readers_joined_line(tmp_path):
 
     ledger, batch = _admitted(tmp_path)
     live, w = _born(), _feed(256, batch)
-    fr.join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t")
+    fr.join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t", coin=True)
     reader = Open()
     held = lambda _pool, _left: {"open": (True,)}  # noqa: E731 - nothing lost
     fr.leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=held, readers=(reader,))
@@ -704,7 +704,7 @@ def test_the_live_leave_checks_every_reader_before_journaling(tmp_path):
 
     ledger, batch = _admitted(tmp_path)
     live, w = _born(), _feed(256, batch)
-    fr.join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t")
+    fr.join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t", coin=True)
     held = lambda _pool, _left: {"bad": (True,)}  # noqa: E731 - nothing lost
     with pytest.raises(ValueError, match="planted"):
         fr.leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=held, readers=(Bad(),))
@@ -745,7 +745,7 @@ def test_the_live_leave_refuses_a_reader_without_the_check(tmp_path):
 
     ledger, batch = _admitted(tmp_path)
     live, w = _born(), _feed(256, batch)
-    fr.join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t")
+    fr.join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t", coin=True)
     held = lambda _pool, _left: {"old": (True,)}  # noqa: E731 - nothing lost
     with pytest.raises(ValueError, match="no check_mark_left"):
         fr.leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=held, readers=(Old(),))

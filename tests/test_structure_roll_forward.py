@@ -243,7 +243,7 @@ def test_a_refused_change_leaves_learning_open():
         with pytest.raises(ValueError, match="no birth row"):
             brain.change_reservoir(
                 lambda pool, ledger: fr.join_fed_unit(
-                    pool, _feed(256, batch), batch, 999, _row(pool), ledger, pool_tag=TAG
+                    pool, _feed(256, batch), batch, 999, _row(pool), ledger, pool_tag=TAG, coin=True
                 )
             )
         assert brain._r2_fault is None and brain.reservoir.n == 256

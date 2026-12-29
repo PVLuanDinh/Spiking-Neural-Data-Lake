@@ -426,7 +426,7 @@ def _join_run(tr):
     pool._kt.state.observer = tr
     pool.percept(rp.cycled_fixture(1)[0])
     before = len(tr.rows)
-    pool.join(-1, 4100, rp.w_in(rp.DEV_SEED, rp.N + 1)[rp.N])
+    pool.join(-1, 4100, rp.w_in(rp.DEV_SEED, rp.N + 1)[rp.N], coin=True)
     installed = pool._kt.state.observer is tr
     pool.percept(rp.cycled_fixture(2)[1])
     return before, installed, len(tr.rows), pool
@@ -494,7 +494,7 @@ def test_t12_pool_level_survives_join():
     seen = []
     pool.observer = lambda current, _a: seen.append(current.n)
     pool.percept(rp.cycled_fixture(1)[0])
-    pool.join(-1, 4100, rp.w_in(rp.DEV_SEED, rp.N + 1)[rp.N])
+    pool.join(-1, 4100, rp.w_in(rp.DEV_SEED, rp.N + 1)[rp.N], coin=True)
     pool.percept(rp.cycled_fixture(2)[1])
     assert seen == [rp.N] * pool.t_in + [rp.N + 1] * pool.t_in
 

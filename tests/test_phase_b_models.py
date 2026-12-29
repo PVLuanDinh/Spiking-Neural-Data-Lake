@@ -499,7 +499,7 @@ def test_join_row_model_key():
     pool = _pool(MIXED)
     _percepts(pool, 5)
     row = rp.w_in(rp.DEV_SEED, rp.N + 1)[rp.N]
-    rec = pool.draw_join(1, 7, row)
+    rec = pool.draw_join(1, 7, row, coin=True)
     assert "model" not in rec  # the grower writes none (A22.5)
     with pytest.raises(ValueError):
         pool.apply_join(_with_model(rec, "nope"), dry=True)
@@ -512,8 +512,8 @@ def test_join_row_model_key():
     assert pool._kt.state.arrays["model"][rp.N] == 1  # write-once, survives the rebuild
     plain = _pool()
     with pytest.raises(ValueError):  # a pure-LIF pool's registry holds no alif
-        plain.apply_join(_with_model(plain.draw_join(1, 7, row), "alif"), dry=True)
-    plain.apply_join(_with_model(plain.draw_join(1, 7, row), "lif"))
+        plain.apply_join(_with_model(plain.draw_join(1, 7, row, coin=True), "alif"), dry=True)
+    plain.apply_join(_with_model(plain.draw_join(1, 7, row, coin=True), "lif"))
     assert "model" not in plain._kt.state.arrays
 
 
@@ -708,13 +708,13 @@ def test_r_join_coin_never_reads_the_vector_and_join_never_repoints_it():
     aut, pure = _aut_pool(), _pool()
     enc = rp.w_in(rp.DEV_SEED)[0]
     # the coin reads w and the signs, never self_w
-    assert aut.draw_join(1, 99, enc) == pure.draw_join(1, 99, enc)
+    assert aut.draw_join(1, 99, enc, coin=True) == pure.draw_join(1, 99, enc, coin=True)
     before = aut._self_w.copy()
-    row = aut.draw_join(-1, 99, enc)
+    row = aut.draw_join(-1, 99, enc, coin=True)
     aut.apply_join(_with_model(row, "autapse"))
     assert np.array_equal(aut._self_w[:-1], before)
     assert aut._self_w[-1] == autapse_weight(rp.DEV_SEED, rp.N, -1) < 0  # signed unit: its sign
-    aut.apply_join(aut.draw_join(1, 100, enc))  # no model key: lif, entry 0
+    aut.apply_join(aut.draw_join(1, 100, enc, coin=True))  # no model key: lif, entry 0
     assert aut._self_w[-1] == 0.0 and np.array_equal(aut._self_w[: rp.N], before)
 
 
@@ -923,13 +923,13 @@ def test_r_join_coin_and_feed_law_over_all_three_vectors(monkeypatch):
 
     aut, pure = _aut_pool(spec=AUT3), _pool()
     enc = rp.w_in(rp.DEV_SEED)[0]
-    assert aut.draw_join(1, 99, enc) == pure.draw_join(1, 99, enc)
+    assert aut.draw_join(1, 99, enc, coin=True) == pure.draw_join(1, 99, enc, coin=True)
     before = aut._self_w.copy()
-    aut.apply_join(_with_model(aut.draw_join(-1, 99, enc), "autapse"))
+    aut.apply_join(_with_model(aut.draw_join(-1, 99, enc, coin=True), "autapse"))
     assert np.array_equal(aut._self_w[:-1], before)
     assert list(aut._self_w[-1]) == [autapse_weight(rp.DEV_SEED, rp.N, -1, d) for d in (1, 2, 3)]
     assert (aut._self_w[-1] < 0).all()
-    aut.apply_join(aut.draw_join(1, 100, enc))  # lif: a zero row
+    aut.apply_join(aut.draw_join(1, 100, enc, coin=True))  # lif: a zero row
     assert not aut._self_w[-1].any() and np.array_equal(aut._self_w[: rp.N], before)
     aut, pure = _aut_pool(spec=AUT3), _pool()
     before, seen = aut._self_w.copy(), []
@@ -952,7 +952,9 @@ def test_r_a_join_with_charge_in_flight_carries_it_and_the_units_keep_firing():
         twin.step(u)
     before = pool.in_flight()
     assert before is not None
-    pool.apply_join(_with_model(pool.draw_join(1, 7, rp.w_in(rp.DEV_SEED)[0]), "autapse"))
+    pool.apply_join(
+        _with_model(pool.draw_join(1, 7, rp.w_in(rp.DEV_SEED)[0], coin=True), "autapse")
+    )
     assert np.array_equal(pool.in_flight(), before)
     # units 0 and 1 have zero k-table rows (ZERO_K): they see only their own self-charge
     for u in drive[10:60]:
@@ -1148,7 +1150,7 @@ def test_r_the_unchecked_token_reaches_no_instrument_and_the_brain_refuses_it():
 def test_r_a_matched_scales_pool_refuses_a_join():
     pool = rp.make_pool("lsm", TUNED, 46390, neuron_models=NeuronSpec(("adex",), scales="matched"))
     with pytest.raises(ValueError, match="band-checked"):
-        pool.apply_join(pool.draw_join(1, 7, rp.w_in(46390)[0]), dry=True)
+        pool.apply_join(pool.draw_join(1, 7, rp.w_in(46390)[0], coin=True), dry=True)
 
 
 # ---- leave with autapse charge in flight (AUTAPSE-DELAYS Decided (b); where PR 33 meets PR 31) ---
@@ -1157,7 +1159,9 @@ def _aut3_joined(row_w):
     (it self-sustains once driven), driven until it fires."""
     explicit, drive = _exact_case()
     pool = _aut3_exact(explicit)
-    pool.apply_join(_with_model(pool.draw_join(1, 7, rp.w_in(rp.DEV_SEED)[0]), "autapse"))
+    pool.apply_join(
+        _with_model(pool.draw_join(1, 7, rp.w_in(rp.DEV_SEED)[0], coin=True), "autapse")
+    )
     pool._self_w[-1] = row_w
     pool.w[-1] = 0.0  # its drawn row could inhibit it; the self-edge alone sustains it
     pool._syn = pool._compile()
@@ -1217,7 +1221,7 @@ def test_r_leave_refuses_other_zeroed_weights_and_logs_a_digest_mismatch():
 
 def test_a_leave_on_a_pool_without_autapse_keeps_its_plan_shape():
     pool = _pool()
-    pool.apply_join(pool.draw_join(1, 7, rp.w_in(rp.DEV_SEED)[0]))
+    pool.apply_join(pool.draw_join(1, 7, rp.w_in(rp.DEV_SEED)[0], coin=True))
     assert set(pool.plan_leave(rp.N)) == {"schema", "n", "unit", "restored"}
 
 
