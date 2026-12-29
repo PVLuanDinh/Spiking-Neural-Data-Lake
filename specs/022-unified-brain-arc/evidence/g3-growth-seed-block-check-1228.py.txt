@@ -1,0 +1,24 @@
+import numpy as np
+S0,N,K=832000,750,64
+off={"validation":7_777_777,"future":8_888_888,"future_d":9_999_999}
+def draws(t):
+    yield "teach",t
+    for n,o in off.items(): yield n,t+o
+    for l in range(1,17): yield "reader init",t*1000+l
+    for c in range(8,19): yield "pool",(1_000_003+t)*31+c-1
+    yield "recording",1_000_003+t
+G=S0+K*np.arange(N)
+new=[(n,v,G) for n,v in draws(G)]+[("position",G+k,G) for k in range(1,K)]
+V=np.concatenate([v for _,v,_ in new]); O=np.concatenate([g for *_,g in new])
+i=np.lexsort((O,V)); V,O=V[i],O[i]
+print("shared between two seeds of the block:",int(((V[1:]==V[:-1])&(O[1:]!=O[:-1])).sum()))
+t=np.arange(1_000_000); t=t[(t<S0)|(t>=S0+N*K)]
+dirty=set(); kinds={}
+def hit(x,n,who):
+    m=np.isin(x,V)
+    if m.any():
+        d=O[np.isin(V,x)]; dirty.update(map(int,d)); kinds[n]=(int(m.sum()),int(who[m].min()),int(who[m].max()))
+for n,v in draws(t): hit(v,n,t)
+clean=[int(s) for s in G if s not in dirty]
+print(kinds); print(len(clean),"clean of",N,clean[:6],clean[-3:])
+D=sorted(dirty); print("not clean:",len(D),D[:12],"pairs",[(a,b) for a,b in zip(D,D[1:]) if b-a==64][:4])

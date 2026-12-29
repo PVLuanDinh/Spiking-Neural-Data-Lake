@@ -186,8 +186,9 @@ def _planted_source(problem_id, ledger, n_out):
     return source
 
 
-def pose(brain, problem_id, seed, arm, epochs):
-    """(problem, `Grower.pose_taught` keywords) for one arm, or for `bare`: no units at all."""
+def pose(brain, problem_id, seed, arm, epochs, allowed_block=None):
+    """(problem, `Grower.pose_taught` keywords) for one arm, or for `bare`: no units at all. A named
+    seed block (G9's) goes to both seed checks, the brain's and the positions'; left out, neither."""
     from snn_data_lake.growth import feed_readout as fr
     from snn_data_lake.growth import growth_loop as gl
     from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
@@ -226,7 +227,8 @@ def pose(brain, problem_id, seed, arm, epochs):
     projections = {
         str(i): {"feed": [0.0] * brain.reservoir.n0, "return": back} for i in range(UNITS)
     }
-    kw = {}
+    block = {} if allowed_block is None else {"allowed_block": allowed_block}
+    kw = dict(block)
     if arm not in ("none", "bare"):
         projections, kw["feed_law"] = fr.apply_feed_law(
             brain.reservoir, seed, problem_id, BATCH, projections, name="join_law_ordinal.v3"
@@ -265,6 +267,7 @@ def pose(brain, problem_id, seed, arm, epochs):
             centre_um=(0.0, 0.0),
             density_per_mm2=DENSITY_ASSUMED_PER_MM2,
             seed=seed,
+            **block,
         ),
         **kw,
     )
