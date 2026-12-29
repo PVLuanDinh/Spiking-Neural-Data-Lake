@@ -37,11 +37,12 @@ import copy
 import json
 import sys
 
-# T131 order codes (PR 93), taught by label_margin_v1 + band. ticks4 is RELEASED (second attempt, 50460-50467,
-# SEEDS.md line 163); ticks2 is NOT RELEASED (50452-50459, line 162) and stays dev only.
-ORDER_CODES = ("event.v2/ticks2", "event.v2/ticks4")
+# T131 order code (PR 93), taught by label_margin_v1 + band. ticks2 is NOT RELEASED (50452-50459, SEEDS.md line 162)
+# and stays dev only. ticks4, the parts' reader of 2026-12-15, was deleted (TICKS4-OUT-1229.md).
+ORDER_CODES = ("event.v2/ticks2",)
 VRLS_CODE = "event.v3/vrls160"  # the ridge reader (2026-12-28): arm RSTDP_D, no teach rule, no band
-D2_READER = "event.v2/ticks4"
+# D2 as signed with it (2026-12-29): 2,048 epochs of 4 texts a part. With fewer, some brains miss the lead of 0.05
+D2_READER, D2_EPOCHS = VRLS_CODE, 2048
 
 PD_P2_SEEDS = tuple(range(11464, 11472))  # D.5 as narrowed by D2-PD-P2; HELD until the lead's go
 FIXTURE_SEEDS = tuple(range(261100, 261108))  # fixture seeds (factory range), never recording seeds
@@ -1435,7 +1436,7 @@ def compose_dev(
     problem_id="cq.and",
     *,
     units=135,
-    epochs=8,
+    epochs=D2_EPOCHS,
     w0=CQ_W0,
     teaches=CQ_TEACHES,
     n_units=Q_UNITS,

@@ -4,14 +4,16 @@ a scratch copy of the fork, concatenated. Fixtures only; READER_CODE_LIVE refuse
 home.
 """
 
+import contextlib
 import copy
+import json
 
 import pytest
 from test_g9_posed_actor import _bind, _saved_one_actor, _teach
 from test_posed_event_reader import _held_reads
 from test_r2_replay_hydration import _private_brain
 
-from snn_data_lake.readout import posed_problem
+from snn_data_lake.readout import event_code, posed_problem
 from snn_data_lake.readout.event_code import CODE_RULE_TICKS, TickCodeLearner
 
 V2 = posed_problem.READER_CODE_TICKS
@@ -132,6 +134,71 @@ def test_a_live_home_v2_bind_is_refused(monkeypatch):
         monkeypatch.setattr(type(brain), "_g9_on_live_home", lambda self: True)
         with pytest.raises(Exception, match="READER_CODE_LIVE"):
             _bind_v2(brain, monkeypatch)
+
+
+V4 = "event.v2/ticks4"  # deleted on 2026-12-29 (TICKS4-OUT-1229.md)
+
+
+@contextlib.contextmanager
+def _the_build_that_had_ticks4(monkeypatch):
+    """The deleted reader as it was: ticks2's rule over four ticks, under its own names."""
+    body = {"CODE_RULE": V4, "__module__": event_code.__name__, "__qualname__": "Tick4CodeLearner"}
+    old = type("Tick4CodeLearner", (TickCodeLearner,), body)
+    real = posed_problem._reader_learner
+
+    def learner(labels, seed, code):
+        return old(list(labels), 4 * 256, seed=seed) if code == V4 else real(labels, seed, code)
+
+    with monkeypatch.context() as m:
+        m.setattr(event_code, "Tick4CodeLearner", old, raising=False)
+        m.setitem(posed_problem.READER_CODES, V4, 4)
+        m.setattr(posed_problem, "_reader_learner", learner)
+        yield m
+
+
+def test_ticks4_is_refused_by_name_and_the_text_says_what_can_still_open_it():
+    assert V4 not in posed_problem.READER_CODES
+    with pytest.raises(posed_problem.PosedRefused, match="ticks4 .deleted; main 2b8887865"):
+        posed_problem._reader_learner(["A", "B"], 3, V4)
+    with pytest.raises(posed_problem.PosedRefused, match="reader_code: only") as other:
+        posed_problem._reader_learner(["A", "B"], 3, "event.v2/raw")
+    assert "event.v2/raw" in str(other.value) and "deleted" not in str(other.value)
+
+
+@pytest.mark.pool
+def test_a_home_saved_with_ticks4_is_refused_by_name_and_keeps_its_lessons(monkeypatch):
+    """The refused boot says why and changes no lesson: every journal row is still there, and the
+    build that had the reader opens the same home afterwards with the same answers and drives."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate import home
+    from snn_data_lake.substrate.binlog import unpack_episode
+
+    def rows():
+        return [unpack_episode(r[1:]) for r in home._log().replay() if r[:1] == home._T_EPISODE]
+
+    with _private_brain() as (brain, _):
+        with _the_build_that_had_ticks4(monkeypatch) as m:
+            real = brain.bind_part_d_reader
+            m.setattr(brain, "bind_part_d_reader", lambda f: real({**f, "reader_code": V4}))
+            _saved_one_actor(brain)
+            before = _held_reads(brain._g9_actors["ii.xor"], monkeypatch)
+        saved = rows()
+        posed = [json.loads(e["source"]) for e in saved if e["kind"] == "posed_problem"]
+        assert posed[0]["factory"]["reader_code"] == V4 and "teach" in {v["op"] for v in posed}
+        again = make_brain(seed=0, persist=True)
+        try:
+            assert again._r2_fault["phase"] == "reconcile" and "ii.xor" not in again._g9_actors
+            assert "got event.v2/ticks4 (deleted; main 2b8887865" in again._r2_fault["cause"]
+        finally:
+            again.close()
+        assert rows()[: len(saved)] == saved
+        with _the_build_that_had_ticks4(monkeypatch):
+            old = make_brain(seed=0, persist=True)
+            try:
+                assert old._r2_fault is None and not old._g9_refused
+                assert _held_reads(old._g9_actors["ii.xor"], monkeypatch) == before
+            finally:
+                old.close()
 
 
 def test_the_capacity_certificate_refuses_the_order_code():

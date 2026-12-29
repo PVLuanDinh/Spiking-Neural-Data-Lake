@@ -978,9 +978,9 @@ def test_16_no_src_caller_binds_the_vrls_code_while_the_reader_is_dormant():
                 found.append(f"{rel}:{line} {kind}")
         if rel in _VRLS_FILES:
             census[rel] = _vrls_census(tree)
-    # 2026-12-28, the first caller: G5's D2 instrument names the code once and binds it on scratch brains only.
-    # VrlsLearner's docstring still says "no src caller": its file is in every vrls home's code digest, so
-    # that line is corrected with the next real change there, not alone.
+    # 2026-12-28, the first caller: G5's D2 instrument names the code once and binds it on scratch
+    # brains only. VrlsLearner's docstring still says "no src caller": its file is in every vrls
+    # home's code digest, so that line is corrected with the next real change there, not alone.
     assert [f.split(":")[0] for f in found] == ["instruments/g5_part_d2.py"], found
     assert census == _VRLS_PIN
 
@@ -1031,10 +1031,10 @@ def test_16_the_dormancy_red_sees_each_form(src, kind):
     "src",
     [
         "def f(fac, reader_code=None):\n    fac['reader_code'] = reader_code",
-        "bind({'reader_code': READER_CODE_TICKS4})",
-        "def f(fac):\n    return fac.get('reader_code') == 'event.v2/ticks4'",
+        "bind({'reader_code': READER_CODE_TICKS})",
+        "def f(fac):\n    return fac.get('reader_code') == 'event.v2/ticks2'",
         "MSG = 'READER_CODE_LIVE: reader_code (event.v3/vrls160) has no live caller'",
-        "for code in (READER_CODE_EVENT, READER_CODE_TICKS4):\n    bind(reader_code=code)",
+        "for code in (READER_CODE_EVENT, READER_CODE_TICKS):\n    bind(reader_code=code)",
         "from snn_data_lake.readout.event_code import CODE_RULE\nbind(reader_code=CODE_RULE)",
     ],
 )
