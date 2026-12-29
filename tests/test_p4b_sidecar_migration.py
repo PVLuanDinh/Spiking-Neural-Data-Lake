@@ -271,17 +271,17 @@ def test_a_corrupt_legacy_skills_npz_skips_only_itself():
     assert np.array_equal(t._pending["kept"]["W"], np.arange(2.0)) and "broken" not in t._pending
 
 
-def test_a_corrupt_record_the_summary_names_still_fails_the_whole_load():
-    """Only stray legacy files are skipped one by one; a domain the summary names keeps the old
-    contract (the load raises and the constructor starts fresh), so a learned domain is never
-    silently dropped while the rest restore around it."""
+def test_a_corrupt_record_the_summary_names_skips_only_itself(capsys):
+    """It used to raise, so that a learned domain was never silently dropped; but the skills not yet
+    loaded then started empty and the night saved them over the learned ones. Now the others load, a
+    line says which one didn't, and `_restored` keeps its record (test_night_skills_kept)."""
     _home()
     h.save_named_state(ns._skill_state("named"), b"not an npz")
     ns._save_arrays(ns._skill_state("other"), W=np.arange(2.0))
     h.save_state(ns._STATE_JSON, {"domains": {"named": {}, "other": {}}})
     _restart()
-    with pytest.raises(ValueError):  # np.load refuses non-zip bytes (allow_pickle=False)
-        ns.NightlySkills(seed=0).load()
+    assert set(ns.NightlySkills(seed=0)._pending) == {"other"}
+    assert "skills/named.npz not loaded" in capsys.readouterr().out
 
 
 def test_a_record_missing_a_field_leaves_the_language_organ_untouched():
