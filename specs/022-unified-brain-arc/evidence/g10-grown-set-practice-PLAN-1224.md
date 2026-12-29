@@ -309,7 +309,7 @@ A good design is stopped about as often as with one problem a seed, a bad one is
   6. After the first start nobody changes a bar, a split or a seed.
 - **Started 2026-12-26 22:23Z:** `ten.py` e55321cf, which is ada10a31 (D) with the GO line on.
 
-**Result (2026-12-27 00:33Z), HELD: on a89c647af, not yet on main. By the program: "go on: 29 of 30 covered problems solved".** Practice, never evidence. The author's reading; A and B recount before the owner hears it. Outputs, homes and logs were in the shared folder (`g10/grown-set-practice-1224/stage1/ten`, with SHA256SUMS) before anyone read them.
+**Result (2026-12-27 00:33Z), held until 2026-12-29 (see the dated line below the table); measured on a89c647af. By the program: "go on: 29 of 30 covered problems solved".** Practice, never evidence. The author's reading; A and B recount before the owner hears it. Outputs, homes and logs were in the shared folder (`g10/grown-set-practice-1224/stage1/ten`, with SHA256SUMS) before anyone read them.
 
 | Line | Result |
 |---|---|
@@ -328,5 +328,9 @@ A good design is stopped about as often as with one problem a seed, a bad one is
 - **It says nothing about discovery in general:** `column.v2` searches exactly the form this family is built from. "Better than `column.v1`" is not shown: no arm compared them here.
 - **The miss shows the exam's own limit:** a reader right on all 128 texts four times can still be wrong on one held-out text, and a brain would not know.
 - "Go on" starts nothing until all of `src/` is compared after growth's PR 209 has landed (terms 1 to 3).
+
+**Dated line, 2026-12-29 05:45Z: the result is no longer held** (terms 2 and 3, and the dated line of 2026-12-28 02:50Z). 9030 with its second problem ran once more, 03:01Z to 05:33Z, on main 0b5926467, which holds 4f9157675 as an ancestor.
+All 788 recorded numbers are equal to the first run's on a89c647af, except times and memory. The readers' weights and the grown units, read back from both saved homes, have the same digests (7cc7d14eae70). Same programs (962622da), Python and packages. 2.47 core-hours.
+Outputs, home and checksums: `g10/grown-set-practice-1224/stage1/main-1229` in the shared folder. The result is quoted as **"29 of 30 covered problems solved, ten brains; repeated for seven brains on 4f9157675 and for one on main 0b5926467"**, with the limits listed above.
 
 **Dated line, 2026-12-28 17:56Z, A and B, joint: stages 2 and 3 are dropped.** A trial of 5 starts takes their place. The reasons, what is given up and the trial's line stand in the exam's text, `g10-composition-criterion-DRAFT-2026-12-06.md` 5.7, last dated line. This overrules sections 3 to 5 wherever they ask for practice starts before the exam.
