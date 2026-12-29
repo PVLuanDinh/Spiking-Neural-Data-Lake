@@ -608,7 +608,60 @@ def test_shuffled_twin_is_grown_from_the_shuffled_schedule(monkeypatch):
     monkeypatch.setattr(d2, "_pose_part", fake_pose)
     with pytest.raises(RuntimeError, match="stop after"):
         d2.shuffled_twin_accuracy(9901, "ii.xor", units=7, epochs=2)
-    assert seen == {"units": 7, "epochs": 2, "shuffle_labels": True, "reader_code": None}
+    assert seen == {
+        "units": 7,
+        "epochs": 2,
+        "shuffle_labels": True,
+        "reader_code": None,
+        "attempts": 8,
+    }
+
+
+def test_a_vrls_twin_gets_one_attempt_and_a_part_binds_without_a_teach_rule(monkeypatch):
+    """A twin wrong after its one attempt is read as it stands; another ledger error is raised."""
+    from snn_data_lake.growth.growth_loop import LedgerError
+
+    kept, real = {}, d2._pose_part
+
+    def pose(brain, problem_id, seed, **kw):
+        try:
+            return real(brain, problem_id, seed, **kw)
+        finally:
+            actor = brain._g9_actors[problem_id]
+            kept.update(actor.factory, taught=sum(actor.reader.learner._vrls["taught"]))
+
+    monkeypatch.setattr(d2, "_pose_part", pose)
+    acc, outside = d2.shuffled_twin_accuracy(9532, "ii.twin", epochs=8, reader_code=d2.VRLS_CODE)
+    assert acc < 1.0 and outside == 0.0  # a wrong twin: a second attempt was due
+    assert kept["taught"] == 32  # 8 epochs of 4 texts, once
+    assert kept["arm"] == "RSTDP_D" and not {"reader_teach", "reader_band"} & set(kept)
+
+    def other(*a, **k):
+        raise LedgerError("another reason")
+
+    monkeypatch.setattr(d2, "_pose_part", other)
+    with pytest.raises(LedgerError, match="another reason"):
+        d2.shuffled_twin_accuracy(9532, "ii.twin", reader_code=d2.VRLS_CODE)
+
+
+def test_a_vrls_part_reads_its_lead_among_taught_labels_only():
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home():
+        brain = make_brain(seed=9901, persist=True)
+        try:
+            d2._pose_part(brain, "ii.twin", 9901, epochs=1, reader_code=d2.VRLS_CODE)
+            answers, labels, margins = d2._part_held(brain, 9901, "ii.twin")
+            taught = brain._g9_actors["ii.twin"].reader.learner._vrls["taught"]
+        finally:
+            brain.close()
+    assert answers == labels and len(answers) == 16
+    assert sum(c > 0 for c in taught) == 2 < len(taught)
+    # the wrong label scores below 0 here, so against an untaught 0 the lead would come out smaller
+    assert min(margins) > 0.5
+    signed = d2._part_held.last_signed_margins
+    assert len(signed) == 16 and all(a < b for a, b in zip(signed, margins, strict=True))
 
 
 def test_posed_control_block_is_refused_at_any_head_but_the_pin(tmp_path, monkeypatch):

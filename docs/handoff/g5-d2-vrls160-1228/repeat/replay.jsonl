@@ -1,0 +1,8 @@
+{"seed": 9537, "ii.xor": {"lessons": 8192, "replay": 0.5, "leak": 1.0}, "ii.twin": {"lessons": 8192, "replay": 0.5, "leak": 1.0}}
+{"seed": 9538, "ii.xor": {"lessons": 8192, "replay": 0.75, "leak": 1.0}, "ii.twin": {"lessons": 8192, "replay": 0.75, "leak": 1.0}}
+{"seed": 9540, "ii.xor": {"lessons": 8192, "replay": 0.75, "leak": 1.0}, "ii.twin": {"lessons": 8192, "replay": 0.75, "leak": 1.0}}
+{"seed": 9541, "ii.xor": {"lessons": 8192, "replay": 0.75, "leak": 1.0}, "ii.twin": {"lessons": 8192, "replay": 0.75, "leak": 1.0}}
+{"seed": 9542, "ii.xor": {"lessons": 8192, "replay": 0.5, "leak": 1.0}, "ii.twin": {"lessons": 8192, "replay": 0.0, "leak": 1.0}}
+{"seed": 9543, "ii.xor": {"lessons": 8192, "replay": 0.5, "leak": 1.0}, "ii.twin": {"lessons": 8192, "replay": 0.5, "leak": 1.0}}
+{"seed": 9116, "ii.xor": {"lessons": 8192, "replay": 0.5, "leak": 1.0}, "ii.twin": {"lessons": 8192, "replay": 1.0, "leak": 1.0}}
+{"seed": 9117, "ii.xor": {"lessons": 8192, "replay": 0.5, "leak": 1.0}, "ii.twin": {"lessons": 8192, "replay": 0.5, "leak": 1.0}}

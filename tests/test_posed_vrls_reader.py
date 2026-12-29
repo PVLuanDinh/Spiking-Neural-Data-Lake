@@ -978,7 +978,10 @@ def test_16_no_src_caller_binds_the_vrls_code_while_the_reader_is_dormant():
                 found.append(f"{rel}:{line} {kind}")
         if rel in _VRLS_FILES:
             census[rel] = _vrls_census(tree)
-    assert found == [], found
+    # 2026-12-28, the first caller: G5's D2 instrument names the code once and binds it on scratch brains only.
+    # VrlsLearner's docstring still says "no src caller": its file is in every vrls home's code digest, so
+    # that line is corrected with the next real change there, not alone.
+    assert [f.split(":")[0] for f in found] == ["instruments/g5_part_d2.py"], found
     assert census == _VRLS_PIN
 
 
