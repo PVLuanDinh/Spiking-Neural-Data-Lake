@@ -1427,7 +1427,7 @@ class Grower:
         report=None,
         claimed=False,
         keep_trial=False,
-        gone=(),
+        let_go=(),
         **loop,
     ):
         """One-grower T6b: build a taught problem's loop HERE, on the grower's own ledger, and hold it. The
@@ -1438,7 +1438,7 @@ class Grower:
         and mints the ticket the learner spends; a source's reported evaluations are a non-negative int,
         else the batch is refused with one `taught_count_refused` row (r2) and nothing paid.
         `keep_trial` (night practice in pieces): an unfinished trial's units are not retired but taken up
-        again in a new trial, as they were born. `gone`: problems the owner set aside (`Brain.set_aside`), which
+        again in a new trial, as they were born. `let_go`: problems the owner set aside (`Brain.set_aside`), which
         a re-pose need not hold any more."""
         from snn_data_lake.gates.unit_label_gate import require_admissible
         from snn_data_lake.growth.growth_loop import MEMORY_GROWTH_PROBLEMS, GrowthLoop
@@ -1580,7 +1580,7 @@ class Grower:
                     f"problem {problem_id!r}: the silent check was posed as {changed}; a re-pose "
                     "keeps it for every held problem"
                 )
-            recorded = {p: v for p, v in recorded.items() if p in baseline or p not in gone}
+            recorded = {p: v for p, v in recorded.items() if p in baseline or p not in let_go}
             if not set(recorded) <= set(baseline):
                 raise AdmissionRefused(
                     f"problem {problem_id!r} was posed holding {sorted(recorded)}: a re-pose names "
@@ -1929,7 +1929,9 @@ class Grower:
                 adapter.grown_source(ledger),
                 unit_arm=unit_arm,
                 k=k,
-                gone=[p for p, note in getattr(owner, "_g9_laid_aside", {}).items() if note["on"]],
+                let_go=[
+                    p for p, note in getattr(owner, "_g9_laid_aside", {}).items() if note["on"]
+                ],
                 **loop,
             )
         except Exception:

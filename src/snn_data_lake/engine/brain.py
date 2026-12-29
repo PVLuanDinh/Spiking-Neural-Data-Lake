@@ -5657,7 +5657,7 @@ class Brain:
         if self._harness_settings is not None:  # G10 prereg 2b: absent unless a harness set it
             out["harness_settings"] = dict(self._harness_settings)
         if aside := getattr(self, "_g9_laid_aside", None):  # {problem: {"said", "on"}}
-            out["set_aside"] = copy.deepcopy(aside)
+            out["set_aside"] = copy.deepcopy(dict(aside))
         if self._night_practice is not None:
             out["night_practice"] = {"fault": self._practice_fault}
             # {problem: what moved, each night in a row that it was not learned again}, kept over a restart

@@ -5,7 +5,7 @@ Design: DESIGN-1229-r3.md (sha 659191467059, signed by A and B). Built on PR 293
 
 Not in the design text, for the reviewers to accept or change:
 1. **A problem that was begun beside the lost one.** `pose_arm` refused a re-pose that holds fewer solved problems than before, and `teach`
-   would have ended the problem for good. A problem that is set aside may now be missing there (`gone`).
+   would have ended the problem for good. A problem that is set aside may now be missing there (`let_go`).
 2. **A lost group and the problem after it.** `solo_home` lets a later problem join after a group only while the group is live with its mark.
    A group that a night built and that is set aside counts there too: none of its answers is left to check. A plain problem in the last slot
    still ends the home, as before.
