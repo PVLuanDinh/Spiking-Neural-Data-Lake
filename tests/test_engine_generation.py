@@ -86,7 +86,8 @@ def test_carried_stream_restarts_and_the_fresh_process_reads_the_same_learner(ro
     assert [r["generation"] for r in e.receipts] == [0, 1]
     for rec in e.receipts:
         assert rec["closed"] == rec["child"] and rec["home"] == "carried"
-        assert "unit_key" in rec["not_on_path"] and rec["metered_sites"] == sorted(eg.METERED_SITES)
+        assert "readout_return_path" in rec["not_on_path"]
+        assert rec["metered_sites"] == sorted(eg.METERED_SITES)
         assert rec["gen_refused"] is None and rec["replay_refused"] == []
     from pathlib import Path
 
@@ -804,7 +805,8 @@ def test_a_generation_grows_units_and_the_next_one_starts_with_them(root, monkey
     for r in first["rows"] + second["rows"]:
         assert r["ticks"] == r["taught"] == r["by_kind"]["teach"] > 0 and not r["censored"]
         assert r["given"] == r["taught"]  # no trial was dropped
-    assert "grown_segment_carry" not in first["receipt"]["not_on_path"]
+    used = {"grown_segment_carry", "readout_return_path"}
+    assert not used & set(first["receipt"]["not_on_path"])
 
 
 def test_a_tuple_in_the_setting_is_the_same_stream_when_it_starts_again(root, monkeypatch):

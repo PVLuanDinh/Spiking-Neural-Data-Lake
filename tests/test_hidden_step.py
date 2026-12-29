@@ -7,6 +7,7 @@ learning. Throwaway homes only."""
 import pytest
 import test_g3_shared_home as small
 from test_combined_skill import NEW, explained_by_both, right
+from test_g10_set_steps import _smaller, _units
 from test_night_practice import OLD, _made, _night
 from test_r2_replay_hydration import _close_for_restart
 
@@ -14,6 +15,7 @@ from snn_data_lake.instruments import combined_skill as cs
 from snn_data_lake.instruments import curiosity_pick as cp
 from snn_data_lake.instruments import hidden_step as hs
 from snn_data_lake.instruments import shared_home as sh
+from snn_data_lake.readout import posed_problem as pp
 from snn_data_lake.readout import taught_problems as tp
 from snn_data_lake.substrate import home
 
@@ -64,7 +66,7 @@ def look(monkeypatch, rule, held=(), listed=(), solved=()):
     """The steps named for FULL, taught by `rule`, in a brain that holds `held` {problem: rule}."""
     brain = type("Brain", (), {})()
     brain.grower = type("Grower", (), {})()
-    brain.grower.ledger = Ledger(dict.fromkeys([*held, *solved], "SOLVED"))
+    brain.grower.ledger = Ledger(dict.fromkeys(["percept", *held, *solved], "SOLVED"))
     items = {tp.combo_text(tp.GS, i): i for i in tp.GS_PROBLEMS[FULL].items(SEED, "teach")}
     monkeypatch.setattr(hs, "recipes", lambda brain: list(held))
     monkeypatch.setattr(
@@ -121,7 +123,7 @@ def fresh(monkeypatch):
     def open_with(**switches):
         if held:
             _close_for_restart(held.pop())
-        held.append(_made(sh.night_practice([NEW], SEED, **switches, **OLD)))
+        held.append(_made(sh.night_practice([NEW], SEED, **{**OLD, **switches})))
         return held[0]
 
     with home.throwaway_home():
@@ -168,6 +170,19 @@ def test_the_steps_are_learned_first_and_then_combined(fresh, monkeypatch, picke
         assert fine(brain) and len(states(brain)) == 3
 
 
+def test_the_step_that_is_taught_gets_the_set_offer(fresh, monkeypatch):
+    """Not the problem it stands before (reviewer D, 2026-12-29)."""
+    _smaller(monkeypatch)
+    brain = fresh(combine=True, hidden=True, exam="exam.v2", pick_sets=pp.PICK_SETS)
+    _night(brain)
+    assert fine(brain) and states(brain) == {ONE: "SOLVED"}
+    _night(brain)
+    assert fine(brain) and states(brain) == {ONE: "SOLVED", TWO: "SOLVED"}
+    rows = [r for r in brain.grower.ledger.events() if r.get("kind") == pp.SET_OFFER_KIND]
+    offers = [(r["problem_id"], r["offered"]) for r in rows]
+    assert offers == [(ONE, {}), (TWO, {ONE: _units(brain, ONE)})]
+
+
 def test_a_stop_inside_a_step_goes_on_with_it(fresh, monkeypatch):
     brain = fresh(combine=True, hidden=True)
     with monkeypatch.context() as m, pytest.raises(small.Stop):
@@ -188,6 +203,19 @@ def test_a_step_that_was_not_learned_leaves_the_problem_to_growth(fresh, monkeyp
     _night(brain)
     assert fine(brain) and states(brain) == {ONE: "UNSOLVED", NEW: "SOLVED"}
     assert "composite" not in brain._g9_actors[NEW].factory
+
+
+def test_a_step_whose_slot_is_taken_meanwhile_leaves_the_problem_to_growth(fresh):
+    other = "gs.t29.p4.1"  # what a later list put where ONE was to go
+    brain = fresh(combine=True, hidden=True)
+    row = {"kind": cs.TRY_KIND, "problem_id": NEW, "parts": None, "lessons": 8, "wrong": None}
+    brain.grower.ledger.record_event(row)
+    brain.grower.ledger.record_event(row | {"kind": cs.FOUND_KIND, "steps": [ONE, TWO]})
+    brain.grower.ledger.values = sh.taught_values()
+    sh.mark(brain.grower.ledger)
+    brain.grower.ledger.open_problem(other, 1, exam=True)
+    assert hs.next_step(brain, NEW, SEED, [NEW]) is None
+    assert ONE not in brain.grower.ledger.problem_ids()
 
 
 def test_off_no_step_is_looked_for(fresh, monkeypatch):

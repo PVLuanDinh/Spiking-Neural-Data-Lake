@@ -36,7 +36,7 @@ WHAT CARRIES. The learner's weights and caches carry through the brain's own R2 
 on the brain's learner is journaled) and are re-read in a fresh process at every `between`. The grown
 segment does NOT carry through G3's arm adapter: the brain refuses a learner event while `_g9_context` names a
 problem no posed actor owns (measured 2026-12-05: PosedRefused "live context lacks its real owner actor"), so
-`bind` has no default and must be injected. Unit keys go through `unit_key`, a stand-in until R-KEY-UNIQUE.
+`bind` has no default and must be injected. A grown candidate's stream key is `growth_loop.candidate_stream_key`.
 
 NOT ON PATH (recorded in every receipt, never faked): see NOT_ON_PATH.
 
@@ -81,7 +81,6 @@ GRADIENT_CLAIM = {
     ),
 }
 
-#: Engine stages a generation would use that are not built (or not landed) on this base.
 GRADIENT_CLAIM = {
     "CarriedLakeEngine.make_learner": (
         "NOT_A_RULE",
@@ -93,15 +92,16 @@ GRADIENT_CLAIM = {
     ),
 }
 
+#: What the design names and a generation run here does not use, with what is built of it (checked 2026-12-29
+#: on landing batch 25).
 NOT_ON_PATH = {
     "grown_segment_carry": "G3 ArmLearner refused on the brain's learner; give a TaughtPose or a SharedPose",
-    "reservoir_feed": "no grown unit drives Brain.reservoir (posed units feed the posed 256 pool)",
-    "time_cell_restore": "B8 (PR 32): restart restores time cells by default, not landed",
-    "grown_pool_restore": "PR 34: restore of a grown reservoir pool, not landed",
-    "t117a_join": "join_fed_unit live caller blocked (PR 31)",
-    "transport": "G9 transport stage unbuilt",
-    "readout_return_path": "G9 readout return path unbuilt",
-    "unit_key": "R-KEY-UNIQUE built on PR 18 (9416996a), not under this stack yet",
+    "reservoir_feed": "no grown unit drives Brain.reservoir itself; a posed read drives a reset fork of it",
+    "time_cell_restore": "built, off: only NORD_TIME_CELLS_RESTORE=1 restores time cells (on by default = PR 32, open)",
+    "grown_pool_restore": "built (PR 34, engine.brain.restore_reservoir); no unit joins the pool here (t117a_join)",
+    "t117a_join": "built (growth.feed_readout.join_in_transaction), no live caller (T117a)",
+    "transport": "built as G9's path arms (readout.posed_path `weights`, `drive`); no bind here names a path",
+    "readout_return_path": "built (readout.posed_problem, `PosedActor._arrivals`); a bare arm has no posed reader",
 }
 
 WAKE, SLEEP = 0.25, 0.75  # clock phases (engine.brain._force's convention)
@@ -159,21 +159,6 @@ class TickBudget:
             raise BudgetSpent(self.exhausted)
         self.spent += n
         self.by_kind[kind] = self.by_kind.get(kind, 0) + n
-
-
-def unit_key(seed, problem_id, ordinal):
-    """A grown candidate's stream key under R-KEY-UNIQUE (PR 18 9416996a): "g9:candidate:<seed>:<problem_id>:
-    <ordinal>", ordinal = the candidate's index among this problem's own candidates, continuing across passes
-    and restarts. The unit_id itself is a lake-unique int minted at draw time (max of the source's counter and
-    Ledger.next_unit_id(), from the lake's immortal birth rows), so on a carried home ids continue across
-    generations; a fresh (AMNESIC) home starts again. Limits carried from PR 18: paired arms draw the same
-    candidates only when the problem's prior births match between their lakes; the journaled draw counter for
-    refused batches is owed. This only formats until PR 18 is under this stack."""
-    if type(ordinal) is not int or ordinal < 0:
-        raise ValueError(f"an ordinal is a non-negative int, got {ordinal!r}")
-    if type(problem_id) is not str or not problem_id or ":" in problem_id:
-        raise ValueError(f"a problem id is a non-empty str without ':', got {problem_id!r}")
-    return f"g9:candidate:{int(seed)}:{problem_id}:{ordinal}"
 
 
 def _plain(x):
@@ -1626,8 +1611,10 @@ class CarriedLakeEngine:
             receipt["child"], receipt["child_posed"] = child["learner"], child["posed"]
             if child["fault"] is not None or (child["learner"], child["posed"]) != (closed, posed):
                 raise StreamEnded(f"generation {g}: fresh process differs: {child}")
-        off = set(NOT_ON_PATH) - ({"grown_segment_carry"} if self._shared else set())
-        receipt["not_on_path"] = sorted(off)
+        used = {"grown_segment_carry"} if self._shared else set()
+        if isinstance(self._bind_arg, (TaughtPose, SharedPose)):
+            used.add("readout_return_path")
+        receipt["not_on_path"] = sorted(set(NOT_ON_PATH) - used)
         self.receipts.append(receipt)
         return receipt
 
@@ -1654,7 +1641,7 @@ class CarriedLakeEngine:
 
 def main():
     """Bare self-check (no Brain): B refuses before the passing spend, a refused replay marks the budget
-    exhausted, keys are formatted and refused, and the driver refuses without bind or teach_ticks."""
+    exhausted, and the driver refuses without bind or teach_ticks."""
     b = TickBudget(5)
     b.charge(5, "teach")
     try:
@@ -1663,20 +1650,13 @@ def main():
     except BudgetSpent:
         pass
     assert b.spent == 5 and b.exhausted.startswith("replay")
-    assert unit_key(9900, "ii.xor", 3) == "g9:candidate:9900:ii.xor:3"
-    for bad in (-1, 1.0):
-        try:
-            unit_key(9900, "ii.xor", bad)
-            raise AssertionError("red: a bad unit id was keyed")
-        except ValueError:
-            pass
     try:
         CarriedLakeEngine(".", 9900, "CARRIED", bind=None, B=1, G=1, teach_ticks=1)
         raise AssertionError("red: no bind ran")
     except EngineRefused:
         pass
     print(
-        f"engine_generation OK: B refused at {b.limit}, keys checked, no-bind refused; {len(NOT_ON_PATH)} stages not on path"
+        f"engine_generation OK: B refused at {b.limit}, no-bind refused; {len(NOT_ON_PATH)} stages not on path"
     )
     return 0
 

@@ -60,7 +60,7 @@ def _look(brain, problem_id, seed, listed):
     if pairs:
         rows = [r for r in ledger.events() if r.get("kind") == FOUND_KIND]
         taken = {*listed, *ledger.problem_ids(), problem_id, *(s for r in rows for s in r["steps"])}
-        taken = {p.split(".")[1] for p in taken}
+        taken = {p.split(".")[1] for p in taken if p.startswith(f"{tp.GS}.")}  # not "percept"
         # from the last slot down: a later list begins at the first
         free = iter([f"t{n}" for n in reversed(range(tp.GS_TRIES)) if f"t{n}" not in taken])
         for step in pairs[0]:
@@ -94,8 +94,10 @@ def next_step(brain, problem_id, seed, listed):
     if any(s in known and ledger.ledger(s).state != "SOLVED" for s in row["steps"]):
         return None
     step = next((s for s in row["steps"] if s not in known), None)
-    if step is not None:  # another brain's picker in this process may have left it with few lessons
-        vars(tp.GS_PROBLEMS[step]).pop("_items", None)
+    if step is None or brain.grower.solo_refusal(brain, step):  # as for the problem itself
+        return None
+    # another brain's picker in this process may have left it with few lessons
+    vars(tp.GS_PROBLEMS[step]).pop("_items", None)
     return step
 
 
