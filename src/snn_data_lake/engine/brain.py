@@ -8045,8 +8045,8 @@ class Brain:
 
     def _g9_guard_is_on(self):
         """Before any live append: refused if an install skipped `_g9_guard`, or if a unit that serves a
-        solved problem was left switched off (a silenced read does that, and it puts it back; so does 13b,
-        which names its units in `_g9_silenced_here`)."""
+        solved problem was left switched off (a silenced read does that, and it puts it back; 13b leaves its
+        units off until the copy is discarded, and names them in `_g9_silenced_here`)."""
         from snn_data_lake.readout.posed_problem import _need
 
         off = sorted(p for p, a in (self._g9_actors or {}).items() if a.population.judged)
