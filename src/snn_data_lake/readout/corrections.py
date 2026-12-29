@@ -9,6 +9,8 @@ One line, the same in the cockpit's chat and at the PC's command line:
   lift void: the core is repaired, go on     after a fault of the training core ended all learning here: once, and only
                                              if every solved problem still has its answers (`growth_loop.lift_void`)
 
+A line that begins with "lesson" teaches a new problem of the owner's own: `readout/own_lessons.py`.
+
 " / " stands between two lines of a text, as in chat. Each line becomes one file in <home>/corrections. `step`
 is the brain's side: it takes the files, oldest first, one text at once, a rule only while the brain sleeps, and
 hands them to `Brain.correct_posed`, `Brain.correct_rule`, `Brain.undo_rule` and `lift_void`, the only ways in. What came of each line is
@@ -52,8 +54,13 @@ def folder():
 
 def parse(line):
     """{problem, new, words or lines} of a correction line, {problem} of an undo, {problem: None, why} of a
-    void end to lift (it concerns the whole home), or None if it is none of them."""
+    void end to lift (it concerns the whole home), {problem, lesson} of a rule of the owner's own problem, or None if
+    it is none of them."""
     line = " ".join(str(line).split())
+    if line[:7].lower() == "lesson ":
+        from snn_data_lake.readout.own_lessons import parse as own
+
+        return (found := own(line)) and {"problem": found[0], "lesson": found[1]}
     if void := VOID.fullmatch(line):
         return {"problem": None, "why": void[1]}
     found = LINE.fullmatch(line)
@@ -71,7 +78,7 @@ def say(line, teacher=TEACHERS[1]):
     if parse(line) is None:
         raise ValueError(
             'a correction is "correct <problem>: <text> = <answer>", "every <words> = <answer>" or "undo"; '
-            'after a void end also "lift void: <why>"'
+            'after a void end also "lift void: <why>"; a lesson is "lesson gs.t7.own: every <words> = <answer>"'
         )
     ns = (
         time.time_ns()
@@ -108,12 +115,14 @@ def _labels(brain, said):
 
 
 def _spoken(brain, problem, label):
-    """An answer as the owner says it: yes or no for a group that hears facts of the web."""
+    """An answer as the owner says it: yes or no for a group that hears facts of the web, and in a problem of the
+    owner's own the word that they gave it."""
+    from snn_data_lake.readout.own_lessons import spoken
     from snn_data_lake.readout.posed_problem import web_labels
 
     group = _web_group(brain, problem)
     if group is None:
-        return label
+        return spoken(brain, problem, label)
     words = dict(zip(web_labels(group.factory, ["yes", "no"]), ("yes", "no"), strict=True))
     return words.get(label, label)
 
@@ -144,6 +153,9 @@ def _lift(brain, held):
 
 def _try(brain, said, at, teacher):
     """What came of one correction, in one sentence."""
+    from snn_data_lake.readout import own_lessons
+
+    said = own_lessons.correction(brain, said)
     who, pid, new = {"teacher": teacher, "time": at}, said["problem"], said.get("new")
     if new is None:
         brain.undo_rule(pid, **who)
@@ -168,6 +180,7 @@ def _try(brain, said, at, teacher):
             f"not changed: I tried it on a copy of {pid}. {len(row['missed'])} of {n} saved answers did "
             f"not take it, {len(row['moved'])} others moved, {follow} of {read} new texts of this kind "
             f"followed, and {len(rest['changed'])} of {rest['read']} other new texts changed."
+            + own_lessons.offer(brain, pid, said["words"])
             + (
                 f" Of my own check questions {mark['case'][0]} of {mark['case'][1]} followed, {len(mark['changed'])} "
                 f"of {mark['read']} others changed and {len(mark['harmed'])} would be wrong."
@@ -182,7 +195,7 @@ def _try(brain, said, at, teacher):
         pid, turns[0] if turns else [[t, "probe", None] for t in said["lines"]], new, **who
     )
     if row["op"] == "correct":
-        return f"done: {pid} answers {new} to it now. No other saved answer changed."
+        return f"done: {pid} answers {_spoken(brain, pid, new)} to it now. No other saved answer changed."
     return f"not changed: I tried it on a copy of {pid}, and {len(row['moved'])} other saved answers moved."
 
 
@@ -200,13 +213,24 @@ def _ran(brain, held, said):
     if "why" in said:
         rows = () if brain.grower is None else brain.grower.ledger.events()
         return any(r.get("said") == _void_words(held) for r in rows)
+    if "lesson" in said:
+        from snn_data_lake.readout.own_lessons import ran
+
+        return brain.grower is not None and ran(brain.grower.ledger.events(), held)
     actor = (brain._g9_actors or {}).get(said["problem"])
     rows = () if actor is None else actor.factory.get("corrections", ())
     return any(r["time"] == held["at"] and r["teacher"] == held["teacher"] for r in rows)
 
 
+def log(held, came):
+    """One line for a person to read."""
+    with open(folder() / "told.jsonl", "a", encoding="utf-8") as told:
+        told.write(json.dumps({"line": held["line"], "at": held["at"], "came": came}) + "\n")
+
+
 def step(brain):
     """Take the lines that wait. Returns {file name: what came of it} for those that are settled."""
+    from snn_data_lake.readout import own_lessons
     from snn_data_lake.readout.posed_problem import PosedRefused
 
     told, rules = {}, {}  # rules: the rules still waiting, by problem
@@ -217,8 +241,7 @@ def step(brain):
 
     def settle(path, held, came):
         told[path.name] = came
-        with open(folder() / "told.jsonl", "a", encoding="utf-8") as log:
-            log.write(json.dumps({"line": held["line"], "at": held["at"], "came": came}) + "\n")
+        log(held, came)
         path.unlink()
 
     lines = []
@@ -232,7 +255,7 @@ def step(brain):
             settle(path, held, "done: it was in effect already when I stopped")
             continue
         waiting = rules.setdefault(said["problem"], [])
-        if "new" not in said and (waiting or "takes" in held):
+        if not {"new", "lesson"} & said.keys() and (waiting or "takes" in held):
             # an undo takes back first a rule that was not tried yet. Its file names that rule before anything is
             # removed, so that after a stop halfway the second try ends the same pair and touches no older rule.
             if "takes" not in held:
@@ -256,13 +279,20 @@ def step(brain):
         try:
             if "why" in said:
                 came = _lift(brain, held)
+            elif "lesson" in said:
+                came = own_lessons.take(brain, said["problem"], said["lesson"], held)
             else:
                 came = _try(brain, said, held["at"], held["teacher"])
         except PosedRefused as exc:
             if str(exc).startswith(LATER):
                 waits.add(said["problem"])
                 continue
-            came = f"not changed: {exc}"
+            why = (
+                str(exc)
+                if "new" not in said
+                else own_lessons.spoken(brain, said["problem"], str(exc))
+            )
+            came = f"not changed: {why}"
         except Exception as exc:  # set aside: it would stop every later line, each cycle again
             came = (
                 f"an error, look at the journal before saying it again: {type(exc).__name__}: {exc}"
@@ -290,6 +320,7 @@ def _void_chat(brain, message):
 
 def chat(brain, message):
     """The chat's answer to a person's correction line, or None if it is none."""
+    from snn_data_lake.readout.own_lessons import correction, spoken
     from snn_data_lake.readout.posed_problem import PosedRefused
 
     said = parse(message)
@@ -297,10 +328,19 @@ def chat(brain, message):
         return None
     if "why" in said:
         return _void_chat(brain, message)
+    if "lesson" in said:
+        if brain.corrections_off():
+            return "not changed: CORRECT_LIVE: no lesson is taken on the live home"
+        name = say(message, TEACHERS[0]).name
+        return (
+            step(brain).get(name)
+            or "I cannot take this up right now; it waits, and I will take it later."
+        )
     try:
         with brain._r2_lock:  # no lesson or tick stands in the middle of these reads
             # what every correction asks first
             actor, _ = brain._correct_copy(said["problem"], TEACHERS[0])
+            said = correction(brain, said)
             texts, old = [], ""
             if "words" in said:
                 texts, old = actor.rule_check(
@@ -309,7 +349,7 @@ def chat(brain, message):
                 old = _spoken(brain, said["problem"], old)
     except PosedRefused as exc:
         if not str(exc).startswith("G9_TRIAL_OPEN"):
-            return f"not changed: {exc}"
+            return f"not changed: {spoken(brain, said['problem'], str(exc))}"
         texts = None
     name = say(message, TEACHERS[0]).name
     return step(brain).get(name) or (

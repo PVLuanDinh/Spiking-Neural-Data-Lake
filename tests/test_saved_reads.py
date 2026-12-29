@@ -532,6 +532,8 @@ def test_a_corrected_answer_counts_as_right_in_both_checks(monkeypatch):
             shared_home.mark(brain.grower.ledger)
             _exams(monkeypatch, {ONE: 9})
             assert shared_home.teach(brain, ONE, 9900, saved=True).state == "SOLVED"
+            brain.saved_reads_settle(whole=True)  # a row with ONE's own answers
+            assert brain._g9_saved_rows()
             for turns in brain._g9_actors[ONE].saved_episodes():
                 actor = brain._g9_actors[ONE]
                 new = next(x for x in actor.reader.labels if x != actor.read_held(turns))
@@ -543,6 +545,14 @@ def test_a_corrected_answer_counts_as_right_in_both_checks(monkeypatch):
             full = held_items(brain, growth_problem(ONE), 9900)
             assert brain._g9_saved_outputs(brain._g9_actors, [ONE])[ONE][1] == full
             assert True in full
+            # and after a restart it is no answer that moved unseen since the last row (2026-12-29)
+            row = brain._g9_saved_rows()[-1]
+            assert row["held"][ONE] != brain.held_output_record(ONE)["digest"]
+            assert row["corrected"] == {}
+            brain = _restarted(brain)
+            brain.saved_reads_on()
+            brain.saved_reads_settle(start={"source": "one", "core": None})
+            assert set(brain._g9_saved_rows()[-1]["corrected"]) == {ONE}
         finally:
             brain.close()
 
@@ -815,21 +825,23 @@ def test_practice_in_pieces_ends_the_same_with_the_limited_check(monkeypatch):
 
 
 def test_beside_a_group_the_plain_problems_stay_limited(monkeypatch):
-    """A problem made of others is read in full, on its own; it no longer sends the rest there."""
-    owner = SimpleNamespace(_g9_saved=object(), _g9_actors={}, _practice_rest=None)
+    """A problem made of others has a check of its own; the rest stays limited beside it."""
+    last = SimpleNamespace(last={"full": "asked"})
+    owner = SimpleNamespace(_g9_saved=last, _g9_actors={}, _practice_rest=None)
     for pid, more in ((ONE, {}), (TWO, {}), ("group", {"composite": {}})):
         owner._g9_actors[pid] = SimpleNamespace(factory={"seed": 1, **more})
     asked = []
     owner._g9_saved_outputs = lambda actors, pids, full: (
         asked.append((pids, full)) or {p: ([], (True,)) for p in pids}
     )
+    owner._g9_group_outputs = lambda actors, pids, full, own: asked.append((pids, full, own)) or {}
     adapter = SimpleNamespace(
         _require_engine=lambda: ({"owner": owner}, None), _registry=lambda o: {}
     )
     many = growth_loop.CanonicalGrowthAdapter.held_items_many
     held = [(ONE, 1), ("group", 1), (TWO, 1)]
     assert many(adapter, held, True) == {ONE: (True,), TWO: (True,)}
-    assert asked == [([ONE, TWO], True)]
+    assert asked == [([ONE, TWO], True), (["group"], True, True)]
 
 
 def test_the_live_home_refuses_the_limited_check(monkeypatch):

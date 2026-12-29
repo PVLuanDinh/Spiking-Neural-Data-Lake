@@ -35,7 +35,7 @@ from snn_data_lake.sensorimotor.web_records import (
     save_web_record,
     withdraw,
 )
-from snn_data_lake.sensorimotor.web_think import look_again, work_out
+from snn_data_lake.sensorimotor.web_think import look_again, reply, work_out
 from snn_data_lake.substrate import home
 from snn_data_lake.substrate.binlog import WRITES_OFF, BinLog
 
@@ -501,7 +501,7 @@ def test_a_question_that_did_not_settle_goes_out_again_after_1_2_4_days_and_so_o
 
 
 def test_what_an_older_page_reader_made_answers_nothing_and_its_question_goes_out_again(
-    mind, days, monkeypatch
+    mind, days, monkeypatch, capsys
 ):
     think(mind)
     came_back("K2", HEIGHT, record("K2", HEIGHT, "yes", "yes"))
@@ -518,6 +518,9 @@ def test_what_an_older_page_reader_made_answers_nothing_and_its_question_goes_ou
     came_back("Ada", BORN, record("Ada", BORN, "no", "no"))
     look_again(mind)  # the old "yes" doesn't disagree with the new "no"
     assert Known().now["K2", HEIGHT]["says"] == "no" and open_answers() == []
+    capsys.readouterr(), command("--show")  # the owner's list says which ones count no more
+    old = [line for line in capsys.readouterr().out.splitlines() if "older page reader" in line]
+    assert len(old) == 2 and sorted(line.split()[1] for line in old) == ["no", "yes"]
 
 
 def test_a_clock_that_was_ahead_does_not_hold_a_question_back(mind, days):
@@ -933,6 +936,89 @@ def test_show_says_what_stands_from_whom_and_what_waits(mind, capsys):
         "waits: " + SENTENCE.format("K2", "Bob"),
         "due again, but no room yet: 0",
     ]
+
+
+# ---- the chat ----
+
+
+@pytest.fixture
+def chat(mind, monkeypatch):
+    """What the brain answers to a person who names the group and the two things."""
+    monkeypatch.setattr(mind, "_web_chat", reply)
+    return lambda names, human=True: mind._posed_answer(f"{Q}: {names}", human)[0]
+
+
+def rows():
+    return sum(p[:1] == home._T_WEB for p in BinLog(home.knowledge_path()).replay())
+
+
+def test_the_chat_says_the_answer_and_where_each_fact_came_from(mind, chat):
+    fact("K2", HEIGHT, "yes"), owner_says("Ada", BORN, "no", "I know")
+    assert chat("K2 / Ada") == (
+        f"{Q}: yes. K2, higher than 4,000 m: yes (en.wikipedia.org and api.opentopodata.org, "
+        "2026-12-27); Ada, born before 1850: no (the owner)."
+    )  # never the page's own words
+    assert not open_answers()
+
+
+def test_what_the_chat_does_not_know_it_looks_up_and_the_next_time_it_knows(mind, chat):
+    owner_says("Ada", BORN, "no", "I know")
+    asked = f"{Q}: I can't say yet. K2, higher than 4,000 m: I am looking it up; Ada"
+    for _ in range(2):  # asking again changes nothing
+        assert chat("K2 / Ada").startswith(asked) and outbox() == ["K2"]
+    assert [row["sentence"] for row in open_answers()] == [f"{Q}: K2 / Ada"]
+    fact("K2", HEIGHT, "yes")
+    assert chat("K2 / Ada").startswith(f"{Q}: yes. K2") and not open_answers()
+
+
+def test_the_chat_says_why_a_question_has_no_answer(mind, chat):
+    fact("K2", HEIGHT, "yes"), owner_says("Ada", BORN, "leave it", "no matter")
+    assert chat("K2 / Ada").endswith("Ada, born before 1850: left alone by the owner.")
+    save_web_record(record("K2", HEIGHT, "yes", "no", day=28))
+    assert "K2, higher than 4,000 m: not settled;" in chat("K2 / Ada")
+    assert outbox() == []
+
+
+@pytest.mark.parametrize(
+    "names, why",
+    [
+        ("K9 / Ada", "I know no article called K9"),
+        ("K2", "takes 2 names"),
+        ("K2 / Ada / Ada", "takes 2 names"),
+    ],
+)
+def test_a_line_that_can_not_be_answered_leaves_nothing_behind(mind, chat, names, why):
+    assert why in chat(names) and rows() == 0 and outbox() == []
+
+
+def test_the_chat_looks_nothing_up_while_a_switch_is_off(mind, chat, monkeypatch):
+    without = chat("K2 / Ada", human=False)  # a transcript's line, not a person's
+    assert without == f"{Q} combines other answers; I cannot answer it from its text yet."
+    monkeypatch.setattr(mind, "_web_chat", None)
+    assert chat("K2 / Ada") == without
+    monkeypatch.setattr(mind, "_web_chat", reply)
+    (folder() / "ON").unlink()
+    assert "switched off" in chat("K2 / Ada")
+    monkeypatch.setattr(mind, "_g9_on_live_home", lambda: True)
+    assert "CHAT_POSED_LIVE:" in chat("K2 / Ada")
+    assert rows() == 0 and outbox() == []
+
+
+def test_a_group_that_can_not_be_read_is_said_and_stops_no_talk(mind, chat, monkeypatch):
+    """E 2026-12-29."""
+
+    def refused(*a):
+        raise PosedRefused("why")
+
+    monkeypatch.setattr(mind, "_web_chat", refused)
+    assert chat("K2 / Ada") == f"I cannot read {Q}: why"
+
+
+def test_a_reply_passes_on_whether_a_person_asked(mind, monkeypatch):
+    monkeypatch.setattr(mind, "_posed_answer", lambda message, human: (f"by a person: {human}", ""))
+    for human in (True, False):
+        said = mind.respond("K2 / Ada", human=human)["reply"]
+        assert said.startswith(f"by a person: {human}")
 
 
 # ---- eight nights and a restart ----

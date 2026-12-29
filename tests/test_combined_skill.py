@@ -313,4 +313,4 @@ def test_beside_a_group_a_solve_still_writes_the_all_read_row(ready):
     assert brain.grower.ledger.ledger(AFTER).state == "SOLVED"
     rows = cp._rows(brain.grower.ledger, "saved_full_read")[len(before) :]
     assert rows and rows[-1]["commits"] == brain._g9_saved_commits()
-    assert {ONE, TWO} <= set(rows[-1]["held"])
+    assert {ONE, TWO, NEW} <= set(rows[-1]["held"])
