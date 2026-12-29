@@ -98,6 +98,8 @@ def test_the_limited_check_leaves_nothing_out(limited):
 @pytest.mark.parametrize("saved", [True, False])
 def test_what_the_limited_check_missed_over_a_stop_is_reported_first(limited, saved):
     """Its report is how A and B learn that it let something through, also if it is off by now."""
+    assert sh.teach(limited[0], TWO, SEED, saved=True, **OLD).state == "SOLVED"
+    assert ONE in limited[0]._g9_saved_rows()[-1]["held"]  # from the second problem on
     _damage(limited[0])
     brain = _again(limited)
     rows = len(brain.grower.ledger.events())
