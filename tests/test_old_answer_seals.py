@@ -1,4 +1,4 @@
-"""The night's look at sealed recipes (old-answers amendment of 2026-12-27, section 6): an old problem
+"""The night's look at sealed recipes (old-answers amendment, section 6): an old problem
 is asked again when its seal changed. Eight texts per problem, exposed seed 9900: bookkeeping, not
 learning."""
 
