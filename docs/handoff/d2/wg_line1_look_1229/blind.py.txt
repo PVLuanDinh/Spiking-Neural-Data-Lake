@@ -1,0 +1,24 @@
+"""Does w (0.25 -> 0.8125) change what a posed reader sees? No brain, no teaching, used seeds only."""
+import copy, sys
+import numpy as np
+sys.path[:0]=["docs/handoff/d2","docs/handoff/d3"]
+import wg_measure as wm
+from snn_data_lake.instruments.g5_readout_cells import pool_features
+from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
+from snn_data_lake.readout.taught_problems import PROBLEMS
+print("T_in", PD_POOL_CONFIG["T_in"])
+def read(pool, turns):
+    p=copy.deepcopy(pool); p.reset_carriers(); p.count=0
+    for t in turns: f=pool_features(p,t.text)
+    return np.asarray(f).copy(), np.asarray(p.carriers()["v"]).copy()
+for pid in sys.argv[1:]:
+    tot={}
+    for seed in (0,*range(100,108)):
+        a,b,z=wm.pool(seed),wm.pool(seed,w=0.8125),wm.pool(seed,g=8)
+        assert a.params_fingerprint()!=b.params_fingerprint()
+        eps=next(iter(PROBLEMS[pid].teach_epochs(seed,1)))
+        for ep in eps:
+            for name,q in (("W1",b),("g8 control",z)):
+                fa,va=read(a,ep); fq,vq=read(q,ep)
+                t=tot.setdefault(name,[0,0,0]); t[0]+=int((fa!=fq).sum()); t[1]+=int((va!=vq).sum()); t[2]+=fa.size
+    print(pid,"turns",len(ep),{k:f"fired lines moved {v[0]}, membranes moved {v[1]} of {v[2]}" for k,v in tot.items()},flush=True)

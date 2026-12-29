@@ -1,0 +1,19 @@
+source: {"recordings": 8156, "block_rec": 580, "unused_tail": 4, "code": {"git_commit": "4f32f6dd9493e454617f647049c94ee4a3bae0c2", "src_tree": "39ace358010bd43610be73d21693a201b88b39a6", "native": "snn_data_lake/_native.cpython-314t-x86_64-linux-gnu.so", "native_sha256": "79ecb06ffe480c83d0c1341696055e074909723faac1e367608f4b28462b31cd"}}  train_frames 184259b66521
+distinct inputs after the front end: min 754122 of 812000 ticks
+input non-stationarity: max block-to-block mean change median 0.0139
+N 256 drift: TUNED median 0.0003  W1-TUNED median -0.0000 (line 0.02)
+N 256 trend: TUNED median 0.0005  W1-TUNED median -0.0000 (line 0.02)
+N 256 sat14: TUNED median 0.0000  W1-TUNED median +0.0000 (line 0.05)
+N 256 probe after block 1: W1 runaway on 0 seeds, TUNED itself on 0
+N 256 probe after block 7: W1 runaway on 0 seeds, TUNED itself on 0
+N 256 probe after block 14 (reported apart): W1 runaway on 0 seeds, TUNED itself on 0
+N 256 TUNED's own drift above 0.02 on seeds []
+VERDICT N 256: W1 USABLE AT 256 ON THIS RECORDED STREAM (long wake, 812,000 ticks; source 1b, SHD train split)
+N 2048 drift: TUNED median 0.0002  W1-TUNED median -0.0000 (line 0.02)
+N 2048 trend: TUNED median 0.0005  W1-TUNED median -0.0000 (line 0.02)
+N 2048 sat14: TUNED median 0.0000  W1-TUNED median +0.0000 (line 0.05)
+N 2048 probe after block 1: W1 runaway on 0 seeds, TUNED itself on 0
+N 2048 probe after block 7: W1 runaway on 0 seeds, TUNED itself on 0
+N 2048 probe after block 14 (reported apart): W1 runaway on 0 seeds, TUNED itself on 0
+N 2048 TUNED's own drift above 0.02 on seeds []
+VERDICT N 2048: W1 USABLE AT 2048 ON THIS RECORDED STREAM (long wake, 812,000 ticks; source 1b, SHD train split)
