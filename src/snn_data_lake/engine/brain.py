@@ -9515,7 +9515,9 @@ class Brain:
                 if op in ("bind", "admit", "retire"):
                     self._g9_replay_event(ixn, actors, event, False)
                 elif op == "solved" and "frozen" in value:
-                    population, ids = actors[pid].population, set(value["frozen"])
+                    # one frozen before has its weights: this problem's own, after its lessons here, or today's
+                    population = actors[pid].population
+                    ids = set(value["frozen"]) - population.frozen
                     population.freeze(pid, value["frozen"])
                     back = population.learned
                     for i, row in enumerate(back.rows if back is not None else ()):
@@ -9678,9 +9680,11 @@ class Brain:
         return {pid: entry for pid, entry in self._g9_refused.items() if pid not in aside}
 
     def _aside_units(self):
-        """Digest of the shared units and their return weights."""
+        """Digest of the shared units and their return weights. As sorted text: a replayed state may have its keys in
+        another order, which `_g9_sha` tells apart."""
         state = self._g9_population.state()
-        return self._g9_sha([state["units"], state["learned"]])
+        text = json.dumps([state["units"], state["learned"]], sort_keys=True)
+        return hashlib.sha256(text.encode()).hexdigest()
 
     def set_aside(self, problem_id, said):
         """SET ASIDE (docs/handoff/set-aside-1229/DESIGN-1229-r3.md): on its owner's words `said`, which name it, a
@@ -9733,12 +9737,21 @@ class Brain:
             _need(not groups, f"ASIDE_GROUP: {groups} still hear {problem_id}; they come first")
             if live is None:
                 last = self._aside_tried(problem_id, rows)
-            else:  # a group whose reader is here and whose part is not
+            else:  # a group whose reader is here: its part is not, or it broke
                 comp = self._relearn_parts(problem_id, rows)[0] or {"parts": ()}
                 parts = [p for p in comp["parts"] if p in self._g9_refused]
-                _need(parts, f"ASIDE_NOT_REFUSED: {problem_id} is not lost")
-                tried = [self._aside_tried(p, rows) for p in parts]
-                last = f"PART_LOST: {parts}: {'; '.join(tried)}" if all(tried) else None
+                broke = None
+                if comp["parts"] and not parts and "web" not in comp:  # a web group is corrected
+                    broke = self._g9_composite_retire_check(problem_id, {})[1]
+                _need(
+                    parts or (broke and "changed" in broke[1]),
+                    f"ASIDE_NOT_REFUSED: {problem_id} is not lost",
+                )
+                if parts:
+                    tried = [self._aside_tried(p, rows) for p in parts]
+                    last = f"PART_LOST: {parts}: {'; '.join(tried)}" if all(tried) else None
+                else:
+                    last = f"GROUP_BROKEN: {broke[0]}, items {broke[1]['changed']}"
             _need(
                 last,
                 f"ASIDE_NOT_TRIED: {problem_id} may still be learned again on today's units and code; "
@@ -10241,7 +10254,12 @@ class Brain:
         fresh = not saved.kept and same and not seen
         try:
             self._g9_saved_outputs(None, solved, full="whole" if whole else True)
-            moved = [p for p, d in last["held"].items() if self._g9_saved_digests.get(p) != d]
+            aside = self._aside_now()  # lost by name: no answer of theirs is left to read
+            moved = [
+                p
+                for p, d in last["held"].items()
+                if self._g9_saved_digests.get(p) != d and p not in aside
+            ]
             if fresh and moved:
                 exc = SavedReadsMissed(
                     dict.fromkeys(moved, "not the answers of the last full read")

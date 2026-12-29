@@ -1,7 +1,8 @@
 # Setting a lost problem aside: what the build found, 2026-12-29
 
 Design: DESIGN-1229-r3.md (sha 659191467059, signed by A and B). Built on PR 293's head f2419af36 and PR 291's 1fcb921c4 (+ one line).
-**No test has run** (Luan, 2026-12-29 01:41Z: "Skip tests for now until 9PM" = 03:00Z). Off: no caller, refused on the live home.
+First run of its tests: 2026-12-29 03:03Z to 04:20Z, tests/test_set_aside.py all green after the repairs below. Off: no caller, refused on
+the live home.
 
 Not in the design text, for the reviewers to accept or change:
 1. **A problem that was begun beside the lost one.** `pose_arm` refused a re-pose that holds fewer solved problems than before, and `teach`
@@ -23,6 +24,19 @@ Added the same night, on batch 26: C3 of the design (a problem set aside counts 
 the correction command: `set aside c1d` only answers what it costs, first of all that the more is learned meanwhile, the likelier the problem
 stays lost; `set aside c1d: I know it may stay lost` does it. Never on the live home.
 
-Owed: the tests (tests/test_set_aside.py and the relearn, port, set-grant, night, pairs, corrections and shared-home files); A's and B's yes to the
-count of live-home sites, 28 to 29 (tests/test_g9live_apply.py).
+Found by the first run, and repaired:
+- **`ASIDE_POPULATION_MOVED` stopped a sound home at a start from no save.** The row's digest told two orders of the same keys apart, and a replayed
+  state has another order than a restored one. It is now a digest of sorted text (`_aside_units`).
+- **`relearn_posed` lost a problem's last lesson on its return connections** (PR 293's part) when another problem was solved after it: that
+  problem's freeze row names the older units too, and gave them today's old weights again. Only connections that a row freezes for the first time
+  now take today's weights (`_relearn_lessons`).
+
+Added 2026-12-29 at the wish of the architecture thread, for A and B to accept:
+- **A combined skill that broke by itself** (both parts answer, the group fails its solved mark) may be set aside too, with `GROUP_BROKEN: ...`
+  and the changed items as the reason in its row. Nothing else took it away: every later problem stopped at SHARED_GROUP_BROKEN. A group of web
+  facts stays out, because its rule can be corrected; so does a group without a solve mark.
+- **The limited check of saved answers** no longer holds a set-aside problem against the last full read's row. Without this the first problem
+  after a restart raised SAVED_READS_MISSED. PR 300 changes the same line for corrected answers: keep both conditions.
+
+A and B accepted points 1 to 8 and the count of live-home sites, 28 to 29.
 Before live use: an unsolved problem that fails every try still blocks its home.

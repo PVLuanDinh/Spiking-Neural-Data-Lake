@@ -13,6 +13,7 @@ from test_night_practice import _made, _night
 from test_r2_replay_hydration import _close_for_restart
 from test_relearn_posed import A, B, _again, _ops, _plant, _refused, _rows, two  # noqa: F401
 
+from snn_data_lake.growth import growth_loop as gl
 from snn_data_lake.growth import pairs_group
 from snn_data_lake.growth.growth_loop import LedgerError
 from snn_data_lake.instruments import shared_home as sh
@@ -46,7 +47,8 @@ def _from(brain, save, **kw):
     if not getattr(brain, "_r2_draft_closed", False):
         brain._r2_close("killed", RuntimeError("killed"))
         _close_for_restart(brain)
-    assert home.save_state(SAVE, save)
+    home.save_state(SAVE, save)  # False: this very save is there already
+    assert home.load_state(SAVE) == save
     return _again(brain, multi_problem_port=True, **kw)
 
 
@@ -123,13 +125,16 @@ def test_a_problem_that_was_never_solved_is_refused(monkeypatch):
         brain.close()
 
 
+def test_until_then_a_new_problem_waits(two):  # noqa: F811
+    with pytest.raises(PosedRefused, match="a bind waits while a posed actor is refused"):
+        _bind_b(two[0], problem_id=THIRD, first=20)
+
+
 def test_a_new_problem_is_solved_beside_it_and_every_start_leads_there(two, monkeypatch):  # noqa: F811
     brain, _ = two
     before = home.load_state(SAVE)  # its refusal is in no save yet, so take one that has it
     assert brain._flush_interaction_learner()
     recorded = home.load_state(SAVE)
-    with pytest.raises(PosedRefused, match="a bind waits while a posed actor is refused"):
-        _bind_b(brain, problem_id=THIRD, first=20)
     _tried(brain, A, monkeypatch)
     carrier = json.dumps(brain._g9_refused[A]["carrier"], default=repr)
     units = brain._g9_population.state()
@@ -211,7 +216,8 @@ def skipped():
         was = brain._g9_actors[A]._learner_mark()
         brain._r2_close("killed", RuntimeError("killed"))
         _close_for_restart(brain)
-        assert home.save_state(SAVE, save)
+        home.save_state(SAVE, save)
+        assert home.load_state(SAVE) == save
         _tamper_behaviour(A)
         brain = _again(brain, multi_problem_port=True)
         assert brain._g9_refused[A]["skipped"] == 2 and brain._r2_fault is None
@@ -327,7 +333,7 @@ def test_a_problem_that_was_begun_beside_it_goes_on_without_it(ready, monkeypatc
 
     brain = ready[0]
     with monkeypatch.context() as m, pytest.raises(small.Stop):
-        small._stop(m, "mid lessons", AFTER, 3)
+        small._stop(m, "in a trial", AFTER, 3)
         sh.teach(brain, AFTER, SEED, **OLD)
     brain = _lost(ready, ONE)
     _tried(brain, ONE, monkeypatch)
@@ -360,6 +366,50 @@ def test_a_group_goes_before_its_part(ready, monkeypatch):  # noqa: F811
     ready[0] = again = _from_nights(brain)
     assert again._r2_fault is None and sorted(again._g9_refused) == sorted([ONE, NEW])
     assert sorted(again.state()["set_aside"]) == sorted([ONE, NEW]) and not again._g9_waiting()
+
+
+def test_a_group_that_broke_by_itself(ready, monkeypatch):  # noqa: F811
+    """Both parts answer, the group fails its solved mark: nothing else took it away."""
+    brain = ready[0]
+    _close_for_restart(brain)
+    brain = ready[0] = _made(sh.night_practice([ONE, TWO, NEW], SEED, combine=True, **OLD))
+    _night(brain)
+    group = f"{NEW} gives wrong answers."
+    with pytest.raises(PosedRefused, match="ASIDE_NOT_REFUSED"):  # it holds
+        brain.set_aside(NEW, group)
+    for neuron in brain._g9_actors[NEW].reader.learner.neurons:
+        neuron.w[:] = neuron.w[::-1]
+    assert brain._g9_composite_retire_check(NEW, {})[1] is not None, "the fixture breaks it"
+    night = sh.night_practice([ONE, TWO, NEW, AFTER], SEED, combine=True, relearn=True, **OLD)
+    monkeypatch.setattr(brain, "_append_budget", 1 << 30, raising=False)
+    with pytest.raises(LedgerError, match="SHARED_GROUP_BROKEN"):
+        night(brain)
+    row = brain.set_aside(NEW, group)
+    assert row["last"].startswith("GROUP_BROKEN") and list(brain._g9_refused) == [NEW]
+    night(brain)
+    assert brain.grower.ledger.ledger(AFTER).state == "SOLVED"
+    ready[0] = again = _from_nights(brain)
+    assert again._r2_fault is None and list(again._g9_refused) == [NEW]
+    assert set(again._g9_actors) == {ONE, TWO, AFTER} and not again._g9_waiting()
+
+
+def test_the_saved_check_lets_it_go(ready, monkeypatch):  # noqa: F811
+    """The last full read names it; in a new process no answer of it is left to compare."""
+    with home.throwaway_home():
+        brain = _made(None)
+        sh.mark(brain.grower.ledger)
+        for pid in (ONE, TWO):
+            sh.teach(brain, pid, SEED, saved=True, **OLD)
+        assert ONE in brain._g9_saved_rows()[-1]["held"]
+        held = [brain]
+        try:
+            brain = _lost(held, ONE)
+            _tried(brain, ONE, monkeypatch)
+            brain.set_aside(ONE, f"{ONE} is lost.")
+            assert sh.teach(brain, AFTER, SEED, saved=True, **OLD).state == "SOLVED"
+            assert set(brain._g9_saved_rows()[-1]["held"]) == {TWO}
+        finally:
+            held[0].close()
 
 
 def test_a_group_that_is_refused_too_waits_for_the_try_of_its_part(ready, monkeypatch):  # noqa: F811
@@ -412,7 +462,7 @@ def test_an_open_group_that_hears_it_is_not_taught_on(ready, monkeypatch):  # no
 def test_the_way_back_after_a_void_end_and_the_group_door(two, monkeypatch):  # noqa: F811
     """`lift_void` stays shut; a new group of two other problems is held up by none aside."""
     brain, _ = two
-    monkeypatch.setattr(sh, "_void_rows", lambda ledger: [{"problem_id": B, "refusal": "x"}])
+    monkeypatch.setattr(gl, "_void_rows", lambda ledger: [{"problem_id": B, "refusal": "x"}])
     start = {"problem_id": "another", "composite": {"parts": [B, B]}}
     with pytest.raises(PosedRefused, match="PAIRS_BUSY.*could not be restored"):
         pairs_group.grow_pairs(brain, start, 9000)

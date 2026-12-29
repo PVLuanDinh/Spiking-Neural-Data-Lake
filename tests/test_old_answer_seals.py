@@ -215,6 +215,7 @@ def test_a_solved_problem_without_a_solve_record_is_named(asked, monkeypatch):
 def test_in_pieces_the_brain_lives_on_while_it_is_asked(asked):
     with home.throwaway_home():
         brain = _taught(piece=1)
+        asked.clear()
         try:
             ticks = 0
             while not ((_kept() or {}).get("nights")):
