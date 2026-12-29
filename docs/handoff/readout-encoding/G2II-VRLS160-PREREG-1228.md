@@ -94,6 +94,7 @@ the one at 097536fcb, which still had the `shared` arm). It carries no claim.
 - **Where:** cloud, throwaway homes, `SNDL_LIVE_HOME_GUARD=1`. The live brain, the real lake and the PC are not touched.
 - **Pins (a dated line here before any row):** commit, src tree, Python version, sha256 of the driver, judge and runner, the block. The run uses
   this branch's src tree (main 0b5926467), also if main moves on. A changed src tree needs the rehearsal again.
+- **SPENT: the block ran 03:02Z to 04:27Z on 2026-12-29; the result is `G2II-VRLS160-RESULT-1229.md`.**
 - **PINNED 2026-12-29 03:02Z, before any row.** Block **261441 to 261450** (SEEDS.md line 287, one use). Scripts at commit fdf94ed6c: driver
   `0adc3d1f0b7b2bf8d0d9e7ba91a5e5f551b8cb4ea599a38711bd404c479af596`, judge `dc7272f255f3a985f9674f806e45ae4598dda320c8bf32216424489c97db0dcf`,
   runner `af09dba8345a1616828a11c7501a281a627a154e2ca30e46094c5b4814c74d02`. src tree `24ce0e4f42cbd06408b34c241aa690974337cfd6`, the rehearsal's. Python
