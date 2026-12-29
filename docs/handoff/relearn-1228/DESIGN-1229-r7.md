@@ -227,7 +227,10 @@ was taught after them (A, B).
 a bind does.
 
 ### 7.4 Tests
-Written, **not run**: Luan asked for no tests until 9 PM on Dec 28 (Chicago). An unsolved problem stopped in an attempt,
+All pass (03:2xZ, Dec 29), on small constructed homes; no full-size problem and no times. Eight lessons leave the return
+weights at their start, so the tests move them by a fixed step a lesson. The tests found one fault: a problem that was
+learned again before its solve could not be posed again (`factory fields`), because its mark was taken for a bind field.
+An unsolved problem stopped in an attempt,
 before an exam, before its row, after a batch and beside a solved problem, each compared with the run without a stop
 (weights, population, every exam as read, the solve); a changed record (none wrong, and another text with the same answers); units that joined after the last good save, unsolved
 and solved, with another problem taught beside them, and after a recorded refusal; a save
