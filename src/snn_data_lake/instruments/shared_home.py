@@ -100,22 +100,36 @@ def _refuse_mark(ledger):
 
 def _damaged(brain, groups, alone):
     """What moved, of every one of these solved groups and single problems, "" if nothing did. All of them: the
-    owner is asked about one, and told that the others are well, only after that (B 2026-12-29)."""
+    owner is asked about one, and told that the others are well, only after that (B 2026-12-29). Practice may rest
+    in here, and one that the owner set aside meanwhile is passed over (D 2026-12-29)."""
     from snn_data_lake.readout.posed_problem import PosedRefused
 
     found = []
     for pid in groups:
+        if pid not in brain._g9_actors:
+            continue
         try:
             found.append(brain._g9_marked_groups_moved([pid], {}, rest=True))
         except PosedRefused as exc:
             found.append(str(exc))
     for pid in alone:
+        if pid not in brain._g9_actors:
+            continue
         gone = brain._answers_gone(pid)
         if gone:
             found.append(f"{pid} no longer has its saved texts {gone} right")
         elif gone is None and (fault := brain.grower._snapshot_fault(pid)):
             found.append(f"{pid} {fault}")
     return "; ".join(filter(None, found))
+
+
+def old_whole(brain, alone):
+    """Refuses by name, before anything is written, while one of these solved single problems lost an answer."""
+    if moved := _damaged(brain, (), alone):
+        raise LedgerError(
+            f"SHARED_OLD_BROKEN: {moved}: bring back the whole home from its last good save, ledger too, or set it "
+            "aside; then call again"
+        )
 
 
 def _solved(ledger, problem_id):
@@ -802,8 +816,7 @@ def teach(
         moved = str(exc)
     here = [p for p in _solved(ledger, problem_id) if p in brain._g9_actors]
     alone = [p for p in here if "composite" not in brain._g9_actors[p].factory]
-    if moved:
-        moved = _damaged(brain, sorted(groups), alone)
+    if moved and (moved := _damaged(brain, sorted(groups), alone)):
         raise LedgerError(f"SHARED_GROUP_BROKEN: {moved}: mend it, then call again")
     if problem_id in brain.grower.problems:  # after an error in this process: write nothing
         raise LedgerError(f"SHARED_HELD: this process ran {problem_id!r}; go on in a new one")
@@ -834,11 +847,7 @@ def teach(
     # the pose finds a lost answer too, and that would end this problem for good. The limited check doesn't
     # speak for this look: it is held against its own last read, not against the solve (A 2026-12-29). That read
     # may have put the damaged answers into the ledger just now, so a save without its ledger mends nothing (F)
-    if moved := _damaged(brain, (), alone):
-        raise LedgerError(
-            f"SHARED_OLD_BROKEN: {moved}: bring back the whole home from its last good save, ledger too, or set it "
-            "aside; then call again"
-        )
+    old_whole(brain, alone)
     if piece is not None:
         _pieces_too_small(ledger, problem_id, _point(brain, problem_id)[1], piece)
     settings = {"exam": exam, "source": source, "quiet": quiet, "floor": floor, "core": core}
