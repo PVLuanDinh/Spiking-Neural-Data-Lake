@@ -61,7 +61,9 @@ def beside(records, verdict):
         for p, v in a.get("part_release", {}).items()
     }
     freed = [a for a in ands.values() if len(a.get("part_release", {})) == 2 and all(v["passed"] for v in a["part_release"].values())]
+    others = [a for s, a in ands.items() if s not in (9520, 9521)]  # used once before, by another network (PLAN, Seeds): information only
     return {
+        "met_without_9520_and_9521": f"{sum(a.get('verdict') == 'MET' for a in others)} of {len(others)} seeds",
         "released_in": f"{len(freed)} of {len(ands)} brains",
         "seeds_not_read": unread,
         "leads": leads,
@@ -110,6 +112,7 @@ def selftest():
     good = [seed(s) for s in ORDER[:8]]
     b = beside(good, "MET")
     assert b["counts_for_deleting_ticks4"] and b["released_in"] == "8 of 8 brains" and b["under_0.05_in_signed_form"] == "16 of 16 parts"
+    assert b["met_without_9520_and_9521"] == "6 of 6 seeds"
     miss = [seed(s, "NOT READ", 0.04) for s in ORDER[8:10]]
     assert beside(good + miss[:1], "MET")["counts_for_deleting_ticks4"]
     b = beside(good + miss, "MET")
