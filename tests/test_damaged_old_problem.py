@@ -8,10 +8,13 @@ from test_combined_skill import AFTER, NEW, OLD, ONE, SEED, TWO, ready  # noqa: 
 from test_night_practice import _made, _night
 from test_r2_replay_hydration import _close_for_restart
 
+from snn_data_lake.growth.grower import SOLVE_SNAPSHOT_KIND
 from snn_data_lake.growth.growth_loop import LedgerError
 from snn_data_lake.instruments import shared_home as sh
 from snn_data_lake.readout import corrections
 from snn_data_lake.readout.posed_problem import PosedRefused
+from snn_data_lake.readout.saved_reads import SavedReadsMissed
+from snn_data_lake.substrate import home
 
 SAID = f"{ONE} gives wrong answers."
 
@@ -43,6 +46,65 @@ def test_it_ends_no_new_problem_and_nothing_is_written(damaged):
     assert len(ledger.events()) == rows and AFTER not in brain._g9_actors
     _damage(brain)  # mended
     assert sh.teach(brain, AFTER, SEED, **OLD).state == "SOLVED"
+
+
+def test_all_that_are_damaged_are_named_at_once(damaged):
+    """B 2026-12-29: before the owner is asked about one, and reads that the others are well."""
+    brain = damaged[0]
+    _damage(brain, TWO)
+    with pytest.raises(LedgerError, match=f"^SHARED_OLD_BROKEN: {ONE} no longer .*; {TWO} no"):
+        sh.teach(brain, AFTER, SEED, **OLD)
+
+
+def test_a_missing_solve_record_ends_no_new_problem(ready, monkeypatch):  # noqa: F811
+    """A 2026-12-29: the pose refuses the brain for it, for good."""
+    brain = ready[0]
+    ledger = brain.grower.ledger
+    kept = [
+        r
+        for r in ledger.events()
+        if (r.get("kind"), r.get("problem_id")) != (SOLVE_SNAPSHOT_KIND, ONE)
+    ]
+    assert len(kept) < len(ledger.events())
+    monkeypatch.setattr(ledger, "events", lambda: list(kept))
+    monkeypatch.setattr(ledger, "record_event", lambda row: pytest.fail(f"wrote {row}"))
+    with pytest.raises(LedgerError, match=f"^SHARED_OLD_BROKEN: {ONE} was solved .* is missing"):
+        sh.teach(brain, AFTER, SEED, **OLD)
+
+
+@pytest.fixture
+def limited(ready):  # noqa: F811
+    """A home of its own, taught with the limited check of saved answers."""
+    with home.throwaway_home():
+        held = [_made(None)]
+        sh.mark(held[0].grower.ledger)
+        assert sh.teach(held[0], ONE, SEED, saved=True, **OLD).state == "SOLVED"
+        yield held
+        held[0].close()
+
+
+def test_the_limited_check_leaves_nothing_out(limited):
+    """A 2026-12-29: at the second problem of a process its own full read isn't due."""
+    brain = limited[0]
+    rows = len(brain.grower.ledger.events())
+    _damage(brain)
+    with pytest.raises(LedgerError, match=f"^SHARED_OLD_BROKEN: {ONE} no longer has its saved"):
+        sh.teach(brain, AFTER, SEED, saved=True, **OLD)
+    assert len(brain.grower.ledger.events()) == rows and AFTER not in brain._g9_actors
+    _damage(brain)  # mended
+    assert sh.teach(brain, AFTER, SEED, saved=True, **OLD).state == "SOLVED"
+
+
+@pytest.mark.parametrize("saved", [True, False])
+def test_what_the_limited_check_missed_over_a_stop_is_reported_first(limited, saved):
+    """Its report is how A and B learn that it let something through, also if it is off by now."""
+    _damage(limited[0])
+    brain = _again(limited)
+    rows = len(brain.grower.ledger.events())
+    with pytest.raises(SavedReadsMissed):
+        sh.teach(brain, AFTER, SEED, saved=saved, **OLD)
+    assert ONE in brain._g9_saved_report().read_text()
+    assert len(brain.grower.ledger.events()) == rows
 
 
 def test_a_night_stops_by_name_and_goes_on_once_it_is_set_aside(damaged, monkeypatch):
@@ -82,6 +144,8 @@ def test_a_group_that_hears_it_goes_first(ready, monkeypatch):  # noqa: F811
     brain = ready[0] = _made(sh.night_practice([ONE, TWO, NEW], SEED, combine=True, **OLD))
     _night(brain)
     _damage(brain)
+    with pytest.raises(LedgerError, match=f"^SHARED_GROUP_BROKEN: .*{NEW}: .*; {ONE} no longer"):
+        sh.teach(brain, AFTER, SEED, **OLD)  # both by name: which one first is told below
     with pytest.raises(PosedRefused, match=f"ASIDE_GROUP.*{NEW}"):
         brain.set_aside(ONE, SAID)
     assert brain.set_aside(NEW, f"{NEW} gives wrong answers.")["last"].startswith("GROUP_BROKEN")
