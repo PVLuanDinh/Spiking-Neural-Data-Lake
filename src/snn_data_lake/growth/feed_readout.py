@@ -262,8 +262,8 @@ def join_fed_unit(
     ledger,
     *,
     pool_tag,
+    coin,
     judged=None,
-    coin=True,
     order=None,
 ):
     """An admitted fed unit becomes pool unit N (RULING items 5-7). The join follows only from
@@ -279,8 +279,8 @@ def join_fed_unit(
     "held_read": item counts} goes into the row; a row without it is a PRE-TRANSACTION join
     (pre_transaction_joins lists them; a direct call writes one). Returns (w_feed, the fed units
     left, the applied row). `coin=False` (join_in_transaction, the live caller): no old entry is
-    re-pointed and the row carries REPOINT_RULE. `order` (join_sleep_batch): the row's place in its
-    sleep's join order."""
+    re-pointed and the row carries REPOINT_RULE; it has no default
+    (2026-12-29). `order` (join_sleep_batch): the row's place in its sleep's join order."""
     if type(pool) is not KernelLsmPool:
         raise ValueError("REFUSED: G1(c)'s hosted KernelLsmPool required")
     if not ledger.known_unit(unit_id):
@@ -1015,15 +1015,11 @@ RESERVOIR_READ_SITES = {
     # GD grid reading (PR 108): held grid readers are bound to _grid_binding (the reservoir's
     # binding + n); they are NOT in read_held, so a join or leave does not judge them: a step that
     # changes the reservoir must call Brain.rebind_grid_held(None) (owed: the live G3 join's call)
-    "engine/brain.py::Brain.answer_grid_task": (
-        "grid answer on a deep copy of the pool (live pool untouched); held readers bound to "
-        "_grid_binding, not in read_held: a join/leave owes rebind_grid_held(None)"
+    "engine/brain.py::Brain._grid_pool": (
+        "the grid readers' deep copy of the pool, for an answer or a re-fit (live pool untouched); held "
+        "readers bound to _grid_binding, not in read_held: a join/leave owes rebind_grid_held(None)"
     ),
     "engine/brain.py::Brain._grid_binding": "binding of held grid readers: pool binding + n; reads no line",
-    "engine/brain.py::Brain.rebind_grid_held": (
-        "re-fits held grid readers on a deep copy of the pool after a binding change; the call a "
-        "join/leave owes (not wired yet)"
-    ),
     "engine/brain.py::Brain._grid_held_pending": "counts owed grid rebinds; reads the pool's size only",
     # main's G9 re-cut run driver (merged 2026-12-15 from origin/main bd479a81a): every site reads
     # the pool's size/params on a throwaway home, or plants one in the self-check; no held items
@@ -1334,7 +1330,7 @@ def pool_arm(seed, arm, m=POOL_M, *, plant=None):
         return pool
     cells = []
     for sign, join_seed, row in _join_rows(seed, m):
-        record = pool.draw_join(sign, join_seed, row)
+        record = pool.draw_join(sign, join_seed, row, coin=True)
         if arm == "ISOLATED":
             record = {
                 **record,

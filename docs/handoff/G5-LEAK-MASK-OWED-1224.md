@@ -26,7 +26,8 @@ It rests on the read signed by A and B on 2026-12-29 (draft PR 311, 48 fresh see
 
 | Limit | How it is held |
 |---|---|
-| only new brains | SLOW_QUARTER_HOME: a home made without it is refused with it, and the other way round, before the boot writes. A new home saves its reservoir's record at birth |
+| only new brains | SLOW_QUARTER_HOME: a home made without it is refused with it, and the other way round, before the boot writes. The home carries a mark from its birth, so it stays a slow home even if its reservoir's record is lost |
+| 256 units, none joined | SLOW_QUARTER_JOIN: no unit joins or leaves its reservoir |
 | only a reader with its own no-harm pass (row 2, a and b) | SLOW_QUARTER_READER: only event.v3/vrls160 is built on that pool, at bind, replay and restore alike. The rank reader, event.v1/raw, ticks2, ticks4 and the grid readers are refused by name |
 | from rest | nothing to refuse: every posed read already runs on a reset copy of the reservoir (`reservoir_fork`), and nothing reads the waking pool |
 | at most 80 steps | SLOW_QUARTER_EVENT: one turn is one step, so an event of 81 turns or more is refused before its row is written, never cut short |
@@ -34,7 +35,7 @@ It rests on the read signed by A and B on 2026-12-29 (draft PR 311, 48 fresh see
 
 **Row 1 stays parked:** R can't be bound in such a home, so its no-harm read isn't needed for the switch. It is needed before R may be let in.
 **What such a brain can't do today:** use what still reads through R, event.v1/raw or ticks4. That is growth on failure (G3), the composite readers (G5's cq.and), G9, G10 and the grid tasks.
-**Not covered by the read:** a pool other than 256 units, joined units, and a whole brain living with it. Expires 2027-02-28 if Luan hasn't said yes.
+**Not covered by the read:** a pool other than 256 units and a whole brain living with it. Expires 2027-02-28 if Luan hasn't said yes.
 
 ## For whoever chooses the live reader
 On the brain's own pool with NO mask, R taught by label_margin_v1 does not reliably solve i.S0C0, whose answer is in the last

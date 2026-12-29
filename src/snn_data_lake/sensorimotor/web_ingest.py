@@ -95,7 +95,11 @@ def _host_ips(host):
 
 
 def validate_url(url):
-    """Raise ValueError unless url is http/https AND its host resolves ONLY to public IPs (SSRF guard)."""
+    """Raise ValueError unless url is http/https AND its host resolves ONLY to public IPs (SSRF guard).
+    NORD_WEB=0 refuses every address before a name is looked up: every download of the brain asks here
+    first, so that one switch keeps it off the web."""
+    if os.environ.get("NORD_WEB") == "0":
+        raise ValueError("the web is switched off (NORD_WEB=0)")
     p = urlparse(url)
     if p.scheme not in SAFE_SCHEMES:
         raise ValueError(f"blocked scheme {p.scheme!r}: only http/https are allowed")

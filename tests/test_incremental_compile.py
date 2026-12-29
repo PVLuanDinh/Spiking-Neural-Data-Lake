@@ -40,7 +40,7 @@ def _make(p_parts=1, autapse=False):
 
 def _join_row(pool, sign, join_seed, model=None):
     encoder_row = rp.w_in(B.reservoir_recording_seed(SEED), pool.n + 1)[pool.n]
-    row = pool.draw_join(sign, join_seed, encoder_row)
+    row = pool.draw_join(sign, join_seed, encoder_row, coin=True)
     if model is not None:
         row = dict(row, model=model, unit_crc=rp.unit_crc(row["sign"], row["encoder_row"], model))
     return dict(row, unit_id=join_seed, pool=TAG)

@@ -1,0 +1,12 @@
+# Exploratory, after the read, no brain: how often do 8 seeds' shuffled labels alone reach the bar? Seed numbers far outside every block.
+import sys,multiprocessing,statistics as st; sys.path.insert(0,'/home/claude/crx/fin')  # labels.py.txt stood there as lab.py
+from lab import one
+def f(s):
+    _,r=one(s); g=lambda v:sum((x>0)+.5*(x==0) for x in v)/4
+    return g(r['ii.xor']),g(r['ii.twin']),sum(r['ii.xor'])/8192,sum(r['ii.twin'])/8192
+if __name__=='__main__':
+    with multiprocessing.Pool(4) as p: R=p.map(f,range(910000000,910000000+8000),chunksize=50)
+    y=[(r[0]+r[1])/2 for r in R]; m=st.mean(y); v=st.pvariance(y); n=len(y)
+    print('mean',m,'var',v,'lag corr',[round(sum((y[i]-m)*(y[i+k]-m) for i in range(n-k))/(n-k)/v,3) for k in range(1,14)],'se',round(n**-.5,3))
+    for off in (0,): 
+        po=[sum(y[i:i+8])/8 for i in range(off,n-7,8)]; print(len(po),'blocks sd',st.pstdev(po),'iid sd',(v/8)**.5,'>=.625',sum(x>=.625 for x in po)/len(po),'>=.65625',sum(x>=.65625 for x in po)/len(po))

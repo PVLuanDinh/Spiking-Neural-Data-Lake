@@ -377,6 +377,27 @@ def test_after_a_core_fault_by_day_and_a_restart_the_night_ends_no_problem(monke
             brain.close()
 
 
+def test_a_first_problem_that_ended_without_a_unit_loses_no_other(monkeypatch):
+    """Reviewer C: the next one can't join a brain without units (F8), and ended "brain lost"."""
+    _exams(monkeypatch, PASSES)
+    with home.throwaway_home():
+        brain = _made(sh.night_practice([ONE, TWO], SEED, **OLD))
+        with monkeypatch.context() as m, pytest.raises(Stop):
+            _stop(m, "before the exam", ONE)
+            _night(brain)
+        assert not brain._g9_actors[ONE].units
+        brain.grower.ledger.set_state(ONE, "UNSOLVED", reason=sh.CRASHED_TWICE)
+        _close_for_restart(brain)
+        brain = _made(sh.night_practice([ONE, TWO], SEED, **OLD))
+        try:
+            _night(brain)
+            fault = brain.state()["night_practice"]["fault"]
+            assert f"NIGHT_NOT_READY: {ONE} ended before this brain had a unit" in fault
+            assert TWO not in brain.grower.ledger.problem_ids()
+        finally:
+            brain.close()
+
+
 def test_a_night_that_ends_void_stops_practice_and_names_it(monkeypatch):
     def void(brain, pid, seed, **kw):
         ledger = brain.grower.ledger

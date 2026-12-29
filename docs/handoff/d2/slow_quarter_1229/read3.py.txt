@@ -1,0 +1,118 @@
+"""The one read of PLAN-look3-1229.md: read3.py ROWS_DIR"""
+import json, sys
+from pathlib import Path
+
+import numpy as np
+
+SEEDS = (*range(50500, 50562), *range(52860, 52894))
+T, T1, NEAR, HARM, FLOOR = 1.985, 1.661, 0.02, 0.05, 0.375
+MEMORY = 0.10  # at most a tenth of today's mean memory may be lost, per stream (B)
+CANDIDATES = ("quarter", "all95", "all98")  # nearest to today's pool first; the quarter is built and passed its counted row
+POOLS, STARTS = ("today", *CANDIDATES), ("160", "1")
+TWO = [("two 4", r) for r in ("first", "second", "combine")]
+REST = [("mixed", "cue"), ("one 8-32", "cue"), ("one 1-8", "cue"), ("one 1-8", "last"), *TWO]
+LIFE = [("order", "xor"), ("order", "twin"), ("single", "p"), ("single", "p xor q"), ("one 1-8", "cue"), *TWO]  # short texts: that is where the harm is (A)
+
+
+def share(rows, w, where, cell, start, n="1600", part=None):
+    """share wrong per seed; part 0 = the lessons' words, 1 = also new words, None = all 128 questions"""
+    got = np.array([r[w][where][cell[0]][cell[1]][start][n] for r in rows]) / 64
+    return got.mean(1) if part is None else got[:, part]
+
+
+def bound(d, t):
+    return d.mean() + t * d.std(ddof=1) / len(d) ** 0.5
+
+
+def harm(rows, w, where, cells, lines):
+    """True if no counted problem gets worse than today's by more than HARM (one-sided 95%), with either start."""
+    ok = True
+    for start in STARTS:
+        for c in cells:
+            old, new = share(rows, "today", where, c, start), share(rows, w, where, c, start)
+            top = bound(new - old, T1)
+            ok &= bool(top <= HARM)
+            note = " (today's pool is near guessing: can't show harm)" if old.mean() > FLOOR else ""
+            lines.append(f"  {w}, {where}, start {start}, {' '.join(c)}: wrong {old.mean():.3f} -> {new.mean():.3f}, top {top:+.3f} {'ok' if top <= HARM else 'HARM'}{note}")
+    return ok
+
+
+def verdict(rows):
+    """-> (pool FROM REST or None, does it also pass ONE LIFE, lines)"""
+    lines, passing, score, life = [], [], {}, {}
+    for w in CANDIDATES:
+        ok, means = harm(rows, w, "rest", REST, lines), []
+        for kind in ("rank1", "multi"):
+            old, new = (np.array([r[x]["sound"][kind]["memory"] for r in rows]) for x in ("today", w))
+            low = -bound(old - new, T1)
+            limit = -MEMORY * old.mean()
+            word = "ok" if low >= limit else "HARM" if (new - old).mean() < limit else "HARM NOT RULED OUT"
+            ok &= word == "ok"
+            lines.append(f"  {w}, sound-like {kind}: memory {old.mean():.3f} -> {new.mean():.3f}, lowest {low:+.3f}, limit {limit:+.3f} {word}")
+        for start in STARTS:
+            for part, kind in enumerate(("MIXED", "NEW WORDS")):
+                old, new = (share(rows, x, "rest", ("mixed", "cue"), start, part=part) for x in ("today", w))
+                top = bound(new - old, T)
+                ok &= bool(top < 0)
+                means.append(new.mean())
+                lines.append(f"  {w}, {kind}, start {start}: wrong {old.mean():.3f} -> {new.mean():.3f}, top {top:+.3f} {'better' if top < 0 else 'NOT BETTER'}")
+        score[w] = float(np.mean(means))
+        life[w] = harm(rows, w, "stream", LIFE, lines)
+        lines.append(f"{w}: FROM REST {'passes' if ok else 'FAILS'}; ONE LIFE {'passes' if life[w] else 'FAILS'}; mean share wrong on MIXED and NEW WORDS {score[w]:.3f}")
+        if ok:
+            passing.append(w)
+    best = next((w for w in passing if score[w] <= min(score[x] for x in passing) + NEAR), None)
+    if best is None:
+        return None, False, [*lines, "FROM REST: none stays, leak 0.9 stays"]
+    return best, life[best], [*lines, f"FROM REST: {best} stays a candidate" + ("" if life[best] else ", ONLY FOR READS FROM REST (it fails ONE LIFE)")]
+
+
+def fake(rng, rest, life=None, memory=None, guard=None, noise=0.03):
+    """rows with share wrong rest[pool] and life[pool] everywhere"""
+    cell = lambda p: {s: {n: [int(x) for x in rng.binomial(64, p, 2)] for n in ("200", "400", "1600")} for s in STARTS}
+    def block(p, cells, special=None):
+        out = {}
+        for n, r in cells:
+            out.setdefault(n, {})[r] = cell(special if special is not None and (n, r) == ("two 4", "combine") else p)
+        return out
+    return [{"seed": s, **{w: {"rest": block(rest[w], REST, (guard or {}).get(w)), "stream": block((life or dict.fromkeys(POOLS, 0.1))[w], LIFE),
+             "sound": {k: {"memory": (memory or {}).get(w, 0.30) + rng.normal(0, noise)} for k in ("rank1", "multi")}} for w in POOLS}} for s in SEEDS]
+
+
+def selfcheck():
+    rng = np.random.default_rng(0)
+    base = {"today": 0.35, "quarter": 0.25, "all95": 0.15, "all98": 0.14}
+    assert verdict(fake(rng, base))[:2] == ("all95", True), "0.95 is within 0.02 of the best and nearer"
+    assert verdict(fake(rng, {**base, "all98": 0.05}))[:2] == ("all98", True)
+    assert verdict(fake(rng, {**base, "all98": 0.05}, {"today": 0.05, "quarter": 0.05, "all95": 0.15, "all98": 0.25}))[:2] == ("all98", False)
+    assert verdict(fake(rng, {**base, "all98": 0.05}, guard={"today": 0.1, "quarter": 0.1, "all95": 0.1, "all98": 0.2}))[0] == "all95", "harm on one problem drops a pool"
+    assert verdict(fake(rng, {**base, "all98": 0.05}, memory={"all98": 0.24}))[0] == "all95", "0.06 of 0.30 lost drops a pool (B)"
+    got = verdict(fake(rng, {**base, "all98": 0.05}, noise=0.3))
+    assert got[0] is None and any("NOT RULED OUT" in x for x in got[2]), "too wide to tell drops a pool too"
+    assert verdict(fake(rng, dict.fromkeys(POOLS, 0.3)))[0] is None
+
+
+def table(rows):
+    for where in ("rest", "old reader, rest", "stream"):
+        for start in STARTS:
+            print(f"\nshare right, {where}, start {start}, 1,600 lessons (lessons' words / new words)\n{'':30}" + "".join(f"{w:>15}" for w in POOLS))
+            for n in rows[0]["today"][where]:
+                for r in rows[0]["today"][where][n]:
+                    print(f"{n + ': ' + r:30}" + "".join(f"{'/'.join(f'{1 - share(rows, w, where, (n, r), start, part=k).mean():.3f}' for k in (0, 1)):>15}" for w in POOLS))
+    print("\nsound-like streams, memory and firing rate:")
+    for k in ("rank1", "multi"):
+        print(f"{k:30}" + "".join(f"{np.mean([r[w]['sound'][k]['memory'] for r in rows]):9.3f}/{np.mean([r[w]['sound'][k]['rate'] for r in rows]):.3f}" for w in POOLS))
+    print("one life, firing rate / share still firing after 200 silent steps:", [(w, round(float(np.mean([r[w]["rate"] for r in rows])), 3), round(float(np.mean([r[w]["after silence"] for r in rows])), 4)) for w in POOLS])
+
+
+if __name__ == "__main__":
+    selfcheck()
+    if len(sys.argv) == 1:
+        sys.exit(print("self-check ok"))
+    files = [Path(sys.argv[1]) / f"{s}.json" for s in SEEDS]
+    if not all(f.exists() for f in files):
+        sys.exit("VOID: rows missing")
+    rows = [json.loads(f.read_text()) for f in files]
+    assert [r["seed"] for r in rows] == list(SEEDS)
+    print("\n".join(verdict(rows)[2]))
+    table(rows)

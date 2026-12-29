@@ -110,11 +110,13 @@ def arrive(brain, problem_id, seed, items):
 
 
 class Picker:
-    """One brain's picker. `grown`, `combined`: `beyond_luck`. What it keeps saves reads and is rebuilt
-    after a restart; what counts is on the ledger."""
+    """One brain's picker. `grown`, `combined`: `beyond_luck`. `apart`: from how many lessons on a problem that no
+    idea fits may be taken apart into two new steps (`hidden_step`, dated 2026-12-29); its group needs as many.
+    None: only with all its lessons. What it keeps saves reads and is rebuilt after a restart; what counts
+    is on the ledger."""
 
-    def __init__(self, grown=GROWN, combined=None):
-        self.grown, self.combined = grown, combined
+    def __init__(self, grown=GROWN, combined=None, apart=None):
+        self.grown, self.combined, self.apart = grown, combined, apart
         self._said, self._found = {}, {}
 
     def hold(self, brain, problems, seed):
@@ -128,11 +130,21 @@ class Picker:
         picked = {
             r["problem_id"]: r["lessons"] for r in _rows(ledger, LOOK_KIND) if r["problem_id"]
         }
+        if self.apart is not None:  # a group failed on part of its lessons: it waits for the rest
+            for pid, on in self._taken_apart(ledger).items():
+                if not on and picked.get(pid, math.inf) < len(_all_lessons(pid, seed)):
+                    del picked[pid]
         for pid in {*problems, *picked}:
             vars(tp.GS_PROBLEMS[pid]).pop("_items", None)
             if pid in picked:
                 self._narrow(tp.GS_PROBLEMS[pid], lessons[pid][: picked[pid]], seed)
         return list(picked)
+
+    @staticmethod
+    def _taken_apart(ledger):
+        from snn_data_lake.instruments.hidden_step import taken_apart
+
+        return taken_apart(ledger)
 
     @staticmethod
     def _narrow(problem, items, seed):
@@ -144,8 +156,11 @@ class Picker:
 
     def pick(self, brain, problems, seed):
         """Web questions first. Then look at every problem of the list that was not tried yet, write down
-        what was found, and name the one to teach tonight, or None."""
-        self._web_first(brain)
+        what was found, and name the one to teach tonight, or None. With `apart` that may be the first step
+        of one, which is not picked then: it goes on getting lessons."""
+        from snn_data_lake.instruments import hidden_step
+
+        self.web_first(brain)
         ledger = brain.grower.ledger
         lessons, tried = _arrived(ledger), set(ledger.problem_ids())
         recipes = [  # with its corrections counted: a corrected one is asked again
@@ -156,10 +171,16 @@ class Picker:
             and "composite" not in actor.factory  # it needs its parts' answers
         ]
         looks, new, reads = {}, {}, 0
+        apart = {} if self.apart is None else self._taken_apart(ledger)
         for place, pid in enumerate(problems):
             if pid in tried or not lessons.get(pid):
                 continue
-            items = lessons[pid]
+            items, combined = lessons[pid], self.combined
+            every = len(items) == len(_all_lessons(pid, seed))
+            if pid in apart:
+                if not apart[pid] and not every:
+                    continue
+                combined = min(self.apart, self.grown if combined is None else combined)
             seen = (len(items), tuple(recipes))
             if self._found.get(pid, (None,))[0] != seen:  # else nothing is new since the last look
                 said = []
@@ -172,30 +193,42 @@ class Picker:
                     if None not in have:
                         said.append(have)
                 taught = [(i, tp.LABELS.index(tp.GS_PROBLEMS[pid].label(seed, i))) for i in items]
-                bits = beyond_luck(taught, said, self.grown, self.combined)
-                self._found[pid] = seen, bits
+                bits, pair = beyond_luck(taught, said, self.grown, combined), None
+                if bits is None and not every and pid not in apart and self._apart(len(items)):
+                    pair = hidden_step.early(taught, said)
+                    bits = pair and len(items) - hidden_step.COST
+                self._found[pid] = seen, bits, pair
                 new[pid] = [len(items), bits]
-            looks[place] = self._found[pid][1], len(items) == len(_all_lessons(pid, seed))
+            _, bits, pair = self._found[pid]
+            if pair and len(hidden_step.free_slots(ledger, pid, problems)) < 2:
+                bits = None
+            looks[place] = bits, every
         named = choose(looks)
         pid = None if named is None else problems[named[0]]
+        pair = pid and self._found[pid][2]
+        row = {
+            "kind": LOOK_KIND,
+            "problem_id": pid,
+            "why": named and named[1],
+            "lessons": pid and len(lessons[pid]),
+            "found": new,
+            "held_reads": reads,
+            "needs": [self.grown, self.combined],
+        }
+        if self.apart is not None:
+            row["needs"].append(self.apart)
+        if pair:  # not picked: it goes on getting lessons
+            row |= {"problem_id": None, "why": "apart", "apart": pid}
         if new or pid:
-            ledger.record_event(
-                {
-                    "kind": LOOK_KIND,
-                    "problem_id": pid,
-                    "why": named and named[1],
-                    "lessons": pid and len(lessons[pid]),
-                    "found": new,
-                    "held_reads": reads,
-                    "needs": [self.grown, self.combined],
-                }
-            )
+            ledger.record_event(row)
+        if pair:
+            return hidden_step.take_apart(brain, pid, pair, len(lessons[pid]), problems)
         if pid:
             self.hold(brain, problems, seed)
         return pid
 
     @staticmethod
-    def _web_first(brain):
+    def web_first(brain):
         """No problem is half taught and no trial is open here: `night` asks only then. An error costs the web
         step alone, but in a brain that it stopped a picked problem would end for good."""
         try:
@@ -207,8 +240,11 @@ class Picker:
                 "NIGHT_NOT_READY: the brain stopped in the web step, none was picked"
             )
 
+    def _apart(self, lessons):
+        return self.apart is not None and lessons >= self.apart
+
     def _fewest(self):
-        return self.grown if self.combined is None else min(self.grown, self.combined)
+        return min(n for n in (self.grown, self.combined, self.apart) if n is not None)
 
     @staticmethod
     def _read(brain, recipe, item):

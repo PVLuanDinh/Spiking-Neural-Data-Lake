@@ -1,0 +1,58 @@
+"""Texts with one or two cue words, many filler words and lengths that vary. Used by the D2 look 2 and by the new-neurons plan.
+Every filler word drives a synapse of its own: none shares one with another filler, a cue or a question word."""
+import random
+
+from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.readout.inseparable_problem import _bucket
+
+SECOND = ("cab", "cud")  # the second cue word
+TAUGHT, NEW = 24, 12  # filler words in the lessons; filler words that only questions have
+
+
+def vocabulary():
+    """TAUGHT + NEW three-letter words, the same for every seed; all on synapses that nothing else uses."""
+    C = "bcdfghklmnprst"
+    words = [a + v + b for a in C for v in "aeiou" for b in C]
+    random.Random("cue_texts").shuffle(words)
+    used = {_bucket(w) for w in (*tp.CUE, *SECOND, *tp.P_WORDS, *tp.Q_WORDS, *tp.FILLERS_V)}
+    out = []
+    for w in words:
+        if _bucket(w) not in used:
+            used.add(_bucket(w))
+            out.append(w)
+    assert len(out) >= TAUGHT + NEW, len(out)
+    return out[: TAUGHT + NEW]
+
+
+def texts(seed, cues, lengths, lessons, questions, four=False):
+    """-> (texts, {reading: labels 0/1}). First the lessons, then `questions` with the lessons' filler words, then `questions`
+    that draw from the lessons' words and the new ones. A text = the cue(s), then lengths[0] to lengths[1] fillers (both
+    included), then the question; all are filled up at the START with None (a silent tick; at rest nothing happens there).
+    cues 1: readings "cue" and "combine" (cue XOR question word). cues 2: "first", "second", "combine" (first XOR second).
+    Number and choice of the fillers never depend on a cue: all cue values get the same fillers. four = the old four filler words."""
+    words = vocabulary()
+    random.Random(f"cue_texts:{seed}").shuffle(words)
+    taught, new = list(tp.FILLERS_V) if four else words[:TAUGHT], words[TAUGHT:]
+    items = [(a, b, p, q) for a in (0, 1) for b in ((0, 1) if cues == 2 else (0,)) for p in (0, 1) for q in (0, 1)]
+    out, ys = [], {k: [] for k in (("first", "second", "combine") if cues == 2 else ("cue", "combine"))}
+    for part, n, pick in (("lessons", lessons, taught), ("questions", questions, taught), ("new", questions, taught + new)):
+        assert n % len(items) == 0
+        for k in range(n // len(items)):
+            key = f"cue_texts:{seed}:{cues}:{lengths}:{four}:{part}:{k}"
+            for a, b, p, q in random.Random(key).sample(items, len(items)):
+                r = random.Random(f"{key}:{p}{q}")  # no cue in the key
+                fill = [r.choice(pick) for _ in range(r.randint(*lengths))]
+                out.append([None] * (lengths[1] - len(fill)) + [tp.CUE[a], *([SECOND[b]] if cues == 2 else []), *fill, tp.probe_text((a, p, q))])
+                for name, y in zip(ys, (a, b, a ^ b) if cues == 2 else (a, a ^ p)):
+                    ys[name].append(y)
+    return out, ys
+
+
+def after_another(text, seed, lessons):
+    """Each text behind a whole other lesson, with no reset between; which lesson never depends on the cue."""
+    out = []
+    for i, t in enumerate(text):
+        before = text[random.Random(f"cue_texts:before:{seed}:{i}").randrange(lessons)]
+        both = [x for x in before if x is not None] + [x for x in t if x is not None]
+        out.append([None] * (2 * len(t) - len(both)) + both)
+    return out

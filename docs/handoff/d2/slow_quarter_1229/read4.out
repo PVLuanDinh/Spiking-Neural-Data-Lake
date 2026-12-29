@@ -1,0 +1,157 @@
+  MIXED, start 160: wrong 0.387 -> 0.238, diff -0.149 [-0.169, -0.130] better
+  NEW WORDS, start 160: wrong 0.438 -> 0.352, diff -0.086 [-0.107, -0.065] better
+  mixed cue, start 160: wrong 0.412 -> 0.295, at worst -0.104 worse, limit 0.050 ok
+  one 8-32 cue, start 160: wrong 0.199 -> 0.127, at worst -0.064 worse, limit 0.050 ok
+  one 1-8 cue, start 160: wrong 0.006 -> 0.003, at worst -0.001 worse, limit 0.050 ok
+  one 1-8 last, start 160: wrong 0.029 -> 0.029, at worst 0.003 worse, limit 0.050 ok
+  two 4 first, start 160: wrong 0.002 -> 0.001, at worst -0.000 worse, limit 0.050 ok
+  two 4 second, start 160: wrong 0.000 -> 0.000, at worst 0.000 worse, limit 0.050 ok
+  two 4 combine, start 160: wrong 0.243 -> 0.228, at worst -0.005 worse, limit 0.050 ok
+  MIXED, start 1: wrong 0.288 -> 0.072, diff -0.217 [-0.235, -0.199] better
+  NEW WORDS, start 1: wrong 0.449 -> 0.343, diff -0.106 [-0.129, -0.082] better
+  mixed cue, start 1: wrong 0.369 -> 0.208, at worst -0.148 worse, limit 0.050 ok
+  one 8-32 cue, start 1: wrong 0.191 -> 0.106, at worst -0.075 worse, limit 0.050 ok
+  one 1-8 cue, start 1: wrong 0.018 -> 0.012, at worst -0.003 worse, limit 0.050 ok
+  one 1-8 last, start 1: wrong 0.053 -> 0.051, at worst 0.003 worse, limit 0.050 ok
+  two 4 first, start 1: wrong 0.013 -> 0.008, at worst -0.003 worse, limit 0.050 ok
+  two 4 second, start 1: wrong 0.006 -> 0.003, at worst -0.001 worse, limit 0.050 ok
+  two 4 combine, start 1: wrong 0.229 -> 0.215, at worst -0.004 worse, limit 0.050 ok
+  memory rank1, rest 20, charge: 0.899 -> 1.041, at worst -0.133 worse, limit 0.090 ok
+  memory rank1, rest 20, spikes: 0.552 -> 0.536, at worst 0.021 worse, limit 0.055 ok
+  memory rank1, rest 60, charge: 0.917 -> 0.872, at worst 0.056 worse, limit 0.092 ok
+  memory rank1, rest 60, spikes: 0.576 -> 0.554, at worst 0.029 worse, limit 0.058 ok
+  memory rank1, rest 80, charge: 0.927 -> 0.857, at worst 0.083 worse, limit 0.093 ok
+  memory rank1, rest 80, spikes: 0.583 -> 0.558, at worst 0.031 worse, limit 0.058 ok
+  memory multi, rest 20, charge: 2.584 -> 3.024, at worst -0.417 worse, limit 0.258 ok
+  memory multi, rest 20, spikes: 0.842 -> 0.835, at worst 0.010 worse, limit 0.084 ok
+  memory multi, rest 60, charge: 2.345 -> 2.322, at worst 0.053 worse, limit 0.234 ok
+  memory multi, rest 60, spikes: 0.819 -> 0.804, at worst 0.019 worse, limit 0.082 ok
+  memory multi, rest 80, charge: 2.320 -> 2.223, at worst 0.129 worse, limit 0.232 ok
+  memory multi, rest 80, spikes: 0.820 -> 0.803, at worst 0.021 worse, limit 0.082 ok
+MET, only for new brains, for reads from rest, and for events of up to about 80 steps
+
+share right from rest, start 160, 200 lessons (lessons' words / new words): today, quarter
+mixed: cue                        0.501/0.510    0.554/0.543
+mixed: combine                    0.501/0.499    0.500/0.492
+mixed: last                       0.887/0.897    0.890/0.896
+one 8-32: cue                     0.644/0.618    0.702/0.676
+one 8-32: combine                 0.507/0.504    0.500/0.496
+one 8-32: last                    0.903/0.908    0.906/0.907
+one 1-8: cue                      0.987/0.975    0.994/0.984
+one 1-8: combine                  0.538/0.548    0.539/0.552
+one 1-8: last                     0.931/0.922    0.924/0.925
+two 4: first                      1.000/0.991    1.000/0.996
+two 4: second                     1.000/1.000    1.000/1.000
+two 4: combine                    0.633/0.615    0.649/0.638
+mixed, all words: cue             0.501/0.516    0.555/0.566
+mixed, all words: combine         0.505/0.496    0.500/0.501
+mixed, all words: last            0.900/0.895    0.901/0.907
+
+share right from rest, start 160, 400 lessons (lessons' words / new words): today, quarter
+mixed: cue                        0.530/0.519    0.598/0.575
+mixed: combine                    0.509/0.497    0.499/0.508
+mixed: last                       0.937/0.935    0.926/0.928
+one 8-32: cue                     0.714/0.675    0.796/0.727
+one 8-32: combine                 0.501/0.490    0.498/0.489
+one 8-32: last                    0.944/0.940    0.939/0.938
+one 1-8: cue                      0.998/0.984    0.999/0.991
+one 1-8: combine                  0.550/0.549    0.557/0.567
+one 1-8: last                     0.955/0.948    0.954/0.947
+two 4: first                      1.000/0.994    1.000/0.998
+two 4: second                     1.000/1.000    1.000/1.000
+two 4: combine                    0.681/0.655    0.701/0.663
+mixed, all words: cue             0.522/0.517    0.584/0.595
+mixed, all words: combine         0.510/0.499    0.508/0.505
+mixed, all words: last            0.941/0.938    0.936/0.948
+
+share right from rest, start 160, 1600 lessons (lessons' words / new words): today, quarter
+mixed: cue                        0.613/0.562    0.762/0.648
+mixed: combine                    0.510/0.499    0.502/0.501
+mixed: last                       0.970/0.962    0.963/0.958
+one 8-32: cue                     0.865/0.737    0.934/0.812
+one 8-32: combine                 0.497/0.496    0.497/0.493
+one 8-32: last                    0.970/0.964    0.972/0.960
+one 1-8: cue                      1.000/0.989    1.000/0.993
+one 1-8: combine                  0.579/0.591    0.593/0.588
+one 1-8: last                     0.972/0.970    0.974/0.968
+two 4: first                      1.000/0.995    1.000/0.998
+two 4: second                     1.000/1.000    1.000/1.000
+two 4: combine                    0.806/0.707    0.823/0.721
+mixed, all words: cue             0.604/0.611    0.732/0.732
+mixed, all words: combine         0.501/0.501    0.504/0.493
+mixed, all words: last            0.965/0.966    0.969/0.967
+
+share right from rest, start 1, 200 lessons (lessons' words / new words): today, quarter
+mixed: cue                        0.533/0.523    0.615/0.583
+mixed: combine                    0.505/0.501    0.502/0.497
+mixed: last                       0.848/0.792    0.836/0.810
+one 8-32: cue                     0.639/0.612    0.766/0.704
+one 8-32: combine                 0.497/0.506    0.495/0.508
+one 8-32: last                    0.854/0.812    0.847/0.823
+one 1-8: cue                      0.950/0.921    0.990/0.971
+one 1-8: combine                  0.537/0.530    0.537/0.526
+one 1-8: last                     0.877/0.841    0.866/0.843
+two 4: first                      1.000/0.980    1.000/0.982
+two 4: second                     1.000/0.993    1.000/0.995
+two 4: combine                    0.629/0.605    0.653/0.618
+mixed, all words: cue             0.521/0.522    0.608/0.612
+mixed, all words: combine         0.503/0.498    0.497/0.498
+mixed, all words: last            0.825/0.834    0.828/0.854
+
+share right from rest, start 1, 400 lessons (lessons' words / new words): today, quarter
+mixed: cue                        0.600/0.537    0.769/0.631
+mixed: combine                    0.516/0.499    0.489/0.496
+mixed: last                       0.907/0.820    0.905/0.825
+one 8-32: cue                     0.777/0.672    0.936/0.769
+one 8-32: combine                 0.510/0.503    0.503/0.497
+one 8-32: last                    0.924/0.849    0.916/0.847
+one 1-8: cue                      0.997/0.954    1.000/0.982
+one 1-8: combine                  0.545/0.537    0.551/0.543
+one 1-8: last                     0.942/0.884    0.935/0.891
+two 4: first                      1.000/0.975    1.000/0.983
+two 4: second                     1.000/0.990    1.000/0.993
+two 4: combine                    0.755/0.646    0.771/0.660
+mixed, all words: cue             0.587/0.561    0.729/0.738
+mixed, all words: combine         0.498/0.487    0.516/0.502
+mixed, all words: last            0.907/0.899    0.900/0.910
+
+share right from rest, start 1, 1600 lessons (lessons' words / new words): today, quarter
+mixed: cue                        0.712/0.551    0.928/0.657
+mixed: combine                    0.510/0.498    0.499/0.505
+mixed: last                       0.963/0.865    0.960/0.866
+one 8-32: cue                     0.930/0.689    0.990/0.798
+one 8-32: combine                 0.497/0.499    0.499/0.504
+one 8-32: last                    0.969/0.877    0.967/0.890
+one 1-8: cue                      1.000/0.964    1.000/0.977
+one 1-8: combine                  0.583/0.570    0.589/0.567
+one 1-8: last                     0.968/0.925    0.972/0.926
+two 4: first                      1.000/0.973    1.000/0.984
+two 4: second                     1.000/0.988    1.000/0.994
+two 4: combine                    0.866/0.676    0.888/0.682
+mixed, all words: cue             0.693/0.692    0.886/0.882
+mixed, all words: combine         0.501/0.500    0.505/0.491
+mixed, all words: last            0.960/0.962    0.964/0.965
+
+memory: today, quarter
+rank1, rest 20, charge              0.899    1.041
+rank1, rest 20, spikes              0.552    0.536
+rank1, rest 60, charge              0.917    0.872
+rank1, rest 60, spikes              0.576    0.554
+rank1, rest 80, charge              0.927    0.857
+rank1, rest 80, spikes              0.583    0.558
+rank1, rest 160, charge             0.956    0.827
+rank1, rest 160, spikes             0.590    0.565
+rank1, one stream, charge           1.097    0.892
+rank1, one stream, spikes           0.600    0.571
+rank1, one stream, spikes, 600      0.288    0.271
+multi, rest 20, charge              2.584    3.024
+multi, rest 20, spikes              0.842    0.835
+multi, rest 60, charge              2.345    2.322
+multi, rest 60, spikes              0.819    0.804
+multi, rest 80, charge              2.320    2.223
+multi, rest 80, spikes              0.820    0.803
+multi, rest 160, charge             2.304    1.990
+multi, rest 160, spikes             0.815    0.796
+multi, one stream, charge           2.306    1.902
+multi, one stream, spikes           0.813    0.793
+multi, one stream, spikes, 600      0.414    0.412

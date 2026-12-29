@@ -20,13 +20,14 @@ from types import SimpleNamespace
 
 from snn_data_lake.growth.growth_loop import SEED_BLOCK, held_items, practice_rest
 from snn_data_lake.growth.pairs_group import grow_pairs, pairs_factory
+from snn_data_lake.readout import own_lessons
 from snn_data_lake.readout import posed_problem as pp
 from snn_data_lake.readout import taught_problems as tp
 from snn_data_lake.readout.posed_problem import retention_digest
 
 TRY_KIND = "combined_try"  # nothing to build: the pair, or none, and its wrong exam answers
 BUILD_KIND, WRONG = pp.COMBINED_BUILD_KIND, pp.COMBINED_WRONG  # the brain reads them too
-FOUND_KIND = "hidden_steps"  # the steps to learn first (`hidden_step`), then a second look
+FOUND_KIND = own_lessons.STEPS_KIND  # the steps to learn first (`hidden_step`), then a second look
 
 
 def pair_of(said, labels):

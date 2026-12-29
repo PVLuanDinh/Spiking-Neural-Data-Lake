@@ -12,9 +12,10 @@ WHAT THIS BUILDS (G3's port is on the compose tree, PR 89):
       ZERO     the same arrivals with zero weight (the untrained return)
       LATE     the same learned arrivals delivered after the unit's window closes (`late_delivery`). Review
                fold (r1): a late arrival adds exactly 0 at every step the unit integrates, so LATE is a
-               neuter by timing, counted ONCE with NEUTER, and is NOT the time-shuffled return of D.6. The
-               time-shuffled return (A2's per-event packet replay, circularly shifted, to a same-taught twin,
-               with a materiality floor) is OWED and is not built here
+               neuter by timing, counted ONCE with NEUTER, and is NOT the time-shuffled return of D.6
+      TSHUF    the time-shuffled return of D.6, built after step 1. Chat channel: `time_shuffle` (packets
+               moved to another event's slot, with a materiality rule; reported only). Q's re-attempt, the
+               counted read: `cq_read(shift=CQ_SHIFT)`, another item's delivered answers at the same offsets
   * PD-P2, the planted positive control: a CONSTRUCTED population (the construction of
     tests/test_g9_posed_actor.py::test_learned_return_changes_brains_own_next_answer..., one rank coordinate
     whose learned return flips the chat answer to a planted target) on a private throwaway Brain per seed.
@@ -39,6 +40,7 @@ import sys
 # T131 order codes (PR 93), taught by label_margin_v1 + band. ticks4 is RELEASED (second attempt, 50460-50467,
 # SEEDS.md line 163); ticks2 is NOT RELEASED (50452-50459, line 162) and stays dev only.
 ORDER_CODES = ("event.v2/ticks2", "event.v2/ticks4")
+VRLS_CODE = "event.v3/vrls160"  # the ridge reader (2026-12-28): arm RSTDP_D, no teach rule, no band
 D2_READER = "event.v2/ticks4"
 
 PD_P2_SEEDS = tuple(range(11464, 11472))  # D.5 as narrowed by D2-PD-P2; HELD until the lead's go
@@ -476,13 +478,21 @@ def shuffle_schedule_labels(schedule, seed):
 
 
 def _pose_part(
-    brain, problem_id, seed, *, units=135, epochs=1, shuffle_labels=False, reader_code=None
+    brain,
+    problem_id,
+    seed,
+    *,
+    units=135,
+    epochs=1,
+    shuffle_labels=False,
+    reader_code=None,
+    attempts=8,
 ):
     """Grow `problem_id` through G3's own taught path (Grower.pose_taught -> GrowthLoop ->
     CanonicalGrowthAdapter) on `brain` -> the loop's final state. Shared by grow_dev and composite_dev.
     `shuffle_labels`: teach the shuffled-label control's schedule (release check (c)). `reader_code`: the
     part's posed reader marker (None = the incumbent R; "event.v1/raw" = T131's E.S1, PR 93, dormant on the
-    live home)."""
+    live home). `attempts`: how many attempts of `epochs` the schedule holds."""
     from snn_data_lake.growth import growth_loop as gl
     from snn_data_lake.readout import taught_problems as tp
 
@@ -492,7 +502,7 @@ def _pose_part(
         "problem_id": problem_id,
         "labels": labels,
         "seed": seed,
-        "arm": "RSTDP_BRAIN",
+        "arm": "RSTDP_D" if reader_code == VRLS_CODE else "RSTDP_BRAIN",
         "population_origin": "born",
         "units": [],
         "birth_rows": [],
@@ -523,10 +533,14 @@ def _pose_part(
         )
     ret = [{"source": lab, "sign": 1, "weight": 0.2, "delay": 0} for lab in labels]
     projections = {str(i): {"feed": [0.0] * 256, "return": ret} for i in range(units)}
-    schedule = tuple(tuple(tuple(e) for e in ep) for ep in problem.teach_epochs(seed, 8 * epochs))
+    schedule = tuple(
+        tuple(tuple(e) for e in ep) for ep in problem.teach_epochs(seed, attempts * epochs)
+    )
     if shuffle_labels:
         shuffle = (
-            shuffle_schedule_labels_t131 if reader_code in ORDER_CODES else shuffle_schedule_labels
+            shuffle_schedule_labels_t131
+            if reader_code in (*ORDER_CODES, VRLS_CODE)
+            else shuffle_schedule_labels
         )
         schedule = shuffle(schedule, seed)
     brain.grower.pose_taught(
@@ -969,11 +983,13 @@ def pooled_shuffled(records):
 def _part_held(brain, seed, problem_id):
     """One part's cold held reads over its own future split's probes (label-free prefixes) -> (answers,
     labels, top-two drive margins). Drives come from the learner's capture seam, set per read (the
-    reader's rollback clears it)."""
+    reader's rollback clears it). `last_signed_margins`: the same margins over every label, as signed on
+    2026-12-15; they differ for vrls160 only (A+B 2026-12-28: reported beside the lead, never judged)."""
     from snn_data_lake.readout.taught_problems import PROBLEMS, Turn
 
     part = brain._g9_actors[problem_id]
     answers, labels, margins = [], [], []
+    signed = _part_held.last_signed_margins = []
     for ep in PROBLEMS[problem_id].episodes(seed, "future"):
         seen = []
         for t in ep:
@@ -990,9 +1006,13 @@ def _part_held(brain, seed, problem_id):
             if not cap:  # review fold: a read without drives fails closed, never a shorter median
                 raise D2Refused(f"seed {seed}: {problem_id} held read left no drive capture")
             drives = cap[-1]
-            best = max(range(len(drives)), key=lambda k: drives[k])
-            if part.reader.learner.responses[best] != answers[-1]:
+            learner = part.reader.learner
+            if learner.responses[learner._pick(drives)] != answers[-1]:
                 raise D2Refused(f"seed {seed}: {problem_id} captured drives do not give the answer")
+            top = sorted(drives)
+            signed.append(top[-1] - top[-2])
+            if part.reader.code == VRLS_CODE:  # an untaught label is never picked
+                drives = [d for d, c in zip(drives, learner._vrls["taught"], strict=True) if c]
             top = sorted(drives)
             margins.append(top[-1] - top[-2])
     return answers, labels, margins
@@ -1025,25 +1045,33 @@ def shuffle_schedule_labels_t131(schedule, seed):
 
 def shuffled_twin_accuracy(seed, problem_id, *, units=135, epochs=1, reader_code=None):
     """Release check (c): the same part grown on its own throwaway Brain from the shuffled-label schedule,
-    read on the TRUE future labels -> (accuracy, share of answers outside the task's labels)."""
+    read on the TRUE future labels -> (accuracy, share of answers outside the task's labels).
+    vrls160: one attempt only. The loop stops a twin once it is right on the true labels, so with more
+    attempts a lucky twin is kept and the pooled chance level rises from 0.50 to about 0.57."""
     import gc
 
     from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.growth.growth_loop import LedgerError
     from snn_data_lake.substrate import home
 
     with home.throwaway_home():
         home.require_isolated_home()
         brain = make_brain(seed=seed, persist=True)
         try:
-            _pose_part(
-                brain,
-                problem_id,
-                seed,
-                units=units,
-                epochs=epochs,
-                shuffle_labels=True,
-                reader_code=reader_code,
-            )
+            try:
+                _pose_part(
+                    brain,
+                    problem_id,
+                    seed,
+                    units=units,
+                    epochs=epochs,
+                    shuffle_labels=True,
+                    reader_code=reader_code,
+                    attempts=1 if reader_code == VRLS_CODE else 8,
+                )
+            except LedgerError as exc:  # the one attempt was not right: the loop asks for a second
+                if reader_code != VRLS_CODE or "attempt would redraw" not in str(exc):
+                    raise
             answers, labels, _m = _part_held(brain, seed, problem_id)
         finally:
             brain.close()
@@ -1432,6 +1460,7 @@ def compose_dev(
     born units, taught by item, and read in four arms by item -> a record with `cq_seed_met` (cq.and) or
     the null's signatures + LEAK (cq.null)."""
     import gc
+    import statistics
     import time
 
     from snn_data_lake.engine.brain import make_brain
@@ -1495,10 +1524,18 @@ def compose_dev(
                 state = _pose_part(
                     brain, p, seed, units=units, epochs=epochs, reader_code=reader_code
                 )
-                rec["parts"][p] = {"state": state.state, "units": len(brain._g9_actors[p].units)}
+                actor = brain._g9_actors[p]
+                rec["parts"][p] = {
+                    "state": state.state,
+                    "units": len(actor.units),
+                    "lessons": actor.teaches,
+                }
             for p in [] if planted else Q_PARTS:
                 answers, labels, margins = _part_held(brain, seed, p)
                 rec["part_release"][p] = part_release(answers, labels, margins, twins[p][0])
+                rec["part_release"][p]["signed_form_lead"] = statistics.median(
+                    _part_held.last_signed_margins
+                )
                 rec["part_release"][p]["shuffled_outside_share"] = twins[p][1]
             rec["parts_exact_before"] = cq_parts_exact(brain, seed, problem)
             q = _bind_q(

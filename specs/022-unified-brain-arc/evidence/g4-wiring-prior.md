@@ -485,6 +485,12 @@ its pin is not reused (H-R1). Seeds 10400-10499.
   S = 8. Beside it, reported only: a dilution series with decoys inside the cluster (1:1, 1:4, 1:16) locating the
   detection floor. Precondition owned by G3's checks: the learner solves B once its input port reads the witnesses.
   Decoy seeds 10418-10429. Exact numbers are frozen in the Part D amendment.
+- **Dated line 2026-12-28 (reviewers A and B, joint ruling): T2 is PARKED, REFUSED (insensitive instrument) on today's
+  placement.** Never a red, never a pass; nothing is deleted. The positive control separated (r7, seeds 10410-10417, on
+  c1dw), but r7's pass doesn't open T2. It was read at a kernel that shares its reach with about 51 units, H01's with
+  about 690. The engine places every grown batch at one centre and no growth reads a position. Owner: the G4 thread.
+  Review by 2027-02-28: without a placement rule that has a use of its own, the map part goes for want of a caller (P3)
+  and the owner is told. Seeds 10400-10407 stay untouched. Text: `g4-t2-cascade/t2-h01-1228/T2-DESIGN-r3.md`.
 
 ### 3.4 Part E -- T4's wiring half (split agreed with G7, D2)
 

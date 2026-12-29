@@ -28,3 +28,9 @@ Future freezes cite the LF-normalised sha beside the working-copy one.
 - Also (cloud reviewer B): CALIBRATION-EXPECTED-DRAFT.md (3b6d5345, the per-case PASS/VOID/HALT rules), HARNESS-SPEC v8
   (6b4ffd45), every REVIEW-A/B file for CI1 v6, the A-section and v7; agn-retest640/ adds the AGN r1/look-1 reviews and the
   two axis rulings. The AGN 640 re-test r0-r3 reviews were relayed, not filed; their verdicts are summarised at freeze.
+
+**2026-12-28, read 1b used the SHD train frames.** A stability read of the reservoir (D2 read 1b,
+`docs/handoff/d2/WG-LONGWAKE-TRAIN-RESULT-1228.md`) drove a reservoir with the SHD train frames, unlabelled. File: `framesA_f32.npy`,
+sha256 `184259b6652141e5e3be6937d6e751a3eee62bc56813d7277f06f35488976218`. It trained and scored nothing on them. No CI1 run reads anything
+it produced, and no CI1 choice (seeds, tasks, front end, any threshold) is made or revised from it. Any CI1 amendment drafted after
+this date discloses that 1b's train-split block statistics were seen. 1b's seeds were 50500-50561, disjoint from CI1's 741,000-743,999.

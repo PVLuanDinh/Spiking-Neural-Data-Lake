@@ -97,7 +97,7 @@ def test_the_labels_and_the_ten_even_splits():
 
 
 def test_the_ids_are_posable_but_never_registered():
-    assert len(tp.GS_PROBLEMS) == 30 * 60 + 90
+    assert len(tp.GS_PROBLEMS) == 30 * 60 + 90 + 30  # and one of the owner's own for each slot
     assert "gs.t0.x3.0" not in tp.GS_PROBLEMS and "gs.t30.p3.0" not in tp.GS_PROBLEMS
     others = {*tp.PROBLEMS, *tp.DEV_PROBLEMS, *tp.GF_PROBLEMS}
     assert not set(tp.GS_PROBLEMS) & (others | {*gl.CANONICAL_PROBLEMS, *gl.CONFIRM_PROBLEMS})

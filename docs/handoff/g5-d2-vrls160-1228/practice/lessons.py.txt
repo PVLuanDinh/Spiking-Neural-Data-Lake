@@ -1,0 +1,11 @@
+import glob,re,numpy as np,collections
+R=[]
+for f in glob.glob("/home/claude/crx/d2b/e*.npz"):
+    s=int(re.findall(r"e(\d+)",f)[0]);d=np.load(f);b=[r.tobytes() for r in d['tx']];c=collections.Counter(b);top=[k for k,_ in c.most_common(4)]
+    assert all(c[k]>=2 for k in top)
+    X=np.array([d['tx'][b.index(k)] for k in top]);Y=[str(d['ty'][b.index(k)]) for k in top]
+    y=np.array([1 if v==Y[0] else -1 for v in Y]);Z=(X-X.mean(0))/(X.std(0)+1e-9);E=float((((y@Z)/4)**2).sum())
+    R.append((E,s))
+R.sort()
+print(len(R),"seeds; lessons for lead .05 ~ 8.42/E")
+for E,s in R: print(s,round(E,4),round(8.42/E))

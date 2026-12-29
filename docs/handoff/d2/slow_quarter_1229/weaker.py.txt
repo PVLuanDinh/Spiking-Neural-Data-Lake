@@ -1,0 +1,156 @@
+"""D2 look: does a weaker loop strength (w 0 to 0.25) help the 256-neuron reservoir remember? Offline, spent seeds, no brain is taught.
+weaker.py check SEED | run SEED OUT.json     (see PLAN-weaker-1229.md)"""
+import json, random, sys, time
+import numpy as np
+from snn_data_lake.engine.brain import make_reservoir, reservoir_recording_seed
+from snn_data_lake.instruments import inseparable_mapping as im
+from snn_data_lake.instruments.g5_readout_cells import pool_features
+from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.reservoir import recurrent_pool as rp
+
+SEEDS = range(261300, 261396)  # spent, T131's block
+STRENGTHS = (0.0, 0.0625, 0.125, 0.1875, 0.25)
+READS, STARTS, N, EPS = (200, 400, 1600), (160, 1), 1600, 1e-9
+SECOND = ("cab", "cud")  # the second cue word: in no other sentence of these problems
+HOLD, COMBINE, SILENT, TWO = (16, 32, 64, 256), (1, 4, 16), (8, 16, 32), (4, 16, 32, 64)
+
+
+def conditions(S):
+    """name -> (lessons and questions as lists of sentences, None = a silent tick; {reading: labels 0/1}); lessons first."""
+    out = {}
+    for cell, gaps in (("S1C0", HOLD), ("S1C1", COMBINE)):
+        for g in gaps:
+            P = tp.Problem(f"i.{cell}.f{g}", "if", cell=cell, delay_turns=g)
+            eps = [e for k in P.teach_epochs(S, N // 8) for e in k] + P.episodes(S, "future") + P.episodes(S, "validation")
+            text, y = [[t.text for t in e] for e in eps], [tp.LABELS.index(e[-1].label) for e in eps]
+            out[("hold " if cell == "S1C0" else "combine ") + str(g)] = (text, {"cue": y})
+            if (cell, g) == ("S1C0", 16):  # the silence comes after the eighth filler
+                for s in SILENT:
+                    out[f"silent {s}"] = ([t[:9] + [None] * s + t[9:] for t in text], {"cue": y})
+    items = [(a, b, p, q) for a in (0, 1) for b in (0, 1) for p in (0, 1) for q in (0, 1)]
+    for g in TWO:
+        text, ys = [], {"first": [], "second": [], "combine": []}
+        for stream, epochs in (("teach", N // 16), ("held", 4)):
+            for k in range(epochs):
+                for a, b, p, q in random.Random(f"weaker:{S}:{g}:{stream}:{k}").sample(items, 16):
+                    r = random.Random(f"weaker:{S}:{g}:{stream}:{k}:{p}{q}")  # no cue in the key: all four cue pairs get the same fillers
+                    text.append([tp.CUE[a], SECOND[b], *(r.choice(tp.FILLERS_V) for _ in range(g)), tp.probe_text((a, p, q))])
+                    for n, v in (("first", a), ("second", b), ("combine", a ^ b)):
+                        ys[n].append(v)
+        out[f"two {g}"] = (text, ys)
+    return out
+
+
+def pool(S, w):
+    """The brain's own reservoir with only the loop strength changed (wg_measure.pool, PR 49)."""
+    base = make_reservoir(S)
+    assert (base.n, base.t_in, base.config["w"]) == (256, 1, 0.25)
+    rs = reservoir_recording_seed(S)
+    _, pre, wts = rp._lsm_draw(rp.realization_seed("lsm", rs), rp.N, base.config["k"], w)
+    p = rp.KernelLsmPool(pre, wts, {**base.config, "w": w}, "carried", rp.w_in(rs), window=0)
+    assert w != 0.25 or p.params_fingerprint() == base.params_fingerprint()
+    return p
+
+
+def code(p, text):
+    x = np.zeros(rp.N_IN)
+    if text is not None:
+        c = im.code(text)
+        x[: len(c)] = c
+    return rp.drive(p.w_in, x)
+
+
+def charges(p, text):
+    """Every episode from rest, side by side -> (charge at the question, firing rate per neuron and step)."""
+    q = 2.0**p.frac_bits
+    W = np.zeros((256, 256), np.float32)
+    np.add.at(W, (p.pre.ravel(), np.repeat(np.arange(256), p.pre.shape[1])), np.rint(p.w.ravel() * q))
+    words = {t: i for i, t in enumerate(dict.fromkeys(t for e in text for t in e))}
+    drive = np.array([np.rint(float(p.g) * code(p, t) * q) for t in words])
+    turn = np.array([[words[t] for t in e] for e in text])
+    v, s = np.zeros((len(text), 256), np.float32), np.zeros((len(text), 256), np.float32)
+    lam, rate = np.float32(p.config["lambda"]), 0.0
+    for k in range(len(text[0])):
+        inj = drive[turn[:, k]] + s @ W
+        v = v * lam + (inj / q).astype(np.float32)
+        f = v >= np.float32(1.0)
+        v[f] = 0.0
+        s = f.astype(np.float32)
+        rate += float(f.mean()) / len(text[0])
+    return v.astype(float), rate
+
+
+def wrong(V, ys):
+    """{reading: {start: {lessons: wrong answers}}}: the solve of vrls160 (start 160) and of its older start 1, as in driver3.py.txt."""
+    X, H, n = V[:N], V[N:], V.shape[1]
+    Y = np.array([np.eye(2)[y[:N]] for y in ys.values()])  # reading x lesson x label
+    m, m2, A, B, out = np.zeros(n), np.zeros(n), np.zeros((n, n)), np.zeros((len(ys), 2, n)), {}
+    for t, x in enumerate(X, 1):
+        d = x - m
+        m = m + d / t
+        m2 = m2 + d * (x - m)
+        z = (x - m) / (np.sqrt(m2 / t) + EPS)
+        A += np.outer(z, z)
+        B += Y[:, t - 1, :, None] * z
+        if t in READS:
+            Z = (H - m) / (np.sqrt(m2 / t) + EPS)
+            for start in STARTS:
+                inv = np.linalg.solve(A + start * np.eye(n), Z.T)
+                for i, (name, y) in enumerate(ys.items()):
+                    out.setdefault(name, {}).setdefault(start, {})[t] = int(((B[i] @ inv).argmax(0) != np.array(y[N:])).sum())
+    return out
+
+
+def check(S):
+    """No score is printed. Side by side equals the engine's own reservoir, bit for bit; the problems are balanced."""
+    C = conditions(S)
+    for name, (text, ys) in C.items():
+        assert len(text) == N + 64 and len({len(t) for t in text}) == 1, name
+        for r, y in ys.items():
+            assert sum(y[N:]) == 32 and sum(y[:N]) == N // 2, (name, r)
+        k = 2 if name.startswith("two") else 1
+        groups = {}
+        for t, *y in zip(text[N:], *(v[N:] for v in ys.values())):
+            groups.setdefault(tuple(t[k:]), []).append(tuple(y))
+        assert all(len({a[:k] for a in g}) == 2**k and all(g.count(a) == g.count(g[0]) for a in g) for g in groups.values()), (name, "without the cue the answer can't be known")
+    for w in STRENGTHS:
+        p = pool(S, w)
+        for name in ("hold 16", "hold 64", "silent 16", "two 32"):
+            text = C[name][0]
+            mine, _ = charges(p, text)
+            for e in (0, 1, 2, N - 1, N, N + 1, N + 63):
+                p.reset_carriers()
+                p.count = 0
+                for t in text[e]:
+                    p.percept_drive(code(p, None)) if t is None else pool_features(p, t)
+                assert np.array_equal(np.array(p.carriers()["v"], float), mine[e]), (w, name, e)
+    # this morning's 32 questions at w 0.25 and 16 fillers: the scores already on file come out again, both starts
+    V, _ = charges(pool(S, 0.25), C["hold 16"][0])
+    got = wrong(V[: N + 32], {"cue": C["hold 16"][1]["cue"][: N + 32]})["cue"]
+    with open("/home/claude/wtpin/docs/handoff/d2/wg_line1_look_1229/rows-f16.jsonl") as f:
+        old = next(r for r in map(json.loads, f) if r["seed"] == S)
+    for start, key in ((160, "0.25"), (1, "0.25 start 1")):
+        assert {str(n): 32 - got[start][n] for n in READS} == old[key], (start, got, old[key])
+    print("CHECK ok", S)
+
+
+def main():
+    what, S = sys.argv[1], int(sys.argv[2])
+    assert S in SEEDS
+    if what == "check":
+        return check(S)
+    t0, row = time.process_time(), {"seed": S, "held": 64}
+    C = conditions(S)
+    for w in STRENGTHS:
+        p, r = pool(S, w), row.setdefault(str(w), {})
+        for name, (text, ys) in C.items():
+            V, rate = charges(p, text)
+            r[name] = {"rate": rate, "wrong": wrong(V, ys)}
+    row["cpu"] = time.process_time() - t0
+    with open(sys.argv[3], "w") as f:
+        json.dump(row, f)
+    print("done", S, round(row["cpu"]))
+
+
+if __name__ == "__main__":
+    main()

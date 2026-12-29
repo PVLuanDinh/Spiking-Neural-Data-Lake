@@ -17,7 +17,7 @@ TAG = "brain.reservoir"
 
 def _join(pool, sign, join_seed):
     encoder_row = rp.w_in(B.reservoir_recording_seed(SEED), pool.n + 1)[pool.n]
-    row = pool.draw_join(sign, join_seed, encoder_row)
+    row = pool.draw_join(sign, join_seed, encoder_row, coin=True)
     row = dict(row, unit_id=join_seed, pool=TAG, params=pool.apply_join(row, dry=True))
     pool.apply_join(row)
     return json.loads(json.dumps({"kind": "join", **row}))

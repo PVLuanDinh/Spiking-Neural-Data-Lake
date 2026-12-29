@@ -34,14 +34,42 @@ def test_a_new_home_keeps_its_slow_quarter_over_a_restart_and_is_refused_without
         brain = _brain(slow_quarter=True)
         slow = _pool(brain)
         assert (slow["frac"], slow["decay"]) == (0.25, 0.99)
-        # saved at birth: a brain killed before its first night still finds its own pool
-        assert home.load_state("reservoir_pool.json")["slow"] == slow
+        # marked at birth: a brain killed before its first save still finds its own kind of pool
+        assert home.load_state("slow_quarter.json") == {"frac": 0.25, "decay": 0.99}
+        assert home.load_state("reservoir_pool.json", default=None) is None
         brain.close()
         again = _brain(slow_quarter=True)
         assert _pool(again) == slow and again.state()["reservoir_restore"] is None
         again.close()
         with pytest.raises(RuntimeError, match="SLOW_QUARTER_HOME"):
             _brain()
+
+
+@pytest.mark.parametrize("bad", [b"{broken", b'{"slow": 1}'])
+def test_a_slow_home_that_lost_its_reservoir_record_is_still_a_slow_home(monkeypatch, bad):
+    """Reviewer D (PR 313): a taught reader must never be taken up on the plain pool."""
+    with home.throwaway_home():
+        brain = _brain(slow_quarter=True)
+        slow = _pool(brain)
+        _, _, actor = _bind_as(brain, monkeypatch, **VRLS)
+        _teach(brain, actor)
+        brain.close()
+        assert home.save_named_state("reservoir_pool.json", bad)
+        with pytest.raises(RuntimeError, match="SLOW_QUARTER_HOME"):
+            _brain()
+        again = _brain(slow_quarter=True)  # the same pool, from the seed; the loss is named
+        assert _pool(again) == slow and again.state()["reservoir_restore"] is not None
+        assert list(again._g9_actors) == ["ii.xor"] and again._r2_fault is None
+        again.close()
+
+
+def test_no_unit_joins_it():
+    with home.throwaway_home():
+        brain = _brain(slow_quarter=True)
+        with pytest.raises(RuntimeError, match="SLOW_QUARTER_JOIN"):
+            brain.change_reservoir(lambda pool, ledger: pytest.fail("called"))
+        assert brain._r2_fault is None
+        brain.close()
 
 
 def test_a_home_made_without_it_is_refused_with_it():
@@ -68,10 +96,10 @@ def test_the_live_home_refuses_it(monkeypatch):
         _brain(slow_quarter=True)
 
 
-@pytest.mark.parametrize(
-    "extra", [{}, {"reader_code": pp.READER_CODE_EVENT}, {"reader_code": pp.READER_CODE_TICKS4}]
-)
-def test_only_the_reader_with_its_own_no_harm_pass_is_bound(monkeypatch, extra):
+@pytest.mark.parametrize("code", [None, *sorted(set(pp.READER_CODES) - {pp.READER_CODE_VRLS})])
+def test_only_the_reader_with_its_own_no_harm_pass_is_bound(monkeypatch, code):
+    """Every code a bind row may carry (None: the rank reader) but one, a later code too."""
+    extra = {} if code is None else {"reader_code": code}
     with home.throwaway_home():
         brain = _brain(slow_quarter=True)
         rows = len(brain._g9_store.events())

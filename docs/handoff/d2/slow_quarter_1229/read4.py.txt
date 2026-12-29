@@ -1,0 +1,94 @@
+"""The one read of PLAN-quarter-1229.md: read4.py ROWS_DIR"""
+import json, sys
+from pathlib import Path
+
+import numpy as np
+
+import row4
+from read3 import HARM, MEMORY, REST, STARTS, bound
+
+SEEDS = row4.SEEDS
+N_SEEDS, T, T1 = 48, 2.012, 1.678  # 95% with 47 df: two-sided, one-sided
+KINDS = ("MIXED", "NEW WORDS")
+COUNTED = ("rest 20, charge", "rest 20, spikes", "rest 60, charge", "rest 60, spikes", "rest 80, charge", "rest 80, spikes")
+
+
+def share(rows, w, cell, start, n="1600", part=None):
+    got = np.array([r["rest"][w][cell[0]][cell[1]][start][n] for r in rows]) / 64
+    return got.mean(1) if part is None else got[:, part]
+
+
+def verdict(rows):
+    """-> (MET or the reason it isn't, lines). After 1,600 lessons, both starts."""
+    better, harm, unsure, lines = True, [], [], []
+
+    def judge(name, loss, limit, text):  # loss = how much worse than today's pool, per seed
+        top = bound(loss, T1)
+        if top > limit:
+            (harm if loss.mean() > limit else unsure).append(name)
+        lines.append(f"  {name}: {text}, at worst {top:.3f} worse, limit {limit:.3f} {'ok' if top <= limit else 'HARM' if loss.mean() > limit else 'HARM NOT RULED OUT'}")
+
+    for start in STARTS:
+        for part, kind in enumerate(KINDS):
+            old, new = (share(rows, w, ("mixed", "cue"), start, part=part) for w in ("today", "quarter"))
+            top, low = bound(new - old, T), bound(new - old, -T)
+            better &= bool(top < 0)
+            lines.append(f"  {kind}, start {start}: wrong {old.mean():.3f} -> {new.mean():.3f}, diff {(new - old).mean():+.3f} [{low:+.3f}, {top:+.3f}] {'better' if top < 0 else 'NOT BETTER'}")
+        for c in REST:
+            old, new = share(rows, "today", c, start), share(rows, "quarter", c, start)
+            judge(f"{' '.join(c)}, start {start}", new - old, HARM, f"wrong {old.mean():.3f} -> {new.mean():.3f}")
+    for kind in ("rank1", "multi"):
+        for how in COUNTED:
+            old, new = (np.array([r["sound"][w][kind][how] for r in rows]) for w in ("today", "quarter"))
+            judge(f"memory {kind}, {how}", old - new, MEMORY * old.mean(), f"{old.mean():.3f} -> {new.mean():.3f}")
+    word = f"NOT MET: harm on {harm}" if harm else "NOT MET: not better on mixed lengths or new words" if not better else f"NOT MET: harm not ruled out on {unsure}" if unsure else "MET, only for new brains, for reads from rest, and for events of up to about 80 steps"
+    return word, [*lines, word]
+
+
+def table(rows):
+    for start in STARTS:
+        for n in ("200", "400", "1600"):
+            print(f"\nshare right from rest, start {start}, {n} lessons (lessons' words / new words): today, quarter")
+            for c in rows[0]["rest"]["today"]:
+                for r in rows[0]["rest"]["today"][c]:
+                    print(f"{c + ': ' + r:30}" + "".join(f"{'/'.join(f'{1 - share(rows, w, (c, r), start, n, k).mean():.3f}' for k in (0, 1)):>15}" for w in ("today", "quarter")))
+    print("\nmemory: today, quarter")
+    for kind in ("rank1", "multi"):
+        for how in rows[0]["sound"]["today"][kind]:
+            print(f"{kind + ', ' + how:32}" + "".join(f"{np.mean([r['sound'][w][kind][how] for r in rows]):9.3f}" for w in ("today", "quarter")))
+
+
+def selfcheck():
+    rng = np.random.default_rng(0)
+
+    def fake(wrong=0.25, combine=0.2, charge=1.0, noise=0.1, hows=COUNTED):
+        cell = lambda p: {s: {"1600": [int(x) for x in rng.binomial(64, p, 2)]} for s in STARTS}
+        rows = []
+        for i in range(N_SEEDS):
+            rest = {"today": {}, "quarter": {}}
+            for w in rest:
+                for n, r in REST:
+                    rest[w].setdefault(n, {})[r] = cell((0.35 if w == "today" else wrong) if n == "mixed" else combine if (w, r) == ("quarter", "combine") else 0.2)
+            rows.append({"rest": rest, "sound": {w: {k: {h: (charge if w == "quarter" and h in hows else 1.0) + (noise * (-1) ** i if w == "quarter" else 0) for h in COUNTED} for k in ("rank1", "multi")} for w in rest}})
+        return rows
+
+    assert verdict(fake())[0].startswith("MET")
+    assert "not better" in verdict(fake(wrong=0.35))[0]
+    assert "harm on ['two 4 combine" in verdict(fake(combine=0.3))[0]
+    assert "harm on ['memory" in verdict(fake(charge=0.8))[0]
+    assert "harm on ['memory rank1, rest 80, charge" in verdict(fake(charge=0.8, hows=("rest 80, charge",)))[0], "loss only over long events (A, B)"
+    assert "not ruled out on ['memory" in verdict(fake(charge=0.95, noise=0.4))[0]
+
+
+if __name__ == "__main__":
+    selfcheck()
+    if len(sys.argv) == 1:
+        sys.exit(print("self-check ok"))
+    assert len(SEEDS) == len(set(SEEDS)) == N_SEEDS and not set(SEEDS) & set(row4.USED)
+    files = [Path(sys.argv[1]) / f"{s}.json" for s in SEEDS]
+    if not all(f.exists() for f in files):
+        sys.exit("VOID: rows missing")
+    rows = [json.loads(f.read_text()) for f in files]
+    assert [r["seed"] for r in rows] == list(SEEDS)
+    print("\n".join(verdict(rows)[1]))
+    table(rows)

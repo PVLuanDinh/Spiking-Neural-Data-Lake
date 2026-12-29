@@ -144,6 +144,7 @@ def test_empty_lines_and_marks_inside_a_line_are_refused_in_words():
 def test_every_episode_of_a_problem_has_the_same_roles():
     # chat gives a line the role it has in the first taught episode
     for pid in [*tp.PROBLEMS, *tp.GS_PROBLEMS]:
-        if pid != "hx.draw":  # sealed: its labels are the scorer's
+        # sealed: its labels are the scorer's; the owner's own: its labels are lines on a ledger
+        if pid != "hx.draw" and not pid.endswith(f".{tp.GS_OWN}"):
             (epoch,) = tp.growth_problem(pid).teach_epochs(9900, 1)
             assert len({tuple(t.role for t in episode) for episode in epoch}) == 1, pid
