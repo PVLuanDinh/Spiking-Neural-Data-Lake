@@ -15,8 +15,10 @@ Designs: two-answers-group-DESIGN-1227.md and web-again-and-corrections-DESIGN-1
 specs/022-unified-brain-arc/evidence.
 
 NOT WIRED LIVE: `look_again` is called by night practice's picker alone (instruments/curiosity_pick.py), in
-scratch homes. Nothing calls `work_out`: the caller has to name the problem and the two things,
-and turning the lookup on in the living brain is the owner's own yes after its test.
+scratch homes. `tell` is the chat's side of `work_out`: a person's line "<problem id>: K2 / Ada" names the
+group and the two things. The chat has it only where a caller hands it in, `make_brain(web_chat=tell)`,
+and none does; the chat of the living brain refuses such a line before it gets here. Turning the lookup on
+in the living brain is the owner's own yes after its test.
 
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.sensorimotor.web_think
 """
@@ -24,10 +26,19 @@ and turning the lookup on in the living brain is the owner's own yes after its t
 from snn_data_lake.growth.growth_loop import practice_rest
 from snn_data_lake.readout.posed_problem import is_pairs
 from snn_data_lake.readout.taught_problems import LABELS
-from snn_data_lake.sensorimotor.web_inbox import ask, ask_again, folder, is_on, take_inbox
+from snn_data_lake.sensorimotor.web_inbox import (
+    ask,
+    ask_again,
+    folder,
+    in_titles,
+    is_on,
+    is_out,
+    take_inbox,
+)
 from snn_data_lake.sensorimotor.web_records import (
     LINES,
     NOTHING,
+    WEB,
     Known,
     WebRecordRefused,
     leave_list,
@@ -76,6 +87,40 @@ def work_out(brain, problem, sentence, names, known=None):
             return None  # it is on the list already
         kept = save_answer(problem, sentence, heard, web["yes"], answer, actor.held_digest())
         return kept if answer else None
+
+
+def tell(brain, problem, names):
+    """What the chat says when a person asks the group `problem` about these `names`, in the parts' order:
+    the answer and where each fact came from, or what is still missing, which has gone out by then. It says
+    yes or no, the sites and the day, never a page's own words."""
+    if not is_on():
+        return f"I look up what {problem} needs, and my web lookup is switched off."
+    lines = brain._g9_actors[problem].factory["composite"]["web"]["lines"]
+    if len(names) != len(lines):
+        what = " / ".join(f"<{line}?>" for line in lines)
+        return f"{problem} takes {len(lines)} names (' / ' stands between two): {what}"
+    known, questions = Known(), list(zip(names, lines, strict=True))
+    for name, line in questions:
+        if (name, line) not in known.now and not in_titles(name):  # it would wait for ever
+            return f"I know no article called {name}; I need its exact title."
+    try:
+        kept = work_out(brain, problem, f"{problem}: {' / '.join(names)}", names, known)
+    except WebRecordRefused as refused:
+        return f"I cannot answer it: {refused}"
+
+    def state(question):
+        fact = known.now.get(question, NOTHING)
+        if fact["by"] == WEB:
+            sources = known.records[fact["record"]]["sources"]
+            sites = " and ".join(source["source"] for source in sources)
+            return f"{fact['says']} ({sites}, {sources[0]['pages'][0]['fetched'][:10]})"
+        if fact["says"]:
+            return f"{fact['says']} ({fact['by']})"
+        return "I am looking it up" if is_out(*question) else fact.get("why", "I could not ask")
+
+    heard = "; ".join(f"{name}, {line}: {state((name, line))}" for name, line in questions)
+    said = kept["answer"] if kept else "I can't say yet"
+    return f"{problem}: {said}. {heard}."
 
 
 def look_again(brain):

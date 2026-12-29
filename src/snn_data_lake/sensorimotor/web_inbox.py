@@ -115,6 +115,11 @@ def in_titles(name):
     return False
 
 
+def is_out(name, line):
+    """Is this question on its way?"""
+    return _path("outbox", name, line).exists()
+
+
 def ask(name, line, guess):
     """Put one question into the outbox, the brain's own answer into the lake first. False, and nothing
     goes out, when the lookup is off, the table has no such line, no article has this title or the lake

@@ -1112,6 +1112,7 @@ class Brain:
         class_vocab=None,
         night_practice=None,
         practice_live=False,
+        web_chat=None,
     ):
         self._seed = int(seed)
         # Called with this brain at the end of each night's first tick; None = no practice. The caller hands
@@ -1120,6 +1121,11 @@ class Brain:
         # expires 2027-02-28. Adopted = Luan's yes to live taught growth, with a worker so the tick returns
         # fast; declined or lapsed = this argument and that function are removed.
         self._night_practice, self._practice_fault = night_practice, None
+        # What the chat says to a person who asks a group of web facts: called with this brain, the problem and
+        # the names. None = such a group isn't asked in chat. P3 DISPOSITION, dated 2026-12-29: no caller hands
+        # it in (the web skill's `tell`), and on the live home the chat refuses before it; owner =
+        # the web lookup row; adopted = Luan's yes to the lookup, else removed with it by 2027-02-28.
+        self._web_chat = web_chat
         self._relearn_moved, self._relearn_refused = {}, {}
         self._practice_bytes = 0  # what this night's practice wrote (`_practice_wrote`)
         # `practice_live`: the three rules a living brain's practice needs (`_practice_start`): limits on what
@@ -5914,11 +5920,12 @@ class Brain:
                 return f"I was never taught these at that place in {pid}: {' '.join(moved)}."
         return None
 
-    def _posed_answer(self, message):
+    def _posed_answer(self, message, human=False):
         """(reply, route) for a line "<problem id>: <text>" that names a posed reader of this brain, else None:
         row P11b's settled default, every other line stays on the learned route. A held read: nothing is
         taught or journaled. A problem of several lines takes them with " / " between; one that combines
-        solved problems takes its parts' lines, in the parts' order."""
+        solved problems takes its parts' lines, in the parts' order. A group of web facts takes the names of
+        its things, from a person only: the names go out to be looked up (`_web_chat`)."""
         from snn_data_lake.readout.posed_problem import PosedRefused, is_compose
 
         actors = getattr(self, "_g9_actors", None) or {}
@@ -5946,6 +5953,9 @@ class Brain:
             factory = actor.factory
             combined = is_compose(pid)
             if "composite" in factory and not combined:
+                if human and self._web_chat is not None and "web" in factory["composite"]:
+                    names = [name.strip() for name in text.split(" / ")]
+                    return self._web_chat(self, pid, names), route
                 return f"{pid} combines other answers; I cannot answer it from its text yet.", route
             read = [pid] if not combined else factory["composite"]["parts"]
             lost = [p for p in read if p not in actors]
@@ -6060,7 +6070,7 @@ class Brain:
         )  # consult the nightly-learned reasoning faculty (read-only)
 
         low = str(message).lower()
-        named = None if is_command else self._posed_answer(message)
+        named = None if is_command else self._posed_answer(message, human)
         if named is not None:  # a posed problem the line names (row P11b)
             core, route = named
         elif not is_command and low.split(None, 1)[0:1] in (
