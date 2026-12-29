@@ -28,7 +28,9 @@ The index stands for one tuple of units, as the kept latencies do, so any new, s
 kept by its weights, threshold and the time constant, so only units with new values are worked out again.
 
 **The last read of a counted run goes without it.** `saved_reads_settle(whole=True)` works out every unit and takes no answer
-kept before (`every_unit`), so what a run says about kept answers doesn't rest on this shortcut. The
+kept before (`every_unit`), so what a run says about kept answers doesn't rest on this shortcut. Two limits (reviewer E): that read
+needs the saved-answer check on, so a counted run with `words=True` needs `saved=True` too; and it covers plain problems only, a
+group's answers are read through the index. The
 saved-answer check's alarm texts do use it: that alarm looks for units heard outside their scope, not for a wrong index.
 
 **What stays as large as the brain**: sorting and listing the units, one feed column per unit, the port's list of arrivals. Small per
