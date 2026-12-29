@@ -1122,6 +1122,7 @@ class Brain:
         class_vocab=None,
         night_practice=None,
         practice_live=False,
+        short_rows=False,
         web_chat=None,
     ):
         self._seed = int(seed)
@@ -1144,6 +1145,10 @@ class Brain:
         # 2026-12-28: no live caller, and it opens nothing on the live home (every refusal there stands);
         # owner = thread "Make night practice safe for the live brain"; expires with `night_practice`.
         self._practice_live = bool(practice_live)
+        # `short_rows`: how this process WRITES posed lessons and reads (`posed_problem.short_row`). Both forms
+        # replay in every process; an older build refuses the short one. P3 DISPOSITION, dated 2026-12-29: no
+        # caller yet; owner = thread "Make night practice safe for the live brain"; on by default or gone by 2027-02-28.
+        self._short_rows = bool(short_rows)
         self._practice_worker = None  # the thread of the piece that runs now
         self._practice_total = 0  # live: what practice wrote in this home's life
         self._practice_waits = None  # live: why no piece starts now, though practice is not over
@@ -11000,6 +11005,8 @@ class Brain:
                 "READER_RULE_DORMANT: label_margin_v1 has no live caller yet (dormant landing; the "
                 "first live use is Luan's)",
             )
+        if self._short_rows:
+            value = posed_problem.short_row(value)
         source = posed_source(value)  # pure primitive validation, no feature extraction/RNG
         pid, op = value["problem_id"], value["op"]
         if op == "bind":
@@ -11717,7 +11724,12 @@ class Brain:
         trial's next ones, in place of the trial door. None, or why the engine must teach them; then
         nothing has changed. The commit teaches them again, a discard through `_g9_trial_recheck`.
         Without `repeat` (v3, STEP-3) the commit is the core's too, unless the band was met with units."""
-        from snn_data_lake.readout.posed_problem import PosedRefused, _need, posed_source
+        from snn_data_lake.readout.posed_problem import (
+            PosedRefused,
+            _need,
+            posed_source,
+            short_row,
+        )
         from snn_data_lake.training import many_brains
 
         with self._r2_lock:
@@ -11755,7 +11767,8 @@ class Brain:
                     _need(value["op"] == "teach" and value["problem_id"] == pid, "not its lesson")
                     _need(all(value["neuron_mask"]) and all(value["return_mask"]), "a partial mask")
                     _need(not value["return_neutered"], "a neutered return")
-                    sources[lessons[-1]], checked[lessons[-1]] = posed_source(value), value
+                    row = short_row(value) if self._short_rows else value
+                    sources[lessons[-1]], checked[lessons[-1]] = posed_source(row), value
                     actor.validate_effect(value)
                 done = many_brains.attempt(actor, lessons)
                 _need(state() == before, "the chat learner or the pool moved")
@@ -11828,7 +11841,12 @@ class Brain:
         latch, and all but a full machine carry the name G9_CORE_LIVE."""
         from snn_data_lake.growth.growth_loop import MACHINE_ERRNO
         from snn_data_lake.readout.interaction_learning import _event_order
-        from snn_data_lake.readout.posed_problem import PosedRefused, _need, posed_source
+        from snn_data_lake.readout.posed_problem import (
+            PosedRefused,
+            _need,
+            posed_source,
+            short_row,
+        )
         from snn_data_lake.training import many_brains
 
         with self._r2_lock:
@@ -11866,7 +11884,8 @@ class Brain:
                     _need(value["op"] == "teach" and value["problem_id"] == pid, "not its lesson")
                     _need(all(value["neuron_mask"]) and all(value["return_mask"]), "a partial mask")
                     _need(not value["return_neutered"], "a neutered return")
-                    sources[lessons[-1]], checked[lessons[-1]] = posed_source(value), value
+                    row = short_row(value) if self._short_rows else value
+                    sources[lessons[-1]], checked[lessons[-1]] = posed_source(row), value
                     actor.validate_effect(value)
                 done = many_brains.attempt(actor, lessons)
             except (many_brains.CoreRefused, PosedRefused) as exc:
