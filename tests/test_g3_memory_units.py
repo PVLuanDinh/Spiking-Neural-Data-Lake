@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 import test_g3_growth_fix as plain
-from test_g3_growth_fix import SEED, V1, V3, _brain
+from test_g3_growth_fix import SEED, V1, V3, _brain, release_brain_cycles  # noqa: F401
 from test_one_grower_t6b import _admission
 
 from snn_data_lake.growth import feed_readout as fr
