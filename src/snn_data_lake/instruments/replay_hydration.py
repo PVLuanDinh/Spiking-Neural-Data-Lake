@@ -1122,6 +1122,7 @@ def _patch_restore(role):
         def wake_cursor(learner, events, **kw):
             from snn_data_lake.substrate.learner_events import prefix_digest
 
+            events = list(events)  # read three times here; the brain hands over a one-pass stream
             # recovery ignores the cursor's sleep component and resumes from the last wake event
             cur = learner._cursor
             wake = [

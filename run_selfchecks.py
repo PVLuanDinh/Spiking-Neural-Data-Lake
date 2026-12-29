@@ -184,6 +184,8 @@ CORE = [
     "growth.batch_reconciler",  # G3: real throwaway-lake restart refusal controls.
     "growth.goal_handle",  # G9LIVE: six kinds land once, problem/unit refused by name.
     "growth.feed_law",  # G3 F5 join law (PR 102); NO __main__ -- import smoke only; tests/test_g3_f5_feed_law.py pins it
+    "growth.pairs_group",  # NO __main__ -- import smoke only; tests/test_pairs_group.py pins it (it needs a brain)
+    "growth.set_steps",  # NO __main__ -- import smoke only; tests/test_g10_set_steps.py pins it (it needs a brain)
     "growth.feed_readout",  # G3: paired-U null/degenerate reds and fixture control.
     "growth.grown_feed",  # G3 P5: C17 sign/dtype reds, C15 random arm norm-matched + seeded + scale-safe, unseeded refused
     "instruments.memory_diagnostic",  # G1 causal contract synthetic reds
@@ -489,6 +491,10 @@ CORE = [
     "infra.brain_bundle",
     "sensorimotor.web_ingest",
     "sensorimotor.web_records",  # looked-up facts: two agreeing sources settle, a forged answer refused, never a fact; no network
+    "sensorimotor.web_lookup",  # the signed source table's readers on made-up pages; no network
+    "sensorimotor.web_inbox",  # the brain's side of a lookup: off by default, a forged answer refused; no network
+    "sensorimotor.web_fetch",  # one question fetched and answered on made-up pages, off by default; no network
+    "sensorimotor.web_think",  # two web facts give one marked answer, a stand-in for the neurons; no network
     "substrate.lake_working_memory",
     "substrate.chat_memory",
     "substrate.signal_calibrator",
@@ -577,6 +583,8 @@ CORE = [
     "instruments.grow_on_failure",  # G3 grow on failure: a check that disagrees with the truth stays and counts as not passed
     "instruments.shared_home",  # G3 shared brain: two crashes end a problem, a kill ends it only without progress
     "instruments.curiosity_pick",  # curiosity's picker: a problem waits until one idea fits all its lessons and it holds enough
+    "instruments.combined_skill",  # skills by night: one pair of old answers that explains every lesson is found, none is not
+    "instruments.hidden_step",  # hidden steps: two of them are found when one rule explains every lesson, none when no rule does
     "instruments.problem_overlap",  # guard across problems: a lost right answer is told from one that was wrong, every fixture overlaps
     "instruments.training_core_check",  # training core judge: the engine's own step passes, one weight a rounding step off and an unexposed seed refuse
     "instruments.p9e_ab",  # P9e A/B reading: tail/mean/teeth/B-learned bars and reds R1/R3/R5/R6/R8/R10/R11 fire on planted cases, clean twins pass

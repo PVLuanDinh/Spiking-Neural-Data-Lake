@@ -6,11 +6,12 @@ Exposed fixture seed 9900 and throwaway homes only; nothing here is a measuremen
 import copy
 import hashlib
 import json
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
 import test_g3_growth_fix as plain
-from test_g3_growth_fix import SEED, V1, V3, _brain
+from test_g3_growth_fix import SEED, V1, V3, _brain, release_brain_cycles  # noqa: F401
 from test_one_grower_t6b import _admission
 
 from snn_data_lake.growth import feed_readout as fr
@@ -19,6 +20,7 @@ from snn_data_lake.growth import grown_code as gc
 from snn_data_lake.growth import growth_loop as gl
 from snn_data_lake.growth import neuron_zoo as nz
 from snn_data_lake.growth.grown_cascade import Link, check_snapshot, unit_from_birth_row
+from snn_data_lake.instruments.shared_home import mark_memory
 from snn_data_lake.readout import inseparable_problem as ip
 from snn_data_lake.readout import posed_problem as pp
 from snn_data_lake.readout import taught_problems as tp
@@ -373,6 +375,237 @@ def test_what_fires_on_the_taught_texts_is_read_with_the_memory(brain):
     units = [_unit("autapse", 90, (cue,)), _unit("autapse", 91, ("zzz",))]
     assert actor.fires_on_taught(units) == [90]
     assert actor.may_fire_on_taught(units, {90: 5.0, 91: 5.0}) == [90]
+
+
+def test_a_memory_unit_is_judged_on_every_lesson_a_problem_was_taught(brain):
+    """This unit fires when one filler comes back soon: in no lesson of the first epoch, in two
+    of the second. It is loud once those lessons were taught."""
+    pid = "i.S1C0.f16"
+    problem, kw = _pose(brain, pid=pid)
+    brain.grower.pose_taught(brain, problem, **kw)
+    actor, unit = brain._g9_actors[pid], _unit("alif", 90, ("axe",))
+    unit = replace(unit, w_in=tuple(0.3 * w for w in unit.w_in))
+    first, second = kw["teach_schedule"][:2]
+    _teach(brain, pid, first)
+    assert actor.fires_on_taught([unit]) == []
+    _teach(brain, pid, second[:1])
+    assert actor.fires_on_taught([unit]) == [90]
+
+
+# ---- in a brain that has already solved something ------------------------------------------------
+
+
+def _beside_solved(b, plant, kind, verdicts=(False, True)):
+    """ii.xor solved by the grower with nine plain units, then f16 posed holding it. PLANTED: the
+    attempts' verdicts (ii.xor passes, f16 as named). The ledger carries amendment (q)'s marker.
+    Lessons, growth, both silence checks and all reads are real."""
+    from test_posed_trial_grower import _args
+
+    plant.setattr(tp, "solved", lambda *a, **k: True)
+    mark_memory(b.grower.ledger)
+    problem, kw = _args(b, "ii.xor")
+    b.grower.pose_taught(b, problem, **kw)
+    assert b.grower.run("ii.xor").state == "SOLVED"
+    verdicts = iter(verdicts)
+    plant.setattr(tp, "solved", lambda *a, **k: next(verdicts))
+    return _pose_holding(b, kind)
+
+
+def _pose_holding(b, kind):
+    problem, kw = _pose(b, kind, "i.S1C0.f16")
+    kw["factory"]["t_post_g"] = 15.0
+    if problem.id in b._g9_actors:  # a restart: a re-pose names the restored factory
+        kw["factory"] = b._g9_actors[problem.id].factory
+    held = {"ii.xor": gl.held_problem(tp.resolve("ii.xor"), SEED)}
+    b.grower.pose_taught(b, problem, **kw, held=held, report=lambda: {"n": 1})
+    return kw["teach_schedule"]
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_memory_units_grow_in_a_brain_that_solved_another_problem(monkeypatch, kind):
+    """The first attempt runs without units, the second with nine memory units, all through
+    `Grower.run` while ii.xor is held: each of its answers keeps its bits, also after a restart."""
+    pid = "i.S1C0.f16"
+    xor = [_asked(e) for epoch in tp.resolve("ii.xor").teach_epochs(SEED, 1) for e in epoch]
+    with home.throwaway_home():
+        b = _brain(port=True)
+        lessons = _beside_solved(b, monkeypatch, kind)
+        kept = b._g9_actors["ii.xor"].held_output(xor)
+        rec = b.grower.run(pid)
+        assert (rec.state, rec.attempts, rec.spend_units) == ("SOLVED", 2, 9)
+        assert [u.cell for u in b._g9_actors[pid].segment_units()] == [kind] * 9
+        commits = [r for r in b.grower.ledger.events() if r.get("kind") == gr.COMMIT_KIND]
+        assert [len(r["unit_ids"]) for r in commits] == [0, 9]
+        assert b._g9_actors["ii.xor"].held_output(xor) == kept
+        own = [_asked(e) for e in lessons[0]]
+        answers = b._g9_actors[pid].held_output(own)
+        b.close()
+        b = _brain(port=True)
+        try:
+            assert b._g9_actors["ii.xor"].held_output(xor) == kept
+            assert b._g9_actors[pid].held_output(own) == answers
+        finally:
+            b.close()
+
+
+def test_a_memory_unit_that_fires_on_a_solved_problem_is_refused(monkeypatch):
+    """The grower's own check, before any birth row: a unit on a word of ii.xor's lessons."""
+    word = next(iter(tp.resolve("ii.xor").teach_epochs(SEED, 1)))[0][-1].text.split()[0]
+    draw = gl.memory_batch
+
+    def loud(*args, first_id, **kw):
+        units, evals = draw(*args, first_id=first_id, **kw)
+        return [replace(units[0], w_in=_unit(words=(word,)).w_in), *units[1:]], evals
+
+    with home.throwaway_home():
+        b = _brain(port=True)
+        try:
+            _beside_solved(b, monkeypatch, "alif")
+            monkeypatch.setattr(gl, "memory_batch", loud)
+            with pytest.raises(gr.TaughtRefused, match="'ii.xor''s lessons .the grower's backstop"):
+                b.grower.run("i.S1C0.f16")
+            (row,) = [r for r in b.grower.ledger.events() if r.get("kind") == gr.BACKSTOP_KIND]
+            assert (row["held"], row["text"], row["unit_id"]) == ("ii.xor", None, 9)
+            assert len(b.grower.ledger.units()) == 9  # ii.xor's own
+        finally:
+            b.close()
+
+
+def test_a_discarded_first_attempt_pauses_and_the_next_run_tries_it_again(monkeypatch):
+    """Reviewers E and F: the discard takes the lessons back, so the source has none to read."""
+    pid = "i.S1C0.f16"
+    with home.throwaway_home():
+        b = _brain(port=True)
+        try:
+            _beside_solved(b, monkeypatch, "alif", (False, False, True))
+            learner = b.grower.problems[pid].learner
+            with monkeypatch.context() as m:
+                m.setattr(learner, "trial_fault", lambda: ("concurrent", "planted"))
+                rec = b.grower.run(pid)
+            assert (rec.state, rec.reason) == ("UNSOLVED", gl.FIRST_DISCARDED)
+            assert (rec.attempts, rec.spend_units, b._g9_actors[pid].teaches) == (0, 0, 0)
+            rec = b.grower.run(pid)
+            assert (rec.state, rec.attempts, rec.spend_units) == ("SOLVED", 2, 9)
+        finally:
+            b.close()
+
+
+def test_a_stop_between_the_two_attempts_leaves_no_growth_to_the_next_run(monkeypatch):
+    """The old retry rule, named here because growth comes second: one attempt, no units."""
+    pid = "i.S1C0.f16"
+    with home.throwaway_home():
+        b = _brain(port=True)
+        _beside_solved(b, monkeypatch, "alif", (False, False))
+        with monkeypatch.context() as m, pytest.raises(RuntimeError, match="planted stop"):
+            m.setattr(gl, "memory_batch", lambda *a, **k: _stop())
+            b.grower.run(pid)
+        b.close()
+        b = _brain(port=True)
+        try:
+            _pose_holding(b, "alif")
+            rec = b.grower.run(pid)
+            assert (rec.state, rec.attempts, rec.spend_units) == ("UNSOLVED", 2, 0)
+        finally:
+            b.close()
+
+
+def _stop():
+    raise RuntimeError("planted stop")
+
+
+def _ledger(tmp_path, name="lake.bin"):
+    return gl.Ledger(str(tmp_path / name), gr.taught_values())
+
+
+def _solved_with_units(ledger, pid="ii.xor"):
+    ledger.open_problem(pid, 4)
+    ledger.record_spend(pid, 9, 1)
+    ledger.record_attempt(pid, True)
+    ledger.set_state(pid, "SOLVED")
+
+
+def test_a_marked_ledger_opens_the_closed_list_at_the_first_budget_and_draws_once(tmp_path):
+    """Amendment (q), points 1, 2 and 4."""
+    ledger = _ledger(tmp_path)
+    mark_memory(ledger)
+    _solved_with_units(ledger)
+    for pid, n in (*((p, 8) for p in gl.MEMORY_GROWTH_PROBLEMS), ("c1d", 32)):
+        rec = ledger.open_problem(pid, n)
+        assert (rec.budget, rec.baseline_at_open) == (tp.FIRST_BUDGET, None)
+    opened = [r for r in ledger.rows() if r.get("op") == "open"]
+    assert {r["budget_rule"] for r in opened} == {"flat budget (q), not beta"} and len(opened) == 5
+    before = list(ledger.rows())
+    with pytest.raises(gl.LedgerError, match="FLAT_ONE_DRAW"):
+        ledger.new_teaching(PID)
+    for pid in ("ii.twin", "gs.t0.p3.0", "gen.cap4d.v1.w0.i0", "gf.easy"):
+        with pytest.raises(gl.LedgerError, match="FLAT_FIRST_SCOPE"):
+            ledger.open_problem(pid, 8, exam=True)
+    with pytest.raises(gl.LedgerError, match="FLAT_FIRST_NOT_A_G3_READ"):
+        ledger.baseline()
+    assert list(ledger.rows()) == before
+
+
+def test_a_budget_below_the_taught_texts_is_still_refused_under_the_marker(tmp_path):
+    ledger = _ledger(tmp_path)
+    mark_memory(ledger)
+    with pytest.raises(gl.LedgerError, match="starved"):
+        ledger.open_problem("c1d", tp.FIRST_BUDGET + 1)
+
+
+def test_an_unmarked_ledger_still_stops_at_beta(tmp_path):
+    ledger = _ledger(tmp_path)
+    _solved_with_units(ledger)
+    with pytest.raises(ValueError, match="BETA is unset"):
+        ledger.open_problem(PID, 8)
+    assert tp.BETA is None
+
+
+def test_the_marker_is_first_alone_and_never_on_the_live_home(tmp_path, monkeypatch):
+    from snn_data_lake.instruments import engine_generation, shared_home
+    from snn_data_lake.instruments.growth_confirm import BUDGET_KIND
+
+    ledger = _ledger(tmp_path)
+    with pytest.raises(gl.LedgerError, match="FLAT_FIRST_WRITER"):
+        ledger.mark_flat_memory()
+    mark_memory(ledger)
+    for again in (mark_memory, shared_home.mark, engine_generation.mark_flat_first):
+        with pytest.raises(gl.LedgerError, match="FLAT_FIRST_ORDER"):
+            again(ledger)
+    ledger._append_raw({"kind": gl.BUDGET_RULE_KIND, "rule": gl.FLAT_MEMORY_RULE})  # forced in
+    with pytest.raises(gl.LedgerError, match="FLAT_FIRST_LATE"):
+        ledger.flat_rule()
+    late = _ledger(tmp_path, "late.bin")
+    late.open_problem("ii.xor", 4)
+    confirm = _ledger(tmp_path, "confirm.bin")
+    confirm.record_event({"kind": BUDGET_KIND})
+    for taken in (late, confirm):
+        with pytest.raises(gl.LedgerError, match="FLAT_FIRST_ORDER"):
+            mark_memory(taken)
+
+    def live(_path):
+        raise home.LiveHomeRefused("planted")
+
+    fresh = _ledger(tmp_path, "fresh.bin")
+    monkeypatch.setattr(home, "assert_not_live_home", live)
+    with pytest.raises(home.LiveHomeRefused, match="planted"):
+        mark_memory(fresh)
+    assert not list(fresh.rows())
+
+
+@pytest.mark.parametrize("which", ["(n)", "(q)"])
+def test_night_practice_opens_no_problem_on_another_marks_home(tmp_path, which):
+    """Reviewer C: its first listed problem would end "brain lost" for good."""
+    from snn_data_lake.instruments import engine_generation, shared_home
+
+    ledger = _ledger(tmp_path)
+    (engine_generation.mark_flat_first if which == "(n)" else mark_memory)(ledger)
+    before = list(ledger.rows())
+    brain = SimpleNamespace(
+        _g9_port_mode=True, _append_budget=1, grower=SimpleNamespace(ledger=ledger)
+    )
+    with pytest.raises(RuntimeError, match="NIGHT_NOT_READY: this home is marked"):
+        shared_home.night_practice(["gs.t0.p3.0"], SEED)(brain)
+    assert list(ledger.rows()) == before
 
 
 def test_an_attempt_reads_each_judged_episode_once(brain):

@@ -372,6 +372,12 @@ def test_a_solved_unit_left_switched_off_is_refused_at_the_next_live_event():
         with pytest.raises(PosedRefused, match=r"OUT_OF_TRIAL_SILENCED: unit\(s\) \[0\]"):
             _teach(brain, b)
         assert brain._r2_seq == seq and brain._r2_fault is None
+        brain._g9_silenced_here = frozenset({0})  # G10's 13b named it, on a discarded copy
+        _teach(brain, b)
+        brain._g9_silenced_here = frozenset({1})
+        with pytest.raises(PosedRefused, match=r"OUT_OF_TRIAL_SILENCED: unit\(s\) \[0\]"):
+            _teach(brain, b)
+        brain._g9_silenced_here = frozenset()
         pop.units = held
         _teach(brain, b)
 
@@ -474,6 +480,7 @@ LISTED = {
         "PosedActor._out_deposit",  # 2
         "PosedActor._effect",  # 10
         "PosedActor.restore",  # 8, 13: a copy
+        "PosedActor.read_pair",  # silenced units for one held read, put back in its `finally`
         "sync_actor_context",  # 1
         "grown_out_deposit",  # 1, 2: returns units, its two callers write them
     },
@@ -493,9 +500,13 @@ LISTED = {
     },
     "instruments/g6_posed_binding.py": {"PosedReader._stage"},
     "instruments/growth_campaign.py": {"c16g_units"},
+    # 13: a discarded exam copy; carried units go silent (`active`), no out weight changes
+    "instruments/engine_generation.py": {"silence_carried"},
     "instruments/joint_mask_search.py": {"SolvedMaskProblem._masked"},
     # the units whose cells step through one episode: read, never written back
     "growth/neuron_zoo.py": {"MemoryCells.__init__"},
+    # a copy for one held read, with the units it hears and no other
+    "readout/saved_reads.py": {"on_own_units"},
     # another `units`: not grown units
     "plasticity/competitive_learning.py": {"CompetitiveLearner.__init__"},
 }

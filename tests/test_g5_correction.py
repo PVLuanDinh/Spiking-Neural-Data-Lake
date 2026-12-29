@@ -195,6 +195,7 @@ LABEL_READS = {
         "CanonicalGrowthAdapter.bind_engine": "the open problem's own schedule",
         "CanonicalGrowthAdapter._retention_read": "newest_label for the final turn",
         "CanonicalGrowthAdapter._trial_lesson": OPEN,
+        "CanonicalGrowthAdapter.attempt": OPEN,
         "CanonicalGrowthAdapter.attempt.read": OPEN,
         "CanonicalGrowthAdapter.exam": OPEN,
         "CanonicalGrowthAdapter.four_refits": OPEN,
@@ -203,7 +204,12 @@ LABEL_READS = {
         "ServedGrowthAdapter._fill": OPEN,
         "MemoryGrowthAdapter._taught_episodes": OPEN,
     },
-    "readout/posed_problem.py": {"PosedActor.newest_label": "the rule itself"},
+    "growth/set_steps.py": {"check_real": OPEN},
+    "readout/posed_problem.py": {
+        "PosedActor.newest_label": "the rule itself",
+        "relearn_reads": "a corrected problem is judged at its solve row, before any correction",
+        "pair_reads": "a problem read in pairs is never corrected (CORRECT_KIND)",
+    },
     "instruments/engine_generation.py": {
         "examinee_session.teach": OWN,
         "ServedFeed._work.teach": OWN,
@@ -213,7 +219,9 @@ LABEL_READS = {
         + ("cq_tshuf_screen", "posed_control_seed"),
         OWN,
     ),
+    "instruments/combined_skill.py": {"_exam": OPEN, "_tried": OPEN, "_look": OPEN, "_start": OPEN},
     "instruments/curiosity_pick.py": {"Picker.pick": OPEN},
+    "instruments/g10_engine_binder.py": {"twin_pose.pose": OWN},
     "instruments/g9_feed_controls.py": {"_active_lines": OWN, "source_check.check": OWN},
     "instruments/g9_recut_run.py": {"among_taught": OWN},
     "instruments/g6_mask_binding.py": {"resolve_saved": "never-taught texts only; and " + OWN},
@@ -228,7 +236,6 @@ LABEL_READS = {
     "instruments/problem_overlap.py": {"sentences": OWN, "retaught": OWN},
     "instruments/shared_home.py": {
         "_machine_check": OWN,
-        "join_solved.read_held": "newest_label for every text",
     },
 }
 POSED = ("read_held", "_g9_actors", "learn_part_d_episode", "read_part_d_episode")

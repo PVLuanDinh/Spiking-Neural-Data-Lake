@@ -145,13 +145,15 @@ def _put(value, *path):
 
 @pytest.mark.parametrize(
     "change",
-    [_drop(k) for k in ("schema", "name", "line", "answer", "trust", "sources")]
+    [_drop(k) for k in ("schema", "name", "line", "answer", "trust", "reader", "sources")]
     + [_drop("sources", 0, k) for k in ("source", "says", "raw", "pages")]
     + [_drop("sources", 1, "pages", 1, k) for k in ("address", "fetched", "licence", "sha256")]
     + [
         _put("trusted", "trust"),
         _put("no", "answer"),
         _put("yes", "extra"),
+        _put(None, "reader"),
+        _put("signed", "reader"),
         _put("", "name"),
         _put("maybe", "sources", 0, "says"),
         _put("", "sources", 0, "raw"),
@@ -245,12 +247,21 @@ print("RESULT" + json.dumps({
 """
 
 
+def own_texts(tmp_path):
+    """Settings for brains that run side by side: the nights practise on the texts the repo carries,
+    not on the ones all brains of a machine download into one shared folder. On a fresh machine two
+    brains can get different ones there (the network, not the brain: seen twice on 2026-12-28)."""
+    (tmp_path / "texts").mkdir()
+    urls = ("NORD_CORPUS_URL", "NORD_CMUDICT_URL", "NORD_FB_TRAIN", "NORD_FB_TEST")
+    return dict.fromkeys(urls, "http://127.0.0.1/") | {"TMPDIR": str(tmp_path / "texts")}
+
+
 def test_eight_nights_and_a_restart_learn_nothing_from_a_web_record(tmp_path):
     record = make_web_record("K2", HEIGHT, [wikipedia(raw="K2 isa dog."), satellite()])
-    runs = {}
+    runs, nights = {}, own_texts(tmp_path)
     for arm in ("none", "web", "fact"):
         (tmp_path / arm).mkdir()
-        env = dict(os.environ, NORD_HOME=str(tmp_path / arm), PYTHONUTF8="1")
+        env = dict(os.environ, NORD_HOME=str(tmp_path / arm), PYTHONUTF8="1", **nights)
         runs[arm] = subprocess.Popen(
             [sys.executable, "-c", LIFE, arm, json.dumps(record)],
             env=env,

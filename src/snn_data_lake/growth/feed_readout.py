@@ -846,9 +846,6 @@ def leave_joined_unit(pool, unit_id, ledger, *, pool_tag, read_held, readers):
         raise ValueError(
             f"REFUSED: pool index {unit} holds unit {pool._unit_ids.get(unit)!r}, not {unit_id!r}"
         )
-    born_with = sorted(str(r.problem_id) for r in readers if unit_id in getattr(r, "given", ()))
-    if born_with:  # JOIN-TEST-BRAIN-DESIGN-1228.md r2, 3.3: until a leave rule covers them
-        raise ValueError(f"REFUSED: HEARD: readers born with unit {unit_id!r}'s line: {born_with}")
     plan = pool.plan_leave(unit)
     record = dict(plan, unit_id=unit_id, pool=pool_tag, params=pool.apply_leave(plan, dry=True))
 
@@ -963,12 +960,6 @@ RESERVOIR_READ_SITES = {
     "growth/growth_loop.py::CanonicalGrowthAdapter.admit": (
         "fingerprint check of the feed law's pool at an admission; reads no line; no held items"
     ),
-    "instruments/shared_home.py::_start_factory": (
-        "pose of a test problem: the joined unit ids its reader is born with; no held items"
-    ),
-    "instruments/shared_home.py::join_solved": (
-        "test-brain join caller: judged via posed_problem.pool_readers; not live"
-    ),
     "engine/brain.py::Brain._settle_structure": (
         "persistence: compares THE reservoir's join and leave rows with the ledger's; no held items"
     ),
@@ -979,6 +970,9 @@ RESERVOIR_READ_SITES = {
     "engine/brain.py::Brain._g9_door": (
         "posed readers (the one posed check-and-effect body; _g9_apply_source delegates here): "
         "judged via posed_problem.pool_readers"
+    ),
+    "engine/brain.py::Brain._g9_grant_check": (
+        "posed readers (set grant): reads which unit is a live line, no line's value; no held items"
     ),
     "engine/brain.py::Brain._g9_port_join": (
         "posed readers (multi-problem port bind): hands the accessor to a staged PosedActor; judged "
@@ -991,6 +985,14 @@ RESERVOIR_READ_SITES = {
     "engine/brain.py::Brain._g9_copy_slice": (
         "posed readers (trial fork copies): hands the accessor to restored actor copies; judged via "
         "posed_problem.pool_readers"
+    ),
+    "engine/brain.py::Brain._relearn_stand_in": (
+        "posed readers (learning a refused problem again): its own fork of the pool for a throwaway view that "
+        "writes nothing; no held items"
+    ),
+    "engine/brain.py::Brain.relearn_posed": (
+        "posed readers (learning a refused problem again): hands the accessor to the restored actor it puts "
+        "in; judged via posed_problem.pool_readers"
     ),
     "engine/brain.py::Brain._g9_name_events": (
         "posed readers (a rehearsed slice under the journal's event ids): hands the accessor to restored "
@@ -1035,6 +1037,10 @@ RESERVOIR_READ_SITES = {
     "instruments/g6_posed_binding.py::PosedReader._stage": (
         "G6 posed binding: a staged deepcopy reader forks that factory (never the live pool); not live"
     ),
+    "instruments/combined_skill.py::_tried": (
+        "posed readers (a pairs group tried beside the brain): hands the accessor to a reader that is never "
+        "put in and writes nothing; no held items"
+    ),
     "instruments/growth_confirm.py::pose": (
         "G3 growth confirmation. pose: size, weights and fingerprint, for the feed law; _lines: reset "
         "forks; throwaway homes only"
@@ -1061,14 +1067,21 @@ RESERVOIR_READ_SITES = {
     "instruments/g9_recut_run.py::learning_digest": "G9 re-cut driver: size + params; not live",
     "instruments/g9_recut_run.py::pool_binding": "G9 re-cut driver: size + params; not live",
     "instruments/g9_recut_run.py::run_row": "G9 re-cut driver on a throwaway home: width rows; not live",
+    "growth/pairs_group.py::pairs_factory": (
+        "feed law: draws each new unit's feed column from the pool's units; reads no line; no held items"
+    ),
+    "growth/pairs_group.py::_try_join": (
+        "posed readers (a trial of the bind, dropped or rolled back whole): hands the accessor to a "
+        "staged PosedActor; no reader of it stays"
+    ),
     # 2026-12-17 PR 102 (F5 lift): bind's law check reads the pool's size + params fingerprint and
     # recomputes each ordinal's column from pool.w (read only); the live home refuses non-zero feed
     "growth/growth_loop.py::CanonicalGrowthAdapter.bind_engine": (
         "F5 bind check (check_feed_law): pool size, params fingerprint and weights read only; no "
         "held items; non-zero feed refused on the live home"
     ),
-    "growth/growth_loop.py::CanonicalGrowthAdapter.four_refits": (  # G3 growth fix 4, 2026-12-23
-        "the solved check's scratch actors: each reads reset forks of the pool, as the posed actor "
+    "growth/growth_loop.py::CanonicalGrowthAdapter._twin": (  # G3 growth fix 4, 2026-12-23
+        "the scratch actors of the solved check and of G10's set ranking: each reads reset forks of the pool, as the posed actor "
         "does, on taught texts only; writes nothing; not on the live home"
     ),
     # landing batch 4 (2026-12-23): PR 112's pose, the writer of the columns that check recomputes

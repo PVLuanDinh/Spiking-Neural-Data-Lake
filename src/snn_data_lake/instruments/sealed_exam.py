@@ -148,9 +148,10 @@ def serve(store, home, inp, out):
         raise Unsealed(f"repeat sitting {key}: the first sitting counts")
     try:  # one world per store, registered problems never beside generated ones, no testbed-only family
         # c1dw design r1 fold 1 / Q4: G4-dev ids are never scored
-        if key["problem"] in {**tp.DEV_PROBLEMS, **tp.EXAM_PROBLEMS, **tp.MEMORY_PROBLEMS}:
+        never = {**tp.DEV_PROBLEMS, **tp.EXAM_PROBLEMS, **tp.MEMORY_PROBLEMS, **tp.BACK_PROBLEMS}
+        if key["problem"] in never:
             raise pg.Refused(
-                f"{key['problem']}: a G4-dev id (c1dw), a gf, gs or memory id is never sat by the sealed scorer"
+                f"{key['problem']}: a G4-dev id (c1dw), a gf, gs, memory or say id is never sat by the sealed scorer"
             )
         pg.scoreable(key["problem"])
         pg.same_home([r["problem"] for r in read_scores(store)], key["problem"])
@@ -364,7 +365,7 @@ def administer(store, home, job, examinee_argv, *, transcript=None, raw=None, re
     with scorer, examinee:
         scorer.stdin.write(json.dumps(job) + "\n")
         scorer.stdin.flush()
-        acked = cpu = boot = kids = None
+        acked = cpu = boot = kids = peak = None
         while line := scorer.stdout.readline():
             if transcript is not None:
                 transcript.append(line)
@@ -376,6 +377,7 @@ def administer(store, home, job, examinee_argv, *, transcript=None, raw=None, re
                 boot, _ = _cpu_seconds(examinee.pid)
             if msg.get("done"):  # the examinee still waits for this line: read its CPU now
                 cpu, kids = _cpu_seconds(examinee.pid)
+                peak = peak_rss(examinee.pid)
             answered = "text" in msg or msg.get(
                 "diagnostics"
             )  # G10 X1: diagnostics get a reply too
@@ -406,7 +408,11 @@ def administer(store, home, job, examinee_argv, *, transcript=None, raw=None, re
             err.seek(0)
             raw.update(returncode=examinee.returncode, stderr=err.read())
     return acked, dict(
-        receipt(store), examinee_cpu_s=cpu, examinee_boot_cpu_s=boot, examinee_children=kids
+        receipt(store),
+        examinee_cpu_s=cpu,
+        examinee_boot_cpu_s=boot,
+        examinee_children=kids,
+        examinee_peak_rss=peak,
     )
 
 
@@ -423,6 +429,23 @@ def _cpu_seconds(pid):
         return t.user + t.system, len(proc.children(recursive=True))
     except psutil.Error:
         return None, None
+
+
+def peak_rss(pid):
+    """The process's peak resident memory in bytes since it started (G10 E6.1 PRICE), read by the DRIVER:
+    psutil's peak working set on Windows, VmHWM on Linux (psutil has no peak there). None if the process
+    is gone or the platform gives neither."""
+    import psutil
+
+    try:
+        proc = _past_launcher(psutil.Process(pid))
+        peak = getattr(proc.memory_info(), "peak_wset", None)
+        if peak is None:
+            with open(f"/proc/{proc.pid}/status", encoding="ascii", errors="replace") as f:
+                peak = next(int(x.split()[1]) * 1024 for x in f if x.startswith("VmHWM:"))
+        return int(peak)
+    except (psutil.Error, OSError, StopIteration):
+        return None
 
 
 def _past_launcher(proc):

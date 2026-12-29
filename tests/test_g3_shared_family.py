@@ -19,13 +19,15 @@ def _texts(problem, seed, split):
     return [tp.combo_text(problem.family, item) for item in problem.items(seed, split)]
 
 
-@pytest.mark.parametrize("seed", SEEDS)
+@pytest.mark.parametrize("seed", range(9900, 9920))
 def test_no_text_of_the_new_problem_is_used_by_an_earlier_one(seed):
     new = {t for split in ("teach", "validation", "future") for t in _texts(_one("q"), seed, split)}
     assert len(new) == 128 + 128 + 96
     for slot in SLOTS:
         for split in ("teach", "validation", "future"):
             assert not new & set(_texts(_one(slot), seed, split))
+        exam = tp.exam_items(_one(slot), seed, "exam.v2")  # with the spare ones
+        assert len(exam) == 288 and not new & {tp.combo_text(tp.GS, item) for item in exam}
 
 
 @pytest.mark.parametrize("seed", SEEDS)
@@ -121,3 +123,16 @@ def test_a_shared_home_takes_thirty_problems_then_one_new_problem():
     full = [*home, "gs.q.x3.2"]
     assert "SOLO_HOME" in tp.solo_home(full, "gs.q.p4.1")
     assert tp.solo_home(full, home[0]) is None  # a restart
+
+
+def test_a_shared_home_learns_on_after_the_new_problem_only_as_a_marked_group():
+    home = ["gs.t0.p3.2", "gs.t1.p4.3", "gs.q.x3.2"]
+    today = tp.solo_home(home, "gs.t2.q3.0")
+    assert "SOLO_HOME" in today and "gs.q.x3.2" in today
+    for marked in ((), ["gs.t0.p3.2", "gs.t1.p4.3"]):  # another problem's mark opens nothing
+        assert tp.solo_home(home, "gs.t2.q3.0", marked) == today
+    marked = ["gs.q.x3.2"]
+    assert tp.solo_home(home, "gs.t2.q3.0", marked) is None
+    for used in ("gs.t1.q3.0", "gs.q.p4.1"):  # each block is used once, marked or not
+        assert tp.solo_home(home, used, marked) == tp.solo_home(home, used) is not None
+    assert "SOLO_HOME" in tp.solo_home([*home, "c1d"], "gs.t2.q3.0", marked)

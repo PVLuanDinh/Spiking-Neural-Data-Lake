@@ -1,5 +1,7 @@
 # Joining grown neurons to the shared pool in test brains (T117a design, r2, 2026-12-28)
 
+**Closed on 2026-12-28 for a second problem: section 10.** Sections 1 to 9 are the design as it was run.
+
 Signed by A (03:10Z) and B (03:13Z) on r1 (sha 468ab29e7396) with the changes listed in section 8, all made here. Test brains (scratch homes) only: nothing here joins in the live brain, and the first
 live join stays Luan's own yes after a sized comparison (closing note of 2026-12-23, `JOIN-CONTRAST-PREREG-DRAFT-1205.md`).
 All figures below are looks on practice seeds, never evidence. Scripts and logs: `/mnt/project-files/join-1228/`.
@@ -145,3 +147,44 @@ for records with leaves; neither is needed here.
 3. **Rows.** Everything made on commit 24f44424f is a look and never counts; brain 9968 is made again. These rules don't move again before all four brains are
    read. If something else breaks, the run stops and A and B are told.
 4. **A first problem that isn't solved** can't join (`JOIN_UNSOLVED`), so that brain can't end; it goes to A and B (reviewer F).
+
+## 10. The join at the solve is taken out (joint ruling of A and B, 2026-12-28 08:18Z, P2)
+
+**The given sets do this job and the join as built doesn't.** Practice run on code 55ec0d2ec, four used seeds, never evidence. The bar is
+0 wrong of 288 in at least three of four attempts, the fourth among them. Before any new unit the arm with joined lines had 8 to 14 wrong on brain 9968,
+against 111 to 119 without them, and 3 to 13 on the other three brains, where the arm without joins was not run. No brain met the bar. Ending: "not go on:
+the joined lines alone do not reach the exam's bar". Text and rows: `/mnt/project-files/join-1228/RESULT-practice-1228.md`.
+
+What this does not say:
+- The two were never run on the same second problem in the same brain; a given set brought 99 units, the join 12 lines. It is not "joining is
+  worse", nor "joining doesn't help".
+- The given sets solved 29 of 30 covered problems, but the harness gave the right set. The brain hasn't picked one yet. The join needed no
+  picking: that advantage is what is dropped here, and G10's exam still has to show the picking.
+- The given set isn't built in the engine. If it isn't there by 2027-02-28, nothing does this job, and the question goes back to A and B.
+  The join is kept in commit 55ec0d2ec.
+- It closes the join only as a shortcut for a second problem. T117a (the return path, the waking pool) stays open.
+
+**Out:** `shared_home.join_solved` with its control arm, the bind row's `pool_lines` and every reader born with joined lines, the refusals HEARD and
+HEARD_TWICE, and their tests. A home made with `pool_lines` (practice homes only) is refused by this build.
+
+**What stays, with its caller or its owner and date (P3).** Owner of the open rows: the thread "Join grown neurons to the shared pool".
+
+| Part | Used today by | Else |
+|---|---|---|
+| Restart repair (`Brain._roll_forward_reservoir`) | every boot | |
+| `Brain.change_reservoir`, with the solved readers taking up the changed pool | no src caller | T117a, 2027-02-28 |
+| The exact row (`inherited_encoder_row`) | no src caller | T117a, 2027-02-28 |
+| JOINED: a unit with a live pool line is not retired | every posed retire | |
+| The feed law's pool is checked at every admission; its columns are drawn on the born units | growth with a feed law | |
+| `growth_loop.column_unit` | `column_batch` | |
+
+**What T117a's caller of `change_reservoir` has to solve first (reviewer C on PR 276, 2026-12-28).**
+1. One joined unit stops every new posed problem in that brain: teaching the next one is refused with G9_POOL_WIDTH_CHANGED (R2 is held, and
+   `pool_lines`, which let a reader be born with the joined lines, is gone). Solved problems keep their answers. That is fine while nothing joins.
+2. It judges solved problems by the newest answer (`actor.newest_label`), never by the first label. Else a corrected answer that a join brings back
+   counts as a gain. PR 257's test held this for `join_solved` only and went with it; the caller brings its own.
+
+**What a live join would do for the brain that a given set doesn't (P2, open).** A given set speaks only while a posed problem is read. A joined unit
+would run on every waking tick, hear the other pool units and be heard by them. No test has shown a use for that, and nothing reads the
+pool on an ordinary tick today. If no use is named and tested by 2027-02-28, the two open rows go to A and B, and to
+Luan before anything of the owner's design is taken out (P4d).
