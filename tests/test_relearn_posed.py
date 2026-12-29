@@ -280,6 +280,7 @@ def test_a_night_learns_one_refused_problem_and_nothing_else(monkeypatch):
         relearn_posed=done.append,
         _relearn_moved={},
         _relearn_refused={},
+        _g9_waiting=lambda: brain._g9_refused,  # none was set aside
     )
     monkeypatch.setattr(shared_home, "save_state", lambda *_: None)
     shared_home.night_practice([], 0, relearn=True)(brain)

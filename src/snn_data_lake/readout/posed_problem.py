@@ -133,7 +133,9 @@ RULE_OPS = ("correct_rule", "correct_rule_held", "correct_rule_undo")
 #: LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1229-r7.md): a problem whose saved reader was refused at a restart was
 #: taught its journaled lessons again (`relearn`), or tried and failed its check (`relearn_failed`). Records, not
 #: recipes: boot never repeats the lessons. P3 DISPOSITION (2026-12-28): no live caller (RELEARN_LIVE); expires 2027-02-28.
-RELEARN_OPS = ("relearn", "relearn_failed")
+#: `aside` (docs/handoff/set-aside-1229/DESIGN-1229-r3.md): the owner said that a lost problem no longer holds up new
+#: ones (`Brain.set_aside`). No live caller either (ASIDE_LIVE); same expiry.
+RELEARN_OPS = ("relearn", "relearn_failed", "aside")
 #: k of the plan row: a rule change rests on at least this many saved texts with the same old and new answer
 RULE_TEXTS = 3
 #: of the never-taught texts outside the case, at most this share may change its answer
@@ -328,7 +330,7 @@ def _count(v):
 
 
 def _relearn_ok(value):
-    """Field shapes of the two rows of `Brain.relearn_posed`."""
+    """Field shapes of the two rows of `Brain.relearn_posed` and of the one of `Brain.set_aside`."""
 
     def sha(v):
         return type(v) is str and len(v) == 64 and all(c in "0123456789abcdef" for c in v)
@@ -336,6 +338,13 @@ def _relearn_ok(value):
     def part(v):  # [some, of all]
         return type(v) is list and len(v) == 2 and all(map(_count, v)) and v[0] <= v[1] > 0
 
+    if value["op"] == "aside":
+        return (
+            set(value) == {"op", "problem_id", "said", "last", "population", "counts_for_a_claim"}
+            and all(type(value[k]) is str and value[k].strip() for k in ("said", "last"))
+            and sha(value["population"])
+            and value["counts_for_a_claim"] is False
+        )
     keys = {"op", "problem_id", "check", "attempts", "saved"}
     if "not_asked" in value:
         value = dict(value)
@@ -441,6 +450,7 @@ class BracketScan:
     def __init__(self):
         self._current, self._opened, self._ended, self._closed = None, {}, set(), {}
         self._grants = []  # (event id, bracket, value) of every gift row (G10 set grant)
+        self._asides = []  # (event id, value) of every row that sets a problem aside or ends that
 
     def step(self, event):
         if event.get("kind") != "posed_problem":
@@ -479,6 +489,8 @@ class BracketScan:
                 f"BRACKET_INCONSISTENT: untagged posed event {eid} after open bracket {self._current} "
                 "with no close or abandon row",
             )
+            if op in ("aside", "relearn"):
+                self._asides.append((eid, value))
 
     def result(self):
         skip = set(self._opened) - set(self._closed)
@@ -493,6 +505,25 @@ class BracketScan:
             for eid, bracket, value in self._grants
             if bracket in self._closed and cursor is not None and _event_order(eid) <= cursor
         ]
+
+    def asides_to(self, cursor):
+        """{problem: {"said", "on"}} as of the checkpoint's `cursor` (`Brain._g9_laid_aside`)."""
+        from snn_data_lake.readout.interaction_learning import _event_order
+
+        out = {}
+        for eid, value in self._asides:
+            if cursor is not None and _event_order(eid) <= cursor:
+                note_aside(out, value)
+        return out
+
+
+def note_aside(asides, value):
+    """An `aside` row sets its problem aside in `asides`; a later `relearn` row ends that, and it stays listed."""
+    pid = value["problem_id"]
+    if value["op"] == "aside":
+        asides[pid] = {"said": value["said"], "on": True}
+    elif pid in asides:
+        asides[pid]["on"] = False
 
 
 def bracket_scan(events):
@@ -2672,6 +2703,62 @@ def held_digest_check(actor, stored):
     if ":" not in stored and stored != actor.held_digest(old=True):
         return HELD_OUT_MOVED
     return HELD_OUT_UNREAD
+
+
+#: What a saved answer's read runs through besides `_source_receipt`'s files: the words' code, the lessons and
+#: their right answers, linked units, memory units and their cells, the reader's block form, the pool's own tick
+#: (reviewers C and D read this list)
+SEAL_FILES = (
+    "snn_data_lake.readout.inseparable_problem",
+    "snn_data_lake.readout.taught_problems",
+    "snn_data_lake.readout.block_rank",
+    "snn_data_lake.sensorimotor.rank_order_coding",
+    "snn_data_lake.growth.grown_cascade",
+    "snn_data_lake.growth.neuron_zoo",
+    "snn_data_lake.growth.lif_neuron",
+    "snn_data_lake.growth.alif_neuron",
+    "snn_data_lake.growth.autapse_neuron",
+    "snn_data_lake.growth.dendritic_neuron",
+    "snn_data_lake.reservoir.kernel_tick",
+    "snn_data_lake.reservoir.kernel_state",
+    "snn_data_lake.readout.problem_generator_pure",
+)
+SEAL_V = "seal.v1:"
+
+
+def seal_source():
+    """The version of the code that a seal covers: {file: sha256}, by name, so that not every landing breaks
+    every seal. Taken as a process starts: later the files may be newer than the code that runs."""
+    return {
+        **_source_receipt(),
+        **{
+            name: hashlib.sha256(
+                Path(importlib.import_module(name).__file__).read_bytes()
+            ).hexdigest()
+            for name in SEAL_FILES
+        },
+    }
+
+
+def answer_seal(actors, problem_id, source):
+    """The seal of one solved problem's recipe (old-answers amendment of 2026-12-27, section 6): its `held_digest`,
+    and what that leaves out: the reader's code of the pool, `source` (`seal_source`), the machine and
+    library versions (`platform_key`), and the seals of the parts it hears. "Same seal, same answers"
+    is claimed on one such key only. A web group's parts are words of its lessons and have no seal."""
+    actor = actors[problem_id]
+    comp = actor.factory.get("composite") or {}
+    parts = [] if "web" in comp else comp.get("parts", [])
+    blob = json.dumps(
+        [
+            actor.held_digest(),
+            actor.reader.code,
+            source,
+            platform_key(),
+            [[p, answer_seal(actors, p, source)] for p in parts],
+        ],
+        sort_keys=True,
+    )
+    return SEAL_V + hashlib.sha256(blob.encode()).hexdigest()
 
 
 def retention_digest(brain, problem_id):

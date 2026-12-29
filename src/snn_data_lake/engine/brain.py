@@ -781,6 +781,14 @@ GRADIENT_CLAIM = {
         "NOT_A_RULE",
         "Learning a refused problem again: the refusals before it starts; it reads and writes no weight.",
     ),
+    "Brain._relearn_parts": (
+        "NOT_A_RULE",
+        "Learning a refused problem again: reads which parts a group hears; it writes no weight.",
+    ),
+    "Brain._relearn_at": (
+        "NOT_A_RULE",
+        "Learning a refused problem again: digests of what a try rests on; it writes no weight.",
+    ),
     "Brain._relearn_rows": (
         "NOT_A_RULE",
         "Learning a refused problem again: reads the journal's rows; it writes no weight.",
@@ -1127,6 +1135,7 @@ class Brain:
         # the web lookup row; adopted = Luan's yes to the lookup, else removed with it by 2027-02-28.
         self._web_chat = web_chat
         self._relearn_moved, self._relearn_refused = {}, {}
+        self._answers_unjudged = []  # solved problems last night's look found no solve record of
         self._practice_bytes = 0  # what this night's practice wrote (`_practice_wrote`)
         # `practice_live`: the three rules a living brain's practice needs (`_practice_start`): limits on what
         # it writes, pieces only, and a thread of its own, so the tick returns at once. P3 DISPOSITION, dated
@@ -5670,13 +5679,19 @@ class Brain:
         }
         if self._harness_settings is not None:  # G10 prereg 2b: absent unless a harness set it
             out["harness_settings"] = dict(self._harness_settings)
+        if aside := getattr(self, "_g9_laid_aside", None):  # {problem: {"said", "on"}}
+            out["set_aside"] = copy.deepcopy(dict(aside))
         if self._night_practice is not None:
             out["night_practice"] = {"fault": self._practice_fault}
             # {problem: what moved, each night in a row that it was not learned again}, kept over a restart
-            if moved := {p: w for p, w in self._relearn_moved.items() if p in self._g9_refused}:
+            if moved := {
+                p: w for p, w in dict(self._relearn_moved).items() if p in self._g9_refused
+            }:
                 out["night_practice"]["not_learned_again"] = moved
             if self._relearn_refused:  # {problem: why it can't be, or failed its check}, last night
                 out["night_practice"]["can_not_be_learned_again"] = dict(self._relearn_refused)
+            if self._answers_unjudged:
+                out["night_practice"]["answers_not_checked"] = list(self._answers_unjudged)
             if self._practice_live:
                 out["night_practice"] |= {
                     "waits": self._practice_waits,
@@ -7915,9 +7930,15 @@ class Brain:
         for pid, state in sorted(saved.items()):
             kept = copy.deepcopy(state)  # before any restore code can touch it
             note = ledger.get(pid)
-            if note and (note["skipped"] or note["unsynced"] or note["context"] is not None):
-                # something was held back for this problem: it stays refused until a re-solve,
-                # whatever its carrier would do now (any no-forgetting claim counts it as lost)
+            if note and (
+                note["skipped"]
+                or note["unsynced"]
+                or note["context"] is not None
+                or pid in self._aside_now()
+            ):
+                # something was held back for this problem, or its owner set it aside: it stays refused
+                # until a re-solve, whatever its carrier would do now (any no-forgetting claim counts it
+                # as lost)
                 refused[pid] = {"carrier": kept, **copy.deepcopy(note)}
                 continue
             try:
@@ -8286,7 +8307,7 @@ class Brain:
             if value["op"] == "admit" and "population_admit" in value:
                 # written while its owner was live: the units join as recorded, with the factory of the
                 # owner's own bind row in place of the refused carrier's
-                logged = sorted(self._g9_refused_logged & set(self._g9_refused))
+                logged = sorted(self._g9_refused_logged & set(self._g9_waiting()))
                 _need(  # as for a bind: apply takes no admission while an actor is refused
                     not logged,
                     f"multi-problem port: a shared admit row after the recorded refusal of {logged}",
@@ -8328,7 +8349,7 @@ class Brain:
                 # accepted the bind). The whole boot refuses only on the log's own order: a bind
                 # row after a refusal of an actor already RECORDED in the lake (apply refuses
                 # binds while an actor is refused, so such a log was not written legitimately).
-                logged = sorted(self._g9_refused_logged & set(self._g9_refused))
+                logged = sorted(self._g9_refused_logged & set(self._g9_waiting()))
                 _need(
                     not logged,
                     f"multi-problem port: a bind row after the recorded refusal of {logged}",
@@ -8456,7 +8477,7 @@ class Brain:
         )
 
         _need(
-            replay or not self._g9_refused,
+            replay or not self._g9_waiting(),
             "multi-problem port: a bind waits while a posed actor is refused",
         )
         shared = self._g9_population
@@ -8474,7 +8495,10 @@ class Brain:
         keeps = [  # a group that had lessons too, though nobody has marked it solved yet
             p
             for p, a in sorted(actors.items())
-            if a.reader.solved is not None or "composite" in a.factory and a.teaches
+            if a.reader.solved is not None
+            or "composite" in a.factory
+            and a.teaches
+            and set(a.factory["composite"]["parts"]) <= set(actors)  # else no answer to read
         ]
         records = {p: self.held_output_record(p) for p in keeps} if scoped else {}
         for pid, a in sorted(actors.items()) if not replay else ():
@@ -8619,6 +8643,10 @@ class Brain:
                         }
                     )
                     else {}
+                ),
+                # set aside by the owner, also after it came back: lost for any no-forgetting claim
+                **(
+                    {"set_aside": copy.deepcopy(self._g9_laid_aside)} if self._g9_laid_aside else {}
                 ),
                 **copy.deepcopy(self._g9_port_counts),
             }
@@ -9051,17 +9079,8 @@ class Brain:
             start, born, shared = self._relearn_state(), self._g9_birth_records(), None
             if self._g9_population is not None:
                 shared = self._g9_population.state()
-            comp = next(
-                v["factory"].get("composite")
-                for _, v in rows
-                if v["problem_id"] == problem_id and v["op"] == "bind"
-            )
-            parts = comp["parts"] if comp and "web" not in comp else ()
-            heard = [self._g9_actors[p].held_digest() for p in parts]
-            at = {
-                "population": self._g9_sha([shared, start["pool"], *heard]),
-                "code": self._g9_sha(pp._source_receipt()),
-            }
+            comp, parts = self._relearn_parts(problem_id, rows)
+            at = self._relearn_at(parts)
             # the tries before this one: those that were taken, and how many failed since the last of them
             again, failed = [], 0
             for event, value in rows:
@@ -9287,6 +9306,7 @@ class Brain:
                 self._g9_actors = {**self._g9_actors, problem_id: actor}
                 del self._g9_refused[problem_id]
                 self._g9_refused_logged.discard(problem_id)
+                pp.note_aside(self._g9_laid_aside, value)
                 if population is not None:
                     population.retired_over.pop(problem_id, None)
                 self._g9_publish_context(actor)
@@ -9314,21 +9334,48 @@ class Brain:
         )
         return entry
 
-    def _relearn_rows(self, problem_id):
-        """[(event, value)] of every posed row, without the marks and the brackets that never closed. A problem
-        whose lessons can't simply be repeated is refused by name."""
+    @staticmethod
+    def _relearn_parts(problem_id, rows):
+        """(a group's `composite` field, else None; the parts whose answers it hears, () for a web group)."""
+        comp = next(
+            v["factory"].get("composite")
+            for _, v in rows
+            if v["problem_id"] == problem_id and v["op"] == "bind"
+        )
+        return comp, comp["parts"] if comp and "web" not in comp else ()
+
+    def _relearn_at(self, parts):
+        """What a try rests on, as digests: today's shared units, the pool, the group's `parts`, and the code."""
         from snn_data_lake.readout import posed_problem as pp
-        from snn_data_lake.readout.posed_problem import _need
+
+        shared = None if self._g9_population is None else self._g9_population.state()
+        heard = [self._g9_actors[p].held_digest() for p in parts]
+        return {
+            "population": self._g9_sha([shared, self._g9_pool_structure(), *heard]),
+            "code": self._g9_sha(pp._source_receipt()),
+        }
+
+    @staticmethod
+    def _posed_rows():
+        """[(event, value)] of every posed row, without the marks and the brackets that never closed."""
+        from snn_data_lake.readout import posed_problem as pp
         from snn_data_lake.substrate.learner_events import scan_learner_events
 
         events = scan_learner_events(("posed_problem",))[0]
         skip = pp.bracket_scan(events)[0]
         rows = [(e, json.loads(e["source"])) for e in events]
-        rows = [
+        return [
             (e, v)
             for e, v in rows
             if v["op"] not in pp.BRACKET_MARKS and v.get("bracket") not in skip
         ]
+
+    def _relearn_rows(self, problem_id):
+        """`_posed_rows`. A problem whose lessons can't simply be repeated is refused by name."""
+        from snn_data_lake.readout import posed_problem as pp
+        from snn_data_lake.readout.posed_problem import _need
+
+        rows = self._posed_rows()
         own = [v for _, v in rows if v["problem_id"] == problem_id]
         ops = {v["op"] for v in own}
         groups = [v["factory"] for v in own if v["op"] == "bind" and "composite" in v["factory"]]
@@ -9598,8 +9645,10 @@ class Brain:
     def _g9_replay_relearn(self, actors, event, value, before_checkpoint):
         """The two rows of `relearn_posed` at boot. A failed try changed nothing. A `relearn` row whose new reader is
         not in the loaded checkpoint leaves the problem refused by name, whether or not its old carrier loads:
-        later rows were written beside the new reader. It can be learned again, and the binds that follow replay."""
-        from snn_data_lake.readout.posed_problem import _need
+        later rows were written beside the new reader. It can be learned again, and the binds that follow replay.
+        An `aside` row wins at every start: a problem that is live here goes among the refused ones, and the
+        shared units must be those that the row was written on."""
+        from snn_data_lake.readout.posed_problem import _need, note_aside
 
         pid = value["problem_id"]
         _need(
@@ -9608,17 +9657,25 @@ class Brain:
         )
         if value["op"] == "relearn_failed" or before_checkpoint:
             return
+        aside = value["op"] == "aside"
         if pid in actors:
-            self._g9_refused[pid] = {
-                "carrier": actors.pop(pid).state_dict(bind=True),
-                "reason": "RELEARN_NOT_SAVED: it was learned again after this checkpoint",
-                "skipped": 0,
-                "first": None,
-                "last": None,
-                "unsynced": 0,
-                "context": None,
-                "context_state": None,
-            }
+            self._g9_refused[pid] = self._g9_refused_live(
+                actors.pop(pid),
+                "ASIDE: it loads here, but its owner had set it aside"
+                if aside
+                else "RELEARN_NOT_SAVED: it was learned again after this checkpoint",
+            )
+        note_aside(self._g9_laid_aside, value)
+        if aside:
+            _need(
+                self._g9_population is not None and self._aside_units() == value["population"],
+                f"ASIDE_POPULATION_MOVED: the shared units are not those on which {pid} was set aside",
+            )
+            if self._g9_joined_untaught == pid:  # its missing lessons made no difference to them
+                self._g9_joined_untaught = None
+            if pid in self._g9_recovered:
+                self._g9_recovered.remove(pid)
+            return
         entry = self._g9_refused[pid]
         entry["skipped"] += 1
         entry["first"] = entry["first"] or event["event_id"]
@@ -9626,6 +9683,189 @@ class Brain:
         self._g9_refused_logged.discard(pid)
         if "not_asked" in value:  # it put new return weights in, and this start doesn't have them
             self._g9_joined_untaught = pid
+
+    @staticmethod
+    def _g9_refused_live(actor, reason):
+        """The refusal entry of an actor that was live: its state as a checkpoint would hold it."""
+        return {
+            "carrier": actor.state_dict(bind=True),
+            "reason": reason,
+            "skipped": 0,
+            "first": None,
+            "last": None,
+            "unsynced": 0,
+            "context": None,
+            "context_state": None,
+        }
+
+    def _aside_now(self):
+        """The problems that are set aside and have not come back."""
+        return {pid for pid, note in self._g9_laid_aside.items() if note["on"]}
+
+    def _g9_waiting(self):
+        """The refused problems that hold up new ones: all but those their owner set aside."""
+        aside = self._aside_now()
+        return {pid: entry for pid, entry in self._g9_refused.items() if pid not in aside}
+
+    def _aside_units(self):
+        """Digest of the shared units and their return weights. As sorted text: a replayed state may have its keys in
+        another order, which `_g9_sha` tells apart."""
+        state = self._g9_population.state()
+        text = json.dumps([state["units"], state["learned"]], sort_keys=True)
+        return hashlib.sha256(text.encode()).hexdigest()
+
+    def set_aside(self, problem_id, said):
+        """SET ASIDE (docs/handoff/set-aside-1229/DESIGN-1229-r3.md): on its owner's words `said`, which name it, a
+        solved problem that was lost at a restart and can't be learned again no longer holds up new problems. Its
+        carrier, units and connections stay as they are. It counts as lost, and the home for no measured claim, for
+        good; `relearn_posed`, called by name, may still bring it back. No night or picker calls this, only the owner's
+        line (readout/corrections.py). P3 disposition, dated 2026-12-29: never on the live home (ASIDE_LIVE); gone or
+        in use by 2027-02-28. Returns the `aside` row, for a group that broke by itself with what changed (`broke`,
+        which the row has only in words)."""
+        from snn_data_lake.readout.posed_problem import _need, note_aside
+
+        with self._r2_lock:
+            _need(
+                not self._g9_on_live_home(),
+                "ASIDE_LIVE: no live caller yet (dormant; the first live use is Luan's)",
+            )
+            _need(self._r2_fault is None, "common all-learning latch is closed")
+            _need(
+                self._g9_trial is None and self._g9_bracket is None and not self._g9_unabandoned,
+                "G9_TRIAL_OPEN: a posed trial or bracket is open",
+            )
+            _need(
+                type(said) is str
+                and re.search(rf"(?<![\w.]){re.escape(problem_id)}(?!\.?\w)", said),
+                f"ASIDE_WORDS: only its owner's own words, naming {problem_id}, set it aside",
+            )
+            aside = self._aside_now()
+            _need(problem_id not in aside, f"ASIDE_TWICE: {problem_id} is set aside already")
+            _need(
+                self._g9_population is not None,
+                "ASIDE_POPULATION: the shared units are missing, so no answer here can be checked",
+            )
+            rows = self._posed_rows()
+            solved = {v["problem_id"] for _, v in rows if v["op"] == "solved"}
+            live = self._g9_actors.get(problem_id)
+            broke = None
+            if live is None:
+                _need(
+                    problem_id in self._g9_refused, f"ASIDE_NOT_REFUSED: {problem_id} is not lost"
+                )
+            _need(
+                problem_id in solved,
+                f"ASIDE_OPEN: {problem_id} was never solved; its connections would go on changing",
+            )
+            groups = sorted(
+                v["problem_id"]
+                for _, v in rows
+                if v["op"] == "bind"
+                and problem_id in (v["factory"].get("composite") or {}).get("parts", ())
+                and v["problem_id"] in solved - aside
+            )
+            _need(not groups, f"ASIDE_GROUP: {groups} still hear {problem_id}; they come first")
+            if live is None:
+                last = self._aside_tried(problem_id, rows)
+            else:  # a group whose reader is here: its part is not, or it broke
+                comp = self._relearn_parts(problem_id, rows)[0] or {"parts": ()}
+                parts = [p for p in comp["parts"] if p in self._g9_refused]
+                if comp["parts"] and not parts and "web" not in comp:  # a web group is corrected
+                    broke = self._aside_broken(problem_id)
+                _need(parts or broke, f"ASIDE_NOT_REFUSED: {problem_id} is not lost")
+                if parts:
+                    tried = [self._aside_tried(p, rows) for p in parts]
+                    last = f"PART_LOST: {parts}: {'; '.join(tried)}" if all(tried) else None
+                else:
+                    held = {None: "has no record of its solve", (): "keeps its saved answers"}
+                    last = (
+                        f"GROUP_BROKEN: items {broke['changed']} are not as marked; "
+                        + "; ".join(
+                            f"{p} {held.get(gone) or f'lost its saved texts {list(gone)}'}"
+                            for p, gone in broke["parts"].items()
+                        )
+                    )
+            _need(
+                last,
+                f"ASIDE_NOT_TRIED: {problem_id} may still be learned again on today's units and code; "
+                "`relearn_posed` comes first",
+            )
+            value = {"op": "aside", "problem_id": problem_id, "said": said, "last": last}
+            value |= {"population": self._aside_units(), "counts_for_a_claim": False}
+            entry = None if live is None else self._g9_refused_live(live, last)
+            self._g9_mark_append(value)
+            try:
+                if entry is not None:
+                    self._g9_refused[problem_id] = entry
+                    self._g9_actors = {p: a for p, a in self._g9_actors.items() if a is not live}
+                note_aside(self._g9_laid_aside, value)
+                self._g9_publish_context(live)
+                if not self._flush_interaction_learner():
+                    raise RuntimeError("the checkpoint after an `aside` row was not written")
+            except BaseException as exc:  # the row is there and what it changed is not saved
+                self._r2_close("aside", exc)
+                raise
+            return value if broke is None else {**value, "broke": broke}
+
+    def _aside_broken(self, problem_id):
+        """What changed in a solved group that hears two live recipes, or None: {changed: the items of its mark
+        that it answers otherwise, shown: the first three as (its text, what its parts say, was, now), parts:
+        {part: the saved texts that its solve had right and that are lost, None without a record of it}}."""
+        from itertools import islice
+
+        from snn_data_lake.growth.growth_loop import held_items
+        from snn_data_lake.readout.taught_problems import growth_problem
+
+        group = self._g9_actors[problem_id]
+        mark = (group.factory.get("composite_solved") or {}).get("probe")
+        if mark is None:
+            return None
+        known = group.factory.get("rule_probe") or {"fixed": {}, "harmed": {}}
+        fixed = known["fixed"] | {k: now for k, (_, now) in known["harmed"].items()}
+        was = [fixed.get(str(k), a) for k, a in enumerate(mark)]
+        now = self._g9_composite_probe(problem_id, {})
+        changed = [k for k, (a, b) in enumerate(zip(was, now, strict=True)) if a != b]
+        if not changed:
+            return None
+        few, texts = changed[:3], group.first_round()
+        said = list(islice(self._g9_parts_say(problem_id, self._g9_actors, len(was)), few[-1] + 1))
+        had = {} if self.grower is None else self.grower._solve_snapshots()
+        parts = {}
+        for p in group.factory["composite"]["parts"]:
+            if p not in had:
+                parts[p] = None
+                continue
+            own = held_items(self, growth_problem(p), self._g9_actors[p].factory["seed"])
+            both = enumerate(zip(had[p], own, strict=True))
+            parts[p] = tuple(k for k, (x, y) in both if x and not y)
+        shown = [(" / ".join(t.text for t in texts[k]), said[k], was[k], now[k]) for k in few]
+        return {"changed": changed, "shown": shown, "parts": parts}
+
+    def _aside_tried(self, problem_id, rows):
+        """Why the refused `problem_id` can't be learned again on today's units and code: its name before any
+        lesson, or its failed check. None while a try is owed. A missing part of a group must have been tried too."""
+        from snn_data_lake.readout.posed_problem import PosedRefused
+
+        entry = self._g9_refused.get(problem_id)
+        if entry is None or entry["context"] is not None or entry["unsynced"]:  # chat holds updates
+            return None
+        comp, parts = self._relearn_parts(problem_id, rows)
+        try:
+            self._relearn_rows(problem_id)
+        except PosedRefused as exc:
+            if str(exc).startswith("RELEARN_PARTS:"):
+                away = [p for p in comp["parts"] if p not in self._g9_actors]
+                if not away or not all(self._aside_tried(p, rows) for p in away):
+                    return None
+            return str(exc)
+        at, last = self._relearn_at(parts), None
+        for event, value in rows:
+            if value["problem_id"] == problem_id and value["op"] == "relearn":
+                last = None
+            elif value["problem_id"] == problem_id and value["op"] == "relearn_failed":
+                if {k: value[k] for k in at} == at:
+                    last = f"RELEARN_FAILED: {event['event_id']}"
+        return last
 
     def retire_posed_unit(self, problem_id, unit_id, *, ledger):
         """The retire guard (C+D 2026-12-05 20:56Z, rule Q; chat leg 21:00Z; folds 21:09Z; row in
@@ -10168,10 +10408,13 @@ class Brain:
             read = self._g9_group_outputs(None, groups, read=read, full=full)
             self._g9_saved_group_digests(self._g9_actors, read)
             then, now = last.get("corrected", {}), self._g9_saved_corrected(last["held"])
+            aside = self._aside_now()  # lost by name: no answer of theirs is left to read
             moved = [
                 p
                 for p, d in last["held"].items()
-                if self._g9_saved_digests.get(p) != d and then.get(p) == now.get(p)
+                if self._g9_saved_digests.get(p) != d
+                and then.get(p) == now.get(p)
+                and p not in aside
             ]
             if fresh and moved:
                 exc = SavedReadsMissed(
@@ -10517,7 +10760,8 @@ class Brain:
         _need(mine, f"SET_OFFER_MISSING: no record says which sets {pid!r} is offered")
         offered, actors = check_own_offer(mine[-1]), self._g9_actors
         held = [p for p in offered if p in actors and actors[p].reader.solved is None]
-        held += sorted(self._g9_refused)  # its units are here, and it can be learned again
+        # its units are here, and it can be learned again; one set aside counts as gone
+        held += sorted(self._g9_waiting())
         _need(not held, f"SET_OFFER_WAITS: {held} must be learned again first; nothing is ended")
         own = self._g9_solved_sets(but=pid)
         if pid not in actors:
@@ -10536,7 +10780,7 @@ class Brain:
         from snn_data_lake.readout.posed_problem import _need
 
         pid, owner, ids = value["problem_id"], value["from"], value["unit_ids"]
-        _need(not self._g9_refused, "GRANT_ACTOR_REFUSED: a posed actor of this brain is refused")
+        _need(not self._g9_waiting(), "GRANT_ACTOR_REFUSED: a posed actor of this brain is refused")
         actor, giver = self._g9_actors[pid], self._g9_actors.get(owner)
         _need(actor.picks_sets(), f"GRANT_SETTING_OFF: {pid!r} was posed without pick_sets")
         _need(
@@ -10828,8 +11072,9 @@ class Brain:
                 # condition (1): while any actor is refused, every retire is refused
                 # shared-admit row (y) r1 (A+B 2026-12-07 08:35Z): an admit on the shared
                 # population goes through the staged transaction in the admit branch below
+                # (one that its owner set aside holds up no admission, only the retires)
                 _need(
-                    not self._g9_refused,
+                    not (self._g9_waiting() if op == "admit" else self._g9_refused),
                     f"multi-problem port: a posed actor is refused; every {op} is refused",
                 )
             entry = self._g9_refused.get(pid)
@@ -11039,7 +11284,11 @@ class Brain:
             # A deterministic constructor/expansion refusal must precede the append, or the
             # refusal would leave an immortal event that faults every restart in `reconcile`.
             staged_actor = None
-            if op == "bind" and self._g9_port_mode and self._g9_actors:
+            if (
+                op == "bind"
+                and self._g9_port_mode
+                and (self._g9_actors or self._g9_population is not None)
+            ):
                 try:  # the join writes the population: a refusal after it rolls back to `before`
                     staged_actor = self._g9_port_join(self._g9_actors, value["factory"], born)
                 except BaseException:
@@ -11455,7 +11704,8 @@ class Brain:
                 """The door's checks on the state, before the core computes and before it is installed."""
                 _need(self._r2_fault is None, "common all-learning latch is closed")
                 _need(
-                    not self._g9_unabandoned and not self._g9_refused, "a bracket or an actor waits"
+                    not self._g9_unabandoned and not self._g9_waiting(),
+                    "a bracket or an actor waits",
                 )
                 self._g9_scope_tripwire({pid: actor})
                 self._r2_supported(self.brain._ixn)
@@ -11565,7 +11815,8 @@ class Brain:
                 _need(self._r2_fault is None, "common all-learning latch is closed")
                 _need(self._g9_trial is None and self._g9_bracket is None, "a posed trial is open")
                 _need(
-                    not self._g9_unabandoned and not self._g9_refused, "a bracket or an actor waits"
+                    not self._g9_unabandoned and not self._g9_waiting(),
+                    "a bracket or an actor waits",
                 )
                 self._g9_scope_tripwire({pid: actor})
                 self._r2_supported(self.brain._ixn)
@@ -12468,6 +12719,7 @@ class Brain:
         self._r2_pseq = 0  # P3: per-session percept counter, consumed on every write ATTEMPT
         self._g9_actors = {}
         self._g9_refused = {}  # problem id -> a saved carrier restore refused, kept untouched
+        self._g9_laid_aside = {}  # problem id -> {"said", "on"} (`set_aside`), from the journal's rows alone
         # multi-problem port step 2d-i: the shared population once a second problem has joined
         # (flag on only; None before that and always None with the flag off)
         self._g9_population = None
@@ -12597,6 +12849,7 @@ class Brain:
                     cursor=staged._cursor,
                     observe=bracket_step,
                 )
+                self._g9_laid_aside = brackets.asides_to(staged._cursor)
                 staged_actors = self._g9_stage_registry(staged, brackets.grants_to(staged._cursor))
                 if bracket_error:
                     raise bracket_error[0]
@@ -12704,7 +12957,7 @@ class Brain:
                             self._g9_lock_token = None
                             release_owner(token)
             except Exception as exc:
-                self._g9_refused = {}
+                self._g9_refused, self._g9_laid_aside = {}, {}
                 self._g9_population = None
                 self._r2_close("reconcile", exc)
                 self._report_ixn_refusal(

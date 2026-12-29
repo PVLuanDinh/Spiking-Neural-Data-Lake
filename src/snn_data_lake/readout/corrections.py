@@ -8,12 +8,14 @@ One line, the same in the cockpit's chat and at the PC's command line:
   correct c1d: undo                          take the newest rule back: one that still waits, else exactly the last corrected one
   lift void: the core is repaired, go on     after a fault of the training core ended all learning here: once, and only
                                              if every solved problem still has its answers (`growth_loop.lift_void`)
+  set aside c1d: I know it may stay lost     a problem lost at a restart, which could not be learned again, no longer
+                                             holds up new ones (`Brain.set_aside`). Without these words: what it costs
 
 A line that begins with "lesson" teaches a new problem of the owner's own: `readout/own_lessons.py`.
 
 " / " stands between two lines of a text, as in chat. Each line becomes one file in <home>/corrections. `step`
 is the brain's side: it takes the files, oldest first, one text at once, a rule only while the brain sleeps, and
-hands them to `Brain.correct_posed`, `Brain.correct_rule`, `Brain.undo_rule` and `lift_void`, the only ways in. What came of each line is
+hands them to `Brain.correct_posed`, `Brain.correct_rule`, `Brain.undo_rule`, `Brain.set_aside` and `lift_void`, the only ways in. What came of each line is
 one line in told.jsonl, for a person to read. The journal keeps what was changed.
 
 From the phone: the owner says the line in the project chat, and the session on the PC runs the command. The
@@ -40,6 +42,9 @@ from snn_data_lake.substrate import home as _home
 
 LINE = re.compile(r"[Cc]orrect (\S+): (?:(every )?(.+) = (\S+)|undo)")
 VOID = re.compile(r"[Ll]ift void: (.+)")
+ASIDE = re.compile(r"[Ss]et aside ([^\s:]+)(?:: (.*))?")
+#: what the owner has to say with it, so that nobody sets a problem aside without having read `_aside_cost`
+KNOWN = "i know it may stay lost"
 #: who said it and how: the row names both
 TEACHERS = ("person:owner by chat", "person:owner by command")
 #: refusals that pass by themselves: the line waits
@@ -54,7 +59,8 @@ def folder():
 
 def parse(line):
     """{problem, new, words or lines} of a correction line, {problem} of an undo, {problem: None, why} of a
-    void end to lift (it concerns the whole home), {problem, lesson} of a rule of the owner's own problem, or None if
+    void end to lift (it concerns the whole home), {problem, aside} of a lost problem to set aside, {problem, lesson}
+    of a rule of the owner's own problem, or None if
     it is none of them."""
     line = " ".join(str(line).split())
     if line[:7].lower() == "lesson ":
@@ -63,6 +69,8 @@ def parse(line):
         return (found := own(line)) and {"problem": found[0], "lesson": found[1]}
     if void := VOID.fullmatch(line):
         return {"problem": None, "why": void[1]}
+    if (aside := ASIDE.fullmatch(line)) and (aside[2] or "").lower().rstrip(".") == KNOWN:
+        return {"problem": aside[1], "aside": True}
     found = LINE.fullmatch(line)
     if found is None:
         return None
@@ -73,9 +81,30 @@ def parse(line):
     return {"problem": problem, "new": new, **said}
 
 
+def _aside_cost(problem, brain=None):
+    """What the owner reads before `set aside` is taken: the first fact is reviewer A's, and so is the one about a
+    group that broke. The command doesn't know the brain, so it says that one with an if."""
+    untried = "has not been learned again yet: that try comes right after it is set aside. "
+    group = (
+        f"If {problem} is a combined skill that broke while its parts still answer, it {untried}"
+    )
+    if brain is not None:
+        actor = (getattr(brain, "_g9_actors", None) or {}).get(problem)
+        parts = [] if actor is None else (actor.factory.get("composite") or {}).get("parts", [])
+        alone = parts and all(p in brain._g9_actors for p in parts)
+        group = f"{problem} {untried}" if alone else ""
+    return group + (
+        f"The more I learn while {problem} is set aside, the likelier it stays lost. It counts as lost from then on, "
+        "and nothing in this home counts for a measured claim any more. My other problems keep their answers, and I "
+        f'learn new ones again. If you want that, say: "set aside {problem}: I know it may stay lost"'
+    )
+
+
 def say(line, teacher=TEACHERS[1]):
     """Leave one line for the brain. Returns its file."""
     if parse(line) is None:
+        if aside := ASIDE.fullmatch(" ".join(str(line).split())):
+            raise ValueError(_aside_cost(aside[1]))
         raise ValueError(
             'a correction is "correct <problem>: <text> = <answer>", "every <words> = <answer>" or "undo"; '
             'after a void end also "lift void: <why>"; a lesson is "lesson gs.t7.own: every <words> = <answer>"'
@@ -127,8 +156,8 @@ def _spoken(brain, problem, label):
     return words.get(label, label)
 
 
-def _void_words(held):
-    """What the ledger keeps of the owner's line: `_ran` knows it again by this."""
+def _said_words(held):
+    """What the ledger or the journal keeps of the owner's line: `_ran` knows it again by this."""
     return f"{held['line']} ({held['teacher']}, {held['at']})"
 
 
@@ -138,7 +167,7 @@ def _lift(brain, held):
     from snn_data_lake.readout.posed_problem import PosedRefused
 
     try:
-        right = lift_void(brain, _void_words(held))["still_right"]
+        right = lift_void(brain, _said_words(held))["still_right"]
     except LedgerError as exc:
         if str(exc).startswith("VOID_"):  # its own refusals: nothing was written
             raise PosedRefused(str(exc)) from exc
@@ -148,6 +177,38 @@ def _lift(brain, held):
         f"done: this home may learn again. I checked {len(right)} solved problems, and each still has every answer "
         f"it had. What ended void stays ended, and nothing here counts for a measured claim any more."
         + (off if brain._practice_fault else "")
+    )
+
+
+def _set_aside(brain, held, pid):
+    """What came of `set aside`, in a few sentences: of a group that broke also what it answers now."""
+    broke = brain.set_aside(pid, _said_words(held)).get("broke")
+    wait = sorted(brain._g9_waiting())
+    if brain._practice_fault and not wait:
+        came = "Practice was stopped in this run, so it begins again after my next start."
+    elif wait:
+        came = f"{', '.join(wait)} still holds up new problems."
+    else:
+        came = "I can learn new problems again."
+    return f"done: {pid} is set aside. {came}" + (_broke(broke) if broke else "")
+
+
+def _broke(broke):
+    """What a combined skill that broke answers now, and whether its parts are damaged too."""
+    asked = "; ".join(
+        f'"{text}" ({", ".join(map(str, said))}): was {was}, is {now}'
+        for text, said, was, now in broke["shown"]
+    )
+    parts = "".join(
+        f" I have no record of what its part {p} could do, so I can't tell whether it is damaged."
+        if gone is None
+        else f" Its part {p} is damaged too: it lost {len(gone)} of its own saved answers."
+        for p, gone in broke["parts"].items()
+        if gone != ()
+    )
+    return (
+        f" {len(broke['changed'])} of its check questions have another answer now, first: {asked}."
+        f"{parts or ' Its parts keep all their own saved answers.'} It has not been learned again yet: that try comes next."
     )
 
 
@@ -212,11 +273,14 @@ def _ran(brain, held, said):
     """Whether this line is in the brain's record already: the process stopped before its file was removed."""
     if "why" in said:
         rows = () if brain.grower is None else brain.grower.ledger.events()
-        return any(r.get("said") == _void_words(held) for r in rows)
+        return any(r.get("said") == _said_words(held) for r in rows)
     if "lesson" in said:
         from snn_data_lake.readout.own_lessons import ran
 
         return brain.grower is not None and ran(brain.grower.ledger.events(), held)
+    if "aside" in said:
+        note = brain._g9_laid_aside.get(said["problem"])
+        return note is not None and note["said"] == _said_words(held)
     actor = (brain._g9_actors or {}).get(said["problem"])
     rows = () if actor is None else actor.factory.get("corrections", ())
     return any(r["time"] == held["at"] and r["teacher"] == held["teacher"] for r in rows)
@@ -255,7 +319,8 @@ def step(brain):
             settle(path, held, "done: it was in effect already when I stopped")
             continue
         waiting = rules.setdefault(said["problem"], [])
-        if not {"new", "lesson"} & said.keys() and (waiting or "takes" in held):
+        undo = said.keys() == {"problem"}
+        if undo and (waiting or "takes" in held):
             # an undo takes back first a rule that was not tried yet. Its file names that rule before anything is
             # removed, so that after a stop halfway the second try ends the same pair and touches no older rule.
             if "takes" not in held:
@@ -281,6 +346,8 @@ def step(brain):
                 came = _lift(brain, held)
             elif "lesson" in said:
                 came = own_lessons.take(brain, said["problem"], said["lesson"], held)
+            elif "aside" in said:
+                came = _set_aside(brain, held, said["problem"])
             else:
                 came = _try(brain, said, held["at"], held["teacher"])
         except PosedRefused as exc:
@@ -325,7 +392,14 @@ def chat(brain, message):
 
     said = parse(message)
     if said is None:
-        return None
+        aside = ASIDE.fullmatch(" ".join(str(message).split()))
+        if aside is None:  # talk
+            return None
+        mine = {
+            *(getattr(brain, "_g9_actors", None) or {}),
+            *(getattr(brain, "_g9_refused", None) or {}),
+        }
+        return _aside_cost(aside[1], brain) if aside[1] in mine else None
     if "why" in said:
         return _void_chat(brain, message)
     if "lesson" in said:
@@ -335,6 +409,13 @@ def chat(brain, message):
         return (
             step(brain).get(name)
             or "I cannot take this up right now; it waits, and I will take it later."
+        )
+    if "aside" in said:
+        if brain.corrections_off():
+            return "not changed: CORRECT_LIVE: no problem is set aside on the live home"
+        name = say(message, TEACHERS[0]).name
+        return (
+            step(brain).get(name) or "I cannot do this right now; it waits, and I will do it later."
         )
     try:
         with brain._r2_lock:  # no lesson or tick stands in the middle of these reads
@@ -391,6 +472,11 @@ def main(argv=None):
             assert parse("correct i.S0C0: jar / box / oak fox = GOAL")["lines"][2] == "oak fox"
             assert parse("c1d: awl bun") is None and parse("you are correct: it is = 5 x") is None
             assert parse("lift void: go on")["why"] == "go on" and parse("lift void") is None
+            assert parse("Set aside c1d: I know it may stay lost.") == {
+                "problem": "c1d",
+                "aside": True,
+            }
+            assert parse("set aside c1d") is None and parse("set aside c1d: do it") is None
             say("correct c1d: every awl bun = GOAL")
             assert show() == ["waits: correct c1d: every awl bun = GOAL"]
         print("self-check OK: a correction line is read, left as one file, and shown.")
