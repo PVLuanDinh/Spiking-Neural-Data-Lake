@@ -10,6 +10,7 @@ import hashlib
 import importlib
 import itertools
 import json
+import marshal
 import math
 import re
 from contextlib import contextmanager
@@ -1342,6 +1343,26 @@ def correct_teacher(teacher):
         kind in CORRECT_TEACHERS and name,
         f"CORRECT_TEACHER: one of {CORRECT_TEACHERS}, a colon and a name",
     )
+
+
+_BOUND = {}  # `_bind_checked`: sha256 of each bind value that passed, the last 256
+
+
+def _bind_checked(value):
+    """`posed_source` for a bind value, once for equal contents. Every trial and every admission copies
+    every actor of the brain, and the bind check writes the whole factory out as text for each copy. The
+    contents are hashed at every call, so a factory edited in place is checked again."""
+    try:
+        # version 2: no references, so equal contents give equal bytes (an int, a float and a bool differ)
+        seen = hashlib.sha256(marshal.dumps(value, 2)).digest()
+    except ValueError:  # not plain values
+        seen = None
+    if seen is None or seen not in _BOUND:
+        posed_source(value)
+        if seen is not None:
+            _BOUND[seen] = None
+            if len(_BOUND) > 256:
+                _BOUND.pop(next(iter(_BOUND)), None)
 
 
 def posed_source(value):
@@ -3511,7 +3532,7 @@ class PosedActor:
         from snn_data_lake.readout import _IXN_INTENTS
         from snn_data_lake.readout import taught_problems as tp
 
-        posed_source(
+        _bind_checked(
             {
                 "op": "bind",
                 "problem_id": factory["problem_id"],
