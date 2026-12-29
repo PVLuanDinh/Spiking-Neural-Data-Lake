@@ -111,8 +111,8 @@ def test_the_look_at_old_groups_stops_after_each(ready):  # noqa: F811
     brain._practice_rest = rest
     try:
         assert sh.teach(brain, AFTER, SEED, **OLD).state == "SOLVED"
+        assert stops[0] == (True, 0)  # before anything is written
+        stops.clear()
+        assert brain._g9_marked_groups_moved([NEW], {}) is None and not stops  # as inside a trial
     finally:
         brain._practice_rest = None
-    assert stops[0] == (True, 0)  # before anything is written
-    stops.clear()
-    assert brain._g9_marked_groups_moved([NEW], {}) is None and not stops  # not inside a trial
