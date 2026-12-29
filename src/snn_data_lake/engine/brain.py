@@ -9683,8 +9683,9 @@ class Brain:
         """SET ASIDE (docs/handoff/set-aside-1229/DESIGN-1229-r3.md): on its owner's words `said`, which name it, a
         solved problem that was lost at a restart and can't be learned again no longer holds up new problems. Its
         carrier, units and connections stay as they are. It counts as lost, and the home for no measured claim, for
-        good; `relearn_posed`, called by name, may still bring it back. No night or picker calls this. P3 disposition,
-        dated 2026-12-29: no live caller (ASIDE_LIVE); gone or in use by 2027-02-28. Returns the `aside` row."""
+        good; `relearn_posed`, called by name, may still bring it back. No night or picker calls this, only the owner's
+        line (readout/corrections.py). P3 disposition, dated 2026-12-29: never on the live home (ASIDE_LIVE); gone or
+        in use by 2027-02-28. Returns the `aside` row."""
         from snn_data_lake.readout.posed_problem import _need, note_aside
 
         with self._r2_lock:

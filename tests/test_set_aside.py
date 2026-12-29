@@ -16,6 +16,7 @@ from test_relearn_posed import A, B, _again, _ops, _plant, _refused, _rows, two 
 from snn_data_lake.growth import pairs_group
 from snn_data_lake.growth.growth_loop import LedgerError
 from snn_data_lake.instruments import shared_home as sh
+from snn_data_lake.readout import corrections
 from snn_data_lake.readout import posed_problem as pp
 from snn_data_lake.readout.posed_problem import PosedRefused
 from snn_data_lake.substrate import home
@@ -82,6 +83,35 @@ def test_what_is_refused_by_name_writes_nothing(two, monkeypatch):  # noqa: F811
     brain.set_aside(A, SAID)
     refused("ASIDE_TWICE")
     assert _ops(A).count("aside") == 1 and brain._r2_fault is None
+
+
+def test_the_owners_line_tells_the_cost_first_and_then_sets_it_aside(two, monkeypatch):  # noqa: F811
+    brain, _ = two
+    line = f"set aside {A}: I know it may stay lost"
+
+    def told(message):
+        return brain.respond(message, human=True)["reply"]
+
+    for short in (f"Set aside {A}", f"set aside {A}: do it"):
+        assert told(short).startswith("The more I learn") and line in told(short)
+        with pytest.raises(ValueError, match="The more I learn"):
+            corrections.say(short)
+    assert corrections.chat(brain, "set aside money") is None  # talk
+    assert "ASIDE_NOT_TRIED" in told(line)
+    _tried(brain, A, monkeypatch)
+    with monkeypatch.context() as patch:
+        patch.setattr(brain, "corrections_off", lambda: True)
+        assert "CORRECT_LIVE" in told(line)
+    assert not brain._aside_now() and not list(corrections.folder().glob("*.json"))
+    path = corrections.say(line)
+    kept = path.read_text()
+    came = corrections.step(brain)[path.name]
+    assert came == f"done: {A} is set aside. I can learn new problems again."
+    said = brain.state()["set_aside"][A]["said"]
+    assert line in said and corrections.TEACHERS[1] in said and not path.exists()
+    path.write_text(kept)  # a stop before the file was removed
+    assert "in effect already" in corrections.step(brain)[path.name]
+    assert "ASIDE_TWICE" in told(line) and _ops(A).count("aside") == 1
 
 
 def test_a_problem_that_was_never_solved_is_refused(monkeypatch):

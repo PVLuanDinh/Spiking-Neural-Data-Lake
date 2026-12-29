@@ -18,7 +18,10 @@ Not in the design text, for the reviewers to accept or change:
 8. The checkpoint can't hold the words (its refusal ledger takes exactly its seven fields), so what is set aside is read from the journal at every
    start, before the readers are restored.
 
-Owed: the tests (tests/test_set_aside.py and the relearn, port, set-grant, night, pairs and shared-home files); A's and B's yes to the count of
-live-home sites, 28 to 29 (tests/test_g9live_apply.py); the owner's line, of the kind built for `lift_void`, which says before it takes the
-words that the more is learned meanwhile, the likelier the problem stays lost; C3 of the design where OFFER-PER-PROBLEM meets this.
+Added the same night, on batch 26: C3 of the design (a problem set aside counts as gone for a set offer), and the owner's line, by chat or by
+the correction command: `set aside c1d` only answers what it costs, first of all that the more is learned meanwhile, the likelier the problem
+stays lost; `set aside c1d: I know it may stay lost` does it. Never on the live home.
+
+Owed: the tests (tests/test_set_aside.py and the relearn, port, set-grant, night, pairs, corrections and shared-home files); A's and B's yes to the
+count of live-home sites, 28 to 29 (tests/test_g9live_apply.py).
 Before live use: an unsolved problem that fails every try still blocks its home.
