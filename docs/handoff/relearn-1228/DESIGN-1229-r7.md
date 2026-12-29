@@ -225,7 +225,9 @@ old name. This is counted within one start only; a save taken after it ends it.
 The same stop holds when the save is older than a `relearn` row that put new return weights in (it carries `not_asked`)
 and another problem was taught after that row (B). **Older than this change, owed before live use:** an unsolved
 problem's lessons that were skipped without any admission leave the same gap when another problem that hears its units
-was taught after them (A, B).
+was taught after them (A, B). **Also owed before live use (D):** after a start that set this stop, with an unsolved owner,
+another open problem can be taught directly; a crash before the next save would then stop every later start, though those
+lessons were given beside the start weights. A save at the end of such a start closes it. Night practice can't reach it.
 **The log's order still holds (A):** an admission after a refusal that a save had already recorded stops the start, as
 a bind does.
 
