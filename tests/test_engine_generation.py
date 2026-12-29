@@ -807,6 +807,20 @@ def test_a_generation_grows_units_and_the_next_one_starts_with_them(root, monkey
     assert "grown_segment_carry" not in first["receipt"]["not_on_path"]
 
 
+def test_a_tuple_in_the_setting_is_the_same_stream_when_it_starts_again(root, monkeypatch):
+    """Reviewer C: `block` is a tuple for `teach` and a list in the file. Any tuple shows it."""
+    from snn_data_lake.instruments import shared_home as sh
+
+    real = sh.teach
+    monkeypatch.setattr(sh, "teach", lambda *a, a_pair=None, **k: real(*a, **k))
+    monkeypatch.setitem(GROW, "a_pair", (1, 2))
+    one, _ = _ids()
+    with _growing(root, monkeypatch, {one: 9}) as e:
+        rows = eg.grow_stream(e, [[one]])
+    with _growing(root, monkeypatch, {one: 9}, resume=True) as e:
+        assert eg.grow_stream(e, [[one]]) == rows
+
+
 def test_a_stream_stopped_inside_a_problem_goes_on_with_it(root, monkeypatch):
     from tests import test_g3_shared_home as g3
 

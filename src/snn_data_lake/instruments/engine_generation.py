@@ -609,15 +609,23 @@ def scoped_units_field(actors, pid):
 
 def silence_carried(brain, ids):
     """G10 13b (N43.3 item 4): the carried units `ids` stop firing for the rest of this process, by the
-    grown segment's `active` flag (`silence_units`). Only on a discarded exam copy (the caller's check)."""
+    grown segment's `active` flag (`silence_units`), and in each older actor's own rows, which an admission
+    compares with the population. Only on a discarded exam copy (the caller's check)."""
     from snn_data_lake.growth.candidate_lifecycle import silence_units
 
     if type(ids) is not list or not ids or any(type(i) is not int for i in ids):
         raise EngineRefused(f"13b: a list of unit ids is silenced, got {ids!r}")
     population = brain._g9_population
+    if population is None and len(brain._g9_actors) == 1:  # one problem: its own population
+        (only,) = brain._g9_actors.values()
+        population = only.population
     if population is None:
         raise EngineRefused("13b: this home carries no shared population to silence")
     population.units = silence_units(population.units, ids)
+    for actor in brain._g9_actors.values():
+        for row in actor.factory["units"]:
+            if row["unit_id"] in ids:
+                row["active"] = False
 
 
 def _served_sitting(brain, seed, budget, teach_ticks, served, inp, out, take):
@@ -675,7 +683,8 @@ def _served_sitting(brain, seed, budget, teach_ticks, served, inp, out, take):
         raise EngineRefused(f"the served scorer worker failed: {feed.error!r}") from feed.error
     units = sum(u["problem_id"] == pid for u in ledger.units())  # N9: all born this sitting
     if silenced is not None:
-        still = {u.unit_id for u in brain._g9_population.units if not u.active}
+        actors = brain._g9_actors.values()
+        still = {u.unit_id for a in actors for u in a.population.units if not u.active}
         if not set(silenced) <= still:
             raise EngineRefused(f"13b: silenced units woke: {sorted(set(silenced) - still)}")
     return {
@@ -859,6 +868,9 @@ def grow_stream(engine, stream):
     ticks = ("B", "G", "teach_ticks", "wake_ticks", "sleep_ticks")
     setting.update({k: getattr(engine, k) for k in ticks})
     head = {"what": "stream", "stream": stream, "seed": engine.seed, "setting": setting}
+    head = json.loads(
+        json.dumps(head)
+    )  # as read back: a tuple in the setting is a list in the file
     log = _stream_log(path)
     if not log and (engine.root / "carried").exists():
         raise EngineRefused(f"{engine.root} holds a brain, but {path.name} names no stream")

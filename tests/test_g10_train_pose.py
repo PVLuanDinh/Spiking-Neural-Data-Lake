@@ -216,7 +216,7 @@ def test_a_train_pose_on_a_port_off_home_refuses(root, tmp_path, monkeypatch):
         e.finish()
 
 
-EXAM = "gen.cap4d.v1.w0.i9"
+EXAM = "gen.cap4d.v1.w200.i9"  # a stream world: `pg.parse` takes no other as an EXAM id
 INITIAL = {gb.RATE: 0.1, "selfbuild.select_lr": 0.02, "selfbuild.step_size": 0.05}
 
 
@@ -449,6 +449,26 @@ def test_red_13c_a_twin_without_its_yoke_is_not_priced(root, tmp_path, monkeypat
         )
         with pytest.raises(gb.BinderRefused, match="no whole epochs"):
             pose(None, type("P", (), {"id": "p"}), 1)
+
+
+def test_13b_a_new_problem_grows_beside_two_silenced_ones(root, tmp_path, monkeypatch):
+    """Reviewer C: an admission compares each older actor's own rows with the shared population."""
+    _opened(monkeypatch)
+    ra = gb.RunAdmission(880_201, CLAIM, tmp_path / "run.log")
+    with _engine(root, ra) as e:
+        for g, p in enumerate((FOUNDER, SECOND)):
+            _train(e, p, g)
+            gb.carry_substrate(e.brain, p)
+            e.finish()
+        ixn = e.make_learner()
+        ids = sorted(u.unit_id for u in e.brain._g9_population.units)
+        eg.silence_carried(e.brain, ids)
+        third = e.problem_for("gen.cap4d.v1.w0.i20")
+        row = e.runner(e.bind(ixn, third, e.seed), e.make_ledger(2))
+        assert row["refused"] is None and row["admitted"] > 0
+        off = [u.unit_id for u in e.brain._g9_population.units if not u.active]
+        assert sorted(off) == ids  # the carried ones, and no new one
+        e.finish()
 
 
 def test_13c_the_silenced_sitting_keeps_seconds_and_drops_its_row(root, tmp_path, monkeypatch):
