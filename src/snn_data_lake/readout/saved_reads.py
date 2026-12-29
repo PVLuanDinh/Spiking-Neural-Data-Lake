@@ -548,7 +548,8 @@ def _read_group(actor, episodes, said, texts):
 
     if not texts:
         return {}, True
-    memos = [(memo, list(memo)) for memo in (grown_code._QUIET, grown_code._CHECKED)]
+    kept = (grown_code._QUIET, grown_code._CHECKED, grown_code._INDEX)
+    memos = [(memo, list(memo)) for memo in kept]
     items = actor.held_output([episodes[k] for k in texts], [list(said[k]) for k in texts])
     for memo, was in memos:  # as in `_read`: the brain's, not this copy's
         memo[:] = was
