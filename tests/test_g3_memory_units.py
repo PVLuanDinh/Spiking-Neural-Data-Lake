@@ -592,6 +592,22 @@ def test_the_marker_is_first_alone_and_never_on_the_live_home(tmp_path, monkeypa
     assert not list(fresh.rows())
 
 
+@pytest.mark.parametrize("which", ["(n)", "(q)"])
+def test_night_practice_opens_no_problem_on_another_marks_home(tmp_path, which):
+    """Reviewer C: its first listed problem would end "brain lost" for good."""
+    from snn_data_lake.instruments import engine_generation, shared_home
+
+    ledger = _ledger(tmp_path)
+    (engine_generation.mark_flat_first if which == "(n)" else mark_memory)(ledger)
+    before = list(ledger.rows())
+    brain = SimpleNamespace(
+        _g9_port_mode=True, _append_budget=1, grower=SimpleNamespace(ledger=ledger)
+    )
+    with pytest.raises(RuntimeError, match="NIGHT_NOT_READY: this home is marked"):
+        shared_home.night_practice(["gs.t0.p3.0"], SEED)(brain)
+    assert list(ledger.rows()) == before
+
+
 def test_an_attempt_reads_each_judged_episode_once(brain):
     """One row that holds every turn, not one row more for each of its beginnings."""
     problem, kw = _pose(brain, pid="i.S1C0.f16")

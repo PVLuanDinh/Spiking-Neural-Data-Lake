@@ -35,7 +35,9 @@ def _exams(monkeypatch, passes):
     def exam(self):
         said = scripted(self)
         true = read[-1][1]
-        assert true, "the fixture's readers are never fully right before they pass"
+        assert true or not said["wrong"], (
+            "the fixture's readers are never fully right before they pass"
+        )
         return {**said, "wrong": true if said["wrong"] else []}
 
     monkeypatch.setattr(Adapter, "exam", exam)
@@ -52,11 +54,34 @@ def _killed(made, pid):
     return after
 
 
+def _state(actor):
+    """All of a reader but the mark that it was learned again."""
+    state = actor.state_dict()
+    return {**state, "factory": {k: v for k, v in state["factory"].items() if k != "relearned"}}
+
+
+def _tuned(monkeypatch):
+    """Eight lessons leave the return weights at their start, so each lesson moves its problem's own
+    ones here by a fixed step."""
+    real = pp.PosedActor.effect
+
+    def effect(self, value, **kw):
+        out = real(self, value, **kw)
+        if value["op"] == "teach":
+            own, back = set(self.segment_ids()), self.population.learned
+            for k, row in enumerate(back.rows if back is not None else ()):
+                if row["target"] in own:
+                    back.weights[k] *= 0.99
+        return out
+
+    monkeypatch.setattr(pp.PosedActor, "effect", effect)
+
+
 def _end(made, pid):
     actor = made._g9_actors[pid]
     record = made.grower.ledger.ledger(pid)
     weights = pp.reader_weights_digest(actor.reader.learner.neurons)
-    return record.state, record.spend_units, actor.teaches, weights, made._g9_population.state()
+    return record.state, record.spend_units, actor.teaches, weights, actor.population.state()
 
 
 def _grown(monkeypatch, passes, stop=None):
@@ -74,21 +99,17 @@ def _grown(monkeypatch, passes, stop=None):
                         small._stop(at, stop[0], pid, stop[1])
                         for p in passes:
                             sh.teach(made, p, SEED)
-                    was = made._g9_actors[pid].state_dict()
-                    rows = (
-                        list(made._g9_population.learned.rows),
-                        list(made._g9_population.learned.weights),
-                    )
+                    was = _state(made._g9_actors[pid])
+                    people = made._g9_actors[pid].population.state()
                     made = _killed(made, pid)
                     row = made.relearn_posed(pid)
                     on_record, in_journal, last = row["open"]
                     assert on_record in (0, in_journal, in_journal - 1)
-                    assert not last or stop[0] == "after a batch"
+                    assert last == (stop[0] == "in a trial")
                     assert row["check"] is None and not made._g9_refused
                     now = made._g9_actors[pid]
-                    assert now.reader.solved is None and now.state_dict() == was
-                    back = made._g9_population.learned
-                    assert (list(back.rows), list(back.weights)) == rows
+                    assert now.reader.solved is None and _state(now) == was
+                    assert now.population.state() == people
                 for p in passes:
                     sh.teach(made, p, SEED)
             return _end(made, pid), read
@@ -104,13 +125,17 @@ def _grown(monkeypatch, passes, stop=None):
         (("before the row", 1), {ONE: 9}),
         (("after a batch", 0), {ONE: 9}),
         (("mid lessons", 8 * 4 + 3), {ONE: 9}),  # with units of its own already
-        (("mid lessons", 8 * 2 + 3), {ONE: 9, TWO: 9}),  # beside a solved problem
+        # beside a solved problem each attempt is a trial, and one that was stopped leaves nothing
+        (("in a trial", 8 * 2 + 3), {ONE: 9, TWO: 9}),
+        (("in a trial", 8 * 5 + 3), {ONE: 9, TWO: 18}),
+        (("before the row", 1), {ONE: 9, TWO: 9}),
     ],
 )
 def test_an_unsolved_problem_comes_back_and_is_solved_as_if_nothing_had_happened(
     monkeypatch, stop, passes
 ):
     small._small(monkeypatch)
+    _tuned(monkeypatch)
     whole, read = _grown(monkeypatch, passes)
     assert whole[0] == "SOLVED"
     end, again = _grown(monkeypatch, passes, stop)
@@ -157,26 +182,27 @@ def test_another_wrong_answer_than_on_record_refuses_it_once(monkeypatch, what):
 def test_units_that_joined_after_the_last_good_save_join_without_their_reader(monkeypatch):
     """The start used to stop altogether here (SHARED_ADMIT_REPLAY_OWNER_REFUSED)."""
     small._small(monkeypatch)
+    _tuned(monkeypatch)
     with home.throwaway_home():
         made = gc.make(SEED)
         sh.mark(made.grower.ledger)
         try:
             with monkeypatch.context() as m:
-                _exams(m, {ONE: 9, TWO: 9})
+                _exams(m, {ONE: 9, TWO: 18})
                 sh.teach(made, ONE, SEED)
                 with m.context() as at, pytest.raises(Stop):
-                    small._stop(at, "mid lessons", TWO, 8 * 2 + 3)
+                    small._stop(at, "in a trial", TWO, 8 * 2 + 3)
                     sh.teach(made, TWO, SEED)
                 assert made._flush_interaction_learner()
                 _close_for_restart(made)
                 kept = home.load_state("interaction_learner.json")
                 made = gc.make(SEED)
                 with m.context() as at, pytest.raises(Stop):
-                    small._stop(at, "before the row", TWO, 2)
+                    small._stop(at, "before the row", TWO, 3)
                     sh.teach(made, TWO, SEED)
                 assert "admit" in _ops(TWO)
                 people = made._g9_population.state()
-                was = made._g9_actors[TWO].state_dict()
+                was = _state(made._g9_actors[TWO])
                 one = small._answers(made, ONE)
                 _back(made, kept, TWO)
                 made = gc.make(SEED)
@@ -187,7 +213,7 @@ def test_units_that_joined_after_the_last_good_save_join_without_their_reader(mo
                 assert small._answers(made, ONE) == one
                 made.relearn_posed(TWO)
                 assert made._g9_population.state() == people
-                assert made._g9_actors[TWO].state_dict() == was
+                assert _state(made._g9_actors[TWO]) == was
                 assert sh.teach(made, TWO, SEED).state == "SOLVED"
         finally:
             made.close()
@@ -206,6 +232,7 @@ def test_an_old_save_from_before_the_units_and_the_solve(monkeypatch, then):
     """Reviewer B: the solved problem's own return weights are in no save, so they come from its
     lessons. Another problem that was taught beside those units still stops the whole start."""
     small._small(monkeypatch)
+    _tuned(monkeypatch)
     with home.throwaway_home():
         made = gc.make(SEED)
         sh.mark(made.grower.ledger)
@@ -216,7 +243,7 @@ def test_an_old_save_from_before_the_units_and_the_solve(monkeypatch, then):
                 if then == "another lesson":
                     sh.pose(made, THREE, SEED)
                 with m.context() as at, pytest.raises(Stop):
-                    small._stop(at, "mid lessons", TWO, 8 * 2 + 3)
+                    small._stop(at, "in a trial", TWO, 8 * 2 + 3)
                     sh.teach(made, TWO, SEED)
                 assert made._flush_interaction_learner()
                 _close_for_restart(made)
@@ -227,7 +254,7 @@ def test_an_old_save_from_before_the_units_and_the_solve(monkeypatch, then):
                 was = made._g9_actors[TWO]._learner_mark()
                 if then == "another lesson":
                     with m.context() as at, pytest.raises(Stop):
-                        small._stop(at, "mid lessons", THREE, 3)
+                        small._stop(at, "in a trial", THREE, 8 + 3)
                         sh.teach(made, THREE, SEED)
                 _back(made, kept, TWO)
                 if then == "a recorded refusal":  # apply takes no admission after one
@@ -259,23 +286,24 @@ def test_an_old_save_from_before_the_units_and_the_solve(monkeypatch, then):
 def test_a_save_from_before_new_return_weights_stops_when_another_was_taught(monkeypatch):
     """Reviewer B: that problem's lessons would be repeated beside the old weights."""
     small._small(monkeypatch)
+    _tuned(monkeypatch)
     with home.throwaway_home():
         made = gc.make(SEED)
         sh.mark(made.grower.ledger)
         try:
             with monkeypatch.context() as m:
-                _exams(m, {ONE: 9, TWO: 9, THREE: 9})
+                _exams(m, {ONE: 9, TWO: 18, THREE: 9})
                 sh.teach(made, ONE, SEED)
                 sh.pose(made, THREE, SEED)
                 with m.context() as at, pytest.raises(Stop):
-                    small._stop(at, "mid lessons", TWO, 8 * 4 + 3)
+                    small._stop(at, "in a trial", TWO, 8 * 6 + 3)
                     sh.teach(made, TWO, SEED)
                 made = _killed(made, TWO)
                 assert made._flush_interaction_learner()
                 kept = home.load_state("interaction_learner.json")
                 assert "not_asked" in made.relearn_posed(TWO)
                 with m.context() as at, pytest.raises(Stop):
-                    small._stop(at, "mid lessons", THREE, 3)
+                    small._stop(at, "in a trial", THREE, 8 + 3)
                     sh.teach(made, THREE, SEED)
                 made._r2_close("killed", RuntimeError("killed"))
                 _close_for_restart(made)

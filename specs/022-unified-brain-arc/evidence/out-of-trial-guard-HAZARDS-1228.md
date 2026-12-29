@@ -65,6 +65,11 @@ restored copy of a solved problem.
   composites built so far have frozen input weights of zero, so their units do not. Owed with composite trials: a way for
   such a composite to go on. Owner: the thread that builds composite trials (until then this thread); review 2027-02-28.
 
+## Added 2026-12-29
+- `engine_generation.silence_carried` (PR 294, G10 13b): switches carried units off (`active`) on a discarded exam copy. No out
+  weight changes, so the guard lets it through. A silenced unit of a SOLVED problem still refuses the next live event by name
+  (`OUT_OF_TRIAL_SILENCED`). Cases: tests/test_g10_train_pose.py and tests/test_g3_n39_served_port.py.
+
 ## A legitimate correction (G5's correction rule)
 Agreed with its thread (2026-12-28 02:40Z): it changes only the solved problem's reader weights, tried on a copy and then
 repeated as its own journaled operation. It never writes a grown unit, so the guard needs no exception.

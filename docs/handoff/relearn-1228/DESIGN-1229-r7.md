@@ -207,6 +207,9 @@ copy before and after (`held_output_record`, the check of a shared admission). A
 (`not_asked`), and it gets its own whole check on these weights when it is learned again (A). The swap then puts the reader and these weights in together, and `RELEARN_SWAP` expects
 exactly that population. If anything fails before the row, the old weights go back.
 
+Where another problem's solve row freezes units on the stand-in, only units that no earlier row froze and that are not
+this problem's own get today's weights; its own come from its lessons (found by PR 291's thread).
+
 **Not exact, beside the two cases of section 4:** return weights of another problem that is still open. The exams on
 record decide.
 
@@ -227,7 +230,10 @@ was taught after them (A, B).
 a bind does.
 
 ### 7.4 Tests
-Written, **not run**: Luan asked for no tests until 9 PM on Dec 28 (Chicago). An unsolved problem stopped in an attempt,
+All pass (03:2xZ, Dec 29), on small constructed homes; no full-size problem and no times. Eight lessons leave the return
+weights at their start, so the tests move them by a fixed step a lesson. The tests found one fault: a problem that was
+learned again before its solve could not be posed again (`factory fields`), because its mark was taken for a bind field.
+An unsolved problem stopped in an attempt,
 before an exam, before its row, after a batch and beside a solved problem, each compared with the run without a stop
 (weights, population, every exam as read, the solve); a changed record (none wrong, and another text with the same answers); units that joined after the last good save, unsolved
 and solved, with another problem taught beside them, and after a recorded refusal; a save

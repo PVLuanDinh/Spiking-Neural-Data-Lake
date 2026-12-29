@@ -986,6 +986,14 @@ RESERVOIR_READ_SITES = {
         "posed readers (trial fork copies): hands the accessor to restored actor copies; judged via "
         "posed_problem.pool_readers"
     ),
+    "engine/brain.py::Brain._relearn_stand_in": (
+        "posed readers (learning a refused problem again): its own fork of the pool for a throwaway view that "
+        "writes nothing; no held items"
+    ),
+    "engine/brain.py::Brain.relearn_posed": (
+        "posed readers (learning a refused problem again): hands the accessor to the restored actor it puts "
+        "in; judged via posed_problem.pool_readers"
+    ),
     "engine/brain.py::Brain._g9_name_events": (
         "posed readers (a rehearsed slice under the journal's event ids): hands the accessor to restored "
         "actor copies; judged via posed_problem.pool_readers"
@@ -1030,8 +1038,8 @@ RESERVOIR_READ_SITES = {
         "G6 posed binding: a staged deepcopy reader forks that factory (never the live pool); not live"
     ),
     "instruments/combined_skill.py::_tried": (
-        "posed readers (a pairs group tried beside the brain): hands the accessor to a throwaway "
-        "PosedActor, writes nothing; the group itself is born through the door and judged there"
+        "posed readers (a pairs group tried beside the brain): hands the accessor to a reader that is never "
+        "put in and writes nothing; no held items"
     ),
     "instruments/growth_confirm.py::pose": (
         "G3 growth confirmation. pose: size, weights and fingerprint, for the feed law; _lines: reset "
