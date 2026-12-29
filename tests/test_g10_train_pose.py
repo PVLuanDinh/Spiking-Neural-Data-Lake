@@ -460,7 +460,9 @@ def test_13c_the_silenced_sitting_keeps_seconds_and_drops_its_row(root, tmp_path
         with pytest.raises(gb.BinderRefused, match="has closed"):
             b.silenced_price()
         monkeypatch.setattr(
-            b, "_sit_exam", lambda g, values: [{"trained_under": dict(values), "role": "exam"}]
+            b,
+            "_sit_exam",
+            lambda g, values: [{"trained_under": dict(values), "wall_s": 3.0, "cpu_s": 2.5}],
         )
         b.begin(INITIAL, 0)
         asked = []
@@ -477,6 +479,7 @@ def test_13c_the_silenced_sitting_keeps_seconds_and_drops_its_row(root, tmp_path
         ids = gb.grown_units(e.home(0))
     assert asked == [("silenced", 0, EXAM, ids)] and ids
     assert got == {
-        "status": "PRICED", "wall_s": 2.0, "cpu_s": 1.5, "generation": 0, "units": len(ids)
+        "status": "PRICED", "wall_s": 2.0, "cpu_s": 1.5, "generation": 0, "units": len(ids),
+        "ordinary": {"wall_s": 3.0, "cpu_s": 2.5},
     }  # fmt: skip
     assert b.sittings == [] and b.growth_evals["selection"] == 0

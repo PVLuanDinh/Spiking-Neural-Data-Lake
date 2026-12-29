@@ -702,15 +702,30 @@ def test_the_prices_print_and_the_campaign_price_names_its_borrowed_cap(ok, monk
     assert text.count("NOT RECORDED: not run") == 2 and gp.PRICE_BUILT is True
 
 
-def test_13c_prints_seconds_or_the_reason_and_never_a_score(ok):
+def test_13c_prints_seconds_and_counts_or_the_reason_and_never_a_score(ok):
     res = _priced(_results(4))
     res[0]["prices_13c"] = {
-        "twin": {"status": "PRICED", "wall_s": 9.5, "cpu_s": 8.25},
+        "twin": {
+            "status": "PRICED",
+            "wall_s": 9.5,
+            "cpu_s": 8.25,
+            "yoke": [{"problem": "p", "taught": 20, "units": 18}],
+            "rows": [{"taught": 20, "units_admitted": 9}],
+        },
         "silenced": {"status": "NOT RECORDED", "why": "generation 2 carries no grown unit"},
     }
-    twin, silenced = gp._lines_13c({"seeds": res})
+    twin, counts, silenced = gp._lines_13c({"seeds": res})
     assert twin.endswith("wall s 9.500, CPU s 8.250") and "SHUFFLED-TWIN" in twin
+    assert "20 of FROZEN's 20 lessons, 9 of its 18 units: SHORT" in counts
     assert silenced.endswith("NOT RECORDED: generation 2 carries no grown unit")
+    res[0]["prices_13c"]["twin"]["rows"][0]["units_admitted"] = 18
+    ordinary = {"wall_s": 3.0, "cpu_s": 2.0}
+    res[0]["prices_13c"]["silenced"] = {
+        "status": "PRICED", "wall_s": 5.0, "cpu_s": 4.0, "ordinary": ordinary
+    }  # fmt: skip
+    _, counts, silenced, same = gp._lines_13c({"seeds": res})
+    assert "SHORT" not in counts and silenced.endswith("wall s 5.000, CPU s 4.000")
+    assert same.endswith("wall s 3.000, CPU s 2.000")
 
 
 def test_red_a_missing_price_is_named_never_zero(ok):

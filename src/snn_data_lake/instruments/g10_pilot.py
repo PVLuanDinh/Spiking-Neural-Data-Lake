@@ -520,20 +520,33 @@ def _worked_cap():
 
 
 def _lines_13c(ctx):
-    """13c's two prices: seconds only, no score. A missing one is named with its reason."""
-    lines, seen = [], [res.get("prices_13c") or {} for res in ctx["seeds"]]
-    for kind, what in (
-        ("twin", "one SHUFFLED-TWIN generation (generation 0: boot, wake, lessons, sleep, close)"),
-        ("silenced", "one sitting with every carried unit silenced"),
-    ):
+    """13c's two prices, seconds and counts, no score (A's readings, 2026-12-29). A missing one is named with
+    its reason; one family's seconds are no price for another."""
+    seen, lines = [res.get("prices_13c") or {} for res in ctx["seeds"]], []
+
+    def price(kind, what):
         rows = [x[kind] for x in seen if kind in x]
         done = [r for r in rows if r["status"] == "PRICED"]
-        if done:
-            of = done[0]
-            lines.append(f"13c, {what}: wall s {of['wall_s']:.3f}, CPU s {of['cpu_s']:.3f}")
-        else:
-            why = "; ".join(r["why"] for r in rows) or "not run"
-            lines.append(f"13c, {what}: NOT RECORDED: {why}")
+        why = "; ".join(r["why"] for r in rows if "why" in r) or "not run"
+        text = f"wall s {done[0]['wall_s']:.3f}, CPU s {done[0]['cpu_s']:.3f}" if done else ""
+        lines.append(f"13c, {what}: {text or 'NOT RECORDED: ' + why}")
+        return done[0] if done else None
+
+    if twin := price("twin", "one SHUFFLED-TWIN generation (0, the cheapest home: a lower end)"):
+        for y, r in zip(twin["yoke"], twin["rows"], strict=True):
+            short = r["taught"] < y["taught"] or r["units_admitted"] < y["units"]
+            lines.append(
+                f"13c, twin of {y['problem']}: {r['taught']} of FROZEN's {y['taught']} lessons, "
+                f"{r['units_admitted']} of its {y['units']} units"
+                + (": SHORT, so the price is too low for that reason too" if short else "")
+            )
+    what = "one sitting with all carried units silent (neither end of the counted sitting's price)"
+    if silenced := price("silenced", what):
+        same = silenced["ordinary"]
+        lines.append(
+            f"13c, the ordinary sitting of the same problem: wall s {same['wall_s']:.3f}, "
+            f"CPU s {same['cpu_s']:.3f}"
+        )
     return lines
 
 

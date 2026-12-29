@@ -1472,7 +1472,8 @@ class EngineBinder:
     def silenced_price(self):
         """13c: the seconds of ONE sitting with silenced units (13b's mechanics): the newest generation's
         first EXAM problem again, on a fresh copy of the state its sitting started from, with every
-        carried unit silent. Its row is dropped: no score is kept and nothing returns to the arm."""
+        carried unit silent. Its row is dropped and nothing returns to the arm. The scorer's store keeps the
+        scored sitting under the role "silenced"; nobody opens it. `ordinary`: the arm's own sitting of it."""
         self._live()
         e, g = self.engine, self._ran
         if g < 0:
@@ -1481,7 +1482,8 @@ class EngineBinder:
         if not _dense(problem) or not ids:
             why = "carries no grown unit" if _dense(problem) else "has no served EXAM sitting"
             return {"status": "NOT RECORDED", "why": f"generation {g} {why}"}
-        values = self._exam[g][0]["trained_under"]
+        arms = self._exam[g][0]
+        values = arms["trained_under"]
         raw, kept, evals = {}, len(self.sittings), dict(self.growth_evals)
         try:
             with e.exam_copy(g) as copy:
@@ -1499,6 +1501,7 @@ class EngineBinder:
             "cpu_s": row["cpu_s"],
             "generation": g,
             "units": len(ids),
+            "ordinary": {k: arms[k] for k in ("wall_s", "cpu_s")},
         }
 
     def _compare(self, kind, before, after, g, role="keep"):
