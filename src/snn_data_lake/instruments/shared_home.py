@@ -1115,6 +1115,12 @@ def night_practice(
         raise ValueError("practice in pieces is taught by the engine alone, not by `core`")
     if hidden and not combine:
         raise ValueError("HIDDEN_ALONE: the steps are learned to be combined, say combine=True")
+    if (
+        settings.get("pick_sets") == PICK_EVERY_SET
+    ):  # the bind would end the problem "brain lost" for good
+        raise ValueError(
+            "NIGHT_REPORT_ONLY: every set is tried in the exam's report only, not by a night"
+        )
     if relearn and settings.get("saved"):  # the last full read's row holds the reader it had before
         raise ValueError("RELEARN_SAVED: `saved` would take a relearned reader for a missed change")
     return night if piece is None else Pieces(night, piece)

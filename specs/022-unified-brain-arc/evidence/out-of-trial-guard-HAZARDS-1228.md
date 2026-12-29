@@ -67,7 +67,8 @@ restored copy of a solved problem.
 
 ## Added 2026-12-29
 - `engine_generation.silence_carried` (PR 294, G10 13b): switches carried units off (`active`) on a discarded exam copy. No out
-  weight changes, so the guard lets it through. A silenced unit of a SOLVED problem still refuses the next live event by name
+  weight changes, so the guard lets it through. It names its units in `Brain._g9_silenced_here`,
+  which only it sets; any other switched-off unit of a SOLVED problem still refuses the next live event
   (`OUT_OF_TRIAL_SILENCED`). Cases: tests/test_g10_train_pose.py and tests/test_g3_n39_served_port.py.
 
 ## A legitimate correction (G5's correction rule)

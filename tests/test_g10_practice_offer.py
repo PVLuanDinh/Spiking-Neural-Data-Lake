@@ -215,10 +215,11 @@ def test_7_a_home_holds_one_kind_of_offer_and_a_practice_one_is_never_judged(bra
         brain._g9_set_offer(NEW)
 
 
-def test_7_a_night_with_the_report_only_setting_writes_no_offer(brain):
-    with pytest.raises(RuntimeError, match="ended: brain lost"):
-        _night(brain, pick_sets=pp.PICK_EVERY_SET)  # an offer would mark the home for good
-    assert not [r for r in brain.grower.ledger.events() if r.get("kind") == pp.SET_OFFER_KIND]
+def test_7_a_night_with_the_report_only_setting_is_refused_and_writes_nothing(brain):
+    before = list(brain.grower.ledger.rows()), list(brain.grower.ledger.events())
+    with pytest.raises(ValueError, match="NIGHT_REPORT_ONLY"):
+        _night(brain, pick_sets=pp.PICK_EVERY_SET)  # it would end the problem "brain lost" for good
+    assert (list(brain.grower.ledger.rows()), list(brain.grower.ledger.events())) == before
 
 
 def test_7_the_exams_home_takes_no_practice_offer(brain):
