@@ -2911,18 +2911,35 @@ SET_OFFER_KIND = "set_offer"
 SET_LEFT_OUT = "a held-out answer was wrong, so this kind was posed again"
 
 
+def _unit_ids(ids):
+    return (
+        type(ids) is list
+        and bool(ids)
+        and all(type(u) is int for u in ids)
+        and ids == sorted(set(ids))
+    )
+
+
+def check_own_offer(row):
+    """{problem: its unit ids} of a practice list's record: the sets one new problem is offered (5.0's addition
+    of 2026-12-29). None is left out: that is a rule of the exam, by answers the brain doesn't have."""
+    offered = row.get("offered")
+    _need(
+        set(row) - {"replaces"} == {"kind", "v", "problem_id", "offered"}
+        and row["v"] == 2
+        and type(row["problem_id"]) is str
+        and type(offered) is dict
+        and row["problem_id"] not in offered
+        and all(_unit_ids(ids) for ids in offered.values()),
+        f"SET_OFFER_FIELDS: {row!r}: one problem, and the solved ones with their unit ids",
+    )
+    return offered
+
+
 def check_set_offer(row):
     """({problem: its unit ids} offered, the same for those left out) of a `set_offer` record. It names
     problems and units only: no text and no answer."""
-
-    def units(ids):
-        return (
-            type(ids) is list
-            and bool(ids)
-            and all(type(u) is int for u in ids)
-            and ids == sorted(set(ids))
-        )
-
+    units = _unit_ids
     offered, left = row.get("offered"), row.get("left_out")
     _need(
         set(row) == {"kind", "v", "offered", "left_out"}
