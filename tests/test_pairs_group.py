@@ -20,12 +20,13 @@ from test_g10_alpha_route import PARTS, Q, _q_factory
 from test_r2_replay_hydration import _private_brain
 from test_two_answers import RULES, ask, learned, teach, texts
 from test_web_records import BORN, HEIGHT
-from test_web_think import RULE, WEB, fact, teach_at_the_door, teach_stated, think
+from test_web_think import RULE, SENTENCE, WEB, fact, teach_at_the_door, teach_stated, think
 
 from snn_data_lake.gates.unit_label_gate import AdmissionTicket, UnitLabelRefused
 from snn_data_lake.growth import growth_loop, pairs_group
 from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, LedgerError
 from snn_data_lake.growth.pairs_group import PAIRS_UNITS, grow_pairs
+from snn_data_lake.instruments import curiosity_pick as cp
 from snn_data_lake.readout import posed_problem
 from snn_data_lake.readout.posed_problem import PosedActor, PosedRefused, composite_sources
 from snn_data_lake.readout.taught_problems import (
@@ -38,6 +39,7 @@ from snn_data_lake.readout.taught_problems import (
 )
 from snn_data_lake.sensorimotor import web_records
 from snn_data_lake.sensorimotor.web_inbox import folder
+from snn_data_lake.sensorimotor.web_think import work_out
 from snn_data_lake.substrate import home
 
 OTHER = "aii"  # another problem over the same two parts
@@ -812,16 +814,42 @@ def test_a_part_that_is_no_problem_is_refused_at_the_bind():
             PosedActor(f, {}, brain._reservoir_of)
 
 
-def test_a_later_problem_is_learned_beside_a_marked_web_group(shared, monkeypatch):
-    """The shared population opens only problems of its own family, so the web problem borrows the
-    open name of one."""
-    brain, held = shared, (small.ONE, small.TWO, GROUP)
+@pytest.fixture
+def web_marked(shared, monkeypatch):
+    """The shared population with a marked web group. It opens only problems of its own family, so
+    the web problem borrows the open name of one."""
     lessons = EXAM_PROBLEMS[stated.GROUP].lessons
     monkeypatch.setitem(EXAM_PROBLEMS, GROUP, Problem(GROUP, "stated", lessons=lessons))
-    grow(brain, GROUP, WEB)
-    teach_stated(brain, GROUP)
-    brain._g9_apply_source({"op": "solved", "problem_id": GROUP})
-    brain.grower.ledger.set_state(GROUP, "SOLVED")
+    grow(shared, GROUP, WEB)
+    teach_stated(shared, GROUP)
+    shared._g9_apply_source({"op": "solved", "problem_id": GROUP})
+    shared.grower.ledger.set_state(GROUP, "SOLVED")
+    return shared
+
+
+def test_the_picker_beside_a_web_group_works_out_what_waits_and_the_brain_lives_after_each(
+    web_marked,
+):
+    brain, stops = web_marked, []
+    (folder() / "ON").touch()
+    (folder() / "titles.txt").write_bytes(b"Ada\nBo\nK2\n")
+    for name in ("K2", "Bo"):
+        assert work_out(brain, GROUP, SENTENCE.format(name, "Ada"), [name, "Ada"]) is None
+    fact("K2", HEIGHT, "yes"), fact("Bo", HEIGHT, "no"), fact("Ada", BORN, "no")
+    lessons = cp._all_lessons(AFTER, small.SEED)
+    cp.arrive(brain, AFTER, small.SEED, lessons)
+    brain._practice_rest = lambda long=False: stops.append(len(web_records.Known().open()))
+    try:
+        assert cp.Picker(grown=len(lessons)).pick(brain, [AFTER], small.SEED) == AFTER
+    finally:
+        brain._practice_rest = None
+    assert stops[:2] == [1, 0]
+    assert brain._g9_marked_groups_moved([GROUP], {}) is None
+    assert small.sh.teach(brain, AFTER, small.SEED).state == "SOLVED"
+
+
+def test_a_later_problem_is_learned_beside_a_marked_web_group(web_marked):
+    brain, held = web_marked, (small.ONE, small.TWO, GROUP)
     mark = brain._g9_actors[GROUP].factory["composite_solved"]
     assert mark["held_out_records"] == {}  # a question has no record of answers
     assert [part["ready"] for part in mark["parts"].values()] == ["web-line"] * 2
