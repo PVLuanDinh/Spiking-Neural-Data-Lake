@@ -32,7 +32,7 @@ def _digests(brain):
     return [_result(brain, pid)[2:] for pid in (ONE, TWO)]
 
 
-@pytest.mark.parametrize("core", [None, "many_brains.v2"])
+@pytest.mark.parametrize("core", [None, "many_brains.v2", "many_brains.v3"])
 def test_a_brain_with_short_rows_learns_the_same_and_opens_without_the_switch(monkeypatch, core):
     _small(monkeypatch)
     _exams(monkeypatch, PASSES)
