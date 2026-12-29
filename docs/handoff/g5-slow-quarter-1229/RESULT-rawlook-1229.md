@@ -1,5 +1,5 @@
 # Look: the slow quarter and event.v1/raw, the reader that growth uses (2026-12-29, G5)
-**No harm seen, by the rule written before the scores. But no gain either: raw can't hold a word from an earlier sentence in either pool.** Practice on 48 spent seeds, not evidence.
+**No harm above the limit; a small loss of one to two points is likely. And no gain: raw can't hold a word from an earlier sentence in either pool.** Practice on 48 spent seeds, not evidence.
 
 Plan: PLAN-rawlook-1229.md (6f88ca58e5d1). 48 of 48 rows, no error, 14 core-minutes, read once. Rows: g5/slow-quarter-1229/rawlook-1229.tgz in the project folder, sha256 faece58c6e1b9455.
 
@@ -18,13 +18,14 @@ One-sentence problems have the same spikes in both pools from rest, so they can'
 
 ## How far it goes
 - **The five counted problems are one kind:** the answer stands in the last sentence. The plan asked for two counted problems and didn't foresee that they could be near copies. So this says little about other problems.
-- After 400 lessons the quarter was worse by 0.010 to 0.030 on these five; the limit was set for 1,600 only.
+- Over the four length settings the quarter is worse by 0.019 after 400 lessons (32 of 48 seeds) and by 0.010 after 1,600 (reviewer B's recount).
+- After 400 lessons the quarter was worse by 0.010 to 0.030 on these five; the worst bound there is 0.05 (8 to 32 fillers), just at the limit, which was set for 1,600 only. So this doesn't say "raw is harmless".
 - Raw is worse after 1,600 single lessons than after 400 in both pools. Growth teaches the same few texts many times, which is another setting.
 - Grown units, their feed and a whole brain aren't in it.
 
-## What follows (G5's proposal; A and B decide)
+## What follows (A and B, 16:52Z)
 Raw reads only the spikes of the last step, and the quarter gives it nothing. The gain of the signed read (0.387 to 0.238) needs vrls160, which reads the charge.
-So a registered read of raw would only allow a slow brain to grow; its grown problems would hold no word longer. **The step worth taking is growth that reads through vrls160.** No registered read of raw now; SLOW_QUARTER_READER stays as it is.
+So a registered read of raw would only allow a slow brain to grow; its grown problems would hold no word longer. **No registered read of raw; SLOW_QUARTER_READER stays as it is.** The next step is a comparison in G3's plan: ../G5-LEAK-MASK-OWED-1224.md, "What opens it".
 
 ## Sample size (P1)
 48 seeds, 128 questions a problem and seed, one read. Practice.
