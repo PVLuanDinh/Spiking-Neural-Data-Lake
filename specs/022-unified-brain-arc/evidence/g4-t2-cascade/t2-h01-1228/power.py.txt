@@ -1,0 +1,32 @@
+"""Power of a control on H01's kernel, from wiring draws alone: U = the first unit drawing a witness (in r7 every first drawn
+witness solved at its own unit, 7 of 7 counted and 9 of 9 practice solves), read by the frozen contrast and MIN_LIVE."""
+import sys; sys.path.insert(0, sys.argv[1])  # the folder holding cover.py
+import json,math,zlib,numpy as np, cover as c
+from snn_data_lake.infra.paired_statistic import contrast
+wp,x,d=c.wp,c.x,c.d
+def haz(kernel,n,m,b,seed):
+    a,cc,sg,lam,rho=c.KERNELS[kernel]; shape,conn=wp.mixture_shape(a,cc,sg,lam),np.array(wp.CONN_PROB); lw=wp.population(d.witness_layer(),1)
+    cl,_=c.disc(2*m,seed,rho); sh,shl=c.disc(n-2*m,seed^zlib.crc32(b"g4d/sheet"),rho); g,gl=c.disc(b,seed^zlib.crc32(b"g4d/grown"),rho)
+    pos,lay=np.vstack([cl,sh]),np.r_[np.full(2*m,lw),shl]; perm=np.random.default_rng(seed).permutation(n); o=[]
+    for p in(pos,pos[perm]):
+        w=shape(np.hypot(*(g[:,None]-p[None]).transpose(2,0,1)))*conn[gl][:,lay]; h=w[:,:2*m].sum(1)/w.sum(1); o.append(1-(1-h)**2)
+    return o
+rng=np.random.default_rng(7); memo={}; BAR=0
+def met(dd):
+    k=tuple(sorted(dd))
+    if k not in memo: memo[k]=contrast("d",[float(v) for v in k],bar=BAR).met
+    return memo[k]
+def T(h): 
+    r=rng.random(len(h))<h; return int(r.argmax())+1 if r.any() else len(h)+1
+for kernel,n,m,b in [("r7 planted",1000,1,64)]+[("H01",n,m,b) for n in(4000,16000) for m in(1,4) for b in(64,128)]:
+    H=[haz(kernel,n,m,b,s) for s in c.SEEDS]; out={}
+    for S,BAR in((8,1.895),(16,1.7531)):
+        ok=sep=0; tot=0
+        for _ in range(3000):
+            q=[H[i] for i in rng.integers(0,32,S)]; u=[(T(a),T(z)) for a,z in q]
+            live=sum(a<=b for a,_ in u)>=S/2; tot+=sum(min(z,b)+min(a,b) for a,z in u)/S
+            sep+=live and met([z-a for a,z in u])
+        out[S]=round(sep/3000,3); 
+    memo.clear()
+    # core-hours: 12.2 s a unit (counted run: 8.6 core-h / units run); 4 censored cells + CORRECT + SHUFFLED
+    print(kernel,n,m,b,out,"mean units CORRECT+SHUF",round(tot/3000,1),"core-h per 8 seeds",round(8*(3*b+tot/3000)*12.2/3600,1),flush=True)
