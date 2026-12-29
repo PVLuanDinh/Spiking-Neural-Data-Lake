@@ -1226,6 +1226,36 @@ class Held:
     item: tuple | None = None  # (problem id, seed), where the limited check can read it (row G11)
 
 
+def _held_lessons_refusal(ledger, owner, problem, growth_fix, held):
+    """G3 memory units, 2026-12-28 (A and B, joint): why `problem` may not be posed beside the problems it
+    holds, or None. A plain unit is judged on the first epoch only, and a problem with fillers draws new
+    texts in every one. A memory unit is judged on the lessons the seed gives, so those must be the ones
+    the held problem was bound with."""
+    from snn_data_lake.growth.growth_loop import MEMORY_SOURCES
+    from snn_data_lake.readout.taught_problems import MEMORY_PROBLEMS, PROBLEMS, growth_problem
+
+    source = growth_fix.get("source") if type(growth_fix) is dict else None
+    if MEMORY_SOURCES.get(source, ("static",))[0] == "static":
+        solved = (p for p in ledger.problem_ids() if ledger.ledger(p).state == "SOLVED")
+        for pid in sorted({*(held or {}), *solved} - {problem.id, "percept"}):
+            if getattr({**PROBLEMS, **MEMORY_PROBLEMS}.get(pid), "kind", None) == "if":
+                return (
+                    f"HELD_FILLERS: {problem.id!r} grows plain units, which are not judged on every "
+                    f"lesson of {pid!r}"
+                )
+        return None
+    for pid in held or {}:
+        factory = owner._g9_actors[pid].factory
+        bound = (factory.get("engine_binding") or {}).get("schedule")
+        lessons = type(bound) is list and [
+            [[[t.text, t.role, t.label] for t in episode] for episode in epoch]
+            for epoch in growth_problem(pid).teach_epochs(factory["seed"], len(bound))
+        ]
+        if not bound or bound != lessons:
+            return f"HELD_SCHEDULE: {pid!r} was not bound with its own program's lessons"
+    return None
+
+
 def _held_state(learner):
     """What a held problem's `read` reads: the learner's `held_state` where it names one (the posed
     adapter, whose `learner` is the CHAT learner, never the taught one), else the arm's `learner`."""
@@ -1460,7 +1490,7 @@ class Grower:
         if loop.get("attempt_first"):  # row G9's order: recorded for the same reason
             # a trial opens on a grown batch; an attempt with none is unruled, but for a memory source: it
             # reads the lessons already taught, so nothing grows before the first attempt, which runs in
-            # a trial of its own as an exam's do (awaits A and B's word)
+            # a trial of its own as an exam's do (A and B, 2026-12-28)
             if held and problem_id not in MEMORY_GROWTH_PROBLEMS:
                 raise AdmissionRefused(
                     "G9_ATTEMPT_FIRST_HELD: attempt_first is posed without held="
@@ -1799,6 +1829,9 @@ class Grower:
         if why is not None:
             raise AdmissionRefused(why)
         self._refuse_live_home()
+        why = _held_lessons_refusal(ledger, owner, problem, growth_fix, loop.get("held"))
+        if why is not None:
+            raise AdmissionRefused(why)
         before = ledger.values
         if before is not None and before != taught_values():
             raise AdmissionRefused(

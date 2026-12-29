@@ -490,6 +490,51 @@ def test_a_discarded_first_attempt_pauses_and_the_next_run_tries_it_again(monkey
             b.close()
 
 
+def test_three_first_attempts_that_lose_a_held_item_end_the_problem(monkeypatch):
+    """Reviewers E and B: the same lessons would lose it again. Another cause doesn't count."""
+    pid = "i.S1C0.f16"
+    with home.throwaway_home():
+        b = _brain(port=True)
+        try:
+            _beside_solved(b, monkeypatch, "alif", (False,) * 4)
+            with monkeypatch.context() as m:
+                m.setattr(
+                    b.grower.problems[pid].learner, "trial_fault", lambda: ("concurrent", "x")
+                )
+                assert b.grower.run(pid).reason == gl.FIRST_DISCARDED
+            monkeypatch.setattr(b.grower, "_retention_loss", lambda _: {"ii.xor": [0]})
+            reasons = [b.grower.run(pid).reason for _ in range(4)]  # the fourth tries nothing
+            assert reasons == [gl.FIRST_DISCARDED] * 2 + [gl.FIRST_REFUSED] * 2
+            trials = [r for r in b.grower.ledger.events() if r.get("kind") == gr.TRIAL_KIND]
+            assert [bool(r["lost"]) for r in trials] == [False, True, True, True]
+            assert b._g9_actors[pid].teaches == 0
+        finally:
+            b.close()
+
+
+def test_a_pose_beside_lessons_that_silence_cannot_judge_is_refused_by_name(brain):
+    """A and B, 2026-12-28: plain units beside fillers, and a held problem's own schedule."""
+    from test_posed_trial_grower import _args
+
+    ledger = brain.grower.ledger
+    fix = {"source": "memory.alif.v1"}
+    xor, f16, f64 = (tp.resolve(p) for p in ("ii.xor", "i.S1C0.f16", "i.S1C0.f64"))
+    ask = lambda *a: gr._held_lessons_refusal(ledger, brain, *a)  # noqa: E731
+    assert "HELD_FILLERS" in ask(xor, None, {f16.id: None})
+    assert "HELD_FILLERS" in ask(f64, {"source": "memory.static.v1"}, {f16.id: None})
+    assert ask(f64, None, {xor.id: None}) is None
+    problem, kw = _args(brain, "ii.xor")
+    with pytest.raises(gr.AdmissionRefused, match="HELD_FILLERS"):
+        brain.grower.pose_taught(brain, problem, **kw, held={f16.id: None})
+    brain.grower.pose_taught(brain, problem, **kw)
+    assert ask(f16, fix, {xor.id: None}) is None
+    bound = brain._g9_actors["ii.xor"].factory["engine_binding"]["schedule"]
+    bound[0].reverse()
+    assert "HELD_SCHEDULE" in ask(f16, fix, {xor.id: None})
+    bound.clear()
+    assert "HELD_SCHEDULE" in ask(f16, fix, {xor.id: None})
+
+
 def test_a_stop_between_the_two_attempts_leaves_no_growth_to_the_next_run(monkeypatch):
     """The old retry rule, named here because growth comes second: one attempt, no units."""
     pid = "i.S1C0.f16"
