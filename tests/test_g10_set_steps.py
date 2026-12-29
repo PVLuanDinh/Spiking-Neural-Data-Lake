@@ -941,8 +941,6 @@ def test_a_run_keeps_its_setting_at_every_start(brain, monkeypatch):
             "SET_RANK_DIFFERS",
         ),
         ({"rank": {"rule": "refits"}, "pick_sets": None}, "SHARED_SETTING"),
-        ({"piece": 40}, "SHARED_SETTING.*pieces"),
-        ({"saved": True}, "SHARED_SETTING.*limited check"),
     ],
 )
 def test_a_wrong_rank_or_setting_is_refused_before_anything_is_written(brain, settings, why):
@@ -1041,3 +1039,183 @@ def test_an_attempt_that_quiet_v1_ends_early_is_one_whole_fit(brain, monkeypatch
     assert _teach(brain, quiet="quiet.v1").state == "SOLVED", _end(brain)
     ran = [r["epochs"] for r in ss._rows(brain.grower.ledger, NEW, ss.TRY_KIND)]
     assert not left and all(1 < n < 25 for n in ran), ran
+
+
+# ---- practice in pieces, and the limited check of saved answers ----------------------------------
+
+
+class _Practice:
+    """NEW's run as night practice makes it, `size` lessons or texts a piece."""
+
+    def __init__(self, brain, size=9, **settings):
+        self.brain = brain
+        self.night = sh.Pieces(lambda b: _teach(b, piece=size, **settings), size)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.night.stop()  # its waiting thread would keep the brain in memory
+
+    def go(self, until=None, between=lambda: None):
+        """Piece after piece to the end, or until `until()` holds between two: then True."""
+        self.night(self.brain)
+        while self.night.running:
+            if until is not None and until():
+                return True
+            between()
+            self.night(self.brain)
+        return False
+
+
+def _in(brain, part, step=1, attempt=1, lessons=5):
+    """Whether the run stands inside the ranking, or that attempt's lessons, or its commit."""
+    ledger, trial = brain.grower.ledger, brain._g9_trial
+    starts = ss._rows(ledger, NEW, ss.START_KIND)
+    if not starts:
+        return False
+    if part == "rank":
+        return starts[-1]["part"] == "rank" and not ss._rows(ledger, NEW, ss.RANK_KIND)
+    here = starts[-1]["part"] == "try" and (starts[-1]["step"], starts[-1]["attempt"]) == (
+        step,
+        attempt,
+    )
+    taught = 0 if trial is None else sum(json.loads(o)["op"] == "teach" for o, _ in trial["ops"])
+    asked = trial is not None and "asked" in trial
+    if here and trial is not None and taught == 8:
+        trial["asked"] = True  # the ops are counted again from 0 when the commit repeats them
+    return here and lessons <= taught < 8 and asked == (part == "commit")
+
+
+@pytest.mark.parametrize("name", ["kept", "grown"])
+@pytest.mark.parametrize("settings", [{"piece": 9}, {"piece": 9, "saved": True}, {"saved": True}])
+def test_in_pieces_or_with_the_limited_check_a_run_ends_as_it_does_without(
+    brain, whole, monkeypatch, name, settings
+):
+    left = _plan(monkeypatch, {"kept": KEPT, "grown": GROWN}[name])
+    before = {p: _answers(brain, p) for p in OLD}
+    if "piece" not in settings:
+        _teach(brain, **settings)
+    else:
+        seen = []
+
+        def live():
+            brain.tick()
+            seen.append(_in(brain, "rank"))
+
+        with _Practice(brain, settings["piece"], saved=settings.get("saved", False)) as practice:
+            practice.go(between=live)
+        assert sum(seen) > 10  # the ranking is no long wait
+    assert not left and _result(brain) == whole[name], _end(brain)
+    assert {p: _answers(brain, p) for p in OLD} == before
+    assert (brain._g9_saved is not None) == settings.get("saved", False)
+
+
+def test_the_limited_check_finds_an_earlier_answer_that_a_kept_set_moved(brain, monkeypatch):
+    _plan(monkeypatch, [*FOUR, *["pass"] * 9])
+    _earlier_answer(monkeypatch, brain)
+    assert _teach(brain, saved=True).state == "UNSOLVED"
+    assert "TRY_ANSWER_CHANGED" in _end(brain)[1] and not _heard_units(brain)
+
+
+PLACES = {
+    "in the ranking": ("rank", 0, 0, 4),
+    "in a set's lessons": ("try", 1, 2, 5),
+    "in the commit": ("commit", 2, 4, 10),
+}
+
+
+@pytest.mark.parametrize("kill", [False, True])
+@pytest.mark.parametrize("place", PLACES)
+def test_a_stop_between_two_pieces_loses_only_the_attempt_it_is_in(
+    brain, whole, monkeypatch, place, kill
+):
+    part, step, attempt, asked = PLACES[place]
+    with _Practice(brain, 1) as practice:
+        with monkeypatch.context() as m:
+            left = _plan(m, KEPT)
+            assert practice.go(lambda: _in(brain, part, step, attempt))
+            assert len(KEPT) - len(left) == asked
+        if not kill:
+            practice.night.stop()
+        with _next(brain) as again, _Practice(again, 50) as more:
+            _plan(monkeypatch, KEPT[asked - (part == "commit") :])
+            more.go()
+            assert _result(again) == whole["kept"], _end(again)
+            out = sh.outcome(again, NEW)
+            assert out["restarts"] == ["stopped" if kill else "paused"]
+            assert out.get("pauses_in_one_trial") == (None if kill or part == "rank" else 1)
+            # a finished attempt's lessons were not taught in vain
+            assert (0 < out["taught_again"] <= 8) == (part != "rank")
+
+
+def test_practice_goes_on_while_attempts_are_finished_and_stops_when_none_is(brain, monkeypatch):
+    def pause(at, where, asked, size=1):
+        with monkeypatch.context() as m, _Practice(at, size) as practice:
+            _plan(m, KEPT[asked:])
+            assert practice.go(lambda: _in(at, *where))
+
+    with ExitStack() as later:
+        for where, asked in (("rank",), 0), (("try", 1, 1), 4), (("try", 1, 2), 4), (("rank",), 0):
+            if where == ("rank",) and asked == 0 and ss._rows(brain.grower.ledger, NEW, "set_rank"):
+                break
+            pause(brain, where, asked)
+            brain = later.enter_context(_next(brain))
+        for _ in range(sh.STARTS_WITHOUT_ATTEMPT):  # the start before these finished one
+            pause(brain, ("try", 1, 2), 5)
+            brain = later.enter_context(_next(brain))
+        rows = len(brain.grower.ledger.rows())
+        with pytest.raises(LedgerError, match="PIECES_TOO_SMALL"), _Practice(brain, 1) as practice:
+            practice.go()
+        assert len(brain.grower.ledger.rows()) == rows
+        with _Practice(brain, 50) as practice:
+            left = _plan(monkeypatch, KEPT[5:])
+            practice.go()
+        assert not left and brain.grower.ledger.ledger(NEW).state == "SOLVED"
+
+
+def _drops(m, brain, times):
+    """A chat turn that moves a solved problem lands in the first `times` commits of a set."""
+    from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter as Adapter
+
+    real, calls = Adapter.trial_commit, []
+
+    def commit(self, body):
+        if "step" in body["report"] and len(calls) < times:
+            calls.append(1)
+            raise RuntimeError("G9_TRIAL_DISCARDED (concurrent): a chat turn landed")
+        return real(self, body)
+
+    m.setattr(Adapter, "trial_commit", commit)
+    return calls
+
+
+def test_in_pieces_an_attempt_that_a_chat_turn_dropped_is_made_again(brain, whole, monkeypatch):
+    calls = _drops(monkeypatch, brain, 2)
+    left = _plan(monkeypatch, [*KEPT, "pass", "pass"])
+    with _Practice(brain, 50) as practice:
+        practice.go()
+    assert len(calls) == 2 and not left and _result(brain) == whole["kept"], _end(brain)
+    starts = [r for r in ss._rows(brain.grower.ledger, NEW, ss.START_KIND) if r["part"] == "try"]
+    assert len({json.dumps([r["step"], r["attempt"], r["block"]]) for r in starts[-3:]}) == 1
+
+
+def test_in_pieces_a_brain_that_is_never_left_alone_ends_the_run_by_name(brain, monkeypatch):
+    calls = _drops(monkeypatch, brain, 99)
+    _plan(monkeypatch, [*FOUR, *["pass"] * 99])
+    with _Practice(brain, 50) as practice:
+        practice.go()
+    assert len(calls) == ss.DROPS and "TRY_DROPPED" in _end(brain)[1]
+    assert not _heard_units(brain)
+
+
+def test_in_pieces_an_offer_that_does_not_fit_is_refused_before_anything_is_written(
+    brain, monkeypatch
+):
+    """A list goes on to a second problem, and the one offer of this home no longer fits it:
+    that must not end the problem for good."""
+    monkeypatch.setattr(brain, "_g9_solved_sets", lambda but=None: {})
+    rows = len(brain.grower.ledger.rows())
+    with pytest.raises(pp.PosedRefused, match="SET_OFFER_DIFFERS"), _Practice(brain) as practice:
+        practice.go()
+    assert len(brain.grower.ledger.rows()) == rows and NEW not in brain.grower.ledger.problem_ids()

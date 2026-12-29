@@ -3933,6 +3933,7 @@ class CanonicalGrowthAdapter:
             pool = reservoir_fork(twin.reader.reservoir_of())
             turn = [(text, "probe", None)]
             rows.append(twin._turn_features(pool, turn, twin.reader.learner.tau, {})[0])
+            practice_rest(self._engine_binding["owner"])
         return np.array(rows, float), list(self._labels)
 
     def four_refits(self, epochs, folds=None, given=None):
@@ -3965,9 +3966,11 @@ class CanonicalGrowthAdapter:
                         **masks,
                     }
                     twin.effect(value, event_id=f"{n}-{i}")
-            right.append(
-                sum(twin.read_held([[t, "probe", None]]) == truth[t] for t in sorted(fold))
-            )
+                    practice_rest(self._engine_binding["owner"])
+            right.append(0)
+            for t in sorted(fold):
+                right[-1] += twin.read_held([[t, "probe", None]]) == truth[t]
+                practice_rest(self._engine_binding["owner"])
         return right
 
 

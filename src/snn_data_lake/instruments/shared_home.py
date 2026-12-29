@@ -1,11 +1,13 @@
 """Several five-word problems in one brain (specs/022-unified-brain-arc/evidence/
 g3-five-word-shared-home-DESIGN-1223.md r3, signed by A and B). Throwaway homes only, off by default.
 Built so far: the ledger marker of amendment (p), the pose and the run of one problem. No seed is claimed
-here. `offer_sets` names the sets a problem posed with `pick_sets` may be given (G10's set grant)."""
+here. `offer_sets` names the sets a problem posed with `pick_sets` may be given (G10's set grant);
+`offer_sets_to` does so for each new problem of a practice list."""
 
 import contextlib
 import copy
 import functools
+import hashlib
 import json
 import math
 import os
@@ -184,6 +186,36 @@ def offer_sets(brain, left_out=()):
     ledger.record_event(row)
 
 
+def offer_sets_to(brain, problem_id):
+    """The `set_offer` record of one new problem of a practice list (5.0's addition of 2026-12-29): every
+    solved problem's own set, none left out. Until the problem is bound, one that no longer fits is replaced
+    by a new one that names it; after that a second one is refused. Practice only: `require_judged` refuses
+    such a home, and a home with the exam's one record takes none of these."""
+    from snn_data_lake.readout import posed_problem as pp
+    from snn_data_lake.substrate.home import assert_not_live_home
+
+    ledger = brain.grower.ledger
+    assert_not_live_home(os.path.dirname(os.path.realpath(ledger._store._bin.path)))
+    offers = [r for r in ledger.events() if r.get("kind") == pp.SET_OFFER_KIND]
+    if any(r.get("v") != 2 for r in offers):
+        raise LedgerError("SET_OFFER_KINDS: this home has the exam's one offer record")
+    if brain._g9_refused:
+        raise LedgerError(
+            f"SET_OFFER_WAITS: {sorted(brain._g9_refused)} must be learned again first"
+        )
+    if problem_id in brain._g9_actors:
+        raise LedgerError(f"SET_OFFER_TWICE: {problem_id!r} is posed already")
+    old = [r for r in offers if r["problem_id"] == problem_id][-1:]
+    row = {"kind": pp.SET_OFFER_KIND, "v": 2, "problem_id": problem_id}
+    row["offered"] = brain._g9_solved_sets(but=problem_id)
+    if old and old[0]["offered"] == row["offered"]:
+        return
+    if old:
+        row["replaces"] = hashlib.sha256(json.dumps(old[0], sort_keys=True).encode()).hexdigest()
+    pp.check_own_offer(row)
+    ledger.record_event(row)
+
+
 def mark_report_only(brain):
     """This home is for a report-only arm of G10's exam (5.5): a problem may be given more than one set
     here, and no judged read takes it. Never undone."""
@@ -195,10 +227,20 @@ def mark_report_only(brain):
     ledger.record_event({"kind": REPORT_ONLY_KIND, "v": 1})
 
 
+def _own_offers(ledger):
+    """The offers made to one problem each, as a practice list makes them."""
+    from snn_data_lake.readout.posed_problem import SET_OFFER_KIND
+
+    return [r for r in ledger.events() if r.get("kind") == SET_OFFER_KIND and r.get("v") == 2]
+
+
 def require_judged(brain):
-    """What a judged read of G10's exam asks first: this brain never carried the report-only setting."""
+    """What a judged read of G10's exam asks first: this brain never carried the report-only setting, and
+    its offer is the exam's, not a practice list's."""
     from snn_data_lake.readout.posed_problem import REPORT_ONLY_KIND
 
+    if _own_offers(brain.grower.ledger):
+        raise LedgerError("PRACTICE_OFFER_HOME: no judged read on a home of a practice list")
     if any(r.get("kind") == REPORT_ONLY_KIND for r in brain.grower.ledger.events()) or any(
         a.picks_every_set() for a in brain._g9_actors.values()
     ):
@@ -385,9 +427,11 @@ def _reached(brain, problem_id, start):
 
 
 def _attempts(ledger, problem_id):
-    """0 also for a problem that is not opened: its first start may end before the pose."""
+    """0 also for a problem that is not opened: its first start may end before the pose. A finished ranking
+    of the sets and each finished attempt with one (G10) count too: a stop never undoes them."""
     known = problem_id in ledger.problem_ids()
-    return ledger.ledger(problem_id).attempts if known else 0
+    sets = sum(len(_rows(ledger, problem_id, k)) for k in (set_steps.RANK_KIND, set_steps.TRY_KIND))
+    return ledger.ledger(problem_id).attempts + sets if known else 0
 
 
 def _trial_goes_on(ledger, problem_id):
@@ -575,6 +619,14 @@ def outcome(brain, problem_id):
     crashes = sum(r["cause"] == CRASH for r in _rows(ledger, problem_id, FAULT_KIND))
     picks = any(r.get("pick_sets") for r in _rows(ledger, problem_id, START_KIND))
     ends = [r.get("reason") for r in ledger._problem_rows(problem_id) if r["op"] == "state"]
+    tried = set_steps.summary(ledger, problem_id) if picks else {}
+    mine = [r["offered"] for r in _own_offers(ledger) if r["problem_id"] == problem_id]
+    if mine:  # with more sets a lucky pass is likelier; "failed" is said of the offered sets only
+        tried |= {
+            "sets_offered": len(mine[-1]),
+            "set_attempts": sum(len(s["wrong"]) for s in tried.get("steps", ())),
+            "sets_solved_later": sorted({*brain._g9_solved_sets(but=problem_id)} - {*mine[-1]}),
+        }
     if rec.state == "SOLVED":
         result = "passed"
     elif crashes >= 2:
@@ -595,7 +647,7 @@ def outcome(brain, problem_id):
             r["problem_id"] == problem_id and r["unit_id"] in held for r in ledger.units()
         ),
         "batches_lost": len(lost),
-        **(set_steps.summary(ledger, problem_id) if picks else {}),
+        **tried,
         # more than five in one trial, so with no attempt between, are for A and B to see; no end
         **({"pauses_in_one_trial": max(map(paused.count, paused))} if paused else {}),
         **({"lessons": _point(brain, problem_id)[1], "taught_again": sum(again)} if again else {}),
@@ -669,10 +721,6 @@ def teach(
     )
     if pick_sets is not None and (exam != "exam.v2" or core is not None):
         raise LedgerError(f"SHARED_SETTING: {pick_sets!r} needs exam.v2 and no training core")
-    if pick_sets is not None and (piece is not None or saved):  # neither was built for a gift
-        raise LedgerError(
-            f"SHARED_SETTING: {pick_sets!r} runs without pieces and the limited check"
-        )
     if pick_sets is None and rank is not None:
         raise LedgerError("SHARED_SETTING: `rank` orders sets, and no `pick_sets` was asked")
     if pick_sets is not None:
@@ -726,12 +774,17 @@ def teach(
         start = len(_rows(ledger, problem_id, START_KIND))
         path = _reach_path(ledger, problem_id)
 
-        def note(lessons):
+        def write(lessons):
             with open(path + ".new", "w", encoding="ascii") as f:
                 f.write(json.dumps([start, rows, lessons, round(clock() - launched, 3)]))
             os.replace(path + ".new", path)  # whole or not at all
+
+        def note(lessons):
+            write(lessons)
             practice_rest(brain)
 
+        if piece is not None and pick_sets is not None:
+            write(_point(brain, problem_id)[1])  # the finished attempt before took nothing back
         return note
 
     def crashed(exc, cause=CRASH):
@@ -758,8 +811,18 @@ def teach(
     # A+B 2026-12-27: a void end voids its home, with or without the core, until it is lifted
     if (void := void_row(ledger)) is not None:
         return ended(CORE_VOID, refusal=void["refusal"])
-    if pick_sets is not None and rank["rule"] == "given":  # also before anything is written
-        set_steps.check_rule(rank, problem_id, brain._g9_set_offer(problem_id))
+    own_offer = pick_sets is not None and bool(_own_offers(ledger))
+    if own_offer and pick_sets == PICK_EVERY_SET:
+        raise LedgerError("SHARED_SETTING: every set at once is for the exam's report only")
+    if pick_sets is not None and (rank["rule"] == "given" or piece is not None or own_offer):
+        # also before anything is written: at night an offer that no longer fits must end no problem
+        try:
+            sets = brain._g9_set_offer(problem_id)
+        except PosedRefused as exc:  # on a practice list: an offered set is gone for good (5.2)
+            if not str(exc).startswith("SET_OFFER_CHANGED"):
+                raise
+            return ended(REFUSED, refusal=f"{type(exc).__name__}: {exc}")
+        set_steps.check_rule(rank, problem_id, sets)
     if saved and brain._g9_saved is None:  # refused before anything is written
         brain.saved_reads_on()
     if not saved and brain._g9_saved is not None:
@@ -920,7 +983,8 @@ def night_practice(
     2027-02-28 unless a list run uses it). `relearn`: a night that finds refused problems teaches one of them its
     saved lessons again (`Brain.relearn_posed`) and does nothing else (P3: off; gone by 2027-02-28 with it).
     `combine`: a problem that two solved ones explain gets a group that hears their answers (`combined_skill`),
-    before anything is grown for it."""
+    before anything is grown for it. With `pick_sets` each new problem first gets its own offer of the solved
+    problems' sets (`offer_sets_to`)."""
     from snn_data_lake.instruments import combined_skill
     from snn_data_lake.readout.posed_problem import PosedRefused
     from snn_data_lake.readout.taught_problems import GS_PROBLEMS
@@ -984,6 +1048,12 @@ def night_practice(
             fresh = not before and not ledger.run_ended(pid)  # a void end may stand without a start
             if combine and fresh and combined_skill.combine(brain, pid, seed):
                 return
+            if (
+                settings.get("pick_sets") == PICK_SETS
+                and pid not in brain._g9_actors
+                and not ledger.run_ended(pid)
+            ):
+                offer_sets_to(brain, pid)  # each new problem its own
             teach(brain, pid, seed, exam=exam, source=source, floor=floor, piece=piece, **settings)
             if len(_rows(ledger, pid, START_KIND)) > before:
                 ends = [r.get("reason") for r in ledger._problem_rows(pid) if r["op"] == "state"]

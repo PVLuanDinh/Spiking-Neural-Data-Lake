@@ -6,12 +6,13 @@ Growth's own loop makes the four attempts of step 0. `run` is called between the
 first batch: it ranks the offered sets, then gives each in turn on a copy of the brain (a trial), and
 keeps only the attempt that passes a step. `check_tried` is what the first batch needs on record."""
 
+import functools
 import hashlib
 import itertools
 import json
 import random
 
-from snn_data_lake.growth.growth_loop import EXAM_TRIES, LedgerError, level_passed
+from snn_data_lake.growth.growth_loop import EXAM_TRIES, LedgerError, level_passed, practice_rest
 
 #: the ledger rows of this file. A start row with no result after it is an attempt that was stopped
 START_KIND, RANK_KIND, TRY_KIND = "set_start", "set_rank", "set_try"
@@ -21,6 +22,9 @@ RANK_RULES = {
     "given": {"first", "picked"},
 }  # and what each needs
 QUARTERS = 4
+#: practice in pieces: how often a chat turn may drop one attempt before the run ends by name, as many
+#: as growth's own discarded trials
+DROPS = 2 * EXAM_TRIES
 
 
 def _need(ok, why):
@@ -239,6 +243,7 @@ def _rank(loop, sets, rule, start):
         for p, ids in sets.items():
             right = learner.four_refits(lessons, [frozenset(q) for q in dealt], {p: ids})
             scores[p] = [sum(right), _margin(*learner.lines_with({p: ids}))]
+            practice_rest(learner._require_engine()[0]["owner"], long=True)
         order = sorted(scores, key=lambda p: (-scores[p][0], -scores[p][1], p))
         row |= {"quarters": _digest(dealt), "scores": scores}
     ledger.record_event({**row, "order": order})
@@ -315,7 +320,8 @@ def _earlier_same(owner, problem_id, given):
 
 
 def _commit(loop, grower, report):
-    """The trial goes into the saved brain, `report` inside the bracket's closing record."""
+    """The trial goes into the saved brain, `report` inside the bracket's closing record. False: a chat
+    turn dropped it, in practice in pieces, where the brain lives on during a commit."""
     owner, pid = loop.learner._require_engine()[0]["owner"], loop.problem_id
     given = sorted(u for ids in report["sets"].values() for u in ids)
     _need(
@@ -327,15 +333,27 @@ def _commit(loop, grower, report):
         kept = grower._guard_retention(loop, loop.epochs, report["passed"])
     finally:
         loop.step_report = None
-    _need(
-        grower._concurrent(pid) == dropped,
-        "TRY_DROPPED: a chat turn reached the brain at the commit, so the attempt was not kept",
-    )
+    if grower._concurrent(pid) != dropped:
+        _need(
+            owner._practice_rest is not None,
+            "TRY_DROPPED: a chat turn reached the brain at the commit, so the attempt was not kept",
+        )
+        return False
     _need(kept, "TRY_ANSWER_CHANGED: the attempt was right, but an earlier answer changed")
+    return True
+
+
+def _undisturbed(make):
+    """`make`'s answer, once it is not None (a chat turn dropped what it made): the same lessons again."""
+    for _ in range(DROPS):
+        if (made := make()) is not None:
+            return made
+    raise LedgerError(f"TRY_DROPPED: chat turns reached the brain in {DROPS} makes of one attempt")
 
 
 def _attempt(loop, grower, step, place, given, earlier, every, start):
-    """One attempt of a step; True when it was the one that passes it (then it is in the saved brain)."""
+    """One attempt of a step; True when it was the one that passes it (then it is in the saved brain).
+    None: a chat turn dropped it, in practice in pieces."""
     learner, pid, attempt = loop.learner, loop.problem_id, len(earlier) + 1
     owner = learner._require_engine()[0]["owner"]
     number = block(step if every else place, attempt, every)
@@ -348,6 +366,8 @@ def _attempt(loop, grower, step, place, given, earlier, every, start):
     fault = learner.trial_fault()
     if fault is not None:
         grower._guard_retention(loop, loop.epochs, False)  # it names, records and raises today's
+        if fault[0] == "concurrent" and owner._practice_rest is not None:
+            return None
         raise LedgerError(f"TRY_TRIAL_FAULT: {fault[1]}")
     check = learner.last_check
     row = {
@@ -368,7 +388,8 @@ def _attempt(loop, grower, step, place, given, earlier, every, start):
         learner.trial_discard()
         return False
     row |= {"passed": True, "earlier": earlier, "check": check}
-    _commit(loop, grower, row)
+    if not _commit(loop, grower, row):
+        return None
     loop.book(True)
     return True
 
@@ -416,13 +437,18 @@ def run(loop, grower, rule, code):
             _check_step(rows, step, given, place, every)
             rights = [not r["wrong"] for r in rows]
             while step_passed(rights) is None:
-                if _attempt(loop, grower, step, place, given, rights, every, start):
+                one = (loop, grower, step, place, given, rights, every, start)
+                if _undisturbed(functools.partial(_attempt, *one)):
                     return True
                 rights.append(not learner.last_check["wrong"])
     check_tried(ledger, pid, sets, every)
     start("grow")
     if every and sets and not kept:  # report only: its new units stand beside every set
-        learner.trial_open()
-        _give(owner, pid, sets)
-        _commit(loop, grower, {"passed": False, "sets": sets})
+
+        def give_all():
+            learner.trial_open()
+            _give(owner, pid, sets)
+            return _commit(loop, grower, {"passed": False, "sets": sets}) or None
+
+        _undisturbed(give_all)
     return False
