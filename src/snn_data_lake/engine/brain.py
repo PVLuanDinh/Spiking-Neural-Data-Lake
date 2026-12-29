@@ -8248,6 +8248,7 @@ class Brain:
                 actors.clear()
                 actors.update(restaged)
                 staged._g9_carriers = self._g9_carrier_map(actors)
+                self._g9_joined_untaught = pid
         if pid in self._g9_refused:
             # never applied to a refused actor; the event stays in the lake for `relearn_posed`
             entry = self._g9_refused[pid]
@@ -8331,6 +8332,12 @@ class Brain:
                 actors[pid] = actor
         else:
             _need(pid in actors, "effect before actual posed owner binding")
+            _need(
+                self._g9_joined_untaught is None
+                or op not in ("teach", "correct", "correct_rule", "correct_rule_undo"),
+                f"SHARED_ADMIT_REPLAY_OWNER_REFUSED: {pid} was taught beside units of "
+                f"{self._g9_joined_untaught}, whose reader is refused and whose lessons are not repeated",
+            )
             actor = actors[pid]
             with actor.population.judging():  # decided when the row was written
                 answer = actor.effect(value, event_id=event["event_id"])
@@ -9030,7 +9037,8 @@ class Brain:
         def check(actor):
             if not solved:
                 reads = pp.relearn_reads(actor, None, rest)
-                asked.append([[a, label] for a, label in reads if a != label])
+                texts = pp.exam_texts(actor)
+                asked.append([[t, a, y] for t, (a, y) in zip(texts, reads, strict=True) if a != y])
                 return len(reads), len(asked[-1])
             return pp.relearn_check(actor, said if comp else None, rest) if exam else (0, 0)
 
@@ -9064,7 +9072,11 @@ class Brain:
         try:
             rights = stand._relearn_lessons(problem_id, rows, shared, check, said, at_solve)
             done = stand._g9_actors[problem_id]
-            if not solved and shared is not None and stand._g9_population is not None:
+            if (
+                (not solved or entry["skipped"])
+                and shared is not None
+                and stand._g9_population is not None
+            ):
                 # its own return weights learn with it, and the lessons since the last save are in none today
                 shared = self._relearn_weights(shared, stand._g9_population, done.segment_ids())
             today = None if shared is None else pp.GrownPopulation.from_state(shared)
@@ -9084,7 +9096,7 @@ class Brain:
             if recorded and not solved:
                 # the record may start later (a batch that was paid and never joined), and a stop may
                 # have come before the row of the last one
-                was, n = [[w[1:] for w in row["wrong"]] for row in recorded], len(recorded)
+                was, n = [row["wrong"] for row in recorded], len(recorded)
                 _need(
                     was in (asked[-n:], asked[-n - 1 : -1]),
                     f"RELEARN_ATTEMPTS: the exams on record had {[len(w) for w in was]} wrong answers, now "
@@ -9130,7 +9142,9 @@ class Brain:
         must |= {i for i, turns in enumerate(texts) if turns in fixed}  # with its newest answer
         lost = sorted(i for i in must if not (i < len(saved) and saved[i]))
         stand._g9_actors = {problem_id: tried}
-        value = {"problem_id": problem_id, "attempts": rights} | ({} if solved else {"open": True})
+        value = {"problem_id": problem_id, "attempts": rights}
+        if not solved:  # how many exams were compared: [on record, in the journal]
+            value["open"] = [len(recorded), len(asked)]
         value["saved"] = [sum(saved), len(saved)]
         same = None
         if digests and not comp:
@@ -9168,7 +9182,7 @@ class Brain:
             value["check"] = [wrong, read] if solved else None
             if not passed or lost or groups:
                 value |= {"lost": lost, "groups": groups}
-                if value.pop("open", False):
+                if value.pop("open", None):
                     value |= {"why": "RELEARN_HEARD", "saved": None}
                 self._g9_mark_append({"op": "relearn_failed", **value, **at})
                 _need(
@@ -9180,7 +9194,7 @@ class Brain:
             population, chat = self._g9_population, self._g9_chat_digest()
             kept = None
             if population is not None and shared != population.state():
-                # an unsolved one's own return weights, taken back if this ends before its row
+                # its own return weights, taken back if this ends before its row
                 kept, population.learned.weights = population.learned.weights, []
                 population.learned.weights += shared["learned"]["weights"]
                 start["population"] = self._g9_sha(shared)
@@ -9317,8 +9331,8 @@ class Brain:
         return out
 
     def _relearn_heard(self, population):
-        """The solved problems whose held answers would change on `population` (a state): today's units with an
-        unsolved problem's own return weights learned again."""
+        """The solved problems whose held answers would change on `population` (a state): today's units with a
+        problem's own return weights learned again."""
         from snn_data_lake.growth.growth_loop import practice_rest
 
         solved = [p for p, a in self._g9_actors.items() if a.reader.solved is not None]
@@ -9358,6 +9372,7 @@ class Brain:
         stand._g9_answers, stand._g9_tripwired = {}, []
         stand._g9_port_counts = copy.deepcopy(self._g9_port_counts)
         stand._g9_bracket_skip = set()  # its rows are left out already
+        stand._g9_joined_untaught = None
         stand._g9_carrier_map = lambda actors, bind=False: {}  # nothing is saved, so none is built
         stand._g9_birth_records = lambda: born
         stand._g9_mark_append = None  # not callable: a stand-in writes no row
@@ -12272,6 +12287,9 @@ class Brain:
         self._g9_bracket_own = False
         self._g9_bracket_ids = []
         self._g9_bracket_skip = set()
+        self._g9_joined_untaught = (
+            None  # at this boot units joined whose refused owner skips its lessons
+        )
         self._g9_closed_commits = {}
         self._g9_trial_counts = {"bracket_ops_skipped": 0}
         # open brackets this boot could not abandon (no home write lock): every posed op is

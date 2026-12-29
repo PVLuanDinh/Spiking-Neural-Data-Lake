@@ -11,6 +11,7 @@ from test_combined_skill import again as opened
 from test_combined_skill import ready, right  # noqa: F401
 from test_g3_shared_home import ONE, SEED, TWO, Stop
 from test_g9_posed_actor import _tamper_behaviour
+from test_g10_set_grant import THREE
 from test_g10_set_steps import brain, start  # noqa: F401
 from test_night_practice import _made, _night
 from test_r2_replay_hydration import _close_for_restart
@@ -79,7 +80,9 @@ def _grown(monkeypatch, passes, stop=None):
                     )
                     made = _killed(made, pid)
                     row = made.relearn_posed(pid)
-                    assert row["open"] and row["check"] is None and not made._g9_refused
+                    on_record, in_journal = row["open"]
+                    assert on_record <= in_journal <= on_record + 1
+                    assert row["check"] is None and not made._g9_refused
                     now = made._g9_actors[pid]
                     assert now.reader.solved is None and now.state_dict() == was
                     back = made._g9_population.learned
@@ -113,7 +116,8 @@ def test_an_unsolved_problem_comes_back_and_is_solved_as_if_nothing_had_happened
     assert [r for k, r in enumerate(again) if r not in again[:k]] == read
 
 
-def test_another_wrong_answer_than_on_record_refuses_it_once(monkeypatch):
+@pytest.mark.parametrize("what", ["none wrong", "another text"])
+def test_another_wrong_answer_than_on_record_refuses_it_once(monkeypatch, what):
     small._small(monkeypatch)
     with home.throwaway_home():
         made = gc.make(SEED)
@@ -130,7 +134,9 @@ def test_another_wrong_answer_than_on_record_refuses_it_once(monkeypatch):
             def other(self, pid):
                 out = [dict(r) for r in rows(self, pid)]
                 first = next(r for r in out if r["op"] == "attempt")
-                first["check"] = {**first["check"], "wrong": []}
+                (_, *rest), *more = first["check"]["wrong"]
+                wrong = [] if what == "none wrong" else [["another text", *rest], *more]
+                first["check"] = {**first["check"], "wrong": wrong}
                 return out
 
             before = made._relearn_state()
@@ -170,10 +176,7 @@ def test_units_that_joined_after_the_last_good_save_join_without_their_reader(mo
                 people = made._g9_population.state()
                 was = made._g9_actors[TWO].state_dict()
                 one = small._answers(made, ONE)
-                made._r2_close("killed", RuntimeError("killed"))
-                _close_for_restart(made)
-                assert home.save_state("interaction_learner.json", kept)
-                _tamper_behaviour(TWO)
+                _back(made, kept, TWO)
                 made = gc.make(SEED)
                 assert made._r2_fault is None and list(made._g9_refused) == [TWO]
                 now = made._g9_population.state()
@@ -188,10 +191,62 @@ def test_units_that_joined_after_the_last_good_save_join_without_their_reader(mo
             made.close()
 
 
+def _back(made, kept, pid):
+    """The process dies, the older save `kept` is what is left, and `pid`'s reader fails in it."""
+    made._r2_close("killed", RuntimeError("killed"))
+    _close_for_restart(made)
+    assert home.save_state("interaction_learner.json", kept)
+    _tamper_behaviour(pid)
+
+
+@pytest.mark.parametrize("then", ["nothing", "another lesson"])
+def test_an_old_save_from_before_the_units_and_the_solve(monkeypatch, then):
+    """Reviewer B: the solved problem's own return weights are in no save, so they come from its
+    lessons. Another problem that was taught beside those units still stops the whole start."""
+    small._small(monkeypatch)
+    with home.throwaway_home():
+        made = gc.make(SEED)
+        sh.mark(made.grower.ledger)
+        try:
+            with monkeypatch.context() as m:
+                _exams(m, {ONE: 9, TWO: 9, THREE: 9})
+                sh.teach(made, ONE, SEED)
+                if then != "nothing":
+                    sh.pose(made, THREE, SEED)
+                with m.context() as at, pytest.raises(Stop):
+                    small._stop(at, "mid lessons", TWO, 8 * 2 + 3)
+                    sh.teach(made, TWO, SEED)
+                assert made._flush_interaction_learner()
+                _close_for_restart(made)
+                kept = home.load_state("interaction_learner.json")
+                made = gc.make(SEED)
+                assert sh.teach(made, TWO, SEED).state == "SOLVED"
+                people = made._g9_population.state()
+                was = made._g9_actors[TWO]._learner_mark()
+                if then != "nothing":
+                    with m.context() as at, pytest.raises(Stop):
+                        small._stop(at, "mid lessons", THREE, 3)
+                        sh.teach(made, THREE, SEED)
+                _back(made, kept, TWO)
+                made = gc.make(SEED)
+                if then != "nothing":
+                    assert "SHARED_ADMIT_REPLAY_OWNER_REFUSED" in str(made._r2_fault)
+                    return
+                assert made._r2_fault is None and list(made._g9_refused) == [TWO]
+                m.setattr(pp, "relearn_check", lambda *_: (8, 0))  # its verdict was set by the test
+                row = made.relearn_posed(TWO)
+                assert "open" not in row and row["same_as_solved"]
+                assert made._g9_actors[TWO]._learner_mark() == was
+                assert made._g9_population.state() == people
+        finally:
+            made.close()
+
+
 def _all_right(monkeypatch):
     """The exam verdicts are planned in this fixture, so the check is too."""
     monkeypatch.setattr(pp, "relearn_check", lambda *_: (8, 0))
     monkeypatch.setattr(pp, "relearn_reads", lambda *_: [("GOAL", "GOAL")] * 8)
+    monkeypatch.setattr(pp, "exam_texts", lambda *_: ["a text"] * 8)
 
 
 def test_a_problem_solved_with_another_one_s_units_comes_back(brain, monkeypatch):  # noqa: F811

@@ -191,13 +191,16 @@ repeated every night.
   than in the journal is refused.
 - A set that was kept but whose solve row is missing: the one exam in the closing commit.
 - **Not compared:** a half-done attempt, and a problem without a growth exam or without a finished attempt. Its next real
-  exam judges the reader, as it would have anyway. The row says so: `open: true`, `check: null`.
+  exam judges the reader, as it would have anyway.
+- The row says how much was compared: `open: [exams on record, exams in the journal]`, with `check: null`. `[0, n]` means
+  nothing was compared (B).
 - **A combined problem that a night was still teaching** comes back without a check, because it has no mark yet. The night
   then finishes the lessons, asks its exam and marks it, all as usual. Its parts must be here (`RELEARN_PARTS`).
 
-**Its own return weights.** For a solved problem they are frozen and today's are right. An unsolved one's still learn,
-and the lessons after the last save are in none of today's. So the weights that end in its own units come from the
-stand-in. If that changes a number of today's population, every solved problem's saved answers and drive are taken on a
+**Its own return weights.** For a solved problem they are frozen and today's are right, unless this start skipped rows of
+it: then its units may have joined with start weights (7.3) and been frozen so (B). An unsolved one's still learn, and
+the lessons after the last save are in none of today's. So for an unsolved problem, and for a solved one with skipped
+rows, the weights that end in its own units come from the stand-in. If that changes a number of today's population, every solved problem's saved answers and drive are taken on a
 copy before and after (`held_output_record`, the check of a shared admission). Any change: `relearn_failed` with
 `why: RELEARN_HEARD` and the names. The swap then puts the reader and these weights in together, and `RELEARN_SWAP` expects
 exactly that population. If anything fails before the row, the old weights go back.
@@ -211,10 +214,14 @@ If the last good save is older than a shared admission and that problem's reader
 in the lake, its units, feed and attachments from the admit row, through the same label contract and the same prefix
 check as every admission. The reader stays refused. Which of the units' outputs may learn is the reader's matter and is
 not decided here; `relearn_posed` takes it from the admission itself. Nothing changes for a home whose readers all load.
+**One limit (B): if another problem was taught or corrected after such an admission,** its lessons would be repeated beside
+units with start weights, and it would silently become another reader. Then the whole start refuses as before, by the
+old name. This is counted within one start only; a save taken after it ends it.
 
 ### 7.4 Tests
 Written, **not run**: Luan asked for no tests until 9 PM on Dec 28 (Chicago). An unsolved problem stopped in an attempt,
 before an exam, before its row, after a batch and beside a solved problem, each compared with the run without a stop
-(weights, population, every exam as read, the solve); a changed record; units that joined after the last good save; a
+(weights, population, every exam as read, the solve); a changed record (none wrong, and another text with the same answers); units that joined after the last good save, unsolved
+and solved, and with another problem taught beside them; a
 problem solved with a given set, and one whose units were given; a kept set without its solve row; a combined problem
 that a night was still teaching.

@@ -340,7 +340,13 @@ def _relearn_ok(value):
     early = value["op"] == "relearn_failed" and "why" in value  # it ended before its check
     if value["op"] == "relearn" and "open" in value:  # an unsolved problem has passed no check yet
         value = dict(value)
-        if value.pop("open") is not True or value.get("check", 0) is not None:
+        compared = value.pop("open")  # exams: [on record, in the journal]
+        if (
+            type(compared) is not list
+            or len(compared) != 2
+            or not all(map(_count, compared))
+            or value.get("check", 0) is not None
+        ):
             return False
         value["check"] = [0, 1]
     if early:
@@ -5725,6 +5731,15 @@ def pair_reads(actor, silenced=()):
             }
         )
     return rows
+
+
+def exam_texts(actor):
+    """The texts of the growth exam that `actor`'s binding names, in the exam's order."""
+    from snn_data_lake.readout import taught_problems as tp
+
+    problem = tp.growth_problem(actor.factory["problem_id"])
+    items = tp.exam_items(problem, actor.factory["seed"], growth_exam(actor.factory))
+    return [tp.combo_text(problem.family, item) for item in items]
 
 
 def relearn_reads(actor, said=None, rest=lambda: None):
