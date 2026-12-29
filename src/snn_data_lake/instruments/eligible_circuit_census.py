@@ -1372,7 +1372,7 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "PASSING",
         "",
         "caches read again from what they copy; a count of this process",
-        "_g9_fixed_digests _g9_birth_cache _g9_tripwired _g9_actors.reader.learner._g9_reader_clipped",
+        "_g9_fixed_digests _g9_birth_cache _g9_tripwired* _g9_actors.reader.learner._g9_reader_clipped",
     ),
     (
         "PASSING",
