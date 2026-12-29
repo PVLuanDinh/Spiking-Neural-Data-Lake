@@ -302,6 +302,9 @@ GS_COMBOS = tuple(itertools.product(range(6), repeat=3))  # 216 word groups, fou
 GS_EXAM, GS_HELD, GS_TEACH, GS_SHARED = 32, 24, 32, 72  # groups
 GS_TRIES = 30  # earlier problems a home can hold, each with a taught block of its own; ten until 2026-12-28
 GS_NEW = "q"  # the new problem's slot
+GS_OWN = "own"  # gs.<slot>.own: a problem whose rule the owner says (`readout/own_lessons.py`)
+#: own problem -> (a weak reference to the brain that holds its lines, {text: 0 or 1}); one list for a process
+OWN_ANSWERS = {}
 #: amendment (p) 7: a reader's 64 attempts of 25 epochs each, every one a new fit; 4 + 15 batches x 4
 GS_ATTEMPTS, GS_FIT_EPOCHS = 64, 25
 #: the ten even splits of a place's six words, each and its opposite once: the three "odd" ones
@@ -899,8 +902,18 @@ def _gs_label(kind, place, split):
     return label
 
 
+def _own_label(pid):
+    def label(*item):
+        if pid not in OWN_ANSWERS:
+            raise KeyError(f"OWN_UNSAID: no brain of this process holds the answers of {pid}")
+        return OWN_ANSWERS[pid][1][item]
+
+    return label
+
+
 #: `gs.<slot>.<kind><place 3-5>.<split>`: a CLOSED list like GF_PROBLEMS, posed on a (p)-marked ledger only.
 #: Slots t0-t29 are the earlier problems, in p and q kinds; slot q is the new one, which may also be p xor q.
+#: Beside them one `own` name for each of the 30 slots, dated 2026-12-29 (A + B).
 GS_PROBLEMS = {
     pid: Problem(pid, "combo", family=GS, labelling=_gs_label(kind, place, split))
     for slot in (*(f"t{k}" for k in range(GS_TRIES)), GS_NEW)
@@ -908,6 +921,9 @@ GS_PROBLEMS = {
     for place in range(3)
     for split in range(len(GS_SPLITS))
     for pid in (f"{GS}.{slot}.{kind}{place + 3}.{split}",)
+} | {
+    pid: Problem(pid, "combo", family=GS, labelling=_own_label(pid))
+    for pid in (f"{GS}.t{k}.{GS_OWN}" for k in range(GS_TRIES))
 }
 #: G3 memory units (docs/handoff/g3-memory-units-1228/DESIGN-1228.md, A+B 2026-12-28): a CLOSED list beside
 #: the registry, posed with a memory source only (growth_loop.MEMORY_GROWTH_PROBLEMS). At 256 fillers the

@@ -702,6 +702,8 @@ REGIONS = {
         "posed_path",
         # rule correction (2026-12-28): the owner's line, from chat or command, to correct_posed / correct_rule; takes nothing on the live home
         "corrections",
+        # 2026-12-29: problems of the owner's own, taught by rules they say; night practice in throwaway homes only, off by default
+        "own_lessons",
         # PROMOTED from reasoning/brain_adapters/ 2026-08-12 (#10 lane 4c): the ONE live-tick
         # percept readout (feedback alignment + fixed-random L6, no weight transport) --
         # engine/brain.py constructs it lazily on every real percept; numpy-only, CORE tier.

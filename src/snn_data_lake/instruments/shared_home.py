@@ -924,6 +924,7 @@ def night_practice(
     relearn=False,
     combine=False,
     hidden=False,
+    own=False,
     **settings,
 ):
     """The brain's `night_practice` argument: each night teaches one whole problem of the list, in its order.
@@ -940,11 +941,16 @@ def night_practice(
     before anything is grown for it. `hidden`, with `combine`: a problem that no old answer explains, but two simple
     steps do, has these taught first, one a night, and is combined out of them (`hidden_step`); with a
     `Picker(apart=48)` from so many lessons on, else once it holds all of them. With `pick_sets` each new
-    problem first gets its own offer of the solved problems' sets (`offer_sets_to`)."""
+    problem first gets its own offer of the solved problems' sets (`offer_sets_to`). `own`: the problems whose rule the
+    owner said (`readout/own_lessons.py`) go before the listed ones that nobody has begun, each once all its texts
+    have an answer."""
     from snn_data_lake.engine.brain import RELEARN_STATE
-    from snn_data_lake.instruments import combined_skill, hidden_step
+    from snn_data_lake.instruments import combined_skill, curiosity_pick, hidden_step
+    from snn_data_lake.readout import own_lessons
     from snn_data_lake.readout.posed_problem import PosedRefused
     from snn_data_lake.readout.taught_problems import GS_PROBLEMS
+
+    listed = tuple(problems)
 
     def night(brain):
         if not brain._g9_port_mode:
@@ -987,8 +993,10 @@ def night_practice(
             pid = void["problem_id"]
             raise RuntimeError(f"NIGHT_NOT_READY: {pid} ended void, so this home is void")
         # growth would end that problem for good
-        if why := hidden_step.slot_taken(ledger, problems):
+        if why := hidden_step.slot_taken(ledger, listed):
             raise RuntimeError(f"NIGHT_NOT_READY: {why}")
+        mine = own_lessons.tonight(brain, seed) if own else []
+        problems = [*mine, *listed]
         if ledger.flat_rule() is None:
             mark(ledger)
         begun = combined_skill.begun(ledger)
@@ -997,6 +1005,8 @@ def night_practice(
         started = [r["problem_id"] for r in ledger.events() if r.get("kind") == START_KIND]
         started = [*begun, *started]
         if picker is not None:  # a picked one may have been stopped before its first start
+            for pid in mine:
+                curiosity_pick.arrive(brain, pid, seed, curiosity_pick._all_lessons(pid, seed))
             started += picker.hold(brain, problems, seed)
         else:  # another brain's picker in this process may have left them with few lessons
             for pid in {*started, *problems} & GS_PROBLEMS.keys():
@@ -1044,7 +1054,19 @@ def night_practice(
         raise ValueError("APART_ALONE: a problem is taken apart by hidden=True")
     if relearn and settings.get("saved"):  # the last full read's row holds the reader it had before
         raise ValueError("RELEARN_SAVED: `saved` would take a relearned reader for a missed change")
-    return night if piece is None else Pieces(night, piece)
+    if (
+        own and exam != "exam.v2"
+    ):  # with fewer exam texts a reader that always says the same could pass
+        raise ValueError("OWN_EXAM: the owner's own problems need exam.v2")
+
+    def night_and_tell(brain):
+        night(brain)
+        own_lessons.tell(brain)
+
+    out = night_and_tell if own else night
+    out = out if piece is None else Pieces(out, piece)
+    out.listed, out.own = listed, seed if own else None  # what a line of the owner is answered with
+    return out
 
 
 def main():

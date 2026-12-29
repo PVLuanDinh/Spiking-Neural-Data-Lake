@@ -12508,6 +12508,9 @@ class Brain:
                 self._r2_supported(live)
                 staged = self._r2_fresh_learner(live)
                 self._g9_store = self._g9_build_store()  # BEFORE the scan and the staged replay
+                from snn_data_lake.readout.own_lessons import open_home
+
+                open_home(self, self._g9_store.events())  # the live home has no such row
                 # coupling, one site: the lock file is named from the path the store ACTUALLY opened
                 from snn_data_lake.substrate.binlog import owner_lock_path
 

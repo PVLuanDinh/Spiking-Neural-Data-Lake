@@ -26,6 +26,7 @@ import math
 
 from snn_data_lake.instruments.combined_skill import FOUND_KIND, TRY_KIND, _heard, recipes
 from snn_data_lake.instruments.curiosity_pick import _all_lessons, beyond_luck
+from snn_data_lake.readout import own_lessons
 from snn_data_lake.readout import taught_problems as tp
 
 #: every one-step rule of the closed list: p or q, a place, a split
@@ -69,6 +70,7 @@ def free_slots(ledger, problem_id, listed):
     """From the last down: a later list begins at the first."""
     taken = _slots({*listed, *ledger.problem_ids(), problem_id})
     taken |= _slots({s for r in _found(ledger) for s in r["steps"]})
+    taken |= _slots(own_lessons.named(ledger.events()))  # also one that isn't whole yet (B)
     return [f"t{n}" for n in reversed(range(tp.GS_TRIES)) if f"t{n}" not in taken]
 
 
@@ -194,7 +196,12 @@ def waits(brain, problem_id, seed):
 
 
 def slot_taken(ledger, listed):
-    """Why this list can't be learned in this home, or None: a step took the slot of one of its problems."""
+    """Why this list can't be learned in this home, or None: a step, or a problem of the owner's own, took the slot
+    of one of its problems."""
+    for pid in listed:
+        for own in own_lessons.named(ledger.events()):
+            if own != pid and _slots([pid]) & _slots([own]):
+                return f"LIST_SLOT: {pid}: the owner's own problem {own} has its slot"
     steps = {s for r in _found(ledger) for s in r["steps"]} & set(ledger.problem_ids())
     for pid in listed:
         for step in sorted(steps - {pid}):
