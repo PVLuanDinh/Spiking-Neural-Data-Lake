@@ -761,6 +761,26 @@ def test_a_refusal_ends_the_problem_by_name_at_once(brain, monkeypatch):
         brain.close()
 
 
+def test_beside_a_solved_problem_refused_at_the_restart_a_new_one_is_refused_not_crashed(
+    brain, monkeypatch
+):
+    """Reviewer D: ONE has no reader then. `pose` says so by name; it was a KeyError, so a crash."""
+    from test_g9_posed_actor import _tamper_behaviour
+    from test_r2_replay_hydration import _close_for_restart
+
+    _solve_first(brain, monkeypatch)
+    _close_for_restart(brain)
+    _tamper_behaviour(ONE)
+    brain = gc.make(SEED)
+    try:
+        assert list(brain._g9_refused) == [ONE] and ONE not in brain._g9_actors
+        assert sh.teach(brain, TWO, SEED).state == "UNSOLVED"
+        got = sh.outcome(brain, TWO)
+        assert (got["result"], got["restarts"]) == ("brain lost", [])
+    finally:
+        brain.close()
+
+
 def test_a_problem_with_a_batch_lost_to_a_stop_never_reads_as_its_whole_allowance(
     small, monkeypatch
 ):

@@ -230,6 +230,8 @@ def pose(
     problem, grower, epochs = tp.GS_PROBLEMS[problem_id], brain.grower, tp.GS_FIT_EPOCHS
     ledger = grower.ledger
     solved = _solved(ledger, problem_id)
+    if lost := [p for p in solved if p not in brain._g9_actors]:  # nothing can be held against it
+        raise LedgerError(f"SOLVED_REFUSED: {lost} was solved and has no reader in this process")
     factory, kw = _start_factory(brain, problem_id, seed)
     practice_rest(brain, long=True)
     kw["teach_schedule"] = tuple(
