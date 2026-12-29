@@ -8363,9 +8363,15 @@ class Brain:
         from snn_data_lake.readout.taught_problems import growth_refusal
 
         known = {u.unit_id for actor in actors.values() for u in actor.units}
-        known |= self._g9_refused_unit_ids()
+        new = [r for r in value["birth_rows"] if r["unit_id"] not in held]
+        away = self._g9_refused_unit_ids()
+        if (
+            value["problem_id"] in self._g9_refused
+        ):  # its birth records name this row's units already
+            away -= {r["unit_id"] for r in new}
+        known |= away
         require_admissible(
-            [r for r in value["birth_rows"] if r["unit_id"] not in held],
+            new,
             resolve_problem=lambda p: growth_refusal(p) is None,
             known_unit=lambda uid: uid in known,
         )
@@ -9306,7 +9312,11 @@ class Brain:
         if units[-1] == "grant":
             commits = self._g9_closed_commits.get(problem_id) or [{"report": {}}]
             step = commits[-1]["report"].get("step")
-            return step, [] if step is None else [step["check"]]
+            if (
+                step is None or "check" not in step
+            ):  # every set given at once: no attempt came with it
+                return None, []
+            return step, [step["check"]]
         ledger = getattr(getattr(self, "grower", None), "ledger", None)
         exams = []
         for row in ledger._problem_rows(problem_id) if ledger is not None else ():

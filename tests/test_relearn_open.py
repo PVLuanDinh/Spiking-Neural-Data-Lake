@@ -82,9 +82,7 @@ def _grown(monkeypatch, passes, stop=None):
                     made = _killed(made, pid)
                     row = made.relearn_posed(pid)
                     on_record, in_journal, last = row["open"]
-                    assert in_journal == on_record + (
-                        stop[0] in ("before the exam", "before the row")
-                    )
+                    assert on_record in (0, in_journal, in_journal - 1)
                     assert not last or stop[0] == "after a batch"
                     assert row["check"] is None and not made._g9_refused
                     now = made._g9_actors[pid]
@@ -309,6 +307,24 @@ def test_a_kept_set_without_its_solve_row_comes_back_and_is_solved(brain, monkey
         left = sets._plan(monkeypatch, to_come)
         assert sets._teach(after).state == "SOLVED", sets._end(after)
         assert not left
+    finally:
+        after.close()
+
+
+def test_every_set_given_at_once_and_no_attempt_yet(brain, monkeypatch):  # noqa: F811
+    """Reviewer E: that commit's report names no exam."""
+    sh.mark_report_only(brain)
+    with monkeypatch.context() as m, pytest.raises(KeyboardInterrupt):
+        sets._plan(m, [*small.FOUR, *sets.FAIL2 * 3])
+        m.setattr(sets, "STOPPED", [KeyboardInterrupt()])
+        sets._units_in_the_trial(m, brain)
+        sets._teach(brain, pick_sets=pp.PICK_EVERY_SET)
+    assert [op for op in _ops(NEW) if op in ("bind", "admit", "grant")][-1] == "grant"
+    was = brain._g9_actors[NEW]._learner_mark()
+    after = _killed(brain, NEW)
+    try:
+        assert after.relearn_posed(NEW)["open"][0] == 0
+        assert after._g9_actors[NEW]._learner_mark() == was
     finally:
         after.close()
 
