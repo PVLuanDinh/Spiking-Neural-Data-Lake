@@ -16,6 +16,8 @@ the grid readers. vrls had one with its old start, on i.S1C0 with 16 fillers and
 only; vrls160 has one there too (row 3) and is not live. Turning the
 mask on also needs its own ask to Luan.
 
+Added 2026-12-29 (reviewer B), row 3: 0.936 is for four filler words at one fixed length. With 24 filler words it is 0.822 in practice (g5-leak-vrls160-1228/BLOCK-RESULT-1228.md).
+
 Corrected 2026-12-25 (reviewer A): row 1 called R "the rank-code reader a live bind carries". At main ff35cfead a live home can
 make no new posed bind with any reader: READER_RULE_LIVE asks for label_margin_v1, and READER_RULE_DORMANT refuses it there.
 What is owed does not change.
