@@ -245,7 +245,7 @@ def test_price_keeps_aa_and_redraw_cpu_apart(ok):
             {"role": "aa-before", "generation": 0, "solved": True, "ticks": 1, "cpu_s": 7.0}
         )
     lines = _read(res)[0]
-    assert any("A/A and redraw sittings (apart): g0 7.000" in x for x in lines)
+    assert any("A/A, redraw and live sittings (apart): g0 7.000" in x for x in lines)
     assert any(
         "LOOP: examinee CPU s per seed by generation, EXAM and KEEP sittings: g0 1.500" in x
         for x in lines

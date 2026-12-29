@@ -625,7 +625,9 @@ def step_price(ctx):
         lines.append(f"{arm}: examinee CPU s per seed by generation, EXAM and KEEP sittings: {per}")
         if apart:
             per = ", ".join(f"g{g} {c / n:.3f}" for g, c in sorted(apart.items()))
-            lines.append(f"{arm}: examinee CPU s per seed, A/A and redraw sittings (apart): {per}")
+            lines.append(
+                f"{arm}: examinee CPU s per seed, A/A, redraw and live sittings (apart): {per}"
+            )
         kinds = ", ".join(f"{k} {t / n:.1f}" for k, t in sorted(fork.items())) or "none"
         lines.append(
             f"{arm}: fork ticks per seed by kind (A/A, redraw, live priced apart): {kinds}"

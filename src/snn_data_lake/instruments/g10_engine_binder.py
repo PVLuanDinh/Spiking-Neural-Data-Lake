@@ -1285,7 +1285,11 @@ class EngineBinder:
                     raise BinderRefused(f"generation {g}: the exam copy holds a later decision")
                 raw = {}
                 row = self._sit("exam", g, p, copy, {FROM_RECORD: True, **values}, raw=raw)
-                eg.examinee_result(raw["returncode"], raw["stderr"])
+                try:
+                    eg.examinee_result(raw["returncode"], raw["stderr"])
+                except eg.CrossingVoid as why:  # as in `keep`: the run's VOID, durable
+                    self.void = f"SEED VOID: {p}: {why}"
+                    raise BinderRefused(self.void) from why
                 row.update(trained_under=dict(values), examined_under=dict(values))
                 self.engine._count_sitting(row)
                 rows.append(row)

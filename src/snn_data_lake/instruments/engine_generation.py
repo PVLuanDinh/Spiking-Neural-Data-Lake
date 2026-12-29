@@ -1241,7 +1241,7 @@ class CarriedLakeEngine:
             sitting.attempts.append({"epochs": epochs, "solved": solved})
             return solved
 
-        from snn_data_lake.growth.grower import REFUSAL_KIND, AdmissionRefused
+        from snn_data_lake.growth.grower import AdmissionRefused
 
         adapter.attempt, state, refused = charged, None, None
         try:
@@ -1252,15 +1252,7 @@ class CarriedLakeEngine:
             state, refused = "REFUSED", str(exc)
         finally:
             del adapter.attempt
-        # T6c (A+B): a taught_refusal row that was NOT rolled back voids this seed in every instrument
-        void = [
-            r
-            for r in ledger.events()
-            if r.get("kind") == REFUSAL_KIND and r.get("rolled_back") is False
-        ]
-        if void:
-            self.void = void[0]
-            raise EngineRefused(f"VOID seed {self.seed}: taught_refusal not rolled back: {void[0]}")
+        self._void_on_refusal(ledger, EngineRefused)
         solved = state == "SOLVED"
         out = {
             "solved": solved,
@@ -1278,6 +1270,15 @@ class CarriedLakeEngine:
         self.ticks["training"] += self.budget.spent
         self.budget = None
         return out
+
+    def _void_on_refusal(self, ledger, error):
+        """T6c (A+B): a taught_refusal row that was NOT rolled back voids this seed in every instrument."""
+        from snn_data_lake.growth.grower import REFUSAL_KIND
+
+        for r in ledger.events():
+            if r.get("kind") == REFUSAL_KIND and r.get("rolled_back") is False:
+                self.void = r
+                raise error(f"VOID seed {self.seed}: taught_refusal not rolled back: {r}")
 
     def _run_shared(self, sitting, ledger):
         """One `gs.` problem to its end under `shared_home.teach`, which has its own allowance: B must cover
@@ -1299,6 +1300,7 @@ class CarriedLakeEngine:
             )
 
         rec = sh.teach(brain, pid, sitting.seed, **self._bind_arg.setting)
+        self._void_on_refusal(ledger, StreamEnded)
         out = sh.outcome(brain, pid)
         if out["result"] == sh.CORE_VOID:
             self.void = f"{pid}: {sh.CORE_VOID}"

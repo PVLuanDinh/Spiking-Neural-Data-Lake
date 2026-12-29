@@ -726,6 +726,29 @@ def test_red_a_served_sitting_that_crashed_or_voided_is_a_seed_void(monkeypatch)
         assert me.sittings == []
 
 
+def test_red_a_crossing_in_the_arms_own_exam_is_a_durable_seed_void(monkeypatch):
+    """Reviewer C, 2026-12-29: as in `keep`. A plain crash stays the fault it was."""
+    from contextlib import nullcontext
+    from types import SimpleNamespace as NS
+
+    monkeypatch.setattr(gb, "recorded", lambda copy: {"x": 1})
+    for rc, error in ((eg.EXIT_VOID, gb.BinderRefused), (1, eg.EngineRefused)):
+
+        def sit(*a, raw, rc=rc, **k):
+            raw.update(returncode=rc, stderr=eg.VOID_PREFIX + "crossed")
+            return {}
+
+        me = NS(
+            _ids=lambda role, g: ["p"],
+            engine=NS(exam_copy=lambda g: nullcontext("copy")),
+            _sit=sit,
+            void=None,
+        )
+        with pytest.raises(error, match="SEED VOID: p: crossed" if rc == eg.EXIT_VOID else None):
+            gb.EngineBinder._sit_exam(me, 0, {"x": 1})
+        assert me.void == ("SEED VOID: p: crossed" if rc == eg.EXIT_VOID else None)
+
+
 def test_red_a_dense_sitting_without_a_served_pose_refuses_before_the_examinee(monkeypatch):
     seen = _serve(monkeypatch, _good())
     with pytest.raises(gb.BinderRefused, match="needs a served pose"):

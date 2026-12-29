@@ -936,6 +936,24 @@ def test_red_a_lost_brain_is_taught_no_further_problem(root, monkeypatch):
         assert asked == [one] and len(_log(e, "ended")) == 1
 
 
+def test_red_a_refusal_that_was_not_rolled_back_voids_a_shared_stream(root, monkeypatch):
+    """T6c, as `_run_taught` reads it (reviewer C, 2026-12-29): the stream ends with that name."""
+    from snn_data_lake.growth import grower
+
+    one, two = _ids()
+    monkeypatch.setattr(
+        grower.Grower,
+        "_taught_mismatch",
+        lambda self, pid, seg, trial=(): "planted" if pid == one and seg else None,
+    )
+    with _growing(root, monkeypatch, {one: 9, two: 9}) as e:
+        with pytest.raises(eg.StreamEnded, match="VOID seed .*not rolled back"):
+            eg.grow_stream(e, [[one], [two]])
+        assert e.void["rolled_back"] is False and _log(e, "row") == []
+        (ended,) = _log(e, "ended")
+        assert ended["why"].startswith("VOID seed")
+
+
 def test_red_a_grown_home_without_its_stream_is_not_started_from_zero(root, monkeypatch):
     one, two = _ids()
     with _growing(root, monkeypatch, {one: 9, two: 9}) as e:
