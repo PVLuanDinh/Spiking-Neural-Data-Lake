@@ -145,13 +145,15 @@ def _put(value, *path):
 
 @pytest.mark.parametrize(
     "change",
-    [_drop(k) for k in ("schema", "name", "line", "answer", "trust", "sources")]
+    [_drop(k) for k in ("schema", "name", "line", "answer", "trust", "reader", "sources")]
     + [_drop("sources", 0, k) for k in ("source", "says", "raw", "pages")]
     + [_drop("sources", 1, "pages", 1, k) for k in ("address", "fetched", "licence", "sha256")]
     + [
         _put("trusted", "trust"),
         _put("no", "answer"),
         _put("yes", "extra"),
+        _put(None, "reader"),
+        _put("signed", "reader"),
         _put("", "name"),
         _put("maybe", "sources", 0, "says"),
         _put("", "sources", 0, "raw"),
