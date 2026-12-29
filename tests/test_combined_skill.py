@@ -28,6 +28,35 @@ def says(brain, pid, item):
     )
 
 
+def explained_by_both(monkeypatch, brain, one, two):
+    """NEW: yes where the solved problems `one` and `two` both say yes, eight texts a split."""
+    # the small recipes are rough, so the texts are chosen by what they say: every pair twice
+    cells = {(a, b): [] for a in (0, 1) for b in (0, 1)}
+    for item in tp.combo_items(tp.GS_COMBOS):
+        cell = cells[says(brain, one, item), says(brain, two, item)]
+        if len(cell) < 6:
+            cell.append(item)
+        if all(len(c) == 6 for c in cells.values()):
+            break
+    deal = {
+        s: tuple(i for c in cells.values() for i in c[2 * n : 2 * n + 2])
+        for n, s in enumerate(("teach", "validation", "future"))
+    }
+    assert all(len(items) == 8 for items in deal.values())
+    both = set(cells[1, 1])
+    problem = tp.Problem(NEW, "combo", family=tp.GS, labelling=lambda *i: int(i in both))
+    real = tp.Problem._items  # not on the problem itself: a night puts its own list back
+    monkeypatch.setattr(
+        tp.Problem,
+        "_items",
+        lambda self, seed, split, *a: (
+            deal[split] if self.id == NEW else real(self, seed, split, *a)
+        ),
+    )
+    monkeypatch.setitem(tp.GS_PROBLEMS, NEW, problem)
+    monkeypatch.setitem(tp.EXAM_PROBLEMS, NEW, problem)
+
+
 @pytest.fixture
 def ready(monkeypatch):
     """A brain that solved ONE and TWO by night, and a new problem: yes where both say yes."""
@@ -37,31 +66,7 @@ def ready(monkeypatch):
         brain = _made(sh.night_practice([ONE, TWO], SEED, **OLD))
         _night(brain)
         _night(brain)
-        # the small recipes are rough, so the texts are chosen by what they say: every pair twice
-        cells = {(a, b): [] for a in (0, 1) for b in (0, 1)}
-        for item in tp.combo_items(tp.GS_COMBOS):
-            cell = cells[says(brain, ONE, item), says(brain, TWO, item)]
-            if len(cell) < 6:
-                cell.append(item)
-            if all(len(c) == 6 for c in cells.values()):
-                break
-        deal = {
-            s: tuple(i for c in cells.values() for i in c[2 * n : 2 * n + 2])
-            for n, s in enumerate(("teach", "validation", "future"))
-        }
-        assert all(len(items) == 8 for items in deal.values())
-        both = set(cells[1, 1])
-        problem = tp.Problem(NEW, "combo", family=tp.GS, labelling=lambda *i: int(i in both))
-        real = tp.Problem._items  # not on the problem itself: a night puts its own list back
-        monkeypatch.setattr(
-            tp.Problem,
-            "_items",
-            lambda self, seed, split, *a: (
-                deal[split] if self.id == NEW else real(self, seed, split, *a)
-            ),
-        )
-        monkeypatch.setitem(tp.GS_PROBLEMS, NEW, problem)
-        monkeypatch.setitem(tp.EXAM_PROBLEMS, NEW, problem)
+        explained_by_both(monkeypatch, brain, ONE, TWO)
         monkeypatch.setattr(tp, "GS_FIT_EPOCHS", 25)
         held = [brain]
         yield held

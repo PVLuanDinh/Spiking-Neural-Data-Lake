@@ -147,7 +147,7 @@ def _checked(name, line, path):
     answer = json.loads(path.read_text(encoding="utf-8"))
     if answer is None:
         return None
-    record = make_web_record(name, line, answer.get("sources"))
+    record = make_web_record(name, line, answer.get("sources"), answer.get("reader", "none"))
     if record != answer:
         raise WebRecordRefused("not the question that was asked, or not what its sources say")
     return record

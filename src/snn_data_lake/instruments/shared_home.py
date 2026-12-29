@@ -24,7 +24,9 @@ from snn_data_lake.growth.grower import (
     taught_values,
 )
 from snn_data_lake.growth.growth_loop import (
+    CORE_VOID,
     EXAMS,
+    FLAT_SHARED_RULE,
     FLOOR_SOURCES,
     FLOOR_STOPPED,
     FLOOR_UNDONE,
@@ -32,10 +34,14 @@ from snn_data_lake.growth.growth_loop import (
     MACHINE_ERRNO,
     LedgerError,
     practice_rest,
+    void_row,
 )
+from snn_data_lake.growth.growth_loop import VOID_LIFTED as VOID_LIFTED
+from snn_data_lake.growth.growth_loop import lift_void as lift_void
 from snn_data_lake.instruments import growth_confirm as gc
 from snn_data_lake.instruments.growth_confirm import BUDGET_KIND, K_MAX
 from snn_data_lake.readout.posed_problem import PICK_EVERY_SET, PICK_SETS
+from snn_data_lake.substrate.home import save_state
 
 #: amendment (p) 9: one row for each start of a problem's teaching, and the two ends it adds
 START_KIND = "shared_start"
@@ -43,9 +49,6 @@ FAULT_KIND = "shared_fault"  # an error the program raised, written before it en
 PAUSE_KIND = "shared_pause"  # the brain was closed between two pieces of night practice
 CRASH, MACHINE_FAULT = "crash", "machine fault"
 BRAIN_LOST, REFUSED = "brain lost", "refused"
-#: the training core taught another state than the engine (A+B 2026-12-27): no answer about the brain
-CORE_VOID = "void: a fault of the training core"
-VOID_LIFTED = "shared_void_lifted"  # the one way back after such an end (`lift_void`)
 CORE_MISMATCH = ("G9_CORE_MISMATCH", "G9_TRIAL_MISMATCH", "G9_CORE_LIVE", "G9_CORE_EXAM")
 CRASHED_TWICE = "crashed twice"
 NO_PROGRESS = "no progress after two starts"
@@ -71,6 +74,19 @@ def _raised_in_core(exc):
 
 def mark(ledger):
     """G3 amendment (p): every `gs.` problem on `ledger` opens at the first budget. The marker's one writer."""
+    _refuse_mark(ledger)
+    ledger.mark_flat_shared()
+
+
+def mark_memory(ledger):
+    """G3 amendment (q): a memory problem, ii.xor or c1d on `ledger` opens at the first budget, whatever was
+    solved before it, and draws once. The marker's one writer. No live caller; goes by 2027-02-28."""
+    _refuse_mark(ledger)
+    ledger.mark_flat_memory()
+
+
+def _refuse_mark(ledger):
+    """Never on the live home, never on the growth confirmation's ledger."""
     from snn_data_lake.substrate.home import assert_not_live_home
 
     assert_not_live_home(os.path.dirname(os.path.realpath(ledger._store._bin.path)))
@@ -78,7 +94,6 @@ def mark(ledger):
         raise LedgerError(
             "FLAT_FIRST_ORDER: this ledger is the growth confirmation's (amendment (o))"
         )
-    ledger.mark_flat_shared()
 
 
 def _solved(ledger, problem_id):
@@ -93,70 +108,6 @@ def _solved(ledger, problem_id):
     if solved and not taught:  # N39 B3, F8: no reader joins a brain without units
         raise LedgerError("NO_UNIT_SET: no unit set, this brain is not usable as a start")
     return solved
-
-
-def _void_rows(ledger):
-    """Every void end that stands against this home: none was lifted after it."""
-    found = []
-    for row in ledger.rows():
-        if row.get("kind") == VOID_LIFTED:
-            found = []
-        elif row.get("reason") == CORE_VOID:
-            found.append(row)
-    return found
-
-
-def void_row(ledger):
-    """The first of `_void_rows`, else None."""
-    return next(iter(_void_rows(ledger)), None)
-
-
-def lift_void(brain, said):
-    """The way back for a brain after one void end, which else ends every later problem too (A+B 2026-12-27).
-    `said`: the owner's words that allow it; they stand in the row. Allowed once in a home's life, in a new
-    process (the fault closed the old one's learning), and only if the brain, as its journal rebuilt it, still
-    has every answer right that it had right when it solved each problem: the taught texts of the first epoch,
-    not the exam's, and answers, not weights. A solved problem without such a
-    record is refused by name. Problems already ended void stay ended. The home may practise again, but never counts
-    for a measured claim (reviewer F, 2026-12-28): what the faulty core taught earlier can answer right from
-    another state; the row says so. P3 disposition, dated 2026-12-28: no caller; gone or in use by 2027-02-28.
-    Returns the row."""
-    from snn_data_lake.growth.growth_loop import held_items
-    from snn_data_lake.readout.taught_problems import growth_problem
-
-    if not isinstance(said, str) or not said.strip():
-        raise LedgerError("VOID_WORDS: only the owner's own words lift a void end")
-    ledger = brain.grower.ledger
-    with brain._r2_lock:
-        voids = _void_rows(ledger)
-        if not voids:
-            raise LedgerError("VOID_NONE: no void end stands against this home")
-        if any(r.get("kind") == VOID_LIFTED for r in ledger.events()):
-            raise LedgerError("VOID_TWICE: one was lifted here before; this home stays void")
-        for name in ("_r2_fault", "_g9_refused", "_g9_unabandoned", "_g9_bracket", "_g9_trial"):
-            if getattr(brain, name, None):
-                raise LedgerError(f"VOID_NOT_READY: {name} is set; restart the brain first")
-        had, checked = brain.grower._solve_snapshots(), {}
-        for pid in (p for p in ledger.problem_ids() if ledger.ledger(p).state == "SOLVED"):
-            if pid not in had or pid not in brain._g9_actors:
-                raise LedgerError(f"VOID_UNCHECKED: nothing to compare {pid!r} with")
-            seed = brain._g9_actors[pid].factory["seed"]
-            now = held_items(brain, growth_problem(pid), seed)
-            if len(now) != len(had[pid]) or any(
-                was and not is_ for was, is_ in zip(had[pid], now, strict=True)
-            ):
-                raise LedgerError(f"VOID_LOST: {pid!r} lost answers it had; this home stays void")
-            checked[pid] = sum(map(bool, now))
-        row = {
-            "kind": VOID_LIFTED,
-            "problem_id": voids[0]["problem_id"],
-            "voids": [[v["problem_id"], v.get("refusal")] for v in voids],
-            "counts_for_a_claim": False,
-            "said": said,
-            "still_right": checked,
-        }
-        ledger.record_event(row)
-    return row
 
 
 def offer_sets(brain, left_out=()):
@@ -805,6 +756,9 @@ def teach(
         raise LedgerError(  # growth would teach beside them without checking their answers
             f"SHARED_MARKED_GROUP: {unheld} marked solved, but not on the ledger"
         )
+    # a trial would refuse beside a broken one, and that ends this problem for good though it did nothing
+    if moved := brain._g9_marked_groups_moved(sorted(groups), {}):
+        raise LedgerError(f"SHARED_GROUP_BROKEN: {moved}: mend it, then call again")
     if problem_id in brain.grower.problems:  # after an error in this process: write nothing
         raise LedgerError(f"SHARED_HELD: this process ran {problem_id!r}; go on in a new one")
     _solved(ledger, problem_id)
@@ -956,8 +910,7 @@ class Pieces:
 
 #: `Brain.relearn_posed` refuses these about one problem, before any lesson
 NOT_LEARNABLE = tuple(
-    f"RELEARN_{name}:"
-    for name in ("CHAT_HELD", "GROUP", "PARTS", "OPEN", "INSTALLED", "SETS", "SAME_AGAIN")
+    f"RELEARN_{name}:" for name in ("CHAT_HELD", "GROUP", "PARTS", "INSTALLED", "SAME_AGAIN")
 )
 
 
@@ -971,6 +924,7 @@ def night_practice(
     picker=None,
     relearn=False,
     combine=False,
+    hidden=False,
     **settings,
 ):
     """The brain's `night_practice` argument: each night teaches one whole problem of the list, in its order.
@@ -982,10 +936,13 @@ def night_practice(
     is then one whose lessons arrive over time. None = the list's order (P3: owner the architecture thread, gone by
     2027-02-28 unless a list run uses it). `relearn`: a night that finds refused problems teaches one of them its
     saved lessons again (`Brain.relearn_posed`) and does nothing else (P3: off; gone by 2027-02-28 with it).
+    One that can't be, or fails its check, is no fault: `state()` names it, and the next night takes the next one.
     `combine`: a problem that two solved ones explain gets a group that hears their answers (`combined_skill`),
-    before anything is grown for it. With `pick_sets` each new problem first gets its own offer of the solved
-    problems' sets (`offer_sets_to`)."""
-    from snn_data_lake.instruments import combined_skill
+    before anything is grown for it. `hidden`, with `combine`: a problem that no old answer explains, but two simple
+    steps do, has these taught first, one a night, and is combined out of them (`hidden_step`). With `pick_sets`
+    each new problem first gets its own offer of the solved problems' sets (`offer_sets_to`)."""
+    from snn_data_lake.engine.brain import RELEARN_STATE
+    from snn_data_lake.instruments import combined_skill, hidden_step
     from snn_data_lake.readout.posed_problem import PosedRefused
     from snn_data_lake.readout.taught_problems import GS_PROBLEMS
 
@@ -995,21 +952,27 @@ def night_practice(
         if brain._append_budget is None:
             raise RuntimeError("NIGHT_NOT_READY: nothing counts what a night writes, so no limit")
         if relearn and brain._g9_refused:
-            moved = brain._relearn_moved
+            moved = {p: w for p, w in brain._relearn_moved.items() if p in brain._g9_refused}
+            brain._relearn_moved, brain._relearn_refused = moved, {}
             # one that the living brain disturbed three nights in a row holds up no other
             for pid in sorted(brain._g9_refused, key=lambda p: (len(moved.get(p, ())) >= 3, p)):
                 try:
                     brain.relearn_posed(pid)
                     moved.pop(pid, None)
-                    return
+                    break
                 except PosedRefused as exc:
                     if str(exc).startswith("RELEARN_MOVED:"):  # no fault, and nothing was written
                         moved.setdefault(pid, []).append(str(exc))
-                        return
-                    if not str(exc).startswith(NOT_LEARNABLE):
+                        break
+                    failed = str(exc).startswith("RELEARN_FAILED:")
+                    if not failed and not str(exc).startswith(NOT_LEARNABLE):
                         raise
-                    refusal = exc  # refused before any lesson: the next one may be learnable
-            raise refusal
+                    # no fault either (A, 2026-12-28): the live brain is as it was, and the next night goes on
+                    brain._relearn_refused[pid] = str(exc)
+                    if failed:  # its lessons ran, enough for one night
+                        break
+            save_state(RELEARN_STATE, moved)
+            return
         for name in ("_r2_fault", "_g9_refused", "_g9_unabandoned", "_g9_bracket", "_g9_trial"):
             if getattr(brain, name, None):  # `teach` would end a listed problem for good
                 raise RuntimeError(f"NIGHT_NOT_READY: {name} is set, no problem was opened")
@@ -1023,8 +986,10 @@ def night_practice(
         if (void := void_row(ledger)) is not None:
             pid = void["problem_id"]
             raise RuntimeError(f"NIGHT_NOT_READY: {pid} ended void, so this home is void")
-        if ledger.flat_rule() is None:
+        if (rule := ledger.flat_rule()) is None:
             mark(ledger)
+        elif rule != FLAT_SHARED_RULE:  # its first listed problem would end "brain lost" for good
+            raise RuntimeError(f"NIGHT_NOT_READY: this home is marked {rule}")
         begun = combined_skill.begun(ledger)
         if begun and not combine:  # `teach` would grow neurons for a group's reader
             raise RuntimeError(f"COMBINED_BEGUN: {begun} isn't finished, go on with combine=True")
@@ -1044,10 +1009,14 @@ def night_practice(
                 yield pid
 
         for pid in in_turn():
+            # a void end may stand without a start
+            fresh = not _rows(ledger, pid, START_KIND) and not ledger.run_ended(pid)
+            if combine and fresh:
+                if combined_skill.combine(brain, pid, seed):
+                    return
+                if hidden:
+                    pid = hidden_step.next_step(brain, pid, seed, problems) or pid
             before = len(_rows(ledger, pid, START_KIND))
-            fresh = not before and not ledger.run_ended(pid)  # a void end may stand without a start
-            if combine and fresh and combined_skill.combine(brain, pid, seed):
-                return
             if (
                 settings.get("pick_sets") == PICK_SETS
                 and pid not in brain._g9_actors
@@ -1063,6 +1032,14 @@ def night_practice(
 
     if piece is not None and settings.get("core") is not None:
         raise ValueError("practice in pieces is taught by the engine alone, not by `core`")
+    if hidden and not combine:
+        raise ValueError("HIDDEN_ALONE: the steps are learned to be combined, say combine=True")
+    if (
+        settings.get("pick_sets") == PICK_EVERY_SET
+    ):  # the bind would end the problem "brain lost" for good
+        raise ValueError(
+            "NIGHT_REPORT_ONLY: every set is tried in the exam's report only, not by a night"
+        )
     if relearn and settings.get("saved"):  # the last full read's row holds the reader it had before
         raise ValueError("RELEARN_SAVED: `saved` would take a relearned reader for a missed change")
     return night if piece is None else Pieces(night, piece)

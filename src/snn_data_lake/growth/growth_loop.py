@@ -135,11 +135,15 @@ FLAT_FIRST_LABEL = "flat budget (n), not beta"
 # because they open only with exam.v1. Written only by instruments/shared_home.py.
 FLAT_SHARED_RULE = "flat_shared_gs_v1"
 SHARED_PREFIX = "gs."
+# G3 amendment (q), 2026-12-29: the same marker for memory problems beside a solved one (FLAT_MEMORY_PROBLEMS),
+# one draw each. Written only by instruments/shared_home.py; no live caller, goes with the memory units (2027-02-28).
+FLAT_MEMORY_RULE = "flat_memory_v1"
 SHARED_BATCH = 9  # a shared problem's draw is used up when no further batch fits
 #: rule -> (the label its open rows carry, the one module that may write its marker)
 FLAT_RULES = {
     FLAT_FIRST_RULE: (FLAT_FIRST_LABEL, "snn_data_lake.instruments.engine_generation"),
     FLAT_SHARED_RULE: ("flat budget (p), not beta", "snn_data_lake.instruments.shared_home"),
+    FLAT_MEMORY_RULE: ("flat budget (q), not beta", "snn_data_lake.instruments.shared_home"),
 }
 
 
@@ -253,7 +257,7 @@ class Ledger:
 
     # ---- amendment (n): the flat-first marker -----------------------------------------------------------
     def flat_first(self):
-        """True iff this ledger carries a flat-budget marker, amendment (n)'s or (p)'s."""
+        """True iff this ledger carries a flat-budget marker, amendment (n)'s, (p)'s or (q)'s."""
         return self.flat_rule() is not None
 
     def flat_rule(self):
@@ -288,6 +292,10 @@ class Ledger:
         """Write amendment (p)'s marker, under the same two refusals. Only `instruments/shared_home.py`."""
         self._mark_flat(FLAT_SHARED_RULE)
 
+    def mark_flat_memory(self):
+        """Write amendment (q)'s marker, under the same two refusals. Only `instruments/shared_home.py`."""
+        self._mark_flat(FLAT_MEMORY_RULE)
+
     def _mark_flat(self, rule):
         import sys
 
@@ -314,7 +322,7 @@ class Ledger:
         if self.flat_first():
             raise LedgerError(
                 f"FLAT_FIRST_NOT_A_G3_READ: a {self.flat_rule()} ledger is never a G3 read "
-                "(no baseline, no positive-solve read; amendments (n) and (p))"
+                "(no baseline, no positive-solve read; amendments (n), (p) and (q))"
             )
 
     @staticmethod
@@ -524,7 +532,7 @@ class Ledger:
         rule = self.flat_rule()
         if rule == FLAT_SHARED_RULE and not exam:
             raise LedgerError(f"SHARED_NO_EXAM: {problem_id!r} opens only with an exam (p)")
-        if rule is not None:  # amendments (n), (p): no baseline is read or written
+        if rule is not None:  # amendments (n), (p), (q): no baseline is read or written
             budget = self.budget_for(problem_id, n_codes)
             self._write(
                 problem_id,
@@ -560,8 +568,13 @@ class Ledger:
                     f"FLAT_FIRST_SCOPE: {problem_id!r} is not a {SHARED_PREFIX} problem"
                 )
             return values.first
-        if rule is not None:  # amendment (n): every admitted generated problem at `first`
-            self._flat_first_scope(problem_id)
+        if rule is not None:  # amendments (n) and (q): every problem of the rule's scope at `first`
+            if rule != FLAT_MEMORY_RULE:
+                self._flat_first_scope(problem_id)
+            elif problem_id not in FLAT_MEMORY_PROBLEMS:
+                raise LedgerError(
+                    f"FLAT_FIRST_SCOPE: {problem_id!r} is not one of {FLAT_MEMORY_PROBLEMS} (q)"
+                )
             budget = values.first
             if budget < n_codes:
                 raise LedgerError(
@@ -647,6 +660,10 @@ class Ledger:
             raise LedgerError(f"problem {problem_id!r}: a taught problem's budget is fixed at open")
         if self._compose_parts(problem_id) is not None:  # G2 2.19.7 item 2: K does not apply
             raise LedgerError(f"COMPOSE_NO_ATTEMPT: {problem_id!r} draws no fresh budget")
+        if self.flat_rule() == FLAT_MEMORY_RULE:
+            raise LedgerError(
+                f"FLAT_ONE_DRAW: {problem_id!r} has one draw (q); a cut run starts again in a new home"
+            )
         rec = self.ledger(problem_id)
         if rec.budgets_drawn >= self.values.k_max:
             raise LedgerError(
@@ -1434,6 +1451,8 @@ MEMORY_SOURCES = {
 }
 #: the closed list a memory source is posed on: 16 fillers (the pool alone holds the cue), 64 and 256
 MEMORY_GROWTH_PROBLEMS = ("i.S1C0.f16", "i.S1C0.f64", "i.S1C0.f256")
+#: amendment (q)'s closed list: the memory problems and the plain ones beside them
+FLAT_MEMORY_PROBLEMS = (*MEMORY_GROWTH_PROBLEMS, "ii.xor", "c1d")
 MEMORY_TAUGHT = 64  # the source reads the problem's first 64 taught episodes
 MEMORY_WORDS = 3  # and tries every set of one to three of their words
 #: G3 growth fix (2026-12-23, plan r2 section 10): the pose settings, each off unless named.
@@ -2515,6 +2534,75 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
     return tuple(right)
 
 
+#: a shared home's ends (`instruments/shared_home.py`), here because the owner's line reads them (`readout/corrections.py`)
+#: the training core taught another state than the engine (A+B 2026-12-27): no answer about the brain
+CORE_VOID = "void: a fault of the training core"
+VOID_LIFTED = "shared_void_lifted"  # the one way back after such an end (`lift_void`)
+
+
+def _void_rows(ledger):
+    """Every void end that stands against this home: none was lifted after it."""
+    found = []
+    for row in ledger.rows():
+        if row.get("kind") == VOID_LIFTED:
+            found = []
+        elif row.get("reason") == CORE_VOID:
+            found.append(row)
+    return found
+
+
+def void_row(ledger):
+    """The first of `_void_rows`, else None."""
+    return next(iter(_void_rows(ledger)), None)
+
+
+def lift_void(brain, said):
+    """The way back for a brain after one void end, which else ends every later problem too (A+B 2026-12-27).
+    `said`: the owner's words that allow it; they stand in the row. Allowed once in a home's life, in a new
+    process (the fault closed the old one's learning), and only if the brain, as its journal rebuilt it, still
+    has every answer right that it had right when it solved each problem: the taught texts of the first epoch,
+    not the exam's, and answers, not weights. A solved problem without such a
+    record is refused by name. Problems already ended void stay ended. The home may practise again, but never counts
+    for a measured claim (reviewer F, 2026-12-28): what the faulty core taught earlier can answer right from
+    another state; the row says so. Caller: the owner's line `lift void: <why>`
+    (`readout.corrections`), which the live home never takes; gone or in use by 2027-02-28. Returns the row."""
+    from snn_data_lake.readout.taught_problems import growth_problem
+
+    if not isinstance(said, str) or not said.strip():
+        raise LedgerError("VOID_WORDS: only the owner's own words lift a void end")
+    ledger = brain.grower.ledger
+    with brain._r2_lock:
+        voids = _void_rows(ledger)
+        if not voids:
+            raise LedgerError("VOID_NONE: no void end stands against this home")
+        if any(r.get("kind") == VOID_LIFTED for r in ledger.events()):
+            raise LedgerError("VOID_TWICE: one was lifted here before; this home stays void")
+        for name in ("_r2_fault", "_g9_refused", "_g9_unabandoned", "_g9_bracket", "_g9_trial"):
+            if getattr(brain, name, None):
+                raise LedgerError(f"VOID_NOT_READY: {name} is set; restart the brain first")
+        had, checked = brain.grower._solve_snapshots(), {}
+        for pid in (p for p in ledger.problem_ids() if ledger.ledger(p).state == "SOLVED"):
+            if pid not in had or pid not in brain._g9_actors:
+                raise LedgerError(f"VOID_UNCHECKED: nothing to compare {pid!r} with")
+            seed = brain._g9_actors[pid].factory["seed"]
+            now = held_items(brain, growth_problem(pid), seed)
+            if len(now) != len(had[pid]) or any(
+                was and not is_ for was, is_ in zip(had[pid], now, strict=True)
+            ):
+                raise LedgerError(f"VOID_LOST: {pid!r} lost answers it had; this home stays void")
+            checked[pid] = sum(map(bool, now))
+        row = {
+            "kind": VOID_LIFTED,
+            "problem_id": voids[0]["problem_id"],
+            "voids": [[v["problem_id"], v.get("refusal")] for v in voids],
+            "counts_for_a_claim": False,
+            "said": said,
+            "still_right": checked,
+        }
+        ledger.record_event(row)
+    return row
+
+
 def practice_rest(owner, long=False):
     """Night practice in pieces (`shared_home.Pieces`) may stop here for a tick. Else nothing.
     `long`: what was just done took seconds, not one lesson's time, so the piece ends here."""
@@ -2920,7 +3008,9 @@ class CanonicalGrowthAdapter:
             factory["seed"],
             batch=lifetime_batch,
         )
-        posed_source({"op": "bind", "problem_id": self.problem.id, "factory": bound_factory})
+        # a problem learned again before its solve is posed again with the mark of that on it
+        fields = {k: v for k, v in bound_factory.items() if k != "relearned"}
+        posed_source({"op": "bind", "problem_id": self.problem.id, "factory": fields})
         with owner._r2_lock:
             _need(owner._r2_fault is None, "common all-learning latch is closed")
             # A14 freezes each OLD task's validation/future order before search.
@@ -3409,6 +3499,21 @@ class CanonicalGrowthAdapter:
                 counter += 1
                 ordinal += 1
             return units, len(units) * len(items) * 20  # candidates x items x epochs of search
+
+        return source
+
+    def twin_source(self, ledger, labels, units):
+        """G10's shuffled twin (prereg 13a): `grown_source` on the taught texts with `labels` ({text: label},
+        the problem's own labels dealt anew) in place of the true ones, and at most `units` births. Past
+        them it has no batch to give, which ends the run."""
+        if set(labels) != set(self._texts) or sorted(labels.values()) != sorted(self._labels):
+            raise ValueError("a twin's labels are the problem's own, dealt anew over its texts")
+        self._labels = tuple(labels[text] for text in self._texts)
+        draw, pid = self.grown_source(ledger), self.problem.id
+
+        def source(count):
+            born = sum(r["problem_id"] == pid for r in ledger.units())
+            return draw(count) if born + count <= units else []
 
         return source
 

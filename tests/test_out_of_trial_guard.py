@@ -372,6 +372,12 @@ def test_a_solved_unit_left_switched_off_is_refused_at_the_next_live_event():
         with pytest.raises(PosedRefused, match=r"OUT_OF_TRIAL_SILENCED: unit\(s\) \[0\]"):
             _teach(brain, b)
         assert brain._r2_seq == seq and brain._r2_fault is None
+        brain._g9_silenced_here = frozenset({0})  # G10's 13b named it, on a discarded copy
+        _teach(brain, b)
+        brain._g9_silenced_here = frozenset({1})
+        with pytest.raises(PosedRefused, match=r"OUT_OF_TRIAL_SILENCED: unit\(s\) \[0\]"):
+            _teach(brain, b)
+        brain._g9_silenced_here = frozenset()
         pop.units = held
         _teach(brain, b)
 
@@ -494,6 +500,8 @@ LISTED = {
     },
     "instruments/g6_posed_binding.py": {"PosedReader._stage"},
     "instruments/growth_campaign.py": {"c16g_units"},
+    # 13: a discarded exam copy; carried units go silent (`active`), no out weight changes
+    "instruments/engine_generation.py": {"silence_carried"},
     "instruments/joint_mask_search.py": {"SolvedMaskProblem._masked"},
     # the units whose cells step through one episode: read, never written back
     "growth/neuron_zoo.py": {"MemoryCells.__init__"},

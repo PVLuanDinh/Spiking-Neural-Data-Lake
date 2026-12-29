@@ -6,10 +6,12 @@ One line, the same in the cockpit's chat and at the PC's command line:
   correct c1d: every awl bun = GOAL          every text with these words has another answer (the rule)
   correct both: every yes no = yes           a group of two questions: when the first says yes, the second no
   correct c1d: undo                          take the newest rule back: one that still waits, else exactly the last corrected one
+  lift void: the core is repaired, go on     after a fault of the training core ended all learning here: once, and only
+                                             if every solved problem still has its answers (`growth_loop.lift_void`)
 
 " / " stands between two lines of a text, as in chat. Each line becomes one file in <home>/corrections. `step`
 is the brain's side: it takes the files, oldest first, one text at once, a rule only while the brain sleeps, and
-hands them to `Brain.correct_posed`, `Brain.correct_rule` and `Brain.undo_rule`, the only ways in. What came of each line is
+hands them to `Brain.correct_posed`, `Brain.correct_rule`, `Brain.undo_rule` and `lift_void`, the only ways in. What came of each line is
 one line in told.jsonl, for a person to read. The journal keeps what was changed.
 
 From the phone: the owner says the line in the project chat, and the session on the PC runs the command. The
@@ -35,10 +37,11 @@ from pathlib import Path
 from snn_data_lake.substrate import home as _home
 
 LINE = re.compile(r"[Cc]orrect (\S+): (?:(every )?(.+) = (\S+)|undo)")
+VOID = re.compile(r"[Ll]ift void: (.+)")
 #: who said it and how: the row names both
 TEACHERS = ("person:owner by chat", "person:owner by command")
 #: refusals that pass by themselves: the line waits
-LATER = ("G9_TRIAL_OPEN",)
+LATER = ("G9_TRIAL_OPEN", "VOID_NOT_READY: _g9_trial", "VOID_NOT_READY: _g9_bracket")
 
 
 def folder():
@@ -48,8 +51,12 @@ def folder():
 
 
 def parse(line):
-    """{problem, new, words or lines} of a correction line, {problem} of an undo, or None if it is neither."""
-    found = LINE.fullmatch(" ".join(str(line).split()))
+    """{problem, new, words or lines} of a correction line, {problem} of an undo, {problem: None, why} of a
+    void end to lift (it concerns the whole home), or None if it is none of them."""
+    line = " ".join(str(line).split())
+    if void := VOID.fullmatch(line):
+        return {"problem": None, "why": void[1]}
+    found = LINE.fullmatch(line)
     if found is None:
         return None
     problem, every, text, new = found.groups()
@@ -63,7 +70,8 @@ def say(line, teacher=TEACHERS[1]):
     """Leave one line for the brain. Returns its file."""
     if parse(line) is None:
         raise ValueError(
-            'a correction is "correct <problem>: <text> = <answer>", "every <words> = <answer>" or "undo"'
+            'a correction is "correct <problem>: <text> = <answer>", "every <words> = <answer>" or "undo"; '
+            'after a void end also "lift void: <why>"'
         )
     ns = (
         time.time_ns()
@@ -108,6 +116,30 @@ def _spoken(brain, problem, label):
         return label
     words = dict(zip(web_labels(group.factory, ["yes", "no"]), ("yes", "no"), strict=True))
     return words.get(label, label)
+
+
+def _void_words(held):
+    """What the ledger keeps of the owner's line: `_ran` knows it again by this."""
+    return f"{held['line']} ({held['teacher']}, {held['at']})"
+
+
+def _lift(brain, held):
+    """What came of `lift void`, in one sentence."""
+    from snn_data_lake.growth.growth_loop import LedgerError, lift_void
+    from snn_data_lake.readout.posed_problem import PosedRefused
+
+    try:
+        right = lift_void(brain, _void_words(held))["still_right"]
+    except LedgerError as exc:
+        if str(exc).startswith("VOID_"):  # its own refusals: nothing was written
+            raise PosedRefused(str(exc)) from exc
+        raise
+    off = " Practice was stopped in this run, so it begins again after my next start."
+    return (
+        f"done: this home may learn again. I checked {len(right)} solved problems, and each still has every answer "
+        f"it had. What ended void stays ended, and nothing here counts for a measured claim any more."
+        + (off if brain._practice_fault else "")
+    )
 
 
 def _try(brain, said, at, teacher):
@@ -165,6 +197,9 @@ def _read(path):
 
 def _ran(brain, held, said):
     """Whether this line is in the brain's record already: the process stopped before its file was removed."""
+    if "why" in said:
+        rows = () if brain.grower is None else brain.grower.ledger.events()
+        return any(r.get("said") == _void_words(held) for r in rows)
     actor = (brain._g9_actors or {}).get(said["problem"])
     rows = () if actor is None else actor.factory.get("corrections", ())
     return any(r["time"] == held["at"] and r["teacher"] == held["teacher"] for r in rows)
@@ -219,7 +254,10 @@ def step(brain):
             waits.add(said["problem"])
             continue
         try:
-            came = _try(brain, said, held["at"], held["teacher"])
+            if "why" in said:
+                came = _lift(brain, held)
+            else:
+                came = _try(brain, said, held["at"], held["teacher"])
         except PosedRefused as exc:
             if str(exc).startswith(LATER):
                 waits.add(said["problem"])
@@ -233,6 +271,23 @@ def step(brain):
     return told
 
 
+def _void_chat(brain, message):
+    """`lift void` in chat only leaves the line: the check reads every solved problem, and the daemon's `step`
+    serves an emergency stop meanwhile."""
+    from snn_data_lake.growth.growth_loop import void_row
+
+    if brain.corrections_off():
+        return "not changed: CORRECT_LIVE: no void end is lifted on the live home"
+    if brain.grower is None or (void := void_row(brain.grower.ledger)) is None:
+        return "not changed: no void end stands against this home"
+    say(message, TEACHERS[0])
+    return (
+        f"{void['problem_id']} ended void. "
+        + ("Restart me first; your line waits. Then " if brain._r2_fault is not None else "Next ")
+        + "I check that every solved problem still has its answers, and only then I go on learning."
+    )
+
+
 def chat(brain, message):
     """The chat's answer to a person's correction line, or None if it is none."""
     from snn_data_lake.readout.posed_problem import PosedRefused
@@ -240,6 +295,8 @@ def chat(brain, message):
     said = parse(message)
     if said is None:
         return None
+    if "why" in said:
+        return _void_chat(brain, message)
     try:
         with brain._r2_lock:  # no lesson or tick stands in the middle of these reads
             # what every correction asks first
@@ -293,6 +350,7 @@ def main(argv=None):
             assert parse("correct c1d: every awl bun = GOAL")["words"] == ["awl", "bun"]
             assert parse("correct i.S0C0: jar / box / oak fox = GOAL")["lines"][2] == "oak fox"
             assert parse("c1d: awl bun") is None and parse("you are correct: it is = 5 x") is None
+            assert parse("lift void: go on")["why"] == "go on" and parse("lift void") is None
             say("correct c1d: every awl bun = GOAL")
             assert show() == ["waits: correct c1d: every awl bun = GOAL"]
         print("self-check OK: a correction line is read, left as one file, and shown.")

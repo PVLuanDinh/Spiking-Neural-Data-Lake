@@ -1,4 +1,4 @@
-"""LEARNED AGAIN, part 2 (docs/handoff/relearn-1228/DESIGN-1228-r6.md section 6): corrected and
+"""LEARNED AGAIN, part 2 (docs/handoff/relearn-1228/DESIGN-1229-r7.md section 6): corrected and
 combined problems, and practice in pieces. Small constructed homes; bookkeeping, not a measure of
 learning."""
 
@@ -49,10 +49,17 @@ def test_a_corrected_problem_comes_back_with_its_corrections(undo, monkeypatch):
         assert row["check"] is None and list(brain._g9_refused) == [PID]
         with pytest.raises(PosedRefused, match="RELEARN_SAME_AGAIN"):  # not every night again
             brain.relearn_posed(PID)
+        # the solve's exam texts must be answered alike on the stand-in and among today's units
+        asked = iter([[("GOAL", "GOAL")], [("GREET", "GOAL")]])
+        with monkeypatch.context() as patch:
+            patch.setattr(pp, "_source_receipt", lambda: {"a third": "build"})
+            patch.setattr(pp, "relearn_reads", lambda *_: next(asked))
+            with pytest.raises(PosedRefused, match="RELEARN_FAILED: RELEARN_JOINED"):
+                brain.relearn_posed(PID)
         monkeypatch.setattr(pp, "_source_receipt", lambda: {"another": "build"})
         row = brain.relearn_posed(PID)
         actor = brain._g9_actors[PID]
-        assert got in ("correct", "correct_held") and row["failed_before"] == 1
+        assert got in ("correct", "correct_held") and row["failed_before"] == 2
         assert actor._learner_mark() == was and _answers(brain, PID) == answers
         assert actor.factory.get("corrections") == told
         after = _again(brain)
@@ -144,6 +151,29 @@ def test_a_group_that_a_night_built_comes_back_and_waits_for_its_parts(ready, mo
     assert [brain._g9_actors[p].held_digest() for p in (ONE, TWO)] == parts
 
 
+def test_a_group_that_a_night_built_and_a_teacher_corrected_comes_back(ready, monkeypatch):  # noqa: F811
+    """Reviewer E: its night's exam is asked at its solve row, before the correction."""
+    brain = ready[0]
+    _close_for_restart(brain)
+    brain = ready[0] = _made(sh.night_practice([ONE, TWO, NEW], SEED, combine=True, **OLD))
+    _night(brain)
+    for name, small in (("RULE_TEXTS", 2), ("RULE_SEEN", (1, 3)), ("RULE_REST", 1.0)):
+        monkeypatch.setattr(pp, name, small)  # two saved texts a case here
+    for case in (["GOAL", "GREET"], ["GREET", "GOAL"], ["GREET", "GREET"], ["GOAL", "GOAL"]):
+        new = "GREET" if case == ["GOAL", "GOAL"] else "GOAL"
+        row = brain.correct_rule(NEW, case, new, **WHO)
+        if row["op"] == "correct_rule":
+            break
+    assert row["op"] == "correct_rule"
+    was = brain._g9_actors[NEW]._learner_mark()
+    assert brain._flush_interaction_learner()
+    _close_for_restart(brain)
+    _tamper_behaviour(NEW)
+    brain = ready[0] = _made(None)
+    row = brain.relearn_posed(NEW)
+    assert row["check"][1] == 8 and brain._g9_actors[NEW]._learner_mark() == was
+
+
 @pytest.mark.parametrize("how", ["ticks", "moved", "closed"])
 def test_in_pieces_the_brain_lives_between_the_lessons(how, monkeypatch):
     with _port_brain() as (brain, _):
@@ -176,6 +206,10 @@ def test_in_pieces_the_brain_lives_between_the_lessons(how, monkeypatch):
             assert list(brain._g9_refused) == [A] and "relearn" not in json.dumps(_ops(A))
             (told,) = brain.state()["night_practice"]["not_learned_again"][A]
             assert "population" in told and brain._practice_fault is None
+            _close_for_restart(brain)
+            practice = sh.night_practice([], 0, piece=1, relearn=True)
+            brain = _again(brain, multi_problem_port=True, night_practice=practice)
+            assert brain.state()["night_practice"]["not_learned_again"] == {A: [told]}  # still
         else:
             assert brain._g9_actors[A]._learner_mark() == was and not brain._g9_refused
         brain.close()

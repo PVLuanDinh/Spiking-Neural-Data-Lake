@@ -20,12 +20,13 @@ from test_g10_alpha_route import PARTS, Q, _q_factory
 from test_r2_replay_hydration import _private_brain
 from test_two_answers import RULES, ask, learned, teach, texts
 from test_web_records import BORN, HEIGHT
-from test_web_think import RULE, WEB, fact, teach_at_the_door, teach_stated, think
+from test_web_think import RULE, SENTENCE, WEB, fact, teach_at_the_door, teach_stated, think
 
 from snn_data_lake.gates.unit_label_gate import AdmissionTicket, UnitLabelRefused
 from snn_data_lake.growth import growth_loop, pairs_group
 from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, LedgerError
 from snn_data_lake.growth.pairs_group import PAIRS_UNITS, grow_pairs
+from snn_data_lake.instruments import curiosity_pick as cp
 from snn_data_lake.readout import posed_problem
 from snn_data_lake.readout.posed_problem import PosedActor, PosedRefused, composite_sources
 from snn_data_lake.readout.taught_problems import (
@@ -38,6 +39,7 @@ from snn_data_lake.readout.taught_problems import (
 )
 from snn_data_lake.sensorimotor import web_records
 from snn_data_lake.sensorimotor.web_inbox import folder
+from snn_data_lake.sensorimotor.web_think import work_out
 from snn_data_lake.substrate import home
 
 OTHER = "aii"  # another problem over the same two parts
@@ -710,16 +712,35 @@ def test_a_new_problem_learned_alone_stays_the_last_one(shared):
     refused_after_new(shared, AFTER)
 
 
-def test_a_group_that_lost_an_answer_before_the_trial_stops_growth_before_a_try(marked):
-    brain, born = marked, births(marked)
-    mark = brain._g9_actors[GROUP].factory["composite_solved"]
-    mark["probe"] = (LABELS[mark["probe"][0] == LABELS[0]], *mark["probe"][1:])
-    assert small.sh.teach(brain, AFTER, small.SEED).attempts == 0
-    assert small.sh.outcome(brain, AFTER)["result"] == "refused" and births(brain) == born
-    rows = [r for r in brain.grower.ledger.events() if r.get("problem_id") == AFTER]
-    assert "taught_trial_refused" not in {r.get("kind") for r in rows}
-    (why,) = [r["refusal"] for r in brain.grower.ledger._problem_rows(AFTER) if "refusal" in r]
-    assert f"SOLVED_GROUP_MOVED: composite {GROUP}: " in why
+def test_a_group_that_lost_an_answer_ends_no_other_problem_and_it_is_learned_after_the_repair(
+    marked,
+):
+    brain, born, rows = marked, births(marked), len(marked.grower.ledger.events())
+
+    def mark():  # read again each time: a held read rolls the factory back to a copy
+        return brain._g9_actors[GROUP].factory["composite_solved"]
+
+    whole = mark()["probe"]
+    mark()["probe"] = (LABELS[whole[0] == LABELS[0]], *whole[1:])
+    why = f"SOLVED_GROUP_MOVED: composite {GROUP}: "
+    with pytest.raises(LedgerError, match=f"^SHARED_GROUP_BROKEN: {why}"):
+        small.sh.teach(brain, AFTER, small.SEED)
+    assert len(brain.grower.ledger.events()) == rows and AFTER not in brain._g9_actors
+    with pytest.raises(PosedRefused, match=f"^{why}"):  # the same look when a trial opens
+        brain._g9_trial_open(small.ONE)
+    assert births(brain) == born and brain._g9_trial is None
+    mark()["probe"] = whole  # mended: the same call goes through
+    assert small.sh.teach(brain, AFTER, small.SEED).state == "SOLVED"
+
+
+def test_a_look_at_a_group_that_nothing_replaces_reads_it_once(marked, monkeypatch):
+    real, reads = type(marked)._g9_composite_probe, []
+    monkeypatch.setattr(
+        type(marked), "_g9_composite_probe", lambda *a: reads.append(a[2]) or real(*a)
+    )
+    assert marked._g9_marked_groups_moved([GROUP], {}) is None and reads == [{}]
+    copies = {small.ONE: marked._g9_actors[small.ONE]}
+    assert marked._g9_marked_groups_moved([GROUP], copies) is None and reads == [{}, {}, copies]
 
 
 def test_no_group_is_born_beside_one_that_lost_an_answer(marked):
@@ -793,16 +814,42 @@ def test_a_part_that_is_no_problem_is_refused_at_the_bind():
             PosedActor(f, {}, brain._reservoir_of)
 
 
-def test_a_later_problem_is_learned_beside_a_marked_web_group(shared, monkeypatch):
-    """The shared population opens only problems of its own family, so the web problem borrows the
-    open name of one."""
-    brain, held = shared, (small.ONE, small.TWO, GROUP)
+@pytest.fixture
+def web_marked(shared, monkeypatch):
+    """The shared population with a marked web group. It opens only problems of its own family, so
+    the web problem borrows the open name of one."""
     lessons = EXAM_PROBLEMS[stated.GROUP].lessons
     monkeypatch.setitem(EXAM_PROBLEMS, GROUP, Problem(GROUP, "stated", lessons=lessons))
-    grow(brain, GROUP, WEB)
-    teach_stated(brain, GROUP)
-    brain._g9_apply_source({"op": "solved", "problem_id": GROUP})
-    brain.grower.ledger.set_state(GROUP, "SOLVED")
+    grow(shared, GROUP, WEB)
+    teach_stated(shared, GROUP)
+    shared._g9_apply_source({"op": "solved", "problem_id": GROUP})
+    shared.grower.ledger.set_state(GROUP, "SOLVED")
+    return shared
+
+
+def test_the_picker_beside_a_web_group_works_out_what_waits_and_the_brain_lives_after_each(
+    web_marked,
+):
+    brain, stops = web_marked, []
+    (folder() / "ON").touch()
+    (folder() / "titles.txt").write_bytes(b"Ada\nBo\nK2\n")
+    for name in ("K2", "Bo"):
+        assert work_out(brain, GROUP, SENTENCE.format(name, "Ada"), [name, "Ada"]) is None
+    fact("K2", HEIGHT, "yes"), fact("Bo", HEIGHT, "no"), fact("Ada", BORN, "no")
+    lessons = cp._all_lessons(AFTER, small.SEED)
+    cp.arrive(brain, AFTER, small.SEED, lessons)
+    brain._practice_rest = lambda long=False: stops.append(len(web_records.Known().open()))
+    try:
+        assert cp.Picker(grown=len(lessons)).pick(brain, [AFTER], small.SEED) == AFTER
+    finally:
+        brain._practice_rest = None
+    assert stops[:2] == [1, 0]
+    assert brain._g9_marked_groups_moved([GROUP], {}) is None
+    assert small.sh.teach(brain, AFTER, small.SEED).state == "SOLVED"
+
+
+def test_a_later_problem_is_learned_beside_a_marked_web_group(web_marked):
+    brain, held = web_marked, (small.ONE, small.TWO, GROUP)
     mark = brain._g9_actors[GROUP].factory["composite_solved"]
     assert mark["held_out_records"] == {}  # a question has no record of answers
     assert [part["ready"] for part in mark["parts"].values()] == ["web-line"] * 2

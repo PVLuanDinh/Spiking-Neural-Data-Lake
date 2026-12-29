@@ -21,6 +21,7 @@ and turning the lookup on in the living brain is the owner's own yes after its t
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.sensorimotor.web_think
 """
 
+from snn_data_lake.growth.growth_loop import practice_rest
 from snn_data_lake.readout.posed_problem import is_pairs
 from snn_data_lake.readout.taught_problems import LABELS
 from snn_data_lake.sensorimotor.web_inbox import ask, ask_again, folder, is_on, take_inbox
@@ -80,29 +81,33 @@ def work_out(brain, problem, sentence, names, known=None):
 def look_again(brain):
     """The brain's own step between its questions. It takes the owner's words and what came back, works out
     every problem on the practice list again, asks what is due and leaves the list for the owner to read.
-    Returns the new answers."""
+    Returns the new answers. In a night in pieces the brain may live on after each problem."""
+
+    def recipes():
+        with brain._r2_lock:
+            return {
+                problem: actor.held_digest()
+                for problem, actor in (brain._g9_actors or {}).items()
+                if is_pairs(actor.factory) and "web" in actor.factory["composite"]
+            }
+
     if not is_on() or brain._r2_fault is not None:
         return []
     take_words()
     take_inbox()
-    with brain._r2_lock:
-        recipes = {
-            problem: actor.held_digest()
-            for problem, actor in (brain._g9_actors or {}).items()
-            if is_pairs(actor.factory) and "web" in actor.factory["composite"]
-        }
     known, answers = Known(), []
-    for row in known.open(recipes):
+    for row in known.open(recipes()):
         names = [heard["name"] for heard in row["heard"]]
         try:
             answers.append(work_out(brain, row["problem"], row["sentence"], names, known))
         except WebRecordRefused:  # its group is gone; it stays on the list
             continue
-    known = Known()
-    told, due = known.to_ask(recipes)
+        practice_rest(brain)
+    known, now = Known(), recipes()
+    told, due = known.to_ask(now)
     for question in told:
         ask(*question, "don't know")
-    leave_list(known, ask_again(due), recipes)
+    leave_list(known, ask_again(due), now)
     return [answer for answer in answers if answer]
 
 

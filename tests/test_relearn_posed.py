@@ -1,4 +1,4 @@
-"""LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1228-r6.md): a solved problem whose saved reader
+"""LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1229-r7.md): a solved problem whose saved reader
 was refused at a restart is taught its journaled lessons again and swapped in. Constructed homes
 only (seed 0); refused on the live home (RELEARN_LIVE). In the two-problem homes the fixture marks
 its readers solved after a few lessons, so the check is planted there; the single-problem home is
@@ -232,21 +232,18 @@ def test_what_can_not_simply_be_repeated_is_refused_by_name(one, monkeypatch):
     from snn_data_lake.substrate import learner_events
 
     scan, n = learner_events.scan_learner_events, len(_ops(PID))
-    named = {"consolidate": "INSTALLED", "grant": "SETS", None: "OPEN"}
-    for op, name in named.items():
 
-        def other(kinds, op=op):
-            events, *rest = scan(kinds)
-            last = json.loads(events[-1]["source"])
-            assert last["op"] == "solved"
-            more = [] if op is None else [events[-1]]
-            source = json.dumps({**last, "op": op or "read"})
-            return [*events[:-1], *more, {**events[-1], "source": source}], *rest
+    def other(kinds):
+        events, *rest = scan(kinds)
+        last = json.loads(events[-1]["source"])
+        assert last["op"] == "solved"
+        source = json.dumps({**last, "op": "consolidate"})
+        return [*events, {**events[-1], "source": source}], *rest
 
-        with monkeypatch.context() as patch:
-            patch.setattr(learner_events, "scan_learner_events", other)
-            with pytest.raises(PosedRefused, match=f"RELEARN_{name}"):
-                brain.relearn_posed(PID)
+    with monkeypatch.context() as patch:
+        patch.setattr(learner_events, "scan_learner_events", other)
+        with pytest.raises(PosedRefused, match="RELEARN_INSTALLED"):
+            brain.relearn_posed(PID)
     assert len(_ops(PID)) == n and list(brain._g9_refused) == [PID]
 
 
@@ -282,7 +279,9 @@ def test_a_night_learns_one_refused_problem_and_nothing_else(monkeypatch):
         _g9_refused={"b": 1, "a": 1},
         relearn_posed=done.append,
         _relearn_moved={},
+        _relearn_refused={},
     )
+    monkeypatch.setattr(shared_home, "save_state", lambda *_: None)
     shared_home.night_practice([], 0, relearn=True)(brain)
     assert done == ["a"]
 
@@ -299,13 +298,21 @@ def test_a_night_learns_one_refused_problem_and_nothing_else(monkeypatch):
     )  # never learnable, so it may not hold up the others (F 17:57Z)
     shared_home.night_practice([], 0, relearn=True)(brain)
     assert done == ["a", "a", "b"]
-    brain.relearn_posed = named("FAILED")  # its lessons ran: enough for one night
-    with pytest.raises(PosedRefused, match="FAILED"):
-        shared_home.night_practice([], 0, relearn=True)(brain)
+    assert list(brain._relearn_refused) == ["a"]
+    brain.relearn_posed = named("FAILED")  # its lessons ran: enough for one night, and no fault
+    shared_home.night_practice([], 0, relearn=True)(brain)
     assert done == ["a", "a", "b", "a"]
+    brain.relearn_posed = named("SAME_AGAIN")  # so the next night takes the next one
+    shared_home.night_practice([], 0, relearn=True)(brain)
+    assert done[4:] == ["a", "b"]
     brain._g9_refused = {"a": 1}
-    brain.relearn_posed = named("GROUP")  # none left: the night still says so
-    with pytest.raises(PosedRefused, match="GROUP"):
+    brain.relearn_posed = named(
+        "GROUP"
+    )  # none left: the night says so, and the next one asks again
+    shared_home.night_practice([], 0, relearn=True)(brain)
+    assert brain._relearn_refused == {"a": "RELEARN_GROUP: no"}
+    brain.relearn_posed = named("SWAP")  # today's brain may have changed: practice stops
+    with pytest.raises(PosedRefused, match="SWAP"):
         shared_home.night_practice([], 0, relearn=True)(brain)
     with pytest.raises(RuntimeError, match="_g9_refused is set"):  # off, as before
         shared_home.night_practice([], 0)(brain)

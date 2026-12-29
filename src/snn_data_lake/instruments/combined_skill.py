@@ -26,6 +26,7 @@ from snn_data_lake.readout.posed_problem import retention_digest
 
 TRY_KIND = "combined_try"  # nothing to build: the pair, or none, and its wrong exam answers
 BUILD_KIND, WRONG = pp.COMBINED_BUILD_KIND, pp.COMBINED_WRONG  # the brain reads them too
+FOUND_KIND = "hidden_steps"  # the steps to learn first (`hidden_step`), then a second look
 
 
 def pair_of(said, labels):
@@ -145,18 +146,23 @@ def _tried(brain, start, seed, heard):
     return wrong
 
 
-def _look(brain, problem_id, seed):
-    """Try a group for `problem_id`. The row that says what was found: a BUILD_KIND one, with the group's start,
-    when it is worth building."""
-    recipes = [
+def recipes(brain):
+    """The solved problems whose answers a group can hear."""
+    return [
         p
         for p, actor in brain._g9_actors.items()
         if p in tp.GS_PROBLEMS
         and actor.reader.solved is not None
         and "composite" not in actor.factory  # it needs its parts' answers
     ]
+
+
+def _look(brain, problem_id, seed):
+    """Try a group for `problem_id`. The row that says what was found: a BUILD_KIND one, with the group's start,
+    when it is worth building."""
+    old = recipes(brain)
     right = {turn.text: turn.label for (turn,) in _first(problem_id, seed)}
-    heard = {p: _heard(brain, p, right) for p in recipes} if len(recipes) > 1 else {}
+    heard = {p: _heard(brain, p, right) for p in old} if len(old) > 1 else {}
     parts = pair_of({p: list(h.values()) for p, h in heard.items()}, list(right.values()))
     start = parts and _start(brain, problem_id, seed, parts)
     wrong = _tried(brain, start, seed, heard) if start else None
@@ -235,14 +241,19 @@ def combine(brain, problem_id, seed):
         ledger.ledger(problem_id).state == "SOLVED" or ledger.run_ended(problem_id)
     ):
         return False
-    looked = [r for r in rows if r.get("kind") in (TRY_KIND, BUILD_KIND)]
-    if not looked:
+    looks = [r for r in rows if r.get("kind") in (TRY_KIND, BUILD_KIND, FOUND_KIND)]
+    look = looks[-1] if looks else None
+    if look is None or (
+        look["kind"] == FOUND_KIND
+        and look["steps"]
+        and all(p in brain._g9_actors and ledger.ledger(p).state == "SOLVED" for p in look["steps"])
+    ):
         if brain.grower.solo_refusal(brain, problem_id):  # growth refuses it by name
             return False
-        looked = [_look(brain, problem_id, seed)]
-    if looked[0]["kind"] == TRY_KIND:
+        look = _look(brain, problem_id, seed)
+    if look["kind"] != BUILD_KIND:
         return False
-    start = looked[0]["start"]
+    start = look["start"]
     if problem_id not in brain._g9_actors:
         if problem_id not in ledger.problem_ids():
             _open(ledger, start)
