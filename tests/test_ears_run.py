@@ -31,6 +31,10 @@ class Guesses(Knows):
         return super().__call__(prompt)
 
 
+class GuessesAndCorrects(Guesses, Corrects):
+    pass
+
+
 class Kept:
     """The contest's `Model`, with a stand-in behind it: a prompt is asked once and its row kept."""
 
@@ -69,6 +73,8 @@ def test_facts_the_model_does_not_know_give_no_verdict(data):
     assert (out["verdict"], out["known"]) == (er.NO_VERDICT, 100)
     out = er.run("facts", data, er.asker(Kept(KnowsAndCorrects())))
     assert (out["verdict"], out["known"]) == (em.MODEL_ANSWERS, 200)
+    out = er.run("facts", data, er.asker(Kept(GuessesAndCorrects())))
+    assert (out["verdict"], out["known"]) == (em.MODEL_ANSWERS, 100)
 
 
 def test_the_ears_without_a_model_are_judged_by_the_same_lines(data, tmp_path, capsys):

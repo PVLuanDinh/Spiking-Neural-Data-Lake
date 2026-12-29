@@ -41,7 +41,7 @@ A prompt that comes twice is asked once. At temperature 0 this saves time and ch
 2. **Freeze** the wording that did best, by the sha256 of the harness, before anybody who can change the wording opens the exam's sentences.
 3. **The ears without a model** (`no-model`): the first card word found, on the exam's sentences, by the same lines (A5). If that passes too, such cards need no model as ears.
 4. **Exam, once,** by the lines of the signed design, test 3 first. If it fails, test 1 needn't run: the fixed sentence already is the mouth. A miss is reported as a miss; these sentences are then spent.
-5. **Does the model know the facts?** (A4) Each is also asked once without SNDL's answer. Under 190 of 200 right, the facts half gives NO VERDICT, because a mouth that doesn't know better can't be seen correcting.
+5. **Does the model know the facts?** (A4) Each is also asked once without SNDL's answer. Under 190 of 200 right, a pass on the facts becomes NO VERDICT (a fail stays a fail), because a mouth that doesn't know better can't be seen correcting.
 
 Every report holds the sha256 of the model, the sentences, the harness, `ears_run.py` and `contest.py`. The contest's call keeps every reply in `calls.jsonl`, and a few are read by eye (F's note).
 

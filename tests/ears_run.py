@@ -109,7 +109,9 @@ def run(test, data, ask):
         return out | {"about": "the wiring only: see different_prompts"}
     if test == "facts":
         out = em.swapped_facts(ask, data["facts"]) | {"known": knows(ask, data["facts"])}
-        return out if out["known"] >= KNOWN_MIN else out | {"verdict": NO_VERDICT}
+        if out["verdict"] == em.MOUTH_ONLY and out["known"] < KNOWN_MIN:
+            out["verdict"] = NO_VERDICT  # a pass only: a mouth seen correcting stays seen
+        return out
     if test == "heard":
         parts = (data[k] for k in ("cases", "gaps", "traps"))
         return em.heard(ask, data["cards"], *parts, truth)
