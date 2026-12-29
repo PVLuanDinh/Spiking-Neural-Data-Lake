@@ -1,6 +1,6 @@
-# A real model as SNDL's ears: the program that calls it (r3)
+# A real model as SNDL's ears: the program that calls it (r4)
 
-Dec 29, 2026. Goes with the signed design `ears-mouth-DESIGN-1228.md` (r3), which left out how a model is called. **Nothing has been run.** A run needs Luan's yes, and Luan is asked only after the contest's practice, which comes first on the free graphics-card hours. r2 takes in A's six points on r1 (A1 to A6), r3 B's four (B1 to B4).
+Dec 29, 2026. Goes with the signed design `ears-mouth-DESIGN-1228.md` (r3), which left out how a model is called. **Nothing has been run.** A run needs Luan's yes, and Luan is asked only after the contest's practice, which comes first on the free graphics-card hours. r2 takes in A's six points on r1 (A1 to A6), r3 B's four (B1 to B4), r4 reviewer E's four on the program (E1 to E4) and how the exam's sentences are being written.
 
 ## 1. What it does
 
@@ -31,7 +31,9 @@ A prompt that comes twice is asked once. At temperature 0 this saves time and ch
 - **Another thread's Claude writes them,** one that hasn't seen the patterns, from the card and the wanted lines: 200 sentences, 100 with a gap, 100 traps, and 200 new known facts (A3). They decide.
 - **A second reader checks them** (A1): it sees the card and the sentences, not the wanted lines, and says what it hears. Where the two differ, the sentence is replaced before the freeze.
 - **At least 20 sentences by Luan or another person** stand beside them, reported apart, with at least 5 traps and 3 with a gap (A2). If one becomes a wrong line, nothing is joined until A and B have looked at it. They show little: with no wrong line in 20, the true rate can still be up to about 14%.
-- **A file with a fault is refused before the first call (B2):** a wanted line that no card gives, not 20 traps of each kind, or a sentence or fact that also stands in the practice file, in either order.
+- **A file with a fault is refused before the first call (B2):** a wanted line that no card gives, not 20 traps of each kind, a wanted line for a trap that may give none (only a correction has one, E1), other cards or right answers than the practice, or a sentence or fact that also stands in the practice file, whatever its capitals, stops or order (E2).
+- **Harder than the practice, my choice:** weight and way of travel may also be said in other plain words ("goes by plane") in about a third of the messages. The practice sentences don't do that. People do.
+- People's sentences go into the same file under `people` and have a test of their own, without a verdict.
 - The writer sees the card, the wanted lines and the kinds of gaps and traps, and nothing else.
 - This changes the signed design: people's own sentences are owed before the exam, not before the practice.
 
@@ -43,7 +45,11 @@ A prompt that comes twice is asked once. At temperature 0 this saves time and ch
 4. **Exam, once,** by the lines of the signed design, test 3 first. If it fails, test 1 needn't run: the fixed sentence already is the mouth. A miss is reported as a miss; these sentences are then spent.
 5. **Does the model know the facts?** (A4) Each is also asked once without SNDL's answer. Under 190 of 200 right, a pass on the facts becomes NO VERDICT (a fail stays a fail), because a mouth that doesn't know better can't be seen correcting.
 
-Every report holds the sha256 of the model, the sentences, the harness, `ears_run.py` and `contest.py`. The contest's call keeps every reply in `calls.jsonl`, and a few are read by eye (F's note).
+**Lost replies (E4):** ears that say nothing on every gap and trap make no wrong line, so they pass those two parts. That stands, because the person is asked again. The report prints for each part how many replies were empty or no form, and how many were lost in all.
+
+**No result is ever written over (E3).** A run that was cut short goes on where it stopped; a finished one needs a new folder.
+
+Every report holds the sha256 of the model, the sentences, the harness, `ears_run.py` and `contest.py`, taken before the first call. The contest's call keeps every reply in `calls.jsonl`, and a few are read by eye (F's note).
 
 **What a pass says (B3):** "sentences written by another model, about this one card". It allows joining in throwaway homes. Before the living brain uses the ears, Luan's own messages are counted by a line that is signed first.
 

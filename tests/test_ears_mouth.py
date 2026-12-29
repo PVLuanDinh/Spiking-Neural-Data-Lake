@@ -563,6 +563,7 @@ def test_the_ears_exam(model, out):
     rows = got["misheard"]
     assert all((sentence, want) in CASES and line != want for sentence, line, want in rows)
     got["misheard"] = len(rows)
+    assert got.pop("unread") == ([0, 0, 0] if out["exact"] else [200, 100, 100])
     if out["forced"] is None:
         assert got["forced"] > 20
         out = out | {"forced": got["forced"]}

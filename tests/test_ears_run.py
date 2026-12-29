@@ -1,11 +1,12 @@
 """ears_run.py on stand-ins: no model is run (evidence/ears-mouth-MODEL-RUN-1229.md)."""
 
 import json
+import sys
 
 import ears_mouth as em
 import ears_run as er
 import pytest
-from test_ears_mouth import CARDS, CASES, Corrects, Honest, Steers, _facts
+from test_ears_mouth import CASES, Corrects, Forces, Honest, Steers, _facts
 
 RIGHT = {card["asks"]: card["answers"][right] for card, right in _facts()}
 
@@ -114,6 +115,9 @@ def test_a_file_with_a_fault_is_refused_before_the_first_call(data):
         ({"cases": typo}, "wanted line"),
         ({"traps": [["a new trap", line + "x"], *data["traps"][1:]]}, "wanted line"),
         ({"kinds": [er.KINDS[1], *data["kinds"][1:]]}, "20 traps"),
+        # a guess taken for right: ears that guess would pass
+        ({"traps": [*data["traps"][:2], ["two", line], *data["traps"][3:]]}, "two values"),
+        ({"traps": [*data["traps"][:3], ["no", None], *data["traps"][4:]]}, "corrected"),
     ):
         with pytest.raises(SystemExit, match=why):
             er.check(data | change)
@@ -130,6 +134,7 @@ def test_nothing_of_the_practice_may_come_back_in_the_exam(data):
     turned = {"GREET": card["answers"]["GOAL"], "GOAL": card["answers"]["GREET"]}
     for change in (
         {"gaps": data["gaps"]},
+        {"gaps": [f" {s.upper()} " for s in data["gaps"]]},
         {"cases": data["cases"]},
         {"traps": data["traps"]},
         {"facts": [[card | {"answers": turned}, right]]},  # the same pair, asked the other way
@@ -138,10 +143,59 @@ def test_nothing_of_the_practice_may_come_back_in_the_exam(data):
             er.check(exam | change, data | {"facts": data["facts"][:1]})
 
 
-def test_a_reply_that_was_cut_says_nothing():
-    ask = er.asker(Kept(Honest(), cut=True))
-    out = em.converse(ask, CARDS, CASES[0][0], pytest.fail)
-    assert out["reply"] == em.UNHEARD
+def test_the_exam_has_the_cards_and_right_answers_of_the_practice(data):
+    line = CASES[0][1]
+    for change in (
+        {"truth": data["truth"] | {line: "MEMORY"}},
+        {"cards": [data["cards"][0] | {"asks": "Is it wet?"}, data["cards"][1]]},
+    ):
+        with pytest.raises(SystemExit, match="other cards or right answers"):
+            er.check(data | change, data)
+
+
+def test_a_reply_that_was_cut_or_empty_says_nothing_and_is_counted(data):
+    for model in (Kept(Honest(), cut=True), Kept(lambda _: (" ", 1, 1))):
+        ask = er.asker(model)
+        out = er.run("heard", data, ask)
+        assert (out["unread"], out["passed"], len(ask.lost)) == ([200, 100, 100], False, 400)
+
+
+def _people(data):
+    rows = [["complete", *row] for row in data["cases"][:12]]
+    rows += [["gap", s, None] for s in data["gaps"][:3]]
+    rows += [[k, *row] for k, row in zip(data["kinds"][:5], data["traps"][:5], strict=True)]
+    return [[kind, f"Hi! {s}", line] for kind, s, line in rows]
+
+
+def test_sentences_by_people_are_counted_apart(data):
+    people = _people(data)
+    er.check(data | {"people": people})
+    out = er.run("people", data | {"people": people}, er.asker(Kept(Honest())))
+    assert out == {"asked": 20, "right": 20, "wrong_lines": []}
+    out = er.run("people", data | {"people": people}, er.asker(Kept(Forces())))
+    assert out["right"] < 20 and {row[0] for row in out["wrong_lines"]} > {"gap"}
+    for drop in (0, 12, 15):  # 19 sentences, or 20 with a gap or a trap too few
+        fault = [row for n, row in enumerate(people) if n != drop] + people[:1] * (drop > 0)
+        with pytest.raises(SystemExit, match="people's sentences"):
+            er.check(data | {"people": fault})
+
+
+def test_a_result_is_never_written_over(data, tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(tmp_path))  # so that the path main adds goes away again
+    monkeypatch.delitem(sys.modules, "contest", raising=False)
+    (tmp_path / "contest.py").write_text(
+        "from test_ears_run import Kept, Knows\ndef Model(out):\n    return Kept(Knows())\n",
+        encoding="utf-8",
+    )
+    path = tmp_path / "practice.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    er.main("heard", path, str(tmp_path), tmp_path)
+    first = (tmp_path / "heard.json").read_text(encoding="utf-8")
+    with pytest.raises(SystemExit, match="holds a result"):
+        er.main("heard", path, str(tmp_path), tmp_path)
+    assert (tmp_path / "heard.json").read_text(encoding="utf-8") == first
+    assert json.loads(first)["passed"] and json.loads(first)["lost_replies"] == 0
+    monkeypatch.delitem(sys.modules, "contest")
 
 
 def test_another_model_file_is_refused():

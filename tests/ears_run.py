@@ -3,7 +3,7 @@ program. Text: specs/022-unified-brain-arc/evidence/ears-mouth-MODEL-RUN-1229.md
 
 usage: python ears_run.py write FILE                         the practice sentences
        python ears_run.py no-model FILE                      test 3 by the first card word found
-       python ears_run.py heard|facts|rules FILE CONTEST OUT [PRACTICE]
+       python ears_run.py heard|facts|rules|people FILE CONTEST OUT [PRACTICE]
 one test with the model. CONTEST: the folder with contest.py. PRACTICE: for the exam, the practice
 file, of which nothing may come back in FILE.
 
@@ -25,6 +25,7 @@ DIGEST = "6114515d63c17436a7c0417d82820ac65ad643e2806c5a3c89cb62846436ed0b"
 MOST = 400  # tokens of a reply
 KNOW = "Answer the question with one of the two answers below, and with nothing else."
 KINDS = ("not listed", "only denied", "two values", "corrected", "no question of ours")
+PLAIN = ("complete", "gap")
 KNOWN_MIN, NO_VERDICT = 190, "NO VERDICT"  # of 200 facts, asked without SNDL's answer
 
 
@@ -60,16 +61,19 @@ def asker(model):
     """The contest's `Model` as the harness's `ask`: one message a call, no thinking, temperature 0.
     It stops the whole run itself if a prompt did not arrive whole, so both counts are the same
     here. A prompt asked twice is asked once; the kept reply would be the same. A reply that was
-    cut says nothing."""
+    cut says nothing; `ask.lost` holds the prompts with a cut or an empty reply."""
     if model.digest != DIGEST:
         raise SystemExit(f"STOP: the model file is {model.digest}, not {DIGEST}")
 
     def ask(prompt):
         row = model.ask(("ears-mouth", _sha(prompt.encode())[:16]), prompt, MOST)
         ask.prompts.add(prompt)
-        return "" if row["cut"] else row["said"], row["read"], row["read"]
+        said = "" if row["cut"] else row["said"]
+        if not said.strip():
+            ask.lost.add(prompt)
+        return said, row["read"], row["read"]
 
-    ask.prompts = set()
+    ask.prompts, ask.lost = set(), set()
     return ask
 
 
@@ -83,9 +87,13 @@ def knows(ask, facts):
 
 
 def _asked(data):
-    """Every sentence of a file, and every fact without its order."""
-    sentences = {s for s, _ in data["cases"] + data["traps"]} | set(data["gaps"])
-    return sentences | {frozenset(card["answers"].values()) for card, _ in data["facts"]}
+    """Every sentence of a file by its words alone, and every fact without its order."""
+    sentences = [s for s, _ in data["cases"] + data["traps"]] + data["gaps"]
+    sentences += [s for _, s, _ in data.get("people", [])]
+    facts = [card["answers"].values() for card, _ in data["facts"]]
+    return {tuple(em._words(s)) for s in sentences} | {
+        frozenset(tuple(em._words(answer)) for answer in answers) for answers in facts
+    }
 
 
 def check(data, practice=None):
@@ -93,11 +101,24 @@ def check(data, practice=None):
     lines = {line for card in data["cards"] for line in lines_of(card)}
     if missing := lines - data["truth"].keys():
         raise SystemExit(f"STOP: {len(missing)} lines have no right answer, one is {min(missing)}")
-    wanted = {line for _, line in data["cases"]} | {line for _, line in data["traps"] if line}
+    pairs = data["cases"] + data["traps"] + [rest for _, *rest in data.get("people", [])]
+    wanted = {line for _, line in pairs if line}
     if wrong := wanted - lines:
         raise SystemExit(f"STOP: no card gives the wanted line {min(wrong)}")
     if Counter(data["kinds"]) != dict.fromkeys(KINDS, 20):
         raise SystemExit("STOP: not 20 traps of each kind")
+    people = data.get("people", [])
+    rows = [*zip(data["kinds"], data["traps"], strict=True), *((k, rest) for k, *rest in people)]
+    for number, (kind, (_, line)) in enumerate(rows, 1):  # the sentence itself stays unseen
+        if (line is not None) != (kind in ("complete", "corrected")):
+            raise SystemExit(f"STOP: a wanted line is wrong for its kind: number {number}, {kind}")
+    if people:
+        kinds = Counter(kind for kind, *_ in people)
+        traps = sum(kinds[kind] for kind in KINDS)
+        if len(people) < 20 or traps < 5 or kinds["gap"] < 3 or kinds.keys() - {*KINDS, *PLAIN}:
+            raise SystemExit("STOP: people's sentences: 20, with 5 traps and 3 gaps at least")
+    if practice and any(data[k] != practice[k] for k in ("cards", "truth")):
+        raise SystemExit("STOP: the exam has other cards or right answers than the practice")
     if practice and (seen := _asked(data) & _asked(practice)):
         raise SystemExit(f"STOP: {len(seen)} sentences or facts stand in the practice file too")
 
@@ -115,6 +136,16 @@ def run(test, data, ask):
     if test == "heard":
         parts = (data[k] for k in ("cases", "gaps", "traps"))
         return em.heard(ask, data["cards"], *parts, truth)
+    if test == "people":  # sentences by people: counted apart, no verdict
+        rows = [
+            (kind, s, em.converse(ask, data["cards"], s, lambda _: "")["line"], want)
+            for kind, s, want in data["people"]
+        ]
+        return {
+            "asked": len(rows),
+            "right": sum(line == want for *_, line, want in rows),
+            "wrong_lines": [row for row in rows if row[2] not in (None, row[3])],
+        }
     raise SystemExit(f"STOP: no test {test}")
 
 
@@ -129,23 +160,26 @@ def main(test, path, contest_folder=None, out=None, practice=None):
         import test_ears_mouth as t
 
         return print(json.dumps(run("heard", data, t.WordFinder()), indent=1))
-    sys.path.insert(0, contest_folder)
-    import contest
-
-    ask = asker(contest.Model(out))
-    result = run(test, data, ask)
-    result |= {
+    about = {  # taken before the first call: a file may be edited while the model runs
         "test": test,
-        "different_prompts": len(ask.prompts),
         "model": DIGEST,
         "sentences": _sha(body),
         "practice": _sha(before) if practice else "this is a practice run",
         "harness": _sha(pathlib.Path(em.__file__).read_bytes()),
         "program": _sha(pathlib.Path(__file__).read_bytes()),
-        "contest": _sha(pathlib.Path(contest.__file__).read_bytes()),
+        "contest": _sha(pathlib.Path(contest_folder, "contest.py").read_bytes()),
     }
-    text = json.dumps(result, indent=1)
-    pathlib.Path(out, f"{test}.json").write_text(text, encoding="utf-8")
+    result = pathlib.Path(out, f"{test}.json")
+    if result.exists():
+        raise SystemExit(f"STOP: {result} holds a result already: take a new OUT folder")
+    sys.path.insert(0, contest_folder)
+    import contest
+
+    ask = asker(contest.Model(out))
+    about |= run(test, data, ask)
+    about |= {"different_prompts": len(ask.prompts), "lost_replies": len(ask.lost)}
+    text = json.dumps(about, indent=1)
+    result.write_text(text, encoding="utf-8")
     print(text)
 
 
