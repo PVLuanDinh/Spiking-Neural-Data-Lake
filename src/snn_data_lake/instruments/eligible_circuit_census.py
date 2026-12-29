@@ -1119,6 +1119,11 @@ EXCLUDED: tuple[Excluded, ...] = (
         "SavedReads: the last outputs of solved problems and marks of what they used, for one process; "
         "no learned state, and a new process reads everything again.",
     ),
+    Excluded(
+        "Brain._g9_laid_aside",
+        "The problems that their owner set aside, with the owner's words, read from the journal at each start; "
+        "no learned state.",
+    ),
     Excluded("Brain._g9_unlock_error", "release_owner(): the OS unlock error text, a reading."),
     # GD held grid readers (PR 108; census folds 2026-12-21, reviewer D): the set itself,
     # Brain._grid_held, is a Record (REQUIRED_UNMAPPED, fold 2 on 3be1d7fc); these two companions

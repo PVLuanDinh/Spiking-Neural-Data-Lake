@@ -31,10 +31,13 @@ Found by the first run, and repaired:
   problem's freeze row names the older units too, and gave them today's old weights again. Only connections that a row freezes for the first time
   now take today's weights (`_relearn_lessons`).
 
-Added 2026-12-29 at the wish of the architecture thread, for A and B to accept:
+Added 2026-12-29 at the wish of the architecture thread:
 - **A combined skill that broke by itself** (both parts answer, the group fails its solved mark) may be set aside too, with `GROUP_BROKEN: ...`
   and the changed items as the reason in its row. Nothing else took it away: every later problem stopped at SHARED_GROUP_BROKEN. A group of web
   facts stays out, because its rule can be corrected; so does a group without a solve mark.
+  A and B signed it with five additions, all built: architecture-1226/amendment/set-aside-GROUP-LINE-1229.md in the project's files.
+  **The one try to learn it again has an owner, not a command:** the session on the PC calls `brain.relearn_posed("<group>")` once, right after the
+  row and before Luan hears how it ended. No night does it (`relearn=True` leaves out what is set aside), and `corrections.py` takes no such line.
 - **The limited check of saved answers** no longer holds a set-aside problem against the last full read's row. Without this the first problem
   after a restart raised SAVED_READS_MISSED. PR 300 changes the same line for corrected answers: keep both conditions.
 
