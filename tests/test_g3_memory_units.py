@@ -20,6 +20,7 @@ from snn_data_lake.growth import grown_code as gc
 from snn_data_lake.growth import growth_loop as gl
 from snn_data_lake.growth import neuron_zoo as nz
 from snn_data_lake.growth.grown_cascade import Link, check_snapshot, unit_from_birth_row
+from snn_data_lake.instruments.shared_home import mark_memory
 from snn_data_lake.readout import inseparable_problem as ip
 from snn_data_lake.readout import posed_problem as pp
 from snn_data_lake.readout import taught_problems as tp
@@ -396,12 +397,12 @@ def test_a_memory_unit_is_judged_on_every_lesson_a_problem_was_taught(brain):
 
 def _beside_solved(b, plant, kind, verdicts=(False, True)):
     """ii.xor solved by the grower with nine plain units, then f16 posed holding it. PLANTED: the
-    attempts' verdicts (ii.xor passes, f16 as named) and BETA, which G3 has not set.
+    attempts' verdicts (ii.xor passes, f16 as named). The ledger carries amendment (q)'s marker.
     Lessons, growth, both silence checks and all reads are real."""
     from test_posed_trial_grower import _args
 
     plant.setattr(tp, "solved", lambda *a, **k: True)
-    plant.setattr(tp, "BETA", 4)
+    mark_memory(b.grower.ledger)
     problem, kw = _args(b, "ii.xor")
     b.grower.pose_taught(b, problem, **kw)
     assert b.grower.run("ii.xor").state == "SOLVED"
@@ -510,6 +511,85 @@ def test_a_stop_between_the_two_attempts_leaves_no_growth_to_the_next_run(monkey
 
 def _stop():
     raise RuntimeError("planted stop")
+
+
+def _ledger(tmp_path, name="lake.bin"):
+    return gl.Ledger(str(tmp_path / name), gr.taught_values())
+
+
+def _solved_with_units(ledger, pid="ii.xor"):
+    ledger.open_problem(pid, 4)
+    ledger.record_spend(pid, 9, 1)
+    ledger.record_attempt(pid, True)
+    ledger.set_state(pid, "SOLVED")
+
+
+def test_a_marked_ledger_opens_the_closed_list_at_the_first_budget_and_draws_once(tmp_path):
+    """Amendment (q), points 1, 2 and 4."""
+    ledger = _ledger(tmp_path)
+    mark_memory(ledger)
+    _solved_with_units(ledger)
+    for pid, n in (*((p, 8) for p in gl.MEMORY_GROWTH_PROBLEMS), ("c1d", 32)):
+        rec = ledger.open_problem(pid, n)
+        assert (rec.budget, rec.baseline_at_open) == (tp.FIRST_BUDGET, None)
+    opened = [r for r in ledger.rows() if r.get("op") == "open"]
+    assert {r["budget_rule"] for r in opened} == {"flat budget (q), not beta"} and len(opened) == 5
+    before = list(ledger.rows())
+    with pytest.raises(gl.LedgerError, match="FLAT_ONE_DRAW"):
+        ledger.new_teaching(PID)
+    for pid in ("ii.twin", "gs.t0.p3.0", "gen.cap4d.v1.w0.i0", "gf.easy"):
+        with pytest.raises(gl.LedgerError, match="FLAT_FIRST_SCOPE"):
+            ledger.open_problem(pid, 8, exam=True)
+    with pytest.raises(gl.LedgerError, match="FLAT_FIRST_NOT_A_G3_READ"):
+        ledger.baseline()
+    assert list(ledger.rows()) == before
+
+
+def test_a_budget_below_the_taught_texts_is_still_refused_under_the_marker(tmp_path):
+    ledger = _ledger(tmp_path)
+    mark_memory(ledger)
+    with pytest.raises(gl.LedgerError, match="starved"):
+        ledger.open_problem("c1d", tp.FIRST_BUDGET + 1)
+
+
+def test_an_unmarked_ledger_still_stops_at_beta(tmp_path):
+    ledger = _ledger(tmp_path)
+    _solved_with_units(ledger)
+    with pytest.raises(ValueError, match="BETA is unset"):
+        ledger.open_problem(PID, 8)
+    assert tp.BETA is None
+
+
+def test_the_marker_is_first_alone_and_never_on_the_live_home(tmp_path, monkeypatch):
+    from snn_data_lake.instruments import engine_generation, shared_home
+    from snn_data_lake.instruments.growth_confirm import BUDGET_KIND
+
+    ledger = _ledger(tmp_path)
+    with pytest.raises(gl.LedgerError, match="FLAT_FIRST_WRITER"):
+        ledger.mark_flat_memory()
+    mark_memory(ledger)
+    for again in (mark_memory, shared_home.mark, engine_generation.mark_flat_first):
+        with pytest.raises(gl.LedgerError, match="FLAT_FIRST_ORDER"):
+            again(ledger)
+    ledger._append_raw({"kind": gl.BUDGET_RULE_KIND, "rule": gl.FLAT_MEMORY_RULE})  # forced in
+    with pytest.raises(gl.LedgerError, match="FLAT_FIRST_LATE"):
+        ledger.flat_rule()
+    late = _ledger(tmp_path, "late.bin")
+    late.open_problem("ii.xor", 4)
+    confirm = _ledger(tmp_path, "confirm.bin")
+    confirm.record_event({"kind": BUDGET_KIND})
+    for taken in (late, confirm):
+        with pytest.raises(gl.LedgerError, match="FLAT_FIRST_ORDER"):
+            mark_memory(taken)
+
+    def live(_path):
+        raise home.LiveHomeRefused("planted")
+
+    fresh = _ledger(tmp_path, "fresh.bin")
+    monkeypatch.setattr(home, "assert_not_live_home", live)
+    with pytest.raises(home.LiveHomeRefused, match="planted"):
+        mark_memory(fresh)
+    assert not list(fresh.rows())
 
 
 def test_an_attempt_reads_each_judged_episode_once(brain):
