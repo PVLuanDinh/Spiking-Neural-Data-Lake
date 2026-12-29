@@ -4,7 +4,8 @@ When the answers of exactly one pair of solved problems explain every lesson of 
 the group of neurons that hears those two answers (growth/pairs_group.py) and not new neurons that hear words.
 Order: the pair is looked for, the group is tried beside the brain on hand-placed neurons, and only a try that
 passes the new problem's exam is born, taught the same lessons, examined again, marked and called solved. So a
-failed try leaves one row and no neuron, and the problem is grown as before.
+failed try leaves one row and no neuron, and the problem is grown as before. One that failed on part of the lessons
+(`Picker(apart=48)`) is made once more when the problem has all of them.
 
 A counting program finds the pair, not the neurons: say so in every claim. Practice rules used here: 25 rounds
 of lessons once, at most 2 exam texts wrong (old-answers-PRACTICE-PLAN-1227-r2.md, signed by A and B).
@@ -258,10 +259,17 @@ def combine(brain, problem_id, seed):
         return False
     looks = [r for r in rows if r.get("kind") in (TRY_KIND, BUILD_KIND, FOUND_KIND)]
     look = looks[-1] if looks else None
-    if look is None or (
-        look["kind"] == FOUND_KIND
-        and look["steps"]
-        and all(p in brain._g9_actors and ledger.ledger(p).state == "SOLVED" for p in look["steps"])
+    if (
+        look is None
+        or (
+            look["kind"] == FOUND_KIND
+            and look["steps"]
+            and all(
+                p in brain._g9_actors and ledger.ledger(p).state == "SOLVED" for p in look["steps"]
+            )
+        )
+        # it failed on fewer lessons than the problem has now: once more before it is grown whole
+        or (look["kind"] == TRY_KIND and look["lessons"] < len(_first(problem_id, seed)))
     ):
         if brain.grower.solo_refusal(brain, problem_id):  # growth refuses it by name
             return False

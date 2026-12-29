@@ -6,7 +6,7 @@ learning. Throwaway homes only."""
 
 import pytest
 import test_g3_shared_home as small
-from test_combined_skill import NEW, again, explained_by_both, ready, right
+from test_combined_skill import NEW, _stop, again, explained_by_both, ready, right
 from test_damaged_old_problem import _damage
 from test_g10_set_steps import _smaller, _units
 from test_night_practice import OLD, _made, _night
@@ -432,6 +432,31 @@ def test_a_failed_group_sends_the_problem_back_until_it_has_all_its_lessons(read
     assert fine(brain) and states(brain)[NEW] == "SOLVED"
     actor = brain._g9_actors[NEW]
     assert "composite" not in actor.factory and len(actor.first_round()) == len(items())
+    # the group was tried once more on all of them, and not a third time
+    tried = [r["lessons"] for r in rows(brain, cs.TRY_KIND) if r["problem_id"] == NEW]
+    assert tried == [6, len(items())]
+
+
+@pytest.mark.parametrize("stopped", [False, True])
+def test_a_group_that_failed_on_few_lessons_is_tried_again_on_all(ready, monkeypatch, stopped):
+    """Before anything is grown for the whole problem (reviewer A, 2026-12-29)."""
+    real = cs._tried
+    monkeypatch.setattr(cs, "_tried", lambda *a: cs.WRONG + 1)
+    brain = taken_apart(ready)
+    _night(brain)
+    monkeypatch.setattr(cs, "_tried", real)
+    _night(brain)  # not on the same lessons again
+    assert fine(brain) and NEW not in states(brain)
+    cp.arrive(brain, NEW, SEED, items())
+    if stopped:
+        with monkeypatch.context() as m, pytest.raises(small.Stop):
+            m.setattr(brain, "learn_part_d_episode", _stop)
+            _night(brain)
+        brain = again(ready, sh.night_practice([NEW], SEED, **early(), **OLD))
+    _night(brain)
+    assert fine(brain) and states(brain)[NEW] == "SOLVED"
+    actor = brain._g9_actors[NEW]
+    assert "lessons" not in actor.factory["composite"] and actor.teaches == 25 * len(items())
 
 
 def test_a_list_that_wants_a_step_s_slot_is_refused_before_anything_is_opened(fresh):
