@@ -9487,7 +9487,7 @@ class Brain:
         stand.reservoir = reservoir_fork(self.reservoir)
         stand._g9_actors, stand._g9_population = {}, None
         stand._g9_refused, stand._g9_refused_logged = {}, set()
-        stand._g9_answers, stand._g9_tripwired = {}, []
+        stand._g9_answers, stand._g9_tripwired = {}, {}
         stand._g9_port_counts = copy.deepcopy(self._g9_port_counts)
         stand._g9_bracket_skip = set()  # its rows are left out already
         stand._g9_joined_untaught = None
@@ -10708,9 +10708,11 @@ class Brain:
                 continue
             # asked before every lesson and read: checked once for one population, feed and scope law
             attached = () if pop.learned is None else pop.learned.factory["attachments"]
-            key = (pid, scoped_feed, pop.units, actor.feed, attached, len(attached))
+            key = (scoped_feed, pop.units, actor.feed, attached, len(attached))
             key += (pop.scopes, len(pop.scopes))
-            once_for(self._g9_tripwired, key, partial(check, pid, actor))
+            # one list a problem: `once_for` keeps two answers, and would take a name for an object
+            memo = self._g9_tripwired.setdefault(pid, [])
+            once_for(memo, key, partial(check, pid, actor))
 
     def _g9_solved_sets(self, but=None):
         """{solved problem: the ids of the units born for it and still here}. One that borrowed its set or
@@ -12755,7 +12757,7 @@ class Brain:
         # bracket is open only its own appends pass the common writer (ruling 5D)
         self._g9_trial = None
         self._g9_bracket = None
-        self._g9_tripwired = []  # `_g9_scope_tripwire`: the last two populations it found clean
+        self._g9_tripwired = {}  # `_g9_scope_tripwire`: {problem: the last two populations found clean}
         self._g9_judged = {}  # within a bracket: {solved problem: (its staged actor, its record)}
         self._g9_bracket_own = False
         self._g9_bracket_ids = []
