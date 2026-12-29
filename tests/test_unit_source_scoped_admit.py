@@ -277,7 +277,8 @@ def test_the_scope_check_is_kept_for_every_problem_and_a_leak_in_any_is_still_re
     pids = [f"p{k}" for k in range(5)]
     units = tuple(NS(unit_id=k) for k in range(5))
     laws = [(pid,) for pid in pids]
-    pop = NS(units=units, learned=None, scopes=dict(enumerate(laws)), unit_scopes=lambda: laws)
+    learned = NS(factory={"attachments": []})
+    pop = NS(units=units, learned=learned, scopes=dict(enumerate(laws)), unit_scopes=lambda: laws)
     brains = [{p: NS(population=pop, feed=[[1.0] * 5]) for p in pids} for _ in range(2)]
     own = NS(_g9_tripwired={})
     for _ in range(3):
@@ -290,6 +291,22 @@ def test_the_scope_check_is_kept_for_every_problem_and_a_leak_in_any_is_still_re
         brains[0][pid].feed = [[2.0] * 5]
         Brain._g9_scope_tripwire(own, brains[0])
     assert asked[10:] == pids
+
+    def look():
+        asked.clear()
+        Brain._g9_scope_tripwire(own, brains[0])
+        return asked
+
+    assert look() == []
+    for change in (  # each part of what was checked, put in anew or grown in place
+        lambda: setattr(pop, "units", tuple([*units])),
+        lambda: setattr(pop, "scopes", dict(pop.scopes)),
+        lambda: pop.scopes.update({5: ("p0",)}),
+        lambda: learned.factory.update(attachments=[]),
+        lambda: learned.factory["attachments"].append({"source": "yes", "target": 0}),
+    ):
+        change()
+        assert look() == pids and look() == []
     monkeypatch.setattr(posed_problem, "scoped_feed", lambda rows, scopes, pid: rows)
     for pid in pids:  # each one alone, beside no other
         with pytest.raises(PosedRefused, match=f"G9_SCOPE_LEAK: {pid}"):
