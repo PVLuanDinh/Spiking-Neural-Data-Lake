@@ -12,6 +12,7 @@ from test_g10_set_steps import _smaller, _units
 from test_night_practice import OLD, _made, _night
 from test_r2_replay_hydration import _close_for_restart
 
+from snn_data_lake.growth.growth_loop import LedgerError
 from snn_data_lake.instruments import combined_skill as cs
 from snn_data_lake.instruments import curiosity_pick as cp
 from snn_data_lake.instruments import hidden_step as hs
@@ -334,6 +335,21 @@ def test_a_damaged_old_answer_names_no_steps(fresh, monkeypatch):
     brain = fresh(**early(picker=cp.Picker(grown=24, apart=6, one_new=True)))
     _night(brain)
     assert fine(brain) and rows(brain, cs.FOUND_KIND)[0]["steps"] == [ONE, TWO]
+
+
+def test_the_look_for_the_steps_asks_first_whether_the_old_answers_are_whole(fresh, monkeypatch):
+    """`combine` asks it too, but after a stop between the two looks its row is there already."""
+    brain = fresh()
+    sh.mark(brain.grower.ledger)
+    sh.teach(brain, ONE, SEED, **OLD)
+    monkeypatch.setattr(hs, "beyond_luck", lambda *_, **__: None)  # so few lessons fit any idea
+    _damage(brain, ONE)
+    with pytest.raises(LedgerError, match="SHARED_OLD_BROKEN"):
+        hs.next_step(brain, NEW, SEED, [NEW])
+    assert not rows(brain, cs.FOUND_KIND)
+    _damage(brain, ONE)  # mended
+    assert hs.next_step(brain, NEW, SEED, [NEW])
+    assert len(rows(brain, cs.FOUND_KIND)) == 1
 
 
 def test_without_it_the_problem_waits_to_be_grown_whole(fresh, monkeypatch):
