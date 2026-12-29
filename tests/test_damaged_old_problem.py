@@ -91,6 +91,8 @@ def test_the_limited_check_leaves_nothing_out(limited):
     with pytest.raises(LedgerError, match=f"^SHARED_OLD_BROKEN: {ONE} no longer has its saved"):
         sh.teach(brain, AFTER, SEED, saved=True, **OLD)
     assert len(brain.grower.ledger.events()) == rows and AFTER not in brain._g9_actors
+    with pytest.raises(PosedRefused, match=f"^ASIDE_ALONE: {ONE} is the only problem solved"):
+        brain.set_aside(ONE, SAID)  # E: "the shared units are missing", though nothing is
     _damage(brain)  # mended
     assert sh.teach(brain, AFTER, SEED, saved=True, **OLD).state == "SOLVED"
 
@@ -164,7 +166,7 @@ def test_its_owner_hears_how_many_answers_it_lost(damaged):
     assert "learned again yet" not in corrections._aside_cost(ONE, brain)  # it is lost by now
 
 
-def test_the_look_at_old_groups_stops_after_each(ready):  # noqa: F811
+def test_the_look_at_an_old_group_stops_after_each_text(ready):  # noqa: F811
     brain = ready[0]
     _close_for_restart(brain)
     brain = ready[0] = _made(sh.night_practice([ONE, TWO, NEW], SEED, combine=True, **OLD))
@@ -177,7 +179,9 @@ def test_the_look_at_old_groups_stops_after_each(ready):  # noqa: F811
     brain._practice_rest = rest
     try:
         assert sh.teach(brain, AFTER, SEED, **OLD).state == "SOLVED"
-        assert stops[0] == (True, 0)  # before anything is written
+        texts = len(brain._g9_actors[NEW].first_round())
+        # before anything is written; one group of full size takes about a minute
+        assert stops[: texts + 1] == [(False, 0)] * texts + [(True, 0)]
         stops.clear()
         assert brain._g9_marked_groups_moved([NEW], {}) is None and not stops  # as inside a trial
     finally:

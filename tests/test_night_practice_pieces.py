@@ -177,8 +177,9 @@ PLACES = {
     "a lesson with new units in the trial": ("note", 37),
     "an exam": ("exam", 12),
     "the judge of an admission": ("_g9_shared_admit_judge", 13),
-    "a re-read of the solved problem": ("held_items", 5),
+    "a re-read of the solved problem": ("held_items", 13),  # past the look: its eight texts
     "the re-execution at a commit": ("_g9_rehearse", 35),
+    "the look at the old answers": ("_damaged", 5),
     "the machine check": ("_machine_check", 4),
     "between the start row and the pose": ("teach", 1),  # `teach` itself asks for it
     "inside the pose": ("pose", 2),
@@ -226,10 +227,10 @@ def test_a_stop_between_two_pieces_loses_nothing(monkeypatch, plain, place, kill
             assert _result(brain, TWO) == plain[0][1]
             out = sh.outcome(brain, TWO)
             assert out["batches_lost"] == 0 and out["result"] == "passed"
-            started = name != "_machine_check"
+            started = name not in ("_machine_check", "_damaged")
             assert out["restarts"] == (["stopped" if kill else "paused"] if started else [])
             if place not in ("an exam", "a re-read of the solved problem"):  # those may be either
-                early = list(PLACES)[-3:]  # every attempt of a later problem stands in a trial
+                early = list(PLACES)[-4:]  # every attempt of a later problem stands in a trial
                 one = place not in early and not kill
                 assert out.get("pauses_in_one_trial") == (1 if one else None)
         finally:
