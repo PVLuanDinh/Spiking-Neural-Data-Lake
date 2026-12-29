@@ -2984,14 +2984,27 @@ mechanical parts (key strings, seeding, where a count is read from) are pinned h
      FROZEN's units for it. If the twin grows fewer units, that is recorded and not padded.
    - FROZEN's generation g closes before the twin's generation g starts. A twin generation whose FROZEN source row is
      missing or VOID is VOID ("yoke source missing").
-   - **Dated line, 2026-12-29, PROPOSED to A and B, before any twin row: how a counted twin's problem ends.** (Asked for by A and B.)
-     - *Only the lesson count ends it.* After exactly FROZEN's `taught` lessons it stops. No verdict ends it, neither on
-       the shuffled labels nor on the true ones.
+   - **Dated line, 2026-12-29 05:45Z, A and B, before any twin row: how a counted twin's problem ends.**
+     - *It grows by FROZEN's own growth law, judged on the labels it is taught* (the shuffled ones). A failed attempt
+       starts growth, a pass stops growth. On the true labels it would nearly always grow to the limit.
+     - *Only the lesson count ends it.* After exactly FROZEN's `taught` lessons it stops. No verdict ends the lessons,
+       neither on the shuffled labels nor on the true ones.
      - *Units that run out don't end it either.* At FROZEN's unit count growth stops and the lessons go on to the count.
-     - *Its mark is FROZEN's mark.* If FROZEN's problem was solved, the twin's units freeze at the same point, so both
-       brains carry equally many frozen units into the next problem. If not, they stay as an unsolved problem's units
-       stay. The row says `mark: yoked`, and nobody reads it as the twin's own verdict.
-     - *A twin that can't hold all its lessons is VOID* ("yoked lessons missing"), not a weaker twin.
+     - *Its mark is FROZEN's mark, `mark: yoked` in its row.* In the brain that mark does all that a real one does:
+       freeze, saved answers, held check, the next problem's budget, being offered as a set. Outside this arm nobody
+       reads it as a solve. If FROZEN's problem was not solved, the twin's units stay as an unsolved problem's units stay.
+     - *What a frozen twin problem protects is its own answers at the moment it froze*, right or wrong, not any labels.
+       Otherwise later units would be refused for a reason FROZEN never meets.
+     - *It carries at most as many frozen units as FROZEN.* Both counts are in the row and their ratio is printed beside
+       the contrast. OWED before the first twin row, with the other claim numbers: below which ratio the contrast reads
+       "not separable from size".
+     - *A twin that lacks lessons through a fault is VOID* ("yoked lessons missing"), not a weaker twin. It takes its seed
+       out of this contrast only, is listed with its cause, counts against the design's bound on VOID seeds and is never
+       replaced after a score was seen. The twin's VOID count is printed beside FROZEN's. If lessons are missing because
+       of something that depends on what the twin learned, it goes to A and B before the read.
+     - *Test owed with the code:* with the shuffle that changes nothing, weights, units, freezing points and lesson counts
+       equal FROZEN's to the bit, over a solved and an unsolved problem; only the mark's row differs. And one case where
+       the unit limit comes early and the lessons go on.
      - Today's price code (PR 294) doesn't do this: a verdict or the unit limit can end its problem. It gives a price only.
 
 **N43.3 13b EQUAL-COUNT SILENCING.**
