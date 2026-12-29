@@ -329,7 +329,7 @@ A good design is stopped about as often as with one problem a seed, a bad one is
 - **The miss shows the exam's own limit:** a reader right on all 128 texts four times can still be wrong on one held-out text, and a brain would not know.
 - "Go on" starts nothing until all of `src/` is compared after growth's PR 209 has landed (terms 1 to 3).
 
-**Dated line, 2026-12-29 05:45Z: the result is no longer held** (terms 2 and 3, and the dated line of 2026-12-28 02:50Z). 9030 with its second problem ran once more, 03:01Z to 05:33Z, on main 0b5926467, which holds 4f9157675 as an ancestor.
+**Dated line, 2026-12-29 05:36Z: the result is no longer held** (terms 2 and 3, and the dated line of 2026-12-28 02:50Z). 9030 with its second problem ran once more, 03:01Z to 05:33Z, on main 0b5926467, which holds 4f9157675 as an ancestor.
 All 788 recorded numbers are equal to the first run's on a89c647af, except times and memory. The readers' weights and the grown units, read back from both saved homes, have the same digests (7cc7d14eae70). Same programs (962622da), Python and packages. 2.47 core-hours.
 Outputs, home and checksums: `g10/grown-set-practice-1224/stage1/main-1229` in the shared folder. The result is quoted as **"29 of 30 covered problems solved, ten brains; repeated for seven brains on 4f9157675 and for one on main 0b5926467"**, with the limits listed above.
 
