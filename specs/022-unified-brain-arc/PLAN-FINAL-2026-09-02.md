@@ -1833,6 +1833,10 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
     reader**, and C11 also needs both tasks on one shared learner, which this read did not show. The live chat learner has
     still not learned word order (A_ii parked). *Evidence:* PR 161,
     `docs/handoff/readout-encoding/G2II-ORDER-CODE-RESULT-1223.md`.
+  - *DATED 2026-12-29 (reviewers A and B; the text above is not edited):* G2(ii) repeated with `event.v3/vrls160` on fresh seeds
+    261441-261450: both problems solved on 10 of 10, the first kept on 10 of 10 (kept by separation). ticks4 is no longer kept by
+    this row; G5's D2 still keeps it. Four fixed texts; turns nothing on. *Evidence:* PR 274,
+    `docs/handoff/readout-encoding/G2II-VRLS160-RESULT-1229.md`.
 
   G-R2.
 - **G3 / T111 — growth where G2's capacity cell licenses it (the owner's #1).**
