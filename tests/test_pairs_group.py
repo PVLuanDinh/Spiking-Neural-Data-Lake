@@ -285,6 +285,15 @@ def test_too_little_budget_is_refused(spent):
         refused(brain, "PAIRS_BUDGET: 35")
 
 
+def test_no_group_is_born_beside_a_solved_filler_problem(brain):
+    """Its neurons are plain ones, judged on that problem's first epoch only (reviewer D)."""
+    book, pid = ledger(), "i.S1C0.f16"
+    book.open_problem(pid, 4)
+    book.record_attempt(pid, True)
+    book.set_state(pid, "SOLVED")
+    refused(brain, "HELD_FILLERS")
+
+
 def test_a_second_call_is_refused(brain):
     grow(brain)
     refused(brain, "PAIRS_BOUND")

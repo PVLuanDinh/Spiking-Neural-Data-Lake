@@ -689,6 +689,25 @@ def test_a_second_call_in_the_same_process_after_an_error_writes_nothing(
     assert brain.grower.ledger.ledger(ONE).state == state
 
 
+def test_beside_a_solved_filler_problem_the_next_one_is_refused_with_nothing_written(
+    brain, monkeypatch
+):
+    """Reviewer D: the pose would refuse too, but that ends the problem "brain lost"."""
+    _exams(monkeypatch, {ONE: 4, TWO: 0})
+    assert sh.teach(brain, ONE, SEED).state == "SOLVED"
+    ledger, pid = brain.grower.ledger, "i.S1C0.f16"
+    with monkeypatch.context() as m:  # a home without the mark, once BETA has a value
+        m.setattr(gl.Ledger, "flat_rule", lambda self: None)
+        m.setattr(gl.Ledger, "budget_for", lambda *a, **k: 135)
+        ledger.open_problem(pid, 4)
+        ledger.record_attempt(pid, True)
+        ledger.set_state(pid, "SOLVED")
+    rows = len(list(ledger.events()))
+    with pytest.raises(LedgerError, match="HELD_FILLERS"):
+        sh.teach(brain, TWO, SEED)
+    assert len(list(ledger.events())) == rows and TWO not in ledger.problem_ids()
+
+
 def test_an_unreadable_note_is_no_note(brain, monkeypatch):
     brain = _stopped(brain, monkeypatch, "mid lessons", 3)
     try:

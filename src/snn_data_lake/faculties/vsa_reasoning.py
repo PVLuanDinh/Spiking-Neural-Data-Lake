@@ -59,13 +59,27 @@ def mean_std(xs):
 _HV_CACHE = {}  # (label, D) -> atomic spike code (never handed out; hv returns copies)
 
 
+def draw(label):
+    """`hv`'s spike code as an int8 array, not kept. The same draw as `rng.choice((-1, 1))` D times: choice
+    takes the top two bits of each 32-bit word of the generator and passes over a 2 or a 3."""
+    import numpy as np  # local: keeps this module importable without numpy
+
+    seed = zlib.crc32(label.encode())
+    words = random.Random(seed).getrandbits(32 * 1248).to_bytes(4 * 1248, "little")
+    two = np.frombuffer(words, dtype="<u4") >> 30
+    line = two[two < 2][:D]
+    if len(line) < D:  # about 1 label in 10**9: too many words passed over
+        rng = random.Random(seed)
+        return np.array([rng.choice((-1, 1)) for _ in range(D)], dtype=np.int8)
+    return 2 * line.astype(np.int8) - 1
+
+
 def hv(label):
     """Deterministic atomic SPIKE CODE for a symbol (crc32-seeded, like signal_loop._proto).
     Every dimension fires exactly one spike -- on the UP line (+1) or the DOWN line (-1)."""
     code = _HV_CACHE.get((label, D))  # keyed on D too: a changed width never serves a stale code
     if code is None:  # pure in `label`: the crc32 seed fixes the whole draw, so compute it once
-        rng = random.Random(zlib.crc32(label.encode()))
-        code = _HV_CACHE[(label, D)] = [rng.choice((-1, 1)) for _ in range(D)]
+        code = _HV_CACHE[(label, D)] = draw(label).tolist()
     return list(code)  # a copy: callers own (and may mutate) what they get back
 
 
@@ -85,7 +99,7 @@ def bundle(vecs):
     # the line that fired more spikes win and fire (ties -> up line). A vote over spikes, not a sum.
     out = []
     for col in zip(*vecs):
-        up = sum(1 for s in col if s == 1)
+        up = col.count(1)
         out.append(1 if up * 2 >= len(col) else -1)  # up-line spikes >= half -> UP wins the WTA
     return out
 

@@ -1543,6 +1543,9 @@ LESSON_LIMIT = "lesson limit reached"
 TRIALS_DISCARDED = "trials discarded, too few failed exams on record"
 #: `attempt_first` while problems are held: its trial was discarded, so nothing was taught and nothing may grow
 FIRST_DISCARDED = "the first attempt's trial was discarded"
+#: ... and so often for a lost held item that the problem gets no further one (reviewers E and B)
+FIRST_REFUSED = "the first attempt lost a held item three times"
+FIRST_REFUSALS = 3
 
 
 def level_passed(rights, fifth=False):
@@ -2275,10 +2278,12 @@ class GrowthLoop:
             return self._run_presized(rec)
         if self.attempt_first and rec.attempts == 0 and not self.exam:
             _check_stop_rule(self.learner, self.stop_rule)
+            if self._first_refused():
+                return self._paused(FIRST_REFUSED)
             if self._attempt():
                 return self.ledger.ledger(self.problem_id)
             if self.ledger.ledger(self.problem_id).attempts == 0:  # the next run tries again
-                return self._paused(FIRST_DISCARDED)
+                return self._paused(FIRST_REFUSED if self._first_refused() else FIRST_DISCARDED)
             if self.stop:
                 return self._paused()
         idle = 0
@@ -2450,6 +2455,14 @@ class GrowthLoop:
         if self.band_reads:
             row["band_read"] = dict(self.band_reads[-1])
         return row
+
+    def _first_refused(self):
+        """Before any attempt row: were FIRST_REFUSALS first attempts refused for a lost held item?"""
+        from snn_data_lake.growth.grower import TRIAL_KIND
+
+        rows = (r for r in self.ledger.events() if r.get("kind") == TRIAL_KIND)
+        lost = [r for r in rows if r["problem_id"] == self.problem_id and r["lost"]]
+        return len(lost) >= FIRST_REFUSALS
 
     def _paused(self, reason=None):
         report, rec = self._report(), self.ledger.ledger(self.problem_id)

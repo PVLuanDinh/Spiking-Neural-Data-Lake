@@ -1,0 +1,23 @@
+cd /home/claude/wtpin
+for h in $(git for-each-ref --format='%(objectname)' refs/remotes/origin); do git ls-tree -r $h; done | awk -F'\t' '{split($1,a," "); if(a[2]=="blob") print a[3]"\t"$2}' | sort -u -k1,1 > /home/claude/line1/blobs.txt
+wc -l /home/claude/line1/blobs.txt
+/usr/bin/env python3 - <<'P'
+import subprocess,re
+b=dict(l.rstrip("\n").split("\t",1) for l in open("/home/claude/line1/blobs.txt"))
+p=subprocess.Popen(["git","cat-file","--batch"],stdin=subprocess.PIPE,stdout=subprocess.PIPE)
+import threading
+threading.Thread(target=lambda:(p.stdin.write(("\n".join(b)+"\n").encode()),p.stdin.close())).start()
+pat=re.compile(rb"(?<![\d.])54[_,]?5(1[6-9]|2\d|3\d)(?![\d.]\d|\d)")
+rng=re.compile(rb"(?<!\d)(5[0-9][_,]?\d{3})\s*(?:-|\xe2\x80\x93|\.\.|to|,)\s*(5[0-9][_,]?\d{3})(?!\d)")
+n=0
+while True:
+    h=p.stdout.readline()
+    if not h: break
+    sha,t,s=h.split(); d=p.stdout.read(int(s)); p.stdout.read(1); n+=1
+    if len(d)>50_000_000: print("big",b[sha.decode()],len(d))
+    for m in pat.finditer(d): print("HIT",b[sha.decode()],d[max(0,m.start()-60):m.end()+60].replace(b"\n",b" ")[:150])
+    for m in rng.finditer(d):
+        lo,hi=(int(re.sub(rb"[_,]",b"",x)) for x in m.groups())
+        if lo<54516<hi and hi-lo<20000 or 54516<=lo<=54539: print("RANGE",b[sha.decode()],d[max(0,m.start()-60):m.end()+60].replace(b"\n",b" "))
+print("blobs read",n)
+P
