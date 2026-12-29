@@ -1,7 +1,7 @@
 """On a practice list each new problem has its own offer of the solved problems' sets
-(specs/022-unified-brain-arc/evidence/g10-set-grant-DESIGN-1224.md, the addition to 5.0 signed by A and B
-on 2026-12-29). The numbers are its section 5's. Scripted exam verdicts and an exposed fixture seed on
-throwaway homes: bookkeeping, not learning, and no measurement."""
+(specs/022-unified-brain-arc/evidence/g10-set-grant-DESIGN-1224.md, the addition to 5.0 signed by
+A and B on 2026-12-29). The numbers are its section 5's. Scripted exam verdicts and an exposed
+fixture seed on throwaway homes: bookkeeping, not learning, and no measurement."""
 
 import hashlib
 import json
@@ -211,6 +211,11 @@ def test_7_a_home_holds_one_kind_of_offer_and_a_practice_one_is_never_judged(bra
     brain.grower.ledger.record_event(both)  # by hand
     with pytest.raises(pp.PosedRefused, match="SET_OFFER_KINDS"):
         brain._g9_set_offer(NEW)
+
+
+def test_7_a_night_with_the_report_only_setting_writes_no_offer(brain):
+    _night(brain, pick_sets=pp.PICK_EVERY_SET)  # it would mark the home for good
+    assert not [r for r in brain.grower.ledger.events() if r.get("kind") == pp.SET_OFFER_KIND]
 
 
 def test_7_the_exams_home_takes_no_practice_offer(brain):

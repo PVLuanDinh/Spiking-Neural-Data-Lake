@@ -1049,7 +1049,7 @@ def night_practice(
             if combine and fresh and combined_skill.combine(brain, pid, seed):
                 return
             if (
-                settings.get("pick_sets")
+                settings.get("pick_sets") == PICK_SETS
                 and pid not in brain._g9_actors
                 and not ledger.run_ended(pid)
             ):
