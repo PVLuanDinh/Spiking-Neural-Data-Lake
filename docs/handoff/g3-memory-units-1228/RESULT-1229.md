@@ -1,4 +1,4 @@
-# G3 memory units: result of the counted run, 2026-12-29 (with A and B, not signed yet)
+# G3 memory units: result of the counted run, 2026-12-29 (signed by A and B, 2026-12-29)
 
 **Grown units with memory (alif, autapse, dendritic) solve it; nothing here shows that growth picked them.**
 
@@ -29,8 +29,16 @@ Problem `i.S1C0.f256`: one cue word, 256 filler words, then a question. Solved =
 - P2 (against the partner), solved by the kind alone and by the partner alone: 28 to 0, 28 to 0, 27 to 0; p at most 7.5e-9.
 - P3 (no harm at 16 fillers): 0.992 for each kind, 0.988 for `none`; all solve 28 of 28. 19 seeds passed their first attempt and grew
   nothing, so each kind grew on 9 of 28 seeds: just over the line of 8 below which the reader calls this hardly tested.
-- P4 (state cleared, at most the partner's count plus two): 2 against 0, 1 against 0, 1 against 1. alif is at its limit.
+  On those nine each kind has 288 of 288 right and `none` 284 of 288, and no seed lost an answer. That is no sign of harm, on nine
+  seeds. On the other 19 the numbers are the same by construction.
+- P4 (state cleared, at most the partner's count plus two): 2 against 0, 1 against 0, 1 against 1. alif is at its limit;
+  one of its two seeds (9690) is the one that `none` solves too. The cleared dendritic units never speak: weights and answers equal
+  `none` on 28 of 28 seeds, to the bit. So P4 shows only that this kind needs its state to fire at all, and `dendritic.cut` is the
+  partner that tests its memory.
 - P5 (against the slow pool): 24 to 0 for each kind, p = 6.0e-8.
+
+`none` stands a little above half: 500 of 896 questions, 3.5 times the usual spread. That is not explained. It doesn't touch the
+kinds' 1.000.
 
 ## Reported only, first eight seeds, no gate
 
@@ -64,3 +72,6 @@ chooses memory units, a problem is needed where the shuffled source solves at mo
   9700s. This run never ticks, sleeps or replays, and the design shows that those streams reach no row.
 - Seeds 9516-9518 had been used once before, as starting-weight numbers of a separate speech network on 2026-11-06, with no Brain
   (corrected in 3325a5e29). A and B let them stay; the counts without them are in the table and change nothing.
+
+Signed: reviewer A (08:04Z) and reviewer B (08:04Z), 2026-12-29, on 8bffc6dd3bab with the additions they named, now in. Each recounted
+the table from the rows with an own program. The run's commit 497b07f81 is merged into this branch.
