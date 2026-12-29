@@ -210,6 +210,9 @@ exactly that population. If anything fails before the row, the old weights go ba
 Where another problem's solve row freezes units on the stand-in, only units that no earlier row froze and that are not
 this problem's own get today's weights; its own come from its lessons (found by PR 291's thread).
 
+The copy for that comparison takes every problem at once, under the lock and without a stop: a third such place beside
+the two in 6.1, and its time is owed before live use too (F).
+
 **Not exact, beside the two cases of section 4:** return weights of another problem that is still open. The exams on
 record decide.
 
@@ -225,7 +228,9 @@ old name. This is counted within one start only; a save taken after it ends it.
 The same stop holds when the save is older than a `relearn` row that put new return weights in (it carries `not_asked`)
 and another problem was taught after that row (B). **Older than this change, owed before live use:** an unsolved
 problem's lessons that were skipped without any admission leave the same gap when another problem that hears its units
-was taught after them (A, B).
+was taught after them (A, B). **Also owed before live use (D):** after a start that set this stop, with an unsolved owner,
+another open problem can be taught directly; a crash before the next save would then stop every later start, though those
+lessons were given beside the start weights. A save at the end of such a start closes it. Night practice can't reach it.
 **The log's order still holds (A):** an admission after a refusal that a save had already recorded stops the start, as
 a bind does.
 
