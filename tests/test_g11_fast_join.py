@@ -75,15 +75,17 @@ def test_draw_join_is_the_old_loops_row_on_a_born_and_a_growing_pool():
     for j, sign in enumerate((1, -1, -1, 1, 1, -1)):
         row = _row(pool)
         for seed in (900 + j, 77_000 + j):
-            assert pool.draw_join(sign, seed, row) == _old_draw_join(pool, sign, seed, row)
-        pool.join(sign, 900 + j, row)
+            assert pool.draw_join(sign, seed, row, coin=True) == _old_draw_join(
+                pool, sign, seed, row
+            )
+        pool.join(sign, 900 + j, row, coin=True)
 
 
 def test_apply_join_journals_the_compiled_tables_fingerprint():
     pool = _born()
     pool.boundary = pool.params_fingerprint()
     for j, sign in enumerate((1, -1, 1, 1, -1)):
-        record = pool.draw_join(sign, 1_300 + j, _row(pool))
+        record = pool.draw_join(sign, 1_300 + j, _row(pool), coin=True)
         dry = pool.apply_join(record, dry=True)
         applied = pool.apply_join(record)
         full = pool.params_fingerprint()  # lexsort over the live compiled table
@@ -93,7 +95,7 @@ def test_apply_join_journals_the_compiled_tables_fingerprint():
 
 def test_rows_fingerprint_is_the_tables_and_steps_aside_for_self_edges():
     pool = _born()
-    pool.join(1, 4, _row(pool))
+    pool.join(1, 4, _row(pool), coin=True)
     assert pool._rows_fingerprint(pool.params()) == pool.params_fingerprint()
     assert pool._rows_fingerprint(dict(pool.params(), self_w=np.zeros(pool.n))) is None
 
@@ -101,7 +103,7 @@ def test_rows_fingerprint_is_the_tables_and_steps_aside_for_self_edges():
 def test_a_table_write_the_rows_never_saw_is_still_seen_after_a_join():
     pool = _born()
     pool.boundary = pool.params_fingerprint()
-    record = pool.draw_join(1, 31, _row(pool))
+    record = pool.draw_join(1, 31, _row(pool), coin=True)
     touched = {int(i) for i, _c in record["retargeted"]} | {pool.n}
     key = next(
         key
@@ -122,7 +124,7 @@ def test_an_unknown_stream_layout_falls_back_to_the_loop(monkeypatch):
     row = _row(pool)
     want = _old_draw_join(pool, 1, 55, row)
     monkeypatch.setattr(rp, "_mt_stream", lambda _rng: None)
-    assert pool.draw_join(1, 55, row) == want
+    assert pool.draw_join(1, 55, row, coin=True) == want
 
 
 # -- G11 fast fingerprint (2026-12-21): the live edges' packed sort and per-table cache ----------
@@ -197,7 +199,7 @@ def test_the_continuation_fingerprint_follows_joins_and_the_cache_frees_dropped_
     pool = _born()
     for j, sign in enumerate((1, -1, 1)):
         before = pool.fingerprint()
-        pool.join(sign, 4_000 + j, _row(pool))
+        pool.join(sign, 4_000 + j, _row(pool), coin=True)
         assert pool.fingerprint() != before
         assert pool._edges_crc() == _old_crc(pool)
         assert pool.params_fingerprint() == rp._crc_arrays(
