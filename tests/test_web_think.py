@@ -501,7 +501,7 @@ def test_a_question_that_did_not_settle_goes_out_again_after_1_2_4_days_and_so_o
 
 
 def test_what_an_older_page_reader_made_answers_nothing_and_its_question_goes_out_again(
-    mind, days, monkeypatch
+    mind, days, monkeypatch, capsys
 ):
     think(mind)
     came_back("K2", HEIGHT, record("K2", HEIGHT, "yes", "yes"))
@@ -518,6 +518,9 @@ def test_what_an_older_page_reader_made_answers_nothing_and_its_question_goes_ou
     came_back("Ada", BORN, record("Ada", BORN, "no", "no"))
     look_again(mind)  # the old "yes" doesn't disagree with the new "no"
     assert Known().now["K2", HEIGHT]["says"] == "no" and open_answers() == []
+    capsys.readouterr(), command("--show")  # the owner's list says which ones count no more
+    old = [line for line in capsys.readouterr().out.splitlines() if "older page reader" in line]
+    assert len(old) == 2 and sorted(line.split()[1] for line in old) == ["no", "yes"]
 
 
 def test_a_clock_that_was_ahead_does_not_hold_a_question_back(mind, days):
