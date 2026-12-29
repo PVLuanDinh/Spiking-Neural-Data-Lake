@@ -1209,9 +1209,9 @@ def _disturbed(brain, nights):
 
 
 def _next_night(brain, practice):
-    """Tick until the brain has woken; at each tick practice is asked and does nothing."""
-    night, rows = brain._nights, len(ss._rows(brain.grower.ledger, NEW, ss.START_KIND))
-    while brain._nights == night:
+    """Tick until the brain has woken and sleeps again; practice, asked each tick, does nothing."""
+    night, rows = brain._night_onset, len(ss._rows(brain.grower.ledger, NEW, ss.START_KIND))
+    while brain._night_onset == night:
         practice.night(brain)
         assert len(ss._rows(brain.grower.ledger, NEW, ss.START_KIND)) == rows
         brain.tick()
@@ -1248,10 +1248,42 @@ def test_the_third_disturbed_night_in_a_row_ends_the_run_by_name(brain, monkeypa
     with _Practice(brain, 50) as practice:
         for night in (1, 2):
             assert practice.go(_disturbed(brain, night))
-            brain._nights += 1
+            brain._night_onset = night
         practice.go()
     assert len(calls) == 3 * ss.DROPS and "TRY_DROPPED" in _end(brain)[1]
     assert not _heard_units(brain) and brain._practice_disturbed is None
+
+
+def test_the_disturbed_nights_of_one_attempt_do_not_count_for_the_next(brain, monkeypatch):
+    from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter as Adapter
+
+    real = Adapter.trial_fault
+
+    def fault(self):
+        """The first two attempts with a set are dropped for two nights each."""
+        starts = ss._rows(brain.grower.ledger, NEW, ss.START_KIND)
+        made = [r["attempt"] for r in starts if r.get("step") == 1]
+        if made and made[-1] <= 2 and made.count(made[-1]) <= 2 * ss.DROPS:
+            return "concurrent", "a chat turn landed"
+        return real(self)
+
+    monkeypatch.setattr(Adapter, "trial_fault", fault)
+    _plan(monkeypatch, [*FOUR, *["fail"] * 99])
+    with _Practice(brain, 50) as practice:
+        for night in (1, 2, 3, 4):
+            assert practice.go(_disturbed(brain, night)), _end(brain)
+            brain._night_onset = night
+        practice.go(lambda: len(_tries(brain)) >= 2)
+    assert [r["attempt"] for r in ss._rows(brain.grower.ledger, NEW, ss.DROPS_KIND)] == [1, 1, 2, 2]
+    assert len(_tries(brain)) >= 2
+
+
+def _live_until(brain, practice, done):
+    """The brain ticks and asks for practice by itself, until `done()`."""
+    brain._night_practice = practice.night
+    while not done():
+        brain.tick()
+        assert brain._practice_fault is None, brain._practice_fault
 
 
 @pytest.mark.parametrize("kill", [False, True])
@@ -1260,18 +1292,42 @@ def test_a_stop_after_a_disturbed_night_changes_nothing(brain, whole, monkeypatc
         with monkeypatch.context() as m:
             _drops(m, brain, 99)
             _plan(m, [*KEPT, *["pass"] * ss.DROPS])
-            assert practice.go(_disturbed(brain, 1))
+            _live_until(brain, practice, _disturbed(brain, 1))
+        onset = brain._night_onset
         if not kill:
             practice.night.stop()
         with _next(brain) as again, _Practice(again, 50) as more:
-            calls = _drops(monkeypatch, again, ss.DROPS)
-            _plan(monkeypatch, ["pass"] * (ss.DROPS + 1))
-            assert more.go(_disturbed(again, 2))  # the night before it still counts
-            again._nights += 1
-            more.go()
+            calls = _drops(monkeypatch, again, 2 * ss.DROPS)
+            _plan(monkeypatch, ["pass"] * (2 * ss.DROPS + 1))
+            assert again._asleep and again._step == brain._step  # in that night, not before it
+            # killed before the clock was saved, it would live this night again: it counts once
+            again._night_onset = onset
+            assert more.go(_disturbed(again, 2))
+            assert "night 1 in a row" in again._practice_disturbed
+            _live_until(again, more, _disturbed(again, 3))
+            assert "night 2 in a row" in again._practice_disturbed
+            _live_until(again, more, lambda: not more.night.running)
             assert _result(again) == whole["kept"], _end(again)
             assert _same_attempts(again, len(calls))
             assert sh.outcome(again, NEW)["restarts"] == ["stopped" if kill else "paused"]
+
+
+def test_a_brain_restarted_asleep_practises_only_from_its_next_night_on(brain, monkeypatch):
+    """So every row of a disturbed night has a night's name, also after a restart in one."""
+    with _Practice(brain, 50) as practice:
+        with monkeypatch.context() as m:
+            _drops(m, brain, 99)
+            _plan(m, [*KEPT, *["pass"] * ss.DROPS])
+            _live_until(brain, practice, _disturbed(brain, 1))
+        with _next(brain) as again, _Practice(again, 50) as more:
+            _drops(monkeypatch, again, 99)
+            _plan(monkeypatch, ["pass"] * 99)
+            assert again._asleep and again._night_onset is None
+            _live_until(again, more, lambda: again._night_onset is not None or more.night.running)
+            assert again._night_onset > brain._step
+            _live_until(again, more, _disturbed(again, 2))
+            nights = [r["night"] for r in ss._rows(again.grower.ledger, NEW, ss.DROPS_KIND)]
+            assert nights == [brain._night_onset, again._night_onset]
 
 
 def test_a_stop_between_the_third_nights_row_and_the_end_still_ends_it(brain, monkeypatch):
@@ -1281,7 +1337,7 @@ def test_a_stop_between_the_third_nights_row_and_the_end_still_ends_it(brain, mo
         m.setattr(sh, "_ended", _stop)
         for night in (1, 2):
             assert practice.go(_disturbed(brain, night))
-            brain._nights += 1
+            brain._night_onset = night
         with pytest.raises(KeyboardInterrupt):
             practice.go()
     with _next(brain) as again, _Practice(again, 50) as more:

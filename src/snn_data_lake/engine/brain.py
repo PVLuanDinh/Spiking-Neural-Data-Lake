@@ -1641,6 +1641,7 @@ class Brain:
         self._baseline = self.clock.baseline()
         self._was_asleep = self.clock.consolidation_gate()
         self._asleep = self._was_asleep
+        self._night_onset = None  # the step at which this process last fell asleep: a night's name
 
         # ---- neurogenesis (torch tier, LAZY): grow neurons to predict own perception ----
         # T047 (panel: construction-order): the growth gate's attributes exist BEFORE the
@@ -5187,6 +5188,7 @@ class Brain:
         asleep = self.clock.consolidation_gate()
         night_begins = asleep and not self._was_asleep
         if night_begins:
+            self._night_onset = self._step
             self._enter_sleep()
         elif (not asleep) and self._was_asleep:
             self._enter_wake()
