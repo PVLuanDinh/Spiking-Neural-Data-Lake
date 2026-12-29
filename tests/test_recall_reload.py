@@ -2,13 +2,15 @@
 and mood recalls the same episode as before (reviewer A's rule, 2026-12-24)."""
 
 import itertools
+import random
 import types
+import zlib
 
 import numpy as np
 import pytest
 
 from snn_data_lake.faculties.affect_core import AffectCore
-from snn_data_lake.faculties.vsa_reasoning import _HV_CACHE
+from snn_data_lake.faculties.vsa_reasoning import _HV_CACHE, D, draw, hv
 from snn_data_lake.substrate.episodic_recall import EpisodicRecall
 
 PLACES, MOODS = [str(i) for i in range(12)], ["calm", "joy", "fear"]
@@ -108,6 +110,14 @@ def test_the_scan_gives_the_same_in_any_block_and_keeps_no_codes():
     assert len(_HV_CACHE) == before, "the scan keeps a code for every episode of the lake"
     eps = _life(300)
     assert whole == full.to_reload(*args, block=7)[0] == [e for e in eps if e in whole]
+
+
+def test_a_code_is_the_one_drawn_a_choice_at_a_time():
+    """Every code in every kept brain was drawn this way."""
+    for label in ["", "ROLE|who", *(f"FILLER|when|{i}" for i in range(300))]:
+        rng = random.Random(zlib.crc32(label.encode()))
+        _HV_CACHE.pop((label, D), None)
+        assert hv(label) == [rng.choice((-1, 1)) for _ in range(D)] == draw(label).tolist()
 
 
 def test_an_episode_that_cannot_be_read_and_a_value_without_one_are_counted(monkeypatch):
