@@ -133,3 +133,4 @@ the one at 097536fcb, which still had the `shared` arm). It carries no claim.
   Both compared the scripts with December's and recounted the practice rows; neither ran anything. Both signatures carry if only their lines,
   the seeds and the pins are added.
 - r1: their lines (section 3, change 3; section 4, the two HALT rows, HALT (re-ask), ticks4's deletion). No script changed.
+- Result (bda9dca11): **MET, SIGNED by A and by B** (2026-12-29 04:29Z and 04:30Z). Each ran the pinned judge again and counted the rows with own code.
