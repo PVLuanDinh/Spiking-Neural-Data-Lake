@@ -445,7 +445,8 @@ def test_a_group_that_failed_on_few_lessons_is_tried_again_on_all(ready, monkeyp
     brain = taken_apart(ready)
     _night(brain)
     monkeypatch.setattr(cs, "_tried", real)
-    _night(brain)  # not on the same lessons again
+    assert not cs.combine(brain, NEW, SEED)  # not on the same lessons again
+    _night(brain)
     assert fine(brain) and NEW not in states(brain)
     cp.arrive(brain, NEW, SEED, items())
     if stopped:
