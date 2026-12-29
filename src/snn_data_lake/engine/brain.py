@@ -1120,6 +1120,7 @@ class Brain:
         # Practice in pieces (`shared_home.Pieces`): called on its thread where teaching may stop for a
         # tick, each time with `_r2_lock` held and nothing half done. None = nothing stops anywhere.
         self._practice_rest = None
+        self._practice_disturbed = None  # in pieces: why this night teaches no more (set_steps.py)
         # while a trial op works on the trial registry: the committed (actors, population) set aside,
         # and the chat learner's digest (None: not checked), see `_g9_rest_inside`
         self._g9_aside = None
@@ -5654,6 +5655,8 @@ class Brain:
                 self._relearn_moved
             ):  # {problem: what moved, each night in a row that it was not learned again}
                 out["night_practice"]["not_learned_again"] = dict(self._relearn_moved)
+            if self._practice_disturbed is not None:
+                out["night_practice"]["disturbed"] = self._practice_disturbed
             if self._practice_live:
                 out["night_practice"] |= {
                     "waits": self._practice_waits,

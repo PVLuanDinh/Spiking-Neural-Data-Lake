@@ -16,15 +16,17 @@ from snn_data_lake.growth.growth_loop import EXAM_TRIES, LedgerError, level_pass
 
 #: the ledger rows of this file. A start row with no result after it is an attempt that was stopped
 START_KIND, RANK_KIND, TRY_KIND = "set_start", "set_rank", "set_try"
+DROPS_KIND = "set_drops"  # one night in which chat turns dropped the same attempt `DROPS` times
 RANK_RULES = {
     "refits": set(),
     "random": {"seed"},
     "given": {"first", "picked"},
 }  # and what each needs
 QUARTERS = 4
-#: practice in pieces: how often a chat turn may drop one attempt before the run ends by name, as many
-#: as growth's own discarded trials
-DROPS = 2 * EXAM_TRIES
+#: practice in pieces: how often a chat turn may drop one attempt before the night is over for it, as many
+#: as growth's own discarded trials, and how many such nights in a row end the run by name (A+B 2026-12-29:
+#: a brain that was only busy has shown nothing about learning)
+DROPS, DISTURBED_NIGHTS = 2 * EXAM_TRIES, 3
 
 
 def _need(ok, why):
@@ -343,12 +345,37 @@ def _commit(loop, grower, report):
     return True
 
 
-def _undisturbed(make):
-    """`make`'s answer, once it is not None (a chat turn dropped what it made): the same lessons again."""
-    for _ in range(DROPS):
-        if (made := make()) is not None:
-            return made
-    raise LedgerError(f"TRY_DROPPED: chat turns reached the brain in {DROPS} makes of one attempt")
+def _undisturbed(loop, make, **where):
+    """`make`'s answer, once it is not None (a chat turn dropped what it made): the same lessons again.
+    After `DROPS` drops practice rests until the next night, which goes on right here: no stop, no new
+    start. `where`: the attempt, for the row of such a night; the rows also count across a restart."""
+    ledger, pid = loop.ledger, loop.problem_id
+    owner = loop.learner._require_engine()[0]["owner"]
+
+    def nights():
+        return sum(where.items() <= r.items() for r in _rows(ledger, pid, DROPS_KIND))
+
+    while nights() < DISTURBED_NIGHTS:
+        for _ in range(DROPS):
+            if (made := make()) is not None:
+                return made
+        ledger.record_event({"kind": DROPS_KIND, "problem_id": pid, "drops": DROPS, **where})
+        if nights() < DISTURBED_NIGHTS:
+            _rest_tonight(owner, f"TRY_DROPPED: {pid!r} {where}, night {nights()} in a row")
+    raise LedgerError(
+        f"TRY_DROPPED: chat turns reached the brain in {DROPS} makes of one attempt, "
+        f"{DISTURBED_NIGHTS} nights in a row"
+    )
+
+
+def _rest_tonight(owner, why):
+    """No more practice until the brain has woken and sleeps again; `state()` says why."""
+    night, owner._practice_disturbed = owner._nights, why
+    try:
+        while owner._nights == night:
+            practice_rest(owner, long=True)
+    finally:
+        owner._practice_disturbed = None
 
 
 def _attempt(loop, grower, step, place, given, earlier, every, start):
@@ -438,7 +465,8 @@ def run(loop, grower, rule, code):
             rights = [not r["wrong"] for r in rows]
             while step_passed(rights) is None:
                 one = (loop, grower, step, place, given, rights, every, start)
-                if _undisturbed(functools.partial(_attempt, *one)):
+                where = {"step": step, "attempt": len(rights) + 1}
+                if _undisturbed(loop, functools.partial(_attempt, *one), **where):
                     return True
                 rights.append(not learner.last_check["wrong"])
     check_tried(ledger, pid, sets, every)
@@ -450,5 +478,5 @@ def run(loop, grower, rule, code):
             _give(owner, pid, sets)
             return _commit(loop, grower, {"passed": False, "sets": sets}) or None
 
-        _undisturbed(give_all)
+        _undisturbed(loop, give_all, step="all")
     return False
