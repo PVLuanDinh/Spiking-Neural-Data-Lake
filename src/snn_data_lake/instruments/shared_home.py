@@ -1056,6 +1056,10 @@ def night_practice(
         if (void := void_row(ledger)) is not None:
             pid = void["problem_id"]
             raise RuntimeError(f"NIGHT_NOT_READY: {pid} ended void, so this home is void")
+        ended = [p for p in brain._g9_actors if ledger.run_ended(p)]
+        if ended and not any(actor.units for actor in brain._g9_actors.values()):
+            # no other problem can join a brain without units (F8): each would end "brain lost"
+            raise RuntimeError(f"NIGHT_NOT_READY: {ended[0]} ended before this brain had a unit")
         if (rule := ledger.flat_rule()) is None:
             mark(ledger)
         elif rule != FLAT_SHARED_RULE:  # its first listed problem would end "brain lost" for good
