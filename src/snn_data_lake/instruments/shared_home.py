@@ -11,6 +11,7 @@ import hashlib
 import json
 import math
 import os
+import random
 import threading
 import time
 import traceback
@@ -40,7 +41,7 @@ from snn_data_lake.growth.growth_loop import lift_void as lift_void
 from snn_data_lake.instruments import growth_confirm as gc
 from snn_data_lake.instruments.growth_confirm import BUDGET_KIND, K_MAX
 from snn_data_lake.readout.posed_problem import PICK_EVERY_SET, PICK_SETS
-from snn_data_lake.substrate.home import save_state
+from snn_data_lake.substrate.home import load_state, save_state
 
 #: amendment (p) 9: one row for each start of a problem's teaching, and the two ends it adds
 START_KIND = "shared_start"
@@ -917,6 +918,54 @@ NOT_LEARNABLE = tuple(
 )
 
 
+SEALS_STATE = "old_answer_seals.json"
+#: how many problems with an unbroken seal a night asks all the same, drawn at random
+SEAL_SPOT = 2
+
+
+def ask_old_answers(brain, seed):
+    """A night's look at the solved problems (old-answers amendment, section 6): one is asked its saved texts
+    again only if its recipe's seal (`posed_problem.answer_seal`) changed since it was last asked, plus
+    `SEAL_SPOT` of the others at random. One joined neuron, or a change in a file that the seal names, breaks every
+    seal, and then every problem is asked. An answer that the solve had and that is gone, or that moved under an
+    unbroken seal, raises, and so stops practice: the next problem's pose would refuse the brain anyway. A
+    problem without a record of its solve can't be judged and is left out.
+    What was asked is written down after each problem, so a night that is cut short goes on from there."""
+    from snn_data_lake.growth.growth_loop import held_items
+    from snn_data_lake.readout.posed_problem import answer_seal, seal_source
+    from snn_data_lake.readout.taught_problems import growth_problem
+
+    kept = load_state(SEALS_STATE) or {"nights": 0, "asked": {}}
+    had, source, actors = brain.grower._solve_snapshots(), seal_source(), brain._g9_actors
+    seals = {}
+    for pid in sorted(p for p, a in actors.items() if a.reader.solved is not None and p in had):
+        seals[pid] = answer_seal(actors, pid, source)
+        practice_rest(brain, long=True)
+    same = [p for p, seal in seals.items() if kept["asked"].get(p, {}).get("seal") == seal]
+    spot = random.Random(f"old answers {seed} {kept['nights']}")
+    again = set(spot.sample(same, min(SEAL_SPOT, len(same))))
+    faults = []
+    for pid, seal in seals.items():
+        if pid in same and pid not in again:
+            continue
+        own = brain._g9_actors[pid].factory["seed"]
+        items = list(map(bool, held_items(brain, growth_problem(pid), own)))
+        if answer_seal(brain._g9_actors, pid, source) != seal:
+            continue  # the living brain changed it between two texts: asked again on the next night
+        gone = [i for i, (x, y) in enumerate(zip(had[pid], items, strict=True)) if x and not y]
+        if gone:
+            faults.append(f"OLD_ANSWERS_LOST: {pid} no longer has texts {gone} right")
+        elif pid in again and items != kept["asked"][pid]["items"]:
+            faults.append(f"OLD_ANSWERS_SEAL: {pid} answers otherwise under the same seal")
+        else:
+            kept["asked"][pid] = {"seal": seal, "items": items}
+            save_state(SEALS_STATE, kept)
+    if faults:
+        raise RuntimeError("; ".join(faults))
+    kept["nights"] += 1
+    save_state(SEALS_STATE, kept)
+
+
 def night_practice(
     problems,
     seed,
@@ -928,6 +977,7 @@ def night_practice(
     relearn=False,
     combine=False,
     hidden=False,
+    seals=False,
     **settings,
 ):
     """The brain's `night_practice` argument: each night teaches one whole problem of the list, in its order.
@@ -943,7 +993,9 @@ def night_practice(
     `combine`: a problem that two solved ones explain gets a group that hears their answers (`combined_skill`),
     before anything is grown for it. `hidden`, with `combine`: a problem that no old answer explains, but two simple
     steps do, has these taught first, one a night, and is combined out of them (`hidden_step`). With `pick_sets`
-    each new problem first gets its own offer of the solved problems' sets (`offer_sets_to`)."""
+    each new problem first gets its own offer of the solved problems' sets (`offer_sets_to`). `seals`: before
+    anything new, the night asks old problems whose recipe changed again (`ask_old_answers`; P3: off, owner the
+    thread "Connect all built engine parts", gone by 2027-02-28 unless a list run uses it)."""
     from snn_data_lake.engine.brain import RELEARN_STATE
     from snn_data_lake.instruments import combined_skill, hidden_step
     from snn_data_lake.readout.posed_problem import PosedRefused
@@ -993,6 +1045,8 @@ def night_practice(
             raise RuntimeError(f"NIGHT_NOT_READY: {pid} ended void, so this home is void")
         if ledger.flat_rule() is None:
             mark(ledger)
+        if seals:
+            ask_old_answers(brain, seed)
         # a problem set aside, and a group that hears one, are passed over without a fault
         aside = brain._aside_now()
         aside |= {

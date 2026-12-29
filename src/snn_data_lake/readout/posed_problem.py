@@ -2705,6 +2705,54 @@ def held_digest_check(actor, stored):
     return HELD_OUT_UNREAD
 
 
+#: What a saved answer's read runs through besides `_source_receipt`'s files: the words' code, the lessons and
+#: their right answers, linked units, memory units, the reader's block form (reviewers C and D read this list)
+SEAL_FILES = (
+    "snn_data_lake.readout.inseparable_problem",
+    "snn_data_lake.readout.taught_problems",
+    "snn_data_lake.readout.block_rank",
+    "snn_data_lake.sensorimotor.rank_order_coding",
+    "snn_data_lake.growth.grown_cascade",
+    "snn_data_lake.growth.neuron_zoo",
+)
+SEAL_V = "seal.v1:"
+
+
+def seal_source():
+    """The version of the code that a seal covers: {file: sha256}, by name, so that not every landing breaks
+    every seal."""
+    return {
+        **_source_receipt(),
+        **{
+            name: hashlib.sha256(
+                Path(importlib.import_module(name).__file__).read_bytes()
+            ).hexdigest()
+            for name in SEAL_FILES
+        },
+    }
+
+
+def answer_seal(actors, problem_id, source):
+    """The seal of one solved problem's recipe (old-answers amendment of 2026-12-27, section 6): its `held_digest`,
+    and what that leaves out: the reader's code of the pool, `source` (`seal_source`), the machine and
+    library versions (`platform_key`), and the seals of the parts it hears. "Same seal, same answers"
+    is claimed on one such key only. A web group's parts are words of its lessons and have no seal."""
+    actor = actors[problem_id]
+    comp = actor.factory.get("composite") or {}
+    parts = [] if "web" in comp else comp.get("parts", [])
+    blob = json.dumps(
+        [
+            actor.held_digest(),
+            actor.reader.code,
+            source,
+            platform_key(),
+            [[p, answer_seal(actors, p, source)] for p in parts],
+        ],
+        sort_keys=True,
+    )
+    return SEAL_V + hashlib.sha256(blob.encode()).hexdigest()
+
+
 def retention_digest(brain, problem_id):
     """Q3: the digest a retention check compares. A port (shared) actor: its held_out.v1 digest. Any
     other actor: `held_digest`."""
