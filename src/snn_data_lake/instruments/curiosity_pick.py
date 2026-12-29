@@ -162,6 +162,7 @@ class Picker:
         what was found, and name the one to teach tonight, or None. With `apart` that may be the first step
         of one, which is not picked then: it goes on getting lessons."""
         from snn_data_lake.instruments import hidden_step
+        from snn_data_lake.instruments.shared_home import old_whole
 
         self.web_first(brain)
         ledger = brain.grower.ledger
@@ -226,6 +227,8 @@ class Picker:
         if self.one_new:
             row["one_new"] = True
         if pid in steps:  # not picked: it goes on getting lessons
+            # the row that names the steps is final, and a damaged old answer is named as none
+            old_whole(brain, [recipe for recipe, _ in recipes])
             row |= {"problem_id": None, "why": "apart", "apart": pid}
         if new or pid:
             ledger.record_event(row)

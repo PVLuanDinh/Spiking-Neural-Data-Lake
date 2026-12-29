@@ -7,6 +7,7 @@ learning. Throwaway homes only."""
 import pytest
 import test_g3_shared_home as small
 from test_combined_skill import NEW, again, explained_by_both, ready, right
+from test_damaged_old_problem import _damage
 from test_g10_set_steps import _smaller, _units
 from test_night_practice import OLD, _made, _night
 from test_r2_replay_hydration import _close_for_restart
@@ -302,6 +303,21 @@ def test_with_one_new_only_the_missing_step_is_learned(fresh, monkeypatch, n):
     look = rows(brain, cp.LOOK_KIND)[-1]
     assert (look["problem_id"], look["why"], look["apart"]) == (None, "apart", NEW)
     assert look["one_new"] is True and hs.taken_apart(brain.grower.ledger) == {NEW: True}
+
+
+def test_a_damaged_old_answer_names_no_steps(fresh, monkeypatch):
+    """The row that names them is final: after the mend its own step would be learned again."""
+    brain = one_solved(fresh, monkeypatch, one_new=True)
+    cp.arrive(brain, NEW, SEED, items(6))
+    _damage(brain, ONE)
+    with monkeypatch.context() as m:
+        m.setattr(cp.Picker, "_read", staticmethod(lambda *_: 0))
+        _night(brain)
+    assert "SHARED_OLD_BROKEN: " in brain._practice_fault and not rows(brain, cs.FOUND_KIND)
+    _damage(brain, ONE)  # mended
+    brain = fresh(**early(picker=cp.Picker(grown=24, apart=6, one_new=True)))
+    _night(brain)
+    assert fine(brain) and rows(brain, cs.FOUND_KIND)[0]["steps"] == [ONE, TWO]
 
 
 def test_without_it_the_problem_waits_to_be_grown_whole(fresh, monkeypatch):
