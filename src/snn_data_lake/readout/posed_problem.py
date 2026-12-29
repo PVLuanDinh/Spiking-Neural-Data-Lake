@@ -169,16 +169,23 @@ OWNER_SCHEMA_V5 = "g9.part_d.owner.v5"
 READER_CODE_EVENT = "event.v1/raw"
 #: the order-carrying code (POSED-ORDER-CODE-DESIGN-R0-1215.md r1): ticks per read by code
 READER_CODE_TICKS = "event.v2/ticks2"
-READER_CODE_TICKS4 = "event.v2/ticks4"
 #: the online ridge read (ONLINE-RIDGE-READ-R1-DESIGN-1221.md r1): the pool's membrane v after the last turn;
 #: started at P = I/160 (VRLS160-DESIGN-1226.md). The start before it was named event.v3/vrls and is refused
 READER_CODE_VRLS = "event.v3/vrls160"
 READER_CODES = {
     READER_CODE_EVENT: 1,
     READER_CODE_TICKS: 2,
-    READER_CODE_TICKS4: 4,
     READER_CODE_VRLS: 1,
 }
+
+
+def _known_codes(code):
+    """The refusal's list of reader codes, and the one it got. ticks4 was deleted on 2026-12-29
+    (docs/handoff/readout-encoding/TICKS4-OUT-1229.md); only the build that saved such a home gives its answers back."""
+    gone = (
+        " (deleted; open this home with the build that saved it: its lessons stay in its journal)"
+    )
+    return f"only {sorted(READER_CODES)}, got {code}{gone if code == 'event.v2/ticks4' else ''}"
 
 
 def is_compose(problem_id):
@@ -212,14 +219,13 @@ def _reader_learner(labels, seed, code):
 
     if code is None:
         return cells._learner(labels, cells.PD_H, seed)
-    _need(code in READER_CODES, f"reader_code: only {sorted(READER_CODES)} are known")
-    from snn_data_lake.readout.event_code import EventCodeLearner, Tick4CodeLearner, TickCodeLearner
+    _need(code in READER_CODES, f"reader_code: {_known_codes(code)}")
+    from snn_data_lake.readout.event_code import EventCodeLearner, TickCodeLearner
     from snn_data_lake.readout.online_ridge import VrlsLearner
 
     cls = {
         READER_CODE_EVENT: EventCodeLearner,
         READER_CODE_TICKS: TickCodeLearner,
-        READER_CODE_TICKS4: Tick4CodeLearner,
         READER_CODE_VRLS: VrlsLearner,
     }[code]
     return cls(list(labels), cells.PD_H * READER_CODES[code], seed=seed)
@@ -1507,7 +1513,7 @@ def posed_source(value):
                 and f.get("reader_teach", READER_TEACH_RULE) == READER_TEACH_RULE
                 and all(type(r) is dict and r.get("delay") == 0 for r in f["attachments"])
             ),
-            f"reader_code: only {sorted(READER_CODES)}, on a plain actor taught by the arm's own teach "
+            f"reader_code: {_known_codes(f.get('reader_code'))}; on a plain actor taught by the arm's own teach "
             f"or reader_teach {READER_TEACH_RULE} (band allowed; no teach_key, composite or other "
             "reader_teach: their rules read the rank code or were never probed) and return rows at "
             "delay 0 (the inert-return ruling's dated line)",

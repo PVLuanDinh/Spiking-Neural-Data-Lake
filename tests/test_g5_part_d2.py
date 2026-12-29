@@ -908,6 +908,8 @@ def test_compose_dev_defaults_are_g10_red3_pick():
     assert p["teaches"].default == 240 and p["w0"].default == 0.35
     assert p["out_step"].default == 2.0 and p["born_out"].default == 0.3
     assert p["q_reader_teach"].default == "label_1a" and d2.Q_M_OUT == 0.05
+    # the parts, as signed on 2026-12-29: vrls160, 8,192 lessons (ticks4 and 32 before it)
+    assert p["reader_code"].default == "event.v3/vrls160" and p["epochs"].default == 2048
     assert "out step tuned (x2)" in d2.cq_label(2.0) and "(absent (x1))" in d2.cq_label(None)
 
 

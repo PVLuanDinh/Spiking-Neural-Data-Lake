@@ -34,12 +34,13 @@
       "name": "inseparable problems",
       "tasks": ["T110"],
       "tasks_checked": true,
-      "state": "problems and controls delivered, T110 ticked (2026-12-23, reviewers A and B): (i) delayed cue read on 8200-8207; (ii) closed on the posed path with event.v2/ticks4: 10 of 10 fresh seeds, no growth step (2026-12-23, PR 161); A_ii stack repair PARKED, not shown: 0 of 8 for four candidates, bare learner 8 of 8 (2026-12-22, PR 125); seeds 8100-8129 unread",
+      "state": "problems and controls delivered, T110 ticked (2026-12-23, reviewers A and B): (i) delayed cue read on 8200-8207; (ii) closed on the posed path with event.v2/ticks4: 10 of 10 fresh seeds, no growth step (2026-12-23, PR 161), and again with event.v3/vrls160: 10 of 10 (2026-12-29, PR 274); ticks4 deleted 2026-12-29 (PR 314); A_ii stack repair PARKED, not shown: 0 of 8 for four candidates, bare learner 8 of 8 (2026-12-22, PR 125); seeds 8100-8129 unread",
       "blocker": "none for T110; handed to G3 (T111): beta for later budgets is unset, C1-d not shown learnable, and S0C1 (G3 C11) and c1d (G9) must still be shown to need growth with the adopted reader; the live chat learner has not learned word order",
       "evidence": [
         "specs/022-unified-brain-arc/evidence/g2-taught-problems.md",
         "specs/022-unified-brain-arc/evidence/aii-stack-repair-prereg-DRAFT.md",
-        "docs/handoff/readout-encoding/G2II-ORDER-CODE-RESULT-1223.md"
+        "docs/handoff/readout-encoding/G2II-ORDER-CODE-RESULT-1223.md",
+        "docs/handoff/readout-encoding/G2II-VRLS160-RESULT-1229.md"
       ]
     },
     {
@@ -73,7 +74,7 @@
       "name": "readout",
       "tasks": ["T113"],
       "tasks_checked": false,
-      "state": "D1 confirmatory read NOT MET (2026-12-15, ruling 9b, PR 25 f49a8dfc); D2-CQ counted MET 8/8 (2026-12-15); slower leak on the live-size pool MET (2026-12-24, 16 fresh seeds), kept off; the repaired ridge reader vrls160 passed its fresh test (2026-12-27, 96 seeds, PR 207 in batch 14); the slower leak read again with vrls160 MET (2026-12-28, 16 fresh seeds, PR 251), still off",
+      "state": "D1 confirmatory read NOT MET (2026-12-15, ruling 9b, PR 25 f49a8dfc); D2-CQ counted MET 8/8 with ticks4 (2026-12-15), and with vrls160: first run NOT READ (its shuffled-label control failed), the one repeat MET 8/8 (2026-12-29, PR 273); slower leak on the live-size pool MET (2026-12-24, 16 fresh seeds), kept off; the repaired ridge reader vrls160 passed its fresh test (2026-12-27, 96 seeds, PR 207 in batch 14); the slower leak read again with vrls160 MET (2026-12-28, 16 fresh seeds, PR 251), still off",
       "blocker": "the correction rule is built for one saved answer only (PR 236, off), not yet for a learned rule; the relational readouts (by layer, by coupled answers) are built and off in PR 261, which does not land while their entry gates are shut (closes 2027-02-28); row B needs the G2 cells",
       "evidence": [
         "specs/022-unified-brain-arc/evidence/g5-readout-variants.md",

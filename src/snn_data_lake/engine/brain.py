@@ -10960,7 +10960,7 @@ class Brain:
             # T131 event reader (design r1 2026-12-15): dormant until its pre-data line passes
             _need(
                 not self._g9_on_live_home(),
-                "READER_CODE_LIVE: reader_code (event.v1/raw, event.v2/ticks2/ticks4, event.v3/vrls160) has no live caller "
+                "READER_CODE_LIVE: reader_code (event.v1/raw, event.v2/ticks2, event.v3/vrls160) has no live caller "
                 "yet (dormant landing; the pre-data line in design r1 comes first)",
             )
         if mode == "live":
@@ -12886,6 +12886,13 @@ class Brain:
                 )
                 self._g9_laid_aside = brackets.asides_to(staged._cursor)
                 staged_actors = self._g9_stage_registry(staged, brackets.grants_to(staged._cursor))
+                if refusals.get("bad_posed_source"):
+                    # hydrate below refuses such a home without a name: say the row's own reason
+                    from snn_data_lake.readout.posed_problem import posed_source
+                    from snn_data_lake.substrate.home import iter_episodes
+
+                    for row in iter_episodes(kinds=("posed_problem",)):
+                        posed_source(json.loads(row["source"]))
                 if bracket_error:
                     raise bracket_error[0]
                 self._g9_bracket_skip, open_brackets, _ = brackets.result()
