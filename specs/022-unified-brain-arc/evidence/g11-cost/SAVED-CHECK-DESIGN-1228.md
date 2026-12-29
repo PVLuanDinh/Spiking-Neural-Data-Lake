@@ -267,6 +267,8 @@ three are then measured side by side in a shared brain, and the kept answers sta
 to be worth their code. Until then nothing changes.
 That comparison is made with PR 304 in (its thread, 05:20Z): in a brain with several problems the scope check was repeated in full at every read,
 and every read cut out the columns of all fired units. With both repaired the seconds here fall again and the gap between the three narrows.
+A first look with it and the word index in (WORD-INDEX-DESIGN-1229.md; one problem that hears 103 units, 64 texts at 2,401 units): all units 0.92 s, own units 0.60 s,
+limited check 0.24 s. The comparison itself is still owed, in a brain with many learned problems.
 
 Built on batch 22, off by default, same switch. It is the version owed by section 3 and answers for the cost of
 rule (f). Kept answers, marks and refusals mean what they meant.

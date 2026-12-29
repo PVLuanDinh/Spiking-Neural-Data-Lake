@@ -48,6 +48,16 @@ the port's list of arrivals. Below about 200 units the index saves nothing worth
 **Not touched**: `latency`, `latencies`, `_drive`, `_psp`, `segment_psp` and the rest of the capacity table's pinned functions.
 `_latencies` and `kept_latencies` are not in that list.
 
+**Measured again with PR 304 in** (39c65be6b on batch 27, 05:25Z, same script, one cloud run). Its repair stops a read from cutting out the columns of fired units its
+problem doesn't hear, so the index counts for more:
+
+| units | 64 texts on all units | with the index | on own units, with it | full check | with the index | limited check | with the index |
+|---|---|---|---|---|---|---|---|
+| 2,401 | 1.54 s | 0.92 s | 0.60 s | 0.92 s | 0.77 s | 0.32 s | 0.24 s |
+| 9,403 | 4.27 s | 1.68 s | 0.61 s | 1.38 s | 0.98 s | 0.71 s | 0.39 s |
+
+So a read on all units takes 40% less time at 2,401 units and 61% less at 9,403. At 199 units the runs scatter too much to tell.
+
 **Tests** (03:01Z to 03:10Z): all of tests/test_grown_code.py and tests/test_saved_reads.py passed; two whole small growths with and without
 the index ended with equal exams, rows, units and weights.
 
