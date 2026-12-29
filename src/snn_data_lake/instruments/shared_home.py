@@ -26,6 +26,7 @@ from snn_data_lake.growth.grower import (
 from snn_data_lake.growth.growth_loop import (
     CORE_VOID,
     EXAMS,
+    FLAT_SHARED_RULE,
     FLOOR_SOURCES,
     FLOOR_STOPPED,
     FLOOR_UNDONE,
@@ -1001,8 +1002,10 @@ def night_practice(
             raise RuntimeError(f"NIGHT_NOT_READY: {why}")
         mine = own_lessons.tonight(brain, seed) if own else []
         problems = [*mine, *listed]
-        if ledger.flat_rule() is None:
+        if (rule := ledger.flat_rule()) is None:
             mark(ledger)
+        elif rule != FLAT_SHARED_RULE:  # its first listed problem would end "brain lost" for good
+            raise RuntimeError(f"NIGHT_NOT_READY: this home is marked {rule}")
         begun = combined_skill.begun(ledger)
         if begun and not combine:  # `teach` would grow neurons for a group's reader
             raise RuntimeError(f"COMBINED_BEGUN: {begun} isn't finished, go on with combine=True")
@@ -1056,6 +1059,12 @@ def night_practice(
         raise ValueError("HIDDEN_ALONE: the steps are learned to be combined, say combine=True")
     if getattr(picker, "apart", None) is not None and not hidden:
         raise ValueError("APART_ALONE: a problem is taken apart by hidden=True")
+    if (
+        settings.get("pick_sets") == PICK_EVERY_SET
+    ):  # the bind would end the problem "brain lost" for good
+        raise ValueError(
+            "NIGHT_REPORT_ONLY: every set is tried in the exam's report only, not by a night"
+        )
     if relearn and settings.get("saved"):  # the last full read's row holds the reader it had before
         raise ValueError("RELEARN_SAVED: `saved` would take a relearned reader for a missed change")
     if (

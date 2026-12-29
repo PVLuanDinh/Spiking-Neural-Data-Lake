@@ -189,6 +189,7 @@ def _grower(held):
         problems={"percept": object()},
     )
     fake._refuse_live_home = lambda: (_ for _ in ()).throw(_Past())
+    fake.solo_refusal = lambda *args: Grower.solo_refusal(fake, *args)
     owner = SimpleNamespace(grower=fake)
     return lambda pid: Grower.pose_taught(
         fake,

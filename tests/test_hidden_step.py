@@ -181,7 +181,8 @@ def test_the_step_that_is_taught_gets_the_set_offer(fresh, monkeypatch):
     _night(brain)
     assert fine(brain) and states(brain) == {ONE: "SOLVED"}
     _night(brain)
-    assert fine(brain) and TWO in states(brain)  # posed; no unit of ONE's fires on these few texts
+    assert fine(brain) and states(brain) == {ONE: "SOLVED", TWO: "UNSOLVED"}
+    assert "TRY_SET_SILENT" in repr(brain.grower.ledger._problem_rows(TWO))  # on these few texts
     rows = [r for r in brain.grower.ledger.events() if r.get("kind") == pp.SET_OFFER_KIND]
     offers = [(r["problem_id"], r["offered"]) for r in rows]
     assert offers == [(ONE, {}), (TWO, {ONE: _units(brain, ONE)})]

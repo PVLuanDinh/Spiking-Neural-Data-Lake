@@ -9,7 +9,7 @@ import shutil
 
 import pytest
 from test_g3_shared_home import FOUR, SEED, _script
-from test_g10_set_steps import FAIL2, NEW, OLD, _booted, _next, _smaller, _units
+from test_g10_set_steps import FAIL2, OLD, _booted, _next, _smaller, _units
 
 from snn_data_lake.growth import set_steps as ss
 from snn_data_lake.growth.growth_loop import LedgerError
@@ -19,7 +19,9 @@ from snn_data_lake.instruments import shared_home as sh
 from snn_data_lake.readout import posed_problem as pp
 from snn_data_lake.substrate import home
 
-NEXT = "gs.q.q3.4"  # the list's second new problem
+# the two new problems of the list: a home takes one from each block of texts, that of `q` last.
+# Every set before them, also the first one's own, fires on their taught texts
+NEW, NEXT = "gs.t1.p4.0", "gs.q.q3.1"
 SETTINGS = {"exam": "exam.v2", "source": "column.v1", "floor": None, "pick_sets": pp.PICK_SETS}
 GROWN = [*FOUR, *FAIL2 * 3, *["pass"] * 4]  # no old set helps: nine units of its own
 KEPT = [*FOUR, *["pass"] * 4]  # the first set tried is kept
@@ -213,9 +215,11 @@ def test_7_a_home_holds_one_kind_of_offer_and_a_practice_one_is_never_judged(bra
         brain._g9_set_offer(NEW)
 
 
-def test_7_a_night_with_the_report_only_setting_writes_no_offer(brain):
-    _night(brain, pick_sets=pp.PICK_EVERY_SET)  # it would mark the home for good
-    assert not [r for r in brain.grower.ledger.events() if r.get("kind") == pp.SET_OFFER_KIND]
+def test_7_a_night_with_the_report_only_setting_is_refused_and_writes_nothing(brain):
+    before = list(brain.grower.ledger.rows()), list(brain.grower.ledger.events())
+    with pytest.raises(ValueError, match="NIGHT_REPORT_ONLY"):
+        _night(brain, pick_sets=pp.PICK_EVERY_SET)  # it would end the problem "brain lost" for good
+    assert (list(brain.grower.ledger.rows()), list(brain.grower.ledger.events())) == before
 
 
 def test_7_the_exams_home_takes_no_practice_offer(brain):
