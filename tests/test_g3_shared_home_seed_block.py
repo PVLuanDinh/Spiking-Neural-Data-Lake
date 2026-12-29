@@ -43,9 +43,9 @@ def _passes_at(monkeypatch, units):
     real = Adapter.exam
 
     def exam(self):
-        size = real(self)["exam"]
+        asked = real(self)
         spent = self._engine_binding["owner"].grower.ledger.ledger(self.problem.id).spend_units
-        return {"exam": size, "wrong": [] if spent >= units else [["a text", "GREET", "GOAL"]]}
+        return {**asked, "wrong": [] if spent >= units else [["a text", "GREET", "GOAL"]]}
 
     monkeypatch.setattr(Adapter, "exam", exam)
 
@@ -145,4 +145,4 @@ def test_a_seed_of_the_block_and_the_offered_sets_work_together(homes, monkeypat
     assert (rec.state, rec.spend_units) == ("SOLVED", 9)
     (row,) = _starts(brain, new)
     assert (row["block"], row["pick_sets"]) == ([832000, 880000], pp.PICK_SETS)
-    assert [r["sets"] for r in ss._rows(brain.grower.ledger, new, ss.TRY_KIND)][:1] == [[old]]
+    assert [list(r["sets"]) for r in ss._rows(brain.grower.ledger, new, ss.TRY_KIND)][:1] == [[old]]
