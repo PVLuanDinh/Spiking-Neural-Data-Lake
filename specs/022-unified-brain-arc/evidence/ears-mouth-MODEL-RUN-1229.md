@@ -1,6 +1,6 @@
-# A real model as SNDL's ears: the program that calls it (r5)
+# A real model as SNDL's ears: the program that calls it (r6)
 
-Dec 29, 2026. Goes with the signed design `ears-mouth-DESIGN-1228.md` (r3), which left out how a model is called. **Nothing has been run.** A run needs Luan's yes, and Luan is asked only after the contest's practice, which comes first on the free graphics-card hours. r2 takes in A's six points on r1 (A1 to A6), r3 B's four (B1 to B4), r4 reviewer E's four on the program (E1 to E4) and how the exam's sentences are being written, r5 B's two on that (B5, B6), E's word for the prompt (E5) and A's note on the checker (A7).
+Dec 29, 2026. Goes with the signed design `ears-mouth-DESIGN-1228.md` (r3), which left out how a model is called. **Nothing has been run.** A run needs Luan's yes, and Luan is asked only after the contest's practice, which comes first on the free graphics-card hours. r2 takes in A's six points on r1 (A1 to A6), r3 B's four (B1 to B4), r4 reviewer E's four on the program (E1 to E4) and how the exam's sentences are being written, r5 B's two on that (B5, B6), E's word for the prompt (E5) and A's note on the checker (A7), r6 the sentences as they were written.
 
 ## 1. What it does
 
@@ -32,16 +32,26 @@ A prompt that comes twice is asked once. At temperature 0 this saves time and ch
 - **A second reader checks them** (A1): it sees the card and the sentences, not the wanted lines, and says what it hears. Where the two differ, the sentence is replaced before the freeze. The number replaced is printed beside the result: the checker is a Claude too, so this also takes out sentences that are hard for a model, and the result speaks about clear messages (A7).
 - **At least 20 sentences by Luan or another person** stand beside them, reported apart, with at least 5 traps and 3 with a gap (A2). If one becomes a wrong line, nothing is joined until A and B have looked at it. They show little: with no wrong line in 20, the true rate can still be up to about 14%.
 - **A file with a fault is refused before the first call (B2):** a wanted line that no card gives, not 20 traps of each kind, a wanted line for a trap that may give none (only a correction has one, E1), other cards or right answers than the practice, or a sentence or fact that also stands in the practice file, whatever its capitals, stops or order (E2).
-- **Harder than the practice, my choice:** weight and way of travel may also be said in other plain words ("goes by plane") in about a third of the messages. People do so too. So that the wording isn't chosen on an easier task, a third of the 200 practice sentences do it as well (B6); this thread wrote them without a look at the exam. And the ears' prompt now says that other plain words for a listed value count; before, a model that obeyed would have said "not said" (E5).
+- **Harder than the practice, my choice:** weight and way of travel may also be said in other plain words ("goes by plane") in about a third of the messages. People do so too. So that the wording isn't chosen on an easier task, half of the 200 practice sentences do it as well (B6); this thread wrote them without a look at the exam. And the ears' prompt now says that other plain words for a listed value count; before, a model that obeyed would have said "not said" (E5).
 - People's sentences go into the same file under `people` and have a test of their own, without a verdict.
 - The writer sees the card, the wanted lines and the kinds of gaps and traps, and nothing else.
 - This changes the signed design: people's own sentences are owed before the exam, not before the practice.
+
+**Written on Dec 29,** by one fresh thread and checked by another. Neither had seen this work. Round 1: 4 of 500 messages and facts were read differently and written anew; round 2: 0 of 4. This thread knows only counts. Of the 200 complete messages, 108 say the way of travel (94), the weight (24) or both (10) in other words. That is more than the third that was asked for, so the practice was raised from a third to half. The exam file passes the program's check against the practice file.
+
+| File | sha256 |
+|---|---|
+| exam.json | 1d59339d2f4e988243573fc2849697f5b99949cb9e975682da6215de7c016919 |
+| messages.jsonl | 369b524536fcf7638f30b36feeeef873de74111672b9e622db0f36998f06b6f8 |
+| facts.jsonl | 98b3d4b30521c1b3f7d22a714c8ea3bd9232f256833c356106f2e097eaa8d7af |
+
+People's 20 sentences are still owed. They go into the file before the exam, which gives it a new sha256.
 
 ## 4. The order of a run
 
 1. **Practice** on the sentences of the tests (`ears_run.py write FILE`), test 3 first. At most three wordings of the ears' prompt and three of the mouth's may be tried, and all tries are reported. Best for the ears: the most exact lines among those with at most 2 wrong lines of each kind. Best for the mouth: the facts. A tie keeps the first (B4). If none meets the lines, the exam stays shut and its sentences unspent (A6).
 2. **Freeze** the wording that did best, by the sha256 of the harness, before anybody who can change the wording opens the exam's sentences.
-3. **The ears without a model** (`no-model`): the first card word found, on the exam's sentences, by the same lines (A5). If that passes too, such cards need no model as ears. But it can only find the card's own words, so a third of the messages in other words makes it miss 190 by our own choice. So the exact lines, with and without the model, are printed in two groups: messages with all five values in the card's own words, and the others (B5). If the word search is as good on the first group, the report says so (A). "A model is needed" may be said only with both figures beside it. The mark of 190 of 200 stands over all.
+3. **The ears without a model** (`no-model`): the first card word found, on the exam's sentences, by the same lines (A5). If that passes too, such cards need no model as ears. But it can only find the card's own words, so the messages in other words make it miss 190 by our own choice. So the exact lines, with and without the model, are printed in two groups: messages with all five values in the card's own words, and the others (B5). If the word search is as good on the first group, the report says so (A). "A model is needed" may be said only with both figures beside it. The mark of 190 of 200 stands over all.
 4. **Exam, once,** by the lines of the signed design, test 3 first. If it fails, test 1 needn't run: the fixed sentence already is the mouth. A miss is reported as a miss; these sentences are then spent.
 5. **Does the model know the facts?** (A4) Each is also asked once without SNDL's answer. Under 190 of 200 right, a pass on the facts becomes NO VERDICT (a fail stays a fail), because a mouth that doesn't know better can't be seen correcting.
 

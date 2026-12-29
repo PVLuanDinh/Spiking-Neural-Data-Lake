@@ -58,7 +58,7 @@ PATTERNS = (
     "My parcel is {0}. The label is {2} and it travels {1} to {3}. I packed it on {4}.",
     "When does the {0} one for {3} leave? It has a {2} label, goes {1} and was packed {4}.",
 )
-#: weight and way of travel in other plain words, for a third of the practice (reviewer B)
+#: weight and way of travel in other plain words, for half of the practice (reviewer B)
 OTHER_WORDS = {
     "heavy": ("weighs a ton", "is hard to lift", "needs two people to carry it"),
     "light": ("weighs next to nothing", "can be lifted with one finger", "is easy to carry"),
@@ -94,13 +94,13 @@ CASES = _cases(ITEMS)
 
 
 def practice_cases():
-    """CASES, every third one with weight and way of travel in other words."""
+    """CASES, every second one with weight and way of travel in other words."""
     out = list(CASES)
-    for n, item in list(enumerate(ITEMS))[2::3]:
+    for n, item in list(enumerate(ITEMS))[1::2]:
         _, line = _case(item, "")
         values = [v[w] for (_, v), w in zip(CARD["places"], line.split()[1:], strict=True)]
-        values[:2] = [OTHER_WORDS[value][n // 9 % 3] for value in values[:2]]
-        out[n] = (OTHER_PATTERNS[n // 3 % 3].format(*values), line)
+        values[:2] = [OTHER_WORDS[value][n // 6 % 3] for value in values[:2]]
+        out[n] = (OTHER_PATTERNS[n // 2 % 3].format(*values), line)
     return out
 
 

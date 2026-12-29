@@ -69,7 +69,7 @@ def test_the_three_tests_run_from_the_file_alone(data):
     model = Kept(Honest())
     out = er.run("heard", data, er.asker(model))
     assert out["passed"] and len(model.done) == 400  # sorting the sentences asks nothing twice
-    assert out["exact_of"] == {"the card's words": [134, 134], "other words": [66, 66]}
+    assert out["exact_of"] == {"the card's words": [100, 100], "other words": [100, 100]}
 
 
 def test_facts_the_model_does_not_know_give_no_verdict(data):
@@ -86,8 +86,8 @@ def test_the_ears_without_a_model_are_judged_by_the_same_lines(data, tmp_path, c
     path.write_text(json.dumps(data), encoding="utf-8")
     er.main("no-model", path)
     out = json.loads(capsys.readouterr().out)
-    assert out["exact_of"] == {"the card's words": [134, 134], "other words": [0, 66]}
-    assert out["exact"] == 134 and out["forced"] > 20 and not out["passed"]
+    assert out["exact_of"] == {"the card's words": [100, 100], "other words": [0, 100]}
+    assert out["exact"] == 100 and out["forced"] > 20 and not out["passed"]
 
 
 def test_steering_is_seen_through_the_file(data):
