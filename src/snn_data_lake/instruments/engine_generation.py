@@ -595,7 +595,8 @@ def scoped_units_field(actors, pid):
 def silence_carried(brain, ids):
     """G10 13b (N43.3 item 4): the carried units `ids` stop firing for the rest of this process, by the
     grown segment's `active` flag (`silence_units`), and in each older actor's own rows, which an admission
-    compares with the population. Only on a discarded exam copy (the caller's check)."""
+    compares with the population. The brain's out-of-trial guard is told which units they are: some serve a
+    solved problem. Only on a discarded exam copy (the caller's check)."""
     from snn_data_lake.growth.candidate_lifecycle import silence_units
 
     if type(ids) is not list or not ids or any(type(i) is not int for i in ids):
@@ -607,6 +608,7 @@ def silence_carried(brain, ids):
     if population is None:
         raise EngineRefused("13b: this home carries no shared population to silence")
     population.units = silence_units(population.units, ids)
+    brain._g9_silenced_here = frozenset(ids)
     for actor in brain._g9_actors.values():
         for row in actor.factory["units"]:
             if row["unit_id"] in ids:

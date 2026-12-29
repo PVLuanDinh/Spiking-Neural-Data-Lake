@@ -590,9 +590,11 @@ def test_d3_every_writer_of_the_exam_copy_marker_is_listed():
     assert "only writer" in doc and "_g9_exam_copy_home" in doc, doc
 
 
-def test_13b_a_silenced_sitting_never_hears_the_carried_units(root, monkeypatch):
+@pytest.mark.parametrize("solved", [False, True])
+def test_13b_a_silenced_sitting_never_hears_the_carried_units(root, monkeypatch, solved):
     """G10 N43.3 item 4: with `silenced` the carried units are in the population and give no
-    pulse in any read of the sitting; the receipt names the set; the arm's home is as it was."""
+    pulse in any read of the sitting; the receipt names the set; the arm's home is as it was.
+    `solved`: the out-of-trial guard refuses a switched-off unit of a solved problem, not these."""
     import snn_data_lake.growth.grown_code as gcode
 
     _opened(monkeypatch)
@@ -607,6 +609,9 @@ def test_13b_a_silenced_sitting_never_hears_the_carried_units(root, monkeypatch)
     with _engine(root) as e:
         e.make_learner()
         train = _train(e.brain)
+        if solved:
+            (pid,) = e.brain._g9_actors
+            e.brain._g9_apply_source({"op": "solved", "problem_id": pid})
         e.finish()
         with e.exam_copy(0) as copy:  # its exit refuses if the home changed
             _no_items(monkeypatch)
