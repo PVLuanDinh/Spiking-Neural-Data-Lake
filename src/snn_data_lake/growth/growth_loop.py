@@ -3192,21 +3192,28 @@ class CanonicalGrowthAdapter:
         )
 
     def held_items_many(self, held, full):
-        """`held_items_of` for `held` [(problem id, seed)] in one limited check. Left out, and then read
-        one by one in full: a problem made of others, and one whose actor's own seed is another. {}
-        where that check is off."""
+        """`held_items_of` for `held` [(problem id, seed)] in one limited check, the groups of two answers
+        in a second one (2026-12-29). Left out, and then read one by one in full: any other problem made of
+        others, and one whose actor's own seed is another. {} where that check is off."""
         binding, _ = self._require_engine()
         owner = binding["owner"]
         if owner._g9_saved is None:
             return {}
         actors = {**owner._g9_actors, **self._registry(owner)}
-        plain = [
-            p
-            for p, seed in held
-            if "composite" not in actors[p].factory and actors[p].factory["seed"] == seed
-        ]
+        same = [p for p, seed in held if actors[p].factory["seed"] == seed]
+        plain = [p for p in same if "composite" not in actors[p].factory]
         read = owner._g9_saved_outputs(actors, plain, full=full) if plain else {}
-        return {p: right for p, (_, right) in read.items()}
+        groups = [p for p in same if p not in plain]
+        # where the problems were read in full, so are the groups (rule (f)), and in a brain of groups alone
+        every = bool(owner._g9_saved.last["full"]) if plain else bool(full)
+        heard = owner._g9_group_outputs(actors, groups, full=every, own=True)
+        return {p: right for p, (_, right) in read.items()} | {
+            p: tuple(
+                answer == actors[p].newest_label(ep)
+                for (answer, _), ep in zip(items, actors[p].first_round(), strict=True)
+            )
+            for p, items in heard.items()
+        }
 
     def saved_reads(self, committed):
         """The limited check's full reads: after a commit, else before the problem's end is written."""

@@ -9690,12 +9690,13 @@ class Brain:
                 for p, episode in zip(factory["composite"]["parts"], episodes, strict=True)
             ]
 
-    def _g9_composite_retire_check(self, cid, copies):
+    def _g9_composite_retire_check(self, cid, copies, probes=None):
         """Ruling F (A+B fold 2026-12-06 21:46Z, R-PART-CHANGE), the one judge of a SOLVED composite
         inside a retire (T131 2026-12-21, lenses C+D): its probe with `copies` in place of the live
         actors, against the UNION of its solve baseline (the probe on its solve row) and its live
         probe. Returns (items, refusal): refusal None when nothing changed, else (reason, fields)
-        for the retire's `retire_refused` row."""
+        for the retire's `retire_refused` row. `probes`: (live, with `copies`), already read by the
+        limited check."""
         q = self._g9_actors[cid]
         missing = [p for p in q.factory["composite"]["parts"] if p not in self._g9_actors]
         if missing:  # a part refused at restore: no probe can be read (lens D on d0fc2e477)
@@ -9712,8 +9713,11 @@ class Brain:
             fixed = known["fixed"] | {k: now for k, (_, now) in known["harmed"].items()}
             asked = [str(k) for k in range(len(base))]
         base = [fixed.get(ep, a) for ep, a in zip(asked, base, strict=True)]
-        before = self._g9_composite_probe(cid, {})
-        after = self._g9_composite_probe(cid, copies) if copies else before
+        if probes is None:
+            before = self._g9_composite_probe(cid, {})
+            after = self._g9_composite_probe(cid, copies) if copies else before
+        else:
+            before, after = probes
         changed = [
             i
             for i, (s, b, a) in enumerate(zip(base, before, after, strict=True))
@@ -9762,12 +9766,67 @@ class Brain:
 
         return Path(home.knowledge_path()).with_name("saved_reads_missed.json")
 
-    def _g9_saved_outputs(self, registry, pids, *, full=False):
+    def _g9_group_outputs(self, registry, pids, *, read=None, full=False, own=False, still=False):
+        """{group: its held items} for the solved groups of two answers among `pids`, through the limited check
+        (`SavedReads.check_groups`, dated 2026-12-29); {} where it is off. A group it can't speak for is
+        left out, and then read in full: another kind of composite, a part that is missing, unsolved or
+        a composite itself. `registry` None: the committed one. `read`: what the check just gave for the
+        plain problems there. `own`: with what the parts say on the group's own texts (growth's retention
+        read), else on their own (`_g9_part_episodes`: the probe). `still`: no stop in practice in pieces."""
+        from snn_data_lake.readout.posed_problem import is_pairs, stated_answers
+        from snn_data_lake.readout.saved_reads import SavedReadsMissed
+
+        if getattr(self, "_g9_saved", None) is None:
+            return {}
+        held = self._g9_actors if registry is None else registry
+
+        def plain(q):
+            return (
+                q in held
+                and held[q].reader.solved is not None
+                and "composite" not in held[q].factory
+            )
+
+        parts, texts, said = {}, {}, {}
+        for p in pids:
+            actor = held[p]
+            if not is_pairs(actor.factory) or actor.reader.solved is None:
+                continue
+            comp = actor.factory["composite"]
+            if "web" in comp:
+                said[p] = stated_answers(actor.factory, actor.factory["seed"])
+            elif all(plain(q) and (read is None or q in read) for q in comp["parts"]):
+                parts[p] = comp["parts"]
+            else:
+                continue
+            texts[p] = [[[t.text, t.role, None] for t in ep] for ep in actor.first_round()]
+        beside, asked = self._g9_saved.beside, None
+        if own:
+            asked = {f"{p}/{q}": (q, texts[p]) for p, both in parts.items() for q in both}
+        if parts and read is None:
+            ids = () if own else sorted({q for both in parts.values() for q in both})
+            read = self._g9_saved_outputs(
+                registry, ids, full=own and full, asked=asked, still=still
+            )
+            # only the problems' own checks count for the side-by-side start
+            self._g9_saved.beside = beside
+        for p, both in parts.items():
+            items = [read[f"{p}/{q}" if own else q][0] for q in both]
+            said[p] = [[one[k % len(one)][0] for one in items] for k in range(len(texts[p]))]
+        try:
+            return self._g9_saved.check_groups({p: held[p] for p in texts}, texts, said, full=full)
+        except SavedReadsMissed as exc:
+            self._g9_saved_miss(exc)
+            raise
+
+    def _g9_saved_outputs(self, registry, pids, *, full=False, asked=None, still=False):
         """{problem: (its held_out.v1 items, one bool per item: right)} of plain solved actors, through the
         limited check. When it finds that it missed a change: the learning latches close, the report
         goes beside the lake (no row), and this brain is back on full reads. `registry` None: the
         committed one. In practice in pieces it stops after each text; if anything a read uses moved
-        in one it starts again, the third time without a stop."""
+        in one it starts again, the third time without a stop. `asked` {name: (problem, texts)}: texts
+        of a group, put to its parts; they come back under `name`, with None for the bools. `still`: no stop,
+        for a look inside a trial's opening or commit."""
         from functools import partial
 
         from snn_data_lake.growth.growth_loop import practice_rest
@@ -9775,13 +9834,14 @@ class Brain:
 
         def now():
             held = self._g9_actors if registry is None else registry
-            return {p: held[p] for p in pids}
+            return {p: held[p] for p in pids} | {n: held[p] for n, (p, _) in (asked or {}).items()}
 
         actors, stop = now(), None
-        if self._practice_rest is not None:
+        if self._practice_rest is not None and not still:
             stop = partial(practice_rest, self) if self._g9_aside is None else self._g9_rest_inside
-        epochs = {p: a.first_round() for p, a in actors.items()}
+        epochs = {p: actors[p].first_round() for p in pids}
         bare = {p: [[[t.text, t.role, None] for t in ep] for ep in e] for p, e in epochs.items()}
+        bare |= {name: texts for name, (_, texts) in (asked or {}).items()}
         try:
             for rest in (stop, stop, None):
                 actors = now()
@@ -9791,9 +9851,9 @@ class Brain:
         except SavedReadsMissed as exc:
             self._g9_saved_miss(exc)
             raise
-        if full and self._g9_saved.last["full"]:
+        if full and pids and self._g9_saved.last["full"]:
             self._g9_saved_digests = {
-                p: self.held_output_record(p, actors, items)["digest"] for p, items in out.items()
+                p: self.held_output_record(p, actors, out[p])["digest"] for p in pids
             }
         return {
             p: (
@@ -9801,7 +9861,9 @@ class Brain:
                 tuple(
                     x[0] == actors[p].newest_label(ep)
                     for x, ep in zip(items, epochs[p], strict=True)
-                ),
+                )
+                if p in epochs
+                else None,
             )
             for p, items in out.items()
         }
@@ -10054,7 +10116,9 @@ class Brain:
         # the limited check, where it is on: every plain problem's outputs in one check, live and staged
         on = getattr(self, "_g9_saved", None) is not None
         limited = [p for p in solved if on and "composite" not in actors[p].factory]
+        groups = [p for p in solved if on and "composite" in actors[p].factory]
         was = self._g9_saved_outputs(actors, limited) if limited else {}
+        was |= {p: (x, None) for p, x in self._g9_group_outputs(actors, groups, read=was).items()}
         # within one trial or one bracket, an actor the last judge staged was read then and is not read
         # again: had it moved since, the staged read below would differ from that record and refuse
         # (the records live in the trial or beside the bracket, and go with it)
@@ -10070,15 +10134,22 @@ class Brain:
         }
         staged = self._g9_population_admit(actors, value, born)
         now_ = self._g9_saved_outputs(staged[0], limited) if limited else {}
+        now_ |= {
+            p: (x, None) for p, x in self._g9_group_outputs(staged[0], groups, read=now_).items()
+        }
         reread = {}
         items, lost, moved, drive_only = 0, {}, [], []
         for p in solved:
             live, copy_ = actors[p], staged[0][p]
             if "composite" in live.factory:
-                before = self._g9_composite_probe(p, {})
-                after = self._g9_composite_probe(p, staged[0])
+                if p in was and p in now_:
+                    before, after = ([a for a, _ in x[p][0]] for x in (was, now_))
+                    now = self.held_output_record(p, staged[0], now_[p][0])
+                else:
+                    before = self._g9_composite_probe(p, {})
+                    after = self._g9_composite_probe(p, staged[0])
+                    now = self.held_output_record(p, staged[0])
                 gone = [i for i, (b, a) in enumerate(zip(before, after, strict=True)) if b != a]
-                now = self.held_output_record(p, staged[0])
             else:
                 if p in was:
                     before, after = was[p][1], now_[p][1]
@@ -11431,12 +11502,26 @@ class Brain:
     def _g9_marked_groups_moved(self, pids, copies):
         """Alpha route line (b): None when each solved composite among `pids` answers as before with
         `copies` in place of the live actors, else what moved."""
-        for p in pids:
-            actor = self._g9_actors[p]
-            if "composite" in actor.factory and actor.reader.solved is not None:
-                _, refusal = self._g9_composite_retire_check(p, copies)
-                if refusal is not None:
-                    return f"SOLVED_GROUP_MOVED: composite {p}: {refusal[0]} {refusal[1]}"
+        groups = [
+            p
+            for p in pids
+            if "composite" in self._g9_actors[p].factory
+            and self._g9_actors[p].reader.solved is not None
+        ]
+        live = self._g9_group_outputs(None, groups, still=True)
+        # rule (f): a commit whose old problems were just read in full reads its groups in full too
+        there = {**self._g9_actors, **copies}
+        full = bool(live) and self._g9_saved.passed
+        staged = live
+        if copies and live:
+            staged = self._g9_group_outputs(there, groups, full=full, still=True)
+        for p in groups:
+            probes = None
+            if p in live and p in staged:
+                probes = [tuple(answer for answer, _ in out[p]) for out in (live, staged)]
+            _, refusal = self._g9_composite_retire_check(p, copies, probes)
+            if refusal is not None:
+                return f"SOLVED_GROUP_MOVED: composite {p}: {refusal[0]} {refusal[1]}"
         return None
 
     def _g9_trial_discard(self):
