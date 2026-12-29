@@ -251,6 +251,8 @@ class SavedReads:
         on all units, as the last read of a counted run does.
         `rest`: called after each text read, to let the brain live in between (practice in pieces). None
         comes back, and nothing is kept, if anything a mark covers moved in one: the caller starts again."""
+        from snn_data_lake.growth.grown_code import every_unit
+
         plan, why, marks = {}, {}, self._marks(actors)
         if rest is not None and any(None in m[:2] for m in marks.values()):
             return None  # no mark could say that nothing moved in a stop
@@ -279,7 +281,9 @@ class SavedReads:
                 whole = whole | {self._where_a_leak_shows(actors[pid], keys, units)}
             asked[pid] = sorted(whole)
             todo = every if reason else sorted(set(np.flatnonzero(touched).tolist()) | whole)
-            got[pid] = _read(actors[pid], episodes[pid], todo, sorted(whole), rest)
+            # the last read of a counted run rests on no shortcut (row G11: the word index)
+            with every_unit() if full == "whole" else contextlib.nullcontext():
+                got[pid] = _read(actors[pid], episodes[pid], todo, sorted(whole), rest)
         if rest is not None:
             now = self._marks(actors)
             for pid, (own, pool, units) in marks.items():
@@ -456,7 +460,8 @@ def _read(actor, episodes, todo, whole, rest):
                 rest()
         return out
 
-    memos = [(memo, list(memo)) for memo in (grown_code._QUIET, grown_code._CHECKED)]
+    kept = (grown_code._QUIET, grown_code._CHECKED, grown_code._INDEX)
+    memos = [(memo, list(memo)) for memo in kept]
     got = items(own, todo)
     if own is not actor:  # they keep the last two populations': the brain's, not this copy's
         for memo, was in memos:
