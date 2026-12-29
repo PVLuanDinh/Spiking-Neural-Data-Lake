@@ -219,6 +219,10 @@ not decided here; `relearn_posed` takes it from the admission itself. Nothing ch
 **One limit (B): if another problem was taught or corrected after such an admission,** its lessons would be repeated beside
 units with start weights, and it would silently become another reader. Then the whole start refuses as before, by the
 old name. This is counted within one start only; a save taken after it ends it.
+The same stop holds when the save is older than a `relearn` row that put new return weights in (it carries `not_asked`)
+and another problem was taught after that row (B). **Older than this change, owed before live use:** an unsolved
+problem's lessons that were skipped without any admission leave the same gap when another problem that hears its units
+was taught after them (A, B).
 **The log's order still holds (A):** an admission after a refusal that a save had already recorded stops the start, as
 a bind does.
 
@@ -226,6 +230,7 @@ a bind does.
 Written, **not run**: Luan asked for no tests until 9 PM on Dec 28 (Chicago). An unsolved problem stopped in an attempt,
 before an exam, before its row, after a batch and beside a solved problem, each compared with the run without a stop
 (weights, population, every exam as read, the solve); a changed record (none wrong, and another text with the same answers); units that joined after the last good save, unsolved
-and solved, with another problem taught beside them, and after a recorded refusal; a
+and solved, with another problem taught beside them, and after a recorded refusal; a save
+from before new return weights, with another problem taught after them; a
 problem solved with a given set, and one whose units were given; a kept set without its solve row; a combined problem
 that a night was still teaching.

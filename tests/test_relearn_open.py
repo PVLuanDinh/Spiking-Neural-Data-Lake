@@ -256,6 +256,36 @@ def test_an_old_save_from_before_the_units_and_the_solve(monkeypatch, then):
             made.close()
 
 
+def test_a_save_from_before_new_return_weights_stops_when_another_was_taught(monkeypatch):
+    """Reviewer B: that problem's lessons would be repeated beside the old weights."""
+    small._small(monkeypatch)
+    with home.throwaway_home():
+        made = gc.make(SEED)
+        sh.mark(made.grower.ledger)
+        try:
+            with monkeypatch.context() as m:
+                _exams(m, {ONE: 9, TWO: 9, THREE: 9})
+                sh.teach(made, ONE, SEED)
+                sh.pose(made, THREE, SEED)
+                with m.context() as at, pytest.raises(Stop):
+                    small._stop(at, "mid lessons", TWO, 8 * 4 + 3)
+                    sh.teach(made, TWO, SEED)
+                made = _killed(made, TWO)
+                assert made._flush_interaction_learner()
+                kept = home.load_state("interaction_learner.json")
+                assert "not_asked" in made.relearn_posed(TWO)
+                with m.context() as at, pytest.raises(Stop):
+                    small._stop(at, "mid lessons", THREE, 3)
+                    sh.teach(made, THREE, SEED)
+                made._r2_close("killed", RuntimeError("killed"))
+                _close_for_restart(made)
+                assert home.save_state("interaction_learner.json", kept)
+                made = gc.make(SEED)
+                assert "SHARED_ADMIT_REPLAY_OWNER_REFUSED" in str(made._r2_fault)
+        finally:
+            made.close()
+
+
 def _all_right(monkeypatch):
     """The exam verdicts are planned in this fixture, so the check is too."""
     monkeypatch.setattr(pp, "relearn_check", lambda *_: (8, 0))

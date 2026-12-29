@@ -9114,7 +9114,7 @@ class Brain:
                     f"RELEARN_ATTEMPTS: the exams on record had {[len(w) for w in was]} wrong answers, now "
                     f"there are {[len(w) for w in asked]}, or other ones",
                 )
-                last = finished and was == asked[-n:]
+                last = finished and asked[-n:] == was != asked[-n - 1 : -1]
             if solve and exam:  # corrected: its new texts are asked once more, now on today's units
                 there, here = (
                     pp.relearn_reads(a, said if comp else None, rest) for a in (done, tried)
@@ -9576,6 +9576,8 @@ class Brain:
         entry["first"] = entry["first"] or event["event_id"]
         entry["last"] = event["event_id"]
         self._g9_refused_logged.discard(pid)
+        if "not_asked" in value:  # it put new return weights in, and this start doesn't have them
+            self._g9_joined_untaught = pid
 
     def retire_posed_unit(self, problem_id, unit_id, *, ledger):
         """The retire guard (C+D 2026-12-05 20:56Z, rule Q; chat leg 21:00Z; folds 21:09Z; row in
@@ -12309,9 +12311,8 @@ class Brain:
         self._g9_bracket_own = False
         self._g9_bracket_ids = []
         self._g9_bracket_skip = set()
-        self._g9_joined_untaught = (
-            None  # at this boot units joined whose refused owner skips its lessons
-        )
+        # at this boot units joined, or lack new return weights, and their refused owner skips its lessons
+        self._g9_joined_untaught = None
         self._g9_closed_commits = {}
         self._g9_trial_counts = {"bracket_ops_skipped": 0}
         # open brackets this boot could not abandon (no home write lock): every posed op is
