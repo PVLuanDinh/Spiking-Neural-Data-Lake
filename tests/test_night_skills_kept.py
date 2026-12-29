@@ -112,7 +112,37 @@ def test_a_record_that_cannot_be_read_is_kept_and_spares_the_others(monkeypatch,
     b = _start(monkeypatch, FILES, nights=3)
     assert _record(name) == b"not an npz"
     assert name not in b._domains
+    assert b.night()["left_out"] == [name]
     assert b._domains["physics"].visits >= a._domains["physics"].visits >= 1
+
+
+@pytest.mark.parametrize("fault", ["dids", "cents", "counts", "pos", "short"])
+def test_a_half_readable_open_world_record_is_kept(monkeypatch, fault):
+    monkeypatch.setenv("NORD_NIGHT_OW", "120")
+    _start(monkeypatch, FILES, nights=5)
+    z = ns._load_arrays(ns._skill_state("open_world"))
+    assert len(z["dids"]) > 1
+    if fault == "short":
+        z["counts"] = z["counts"][:-1]
+    else:
+        del z[fault]
+    ns._save_arrays(ns._skill_state("open_world"), **z)
+    kept = _record("open_world")
+    b = _start(monkeypatch, FILES, nights=3)
+    assert _record("open_world") == kept and b._domains["physics"].visits >= 1
+    assert b.night()["left_out"] == ["open_world"]
+
+
+def test_a_left_out_skill_is_named_each_night_and_routed_again_after_a_repair(monkeypatch):
+    a = _start(monkeypatch, FILES, nights=4)
+    assert "left_out" not in a.night()
+    good = _record("math")
+    h.save_named_state(ns._skill_state("math"), b"not an npz")
+    b = _start(monkeypatch, FILES, nights=2)
+    assert b.night()["left_out"] == ["math"] and "math" not in b._router_order
+    h.save_named_state(ns._skill_state("math"), good)
+    c = _start(monkeypatch, FILES)
+    assert "math" in c._router_order and "left_out" not in c.night()
 
 
 def test_another_table_size_keeps_the_learned_one(monkeypatch):
