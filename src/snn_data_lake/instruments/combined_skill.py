@@ -32,14 +32,26 @@ FOUND_KIND = own_lessons.STEPS_KIND  # the steps to learn first (`hidden_step`),
 
 def pair_of(said, labels):
     """The one pair of `said` ({problem: its answers to the lessons}) that explains all `labels`, or None:
-    no case of two answers has two labels, no other pair is left, and all four cases were seen."""
-    left = []
-    for pair in itertools.combinations(sorted(said), 2):
-        table = {}
-        cases = zip(*(said[p] for p in pair), strict=True)
-        if all(table.setdefault(c, y) == y for c, y in zip(cases, labels, strict=True)):
-            left.append((pair, len(table)))
-    return left[0][0] if len(left) == 1 and left[0][1] == 4 else None
+    no case of two answers has two labels, no other pair is left, and all four cases were seen. Of old problems that
+    answer every lesson alike only the first counts. One that explains all labels alone goes with the first
+    other that shows all four cases: nothing is grown for what the brain knows (dated 2026-12-29)."""
+    old, left = {}, []
+    for p in sorted(said):
+        old.setdefault(tuple(said[p]), p)
+    for one, two in itertools.combinations(old, 2):
+        if cases := _explains(zip(one, two, strict=True), labels):
+            left.append(((old[one], old[two]), cases))
+    full = [pair for pair, cases in left if cases == 4]
+    if alone := [p for heard, p in old.items() if _explains(heard, labels) == len({*labels})]:
+        return next((pair for pair in full if alone[0] in pair), None)
+    return full[0] if len(left) == len(full) == 1 else None
+
+
+def _explains(cases, labels):
+    """How many cases there are, when none of them has two labels."""
+    table = {}
+    fits = all(table.setdefault(c, y) == y for c, y in zip(cases, labels, strict=True))
+    return fits and len(table)
 
 
 def _bare(text):

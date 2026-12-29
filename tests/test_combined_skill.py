@@ -294,11 +294,56 @@ def test_off_nothing_is_looked_for(ready, monkeypatch):
 
 def test_only_one_pair_that_explains_every_lesson_counts():
     labels = [0, 0, 0, 1]
-    a, b, c = [0, 0, 1, 1], [0, 1, 0, 1], [1, 1, 1, 0]
+    a, b = [0, 0, 1, 1], [0, 1, 0, 1]
     assert cs.pair_of({"a": a, "b": b}, labels) == ("a", "b")
-    assert cs.pair_of({"a": a, "b": b, "c": c}, labels) is None  # c alone says it too
     assert cs.pair_of({"a": a, "b": a}, labels) is None  # not even one
     assert cs.pair_of({"a": a[1:], "b": b[1:]}, labels[1:]) is None  # one case was never seen
+    d, e = (
+        [1, 0, 0, 1],
+        [1, 1, 0, 1],
+    )  # "exactly one of" a and b, turned round; with a or b it says all
+    assert cs.pair_of({"a": a, "b": b, "d": d}, labels) is None  # three pairs are left
+    assert (
+        cs.pair_of({"a": a, "b": b, "e": e}, labels) is None
+    )  # one more pair that saw only three cases
+
+
+def test_a_second_recipe_that_says_the_same_does_not_hide_the_pair():
+    labels = [0, 0, 0, 1]
+    a, b = [0, 0, 1, 1], [0, 1, 0, 1]
+    assert cs.pair_of({"x": a, "b": b, "a": a}, labels) == ("a", "b")
+    assert cs.pair_of({"x": a, "a": a}, labels) is None
+
+
+def test_a_problem_that_one_old_answer_explains_goes_to_that_one_and_another():
+    labels = [0, 0, 1, 1, 1, 0]
+    a, turned = labels, [1 - y for y in labels]
+    b, few = [0, 1, 0, 1, 1, 0], [0, 0, 1, 0, 1, 0]
+    assert cs.pair_of({"b": b, "c": a}, labels) == ("b", "c")
+    assert cs.pair_of({"b": b, "c": turned, "a": few}, labels) == ("b", "c")  # a and c: three cases
+    assert cs.pair_of({"c": a, "d": turned}, labels) is None  # they show only two
+    assert cs.pair_of({"b": b, "c": a, "d": [0, 1, 1, 0, 1, 0]}, labels) == ("b", "c")  # the first
+    unlike = [x ^ y for x, y in zip(b, labels, strict=True)]  # with b it explains the labels too
+    assert cs.pair_of({"a": b, "b": unlike, "c": a}, labels) == ("a", "c")
+    assert cs.pair_of({"b": b, "c": a, "a": few}, [1] * 6) is None  # no lesson says no
+
+
+def test_what_one_old_skill_answers_is_not_grown_for_again(ready, monkeypatch):
+    """On the list the same rule as ONE's: a group hears ONE and TWO and says what ONE says."""
+    brain = ready[0]
+    said = {
+        i: says(brain, ONE, i)
+        for s in ("teach", "validation", "future")
+        for i in tp.GS_PROBLEMS[NEW].items(SEED, s)
+    }
+    same = tp.Problem(NEW, "combo", family=tp.GS, labelling=lambda *i: said[i])
+    for table in (tp.GS_PROBLEMS, tp.EXAM_PROBLEMS):
+        monkeypatch.setitem(table, NEW, same)
+    brain = again(ready, sh.night_practice([NEW], SEED, combine=True, **OLD))
+    _night(brain)
+    assert brain.state()["night_practice"] == {"fault": None}
+    assert right(brain).count(False) <= cs.WRONG  # the group's own bar, on eight lessons
+    assert sorted(brain._g9_actors[NEW].factory["composite"]["parts"]) == [ONE, TWO]
 
 
 def test_beside_a_group_a_solve_still_writes_the_all_read_row(ready):
