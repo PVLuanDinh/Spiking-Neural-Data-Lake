@@ -251,6 +251,13 @@ cannot change the rounding.
 
 ## 8. The version that looks only at what was added (r2, 2026-12-28; r1 answered by A and B)
 
+**CORRECTION, 2026-12-29: the seconds in this section are too high for a shared brain.** They were measured on an actor with a population of its own,
+which copies its whole return port at every read. A shared brain does not. Measured again there (WORD-INDEX-DESIGN-1229.md), 64 texts:
+everything read, before and now, 1.9 and 0.97 s at 2,401 units, 5.7 and 1.6 s at 9,403; limited check 0.38 and
+0.90 s. So the gain is about 2 and 3.5 times, not 5 and 7. The estimates of point 4 (20 minutes for everything at 25 problems, 6 and 40 hours) and
+of point 6 (20 minutes for the whole last read) rest on the high figures; by the new ones a read of all 3,200 texts on all units
+takes about 2 minutes. No rule and no answer depends on these seconds.
+
 Built on batch 22, off by default, same switch. It is the version owed by section 3 and answers for the cost of
 rule (f). Kept answers, marks and refusals mean what they meant.
 

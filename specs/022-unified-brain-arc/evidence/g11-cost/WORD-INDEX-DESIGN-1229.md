@@ -5,10 +5,8 @@ Off by default. `shared_home.teach(words=True)`, and `night_practice(words=True)
 `_within_reach`, `every_unit` in `growth/grown_code.py`. (P3: owner = thread "Make saved-answer checks
 affordable at scale"; expires 2027-02-28, by then on for practice or gone.)
 
-**Why.** Every lesson and every read on all units times each unit in the brain, heard or not: 0.4 s a text at 2,401 units, 2.3 s at
-9,403 (SAVED-CHECK-DESIGN-1228.md, section 8). Nearly all of those units can't fire on that text, because a unit that growth makes
-fires only when all its words are present. A counted run's lessons, and the eight whole reads of every
-saved-answer check, pay for them all.
+**Why.** Every lesson and every read on all units times each unit in the brain, heard or not. Nearly all of them can't fire on that
+text, because a unit that growth makes fires only when all its words are present.
 
 **What must hold: every latency stays equal to the bit.** A unit is left out only when it is certain that it can't fire.
 
@@ -33,10 +31,24 @@ needs the saved-answer check on, so a counted run with `words=True` needs `saved
 group's answers are read through the index. The
 saved-answer check's alarm texts do use it: that alarm looks for units heard outside their scope, not for a wrong index.
 
-**What stays as large as the brain**: sorting and listing the units, one feed column per unit, the port's list of arrivals. Small per
-unit, to be measured.
+**Measured** (one cloud run, 03:09Z, medians of 3; one hand-placed problem hears 103 units of a SHARED population, the others are
+word units for 200 five-word texts; 64 texts):
+
+| units in the brain | 64 texts on all units | with the index | full saved-answer check | with the index | limited check | with the index |
+|---|---|---|---|---|---|---|
+| 199 | 0.69 s | 0.64 s | 0.79 s | 0.81 s | 0.19 s | 0.19 s |
+| 2,401 | 1.91 s | 1.31 s | 0.97 s | 0.88 s | 0.38 s | 0.29 s |
+| 9,403 | 5.73 s | 3.16 s | 1.62 s | 1.25 s | 0.90 s | 0.62 s |
+
+Timing the units alone is about 9 times faster (11 to 1.3 ms a text at 2,401 units; 44 to 5 ms at 9,403): about one unit in eleven is
+looked at. But it was only a third to a half of a read on all units, so such a read gets a third to 45% faster and **does not stay
+flat as the brain grows**. What still grows: the feed columns, the lists with one entry for every unit, and
+the port's list of arrivals. Below about 200 units the index saves nothing worth having. What a whole growth saves was not measured.
 
 **Not touched**: `latency`, `latencies`, `_drive`, `_psp`, `segment_psp` and the rest of the capacity table's pinned functions.
 `_latencies` and `kept_latencies` are not in that list.
 
-**Owed**: its tests, and its cost at 2,401 and 9,403 units (tests are paused until 03:00Z, 2026-12-29).
+**Tests** (03:01Z to 03:10Z): all of tests/test_grown_code.py and tests/test_saved_reads.py passed; two whole small growths with and without
+the index ended with equal exams, rows, units and weights.
+
+**Owed**: a night with the index on, and the time a whole growth takes with it.
