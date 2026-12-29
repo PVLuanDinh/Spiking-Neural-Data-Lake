@@ -292,6 +292,22 @@ def one_solved(fresh, monkeypatch, **more):
     return fresh(**early(picker=cp.Picker(grown=24, apart=6, **more)))
 
 
+@pytest.mark.parametrize("restart", [False, True])
+def test_a_missing_step_that_failed_with_all_lessons_there_is_not_tried_again(
+    fresh, monkeypatch, restart
+):
+    """What was found is kept until a lesson or a recipe is new, and here none is (reviewer E)."""
+    brain = one_solved(fresh, monkeypatch, one_new=True)
+    cp.arrive(brain, NEW, SEED, items())
+    unlearned(brain, monkeypatch, TWO)
+    if restart:
+        brain = fresh(**early(picker=cp.Picker(grown=24, apart=6, one_new=True)))
+    _night(brain)
+    assert len(rows(brain, cs.FOUND_KIND)) == 1
+    assert fine(brain) and states(brain) == {ONE: "SOLVED", TWO: "UNSOLVED", NEW: "SOLVED"}
+    assert "composite" not in brain._g9_actors[NEW].factory
+
+
 @pytest.mark.parametrize("n", [6, 8])  # eight are all it has
 def test_with_one_new_only_the_missing_step_is_learned(fresh, monkeypatch, n):
     brain = one_solved(fresh, monkeypatch, one_new=True)
