@@ -172,6 +172,8 @@ READER_CODE_TICKS = "event.v2/ticks2"
 #: the online ridge read (ONLINE-RIDGE-READ-R1-DESIGN-1221.md r1): the pool's membrane v after the last turn;
 #: started at P = I/160 (VRLS160-DESIGN-1226.md). The start before it was named event.v3/vrls and is refused
 READER_CODE_VRLS = "event.v3/vrls160"
+#: the longest event on which the slow quarter was read without harm (one turn is one step; PR 311)
+SLOW_QUARTER_TURNS = 80
 READER_CODES = {
     READER_CODE_EVENT: 1,
     READER_CODE_TICKS: 2,
@@ -729,6 +731,11 @@ class OwnedPartDReader:
         # a zero-argument provider of the brain's CURRENT pool (`_restore_reservoir` swaps the
         # object), so each episode's fork is taken from the live reservoir, not a stale one
         self.reservoir_of = reservoir_of
+        _need(
+            self.drive._pool.unit_decay is None or code == READER_CODE_VRLS,
+            f"SLOW_QUARTER_READER: {code or 'the rank reader'} has no no-harm read on the slow quarter; "
+            f"only {READER_CODE_VRLS} has one",
+        )
         _need(
             isinstance(self.drive._pool, (KernelLsmPool, LsmPool))
             and isinstance(self.drive._pool, KernelLsmPool),
@@ -4238,6 +4245,11 @@ class PosedActor:
         from snn_data_lake.instruments import g5_readout_cells as cells
         from snn_data_lake.readout import inseparable_problem as ip
 
+        _need(
+            pool.unit_decay is None or len(turns) <= SLOW_QUARTER_TURNS,
+            f"SLOW_QUARTER_EVENT: {len(turns)} turns; the slow quarter is read over at most "
+            f"{SLOW_QUARTER_TURNS} from rest",
+        )
         units = self.units if units is None else units
         memory = MemoryCells(units)  # new cells: their state starts with the episode
         plain = [u for u in units if not u.cell] if memory.units else units
