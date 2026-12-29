@@ -33,9 +33,11 @@ def says(step, item):
 def find(lessons):
     """The pairs of STEPS that explain all `lessons` ((item, 0 or 1), ...) with all four cases seen, when they are one
     rule: all say the same about every text. Else none. "Exactly one of the two" has two such pairs, both right.
-    Only for lessons that no single step explains: beside one that does, any other step would do."""
+    None either where a single step explains them: beside it any other would do."""
     said = {step: [says(step, item) for item, _ in lessons] for step in STEPS}
-    left, rules = [], set()
+    left, rules, labels = [], set(), [y for _, y in lessons]
+    if any(len(set(zip(h, labels, strict=True))) < 3 for h in said.values()):
+        return []
     for pair in itertools.combinations(STEPS, 2):
         table, cells = {}, zip(*(said[step] for step in pair), strict=True)
         if all(table.setdefault(c, y) == y for c, (_, y) in zip(cells, lessons, strict=True)):
