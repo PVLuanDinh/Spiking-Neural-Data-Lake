@@ -22,6 +22,7 @@ from snn_data_lake.growth.grower import (
     COMMIT_KIND,
     TRIAL_KIND,
     AdmissionRefused,
+    _held_fillers,
     taught_values,
 )
 from snn_data_lake.growth.growth_loop import (
@@ -787,6 +788,9 @@ def teach(
     # A+B 2026-12-27: a void end voids its home, with or without the core, until it is lifted
     if (void := void_row(ledger)) is not None:
         return ended(CORE_VOID, refusal=void["refusal"])
+    # the pose would refuse, and that ends the problem "brain lost" though the brain is whole (reviewer D)
+    if (why := _held_fillers(ledger, problem_id, None)) is not None:
+        raise LedgerError(why)
     own_offer = pick_sets is not None and bool(_own_offers(ledger))
     if own_offer and pick_sets == PICK_EVERY_SET:
         raise LedgerError("SHARED_SETTING: every set at once is for the exam's report only")
