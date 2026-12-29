@@ -442,7 +442,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-28 (landing batch 24): + growth.set_steps, measured by import: 430.
     # 2026-12-29 (hidden steps by night): + instruments.hidden_step, by import: 431.
     # 2026-12-29 (the owner's own problems): + readout.own_lessons, by import: 432.
-    assert len(S._MOVED) == 432 and "claustrum" not in S._MOVED
+    # 2026-12-28 (G4 Part B2): + instruments.h01_partb2_shared, measured by import: 433 on batch 27.
+    assert len(S._MOVED) == 433 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2
