@@ -335,6 +335,45 @@ def twin_yoke(frozen_train, generation, train_ids):
     return {"status": "YOKED", "yoke": out}
 
 
+def twin_pose(train, generation, yoke):
+    """13a (N43.2 items 3, 4): `train` (a `train_pose`) with the TRAIN labels shuffled. The schedule is cut to
+    FROZEN's `taught` lessons, growth reads the shuffled labels too and stops at FROZEN's units. All else,
+    the admission seed included, is `train`'s. The attempt is still judged on the problem's true labels."""
+    mine = {y["problem"]: y for y in yoke}
+
+    def pose(brain, problem, seed):
+        kw = dict(train(brain, problem, seed))
+        schedule, y = kw["teach_schedule"], mine[problem.id]
+        epochs, rest = divmod(y["taught"], len(schedule[0]))
+        if rest or not 0 < epochs <= len(schedule):
+            raise BinderRefused(f"13a: {problem.id}: {y['taught']} lessons are no whole epochs")
+        true = {e[-1].text: e[-1].label for e in schedule[0]}
+        labels = shuffled_twin_labels(seed, generation, problem.id, true)
+        kw["teach_schedule"] = tuple(
+            tuple((*e[:-1], e[-1]._replace(label=labels[e[-1].text])) for e in epoch)
+            for epoch in schedule[:epochs]
+        )
+        kw["twin"] = {"labels": labels, "units": y["units"]}
+        return kw
+
+    return pose
+
+
+def grown_units(home):
+    """The taught problems' units a closed home carries, from its lake: born, never retired; sorted ids."""
+    from snn_data_lake.growth.grower import PERCEPT_PROBLEM, TAUGHT_BIRTH_FIELDS
+
+    _, rows = _lake_rows(home, "carried units")
+    born = {
+        r["unit_id"]
+        for r in rows
+        if r.get("kind") == "unit"
+        and r.get("problem_id") != PERCEPT_PROBLEM
+        and all(f in r for f in TAUGHT_BIRTH_FIELDS)
+    }
+    return sorted(born - {r.get("unit_id") for r in rows if r.get("kind") == "unit_retire"})
+
+
 def silence_draws(pool, r, D, key):
     """13b (N43.3 item 2): D equal-count sets of `r` units from `pool` (carried grown ids not reused). If
     C(|pool|, r) <= D: every r-subset of sorted(pool), lexicographic (N41 item 4). Else repeat
@@ -1049,6 +1088,7 @@ class EngineBinder:
             if type(initial.get(RATE)) is not float:  # N40.6 item 4: the frozen rate is a float
                 raise BinderRefused(f"N40: a served binder starts at a float {RATE}")
         self._admission = (admission_key, admission_claim)
+        self.initial = dict(initial)
         self._start_rate = initial.get(RATE)  # N40.6 item 4: the run seed's starting rate
         self._admission_log = admission_log
         self.growth_evals = {
@@ -1131,7 +1171,7 @@ class EngineBinder:
                 raise BinderRefused(f"problem {p} was already used as {self._used[p]}")
         return ids
 
-    def _sit(self, role, g, problem, copy, settings, raw=None):
+    def _sit(self, role, g, problem, copy, settings, raw=None, silenced=None):
         job = {
             "tag": f"{self.tag}:g{g}:{role}",
             "problem": problem,
@@ -1162,6 +1202,7 @@ class EngineBinder:
                         "job": digest,
                         "pose": self.served_pose,
                         "admission_seed": admit,  # N39 B1, beside the boot seed; K never on argv
+                        **({} if silenced is None else {"silenced": silenced}),  # 13b
                     }
                 )
             )
@@ -1187,6 +1228,8 @@ class EngineBinder:
                         raise BinderRefused(
                             f"SEED VOID: {problem}: admission seed {mine.get('admission_seed')!r}"
                         )
+                    if mine.get("silenced") != silenced:
+                        raise BinderRefused(f"SEED VOID: {problem}: another set was silenced")
                 self._witnessed |= check_reader_rate(problem, settings, mine, self._witnessed)
                 if served:
                     check_served_receipt(problem, mine)
@@ -1385,6 +1428,74 @@ class EngineBinder:
             return row
 
         return sit
+
+    def twin_price(self, frozen_train):
+        """13c: the seconds of ONE shuffled-twin generation, generation 0, on this binder's own unused home,
+        yoked to FROZEN's TRAIN rows of the same seed. No EXAM sits and nothing is scored."""
+        self._live()
+        if self._ran != -1 or self.sittings or self.training:
+            raise BinderRefused("13c: the twin's generation needs a binder and a home of its own")
+        e = self.engine
+        train = getattr(e._bind_arg, "pose", None)
+        if not getattr(train, "n40_train", False):
+            return {"status": "NOT RECORDED", "why": "this stream's TRAIN has no taught pose"}
+        ids = self._ids("train", 0)
+        got = twin_yoke(frozen_train, 0, ids)
+        if got["status"] == "VOID":
+            return {"status": "NOT RECORDED", "why": got["why"]}
+        self._ran, rows = 0, []
+        wall, cpu = time.perf_counter(), time.process_time()
+        e.settings = {FROM_RECORD: True, **self.initial}
+        bind = eg.TaughtPose(twin_pose(train, 0, got["yoke"])).attach(e)
+        try:
+            ixn, ledger = e.make_learner(), e.make_ledger(0)
+            for p in ids:
+                base = lake_baseline(e.home(0))
+                row = e.runner(bind(ixn, e.problem_for(p), e.seed), ledger)
+                rows.append({"taught": row["taught"], **units_admitted(e.home(0), p, base)})
+        except BaseException:
+            close_open(e)
+            raise
+        e.finish()
+        return {
+            "status": "PRICED",
+            "wall_s": time.perf_counter() - wall,
+            "cpu_s": time.process_time() - cpu,
+            "yoke": got["yoke"],
+            "rows": rows,
+        }
+
+    def silenced_price(self):
+        """13c: the seconds of ONE sitting with silenced units (13b's mechanics): the newest generation's
+        first EXAM problem again, on a fresh copy of the state its sitting started from, with every
+        carried unit silent. Its row is dropped: no score is kept and nothing returns to the arm."""
+        self._live()
+        e, g = self.engine, self._ran
+        if g < 0:
+            raise BinderRefused("13c: a silenced sitting needs a generation that has closed")
+        problem, ids = self._problems["exam"](g)[0], grown_units(e.home(g))
+        if not _dense(problem) or not ids:
+            why = "carries no grown unit" if _dense(problem) else "has no served EXAM sitting"
+            return {"status": "NOT RECORDED", "why": f"generation {g} {why}"}
+        values = self._exam[g][0]["trained_under"]
+        raw, kept, evals = {}, len(self.sittings), dict(self.growth_evals)
+        try:
+            with e.exam_copy(g) as copy:
+                if recorded(copy) != values:
+                    raise BinderRefused(f"generation {g}: the exam copy holds a later decision")
+                settings = {FROM_RECORD: True, **values}
+                row = self._sit("silenced", g, problem, copy, settings, raw=raw, silenced=ids)
+                eg.examinee_result(raw["returncode"], raw["stderr"])
+        finally:
+            del self.sittings[kept:]
+            self.growth_evals = evals
+        return {
+            "status": "PRICED",
+            "wall_s": row["wall_s"],
+            "cpu_s": row["cpu_s"],
+            "generation": g,
+            "units": len(ids),
+        }
 
     def _compare(self, kind, before, after, g, role="keep"):
         self._live()

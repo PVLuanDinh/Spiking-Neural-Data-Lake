@@ -396,3 +396,87 @@ def test_the_arms_of_one_seed_hold_one_generation_0_population_digest(tmp_path, 
     top = max(u["unit_id"] for u in planted["units"])
     planted["units"].append(dict(planted["units"][0], unit_id=top + 1))
     assert gb.population_digest(planted) != digests[0]
+
+
+def test_13c_one_twin_generation_is_yoked_shuffled_and_priced_without_a_score(
+    root, tmp_path, monkeypatch
+):
+    """13a on the real pose: FROZEN's generation 0 closes, then the twin runs on a home of its own:
+    at most FROZEN's lessons and units, one shuffled label per text in every epoch, only seconds."""
+    from snn_data_lake.substrate import home as H
+
+    _ranges(monkeypatch)
+    ra = gb.RunAdmission(880_211, CLAIM, tmp_path / "run.log")
+    seen = _pose_spy(monkeypatch)
+    frozen = []
+    for arm in ("FROZEN", "TWIN"):
+        with H.throwaway_home() as d:
+            with _engine(Path(d), ra, settings=dict(INITIAL), apply_settings=gb.HOOK) as e:
+                b = _binder(e, ra, tmp_path / arm)
+                if arm == "FROZEN":
+                    monkeypatch.setattr(b, "_sit_exam", lambda g, values: [])
+                    b.begin(INITIAL, 0)
+                    frozen = b.training
+                else:
+                    got = b.twin_price(frozen)
+                    with pytest.raises(gb.BinderRefused, match="home of its own"):
+                        b.twin_price(frozen)
+                    assert b.sittings == [] and b.void is None
+                    born = gb.grown_units(e.home(0))
+    assert got["status"] == "PRICED" and got["wall_s"] > 0 and got["cpu_s"] > 0
+    (row,), (yoke,) = got["rows"], got["yoke"]
+    assert row["taught"] == yoke["taught"] == frozen[0]["taught"] > 0
+    assert 0 < row["units_admitted"] <= yoke["units"] == frozen[0]["units_admitted"]
+    assert len(born) == row["units_admitted"]
+    (_, true), (_, twin) = seen
+    labels = twin["twin"]["labels"]
+    assert len(twin["teach_schedule"]) * len(labels) == yoke["taught"]
+    for mine, theirs in zip(twin["teach_schedule"], true["teach_schedule"], strict=False):
+        assert [ep[-1].text for ep in mine] == [ep[-1].text for ep in theirs]
+        assert all(ep[-1].label == labels[ep[-1].text] for ep in mine)
+    was = {ep[-1].text: ep[-1].label for ep in true["teach_schedule"][0]}
+    assert sorted(labels.values()) == sorted(was.values())
+
+
+def test_red_13c_a_twin_without_its_yoke_is_not_priced(root, tmp_path, monkeypatch):
+    _ranges(monkeypatch)
+    ra = gb.RunAdmission(880_212, CLAIM, tmp_path / "run.log")
+    with _engine(root, ra, settings=dict(INITIAL), apply_settings=gb.HOOK) as e:
+        got = _binder(e, ra, tmp_path).twin_price([])
+        assert got["status"] == "NOT RECORDED" and "yoke source missing" in got["why"]
+        pose = gb.twin_pose(
+            lambda *a: {"teach_schedule": (("x", "y"),)}, 0, [{"problem": "p", "taught": 3}]
+        )
+        with pytest.raises(gb.BinderRefused, match="no whole epochs"):
+            pose(None, type("P", (), {"id": "p"}), 1)
+
+
+def test_13c_the_silenced_sitting_keeps_seconds_and_drops_its_row(root, tmp_path, monkeypatch):
+    """The binder's half: the ids come from the closed home's lake, the row is dropped."""
+    _ranges(monkeypatch)
+    ra = gb.RunAdmission(880_213, CLAIM, tmp_path / "run.log")
+    with _engine(root, ra, settings=dict(INITIAL), apply_settings=gb.HOOK) as e:
+        b = _binder(e, ra, tmp_path)
+        with pytest.raises(gb.BinderRefused, match="has closed"):
+            b.silenced_price()
+        monkeypatch.setattr(
+            b, "_sit_exam", lambda g, values: [{"trained_under": dict(values), "role": "exam"}]
+        )
+        b.begin(INITIAL, 0)
+        asked = []
+
+        def sit(role, g, problem, copy, settings, raw=None, silenced=None):
+            asked.append((role, g, problem, silenced))
+            raw.update(returncode=0, stderr=eg.RECEIPT_PREFIX + "{}")
+            b.sittings.append({"presentations": 7})
+            b.growth_evals["selection"] += 5
+            return {"wall_s": 2.0, "cpu_s": 1.5, "presentations": 7, "solved": True}
+
+        monkeypatch.setattr(b, "_sit", sit)
+        got = b.silenced_price()
+        ids = gb.grown_units(e.home(0))
+    assert asked == [("silenced", 0, EXAM, ids)] and ids
+    assert got == {
+        "status": "PRICED", "wall_s": 2.0, "cpu_s": 1.5, "generation": 0, "units": len(ids)
+    }  # fmt: skip
+    assert b.sittings == [] and b.growth_evals["selection"] == 0

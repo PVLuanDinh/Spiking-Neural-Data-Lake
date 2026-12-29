@@ -169,7 +169,7 @@ def test_realistic_plants_are_reported():
 
 
 def test_e8_with_no_sittings_is_owed_in_the_read():
-    assert gp.E8_BUILT is True and gp.PRICE_BUILT is False  # 13c's two prices keep real rows out
+    assert gp.E8_BUILT is True and gp.E5_SHOWN is False  # E5 alone keeps real rows out
     assert gp.step_crossed({"spec": gp.fixture_spec()})[1] == gp.OWED
 
 

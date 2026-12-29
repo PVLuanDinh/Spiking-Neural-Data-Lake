@@ -4,7 +4,7 @@ Slice 1 is the RUN half: the pinned SPECs, the refusals checked before anything 
 reads the A/A pair and the redraw at every LOOP decision, and one seed's arms with VOID handling.
 Slice 2 is the READ half (`read`): E6's nine steps in order, each with its encoded stop scope. Real rows refuse
 until E5 is shown and every instrument exists. E8's fresh sittings (`e8_run`) and the LIVENESS forks
-(`LiveReads`) are built; PRICE still lacks 13c's two prices, so real rows refuse. No mean of LOOP minus FROZEN is computed: one helper returns only paired SDs and their
+(`LiveReads`) are built; so are 13c's two prices. No mean of LOOP minus FROZEN is computed: one helper returns only paired SDs and their
 correlation.
 
 Arms (E3): FROZEN, LOOP, SHAM-SELECT, SHAM-RANDOM (shadow keep, `judged=False`), each `g10_arms.run_arm` on its
@@ -279,6 +279,7 @@ def run_seed(spec, seed, make_binder, lake_of, factor=None, done=()):
     initial = initial_values(spec)
     factor = spec["chooser"]["factor"] if factor is None else factor
     out = {"seed": seed, "world": world, "arms": {}, "loop_reads": [], "records": {}, "void": None}
+    out["prices_13c"] = {}  # at the end of a seed, until one seed holds both
     out["outcome"], out["live_reads"], digests, paths = None, [], {}, {}
     with pinned(spec):
         for arm in ARMS:
@@ -367,7 +368,31 @@ def run_seed(spec, seed, make_binder, lake_of, factor=None, done=()):
                 k: list(getattr(inner, k, ()))
                 for k in ("decisions", "forks", "sittings", "training", "prices")
             }
+            if arm == ARMS[0]:
+                frozen = inner
+        priced = any(
+            r.get("prices_13c") and all(x["status"] == "PRICED" for x in r["prices_13c"].values())
+            for r in done
+        )
+        if hasattr(frozen, "silenced_price") and not priced:
+            out["prices_13c"] = {
+                "twin": _priced(
+                    lambda: make_binder(TWIN, world).twin_price(out["records"][ARMS[0]]["training"])
+                ),
+                "silenced": _priced(frozen.silenced_price),
+            }
     return out
+
+
+TWIN = "SHUFFLED-TWIN"  # 13a's arm; the pilot only prices one generation of it (13c)
+
+
+def _priced(run):
+    """One of 13c's two prices. What stops it is named and costs the seed nothing: the arms are done."""
+    try:
+        return run()
+    except Exception as exc:  # noqa: BLE001
+        return {"status": "NOT RECORDED", "why": f"{type(exc).__name__}: {exc}"}
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -376,9 +401,8 @@ def run_seed(spec, seed, make_binder, lake_of, factor=None, done=()):
 
 E8_BUILT = True  # E5.11: the crossed-check instrument with its plants (`e8_run`, `e8_read`)
 LIVENESS_BUILT = True  # design 7 A4: `LiveReads`, `step_liveness`
-# design 7 B3: every field is recorded but 13c's two prices (one SHUFFLED-TWIN generation, one silencing
-# sitting): no engine path runs either yet, so this stays False and real rows refuse.
-PRICE_BUILT = False
+# design 7 B3: every field, and 13c's two prices (`twin_price`, `silenced_price`)
+PRICE_BUILT = True
 PREREG = "specs/022-unified-brain-arc/evidence/g10-prereg-DRAFT.md"
 # --priced / --effect (design 8 A3; lens A+B round 1): the named commit is an ancestor of HEAD and its own diff
 # ADDS a prereg line opening with this fixed, dated form. Protocol prose that merely mentions affordability or a
@@ -495,6 +519,24 @@ def _worked_cap():
     return gd.size_joint(*gd.WORKED)[0]
 
 
+def _lines_13c(ctx):
+    """13c's two prices: seconds only, no score. A missing one is named with its reason."""
+    lines, seen = [], [res.get("prices_13c") or {} for res in ctx["seeds"]]
+    for kind, what in (
+        ("twin", "one SHUFFLED-TWIN generation (generation 0: boot, wake, lessons, sleep, close)"),
+        ("silenced", "one sitting with every carried unit silenced"),
+    ):
+        rows = [x[kind] for x in seen if kind in x]
+        done = [r for r in rows if r["status"] == "PRICED"]
+        if done:
+            of = done[0]
+            lines.append(f"13c, {what}: wall s {of['wall_s']:.3f}, CPU s {of['cpu_s']:.3f}")
+        else:
+            why = "; ".join(r["why"] for r in rows) or "not run"
+            lines.append(f"13c, {what}: NOT RECORDED: {why}")
+    return lines
+
+
 def _price_lines(ctx):
     """E6.1's per-generation fields (design 7 B3), a mean over seeds per arm; a missing record is named."""
     lines, per_seed = [], {}
@@ -551,10 +593,7 @@ def _price_lines(ctx):
         lines.append(
             f"{kind}, CPU s: " + (f"{math.fsum(cpu) / len(cpu):.3f}" if known else "NOT RECORDED")
         )
-    lines.append(
-        "13c's two prices (one SHUFFLED-TWIN generation, one silencing sitting): NOT RECORDED: no engine path "
-        "runs either yet"
-    )
+    lines += _lines_13c(ctx)
     if len(per_seed) == len(ARMS) and None not in per_seed.values():
         one, cap = math.fsum(per_seed.values()), _worked_cap()
         lines.append(

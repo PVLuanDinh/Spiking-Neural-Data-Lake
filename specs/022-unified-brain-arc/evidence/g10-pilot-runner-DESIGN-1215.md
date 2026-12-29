@@ -275,8 +275,20 @@ the arm's closed state, fork kind "live". On `cap4d` nothing runs: the step prin
 **PRICE (E6.1).** Every generation has a price row (wall and CPU of TRAIN and EXAM, copy, hash, home size, peak
 memory, brain ticks and replay steps with their CPU, replay asked). Fork CPU, the wall time of a sitting and of a
 comparison, and the examinee's peak memory are kept. E6.8 prints the seed-to-seed SDs that A2 asked for.
-**Still owed:** 13c's two prices, since no engine path runs a SHUFFLED-TWIN generation or a silencing sitting, so
-`PRICE_BUILT` stays False and real rows still refuse.
+**13c's two prices (built 2026-12-29).** At the end of a finished seed, after its four arms and until one seed holds both, `run_seed`
+prices one SHUFFLED-TWIN generation (`EngineBinder.twin_price`) and one sitting with silenced units
+(`silenced_price`). Seconds only: the twin sits no EXAM, and the silenced sitting's row is dropped. A price that
+cannot be taken is printed as NOT RECORDED with its reason and costs the seed nothing. `PRICE_BUILT` is True; real
+rows still refuse, because `E5_SHOWN` is False.
+- The twin (13a, N43.2) is `train_pose` with three changes: the shuffled label of each text in every lesson, the
+  same labels where growth reads them, and FROZEN's lessons and units as its limits. Its attempts are still judged on
+  the problem's true labels, so a shuffle that keeps most labels could end it early; fewer is recorded.
+- The silenced sitting (13b, N43.3 item 4) clears the `active` flag of the units before the problem is posed, on a
+  discarded copy, and refuses if one is active again at the end. For the price it silences ALL carried units, so it
+  needs no used set and no draw. The counted 13b still goes through `require_logged_used` and `silencing_resits`.
+- **For the reviewers:** (a) generation 0 for the twin, the cheapest home, so the price is a lower end for later
+  generations; (b) all carried units for the silenced sitting; (c) `cap4r` has no taught pose and no served sitting,
+  so both print NOT RECORDED there and the prices come from `cap4d`.
 
 **Author's readings, for the reviewers to confirm or replace.**
 1. LIVENESS is read on FROZEN's state: no selection shaped it, and FROZEN sits no KEEP problem otherwise.
