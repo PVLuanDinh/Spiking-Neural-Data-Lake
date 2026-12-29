@@ -51,4 +51,7 @@ the port's list of arrivals. Below about 200 units the index saves nothing worth
 **Tests** (03:01Z to 03:10Z): all of tests/test_grown_code.py and tests/test_saved_reads.py passed; two whole small growths with and without
 the index ended with equal exams, rows, units and weights.
 
-**Owed**: a night with the index on, and the time a whole growth takes with it.
+Run once more by hand with the index switched on, and passed: two problems taught at night seven lessons a tick (equal to the run without
+it), and a night that builds a pairs group, then a problem grown beside it.
+
+**Owed**: the time a whole growth takes with it.
