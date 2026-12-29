@@ -1082,9 +1082,9 @@ def _in(brain, part, step=1, attempt=1, lessons=5):
     )
     taught = 0 if trial is None else sum(json.loads(o)["op"] == "teach" for o, _ in trial["ops"])
     asked = trial is not None and "asked" in trial
-    if here and trial is not None and taught == 16:
+    if here and trial is not None and taught == 8:
         trial["asked"] = True  # the ops are counted again from 0 when the commit repeats them
-    return here and lessons <= taught < 16 and asked == (part == "commit")
+    return here and lessons <= taught < 8 and asked == (part == "commit")
 
 
 @pytest.mark.parametrize("name", ["kept", "grown"])
@@ -1146,7 +1146,7 @@ def test_a_stop_between_two_pieces_loses_only_the_attempt_it_is_in(
             assert out["restarts"] == ["stopped" if kill else "paused"]
             assert out.get("pauses_in_one_trial") == (None if kill or part == "rank" else 1)
             # a finished attempt's lessons were not taught in vain
-            assert (0 < out["taught_again"] <= 16) == (part != "rank")
+            assert (0 < out["taught_again"] <= 8) == (part != "rank")
 
 
 def test_practice_goes_on_while_attempts_are_finished_and_stops_when_none_is(brain, monkeypatch):
@@ -1161,7 +1161,7 @@ def test_practice_goes_on_while_attempts_are_finished_and_stops_when_none_is(bra
                 break
             pause(brain, where, asked)
             brain = later.enter_context(_next(brain))
-        for _ in range(sh.STARTS_WITHOUT_ATTEMPT - 1):  # the third start in the same attempt is one
+        for _ in range(sh.STARTS_WITHOUT_ATTEMPT):  # the start before these finished one
             pause(brain, ("try", 1, 2), 5)
             brain = later.enter_context(_next(brain))
         rows = len(brain.grower.ledger.rows())
