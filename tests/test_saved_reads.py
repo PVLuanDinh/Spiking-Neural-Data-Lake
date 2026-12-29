@@ -532,6 +532,8 @@ def test_a_corrected_answer_counts_as_right_in_both_checks(monkeypatch):
             shared_home.mark(brain.grower.ledger)
             _exams(monkeypatch, {ONE: 9})
             assert shared_home.teach(brain, ONE, 9900, saved=True).state == "SOLVED"
+            brain.saved_reads_settle(whole=True)  # a row with ONE's own answers
+            assert brain._g9_saved_rows()
             for turns in brain._g9_actors[ONE].saved_episodes():
                 actor = brain._g9_actors[ONE]
                 new = next(x for x in actor.reader.labels if x != actor.read_held(turns))
