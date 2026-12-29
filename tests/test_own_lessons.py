@@ -169,7 +169,7 @@ def test_a_line_that_decides_only_six_texts_is_named_and_the_problem_waits():
     over = [f"every {w} = GREET" for w in ("beg", "bet", "big", "bin", "bit")]
     brain = told([narrow, *over, *RULE])
     said = brain.say(REST)
-    assert sum(n == 0 for _, n in own.answers(brain.rows, OWN).values()) == 6
+    assert sum(who[0] == 0 for _, who in own.answers(brain.rows, OWN).values()) == 6
     assert f'"lesson {OWN}: {narrow}" still decides some texts, but only' in said
     assert own.tonight(brain, SEED) == []
 
@@ -196,7 +196,8 @@ def test_a_restart_works_the_answers_out_again_and_names_a_change():
     tp.OWN_ANSWERS.clear()
     again = Brain(rows=brain.rows)
     own.open_home(again, again.rows)
-    assert tp.OWN_ANSWERS[OWN][1] == as_listed(SAME) and tp.OWN_ANSWERS[OWN][0]() is again
+    holders, said = tp.OWN_ANSWERS[OWN]
+    assert said == as_listed(SAME) and [ref() for ref in holders] == [again]
     tp.OWN_ANSWERS.clear()
     del again.rows[0]
     with pytest.raises(PosedRefused, match="OWN_CHANGED"):
@@ -219,6 +220,22 @@ def test_two_brains_of_one_process_never_hear_each_other_s_lines():
     with pytest.raises(PosedRefused, match="OWN_TWO_BRAINS"):
         own.open_home(again, again.rows)
     assert tp.OWN_ANSWERS[OWN][1] == other.now()
+
+
+def test_a_closed_brain_leaves_the_others_that_hold_the_same_lines():
+    """Reviewer E: the slot remembered the last holder only."""
+    one, same, other = told([*RULE, REST]), told([*RULE, REST]), told([*RULE[:4], REST])
+    own.tonight(one, SEED)
+    own.tonight(same, SEED)
+    own.tonight(same, SEED)  # a second night counts it once
+    assert [ref() for ref in tp.OWN_ANSWERS[OWN][0]] == [one, same]
+    same._closed = True
+    with pytest.raises(PosedRefused, match="OWN_TWO_BRAINS"):
+        own.tonight(other, SEED)
+    assert tp.OWN_ANSWERS[OWN][1] == one.now()
+    one._closed = True
+    assert own.tonight(other, SEED) == [OWN]
+    assert [ref() for ref in tp.OWN_ANSWERS[OWN][0]] == [other]
 
 
 def test_the_lessons_are_the_lines_answers_and_no_exam_text_is_among_them():
@@ -283,6 +300,43 @@ def test_as_a_problem_of_the_owner_s_own(monkeypatch):
     assert brain.now(HERE) == brain.now(OWN) == as_listed(SAME)
 
 
+FIVE = ("beg", "bet", "big", "bin", "bit")  # of the six words of their place
+
+
+def left(now, said):
+    """The texts that this rule still decides, by its own words in the reason that names it."""
+    return sum(said in who[1] for _, who in now.values())
+
+
+def test_a_corrected_rule_that_came_along_is_counted_by_itself(monkeypatch):
+    """Reviewer E: six texts of it are left, against the old rule, and maybe no lesson."""
+    row = corrected("correct_rule", words=["act", "ape", "arc"], new="GOAL")
+    brain, scan = solved(rows=[row])
+    monkeypatch.setattr(learner_events, "scan_learner_events", scan)
+    assert "On a coming night" in brain.say(f"as {SAME}", HERE)
+    for word in FIVE:
+        said = brain.say(f"every act {word} = GREET", HERE)
+    assert left(own.answers(brain.rows, HERE), "act ape arc = GOAL") == 6
+    assert f'"every act ape arc = GOAL" of {SAME} still decides some texts, but only' in said
+    assert own.tonight(brain, SEED) == []
+
+
+def test_an_old_line_that_came_along_is_counted_by_itself(monkeypatch):
+    """The same with a line of the owner's own older problem: it has other lessons here."""
+    brain, scan = solved(OWN)
+    monkeypatch.setattr(learner_events, "scan_learner_events", scan)
+    brain.states.clear()
+    narrow = "every act ape arc = GOAL"
+    for text in (*RULE, REST, narrow):
+        brain.say(text)
+    brain.states[OWN] = "SOLVED"
+    assert "On a coming night" in brain.say(f"as {OWN}", HERE)
+    for word in FIVE:
+        said = brain.say(f"every act {word} = GREET", HERE)
+    assert left(own.answers(brain.rows, HERE), narrow) == 6
+    assert f'"lesson {OWN}: {narrow}" still decides some texts, but only' in said
+
+
 @pytest.mark.parametrize(
     "factory, words, why",
     (
@@ -305,6 +359,8 @@ def test_after_a_rule_that_did_not_hold_the_way_out_is_offered():
     assert f"Say: lesson gs.t28.own: as {SAME} and then your line again" in said
     assert own.offer(brain, SAME, ["arc", "beg"]) == ""  # no line could say it
     assert own.offer(brain, "c1d", ["ace"]) == ""
+    brain._night_practice.own = None  # practice takes no problems of the owner's own
+    assert own.offer(brain, SAME, ["ace", "arc"]) == ""
 
 
 # ---- beside the night's list and the hidden steps --------------------------------------
@@ -465,3 +521,24 @@ def test_the_ending_is_told_when_it_could_not_be_learned(monkeypatch, tmp_path):
     own.tell(brain)
     (line,) = (tmp_path / "told.jsonl").read_text().splitlines()
     assert "I could not learn it" in json.loads(line)["came"]
+    with pytest.raises(
+        PosedRefused, match="OWN_ENDED: I could not learn .* another place: gs.t0.own"
+    ):
+        brain.say("every ace = GREET")
+
+
+def test_the_ending_waits_for_a_reader_that_was_not_restored(monkeypatch, tmp_path):
+    """Reviewer E: it was solved and not told yet, then a restart refused its reader."""
+    monkeypatch.setattr(corrections, "folder", lambda: tmp_path)
+    brain = told([*RULE, REST])
+    own.tonight(brain, SEED)
+    brain.states[OWN] = "SOLVED"
+    own.tell(brain)
+    assert not (tmp_path / "told.jsonl").exists()
+    now = {tp.combo_text(tp.GS, i): tp.LABELS[y] for i, y in brain.now().items()}
+    reader = {"factory": {}, "saved_episodes": list}
+    reader["read_held"] = lambda turns, parts: now[turns[0][0]]
+    brain._g9_actors[OWN] = SimpleNamespace(**reader)  # it was learned again
+    own.tell(brain)
+    (line,) = (tmp_path / "told.jsonl").read_text().splitlines()
+    assert f'"lesson {OWN}: {REST}" 432 of 432' in json.loads(line)["came"]

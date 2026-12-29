@@ -303,7 +303,7 @@ GS_EXAM, GS_HELD, GS_TEACH, GS_SHARED = 32, 24, 32, 72  # groups
 GS_TRIES = 30  # earlier problems a home can hold, each with a taught block of its own; ten until 2026-12-28
 GS_NEW = "q"  # the new problem's slot
 GS_OWN = "own"  # gs.<slot>.own: a problem whose rule the owner says (`readout/own_lessons.py`)
-#: own problem -> (a weak reference to the brain that holds its lines, {text: 0 or 1}); one list for a process
+#: own problem -> (weak references to the brains that hold its lines, {text: 0 or 1}); one list for a process
 OWN_ANSWERS = {}
 #: amendment (p) 7: a reader's 64 attempts of 25 epochs each, every one a new fit; 4 + 15 batches x 4
 GS_ATTEMPTS, GS_FIT_EPOCHS = 64, 25
