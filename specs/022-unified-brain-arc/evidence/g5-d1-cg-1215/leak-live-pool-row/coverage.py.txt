@@ -1,0 +1,76 @@
+"""Live-pool leak row, coverage red (design 7.2, 9.4, 11.5). usage, from the run's worktree: python -P coverage.py.txt
+Every reader kind and reservoir read site on this tree must be one the row names; anything else exits 1. A name the
+tree no longer has is printed as ABSENT, never skipped."""
+
+import sys
+
+from snn_data_lake.growth import feed_readout
+from snn_data_lake.readout import posed_problem
+
+JUDGED_KINDS = {"label_margin_v1", "event.v1/raw", "event.v2/ticks2", "event.v2/ticks4", "event.v3/vrls"}
+OWED_KINDS = {"label_1a", "label_1a_margin", "pa1_band_v1", "cold_v1", "1a", "1b", "plain", "consolidate"}  # 7.2
+SITES = {
+    "engine/brain.py::Brain.__init__",
+    "engine/brain.py::Brain._drive_reservoir",
+    "engine/brain.py::Brain._flush_reservoir",
+    "engine/brain.py::Brain._g9_copy_slice",
+    "engine/brain.py::Brain._g9_door",
+    "engine/brain.py::Brain._g9_pool_structure",
+    "engine/brain.py::Brain._g9_population_admit",
+    "engine/brain.py::Brain._g9_port_join",
+    "engine/brain.py::Brain._g9_replay_event",
+    "engine/brain.py::Brain._g9_restore_carriers",
+    "engine/brain.py::Brain._grid_binding",  # NOT READ, OWED
+    "engine/brain.py::Brain._grid_held_pending",  # NOT READ, OWED
+    "engine/brain.py::Brain._reservoir_left_units",
+    "engine/brain.py::Brain._reservoir_of",
+    "engine/brain.py::Brain._reservoir_structure",
+    "engine/brain.py::Brain._restore_reservoir",
+    "engine/brain.py::Brain.answer_grid_task",  # NOT READ, OWED
+    "engine/brain.py::Brain.rebind_grid_held",  # NOT READ, OWED
+    "engine/brain.py::Brain.state",
+    "growth/feed_readout.py::_pilot_factory",
+    "growth/feed_readout.py::run_feed_pilot_seed",
+    "growth/feed_readout.py::wake_stream",
+    "growth/growth_loop.py::CanonicalGrowthAdapter.bind_engine",
+    "growth/growth_loop.py::CanonicalGrowthAdapter.four_refits",  # NOT READ, OWED
+    "instruments/ci1_driver.py::brain_header",
+    "instruments/ci1_driver.py::front_end_provenance",
+    "instruments/ci1_driver.py::pool_digest",
+    "instruments/ci1_driver.py::run_task",
+    "instruments/g10_engine_binder.py::train_pose.pose",
+    "instruments/g11_scale_run.py::worker",
+    "instruments/g6_posed_binding.py::PosedReader.__init__",
+    "instruments/g6_posed_binding.py::PosedReader._stage",
+    "instruments/g9_recut_run.py::_Planted.__init__",
+    "instruments/g9_recut_run.py::fresh_read",
+    "instruments/g9_recut_run.py::learning_digest",
+    "instruments/g9_recut_run.py::pool_binding",
+    "instruments/g9_recut_run.py::run_row",
+    "instruments/growth_confirm.py::pose",
+    "substrate/lake_memory.py::MemoryLake.__init__",
+    "substrate/lake_memory.py::MemoryLake._save_sidecar",
+    "substrate/lake_memory.py::MemoryLake.consolidate",
+    "substrate/lake_memory.py::MemoryLake.write",
+    "substrate/stream_sketch_panel.py::StreamSketchPanel.__init__",
+    "substrate/stream_sketch_panel.py::StreamSketchPanel._memory_footprint",
+    "substrate/stream_sketch_panel.py::StreamSketchPanel.observe",
+    "substrate/stream_sketch_panel.py::StreamSketchPanel.snapshot",
+    "substrate/stream_sketch_panel.py::main",
+}
+kinds = set()
+for name in ("READER_TEACH_GATED", "READER_CODES", "OUT_RULES", "CONSOLIDATE_OPS", "TEACH_KEY_COLD"):
+    got = getattr(posed_problem, name, None)
+    if got is None:
+        print(f"ABSENT {name}")
+    kinds |= {got} if type(got) is str else set(got or ())
+sites = getattr(feed_readout, "RESERVOIR_READ_SITES", None)
+if sites is None:
+    print("ABSENT RESERVOIR_READ_SITES")
+for name in sorted((JUDGED_KINDS | OWED_KINDS) - kinds) + sorted(SITES - set(sites or ())):
+    print(f"ABSENT {name}")
+left_out = sorted(kinds - JUDGED_KINDS - OWED_KINDS) + sorted(set(sites or ()) - SITES)
+for name in left_out:
+    print(f"LEFT OUT {name}")
+print(f"coverage: {len(kinds)} kinds, {len(sites or ())} sites, {len(left_out)} left out")
+sys.exit(bool(left_out) or sites is None)

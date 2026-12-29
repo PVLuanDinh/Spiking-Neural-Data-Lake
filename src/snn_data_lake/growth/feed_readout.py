@@ -12,16 +12,23 @@ on the ONE grower's Ledger), and `rebuild_joined_pool` replays those rows on a r
 its feed handover both (P4b).
 """
 
-import gc
 import zlib
 
 import numpy as np
 
 import snn_data_lake.reservoir.recurrent_pool as rp
+from snn_data_lake.growth.feed_law import (  # noqa: F401  (re-exported: the F5 join law, 2026-12-17)
+    _FEED_LAW_KEYS,
+    JOIN_LAW_ORDINAL,
+    check_feed_law,
+    law_terms,
+    ordinal_law_column,
+    ordinal_sign,
+    ordinal_unit_key,
+)
 from snn_data_lake.growth.growable import grow_array
 from snn_data_lake.growth.grown_code import apply_unit_row, latencies
 from snn_data_lake.growth.grown_feed import check_feed, feed_drive, random_feed
-from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
 from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 from snn_data_lake.reservoir.recurrent_pool import KernelLsmPool
 
@@ -78,15 +85,9 @@ GRADIENT_CLAIM = {
     ),
 }
 
-#: DATED 2026-12-05, named widening (JOIN-CONTRAST-PREREG-DRAFT-1205.md r2 item 8, reviewer D's
-#: blocker): the joined-vs-feed-only contrast's claimed deciding block, its only admitted use
-JOIN_CONTRAST_DECIDING = range(772000, 772064)
-
 
 def _build_seed(seed):
-    if type(seed) is not int or not (
-        9000 <= seed < 9100 or 9900 <= seed < 10000 or seed in JOIN_CONTRAST_DECIDING
-    ):
+    if type(seed) is not int or not (9000 <= seed < 9100 or 9900 <= seed < 10000):
         raise ValueError(f"REFUSED: build/dev fixture seed required, got {seed!r}")
 
 
@@ -201,130 +202,55 @@ def _column_crc(column):
 
 
 def inherited_encoder_row(unit, pool):
-    """Option (c) of JOIN-CALLER-DESIGN-1205.md (r3 point 5, r4): the encoder row a joined unit
-    inherits, its own 52 input weights zero-padded to the encoder's N_IN inputs (the fixed law of
-    instruments/g5_readout_cells.pool_features) and scaled to the born encoder rows' mean L2 norm (a
-    fixed rule, never tuned; rows of joined units are left out, so joins do not move the target).
-    Disclosed: it is a linear approximation of a unit that computed rank latencies, and on the wake
-    tick it weights percept dimensions unrelated to the text code. REFUSED: a unit with no input."""
-    from snn_data_lake.reservoir.recurrent_pool import N_IN, mean_row_norm, rescale_rows
+    """The encoder row a joined unit inherits (JOIN-TEST-BRAIN-DESIGN-1228.md r2, 2026-12-28; it
+    replaces the norm rule of JOIN-CALLER-DESIGN-1205.md r3 point 5): its own 52 input weights,
+    zero-padded to the encoder's N_IN inputs and scaled by the pool's threshold over the unit's, the
+    pool's input gain taken out, and the code's fade from the unit's window to T_POST, where the code
+    is read, made good (else a unit whose words rank early goes silent). From rest and for ONE tick
+    the pool unit then fires where the grown unit fires, if every word has its own place in the
+    sentence (the pool also hears words that rank after the window); carried state or a second tick is
+    not covered. REFUSED: a unit with no input, a threshold that is not above zero, or links to other
+    grown units."""
+    from snn_data_lake.growth.growth_loop import COLUMN_TAU
+    from snn_data_lake.readout.inseparable_problem import T_POST
+    from snn_data_lake.reservoir.recurrent_pool import N_IN
 
-    padded = np.zeros((1, N_IN))
-    padded[0, : len(unit.w_in)] = unit.w_in
-    born = [i for i in range(pool.n) if i not in pool._joined]
-    return rescale_rows(padded, mean_row_norm(pool.w_in[born]))[0]
-
-
-JOIN_LAW_FEED = "join_law_feed.v1"
-
-
-def _feed_p(pool):
-    """A2's feed coin: A4's 2/(N+1), frozen with the on-hold contrast. Not the join coin
-    (KernelLsmPool._retarget_p, rescaled 2026-12-11); the contrast cannot run above 256 units
-    without its own amendment (the sign-mix drift moves expected_out_degree too)."""
-    return 2 / (pool.n + 1)
-
-
-def join_law_feed_column(pool, seed, unit_id, sign):
-    """A grown unit's posed-path feed column by the pool's join law (JOIN-CONTRAST-PREREG-DRAFT
-    amendment A2; the binding law's home is amendment (d) of g3-growth-loop.md, settled by reviewers
-    C and D). Every pool ENTRY (row i, slot j) whose weight has the unit's sign (np.sign(w) == sign,
-    so a zero weight never matches) tosses A4's coin, 2/(N+1), as KernelLsmPool.draw_join did
-    before its 2026-12-11 rescale (frozen here); a hit adds |uniform(0, w)| x sign / g to entry i of
-    the column (hits on one row add), g the pool's input gain (external drive is multiplied by g before the kernel; recurrent
-    weights are delivered directly), so one hit at full PSP delivers one joined unit's synaptic
-    event. Entry (i, j) draws coin then weight from numpy's default_rng([seed, unit_id, i, j]) alone.
-    The column is fixed at admission (`feed_column_record` journals it): a pool unit added later
-    takes a zero entry, never a re-derived one. Returns pool.n floats."""
-    sign = 1 if sign > 0 else -1
-    chance, bound = _feed_p(pool), float(pool.config["w"])
-    col = np.zeros(pool.n)
-    for i, j in zip(*np.nonzero(np.sign(pool.w) == sign), strict=True):
-        rng = np.random.default_rng([int(seed), int(unit_id), int(i), int(j)])
-        if rng.random() < chance:
-            col[i] += sign * float(rng.uniform(0.0, bound)) / float(pool.g)
-    return col
+    if not any(unit.w_in) or not unit.threshold > 0.0 or unit.pre:
+        raise ValueError(
+            f"REFUSED: unit {unit.unit_id}: no input, no threshold above zero, or linked"
+        )
+    row = np.zeros(N_IN)
+    row[: len(unit.w_in)] = unit.w_in
+    fade = np.exp((T_POST - unit.window) / COLUMN_TAU)
+    return row * fade * float(pool.THR) / (float(unit.threshold) * float(pool.g))
 
 
-def feed_column_digest(column):
-    """The column's crc32 (A2 item 1), carried with its kept pairs in `feed_column_record`."""
-    return _column_crc(column)
+FEED_LAW_LABEL = (
+    "feed columns non-zero by join_law_ordinal.v1 (pre-data, fixed at bind; scratch/instrument/"
+    "exam-copy home; not data-chosen; the unit key crc32('feed:<problem>:<ordinal>') is chosen, "
+    "not derived; SUB-THRESHOLD at this amplitude on the fixture: carry NULL, F5-NULL-CARRY)"
+)
 
 
-def feed_column_record(column, seed, unit_id, pool):
-    """What the admit event journals for a feed column (A2 item 1): the law name, the stream key,
-    the kept (target, weight) pairs, the digest, and the structure it was drawn on (the pool's size
-    and `params_fingerprint`; `check_feed_record` refuses a column drawn on another structure). The
-    pairs, not the digest alone: re-deriving the column after a leave would read zeroed rows."""
-    kept = [[int(i), float(column[i])] for i in np.flatnonzero(column)]
+def feed_law_block(pool, seed, problem_id, batch, name=JOIN_LAW_ORDINAL):
+    """The law block a non-zero table carries in the hashed binding."""
     return {
-        "law": JOIN_LAW_FEED,
-        "key": [int(seed), int(unit_id)],
-        "pairs": kept,
-        "digest": feed_column_digest(column),
-        "pool_n": int(pool.n),
-        "pool_params_crc": int(pool.params_fingerprint()),
+        "name": name,
+        "seed": int(seed),
+        "problem_id": problem_id,
+        "batch": int(batch),
+        "pool_fingerprint": [int(pool.n), int(pool.params_fingerprint())],
+        **law_terms(pool, name),
     }
 
 
-def check_feed_record(record, pool):
-    """Admission's structure check (A2 condition 5, reviewer D): REFUSED unless `record` was drawn
-    on this pool's size and parameter fingerprint. The adapter fixes projections at bind time, so a
-    pool whose recurrent wiring or weights changed between bind and admission (a join, a leave)
-    refuses. The fingerprint covers wiring and weights only: a threshold move is NOT caught."""
-    if record["pool_n"] != pool.n or record["pool_params_crc"] != pool.params_fingerprint():
-        raise ValueError(
-            f"REFUSED: feed column {record['key']} was drawn on pool n={record['pool_n']} "
-            f"crc={record['pool_params_crc']}, admission sees n={pool.n} "
-            f"crc={pool.params_fingerprint()}"
-        )
-
-
-def expected_out_degree(pool, sign):
-    """A2's floor guard: the expected number of feed targets of a unit with `sign` on this pool, the
-    measured sign-matched share of its entries x its entry count x 2/(N+1); it must be at least k/2
-    and at least 4 before any seed."""
-    return int(np.count_nonzero(np.sign(pool.w) == (1 if sign > 0 else -1))) * _feed_p(pool)
-
-
-def require_out_degree(pool):
-    """A2 item 2's pin, enforced: REFUSED unless both signs' expected out-degree is at least k/2
-    and at least 4 (k = the pool's entries per row). Returns {sign: expected out-degree}."""
-    k = pool.pre.shape[1]
-    degrees = {s: expected_out_degree(pool, s) for s in (1, -1)}
-    if min(degrees.values()) < max(k / 2, 4):
-        raise ValueError(f"REFUSED: A2 floor guard {degrees} < max(k/2, 4), k={k}")
-    return degrees
-
-
-def solved_once(prefix_by_arm):
-    """A1 condition 1: "A solved within budget" is read ONCE, from the run shared by every arm up to
-    the join point. `prefix_by_arm` maps each arm to (solved_a, digest of its run up to that point).
-    REFUSED unless every arm carries the same digest and verdict; returns the one verdict, so a seed
-    is in or out for every arm by the same fact."""
-    facts = set(prefix_by_arm.values())
-    if len(facts) != 1:
-        raise ValueError(f"REFUSED: the arms differ before the join point: {prefix_by_arm}")
-    return bool(next(iter(facts))[0])
-
-
-def return_fallback_weight(rule, sign):
-    """A2 item 4's fallback start value: the return port's own single-step size (R-STDP lr x a_plus)
-    carrying the source's sign."""
-    return (1 if sign > 0 else -1) * float(rule["lr"]) * float(rule["a_plus"])
-
-
-def return_start_reading(weights_by_episode, crossings, rule, sign):
-    """A2 item 4's red over the first 10 rewarded episodes. `weights_by_episode` lists the return
-    weights after each rewarded episode; `crossings` counts the target's threshold crossings in
-    them. TARGETS_SILENT: the target never crossed (the red cannot fire). MET: some weight exceeds
-    1% of `return_fallback_weight` in magnitude. RED: neither (the zero start is dropped for the
-    fallback)."""
-    if crossings < 1:
-        return "TARGETS_SILENT"
-    bar = 0.01 * abs(return_fallback_weight(rule, sign))
-    early = [w for ws in weights_by_episode[:10] for w in ws]
-    return "MET" if any(abs(w) > bar for w in early) else "RED"
+def apply_feed_law(pool, seed, problem_id, batch, projections, name=JOIN_LAW_ORDINAL):
+    """(projections with every ordinal's feed drawn by the law, the law block). Return rows kept."""
+    out = {
+        k: {**v, "feed": ordinal_law_column(pool, seed, problem_id, int(k), batch, name)}
+        for k, v in projections.items()
+    }
+    return out, feed_law_block(pool, seed, problem_id, batch, name)
 
 
 def join_fed_unit(
@@ -359,6 +285,8 @@ def join_fed_unit(
         raise ValueError("REFUSED: G1(c)'s hosted KernelLsmPool required")
     if not ledger.known_unit(unit_id):
         raise ValueError(f"REFUSED: unit {unit_id!r} has no birth row; a join follows admission")
+    if unit_id in pool._unit_ids.values():  # C+D 2026-12-22: one join row per unit
+        raise ValueError(f"REFUSED: unit {unit_id!r} is already in the pool")
     w, fed, j = _feed_column(pool, w_feed, units, unit_id)
     record = pool.draw_join(fed[j].sign, unit_id, encoder_row, coin=coin)
     params = pool.apply_join(record, dry=True)
@@ -690,6 +618,8 @@ def trial_on_copy(
 #: caller joins with coin=False, so a joined unit gets its feed's place and row N (its own k drawn
 #: inputs) only; no existing unit's entry is re-pointed at it, so no born unit hears it (a later
 #: joiner's row may draw it). Every such row carries this text.
+#: 2026-12-23: that read closed unrun with the join contrast. Re-pointing stays OFF and no open read
+#: covers it; turning it on needs a new sized pre-registration, then Luan's yes.
 REPOINT_RULE = "OFF 2026-12-11 (C+D): no live re-pointing until a read attributes a gain to it"
 #: C+D 2026-12-11 (owed gap): mean |J| drift from AMENDMENT 1's sign forcing under COL's 8:1 mix
 #: crosses 0.051 between 1,024 and 2,048 units. Live joins hold here until the drift ruling, never a
@@ -778,7 +708,7 @@ def join_in_transaction(
     params = pool.apply_join(record, dry=True)
 
     def stage(trial):
-        trial.apply_join(record)
+        trial.apply_join(dict(record, unit_id=unit_id))  # named: the read can find its line
         return ()
 
     got = trial_on_copy(
@@ -916,6 +846,9 @@ def leave_joined_unit(pool, unit_id, ledger, *, pool_tag, read_held, readers):
         raise ValueError(
             f"REFUSED: pool index {unit} holds unit {pool._unit_ids.get(unit)!r}, not {unit_id!r}"
         )
+    born_with = sorted(str(r.problem_id) for r in readers if unit_id in getattr(r, "given", ()))
+    if born_with:  # JOIN-TEST-BRAIN-DESIGN-1228.md r2, 3.3: until a leave rule covers them
+        raise ValueError(f"REFUSED: HEARD: readers born with unit {unit_id!r}'s line: {born_with}")
     plan = pool.plan_leave(unit)
     record = dict(plan, unit_id=unit_id, pool=pool_tag, params=pool.apply_leave(plan, dry=True))
 
@@ -1017,6 +950,28 @@ RESERVOIR_READ_SITES = {
         "persistence: counts THE reservoir's join and leave rows so the posed carriers never reach "
         "the lake ahead of its record; no held items"
     ),
+    "engine/brain.py::Brain._roll_forward_reservoir": (
+        "restore: applies the ledger's unsaved join and leave rows before any posed reader restores; "
+        "no held items"
+    ),
+    "engine/brain.py::Brain.change_reservoir": (
+        "owner: the one step a join or leave goes through; the change it is handed judges the readers"
+    ),
+    "engine/brain.py::Brain.retire_posed_unit": (
+        "posed retire: refuses a unit whose pool line is live; reads unit ids, no line; no held items"
+    ),
+    "growth/growth_loop.py::CanonicalGrowthAdapter.admit": (
+        "fingerprint check of the feed law's pool at an admission; reads no line; no held items"
+    ),
+    "instruments/shared_home.py::_start_factory": (
+        "pose of a test problem: the joined unit ids its reader is born with; no held items"
+    ),
+    "instruments/shared_home.py::join_solved": (
+        "test-brain join caller: judged via posed_problem.pool_readers; not live"
+    ),
+    "engine/brain.py::Brain._settle_structure": (
+        "persistence: compares THE reservoir's join and leave rows with the ledger's; no held items"
+    ),
     "engine/brain.py::Brain._reservoir_left_units": (
         "restore: reads the restored pool's left unit ids for the posed leave replay "
         "(posed_problem.mark_reader_leaves); no held items"
@@ -1036,6 +991,10 @@ RESERVOIR_READ_SITES = {
     "engine/brain.py::Brain._g9_copy_slice": (
         "posed readers (trial fork copies): hands the accessor to restored actor copies; judged via "
         "posed_problem.pool_readers"
+    ),
+    "engine/brain.py::Brain._g9_name_events": (
+        "posed readers (a rehearsed slice under the journal's event ids): hands the accessor to restored "
+        "actor copies; judged via posed_problem.pool_readers"
     ),
     "engine/brain.py::Brain._g9_pool_structure": (
         "fingerprint of a reset fork's structure (posed open/fault check); reads no line; no held items"
@@ -1076,13 +1035,47 @@ RESERVOIR_READ_SITES = {
     "instruments/g6_posed_binding.py::PosedReader._stage": (
         "G6 posed binding: a staged deepcopy reader forks that factory (never the live pool); not live"
     ),
+    "instruments/growth_confirm.py::pose": (
+        "G3 growth confirmation. pose: size, weights and fingerprint, for the feed law; _lines: reset "
+        "forks; throwaway homes only"
+    ),
+    "instruments/shared_home.py::pose": (
+        "G3 shared brain. pose: size, weights and fingerprint, for the feed law; throwaway homes only"
+    ),
+    "instruments/shared_home.py::_machine_check": (
+        "G3 shared brain, (p) 9: a new reader outside the brain keeps the reservoir factory and is "
+        "taught on its reset forks; throwaway homes only"
+    ),
+    "instruments/g9_screen.py::pose_for.pose": (
+        "G9 screen driver on a throwaway run home: reads the pool's size only, for the zero feed of "
+        "N0 and N0R; no held items; not live"
+    ),
+    "instruments/g9_path_arms.py::_check_weights": (
+        "G9 path arms on a throwaway home: compares the fork's input rows with THE reservoir's; not live"
+    ),
+    "instruments/g9_wiring_freeze.py::engine_digest": (
+        "G9 whole-engine freeze on a throwaway home: a hash of the input rows; not live"
+    ),
     "instruments/g9_recut_run.py::_Planted.__init__": "self-check stand-in: holds a pool; not live",
     "instruments/g9_recut_run.py::fresh_read": "G9 re-cut driver, fresh process: width row; not live",
     "instruments/g9_recut_run.py::learning_digest": "G9 re-cut driver: size + params; not live",
     "instruments/g9_recut_run.py::pool_binding": "G9 re-cut driver: size + params; not live",
     "instruments/g9_recut_run.py::run_row": "G9 re-cut driver on a throwaway home: width rows; not live",
-    "growth/feed_readout.py::_pilot_factory": "experiment driver on a throwaway home; not live",
-    "growth/feed_readout.py::run_feed_pilot_seed": "experiment driver on a throwaway home; not live",
+    # 2026-12-17 PR 102 (F5 lift): bind's law check reads the pool's size + params fingerprint and
+    # recomputes each ordinal's column from pool.w (read only); the live home refuses non-zero feed
+    "growth/growth_loop.py::CanonicalGrowthAdapter.bind_engine": (
+        "F5 bind check (check_feed_law): pool size, params fingerprint and weights read only; no "
+        "held items; non-zero feed refused on the live home"
+    ),
+    "growth/growth_loop.py::CanonicalGrowthAdapter.four_refits": (  # G3 growth fix 4, 2026-12-23
+        "the solved check's scratch actors: each reads reset forks of the pool, as the posed actor "
+        "does, on taught texts only; writes nothing; not on the live home"
+    ),
+    # landing batch 4 (2026-12-23): PR 112's pose, the writer of the columns that check recomputes
+    "instruments/g10_engine_binder.py::train_pose.pose": (
+        "G10 binder on a throwaway run home: apply_feed_law reads pool size, params fingerprint and "
+        "weights only, when the feed law is first declared; no held items; not live"
+    ),
     "growth/feed_readout.py::wake_stream": "experiment recorder on a throwaway home; not live",
     "substrate/lake_memory.py::MemoryLake.__init__": "another object: a sample reservoir, not the pool",
     "substrate/lake_memory.py::MemoryLake._save_sidecar": "another object: a sample reservoir",
@@ -1163,79 +1156,6 @@ def _rebuild_rows(pool, w_feed, units, ledger, pool_tag):
     return (pool, np.asarray(w_feed, dtype=np.float64), tuple(units)), last
 
 
-#: the joined-vs-feed-only contrast's arms (JOIN-CONTRAST-PREREG-DRAFT-1205.md r2 item 1)
-ARMS = ("FEED", "JOIN", "JOIN_RAND", "JOIN_PERM")
-
-
-def permuted_row(row, seed):
-    """JOIN_PERM's encoder row: an option (c) row with its 52 live inputs permuted by
-    random.Random(seed) (same support, same size); inputs 52.. stay as they are (zero)."""
-    import random
-
-    row = np.asarray(row, dtype=np.float64)
-    order = list(range(52))
-    random.Random(seed).shuffle(order)
-    out = row.copy()
-    out[:52] = row[order]
-    return out
-
-
-def join_contrast_reading(scores, *, margin, bar):
-    """The contrast's reading over paired seeds (prereg r2 items 2-3; a constructed red until the
-    freeze): `scores[arm]` is one (B held-out accuracy, A held-out accuracy, stopped by the
-    same-process re-read) per seed, every arm of ARMS on the same seeds. Primary: JOIN minus each
-    other arm on B, superiority (a degenerate sample reads NOT MET, G3 ruling 9). Guard: JOIN minus
-    FEED on A plus `margin`, non-inferiority (zero spread reads by its common value, ruling 9a); any
-    stopped seed fails the guard, and its primary is still read. `bar` is the frozen t bar after
-    the multiplicity correction. Verdicts: BUILD (beats all three, guard holds); NOT_MET "more units,
-    not these units" (beats FEED, not JOIN_RAND); ATTRIBUTION (beats FEED and JOIN_RAND, not
-    JOIN_PERM, in a run powered for 0.05 against JOIN_PERM: "pool growth with code-aligned rows
-    helps; inheritance not shown"); INCONCLUSIVE (that miss unpowered); NOT_MET otherwise. Powered
-    means the one-sided .05 / power .8 minimum detectable effect of JOIN - JOIN_PERM is <= 0.05.
-    The P8 branch of a NOT_MET (powered null, INCONCLUSIVE, harm) is read with the P1 section."""
-    from scipy.stats import t as student
-
-    if set(scores) != set(ARMS):
-        raise ValueError(f"REFUSED: the contrast needs exactly the arms {ARMS}")
-    lengths = {len(scores[arm]) for arm in ARMS}
-    if len(lengths) != 1 or lengths == {0} or lengths == {1}:
-        raise ValueError("REFUSED: every arm needs the same two or more paired seeds")
-    for arm in ARMS:
-        for b, a, stopped in scores[arm]:
-            if not (0.0 <= b <= 1.0 and 0.0 <= a <= 1.0) or type(stopped) is not bool:
-                raise ValueError(f"REFUSED: {arm}: accuracies in [0, 1] and a bool stop flag")
-    join = scores["JOIN"]
-    reading = {}
-    for other in ARMS[0], ARMS[2], ARMS[3]:
-        diffs = [j[0] - o[0] for j, o in zip(join, scores[other], strict=True)]
-        row = contrast(f"JOIN - {other} on B", diffs, bar)
-        reading[f"vs_{other}"] = row._replace(met=row.met and not row.degenerate)
-    n = len(join)
-    perm = reading["vs_JOIN_PERM"].diffs
-    sd = float(np.std(perm, ddof=1))
-    reading["mde_vs_JOIN_PERM"] = (bar + float(student.ppf(0.8, n - 1))) * sd / n**0.5
-    guard = [j[1] - f[1] + margin for j, f in zip(join, scores["FEED"], strict=True)]
-    reading["stopped"] = sum(j[2] for j in join)
-    row = contrast("JOIN - FEED on A + margin", guard, bar)
-    reading["guard"] = row._replace(met=row.met and reading["stopped"] == 0)
-    beats = [reading[f"vs_{o}"].met for o in ("FEED", "JOIN_RAND", "JOIN_PERM")]
-    if not reading["guard"].met or not beats[0]:
-        verdict, reason = "NOT_MET", "guard failed" if not reading["guard"].met else "no reuse"
-    elif not beats[1]:
-        verdict, reason = "NOT_MET", "more units, not these units"
-    elif beats[2]:
-        verdict, reason = "BUILD", "inheritance shown"
-    elif reading["mde_vs_JOIN_PERM"] <= 0.05:
-        verdict, reason = (
-            "ATTRIBUTION",
-            "pool growth with code-aligned rows helps; inheritance not shown",
-        )
-    else:
-        verdict, reason = "INCONCLUSIVE", "JOIN_PERM miss unpowered for 0.05"
-    reading["verdict"], reading["reason"] = verdict, reason
-    return reading
-
-
 def _refuse_live_home_swap(ledger):
     """THE one guard keyed on the live home (encoder-swap note r2.2, reviewer D's form pending C):
     no control or neuter swap there, ever; a transported swap there only after the journal is built,
@@ -1303,91 +1223,10 @@ def feed_u_contrasts(fed, direct, random):
     return rows
 
 
-# ---- FEED-only pilot slice of the join contrast (moved from research/ for P4c) -------------------
-# FEED-only slice of the join contrast's pilot (JOIN-CONTRAST-PREREG-DRAFT-1205.md, frozen
-# sha256 a7c830b1...; amendment A1 proposed). NOT RUN: the grown unit's feed-column law (B2) is in
-# debate, so `run_feed_seed` takes it as one injected function, and a missing law is REFUSED.
-#
-# One seed, one throwaway home, the posed path on F32's reset fork of THE reservoir:
-# 1. bind problem A through CanonicalGrowthAdapter.for_brain, every unit id the source can emit
-#    carrying its feed column (`feed_column(pool, seed, unit_id, sign)`) and return rows
-#    (`return_rows(labels)`);
-# 2. grow A with GrowthLoop over the adapter's own grown_source (G3's batch shape) until A is
-#    solved or paused;
-# 3. if A is solved, bind problem B (no growth) and teach it in the budget grid's steps, reading
-#    B's held-out ("future") accuracy after each cumulative step, then A's held-out accuracy (the
-#    guard) once at the end.
-# A seed whose A is not solved reads `{"solved_a": False, ...}` and nothing else (amendment A1).
-#
-# Seeds: only the claimed pilot block (9960-9967) or a fixture seed the board marked;
-# `run_feed_seed` does not check the board, its caller does.
-
-PILOT_GRID = (25, 50, 100, 200, 400)  # the frozen budget grid (prereg r2 pre-pilot text)
+# ---- left of the join contrast (JOIN-CONTRAST-PREREG-DRAFT-1205.md, closed 2026-12-23) --------------
+# Its reading, FEED-only pilot driver and certificate screen are deleted (reviewer C's owed change);
+# git keeps them, last at landing batch 7. Two names stay because others read them.
 PILOT_BATCH = 9  # G3's batch: 8 E + 1 I (grown_source's shape)
-#: attempts the growth loop may make on A: one per admitted batch under the first budget, plus
-#: a_max idle attempts; the schedule is frozen at bind and an attempt past its end is refused
-PILOT_ATTEMPTS = -(-52 // PILOT_BATCH) + 3
-#: unit ids that carry a projection: one whole PILOT_BATCH per attempt (grown_source's counter advances
-#: per drawn candidate, admitted or not); a later id is refused by the adapter
-#: (G9_PROJECTION_REQUIRED)
-PILOT_MAX_UNIT_IDS = PILOT_ATTEMPTS * PILOT_BATCH
-
-
-def _pilot_accuracy(reads):
-    return sum(answer == label for answer, label in reads) / len(reads)
-
-
-def _pilot_read(owner, problem, seed, split):
-    from snn_data_lake.readout import taught_problems as tp
-
-    actor = owner._g9_actors[problem.id]
-    return _pilot_accuracy(
-        tp.read_split(
-            problem,
-            seed,
-            split,
-            lambda episode: owner.read_part_d_episode(
-                problem.id,
-                episode,
-                neuron_mask=[True] * len(actor.reader.learner.neurons),
-                return_mask=[True] * (0 if actor.port is None else len(actor.port.rows)),
-                return_neutered=False,
-            ),
-        )
-    )
-
-
-def _pilot_factory(owner, problem, seed):
-    labels = list(owner.brain._ixn.responses)
-    return {
-        "problem_id": problem.id,
-        "labels": labels,
-        "seed": seed,
-        "arm": "RSTDP_BRAIN",
-        "population_origin": "born",
-        "units": [],
-        "birth_rows": [],
-        "w_feed": [[] for _ in range(owner.reservoir.n)],
-        "t_post_g": 15.0,
-        "source_signs": {label: 1 for label in labels},
-        "attachments": [],
-        "out_eligible": [],
-    }
-
-
-def _pilot_bind(owner, problem, seed, projections, epochs):
-    from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter
-
-    schedule = tuple(
-        tuple(tuple(episode) for episode in epoch) for epoch in problem.teach_epochs(seed, epochs)
-    )
-    return CanonicalGrowthAdapter.for_brain(
-        owner,
-        problem,
-        factory=_pilot_factory(owner, problem, seed),
-        teach_schedule=schedule,
-        projections=projections,
-    )
 
 
 def pilot_unit_sign(ordinal):
@@ -1397,209 +1236,8 @@ def pilot_unit_sign(ordinal):
     return -1 if ordinal % PILOT_BATCH == PILOT_BATCH - 1 else 1
 
 
-def zero_return_rows(labels):
-    """A2 item 4: a grown unit's return rows start at zero, one per label, each with its source's
-    sign (_pilot_factory's source_signs: +1)."""
-    return [{"source": label, "sign": 1, "weight": 0.0, "delay": 0} for label in labels]
-
-
-def run_feed_pilot_seed(
-    seed, *, feed_column, return_rows, problem_a, problem_b, epochs=400, site=None
-):
-    """The FEED arm on one seed (module docstring). `feed_column(pool, seed, unit_id, sign)` returns
-    that unit's pool.n feed weights (the B2 law, A2: feed_readout.join_law_feed_column);
-    `return_rows(labels)` its return rows (A2: zero_return_rows). REFUSED: no law given, or the A2
-    floor guard fails on the bound pool."""
-    from snn_data_lake.engine.brain import make_brain
-    from snn_data_lake.growth.column_batch import K_PRIMARY
-    from snn_data_lake.growth.grower import Grower
-    from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, make_admission
-    from snn_data_lake.readout import taught_problems as tp
-    from snn_data_lake.substrate import home
-
-    if not callable(feed_column) or not callable(return_rows):
-        raise ValueError("REFUSED: the feed-column law (B2) and the return rows must be given")
-    site = site or {
-        "site": (0.5 / 14, 1.5 / 4),
-        "centre_um": (0.0, 0.0),
-        "density_per_mm2": DENSITY_ASSUMED_PER_MM2,
-    }
-    with home.throwaway_home():
-        owner = make_brain(seed=seed, persist=True)
-        try:
-            if owner._r2_fault is not None:
-                raise RuntimeError(f"REFUSED: the brain booted with an R2 fault: {owner._r2_fault}")
-            labels = list(owner.brain._ixn.responses)
-            pool = owner.reservoir
-            degrees = require_out_degree(pool)  # A2 item 2, before any seed reads
-            ledger = Ledger(home.knowledge_path(), BudgetValues(first=tp.FIRST_BUDGET, beta=None))
-            base = ledger.next_unit_id()  # ids are lake-unique (G9 R-KEY-UNIQUE)
-            columns = {
-                uid: feed_column(pool, seed, uid, pilot_unit_sign(uid - base))
-                for uid in range(base, base + PILOT_MAX_UNIT_IDS)
-            }
-            records = {
-                uid: feed_column_record(col, seed, uid, pool) for uid, col in columns.items()
-            }
-            projections = {
-                str(uid): {"feed": [float(w) for w in col], "return": return_rows(labels)}
-                for uid, col in columns.items()
-            }
-            adapter = _pilot_bind(owner, problem_a, seed, projections, epochs * PILOT_ATTEMPTS)
-            # one-grower T6b/T6c: the loop is built by THE grower's one constructor (pose_arm), never
-            # here; over_ledger is the percept-less grower G3's arm runners use on a throwaway lake.
-            # BATCH9 at K_PRIMARY is PILOT_BATCH (8 E + 1 I)
-            loop = Grower.over_ledger(ledger).pose_arm(
-                adapter,
-                problem_a.id,
-                adapter.grown_source(ledger),
-                unit_arm="BATCH9",
-                k=K_PRIMARY,
-                epochs=epochs,
-                n_codes=problem_a.n_teach_codes(seed),
-                admission=make_admission(seed=seed, **site),
-                resolve_problem=lambda pid: pid == problem_a.id,
-            )
-            record = loop.run()
-            # A2 condition 5, folds 1-3: checked here, before any result of the seed is opened; a
-            # refusal excludes the seed from EVERY arm, named and counted (no admission follows
-            # the join point, so no arm can refuse alone)
-            try:
-                for uid in (u.unit_id for u in adapter.segment if u.unit_id in records):
-                    check_feed_record(records[uid], pool)
-            except ValueError as refusal:
-                return {"seed": seed, "excluded": "feed_structure", "reason": str(refusal)}
-            out = {"seed": seed, "solved_a": record.state == "SOLVED", "state_a": record.state}
-            out["units_a"] = len(adapter.segment)
-            # disclosure 2026-12-05 (reviewer B): growth past the first admission is licensed by
-            # the frozen-only certificate, so each seed records its number of admission batches
-            out["admission_batches_a"] = len(
-                {r["batch_id"] for r in ledger.units() if r["problem_id"] == problem_a.id}
-            )
-            # report only (reviewer D): what the certificate reads with the admitted units passed in
-            from snn_data_lake.growth import capacity_certificate
-
-            out["certificate_with_units_a"] = capacity_certificate.diagnose(
-                adapter.learner, adapter._texts, adapter._labels, units=tuple(adapter.segment)
-            ).kind
-            out["expected_out_degree"] = degrees
-            grown = [u.unit_id for u in adapter.segment if u.unit_id in columns]
-            targets = {uid: int(np.count_nonzero(columns[uid])) for uid in grown}
-            out["targets_per_unit"] = targets
-            out["feed_records"] = {uid: records[uid] for uid in grown}
-            # A2: a zero-target unit is counted, never redrawn; its seed leaves every paired FEED
-            # comparison and is counted
-            out["void_units"] = [uid for uid, t in targets.items() if t == 0]
-            out["void_for_feed"] = bool(out["void_units"])
-            if not out["solved_a"]:
-                return out
-            b = _pilot_bind(owner, problem_b, seed, {}, PILOT_GRID[-1])
-            taught, curve = 0, {}
-            for budget in PILOT_GRID:
-                b.attempt(budget - taught)
-                taught = budget
-                curve[budget] = _pilot_read(owner, problem_b, seed, "future")
-            out["b_future_by_budget"] = curve
-            out["a_future"] = _pilot_read(owner, problem_a, seed, "future")
-            return out
-        finally:
-            owner.close()
-            del owner
-            gc.collect()
-
-
-#: amendment A3 r2 item 3: the screen's fixed candidate order (ii.xor excluded as A)
-SCREEN_ORDER = ("c1d", "i.S0C1", "ac1d", "aii")
-
-
-def screen_candidate(seed, problem):
-    """Amendment A3 r2 item 2: the certificate-only screen of one candidate on one seed. A fresh
-    throwaway home, the bare canonical learner, ONE direct call of the certificate with the arguments
-    CanonicalGrowthAdapter passes at zero units (its taught items: the single epoch of
-    teach_epochs(seed, 1) read by Reader(history=False); units=()). Never through the adapter, which
-    accepts only ii.xor/ii.twin. No teaching, growth, admission or accuracy read. The adapter's item
-    checks run first; a failure or any exception is an INELIGIBLE row with its reason. Returns the
-    kind, whether a lift witness exists and its path."""
-    from snn_data_lake.engine.brain import make_brain
-    from snn_data_lake.growth import capacity_certificate
-    from snn_data_lake.readout.taught_problems import Reader
-    from snn_data_lake.substrate import home
-
-    row = {"seed": seed, "problem": problem.id, "lift_witness": False, "witness_path": None}
-    with home.throwaway_home():
-        owner = make_brain(seed=seed, persist=True)
-        try:
-            learner = owner.brain._ixn
-            (epoch,) = problem.teach_epochs(seed, 1)
-            reader = Reader(learner, history=False)
-            texts = tuple(reader.text(episode) for episode in epoch)
-            labels = tuple(episode[-1].label for episode in epoch)
-            # the adapter constructor's item checks, first (reviewer D)
-            if (
-                not texts
-                or len(texts) != len(labels)
-                or len(texts) != problem.n_teach_codes(seed)
-                or len(set(texts)) != len(texts)
-                or any(label not in learner.responses for label in labels)
-            ):
-                return {**row, "kind": "INELIGIBLE", "reason": "the adapter's item checks fail"}
-            d = capacity_certificate.diagnose(learner, texts, labels, history_texts=None, units=())
-            witness = getattr(d, "witness", None)
-            return {
-                **row,
-                "kind": d.kind,
-                "lift_witness": witness is not None,
-                "witness_path": None if witness is None else witness.path,
-            }
-        except Exception as error:  # an ineligible row with its reason, never a missing row
-            return {**row, "kind": "INELIGIBLE", "reason": repr(error)}
-        finally:
-            owner.close()
-            del owner
-            gc.collect()
-
-
-#: A3 r2 item 2: the screen runs on exactly the eight pilot seeds
+#: the eight pilot seeds the closed contrast read; tests/test_g5_part_d2.py keeps other blocks off them
 SCREEN_SEEDS = tuple(range(9960, 9968))
-#: A3 r2 item 3: these may be A only after a C16-form port control passes on fixture seeds
-PORT_CONTROL_OWED = frozenset({"ac1d", "aii"})
-#: A3 r2 item 4: B follows A (aii's B is its own amendment)
-B_OF = {"c1d": "ac1d", "ac1d": "c1d", "i.S0C1": "i.S0C0"}
-
-
-def screen_pick(rows_by_candidate):
-    """Amendment A3 r2 item 3: the first candidate, in SCREEN_ORDER, that reads CAPACITY or
-    STATE+CAPACITY with a lift witness on each of the eight SCREEN_SEEDS (STATE alone does not
-    count; DATA on any seed excludes it). REFUSED: a candidate screened on any other seed set.
-    Returns (id, port_control_owed) or (None, False) when no candidate is eligible; a pick with
-    port_control_owed True may not become A until its C16-form port control passes."""
-    for pid in SCREEN_ORDER:
-        rows = rows_by_candidate.get(pid)
-        if rows is None:
-            continue
-        if sorted(r["seed"] for r in rows) != list(SCREEN_SEEDS):
-            raise ValueError(f"REFUSED: {pid} was not screened on exactly {SCREEN_SEEDS}")
-        if all(r["kind"] in ("CAPACITY", "STATE+CAPACITY") and r["lift_witness"] for r in rows):
-            return pid, pid in PORT_CONTROL_OWED
-    return None, False
-
-
-def screen_report(rows_by_candidate):
-    """Report only (C, A3 r2): every candidate's kinds per seed, plus the reading note that a
-    delayed-cue candidate reading DATA on all eight seeds is "not readable without history through
-    this reader" (the screen reads with history=False, as the adapter does), not a contradiction in
-    the problem. Has no effect on screen_pick."""
-    out = {}
-    for pid, rows in rows_by_candidate.items():
-        kinds = [
-            "DATA (history absent)" if r["kind"] == "DATA" else r["kind"]
-            for r in sorted(rows, key=lambda r: r["seed"])
-        ]
-        note = None
-        if pid.startswith("i.") and kinds and all(k == "DATA (history absent)" for k in kinds):
-            note = "not readable without history through this reader"
-        out[pid] = {"kinds": kinds, "note": note}
-    return out
 
 
 # ---- join contrast rung 5a: pool level on continuous streams (JOIN-POOL-CONTRAST-PLAN-DRAFT r2) -----

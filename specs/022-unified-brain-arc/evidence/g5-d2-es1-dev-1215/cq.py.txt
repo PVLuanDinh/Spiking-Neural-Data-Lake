@@ -1,0 +1,5 @@
+import json, sys
+import snn_data_lake.instruments.g5_part_d2 as d
+r = d.compose_dev(int(sys.argv[1]), sys.argv[2])
+keep = ('problem_id','refused','void','parts','preconditions','parts_exact','role','dw','labels','delivered','answers','accuracy','verdict','verdict_reasons','null_signatures','leak','tshuf_effect','max_dw','max_out','taught_cells','wall_s')
+print(json.dumps({k: r.get(k) for k in keep}, default=str))

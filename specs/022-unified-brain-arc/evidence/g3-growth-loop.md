@@ -903,6 +903,10 @@ Ties to the state-branch amendment (98d92203) and its ctxread row types (21ca1bc
   learned) but the curriculum-A twin for B = S0C1 (`inc.aii`) 0/8, parked as Q-AII. The retention row (task A for B,
   2.9 C11, option (a) of ruling 15) therefore has no readable A for S0C1; C11 on C1-d is separately gated by G2's
   `pre.c1d` 0/8 (REPRESENTABLE, NOT SHOWN LEARNABLE). Neither is relaxed or relabelled here.
+  *DATED 2026-12-22: the note of 2026-10-07 names `inc.aii` as the first task for B = S0C1. The registered first task is
+  ii.twin (section 2.2; D-G2-3; G2 section 2.2). `inc.aii` 0/8 is a result about A_ii only. C11 on S0C1 stays UNREAD
+  because ii.twin has no passing counted read: on development seeds 8000-8003 the learner with the stack did not stably
+  solve it (G2 section 2.17.1).*
 - **What G2's 8/8 is not.** `pre.S0C1` is a presized frozen random-feature expansion (H = 64) feeding the canonical
   learner: no grown segment, no witness units, no decoys. It supports only "a nonlinear layer of H = 64 solves S0C1"; it is
   NOT C16's grown-segment-masked-off arm, which stays G3's own unrun cell.
@@ -1612,6 +1616,76 @@ Confirmed by reviewers A and B (rounds 1 to 3; relays 11:00Z, 11:01Z, 11:06Z). N
     (g3-composite-budget-DESIGN-1215.md sec 5.7 and 7). Any runner of this amendment's setting half or check half
     must refuse a ledger that holds a composite row (`Ledger.composite_groups()` non-empty). A composite's summed
     baseline entry is never this amendment's m. The condition is not built, because (h)'s read has no runner yet.
+11. **Dated line 2026-12-15 (G3, pre-data; A+B lens review pending): point 10 BUILT for the check half.**
+    `growth_campaign.h_ledger_refusal(ledger)` refuses (HRunnerRefused, before any arm or row) a ledger with a
+    composite row (H10_COMPOSITE_LEDGER) or amendment (n)'s flat_first marker (H_FLAT_FIRST_LEDGER);
+    `sequence_outcome` (the check-half runner, draft r3 sec 6/13) calls it first. The setting half has no runner
+    yet; when built it calls the same check. Status of the other runner pieces: `held=` is wired in the check
+    runner (7e668ab7c, run_held_arm C1, by construction); the carried check stays BLOCKED on the arm path's
+    one-problem port (point 5: a second ArmLearner on a learner whose first problem grew units is refused). The
+    posed-path check (draft r3 sec 13) is NOT built as a code guard: every posed red that plants BETA = 4
+    (`planted`) would meet it; proposed instead, the record that enters BETA must name that check's result first
+    (procedural, for A+B). Reds tests/test_g3_h_runner.py (4).
+    Lens folds (A CONFIRM WITH CHANGES / B MATCHES WITH GAPS): this narrows point 9's open item: since 7e668ab7c (an
+    ancestor of 5f6dd2888) the sequence runner passes `held=` by construction when the second arm carries the
+    learner; solo `run_arm` holds nothing by design. Point 8 is closed for wiring only; the carried check stays
+    BLOCKED by point 5. A torn or mis-marked ledger refuses as H10_CORRUPT_LEDGER. The posed-path check now has a
+    STATIC guard that planted reds cannot meet: `taught_problems.POSED_PATH_CHECK = None` (the dated record of the
+    sec 13 check) and a red that parses taught_problems.py and fails if its source sets BETA to anything but None
+    while POSED_PATH_CHECK is None there (monkeypatching never changes the source).
+12. **Dated line 2026-12-21 (builder, pre-data; lenses A and B: CONFIRM WITH CHANGES on 5c62cb753, folded in
+    r2): the arm path's port holds several problems' units (BUILT, g3-arm-port-DESIGN-1221.md sections 2, 6
+    and 7).** `ArmLearner(..., held_arms=)` names the arms whose units are already in the learner's grown port;
+    they are kept, drive every read (point 6) and are FROZEN (output synapses ineligible) while the new arm
+    teaches; once named, a held arm never writes the port again (every runner refuses it before any row).
+    `segment` is the arm's own units (guard 2, the size columns). A port unit no named arm owns refuses, never
+    dropped, so an arm naming no held arm now REFUSES at `_install` a port unit it did not write (before, its
+    write replaced the whole port); the old same-problem drop is KEPT (an arm naming no held arm on a port of
+    its own problem drops those units at construction, R9; g4_part_d's copy arms rely on it). `run_arm` and
+    `presized_outcome` refuse an arm that names held arms. `run_held_arm` runs guard 2 over every held arm's
+    units against its births before any row, starts its source past the ledger's births, and refuses a held
+    list that leaves out a named arm. A problem id carrying "+" (the port's provenance separator) is refused.
+    - **Point 5 OPEN; check half BLOCKED until A+B's dated line; owed before any check-half read: point 4's
+      items and decision 8's candidate-rule amendment.** This is the arm path's learner port; the posed port and
+      `wiring=` (point 5's "one design ... built by the owner of posed_problem.py", record section 18 line 3)
+      are untouched, so A+B close point 5 for the arm path only by a dated line that amends both. Fail-closed in
+      code: `growth_campaign.CARRIED_CHECK_OPENED = None`, and a static red keeps the source at None;
+      `sequence_outcome`'s carried branch refuses (H5_CARRIED_CHECK_BLOCKED) while it is None, after the first
+      problem's rows and before the second problem is opened (r3: at the second arm's construction, before it
+      joins the port, so the first arm is untouched). Only planted fixtures open it (monkeypatched).
+    - **The freeze is wider than record section 24's line** (which freezes the units the held texts read
+      through): it freezes every held unit, the posed port's S6 rule (posed_problem.py:2991, a deposit writes
+      only the actor's own units). It does NOT close record section 18's loss route: on the seed-9000 fixture,
+      teaching a second problem through the shared frozen readout lost ALL 8 held items at the first grow step.
+      So a carried C1 run is expected to end "blocked by retention" (a miss under point 1, never a false pass)
+      unless the candidate rule changes. That is decision 8's precondition: which candidate rule the check half
+      uses is the retention fresh block's adoption question, its own dated amendment before any check-half
+      read. The column-contract cost (shared collaborating batches cannot adapt held outputs) needs its own
+      dated design.
+    - **Predating, fixed here (lens B):** `sequence_outcome`'s uncarried branch ran `run_arm` from id 0 on the
+      shared ledger, so its second problem's first batch was refused as "duplicate across batches" (since
+      8afd76df9, 2026-12-05). Its built source now starts at `ledger.next_unit_id()`.
+    - **Disclosure (as point 7; lens A):** tests/test_g3_arm_port.py uses dev seed 9000, a seed of the setting
+      half. R6 teaches i.S0C1 for 2 epochs on a learner with planted units, twice (own outputs learning, then
+      held); its validation reads are computed, never asserted. R1 runs one real certificate on i.S0C1 and
+      routes i.S0C1's taught texts through a planted unit. ii.xor's taught items are read (R1, R5), and so
+      are i.S0C1's in R5's commit reports. R8 draws four c1d candidates (2-epoch trace training, selection on
+      c1d's validation rows). Every solve there is scripted, so no grown size at solve was read and the
+      setting half's m and q are untouched. Corrected 2026-12-21 (r3, lens A): "as built, the r2 reds read
+      nothing on a seed" was false at r2: the carried-blocked red and the own-learner sequence red solved
+      planted arms whose solve snapshot made one and two real held reads of a taught split on seed 9000, and
+      R3 and R8 one each. r3 gives those four tests the scripted held read (what each asserts is unchanged),
+      so the r2 and r3 reds now read nothing on a seed (each refuses before any read, or runs scripted arms;
+      a held read there is scripted); run before the fixes to see each fail, two of them (the
+      carried-sequence red and the altered-unit guard red) read as R5 does. No seeded measurement was run.
+      **BETA stays None; POSED_PATH_CHECK stays None.**
+    - **r3 (2026-12-21; lenses A and B round 2 on 079aa39cd, folded in g3-arm-port-DESIGN-1221.md section
+      8).** `c10_pair` applies run_arm's two refusals to BOTH arms before any row (a held shuffled arm had
+      written its birth rows before refusing; a carried one ran to SOLVED recorded as uncarried), so "every
+      runner refuses it before any row" now holds for C10 too. `run_held_arm` refuses a claimed run with
+      `source=`; the uncarried second arm's source is built through `_LOOP_SOURCES`. Limit, not fixed: a
+      direct `Grower.pose_arm` on a held arm still writes its nine birth rows before `_install` refuses (the
+      runners refuse first). growth_campaign.py and growth_loop.py changed, so `harness_sha()` changed.
 
 ## Amendment (i), 2026-12-05 (dated, PRE-DATA): the early stop on refused trials (changes the loop's stop rule; no G3 data read)
 
@@ -1711,6 +1785,15 @@ being re-cut; no encoding is adopted today. This stands beside the C+D hold line
 through the posed learner until the readout encoding row decides) and the C16 re-run on G2's repaired
 stack.
 
+**Dated line 2026-12-21 (G10 red-7, lens B; before any data).** A CAPACITY verdict binds the reader it was
+read on (2.4). G2's cells, C16, C16g and (l)'s cap4d proofs were read on the 52-wide arm reader, and (h)'s m
+and q are defined there; none shows a posed-reader need. Posed need is read only from `diagnose_posed`
+(branch K) beside a BARE arm; its CAPACITY_IN_BAND is a margin shortfall in band (step 0: i.S0C1, i.S1C1
+separable in the cone, m_band 0.083 and 0.101 < T = 0.2112; unit-source-step0-agree/README.md). Red-7's
+one-pass separators (float LP, margin > 0) show existence, not a D1 solve; red-7 is G10's RESULT-1221,
+relayed, not on this branch (its record and commit are owed here when it lands; lens A r3). (m)'s sittings grow with diagnosis OFF, so a served solve never shows need. Counted posed rows
+(i.S1C0) and arm-path rows stand. POSED_PATH_CHECK stays None.
+
 **Design input (dated 2026-12-06; finding signed by A+B, relayed 04:49Z): over-growth harm from the unit
 source.** RSI's arm-path look on the capacity family was report only: PR 28 abf0b65d, seeds 9920/9921
 (EXPOSED), cell a, unprotected.
@@ -1791,3 +1874,448 @@ inert under eligibility r1.
 - **Unchanged.** The red, the 10-episode window, the "leaves zero" bar and the fallback value stay as signed.
 - **Supersedes** one sentence in the previous dated line: "On a plain actor it reads as a real (d2) RED, never as
   'targets silent'". That sentence was written before the posed path ruled.
+
+## Amendment (l), 2026-12-15 (dated, PRE-DATA): generated cap4d problems may be posed for growth (nothing built or run)
+
+Confirmed by lenses A and B (Opus subagents, two rounds, 2026-12-15). Text: `g3-generated-growth-AMENDMENTS-DRAFT-
+1215.md` sections (l), (l) r1 L1-L8 and r2 L9-L12, entered here by reference at this commit (the file's (l) parts
+are frozen from it). It CHANGES the CANONICAL_PROBLEMS pin's "never ... generated" for one scope: a second
+closed list `GENERATED_GROWTH_FAMILIES = ("cap4d",)`, admitted by id (served in the committed table, scoreable
+with `CAP_IN_SET` True by G2's own dated line, family's C16g PASSED on every cell, stack OFF, recorded by the
+table digest). CANONICAL_PROBLEMS, its identity check, the item-set check and `seed_block` are unchanged. One
+resolver `admitted_problem` at every registered-id site. Acceptance is not solvability; for gen ids the solved
+predicate reads only the 4 taught texts. Preconditions NOT met today: G2's CAP_IN_SET line, the C16g run.
+
+**Dated line 2026-12-21 (lenses A+B, sample_size_gate registry on PR 102).** C16g's sample (8 ids, id i on fixture seed
+9900+i, every-cell bar, null arm; AMENDMENTS-DRAFT r1 L1) is registered in this file by reference. This file's owed
+Sample size (P1) section (OWES_AT_FREEZE) must size C16g before the C16g run. Superseded the same day (reviewer B's
+objection): the AMENDMENTS file is pre-registration text and now carries C16g's own Sample size (P1) section (one-shot,
+P(PASS) = q^8); this file's section, when written, cites it. List C16g beside C16 there (reviewer A). Reviewer D: the 2026-12-31 date covers the section,
+not the run order. The gate for a C16g seed claim is ONE section: the AMENDMENTS file's Sample size (P1) section, first
+committed on PR 102 at b796e73db; the coordinator holds the claim until that sha is shown (reviewer C, 2026-12-21).
+
+## Amendment (n), 2026-12-15 (dated, PRE-DATA): a flat budget for generated growth on a marked home (nothing built)
+
+Confirmed by lenses A and B (two rounds, 2026-12-15). Text: the same file's (n), (n) r1 N1-N5 and r2 N6-N9, entered
+by reference at this commit. **(n) loosens (h) point 1, and sets aside (h) point 9's "no part-, run- or dated
+value" and "pre-opening is never counted", within its scope only.** Scope: a ledger whose `budget_rule`
+`flat_first_gen_v1` marker precedes every non-standing problem row and pose row, written only by the G10 engine
+path on a throwaway home. There, every (l)-admitted problem's budget is `first` (52); beta never enters. Walls,
+each a red: marker writer guard; unmarked ledger still BETA_UNSET; composite and accept_values refuse on a marked
+ledger; baseline and `_positive_solve_exists` never read there; readiness agrees. A marked ledger is never a G3
+read of any kind and is labelled "flat budget (n), not beta". (h)'s runners refusing the marker is owed with (h)
+point 10. BETA stays None.
+
+## Amendment (m), 2026-12-15 (dated, PRE-DATA): a scorer-fed attempt epoch in a sealed G10 sitting (nothing built or run)
+
+Confirmed by lenses A and B (Opus subagents, four rounds 2026-12-15; B rejected r0 and r1, r2 was confirmed with
+changes, r3 and r4 confirmed with changes, nothing blocking). Text: `g3-generated-growth-AMENDMENTS-DRAFT-1215.md`
+"(m) r2" as amended by "(m) r3" and "(m) r4", entered by reference at this commit (r0 and r1 are superseded).
+It CHANGES the adapter's pre-frozen schedule rule for one scope: schedule kind `scorer_v1`, only inside
+`engine_generation.examinee_session`, only for an (l)-admitted id never bound on the home, on an (n)-marked ledger.
+In short: the scorer owns item order and labels (labels from the wire only); one attempt = one scorer teach epoch;
+diagnosis OFF; a served solve folds to SOLVED_SERVED and a scorer close to CLOSED_SERVED, never SOLVED or
+UNSOLVED; no trial and no retention guard inside a sitting (retention stays judged in TRAIN on the carried home);
+every served turn is charged by the worker and taught; the pre-frozen path stays byte-identical. G10 values it
+moves, for N36.2's dated cost line before any sitting: the posed actor answers and is taught; the examinee is told
+the id and an admission seed; whether `growth_evals` is charged to B; the stop at the first served solve; no
+retention guard in sittings. Acceptance is not solvability; SOLVED_SERVED is never a G2 solve.
+
+## Amendment (o), 2026-12-23 (dated, PRE-DATA): a flat first budget for the growth confirmation (for A and B to sign)
+
+Chosen by reviewers A and B on 2026-12-23, over growing the test problem alone. **(o) sets aside (h) point 1's
+"second growing problems stay refused" and (h) point 9's "no part-, run- or dated value" and "pre-opening is never
+counted", within its scope only.**
+
+1. **Scope.** Only the driver `instruments/growth_confirm.py`; only its problems c1d, gc.easy and the one test problem
+   (gc.m1, gc.u or gc.m1x6); only the seeds its freeze line claims; only its throwaway homes. It ends with that run's
+   verdict. It is no precedent for G9, for G5 or for any sequence run.
+2. **Rule.** On every seed the driver opens all of the run's problems at the first budget, 52, with no baseline, before
+   c1d's first unit or attempt. Every arm has the same allowance on the test problem: three draws of 52, which admit 135
+   units in batches of nine. Each row records every problem's budget, draws and baseline and whether it was opened
+   first, labelled "flat first budget (o), not beta". Any other budget, a fourth draw, a baseline, or a problem opened
+   after work began makes the run VOID (reds in `tests/test_growth_confirm.py`).
+3. **BETA.** Nothing from this run sets or checks BETA. BETA stays None. (h)'s runners refuse these ledgers by the
+   marker row (`growth_campaign.h_ledger_refusal`, H_CONFIRM_LEDGER). The driver refuses seeds 9000-9015.
+4. **What the plan must say.** The test problem gets a first problem's allowance. The engine's own budget rule is not
+   tested. Today's engine refuses growth on a second problem once a first has grown, and a PASS does not change that.
+
+Signed: reviewer B, 2026-12-23, on 1c683ffac.
+Signed: reviewer A, 2026-12-23, on efb60c9bb, with two readings. (1) Point 1 also covers uncounted rehearsals of the
+same driver on the exposed seeds 9900-9907. (2) Point 2's "batches of nine" describes the arms that grow; the
+all-at-start arm takes the same 135 units inside its first draw (plan r4, section 6).
+
+No seed is claimed before both have signed this text.
+
+## Amendment (p), 2026-12-24 (dated, PRE-DATA): the same allowance for every problem of a shared brain (for A and B to sign)
+
+The rule is the text of `g3-one-budget-rule-PROPOSAL-1223.md` r2, sections 2, 3 and 6, as signed by A and B on
+2026-12-24 at 4ee61f57e (PR 172). Where (p) is silent, those sections hold: four failed exams before every batch in
+every draw, and discarded batches stay spent. **(p) sets aside (h) point 1's "second growing problems stay refused"
+and (h) point 9's "no part-, run- or dated value", and lifts the floor (a budget below the number of taught texts,
+D5), within its scope only.**
+
+1. **Scope.** A ledger whose `budget_rule` marker `flat_shared_gs_v1` stands before every other non-standing problem
+   row and pose row; only `gs.` problems; only throwaway homes. One module writes the marker, `instruments/shared_home.py`, and it
+   refuses the live home. (n) and (o) keep their own text, and no ledger carries two markers.
+2. **Rule.** Every problem on such a ledger opens at the first budget, 52, whatever was solved before it, with no
+   baseline. It may draw three times (`k_max`), which admits 135 units in batches of nine. The driver opens draws two
+   and three, never the brain, and only after the draw before was used up and ended unsolved. A draw is used up when no
+   further batch of nine fits: 45 of its 52. A run that ended early for another reason may not open the next draw. Every
+   draw uses the same taught texts, and nothing is taught between draws.
+3. **No floor, only with the exam.** A `gs.` problem opens only with the solved check `exam.v1` on; without it the
+   pose is refused before anything is bound or written. The opening row holds the true number of taught texts, and the label
+   "flat budget (p), not beta".
+4. **What may be said.** "Passed", never "solved"; "not solved within N units", with the reason if fewer than 135 were
+   spent; never "growth cannot solve this". Every read reports passes, passes with every held-out text right, and the
+   units spent and still in use, apart.
+5. **BETA.** A marked ledger never sets, checks or reads BETA. BETA and POSED_PATH_CHECK stay None. It is never a read
+   of (h), and (h)'s runners refuse it.
+6. **End.** (p) covers the shared-brain build and G10's amendment 4 exam. It is no precedent for the live brain. That
+   rule is a second step, due 2027-03-31, after the shared-brain test has been read, and brings a limit for the whole
+   brain. (h) stands until then.
+
+Signed: reviewer B, 2026-12-24, on b0f9a5d72, with three text edits.
+Signed: reviewer A, 2026-12-24, on 9da866dd3, with four text points.
+
+No seed is claimed before A and B have signed this text.
+
+**(p) 7, 2026-12-24: the lesson limit of a `gs.` problem.**
+- **Fault found while building.** Every reader may be taught at most 400 epochs (`TEACH_CAP_V1`, A and B 2026-12-07,
+  raised only by a dated amendment). Under `exam.v1` one attempt is 25 epochs, so that is 16 attempts. Four attempts
+  must fail before each batch, so a problem stops at 36 units, and its last nine are never tried (reviewer A). The 135
+  units of (p) 2 need 4 + 15 x 4 = 64 attempts.
+- **Rule.** For a `gs.` problem the limit is 64 attempts of exactly 25 epochs, and a pose with any other attempt length
+  is refused. All 1,600 lesson orders are drawn at the pose, and none repeats. Every other problem keeps 400 epochs.
+- **Why this keeps the limit's purpose.** The 400 bound one reader's learning. Under `exam.v1` each attempt starts a new
+  reader from its start weights, so no reader is ever taught more than 25 epochs.
+- **G10's exam is not covered.** Its new problem makes 28 tries on thrown-away copies before its first batch, and those
+  do not count here; after them its own reader needs at most 60. If its build makes any of the 28 count against this
+  limit, or needs lesson orders for them, that build brings its own dated line.
+- **An early end has a name.** A run whose lessons do not reach for one more attempt ends unsolved with the reason
+  "lesson limit reached", beside the units spent. A stopped run does not get there sooner: (p) 9 finishes its attempt.
+
+**(p) 8, 2026-12-24: which units grow.** Unit source `column.v1`, feed `join_law_ordinal.v3`, batches of nine. Only
+source and feed come from the growth confirmation's `learned` arm; the check and the new start of each attempt are
+`exam.v1`'s.
+- It is a choice, not a finding that learned units beat random ones. Every result says "learned source, not compared
+  with random units here".
+- Building, and practice on exposed seeds, do not wait for the growth confirmation. No fresh `gs.` or G10 exam seed is
+  claimed or run before A and B have read its verdict.
+- If it does not show that learned units beat random ones, this choice comes back to A and B. If source or feed then
+  changes, that is a new design and practice starts again.
+- A pass there does not carry over by itself: it has four words and another check; here there are five words and
+  `exam.v1`. Nothing seen on `gs.` may change the confirmation's plan (r4) or its frozen code.
+- A brain's first problem must grow, because no reader joins a brain without units (N39 B3, F8). If one passes with no
+  units, that brain is listed by name as "no unit set, not usable as a start", never dropped or redrawn silently.
+
+Signed, (p) 7 and (p) 8: reviewer A and reviewer B, 2026-12-24, on 2328cfdcc, with edits that need no second read.
+
+**(p) 9, 2026-12-24: a stopped run goes on.** A run here takes hours, so some will be stopped by a crash or a replaced
+machine. Dropping those would favour brains that solve quickly (reviewer B). On a (p) ledger only, section 2.6's retry
+rule (one attempt, no growth) is replaced:
+1. **Where it goes on.** Where the ledger stands, with growth. Nothing is refunded: units spent stay spent. A batch lost
+   with its trial is spent and named, and the next batch needs four new failed exams after it. That still fits in the 64.
+2. **Only a run without an end row goes on.** An end by name is final: solved, the last draw used up, source dry, a
+   refused batch, refused or discarded trials, a failed check, lesson limit reached, crashed twice, no progress, brain lost.
+3. **The attempt that was cut is finished, not replaced.** Its lessons go on to the end of its own 25 epochs, then the
+   exam is taken. If all its lessons were taught and no attempt row was written, only the exam is missing: it is taken
+   and the row written. Before this, a stop 5 epochs into an attempt left every later exam reading a reader taught 5
+   epochs, and those false failures would have opened growth (fault found by reviewer B).
+4. **Each start is a row:** the code's identity (commit, source files, Python and libraries, machine), how many ledger
+   rows and lessons there were, and why it was started again. A start on other code, Python or libraries is refused.
+5. **The machine check.** Before any lesson, every start teaches a new reader of the problem's own kind one epoch, outside
+   the brain, and compares the digest of its weights with the first start's. A machine that answers differently is refused.
+6. **Crash or stop.** (Changed the same day: all cloud machines have one name, so a killed job read as a crash.)
+   - *Crash:* an error the program raised between the start row and the end. It is written as a row, then raised again.
+     If the row can't be written, the start counts as a stop. The second crash of one problem ends it: "crashed twice".
+   - *Machine fault:* MemoryError, and OSError with ENOSPC, EDQUOT or ENOMEM. A closed list; every other raised error is a
+     crash. It has its own row and is no crash.
+   - *Stop:* the program ended without such a row (killed from outside, power, a fault in native code, a replaced machine),
+     or by an interrupt from the keyboard or an exit. It is listed, with whether the machine's start id changed.
+   - *Refusal:* no crash. Other code or a machine that answers differently writes nothing. A problem that can't be posed
+     again ends at once as "brain lost"; a refusal later in the run ends it as "refused". Both keep the refusal's text.
+   - *Hold:* after five stops or machine faults of one problem it is not started again until A and B have seen the list.
+     That is no end, and the problem is not counted as failed.
+   - *No progress:* each start writes down the furthest lesson it reached, inside a trial too, in a small file beside the
+     ledger that the brain never reads. A start makes no progress if it got no further than the furthest one before it. A
+     start that reached no lesson, or ended sooner after its launch than that one needed, is listed and not judged. After two starts without
+     progress the next one ends the problem: "no progress after two starts". It is reported apart from growth failures,
+     because kills from outside can cause it. Limit: the lessons that a commit teaches again are not written down, so
+     kills there read as no progress.
+7. **A lost brain.** A half-written batch (births without their spend row) is still refused by the batch check. So is, on
+   a brain's first problem, a batch whose spend row is written while its units are not in the reader. Both are listed as
+   "brain lost", with their number.
+8. **Every result gives** the number of restarts and their causes, the units spent and in use, and the batches lost. If a
+   batch was lost to a stop, it reads "not solved, N of its units lost to stops", never "not solved within 135 units", and
+   it is not counted as a problem that used its allowance. A brain with a restart may be a start for G10 if it meets every
+   other condition.
+9. **Scope.** The earlier problems of a shared brain and G3's own runs. Q in G10's exam keeps the rule of G10's signed
+   design (section 5.2). All other ledgers keep the retry rule.
+
+A stopped run ends as the same run without a stop: same exams, rows, units and weights. The one exception is a batch
+lost with its trial (point 1).
+
+Signed, (p) 9: reviewer A and reviewer B, 2026-12-24, on the proposal and 9a3eedbd1, with their points put in above.
+Point 6 as changed: signed by both the same day, on dfc939fe4, with their points put in.
+
+**(p) 10, 2026-12-25: many tries.** A `gs.` problem may take up to 64 exams. In the grow-on-failure test (PR 191, row
+section 13) 2 of 315 in-between exams passed a reader that was still wrong, about .6% an exam.
+
+1. **The risk.** If that rate held for 64 tries, a borderline problem would be passed while wrong about one time in
+   three, and it could be as high as seven in ten (up to 2.0% an exam, one-sided 95%). The figure is rough and the
+   truth can lie on either side. It rests on two cases on one problem, all without new units, while most of the 64
+   tries come after growth. Tries on one seed are not independent: a reader stuck at one wrong text is at much higher
+   risk, one with ten wrong texts at almost none.
+2. **What a result gives.** Beside "passed": the number of exams taken, and the held-out score at the pass.
+3. **The held-out score is only reported.** It is read once, at the pass. It never decides whether to go on teaching,
+   to grow, to try again, or which reader or seed to keep.
+   **One named exception to point 3** (reviewers A and B, 2026-12-25): while a G10 start's EARLIER problems are being
+   built (stage 1, the later practice stages, the exam 4.5 and the set-grant design 5.0), the harness may reject one
+   that passed with a wrong held-out answer and pose its kind again with another split. It counts as a try and is listed
+   with its score. The new problem is never posed again, grown, picked, dropped or kept because of its held-out score.
+   A kept set's own held-out score is never quoted as a result. A brain on its own cannot make this check, so sets that
+   merely passed are NOT TESTED. Full text: `g10-grown-set-practice-PLAN-1224.md`, dated line 2026-12-25.
+4. **The bar for a solved problem** in a forecast or a test is "passed and all held-out texts right", never "passed"
+   alone. That is a bar, not proof: a reader wrong on 1% of texts gets 96 of 96 right about 38% of the time, and the
+   exam refused some readers with all 96 right.
+5. **No fresh `gs.` seed** runs before its plan states the share of passed-but-wrong readers it allows for.
+6. **G10's stage 1** (exposed seeds) is not held up by point 5. It also reports how many tries passed while wrong, by
+   attempt number and units.
+7. **No second exam now.** It would change the signed exam.v1 and need its own practice. It comes to reviewers A and
+   B as the first option, before any fresh `gs.` seed or larger run, if stage 1 shows wrong passes on more than about
+   1 in 10 of its passes, or if a later run shows more than its plan allows for.
+
+Agreed, (p) 10: reviewer A and reviewer B, 2026-12-25, with their points put in above.
+
+**(p) 11, 2026-12-26: a second exam, `exam.v2`.** (p) 10 point 7 named this as the first option if stage 1 of G10's
+practice showed too many wrong passes: 3 of its 3 passes had wrong held-out answers. The rule is
+`g10-grown-set-practice-PLAN-1224.md` section 10.3, signed by A and B on 2026-12-26; this line says how the engine keeps it.
+
+1. **A setting of its own,** for `gs.` problems only. `exam.v1` stays the default and is unchanged, and so is the frozen
+   growth confirmation. A problem keeps the exam it began with: a start under the other one is refused.
+2. **Four attempts at every level of units,** none left out. A problem passes with three of the four, and the fourth, whose
+   reader the brain keeps, must be one of them. The level with no units is a level like any other. The held-out score is
+   read on that fourth, kept reader. (p) 10 point 3 stays as it is: a problem that passes with a wrong held-out answer is
+   still counted, and removed only under that exception.
+3. **288 texts for an earlier problem:** its 128 and all 160 texts of the 40 word groups that are in no part of it and in no
+   part of the new problem. The new problem keeps its 128.
+4. **On the record,** a right attempt that did not decide is written as "not solved" with an empty list of wrong answers.
+   Where (p) 2, (p) 7 and (p) 9 say four failed exams, read: four recorded attempts at this level without a solve. Budget,
+   lesson limit and order of lessons stay: 135 units, 64 attempts. Where (p) names `exam.v1`, read the exam the problem
+   began with.
+5. **A result gives,** for every attempt, the units spent before it and the wrong answers apart: on the 128, on those of the
+   160 that an earlier problem of this brain was taught, and on the rest.
+6. **The fifth attempt** of 10.3 point 4 is for a new problem on a set that exists already, never for growth. The rule is in
+   the code (`level_passed(..., fifth=True)`); the step that uses it comes with G10's build.
+
+Signed, (p) 11: reviewer A and reviewer B, 2026-12-26, on ccd242645, with their edits put in above (points 2 and 4, and
+`level_passed` refusing any other fifth attempt).
+
+**(p) 12, 2026-12-26: a second unit source, `column.v2`.** The rule is `g10-listening-rule-DRAFT-1226.md` section 2 (r3).
+It stands beside (p) 8, whose `column.v1` stays the default; the growth confirmation runs `column.v1`, so its result does
+not carry over.
+
+1. **Candidates:** every non-empty set of word places once, small sets first; on a tie the first wins. More than eight words
+   are refused. Batch, score, nine units, the inhibitory last one and the random stream's key are `column.v1`'s.
+2. **It reads** the taught texts and their labels, nothing else: no exam text, no wrong answer, no held-out text.
+3. **Twin:** `column.shuffled.v2`, the same search on labels shuffled once per seed. `column.random.v1` serves both.
+4. **A problem keeps its source:** a start with another one is refused.
+5. **Limits** as in that text's section 5: it chooses the same set again and again, and it is not for long texts. Neither is
+   solved here. Owed: a rule for a second set, or a stop; owner G10's thread, due 2027-01-31 and before any live use of
+   `column.v2`. It is no discovery in general, and no result is quoted as better than `column.v1`, unless both rules ran on
+   the same fresh seeds under `exam.v2`.
+6. **A result names its source and its exam.** (p) 8's sentence is for `column.v1` and `column.v2`, never for a shuffled or
+   random one.
+
+Signed, (p) 12: reviewer A and reviewer B, 2026-12-26, on 38d939b43, with their edits put in above (points 5 and 6).
+
+**(p) 13, 2026-12-26: an attempt may end early, `quiet.v1`** (built, off by default). Found by reviewer D: the
+reader's rule (`label_margin_v1`) changes nothing once every taught text is answered right by its margin. For `gs.` problems.
+
+1. **Rule.** The reader keeps one number: its last lesson that made a deposit, or heard or left a waiting return signal. An
+   attempt ends once one of its own scheduled epochs, start to end (not any 128 lessons in a row), lies after it. So nothing is waiting when the quiet epoch begins, during it or at
+   its end (reviewer B). A deposit is the reader's label step, counted per lesson, not a comparison of weights. An attempt
+   without such an epoch takes its 25 epochs as today. Hopeless levels are not shortened; that would be another rule.
+2. **Why the reader is the same as after 25 epochs.** In a `gs.` problem
+   - what the reader hears of a text depends on the text, the units and waiting return signals only: the pool's state is reset
+     at every lesson, and a lesson changes no unit. The pool's structure is a copy of the brain's, taken again only at a
+     reset event; this needs it to stay the same through the attempt: no sleep, brain tick or reset between its lessons;
+   - a return signal comes only from the answer `EXPLORE`, which is never taught. A lesson without a deposit was answered
+     right, so it sends none;
+   - return weights move only with a reward. This rule gives none (0.0), and the trace is cleared at every lesson.
+
+   So each taught text of a quiet epoch, heard with nothing waiting, is heard the same, answered right and without a
+   deposit in any later order. After an `EXPLORE` answer the attempt goes on until its signal is no longer heard.
+3. **Watched, not assumed.** The build checks at the stop that the return weights, the units and the pool's structure
+   (its digest) are those of the quiet epoch's start. A difference is an error with a name, never a silent stop.
+   *Dated line, 2026-12-26 (reviewers C and D):* after a restart inside the quiet epoch, or at its end, its start is not on
+   record, so that one comparison is skipped. Units and return weights then come back from the save and the journal, and the
+   frozen binding check covers the pool: one changed after the restart is refused (`G9_ENGINE_CONFIG_DRIFT`).
+4. **The rest of the attempt is used up by one journaled event** of the problem's reader, written before the exam: it moves
+   the lesson count to the attempt's end and nothing else, and is refused unless point 1 holds. The lesson cursor, (p) 9's
+   `epochs_due`, the new start of each attempt, the lesson limit of (p) 7 and the reader's `teach_cap` all count from that one
+   number, so none of them changes, and every later attempt gets the orders it gets today. Point 1's number is part
+   of the reader's saved state; a reader saved without it reads as "unknown", never as "none": no early end until a full epoch
+   has been watched (a red test). The event goes through the same door as the lessons, an open trial's included. The
+   attempt's row says how many epochs were taught.
+5. **What differs.** The reader's clock is earlier (only waiting signals and traces are timed by it; reads and exams start
+   cleared); the port's last post times (they reach only the trace, see point 2); last event id; the journal is shorter. The
+   landing test lists every other difference it finds, sleep and the grower's timing included, each with "harmless because".
+6. **Landing test,** on exposed seeds, each brain run both ways: `column.v1` and `column.v2`, through several levels of units,
+   one that ends solved, one that uses all its attempts, and one brain with a second problem. Equal: reader at every exam,
+   exam answers, growth decisions, units, end result. In the 25-epoch run, epochs after the stop that made a deposit are
+   counted; one such epoch stops the landing and goes to A and B. One attempt has an `EXPLORE` answer, so that a signal really
+   waits (planted if no exposed seed gives one); planted in the last lesson before a quiet epoch, it must not end the attempt
+   there.
+7. **Restart tests:** a stop inside the quiet epoch, between its end and the event, and between the event and the exam. Each
+   ends like the brain that never stopped.
+8. **One path.** Off unless the start row names it; a problem keeps what it started with. After landing, new `gs.` runs name
+   it, and the 25-epoch path for new `gs.` problems is removed by 2027-02-28 (owner: G3's thread). No program running or
+   frozen on 2026-12-26 takes it, the growth confirmation and G10's eight practice brains included.
+9. **Order.** No code before G10's look at twice the margin is read. If the margin changes, point 10 is measured again.
+10. **Measured** (exposed seeds 9900 to 9902, brain-grown units, the first 14 to 18 attempts of four brains, 67 in all; a
+    scratch script): in 35 the reader stopped changing, last at epoch 6 to 21, and never changed again; the other 32 changed
+    up to epoch 25, every one with no units among them. Lessons saved per brain: 12, 18, 30 and 44%. In three more attempts
+    with nine units each (9900, 9,600 lessons) no return signal was ever waiting, each text was heard the same way every
+    time, and no return weight or unit moved.
+
+Signed, (p) 13: reviewer A and reviewer B, 2026-12-26, on 6f8d20185, with their edits put in above (points 1 to 4 and 6).
+
+*Dated line, 2026-12-26: point 6's landing test was run* on exposed seeds 9900 to 9903, in the cloud, on the build as of
+b311758d0 (`src/` has since changed only in what `outcome` names). Each brain was run both ways. Programs and records:
+project files, `g3/quiet-landing-1226/`.
+
+| seed | source, exam | attempts compared | most units | end, both ways | epochs taught, of |
+|---|---|---|---|---|---|
+| 9900 | `column.v1`, `exam.v2` | 48 | 99 | solved | 567 of 1,200 |
+| 9901, first problem and 13 attempts of a second | `column.v2`, `exam.v2` | 52 + 13 | 108 + 27 | solved; second problem not run to its end | 669 of 1,625 |
+| 9902 | `column.v1`, `exam.v1` | 26 | 54 | solved | 497 of 650 |
+| 9903, its exams counted as failed on purpose | `column.v2`, `exam.v2` | 64 | 135 | not solved within 135 units | 467 of 1,600 |
+
+- *Equal* at each of the 203 exams: reader weights, wrong answers, units, return weights and lesson count; for each finished
+  problem also the ledger's rows (without the epochs taught), the units spent and the end.
+- *A deposit after the stop:* none in the 25-epoch runs.
+- *`EXPLORE`, planted* in the last lesson before a quiet epoch: the attempt went on, 22 epochs instead of 14, and both ways
+  ended equal.
+- *Every other difference* in the saved state of the four brains (4,900 to 32,588 fields a problem; 9901 with both its
+  problems, after 12 attempts of the second), with why it is harmless:
+  the reader's and the port's clock (point 5); the port's last post times (they reach only the trace, cleared at every
+  lesson); the last event ids (names, only checked against a repeat); the event ids of the remembered lessons
+  (the remembered lessons and
+  the reader's random state are equal, so a replay would draw the same ones); each unit's attachment receipt (it covers the
+  setting's name); the setting's name and point 1's number, in the early run only.
+- *Limits.* The end of a second problem was compared only on the test file's two short problems, not on a grown brain; A and
+  B accepted this, 2026-12-26. Sleep was not tested: no run that sleeps between the lessons of an attempt names `quiet.v1`
+  until that has been compared (this also limits point 8).
+
+**(p) 14, 2026-12-26: the first growth is 99 units, `floor99.v1`** (built, off by default). Asked for by G10's thread
+(`g10-listening-rule-DRAFT-1226.md` section 6.2), ruled by A and B the same day. For `gs.` problems.
+
+1. **Rule.** Four attempts with what exists, as today. If they do not pass, the first growth is eleven batches of nine with no
+   attempt in between: 99 units. Then four attempts, and batches of nine as today, up to 135. So a problem has at most six
+   levels of units (0, 99, 108, 117, 126, 135) and 24 attempts.
+2. **A setting of its own,** off by default, named in the start row; a start under another one is refused. Only with
+   `exam.v2` and with `column.v2` or its twins (point 7). Refused beside any other way to add units before an attempt.
+3. **The same units as one by one.** Eleven calls of `column_batch` with nine units each, never one with 99. Each batch keeps
+   its own number, birth rows, inhibitory last unit, place and spend row, so units 1 to 99 equal those of eleven single steps
+   and those of G10's `reserve.py` (`grown_units`). `column.v2` reads the taught texts and their labels only, so the
+   attempts left out could not have changed them. The eleven spend rows carry the setting's name.
+4. **Budget.** Still three draws of 52, 135 units in all. The eleven batches use up draws one and two (45 each) and nine of
+   draw three. (p) 2 lets only the driver open a draw, and only after four failed exams: **within this first growth only, the
+   growth step opens draws two and three itself, without them.** Later batches and draws keep (p) 2.
+5. **One undo for all eleven.** In a brain with an earlier problem, the eleven batches and the attempt after them are one
+   trial. The never-forget check that decides is read once, at the end of that attempt; the reads after each batch are only
+   reported. A failure takes all 99 out.
+   *Dated line, 2026-12-26 (found at the build; confirmed by reviewers A and B, their conditions in):* ticket rule D of
+   `one-grower-t6-fold-1205.md` lets a trial hold one admission ticket. Within this first growth it holds eleven, one for
+   each batch. The number is fixed when the trial opens: eleven under `floor99.v1` while the problem has spent no unit, else
+   one, and the adapter and the engine's door both keep to it. A twelfth is refused, and so is one after the trial's first
+   lesson. Each ticket is held with its own batch's rows, and the commit pays each batch with that batch's ticket: a
+   missing, extra, repeated or swapped one is refused by name before anything is written. After a commit, a discard or an
+   error all eleven are used up. After a kill the tickets are gone with the process, the spend rows stand, the next start
+   settles them, and no start finds a ticket it can spend. Without the setting a second admission is refused in both places.
+6. **A stop in between.**
+   - *First problem of a brain* (no trial): whole batches stay, and the next start goes on with the next batch, without
+     attempts. A half-written batch is "brain lost", as in (p) 9 point 7.
+   - *Later problem:* all batches of the trial are out, as in (p) 9 point 1. This holds until the first attempt after the
+     growth has ended. A half-written batch (births without their spend row) is "brain lost" here too, as with nine units
+     today; eleven batches have eleven such moments (reviewer C).
+   - *A refused batch, or a source that has none to give, in the middle* is no stop. The problem ends by today's name. The units
+     it holds (fewer than 99) are never used or counted as a set, and the brain is listed apart, not usable as a start
+     (reviewer B). The engine's door also judges the earlier problems at each admission. A batch it refuses there ends the
+     problem as "refused", not as "first growth undone", with none of the units kept on a later problem; G10 counts it as the
+     brain's failure (reviewer C).
+   - *After any undo of the 99* the problem ends by name: "first growth undone", with one of two causes that no result mixes
+     (reviewer A). **By the brain:** the never-forget check failed, or its own rules discarded the trial. That is the brain's
+     failure. **By a stop from outside** (kill, crash, lost machine): a machine fault, never "the brain could not solve it"; in
+     G10's stage 1 it ends that try, still counts toward the 19 tries, and the number of such tries is printed. If the record
+     does not tell, it is the brain's. Spent units stay spent, so 99 do not fit a second time, and a smaller set would not be
+     this rule.
+   - *"First growth undone" is final,* like "crashed twice": no draw opens after it. A result gives it before "N of its units
+     lost to stops" and apart from "not solved within 135 units" (reviewer B).
+7. **A new twin,** `column.shuffled.v3`: the same search as `column.v2`, with the labels shuffled afresh for every batch (key:
+   seed, problem, the batch's first unit). With `column.shuffled.v2`'s one shuffle a brain, all eleven batches follow the
+   same wrong labels. `column.shuffled.v2` stays as it is.
+8. **(p) 7 and (p) 9 hold unchanged.** The lesson count, `epochs_due` and the lesson limit count lessons and attempts, never
+   units: attempts five to eight take lessons 12,801 to 25,600 whether the units are 9 or 99. The new reader at each attempt,
+   the machine check and `quiet.v1` do not read the unit count either.
+9. **What a result says.** The setting, and: "the smallest set was not looked for". No unit count under this rule is quoted
+   as what a problem needs, or compared with one from a run without it.
+10. **Limits.** 99 was chosen after seeing G10's size run, on 12 sets that are not independent; only the new stage 1, on other
+    seeds, tests it. It holds for this family, where a set hears two words of twelve pairs. It is no general law and not for
+    a live brain, which cannot know the number for another kind of problem.
+11. **Tests before use.** Units 1 to 99 equal to `grown_units` and to eleven single steps (a real brain passes before 99, so
+    these steps are run with an exam forced to fail, in a test only); a stop after a whole batch, inside
+    a batch, between draws and inside the attempt after, on a first and on a later problem; a failed never-forget check takes
+    out all 99 and ends the problem; the result names the right cause after a kill between batches and after a failed check;
+    after the 99 are committed on a second problem, the earlier problem's exam and held-out answers are as before; without the
+    setting every row is as today. Then G10's grown check on the four exposed
+    seeds.
+12. **One path.** The start at nine units stays the default until the new stage 1 is read. Then A and B keep one of the two
+    for new `gs.` problems, by 2027-02-28 (owner: G3's thread). No program running or frozen on 2026-12-26 takes this rule.
+
+Signed, (p) 14: reviewer A and reviewer B, 2026-12-26, on e63a2c746, with their edits put in above (points 6 and 11).
+
+## DATED PRE-DATA AMENDMENT 2026-12-28 (grown units with memory on the posed path; no counted data read)
+
+Unparks amendment 2026-10-06 (f)'s memory hook for the posed path, as test arms that are off by default. The design is
+`docs/handoff/g3-memory-units-1228/DESIGN-1228.md` r4, signed by reviewers A and B on 2026-12-28; this is its section 3a.
+
+- **The unit.** A memory unit holds one `grown_code.MemoryCell` in `GrownUnit.pre`, where another unit may hold links; it names
+  one of `neuron_zoo.MEMORY_KINDS`, each at its class's own defaults. `pre` is saved, hashed and journaled only when it is not
+  empty, so every older row and digest keeps its bytes, and every one-turn reading of a unit already stops at it. Such a
+  unit has no links in or out and is heard under `join_law_ordinal.v3` only. (The design's section 6 had a new last field. That
+  would have changed four functions the capacity table is pinned to, for a rebuild of about 7 core-hours and no gain.)
+- **The step.** One step per turn, in turn order, through one hook in `PosedActor._turn_features`; `neuron_zoo.MemoryCells` is the
+  only writer of the state. The current is the sum of the unit's input weights over the words present in the turn. The
+  dendritic kind takes it on the apical input in a turn whose role is `context`, on the basal input otherwise. The door
+  reads a row's features once to check it and once to take it: two passes, each with new cells from the birth state.
+- **The state** is the birth state at the start of every teach or read and is never saved. A unit's stored threshold never
+  moves: ALIF's extra threshold is part of the state, so the ruling of 2026-12-05 on grown thresholds holds.
+- **The journal.** A posed teach or read is one row that holds every turn (text and role) and is written before the step. It
+  takes the place of 2026-10-06's one `ctxread` row per turn, whose hooks (`route_text`, `learn_turn`) the posed path does
+  not use. The row names `memory`, a sha256 of its turns, exactly when the actor holds a memory unit. `read_held` writes
+  no row and its state is thrown away; a counted run keeps the digest of each judged episode in its result.
+- **The rebuild test.** `grown_code.reconstruct_state(units, turns, digest)` steps new cells through a row's turns and must equal
+  the live state exactly, also after a restart. A dropped turn, two swapped turns and a changed turn are each refused as
+  `stale_state`, also where the state itself would come out the same.
+- **Unchanged.** Deposits made while a memory unit is live stay excluded from redo eligibility (2026-10-06's interim rule).
+- **What a pass may say.** Practice showed that shuffled labels do not remove the gain. Any result carries: "grown units with
+  memory solve it; nothing here shows that growth picked them."
+
+## Dated fault row 2026-12-23: carried return signals slow teaching (opened on reviewer A's ruling; nothing built)
+
+- **Fault.** `GrownReturnPort.prune_pending` drops a carried return signal only once its later effect is exactly
+  0.0. At the readers' tau of 8 that takes about 5,960 clock steps. A text moves the clock by the longest unit window
+  plus one: 5 steps for four-word units (measured), so about 1,190 texts (reviewer B's count; 350 in the first version
+  of this row was wrong). Until then every answer from a label with return rows leaves one entry per grown unit in
+  `pending`, and each event copies the whole queue.
+- **Seen** (exposed seed 9900, cloud, one core, random units on gc.m1, one return row per label and unit): the fifth
+  25-epoch attempt took 424 seconds, against 81 with one return row per unit from a label nobody teaches.
+- **Who meets it.** Any posed problem that grows with return rows from taught labels. G9's arms are the next, and G9
+  must choose its own return rows. The growth confirmation avoids it by its pose, so there the return path is in
+  effect off, and its claim does not cover return signals.
+- **Fix owed.** Bound the queue or stop copying it at every event. The existing condition stays: every later latency
+  and drive byte-equal, or a new dated rule that reviewers A and B sign.
+- **Closed when** a red that teaches 2,500 texts with return rows from every label shows the time per text level off.

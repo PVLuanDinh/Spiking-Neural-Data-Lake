@@ -67,7 +67,9 @@ def test_capacity_ids_stay_out_of_the_registered_set():
         cf.scoreable(pid)
     with pytest.raises(pg.Refused):
         pg.scoreable(pid)
-    assert pg.CAP_IN_SET is False
+    from snn_data_lake.readout import taught_problems as tp
+
+    assert "cap4" not in tp.CAP_SCOREABLE
 
 
 def test_the_draw_stream_is_string_keyed():
@@ -240,3 +242,28 @@ def test_the_bucket_distribution_counts_every_served_and_refused_code():
     assert set(dist) == {"served", "refused"} and len(dist["served"]) == len(cf.BANDS)
     assert sum(dist["served"]) == 4 * len([q for q in lay["problems"] if q])
     assert sum(dist["refused"]) == 4 * len(lay["refused"])
+
+
+def test_warm_starts_no_process_pool_under_an_xdist_worker(monkeypatch):
+    """Reviewer C (2026-12-21): a pool started from src under a pytest-xdist worker is invisible to
+    the battery's pool census; warm must start none there (`layout` then computes lazily)."""
+    cfm = cf
+
+    started = []
+
+    class _Spy:
+        def __init__(self, *a, **k):
+            started.append((a, k))
+            raise AssertionError("warm started a process pool under an xdist worker")
+
+    monkeypatch.setattr(cfm, "ProcessPoolExecutor", _Spy)
+    monkeypatch.setenv("PYTEST_XDIST_WORKER", "gw0")
+    monkeypatch.setattr(cfm, "_LAYOUT", {})
+    cfm.warm([("cap4d", 0), ("cap4d", 1)])
+    assert started == [] and cfm._LAYOUT == {}
+    monkeypatch.delenv("PYTEST_XDIST_WORKER")
+    try:
+        cfm.warm([("cap4d", 0), ("cap4d", 1)])
+    except AssertionError:
+        pass
+    assert len(started) == 1  # control: outside a worker the same call does reach the pool

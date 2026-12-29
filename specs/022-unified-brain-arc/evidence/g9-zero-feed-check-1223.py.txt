@@ -1,0 +1,35 @@
+import sys, copy, os
+sys.path.insert(0,"tests")
+os.environ["PYTEST_CURRENT_TEST"]="probe"  # only to allow the planted non-zero contrast column
+import test_g9_arms as T
+from snn_data_lake.substrate import home
+from snn_data_lake.readout.taught_problems import PROBLEMS
+from snn_data_lake.growth.feed_readout import join_law_feed_column
+def pose_with(val):
+    base=T._pose(epochs=15)
+    def pose(b,p,a):
+        kw=base(b,p,a)
+        for i,e in kw["projections"].items(): e["feed"]=[0.0]*256 if val=="zero" else [1.0]*256 if val=="one" else [float(w) for w in join_law_feed_column(b.reservoir,T.SEED,int(i),-1 if int(i)%9==8 else 1)]
+        return kw
+    return pose
+for val in (sys.argv[1],):
+    with home.throwaway_home(), T._owner() as brain:
+        pid=T._pose(epochs=15)(brain,PROBLEMS["ii.twin"],"A0")["factory"]["problem_id"]
+        arm=T.G9Arm("A0",pose=pose_with(val),sleep_ticks=1)
+        row=arm.teach(brain,pid)
+        a=brain._g9_actors[pid]
+        P=PROBLEMS[pid]; diff=n=fired=0
+        tau=a.reader.learner.tau
+        def feats(units,feed,turns):
+            pool=copy.deepcopy(a.reader.drive._pool); pool.reset_carriers(); pool.count=0
+            ku,kf=a.population.units,a.population.feed
+            a.population.units,a.population.feed=units,feed
+            try:
+                f,_,x=a._turn_features(pool,turns,tau,{})
+            finally: a.population.units,a.population.feed=ku,kf
+            return f,x
+        for ep in P.episodes(T.SEED,"validation"):
+            t=[(z.text,z.role,z.label) for z in ep]
+            f1,x=feats(a.units,a.feed,t); f0,_=feats((), [[] for _ in range(256)],t)
+            n+=1; diff+=f1!=f0; fired+=any(v is not None for v in x.values())
+        print("feed",val,pid,"units",len(a.units),"probes",n,"probes with a grown unit firing",fired,"reader input changed by units",diff,"rows",str(arm.rows)[-0:][:300] if hasattr(arm,"rows") else "",flush=True)

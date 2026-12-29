@@ -45,7 +45,7 @@ Refs: von Holst & Mittelstaedt (1950); Wolpert, Ghahramani & Jordan, Science 269
 
 import random
 
-from snn_data_lake.infra._mathutils import mean
+from snn_data_lake.infra._mathutils import finite_nest, mean
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
 GRADIENT_CLAIM = {
@@ -99,11 +99,25 @@ class ForwardModel:
     Deterministic and stateless w.r.t. randomness; `seed` is kept for API symmetry with Plant and
     reproducible extensions. Emits no command and drives no hardware."""
 
+    STATE_FORMAT = "forward_model.v1"
+
     def __init__(self, a, b, dt=1.0, seed=0):
         self.a_hat = float(a)
         self.b_hat = float(b)
         self.dt = float(dt)
         self.seed = seed  # deterministic predictor; retained for API symmetry, not sampled
+
+    def state_dict(self):
+        return {"fmt": self.STATE_FORMAT, "a_hat": float(self.a_hat), "b_hat": float(self.b_hat)}
+
+    def load_state_dict(self, d):
+        """Restore `state_dict()`; False (unchanged) on another format or a bad value."""
+        if not isinstance(d, dict) or d.get("fmt") != self.STATE_FORMAT:
+            return False
+        if not (finite_nest(d.get("a_hat")) and finite_nest(d.get("b_hat"))):
+            return False
+        self.a_hat, self.b_hat = float(d["a_hat"]), float(d["b_hat"])
+        return True
 
     def predict(self, state, command):
         """Action-conditioned sensory prediction s_hat from the efference copy of `command`."""

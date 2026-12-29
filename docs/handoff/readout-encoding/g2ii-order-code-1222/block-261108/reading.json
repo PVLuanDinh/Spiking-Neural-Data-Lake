@@ -1,0 +1,20 @@
+{
+ "reading": "MET",
+ "why": {},
+ "main_solved_both": "10 of 10",
+ "main_failed": {
+  "ii.twin": [],
+  "ii.xor": []
+ },
+ "reask_drives_moved": [],
+ "onetick_solved_seeds": {
+  "ii.twin": 10,
+  "ii.xor": 10
+ },
+ "seeds": [
+  261108,
+  10
+ ],
+ "src_tree": "617c67eebb6375ac324a1384833b0eb11385b0aa",
+ "driver": "7e2be23c6e3480fa75f10ed328104bfb3a08b552892aff14389ccdd9a5339773"
+}

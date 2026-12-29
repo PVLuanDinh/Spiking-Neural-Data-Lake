@@ -34,6 +34,7 @@ conveniences.
 from __future__ import annotations
 
 import math
+import random
 import statistics
 from collections import namedtuple
 
@@ -453,6 +454,13 @@ def main():
 def best_partition(edges, n, seeds=LOUVAIN_SEEDS):
     """(Q, labels): the Louvain partition (resolution 1.0) with the MAXIMUM Newman Q over seeded restarts,
     as one community label per node; unweighted."""
+    return best_partitions(edges, n, seeds)[0]
+
+
+def best_partitions(edges, n, seeds=LOUVAIN_SEEDS, finish=False):
+    """(plain, deciding), each a (Q, labels) maximum over the same seeded restarts. `finish` False: both are
+    the plain Louvain result. True (G4's larger-N row, 2026-12-22): deciding is the maximum over the
+    restarts after `finish_moves`; every other caller leaves it off."""
     import networkx as nx
 
     seeds = tuple(seeds)
@@ -465,17 +473,61 @@ def best_partition(edges, n, seeds=LOUVAIN_SEEDS):
         g.number_of_edges() == 0
     ):  # Newman Q divides by the degree sum: undefined, refused not crashed
         raise Infeasible("modularity is undefined on a graph with no edges")
-    best = None
+    adj = [list(g[v]) for v in range(n)] if finish else None
+    best = done = None
     for s in seeds:
         comms = nx.community.louvain_communities(g, resolution=1.0, seed=s)
         q = nx.community.modularity(g, comms)
+        labels = [0] * n
+        for c, members in enumerate(comms):
+            for v in members:
+                labels[v] = c
         if best is None or q > best[0]:
-            labels = [0] * n
-            for c, members in enumerate(comms):
-                for v in members:
-                    labels[v] = c
             best = (q, labels)
-    return best
+        if finish:
+            moved = finish_moves(adj, labels, s)
+            if moved != labels:
+                groups = {}
+                for v, c in enumerate(moved):
+                    groups.setdefault(c, set()).add(v)
+                q = nx.community.modularity(g, groups.values())
+            if done is None or q > done[0]:
+                done = (q, moved)
+    return best, done if finish else best
+
+
+def finish_moves(adj, labels, seed):
+    """Louvain's single-unit move step repeated on a finished partition until no unit can raise Q by moving
+    into a NEIGHBOUR'S group (never out to a new group, so not a proof of the maximum). `adj` lists each
+    unit's neighbours; the visiting order is shuffled once by `seed`. Gains are compared in whole numbers
+    (2M x links - group degree x degree), so a tie cannot differ between machines. Returns new labels."""
+    labels = list(labels)
+    deg = [len(a) for a in adj]
+    two_m = sum(deg)
+    tot = {}
+    for v, c in enumerate(labels):
+        tot[c] = tot.get(c, 0) + deg[v]
+    order = list(range(len(adj)))
+    random.Random(seed).shuffle(order)
+    moved = True
+    while moved:
+        moved = False
+        for v in order:
+            links = {}
+            for u in adj[v]:
+                links[labels[u]] = links.get(labels[u], 0) + 1
+            here = to = labels[v]
+            tot[here] -= deg[v]
+            top = links.get(here, 0) * two_m - tot[here] * deg[v]
+            for c, k in links.items():
+                gain = k * two_m - tot[c] * deg[v]
+                if gain > top:
+                    to, top = c, gain
+            tot[to] += deg[v]
+            if to != here:
+                labels[v] = to
+                moved = True
+    return labels
 
 
 def modularity(edges, n, seeds=LOUVAIN_SEEDS):
@@ -483,15 +535,37 @@ def modularity(edges, n, seeds=LOUVAIN_SEEDS):
     return best_partition(edges, n, seeds)[0]
 
 
+def modularities(edges, n, seeds, finish):
+    """(plain Q, deciding Q): `modularity` twice over, or with `finish` the two maxima of best_partitions."""
+    if not finish:
+        return (modularity(edges, n, seeds),) * 2
+    plain, done = best_partitions(edges, n, seeds, True)
+    return plain[0], done[0]
+
+
 def t4_wiring_half(
-    n, m, *, xy, pops, kernel, beta, columns, seeds, louvain_seeds=LOUVAIN_SEEDS, pathway=None
+    n,
+    m,
+    *,
+    xy,
+    pops,
+    kernel,
+    beta,
+    columns,
+    seeds,
+    louvain_seeds=LOUVAIN_SEEDS,
+    pathway=None,
+    finish=False,
 ):
     """T4's wiring half (2.7) on caller-supplied substrate: per seed, Q (Louvain, max over restarts) of every
     arm at the same N and EXACTLY M edges. `kernel` is G4's tangential kernel (a callable on a distance array; `pathway` its per-cell form for a pooled record),
     `beta` G4's Part B2 value (0.0 = the clause reported untested). Returns {"refused": [...], "q": {arm:
     [Q per seed]}, "verdicts": {...}, "rule_credited": bool|None}. A refused RULE / RANDOM / RANDOM-SEQ arm refuses
     the half (rule_credited None); a refused attribution variant leaves its term NOT CLAIMED; IMPOSED is
-    reported and decides nothing, as does its report-only control IMPOSED-RANDOM. The caller runs ir1/ir2 first (t4_instruments_refuse)."""
+    reported and decides nothing, as does its report-only control IMPOSED-RANDOM. The caller runs ir1/ir2 first (t4_instruments_refuse).
+    `finish` (the larger-N row): every arm's deciding Q is the finished one, and three keys are added:
+    "plain" (q, verdicts, rule_credited without the step), "search_dependent" (names that differ between the
+    two) and "layer_claimed" (the layer term is MET both ways; A, 2026-12-22)."""
     # IMPOSED is a restricted arm: the caller declares its column mapping, and an undeclared one is
     # refused rather than degrading into a second copy of RULE (a G7 lens MINOR). `columns` is None
     # elsewhere as "no restriction"; here it is a missing declaration.
@@ -516,29 +590,46 @@ def t4_wiring_half(
         # candidate set and this control's do not (reviewer D; g4_part_e passes no pathway)
         "IMPOSED-RANDOM": dict(kernel=flat, pops=None, beta=0.0, columns=columns),
     }
-    q, refused, why = {}, [], {}
+    pairs, refused, why = {}, [], {}
+
+    def score(draw):
+        return [modularities(draw(s), n, louvain_seeds, finish) for s in seeds]
+
     for name, kw in arms.items():
         try:
-            q[name] = [
-                modularity(sample_exact_m(n, m, xy=xy, seed=s, **kw), n, louvain_seeds)
-                for s in seeds
-            ]
+            pairs[name] = score(lambda s, kw=kw: sample_exact_m(n, m, xy=xy, seed=s, **kw))
         except Infeasible as e:
             refused.append(name)
             why[name] = str(e)  # the sampler's own refusal text (reviewer A, 2026-12-21)
     try:
-        q["RANDOM"] = [modularity(random_graph(n, m, seed=s), n, louvain_seeds) for s in seeds]
-        q["RANDOM-SEQ"] = [modularity(random_seq(n, m, seed=s), n, louvain_seeds) for s in seeds]
+        pairs["RANDOM"] = score(lambda s: random_graph(n, m, seed=s))
+        pairs["RANDOM-SEQ"] = score(lambda s: random_seq(n, m, seed=s))
     except Infeasible:
-        refused += [a for a in ("RANDOM", "RANDOM-SEQ") if a not in q]
+        refused += [a for a in ("RANDOM", "RANDOM-SEQ") if a not in pairs]
+    plain, q = ({a: [p[i] for p in ps] for a, ps in pairs.items()} for i in (0, 1))
+    out = {"refused": refused, "why": why, "q": q, "verdicts": {}, "rule_credited": None}
+    if finish:
+        out["plain"] = {"q": plain, "verdicts": {}, "rule_credited": None}
+    if {"RULE", "RANDOM", "RANDOM-SEQ"} & set(refused):
+        return out  # the half is REFUSED, nothing is deleted
+    out.update(_t4_verdicts(q))
+    if finish:
+        out["plain"].update(_t4_verdicts(plain))
+        was, now = out["plain"]["verdicts"], out["verdicts"]
+        out["search_dependent"] = [k for k in now if now[k].met != was[k].met]
+        if out["rule_credited"] != out["plain"]["rule_credited"]:
+            out["search_dependent"].append("rule_credited")
+        out["layer_claimed"] = "layer" in now and now["layer"].met and was["layer"].met
+    return out
+
+
+def _t4_verdicts(q):
+    """{"verdicts", "rule_credited"} from {arm: [Q per seed]}."""
 
     def diff(a, b):
         return [x - y for x, y in zip(q[a], q[b], strict=True)]
 
-    out = {"refused": refused, "why": why, "q": q, "verdicts": {}, "rule_credited": None}
-    if {"RULE", "RANDOM", "RANDOM-SEQ"} & set(refused):
-        return out  # the half is REFUSED, nothing is deleted
-    out["verdicts"] = {
+    verdicts = {
         "RULE>RANDOM": judge("RULE vs RANDOM", diff("RULE", "RANDOM"), "superiority"),
         "RULE>RANDOM-SEQ": judge("RULE vs RANDOM-SEQ", diff("RULE", "RANDOM-SEQ"), "superiority"),
     }
@@ -548,11 +639,11 @@ def t4_wiring_half(
         ("layer", "NO-LAYER"),
     ):
         if ref in q:  # a refused variant leaves its term NOT CLAIMED (absent here)
-            out["verdicts"][term] = judge(f"RULE vs {ref}", diff("RULE", ref), "superiority")
-    out["rule_credited"] = t4_rule_credited(
-        out["verdicts"]["RULE>RANDOM"], out["verdicts"]["RULE>RANDOM-SEQ"]
-    )
-    return out
+            verdicts[term] = judge(f"RULE vs {ref}", diff("RULE", ref), "superiority")
+    return {
+        "verdicts": verdicts,
+        "rule_credited": t4_rule_credited(verdicts["RULE>RANDOM"], verdicts["RULE>RANDOM-SEQ"]),
+    }
 
 
 #: IR seeds (dev block, pre-registration 2.10): the planted / RANDOM pairs; RANDOM's TWIN draws from the
@@ -562,32 +653,45 @@ IR_TWIN_SEEDS = tuple(range(13240, 13248))
 NMI_BAR = 0.9  # CHOSEN, disclosed (2.7)
 
 
-def ir1(n, m, *, blocks, between=0.2, seeds=IR_SEEDS, louvain_seeds=LOUVAIN_SEEDS):
+def ir1(n, m, *, blocks, between=0.2, seeds=IR_SEEDS, louvain_seeds=LOUVAIN_SEEDS, finish=False):
     """IR1: a planted block model at the same N and M must beat RANDOM (gnm) by Part F's contrast AND its
-    Louvain partition must recover the plant (NMI >= NMI_BAR on EVERY seed). Fails -> T4 REFUSED."""
+    Louvain partition must recover the plant (NMI >= NMI_BAR on EVERY seed). Fails -> T4 REFUSED.
+    `finish`: the finished partitions decide, and the plain NMI and t are added as "plain"."""
     seeds, louvain_seeds = tuple(seeds), tuple(louvain_seeds)
     truth = list(np.arange(n) * blocks // n)
-    diffs, nmis = [], []
+    diffs, nmis = ([], []), ([], [])  # plain, deciding
     for s in seeds:
-        q_p, labels = best_partition(
-            planted_blocks(n, m, blocks=blocks, between=between, seed=s), n, louvain_seeds
+        found = best_partitions(
+            planted_blocks(n, m, blocks=blocks, between=between, seed=s), n, louvain_seeds, finish
         )
-        diffs.append(q_p - modularity(random_graph(n, m, seed=s), n, louvain_seeds))
-        nmis.append(nmi(truth, labels))
-    verdict = judge("IR1 planted vs RANDOM", diffs, "superiority")
-    return {"verdict": verdict, "nmi": nmis, "ok": verdict.met and min(nmis) >= NMI_BAR}
+        rand = modularities(random_graph(n, m, seed=s), n, louvain_seeds, finish)
+        for i, (q_p, labels) in enumerate(found):
+            diffs[i].append(q_p - rand[i])
+            nmis[i].append(nmi(truth, labels))
+    verdict = judge("IR1 planted vs RANDOM", diffs[1], "superiority")
+    out = {"verdict": verdict, "nmi": nmis[1], "ok": verdict.met and min(nmis[1]) >= NMI_BAR}
+    if finish:
+        out["plain"] = {"t": judge("IR1 plain", diffs[0], "superiority").t, "nmi": nmis[0]}
+    return out
 
 
-def ir2(n, m, *, seeds=IR_SEEDS, twin_seeds=IR_TWIN_SEEDS, louvain_seeds=LOUVAIN_SEEDS):
-    """IR2, the false-positive control: RANDOM against a RANDOM twin must NOT pass. Passes -> T4 REFUSED."""
+def ir2(
+    n, m, *, seeds=IR_SEEDS, twin_seeds=IR_TWIN_SEEDS, louvain_seeds=LOUVAIN_SEEDS, finish=False
+):
+    """IR2, the false-positive control: RANDOM against a RANDOM twin must NOT pass. Passes -> T4 REFUSED.
+    `finish`: as in ir1."""
     seeds, twin_seeds, louvain_seeds = tuple(seeds), tuple(twin_seeds), tuple(louvain_seeds)
-    diffs = [
-        modularity(random_graph(n, m, seed=s), n, louvain_seeds)
-        - modularity(random_graph(n, m, seed=t), n, louvain_seeds)
-        for s, t in zip(seeds, twin_seeds, strict=True)
-    ]
-    verdict = judge("IR2 RANDOM vs RANDOM twin", diffs, "superiority")
-    return {"verdict": verdict, "ok": not verdict.met}
+    diffs = [], []  # plain, deciding
+    for s, t in zip(seeds, twin_seeds, strict=True):
+        a = modularities(random_graph(n, m, seed=s), n, louvain_seeds, finish)
+        b = modularities(random_graph(n, m, seed=t), n, louvain_seeds, finish)
+        for i in (0, 1):
+            diffs[i].append(a[i] - b[i])
+    verdict = judge("IR2 RANDOM vs RANDOM twin", diffs[1], "superiority")
+    out = {"verdict": verdict, "ok": not verdict.met}
+    if finish:
+        out["plain"] = {"t": judge("IR2 plain", diffs[0], "superiority").t}
+    return out
 
 
 def ir3(n, m, *, blocks, seeds=IR_SEEDS, louvain_seeds=LOUVAIN_SEEDS):

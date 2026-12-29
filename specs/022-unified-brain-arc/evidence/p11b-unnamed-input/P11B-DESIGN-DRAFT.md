@@ -100,6 +100,11 @@ the rule's locality ("delegated", gradient-claim gate), which R1 does not change
 in the PR, not in the census. No new API is added: a named chat-side read sets `_ixn._g9_context = actor_context(actor)`
 itself.
 
+**Correction, dated 2026-12-23 (reviewer B, PR 171).** A named chat-side read must not install `actor_context(actor)`
+directly: that skips the mask that keeps chat from writing into a solved problem's grown units. It installs
+`Brain._g9_actor_context(actor, actor_context)`, the one home of that mask, the port's mask and the two refusals. What the
+first live caller owes is in `docs/handoff/BATTERY-OWED-f32.md`, row SOLVED-SYNC-GATE.
+
 ## 4. Reds and changed tests
 
 New file `tests/test_p11b_unnamed_input.py` (pool tier, private scratch brain, same helpers as

@@ -1,0 +1,58 @@
+"""Report only (design 1217 section 31): H01's STORED fold fits, scored once for the share of each form's held-out
+log-likelihood that comes from cells with no training edge. No refit. The spent record is read, never written.
+argv: h01 | planted <unit.json> (the check on an exposed planted unit; reads no H01 edge)."""
+import json, subprocess, sys
+from pathlib import Path
+SRC = Path("/home/user/sndl-g4b")
+sys.path.insert(0, str(SRC / "src"))
+import numpy as np
+from snn_data_lake.instruments import h01_distance_kernel as t3
+from snn_data_lake.instruments import h01_partb_tangential as pb
+EV = SRC / "specs/022-unified-brain-arc/evidence/g4-partb-f4"
+OUT, NPZ = EV / "h01-unlit-share.json", "/mnt/project-files/h01_c3_graph.npz"
+TOL = 1e-3  # nats, on scores near -5e5
+
+
+def score(pop, h, u):
+    d, tot = pb.f4_lat_centres(pop), {}
+    for fm in pb.KINDS:
+        full, unlit = 0.0, 0.0
+        for f in range(pb.K):
+            ntr, ktr, nte, kte = pb.f4_split(h.n_fold, h.k_fold, pb.K, f)
+            g = pb.shape(d, u["th_forms"][fm][f], fm)
+            a, r, _ = pb.f4_profile(ntr.astype(np.float64), ktr.astype(np.float64), g)
+            p, dark = pb.f4_p(a, r, g), ktr.sum((1, 2)) == 0
+            full += pb._ll(p, nte, kte)
+            unlit += pb._ll(p[dark], nte[dark], kte[dark])
+        if abs(full - u["forms"][fm]) > TOL:
+            sys.exit(f"STOP: seed {u['seed']} {fm}: {full} does not reproduce {u['forms'][fm]}")
+        tot[fm] = unlit
+    return tot
+
+
+if sys.argv[1] == "planted":
+    pop, u = pb.f4_load_pop(NPZ), json.loads(Path(sys.argv[2]).read_text())
+    truth = pb.F4_FIT_TWO if "W1" in sys.argv[2] else pb.F4_FIT_EXP
+    got = score(pop, pb.f4_build_hists(pop, u["seed"], truth, u["scale"], None), u)
+    assert all(abs(got[k] - u["forms_unlit"][k]) <= TOL for k in got), (got, u["forms_unlit"])
+    print("reproduces the unit's forms and forms_unlit", got)
+    sys.exit()
+
+git = lambda *a: subprocess.check_output(["git", "-C", str(SRC), *a], text=True).strip()
+assert sys.argv[1] == "h01" and not OUT.exists() and not git("status", "--porcelain")
+units = json.loads(pb.F4_H01_RECORD.read_text())["units"]
+assert [u["seed"] for u in units] == list(pb.SEEDS)
+z, sha = t3._verified(NPZ, None)
+pop = pb.make_pop_f4(t3.xyz_um(z["xyz_nm"]), z["layer"], z["sign"])
+rows = []
+for u in units:
+    un = score(pop, pb.f4_build_hists(pop, u["seed"], edges=(z["pre_idx"], z["post_idx"])), u)
+    lit = pb.form_gap(u, "exp") - (un["mix"] - un["exp"])
+    rows.append({"seed": u["seed"], "forms_unlit": un, "mix_minus_exp": pb.form_gap(u, "exp"), "mix_minus_exp_lit": lit})
+out = {
+    "scope": "REPORT ONLY (design 1217 section 31); the PASS and RECORD-f4-h01.json are unchanged",
+    "git_head": git("rev-parse", "HEAD"), "artifact_sha256": sha, "tolerance_nats": TOL, "units": rows,
+    "world2_sentence_may_apply": all(r["mix_minus_exp_lit"] >= pb.F4_FIT_GAP_MAX for r in rows),
+}
+OUT.write_text(json.dumps(out, indent=1) + "\n")
+print(json.dumps(out, indent=1))

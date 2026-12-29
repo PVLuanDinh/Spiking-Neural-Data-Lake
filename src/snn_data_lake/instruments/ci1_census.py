@@ -5,7 +5,7 @@
 
 An AST walk of engine/brain.py counts, per (enclosing function qualname, attribute), every touch of the four stores
 s3.8 rows 7-17 audit: the episode consolidator (`self._episode_consolidator`), the in-memory episodic store
-(`self._episodic`), the lake episode records (`save_episode` / `load_episodes` / `recall_episode_durable` and
+(`self._episodic`), the lake episode records (`save_episode` / `load_episodes` / `iter_episodes` / `recall_episode_durable` and
 `self._episode_window`) and `Brain.buffer`. Keyed by symbol, never by line number. The counts must equal EXPECTED, the
 census taken at this build (re-pinned in the CI1 A-section at the freeze head): a new reader, or a changed count for a
 symbol, reds it, and the row goes to SWITCH or STOP (s3.3).
@@ -16,7 +16,9 @@ import collections
 from pathlib import Path
 
 STORE_ATTRS = frozenset({"_episode_consolidator", "_episodic", "buffer", "_episode_window"})
-STORE_CALLS = frozenset({"load_episodes", "recall_episode_durable", "save_episode"})
+STORE_CALLS = frozenset(
+    {"iter_episodes", "load_episodes", "recall_episode_durable", "save_episode"}
+)
 BRAIN_SRC = Path(__file__).resolve().parents[1] / "engine" / "brain.py"
 
 #: taken on claude/project-thread-gseyoc after 0f6504e6 (CI1 driver); pinned again in the CI1 A-section
@@ -29,6 +31,13 @@ EXPECTED = {
     ("Brain._restore_episodes", "_episode_consolidator"): 3,
     ("Brain._restore_episodes", "_episode_window"): 1,
     ("Brain._restore_episodes", "load_episodes"): 1,
+    # 2026-12-24 (P4b part 2): the boot refills the recall store from the lake's episodes. A new writer, not a reader: chat and the percept route still read it, and
+    # neither feeds the grower directly. The percept route's recall adds to the action choice, so after
+    # a restart it can change the first actions, where the store used to start empty
+    ("Brain._restore_recall", "_episode_consolidator"): 2,
+    ("Brain._restore_recall", "_episode_window"): 1,
+    ("Brain._restore_recall", "_episodic"): 3,
+    ("Brain._restore_recall.lake", "iter_episodes"): 1,
     ("Brain._route_percept_to_action", "_episodic"): 2,
     ("Brain._sleep_tick", "_episode_consolidator"): 3,
     ("Brain._sleep_tick", "buffer"): 1,

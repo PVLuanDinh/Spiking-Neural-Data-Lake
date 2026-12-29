@@ -174,6 +174,35 @@ def test_capacity_problem_grows_until_solved_and_emits_one_solve(tmp_path):
     assert [r.problem_id for r in seen] == ["xor"]
 
 
+@pytest.mark.parametrize("scoped", (False, True))  # True: with G3 O4's scope stamp on both rows
+def test_a_linked_units_birth_row_names_its_um_per_step_source(tmp_path, monkeypatch, scoped):
+    from snn_data_lake.growth import growth_loop
+    from snn_data_lake.growth.grown_cascade import Link
+
+    tag = "assumed: a citation"
+    seen = []
+    monkeypatch.setattr(growth_loop, "check_wiring", lambda *a: seen.append(a[-2:]))
+    record = {"source": "part_b", "frame": "tangential", "um_per_step": 10.0}
+    learner = ScriptedLearner(["CAPACITY"], solve_after_units=2)
+    if scoped:
+        learner.birth_extra = lambda units: {u.unit_id: {"scope": ["c1d"]} for u in units}
+    loop, ledger = _loop(
+        tmp_path,
+        learner,
+        batch=2,
+        wiring_record=record | {"um_per_step_source": tag},
+    )
+    link = Link(0, 1, 0.8, 5, 50.0, 10.0)
+    plain = GrownUnit(0, (0.0,) * 4, 1.0, 12, 1, (0.0,))
+    linked = GrownUnit(1, (0.0,) * 4, 1.0, 12, 1, (0.0,), pre=(link,), depth=1, chain=7)
+    loop.source = lambda n: [plain, linked]
+    assert loop.run().state == "SOLVED"
+    rows = {r["unit_id"]: r for r in ledger.units()}
+    assert rows[1]["um_per_step_source"] == tag and "um_per_step_source" not in rows[0]
+    assert [rows[i].get("scope") for i in (0, 1)] == [["c1d"] if scoped else None] * 2
+    assert seen == [(10.0, tag)]
+
+
 def test_unsolvable_problem_pauses_at_the_budget_and_stays_open(tmp_path):
     # C8 (Codex b1 G3 #12): pause when the next WHOLE batch would exceed the budget, spend <= budget
     loop, _ = _loop(tmp_path, ScriptedLearner(["CAPACITY"]), batch=9)
@@ -1337,10 +1366,18 @@ def test_held_items_reads_each_taught_episode_through_the_given_pool_copy():
 
     problem, seed = tp.PROBLEMS["i.S0C0"], 9000
     (epoch,) = problem.teach_epochs(seed, 1)
-    seen = []
+    seen, snaps = [], []
 
     class Actor:
-        def read_held(self, turns, *, pool=None, return_neutered=False):
+        def snapshot(self):
+            snaps.append(object())
+            return snaps[-1]
+
+        def newest_label(self, episode):  # 2026-12-28, G5: no correction, so the taught label
+            return episode[-1].label
+
+        def read_held(self, turns, *, pool=None, return_neutered=False, snap=None):
+            assert snap is snaps[-1]  # one copy of the actor serves every read of a call
             seen.append((tuple(map(tuple, turns)), pool))
             k = (len(seen) - 1) % len(epoch)
             return epoch[k][-1].label if k != 2 else "not the label"
@@ -1351,7 +1388,7 @@ def test_held_items_reads_each_taught_episode_through_the_given_pool_copy():
     pool = object()
     out = gl.held_items(Owner(), problem, seed, pool=pool)
     assert out == tuple(k != 2 for k in range(len(epoch))) and len(out) == len(epoch)
-    assert all(p is pool for _, p in seen)
+    assert all(p is pool for _, p in seen) and len(snaps) == 1
     assert seen[0][0] == tuple((t.text, t.role, None) for t in epoch[0])
     gl.held_items(Owner(), problem, seed)
     assert seen[-1][1] is None  # the live reservoir, forked by the actor
@@ -1359,7 +1396,7 @@ def test_held_items_reads_each_taught_episode_through_the_given_pool_copy():
     left = []
 
     class Later(Actor):  # the posed side once it takes the join wrapper's keyword (PR 31)
-        def read_held(self, turns, *, pool=None, left_units=()):
+        def read_held(self, turns, *, pool=None, left_units=(), snap=None):
             left.append(left_units)
             return None
 
@@ -1398,3 +1435,16 @@ def test_no_growth_side_code_writes_a_posed_readers_line_set_at_an_admit():
                         stores.append((path.name, fn.name))
     assert stores == []
     assert readers == [("growth_loop.py", "emit_solved")]
+
+
+def test_a_fixed_schedule_refuses_diagnosis_and_a_served_sitting(tmp_path):
+    for name in "abc":
+        (tmp_path / name).mkdir()
+    with pytest.raises(ValueError, match="fixed_schedule"):
+        _loop(tmp_path / "a", ScriptedLearner(["CAPACITY"]), diagnosis=True, fixed_schedule=True)
+    learner = ScriptedLearner(["CAPACITY"])
+    learner.served = True
+    kw = {"diagnosis": False, "served": True, "epochs": 1}
+    _loop(tmp_path / "b", learner, **kw)
+    with pytest.raises(ValueError, match="fixed_schedule"):
+        _loop(tmp_path / "c", learner, **kw, fixed_schedule=True)

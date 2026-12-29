@@ -196,6 +196,12 @@ FORMS = (
 # READER_BAND_LIVE dormant). With the band unset the deposit is the derived form unchanged, so
 # section 2's derivation holds for every stack-ON read without a reader band; a read WITH a band
 # re-opens section 2 for that ratchet.
+# DATED 2026-12-15 (PR 93, T131 event reader, UNCERTIFIED; C+D read 15c889d6): re-pinned ca565629 ->
+# bbe55099. The ONLY form that moved is SpikingInteractionLearner._deposit: a None line (the event
+# reader's silent line) delivers no pre spike, adds 0.0 activity. Before it `float(None)` raised,
+# so no input that reached the old form contains None: for every read section 2 derived the deposit
+# is the same arithmetic. The new branch runs only on an event-code reader (reader_code, dormant on
+# the live home: READER_CODE_LIVE).
 # DATED 2026-12-21 (PR 125, G2 freeze battery red; A+B to re-open section 2 and confirm): re-pinned
 # ca565629 -> 9288bb20. Cause: G2's O-16 fold-6 one-composition refactor (09a68ecf9) moved the rule
 # bodies out of the pinned stabilize methods into HomeostaticPlasticityStack._post_ctx and
@@ -203,7 +209,10 @@ FORMS = (
 # live path the derivation is unchanged: stabilize = _post_ctx then E/I, Benna-Fusi, meta observe,
 # the same steps in the same order. learning_step (not in FORMS) now composes through _compose;
 # its parity with stabilize is pinned by tests/test_plasticity_one_composition.py.
-FORMS_DIGEST = "9288bb20597fcc17d5ff792a24f2f793eba261b22b8310f167518cb72d06501d"
+# DATED 2026-12-22 (landing batch 3: both changes above in one tree; C+D to confirm): 7a059d06. Read
+# form by form: _deposit is PR 139's (af0370f0), the two stabilize forms, _post_ctx and _compose are
+# PR 125's, every other form is as before. The two changes share no form, so both notes hold.
+FORMS_DIGEST = "7a059d06b0a1492f0d5e77108fdd7848ef6e78e9ab33db810d350300b10e9f66"
 
 
 def _forms_digest():

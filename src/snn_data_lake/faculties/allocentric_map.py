@@ -43,6 +43,8 @@ Deterministic (random.Random(seed)). ASCII output.
 import math
 import random
 
+from snn_data_lake.infra._mathutils import finite_nest
+
 # landmark record layout: name -> [x, y, valence, confidence, last_step]
 _X, _Y, _VAL, _CONF, _STEP = 0, 1, 2, 3, 4
 
@@ -89,6 +91,32 @@ class AllocentricMap:
         self.drift = [0.0, 0.0]  # accumulated dead-reckoning error (introspection only)
         self._step = 0  # internal time counter
         self.landmarks = {}  # name -> [x, y, valence, confidence, last_step]
+
+    STATE_FORMAT = "allocentric_map.v1"
+
+    def state_dict(self):
+        """The position estimate, its drift, the clock and the landmarks; the jitter stream
+        restarts from the seed."""
+        return {
+            "fmt": self.STATE_FORMAT,
+            "est": [float(v) for v in self.est],
+            "drift": [float(v) for v in self.drift],
+            "step": self._step,
+            "landmarks": {k: list(v) for k, v in self.landmarks.items()},
+        }
+
+    def load_state_dict(self, d):
+        """Restore `state_dict()`; False (unchanged) on another format or a bad value."""
+        if not isinstance(d, dict) or d.get("fmt") != self.STATE_FORMAT:
+            return False
+        est, drift, step, marks = (d.get(k) for k in ("est", "drift", "step", "landmarks"))
+        if not (finite_nest(est, 2) and finite_nest(drift, 2) and type(step) is int and step >= 0):
+            return False
+        if not isinstance(marks, dict) or not all(finite_nest(v, 5) for v in marks.values()):
+            return False
+        self.est, self.drift, self._step = list(est), list(drift), step
+        self.landmarks = {k: list(v) for k, v in marks.items()}
+        return True
 
     @property
     def position(self):

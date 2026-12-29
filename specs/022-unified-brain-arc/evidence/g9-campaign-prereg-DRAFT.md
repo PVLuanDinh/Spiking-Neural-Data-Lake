@@ -181,7 +181,11 @@ read, and not compared with a no-sleep twin" (FOLD1 finding 6).
     seeing the data.
 - **Contrasts and directions** (registered now; delta per contrast is OWED, section 6 item 4), in the fixed testing
   order of section 4.1:
-  - G-R9 (i): A0 > A5 on the problem(s) A5 fails (prospective). A0 > A6 is the P4d random-growth CONTROL contrast
+  - G-R9 (i): ~~A0 > A5 on the problem(s) A5 fails (prospective).~~ **DATED 2026-12-23: need, A0 > N0 and A0 > N0R, both.** Luan
+    ruled that the engine need not beat A5 to count as done ("The open question: no"; PLAN row G9's note, PR 173). A0 against A5 is
+    reported only while growth restarts the reader. This also governs every other line here that ties G-R9 (i) to A5: the set in
+    section 3.1's E1, leg L2 in section 4.1b, and the transport lapse, which now needs a failed **need** leg in a completed run of the
+    registered size. L2's new place in the testing order and its sizes are owed to C and D before the freeze. A0 > A6 is the P4d random-growth CONTROL contrast
     (POL:596-597; PLAN:2331 lists random growth in G-R9's control column), not G-R9 (i)'s own wording (Fold 1, C-m1).
   - G-R9 (ii), each attributed separately: A0 > A1, A0 > A2, A0 > A4, and the transport leg A0c > A3c / A0a > A3a
     (section 2.1's keep rule).
@@ -258,7 +262,7 @@ the shared A0, still far under .8), and the leg that misses sits at the cap with
 be filed a powered failure more often than a success. Two designs fix this; this draft picks **(ii), fixed-sequence**.
 
 - **The legs, in testing order** (K = 8 E1 legs; G-a and the damage checks are conditions, inside the simulation):
-  G-a (absolute solve, binomial) -> L1 A0 > A9 (G-b) -> **L2 A0 > A5, the named PRIMARY contrast** (G-R9 (i), the
+  G-a (absolute solve, binomial) -> L1 A0 > A9 (G-b) -> **L2 A0 > A5, the named PRIMARY contrast (superseded 2026-12-23 by need, see the contrast list)** (G-R9 (i), the
   owner's condition) -> L3 A0 > A6 -> L4 A0 > A1 -> L5 A0 > A2 -> L6 A0 > A4 -> L7 (vii) A0 vs A8-imp non-inferiority ->
   L8 transport, {A0c > A3c, A0a > A3a} at alpha_1/2 = .0151982 each (was .025), passing if either crosses (last, so its split passes no
   alpha onward). The order runs from the absolute gate, through the claim the engine exists for, to the attributions.
@@ -340,7 +344,7 @@ Per primary contrast, and then for the campaign:
 and the next campaign spends alpha_2. L2-L8 are NOT TESTED: section 4.1b's protections cover them (no NULL-RECORD, nothing deleted, transport not lapsed). One NULL-RECORD is written on the engine-floor axis (section 4.3) |
 | **NOT MET, powered** | decided only at a stop: a tested leg's boundary is not crossed (or futility taken) at a look whose mde <= delta at BOTH the pre-registered and the observed SD, or a G-R9 (iii)-(vi) count red fires, or (vii)'s powered superiority test of A8-imp over A0 fires. Legs after the failing one are NOT TESTED (section 4.1b) and carry no verdict | T117 stays OPEN (owner #6513, last section: only MET counts toward engine done): the measured failure is recorded, its
 NULL-RECORD written, and the engine routes to more work; a later G9 campaign spends the next alpha of the series (last section).
-Per part: an owner-drawn part is reverted, not claimed, owner decides; a decision-C part whose deciding test reds is deleted after its 10x re-test and the owner told; transport lapses only if G-R9 (i) fails or both forms' neuters are shown to change nothing by TOST at delta (section 2.1's keep rule; POL:595-600); a decision-C part is deleted only on its own TESTED, powered red, never on a NOT TESTED leg. Every null writes its NULL-RECORD |
+Per part: an owner-drawn part is reverted, not claimed, owner decides; a decision-C part whose deciding test reds is deleted after its 10x re-test and the owner told; transport lapses only if G-R9 (i) fails (since 2026-12-23: its need leg, never a tie or loss against A5) or both forms' neuters are shown to change nothing by TOST at delta (section 2.1's keep rule; POL:595-600); a decision-C part is deleted only on its own TESTED, powered red, never on a NOT TESTED leg. Every null writes its NULL-RECORD |
 | **INCONCLUSIVE (underpowered)** | the cap is reached, or futility read, with mde > delta | NOT a null (POL:971-974). The engine is NOT finished: T117 stays open, nothing is deleted, the mde is reported, and the owner decides whether to fund the powered count (ANSWERED 2026-10-29: funded; the campaign runs to
 its cap, last section). With the cap funded, an INCONCLUSIVE can arise only three ways: a VOID (contrast) leg with no preceding powered failure (row below); or, at
 the cap, the measured SD exceeds the
@@ -628,6 +632,10 @@ Section 4's paired SDs assume the new key; a pilot run on the old key is not a P
 - **C4. Seed constraint vs G3's guard.** `GrowthLoop.__init__` and `make_admission` refuse seeds outside G3's block
   9000-9999. G9's blocks are therefore CARVED INSIDE 9000-9999, disjoint from G3's own confirmatory and pilot seeds and
   from F32's probe seeds; the guard is not changed by this file. The integrator claims the carve on the board (item 12).
+  - **Dated line, 2026-12-24 (A and B agree; the old text stands).** G9's seeds are the listed seeds of 672000-735999 (every
+    64th number, `g9-seed-block-PROPOSAL-1224.md`). The guard is to take this block by name; G3's default guard stays 9000-9999 for every
+    other caller, and fixtures stay in 9900-9999. The keeper checks the board before any claim. R1.11's development block
+    ("inside the C4 carve") takes its own eight seeds from the same list.
 - **C5. Drift reads under the fork rule.** Section 3.3's probes run on a per-episode copy. Registered before data:
   drift probes run on a RESET copy (matching R1.2's posed rule), so drift reads the pool's structure and grown units
   across the three timepoints, not carried running state; a carried-state drift reading is out of scope for G9.
@@ -862,3 +870,81 @@ lines; whether it changes their answers is NOT YET MEASURED, since no learner so
 The lifting amendment for R1.21, R1.22, the T117a line (section 6 item 1, R1.1, R1.6), joins-off pilots, the
 retention endpoint (E-RET), the 2026-12-14 tie rule (presized twin = A5 / leg L2; cost leg C-COST) and decision 2 is
 `LIFTING-AMENDMENT-1214.md` in this folder. Until C and D confirm it, every line above stands as written.
+
+### R1.24 A8 is NOT TESTED on G9's signed growth source, dated 2026-12-28 (pre-data; confirmed by reviewers A and B, 2026-12-28)
+
+1. **Status.** A8 can't be read until G9's growth source gives units that a link can reach. It is held as R1.20 holds A7:
+   the campaign reports "wiring between grown units: not tested", never "makes no difference", and G-R9 (vii) stays not
+   tested.
+2. **Why.** A `column.v1` unit (S1's source) first fires at the last step of its window. Measured on fixture seed 9900: on
+   c1d all 135 windows are 4 and all 801 first spikes fall on the last step; on ii.twin all windows are 3 and all 270 do. An
+   arrival adds nothing in the step it lands, so no link acts inside another unit's window, and the imposed, random and
+   rule-drawn wirings give the same answers. M1 has not been measured.
+3. **What reopens it.** Before any A8 seed: the share of units with at least one taught text on which another unit fires at
+   least one step before the unit's own first spike, or before its window ends when it is silent
+   (`g9_wiring_freeze.reachable`). It is an upper bound: it takes any other unit as a possible source and leaves out the
+   link's delay, and a share above 0 doesn't show that the drawn links use it. So a share of 0 is enough to say "not run".
+   The smallest useful share, and the power check, are counted on the links each arm really draws that
+   can act, with their delays; the share is proposed from practice on spent seeds and signed by A and B.
+4. **When it is counted.** On one spent seed when M1 is registered, and again for each new growth source, `column.v2`
+   included.
+5. **The arms.** A8-imp, A8-rand and the drawn reference A8-rule are built and off (`g9_wiring_freeze.WIRING` is None).
+   A8-rule is drawn by our code from the measured distance rule, never grown; it decides nothing and never stands in for A0.
+   Owner: the thread that built them ("Build G9's wiring and freeze controls"). With no growth source with reachable units
+   planned by 2027-02-28, they are deleted, and the row still says "not tested". Attachment of units to the pool is a
+   different question, near A2, and would need its own row and name.
+
+### R1.25 Arms A2, A6, A9 and A0-shuf as built, dated 2026-12-28 (pre-data; ruled by reviewers A, B, C and D the same day)
+
+Built in `src/snn_data_lake/instruments/g9_feed_controls.py` (PR 229). No counted seed has been read. A rehearsal on the
+exposed fixture seed 9900 (c1d, one epoch per attempt) prompted point 4. Every line above stands except where a point here
+names it.
+
+1. **A2 is report-only, and N0R takes its place in G-R9 (ii)** (section 3.1, "A0 > A2"). A2's units are random ones that
+   each fire on as many taught texts as A0's unit at the same ordinal, on A0's own feed columns, so their drive norms are
+   equal unit by unit. `g3-growth-loop.md` (d3) makes the zero feed the deciding cut. A0 > N0R is the same test as in
+   G-R9 (i): it is counted once, and no leg or alpha is added. A2 needs no damage check. In section 4.1b leg L5
+   (A0 > A2) leaves the testing order; the other legs keep their order and their alpha, and K is one lower (7 where 4.1b
+   says 8, by this point alone).
+2. **A2 and A6 take one number from A0's search**: the firing count per unit, and the words per batch. A tie with A0 names
+   this as a possible reason. If A0 keeps every word in more than half of its batches (`every_word_batches`), a missing
+   A0 > A6 is INCONCLUSIVE for "the search matters".
+3. **A0-shuf permutes the reader's weights only**, each label neuron separately, over the input lines that a taught text
+   uses, by one named draw per seed. The grown units' input weights are fixed at birth, so the reader is the only trained
+   projection. A9 and A0-shuf are read from A0's own saved brain and are never taught.
+4. **A9 and A0-shuf are decided on answers limited to the labels of the taught texts** (`taught_score`). In the rehearsal
+   A0 answered 48 of 48 and A9 none, because an untrained reader answers with labels the problem never teaches; limited to
+   the two taught labels A9 had 28.
+   - Only the pick of the answer is limited. No weight, spike or lesson changes.
+   - A tied or silent read counts as a guess, 1 over the number of taught labels.
+   - The unlimited score is reported. A0 and every taught arm keep the full label set.
+   - For the damage check every neuter arm's limited score is reported too. If the two scales give different damage
+     verdicts, it goes to reviewers A and B before anything is called.
+5. **Owed before the freeze**: the power check of every line that uses A9 or A0-shuf, again, on spent seeds, with the SDs
+   of the limited score from the pilot. The SD is taken from the seeds and never replaced by a binomial: c1d's 48 taught
+   texts fall into four cells, and an untaught reader tends to answer a whole cell alike, so these scores may move in
+   steps of about 12. If delta or the seed count changes because of it, it goes to reviewers A and B before the freeze.
+
+### R1.26 Legs that can't be read leave the testing order, dated 2026-12-28 (pre-data; SIGNED by reviewers A and B at 0dcdbb710)
+
+1. **The rule (section 4.1b).** A leg declared NOT READ by a dated line written before any data, for a structural reason,
+   leaves the testing order before the freeze. The other legs keep their order and their full alpha. This never applies
+   after a seed is read, nor to a leg that failed or went VOID.
+2. **Out:**
+   - L5 (A0 > A2), by R1.25 (PR 229): the feed is tested by A0 > N0R instead.
+   - L6 (A0 > A4). On the signed pose the one return row listens for EXPLORE, which no problem teaches, so no answer reaches
+     a unit and A4 can't differ from A0 (measured on fixture seed 9900, c1d). No return row is added: on a one-turn problem a
+     return reaches only the next, unrelated lesson, and a judged read clears it first. L6 comes back with a problem where an
+     earlier answer matters to a later judged one.
+   - L7 (A0 against A8-imp), while A8 is held (R1.24).
+3. **Left:** L1, L2, L3, L4, L8, in that order, so K = 5 legs. L2 (need) is two contrasts that must both pass, A0 > N0 and
+   A0 > N0R, so p* is worked out from six: .8^(1/6) = .9635. The strictest leg (transport, at .0151982) then has the
+   multiplier 15.66 where nine contrasts gave 17.09. n0, the seed cap and the section 4.4 simulation are worked out again
+   from these before the freeze.
+4. **L1, L2 and L8 can't leave this way.** G9 can't freeze until transport is readable. The text door for that is built only
+   after G9's screen.
+5. **No credit for an unread part.** The claim sentence names each one and why, and never says "makes no difference".
+6. **The verdict.** Before the freeze the coordinator puts one question to Luan: may MET be claimed with the return path and
+   the wiring between grown units named as not tested? Until Luan says yes, a campaign in which every tested leg crosses
+   reads TESTED LEGS PASSED, which is not MET, and T117 stays open. If Luan says yes, it reads MET, and the sentence names
+   both untested parts in plain words.

@@ -954,3 +954,9 @@ count limit); a report-only IMPOSED-RANDOM control runs beside it; k = 8 stays p
 divisor of N >= 8 with k* - 1 >= 2 x dbar, the 2 chosen) is a labelled secondary that never decides. No other
 arm's draw changes (byte-identity red). Every other clause of 2.7 stands.
 
+## DATED PRE-DATA AMENDMENT 2026-12-22 (n) -- a finishing step for G4's larger-N row only (no T4 data read)
+
+Additive; pointer only. At N 25,000 networkx's Louvain stops early and IR1 fails (NMI 0.78). For that row alone, 2.7's
+estimator gains a default-off finishing step (`finish`), with the plain Q reported beside it, and IR1 and IR2 take fresh
+seeds. Text, tests and seeds: `evidence/g4-part-e/LARGER-N-ROW-DRAFT-1222.md` section 4b (A + B, 2026-12-22; C reads the
+scorer). Every N <= 4000 result is unchanged, and every other clause of 2.7 stands.

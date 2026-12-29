@@ -44,6 +44,7 @@ import random
 import zlib
 
 from snn_data_lake.faculties.grid_cells import GridCell
+from snn_data_lake.infra._mathutils import finite_nest
 
 
 def _pearson(a, b):
@@ -119,6 +120,47 @@ class GridPlaceMap:
         self.n_grid = len(self._cells)
         self._places = {}  # percept KEY (always str, see _key) -> {"template", "center", "n"}
         self._lattice = None  # cached decode lattice: (points, grid codes)
+
+    STATE_FORMAT = "grid_place_map.v1"
+
+    def state_dict(self):
+        """Every place cell: its template, field center and count."""
+        return {
+            "fmt": self.STATE_FORMAT,
+            "seed": self.seed,
+            "n_grid": self.n_grid,
+            "places": {
+                k: {
+                    "template": [float(v) for v in r["template"]],
+                    "center": list(r["center"]),
+                    "n": r["n"],
+                }
+                for k, r in self._places.items()
+            },
+        }
+
+    def load_state_dict(self, d):
+        """Restore `state_dict()`; False (unchanged) on another format, seed or grid, or a bad
+        place."""
+        if not isinstance(d, dict) or d.get("fmt") != self.STATE_FORMAT:
+            return False
+        if d.get("seed") != self.seed or d.get("n_grid") != self.n_grid:
+            return False
+        places = d.get("places")
+        if not isinstance(places, dict):
+            return False
+        for r in places.values():
+            if not (isinstance(r, dict) and type(r.get("n")) is int and r["n"] > 0):
+                return False
+            if not finite_nest(r.get("template"), self.n_grid):
+                return False
+            if not finite_nest(r.get("center"), 2):
+                return False
+        self._places = {
+            k: {"template": list(r["template"]), "center": list(r["center"]), "n": r["n"]}
+            for k, r in places.items()
+        }
+        return True
 
     # ---- grid population (rate + spiking readout) ----
     def grid_code(self, position):

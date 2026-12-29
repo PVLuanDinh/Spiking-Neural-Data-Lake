@@ -252,7 +252,23 @@ _OFF_CALL_SITES = {
         "writes; a writer submitted here would bypass the scope"
     ),
     ("snn_data_lake/infra/region_wiring.py", "parallel_overhead_s.once", "Thread"): "calibration",
+    # dated 2026-12-21 (reviewer C1, PR 102): the G3 (m) served sitting's scorer feed
+    ("snn_data_lake/instruments/engine_generation.py", "ServedFeed.__init__", "Thread"): (
+        "examinee scorer worker: runs the scorer's take, charges the in-memory budget B and "
+        "relays turns to main over queues; never touches the brain (main reads and teaches, on "
+        "an exam copy), so no persist=False brain's write can leave through it"
+    ),
+    # dated 2026-12-24 (landing batch 8, PR 174)
+    ("snn_data_lake/instruments/grow_on_failure.py", "sweep", "ThreadPoolExecutor"): (
+        "campaign driver: a thread waits for a child process per seed and writes its row file; "
+        "it runs no Brain, and each child runs its own in a throwaway home"
+    ),
     ("snn_data_lake/instruments/h01_partb_tangential.py", "_fan", "ThreadPoolExecutor"): "compute",
+    # dated 2026-12-28 (landing batch 20, PR 243): night practice in pieces
+    ("snn_data_lake/instruments/shared_home.py", "Pieces.__call__", "Thread"): (
+        "started inside the brain's own tick, inherits its scope, works on that brain only; "
+        "throwaway homes only (night_practice's pose refuses the live one)"
+    ),
     ("snn_data_lake/instruments/g11_scale_run.py", "spawn", "Thread"): (
         "drains a worker subprocess's stdout; the worker runs under its own scratch NORD_HOME with "
         "SNDL_LIVE_HOME_GUARD=1 (combined landing 2026-12-21)"
@@ -280,6 +296,10 @@ _OFF_CALL_SITES = {
     # the landing's phase-b kernel moved tick()'s pools into _tick_phases (compose 2026-12-14)
     ("snn_data_lake/reservoir/kernel_tick.py", "KernelTick._tick_phases", "ThreadPoolExecutor"): (
         "compute; pool created per call inside the calling Brain method"
+    ),
+    # G11 fast restart (2026-12-21): the table check's edge digests, hashed per slice on threads
+    ("snn_data_lake/reservoir/recurrent_pool.py", "_add_edges", "ThreadPoolExecutor"): (
+        "compute; hashes bytes it is handed, never reads or writes the home"
     ),
     ("snn_data_lake/substrate/binlog.py", "main", "Thread"): "self-check",
     ("snn_data_lake/substrate/home.py", "main", "Thread"): "self-check",

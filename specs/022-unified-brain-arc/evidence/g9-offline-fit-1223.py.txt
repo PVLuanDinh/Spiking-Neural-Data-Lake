@@ -1,0 +1,79 @@
+"""Offline checks on the recorded lines (rec.py). Usage: fit.py DIR. Weights live here only; no brain is taught.
+A: is there ANY weight setting with |w| <= w_max that gets every taught, validation and held-out item right, by margin
+   m_r? (LP; every weight setting is allowed, so infeasible = no teaching can do it.)
+B: weights fitted on the 32 taught items only (max-margin, ridge), scored on the 12 held-out items.
+A0: the same rule, with nine of A0's units added before each attempt after the first.
+R: the reader's own rule (label_margin_v1, real start weights, real item order, band, 25-epoch attempts, stop when all
+   validation items are right), run on the recorded lines with the units fixed. Added by the author."""
+import sys, json, math, random
+import numpy as np
+from scipy.optimize import linprog, nnls
+D = sys.argv[1]; SEEDS = range(9900, 9908)
+def mat(rows, key): return np.array([[c == "1" for c in r[key]] for r in rows], float)
+def lp(X, Y, c, wmax, mr):
+    """max margin over 3 weight rows: GREET, GOAL, and one row standing for the 7 unused labels (they share every
+    constraint, so one row loses nothing). Returns the largest margin in units
+    of the reader's own floor, m_r x active lines (1 or more = the floor can be met everywhere; 0 = no weights exist)."""
+    n, d = X.shape; rows = []
+    for x, y in zip(X, Y):
+        x = x / (mr * x.sum())
+        for k in (0, 1, 2):
+            if k == y: continue
+            r = np.zeros(3 * d + 1); r[k * d:(k + 1) * d] = c * x; r[y * d:(y + 1) * d] -= c * x; r[-1] = 1; rows.append(r)
+    cost = np.zeros(3 * d + 1); cost[-1] = -1
+    s = linprog(cost, A_ub=np.array(rows), b_ub=np.zeros(len(rows)), bounds=[(-wmax, wmax)] * (3 * d) + [(0, None)], method="highs")
+    assert s.status == 0, s.message
+    return s.x[-1]
+def maxmargin(X, s):
+    A = np.vstack([(X * s[:, None]).T, np.ones(len(X))]); b = np.zeros(A.shape[0]); b[-1] = 1
+    a, _ = nnls(A, b, maxiter=20000); r = A @ a - b
+    if -r[-1] < 1e-9: return None
+    return (X * s[:, None]).T @ a
+def ridge(X, s, lam=1.0): return X.T @ np.linalg.solve(X @ X.T + lam * np.eye(len(X)), s)
+def order(rows, seed, epochs):
+    rng = random.Random(seed); t = [i for i, r in enumerate(rows) if r["split"] == "teach"]
+    for _ in range(epochs): yield rng.sample(t, len(t))
+def rule(o, rows, X, seed, per, cap_epochs=400, grown=None):
+    """label_margin_v1 on bare arrays: wrong -> +lr e on the taught row, -lr e on the answer; right by < m_r -> + only."""
+    lab = o["labels"]; W = np.array(o["w0"]); c, mr, band = o["kernel"], o["m_r"], o["w_max"]
+    y = [lab.index(r["label"]) for r in rows]; act = [np.flatnonzero(x) for x in X]
+    step = mr / c  # reader_d1 is per active line (lr x c x c), and one deposit moves an active line by lr x c
+    ans = lambda i: int(np.argmax([math.fsum(W[k, act[i]] * c) for k in range(len(lab))]))
+    va = [i for i, r in enumerate(rows) if r["split"] == "validation"]; fu = [i for i, r in enumerate(rows) if r["split"] == "future"]; te = [i for i, r in enumerate(rows) if r["split"] == "teach"]
+    out = {"stop": None}
+    for e, od in enumerate(order(rows, seed, cap_epochs), 1):
+        if grown is not None and e > per and (e - 1) % per == 0:  # A0: one attempt first, then a batch before each attempt
+            out["units"] = 9 * ((e - 1) // per); act = [np.flatnonzero(x) for x in grown[(e - 1) // per - 1]]
+        for i in od:
+            dr = np.array([math.fsum(W[k, act[i]] * c) for k in range(len(lab))]); a = int(np.argmax(dr)); t = y[i]
+            if a == t and dr[t] - max(v for k, v in enumerate(dr) if k != t) >= mr * len(act[i]): continue
+            for k, g in ((t, 1),) + (((a, -1),) if a != t else ()):
+                p = W[k, act[i]]; q = p + g * step; W[k, act[i]] = np.sign(q) * np.minimum(np.abs(q), np.maximum(band, np.abs(p)))
+        if out["stop"] is None and e % per == 0 and all(ans(i) == y[i] for i in va):
+            out["stop"] = e // per; out["future_at_stop"] = sum(ans(i) == y[i] for i in fu)
+            if grown is not None: break
+    out["future_at_cap"] = sum(ans(i) == y[i] for i in fu); out["teach_at_cap"] = sum(ans(i) == y[i] for i in te)
+    if out["stop"] is None: out["future_at_stop"] = out["future_at_cap"]
+    return out
+res = []
+for rl in ("xor2", "xor3", "easy"):
+    for s in SEEDS:
+        o = json.load(open(f"{D}/{s}-{rl}.json")); assert o["teaches"] == 0; rows = o["items"]
+        for key in ("none", "real", "plant"):
+            X = mat(rows, key); Y = np.array([0 if r["label"] == rows[0]["label"] else 1 for r in rows]); sg = np.where(Y == 0, 1.0, -1.0)
+            tr = np.array([r["split"] == "teach" for r in rows]); fu = np.array([r["split"] == "future" for r in rows])
+            seen = {}; clash = 0
+            for r in rows: clash += seen.setdefault(r[key], r["label"]) != r["label"]
+            q = {"rule": rl, "seed": s, "units": key, "fired": int(sum(r.get(key + "_fired", 0) > 0 for r in rows)), "codes": len({r[key] for r in rows}), "clash": clash, "rank": int(np.linalg.matrix_rank(X)),
+                 "A_all": round(lp(X, Y, o["kernel"], o["w_max"], o["m_r"]), 2), "A_taught": round(lp(X[tr], Y[tr], o["kernel"], o["w_max"], o["m_r"]), 2)}
+            w = maxmargin(X[tr], sg[tr])
+            q["B_mm"] = None if w is None else int((sg[fu] * (X[fu] @ w) > 0).sum())
+            if w is not None:  # margin at the weight limit: rows +-w scaled so max|w| = w_max
+                q["B_mm_margin"] = round(2 * o["w_max"] / np.abs(w).max() * o["kernel"] * (sg[tr] * (X[tr] @ w) / X[tr].sum(1)).min() / o["m_r"], 1)
+            w = ridge(X[tr], sg[tr]); q["B_ridge"] = int((sg[fu] * (X[fu] @ w) > 0).sum()); q["B_ridge_taught"] = int((sg[tr] * (X[tr] @ w) > 0).sum())
+            q["R25"] = rule(o, rows, X, s, 25)
+            if key == "none" and rl != "easy":
+                G = [np.array([[c == "1" for c in r["grown"][k]] for r in rows], float) for k in range(15)]
+                q["A0"] = rule(o, rows, X, s, 25, grown=G); q["A0"].setdefault("units", 0)
+            if rl == "xor2" and key == "none": q["R1"] = rule(o, rows, X, s, 1)
+            res.append(q); print(json.dumps(q), flush=True)

@@ -63,6 +63,8 @@ from snn_data_lake.instruments.inseparable_mapping import _bucket as bucket
 from snn_data_lake.instruments.inseparable_mapping import _incumbent as incumbent
 from snn_data_lake.instruments.inseparable_mapping import label_xor as label_xor_ii
 from snn_data_lake.readout.taught_problems import (
+    C1DW,
+    C1DW_WORDS,
     COMBO_FAMILIES,
     COMBOS,
     CUE,
@@ -237,6 +239,16 @@ def witness_units(problem):
         f = COMBO_FAMILIES["c1d"]
         text = combo_text("c1d", (1, 1, 0, 0))
         w = _indicator([(f["P"][1], text), (f["Q"][1], text)])
+    elif (
+        problem == C1DW
+    ):  # G4 T2 r7: two (p, q) CELL detectors, (1, 1) and (0, 0), both of label GREET
+        return tuple(
+            ThresholdUnit(
+                _indicator([(C1DW_WORDS[s][k], combo_text(C1DW, (k, k, 0, 0, 0))) for s in "PQ"]),
+                1.5,
+            )
+            for k in (1, 0)
+        )
     else:
         raise ValueError(f"no witness for {problem!r}")
     return ThresholdUnit(w, 0.5), ThresholdUnit(w, 1.5)

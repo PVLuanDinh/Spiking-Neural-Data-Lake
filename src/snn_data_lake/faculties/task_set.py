@@ -65,6 +65,7 @@ reward) with a measured switch cost -- not executive control, insight, or task u
 
 import random
 
+from snn_data_lake.infra._mathutils import finite_nest
 from snn_data_lake.plasticity.r_stdp import RSTDPNeuron
 
 
@@ -150,6 +151,36 @@ class TaskSetLayer:
         self._t = 0
 
         self.last_switch_cost = 0.0
+
+    STATE_FORMAT = "task_set.v1"
+
+    def state_dict(self):
+        """The shifter's weights, the set in force and the good-time conflict mean; the rule
+        matrices come from the seed, the working-memory pool re-settles."""
+        return {
+            "fmt": self.STATE_FORMAT,
+            "shape": [self.n_sets, self.n_in, self.n_actions],
+            "w": [float(v) for v in self._shifter.w],
+            "active": int(self._active),
+            "good_n": int(self._good_conflict._n),
+            "good_mean": float(self._good_conflict._mean),
+        }
+
+    def load_state_dict(self, d):
+        """Restore `state_dict()`; False (unchanged) on another format or shape, or a bad value."""
+        if not isinstance(d, dict) or d.get("fmt") != self.STATE_FORMAT:
+            return False
+        if d.get("shape") != [self.n_sets, self.n_in, self.n_actions]:
+            return False
+        w, active, n, m = (d.get(k) for k in ("w", "active", "good_n", "good_mean"))
+        if not (finite_nest(w, self.n_sets) and finite_nest(m)):
+            return False
+        if not (type(active) is int and 0 <= active < self.n_sets and type(n) is int and n >= 0):
+            return False
+        self._shifter.w = [float(v) for v in w]
+        self._active = active
+        self._good_conflict._n, self._good_conflict._mean = n, float(m)
+        return True
 
     @property
     def active_set(self):

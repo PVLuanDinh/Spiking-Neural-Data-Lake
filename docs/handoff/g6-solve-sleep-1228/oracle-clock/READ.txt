@@ -1,0 +1,10 @@
+12201 clock 33 72 oracle 38 72 nights/parts/presentations/sleep (37, 74, 2800, 459) (37, 74, 2800, 459) equal True moved 9 unfinished 0
+12202 clock 39 72 oracle 36 72 nights/parts/presentations/sleep (36, 72, 2720, 453) (36, 72, 2720, 453) equal True moved 9 unfinished 0
+12203 clock 34 72 oracle 34 72 nights/parts/presentations/sleep (36, 72, 2800, 460) (36, 72, 2800, 460) equal True moved 9 unfinished 0
+12204 clock 45 72 oracle 46 72 nights/parts/presentations/sleep (36, 72, 2800, 459) (36, 72, 2800, 459) equal True moved 9 unfinished 0
+12205 clock 42 72 oracle 37 72 nights/parts/presentations/sleep (36, 72, 2720, 452) (36, 72, 2720, 452) equal True moved 9 unfinished 0
+12206 clock 40 72 oracle 36 72 nights/parts/presentations/sleep (36, 72, 2720, 452) (36, 72, 2720, 452) equal True moved 9 unfinished 0
+12207 clock 42 72 oracle 43 72 nights/parts/presentations/sleep (37, 74, 2800, 456) (37, 74, 2800, 456) equal True moved 9 unfinished 0
+12208 clock 45 72 oracle 43 72 nights/parts/presentations/sleep (37, 74, 2800, 458) (37, 74, 2800, 458) equal True moved 9 unfinished 0
+clock pooled 0.5555555555555556 oracle 0.5434027777777778
+Contrast(name='oracle > clock', diffs=(0.06944444444444448, -0.04166666666666663, 0.0, 0.01388888888888884, -0.06944444444444453, -0.05555555555555558, 0.01388888888888884, -0.02777777777777779), t=-0.7567172755120847, fpr=0.0625, degenerate=False, met=False)

@@ -135,3 +135,32 @@ composite rows: budget_for/baseline byte-identical to the pre-change functions o
   must refuse any ledger that holds a composite row. This is not built: (h)'s read has no runner yet.
 - B note for G5's amendment: if a member never solves, every later open on that ledger is refused for its life.
   This is accepted (sec 5.7), and G5's counted amendment must name it.
+
+## 8. Compose-kind guards (G2 amendment 2.19 r2, docs PR 92 bb85cc952; assigned to G3 by 2.19.7 item 3)
+
+- `Ledger._compose_parts(pid)` returns a registered problem's `parts` when its kind is `compose`, else None.
+- **COMPOSE_AS_PART:** `open_composite` refuses a compose id as a part.
+- **COMPOSE_PARTS:** `open_composite` refuses a compose Q whose parts differ from its own `parts`, in order.
+- **COMPOSE_SOLO:** `budget_for`, and so `open_problem`, refuse an unopened compose id outside a composite. An
+  already-opened compose Q's `open_problem` is a no-op.
+- **2.19.7 item 2:** a compose problem's spend never enters 2.7's baseline. It is left out of the composite's summed
+  entry and of any plain entry, and a solved compose Q alone is not a positive-spend solve.
+- **Unchanged:** ledgers without compose ids behave as before (reds C1-C12 still pass).
+- **Reds:** tests/test_g3_compose_guards.py G1-G8. Intents were committed before the build. The compose kind is not
+  registered in this tree yet, so a stand-in registered under a test id plays it.
+- **Not G3's:** the posed-side bind guard and the posed-side refusal of a compose part (2.19.8 item 1), the engine
+  pairing refusals (2.19.8 item 7), and the 2.19.8 preflight red that waits for every guard. These belong to the
+  posed-path, G10 and G2 owners.
+
+### 8.1 As-built read (lenses A and B, 2026-12-15; both CONFIRM WITH CHANGES, folded)
+
+- **B: the positive-solve test counts a compose Q.** Item 2 keeps compose spend out of the BASELINE only. Excluding
+  Q from `_positive_solve_exists` would have let a plain problem open at `first` once Q alone had solved. Red g7 is
+  flipped to the opposite expectation, on the lenses' ruling, before any data. Intents are in their own commit.
+- **A1: no G3 attempt and no K.** `new_teaching` on a compose id, and `GrowthLoop` constructed for one, raise
+  COMPOSE_NO_ATTEMPT (reds G9, G10).
+- **A3:** static red G11: no id in `CANONICAL_PROBLEMS` is compose.
+- **A2: "never an (h)/beta seed" holds through (h) point 10.** (h)'s runners must refuse any ledger with a composite
+  row. That condition is owed, not built, because (h) has no runner yet.
+- **A4:** once cq.and and cq.null are registered by the 2.19 build, G1-G11 are owed again on the real ids, replacing
+  the stand-in. Owner: whoever lands the registration, run against this file.

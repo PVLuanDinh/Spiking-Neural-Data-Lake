@@ -1,0 +1,46 @@
+"""Why the P-EY twin missed live's cuts (amendment M's owed row; A and B, 2026-12-28). The census CLI, unchanged, run
+for one ey_sabotage arm with two wrappers from outside. For the named refits it prints whether the growth gate let
+the refit change the model, and how many units each prune call could cut. No score is read or printed.
+
+  python trace_twin.py.txt TRACE_OUT LIVE_RECORD TICK[,TICK] -- <census CLI arguments>
+"""
+
+import json
+import runpy
+import sys
+from pathlib import Path
+
+from snn_data_lake.growth.neurogenesis_engine import NeurogenesisSelfImprove
+from snn_data_lake.growth.ng_snn import NGSNN
+
+out, live, ticks = Path(sys.argv[1]), sys.argv[2], {int(t) for t in sys.argv[3].split(",")}
+cuts = {t: n for _, t, n in json.loads(Path(live).read_text(encoding="utf-8"))["ey_cuts"]}
+rows, now = [], []
+refit, prune = NeurogenesisSelfImprove._refit, NGSNN.prune_unearned
+
+
+def traced_refit(self, *a, **k):
+    tick, before = int(self.ticks), self._model
+    now[:] = []
+    result = refit(self, *a, **k)
+    if tick in ticks:
+        opened = self._model is not before
+        rows.append({"tick": tick, "live_cut": cuts[tick], "gate_opened": opened, "calls": [*now]})
+    return result
+
+
+def traced_prune(self, X, y, tol=0.0, protect=()):
+    units = 0 if self.W is None else int(self.W.shape[0])
+    may = min(units - len(set(protect)), units - 1)
+    cut = prune(self, X, y, tol=tol, protect=protect)
+    now.append({"units": units, "protected": len(set(protect)), "may_cut": max(0, may), "cut": cut})
+    return cut
+
+
+NeurogenesisSelfImprove._refit, NGSNN.prune_unearned = traced_refit, traced_prune
+sys.argv = ["sleep_pruner_census", *sys.argv[sys.argv.index("--") + 1 :]]
+try:
+    runpy.run_module("snn_data_lake.instruments.sleep_pruner_census", run_name="__main__")
+finally:
+    out.write_text(json.dumps(rows, indent=1), encoding="utf-8")
+    print(json.dumps(rows))

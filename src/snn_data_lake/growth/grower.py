@@ -57,7 +57,7 @@ PLACEMENT_SOURCE = "provisional: G7 D6 fixture site; density assumed, not measur
 PERCEPT_SITE = (0.5 / 14, 1.5 / 4)  # the ('sp', 'alar') cortex cell every fixture caller uses
 PERCEPT_CENTRE_UM = (0.0, 0.0)
 #: the dated expiry of the provisional placement and of the legacy migration path (D-716's renewed date)
-PROVISIONAL_EXPIRES = "2026-12-31"
+PROVISIONAL_EXPIRES = "2027-01-31"  # was 2026-12-31 (A+B 2026-12-23)
 
 
 class AdmissionRefused(RuntimeError):
@@ -1175,6 +1175,7 @@ VALUES_KIND = "taught_values_change"
 #: a taught batch taken out by guard 2 (reason, unit ids, whether the learner's segment was put back)
 REFUSAL_KIND = "taught_refusal"
 TRIAL_KIND = "taught_trial_refused"  # an ordinary failed trial: the problem stays open
+_ROW_ONLY = ("max_abs_out", "backstop_scope_skips")  # on the commit row, never in the close body
 COMMIT_KIND = "taught_commit"  # a committed trial, with the new problem's report-only reads
 BLOCKED_KIND = "taught_blocked"  # the end-of-run disposition "blocked by retention" (amendment (i))
 HELD_ADDED_KIND = "taught_held_added"  # a re-pose that names MORE held problems: their baselines
@@ -1191,6 +1192,10 @@ BACKSTOP_KIND = "taught_backstop"  # the grower's own silent check fired on a un
 SOLVE_SNAPSHOT_KIND = "taught_solve_snapshot"
 SOLVE_SNAPSHOT_READER = "held_read: taught split item by item, route_text, learning off"
 DRY_KIND = "taught_source_exhausted"  # the run ended because the source had no batch to give
+#: guard 4's taught form refused a source's reported evaluations (DESIGN-1221 D2; r2, lens A 7): the
+#: search ran and its count cannot be paid (G7 refutation 1), so the refusal leaves this row, written
+#: before any birth or spend row; `reported` is the count's repr. Nothing reads it back.
+COUNT_KIND = "taught_count_refused"
 #: the birth fields of a taught unit that never change after admission (`out` learns; `active` falls on a
 #: silence or retire). `threshold` is one of them (A+B ruling 2026-12-05): no code path moves a grown unit's
 #: threshold after birth, and grown_code already refuses a restored unit whose threshold differs from its
@@ -1218,6 +1223,7 @@ class Held:
     read: object
     texts: tuple = ()
     assert_silent: bool = True
+    item: tuple | None = None  # (problem id, seed), where the limited check can read it (row G11)
 
 
 def _held_state(learner):
@@ -1246,6 +1252,25 @@ def _birth_bytes(row):
     unit's link fields are part of them."""
     keys = TAUGHT_BIRTH_FIELDS + tuple(k for k in LINK_BIRTH_FIELDS if k in row)
     return json.dumps({f: row[f] for f in keys}, sort_keys=True).encode()
+
+
+def _retire_readers(segment, ids):
+    """The closed-mask rule at a taught retire (GROWN-CASCADE-DESIGN-1205 section 7;
+    one-grower-t6c-unbuilt-DESIGN-1221.md D4): the units of `segment` outside `ids` whose links name a
+    unit in `ids`. A retire takes a unit OUT, so a reader left behind (active or not) would hold a
+    dangling link: no retire row is written while this is not empty."""
+    ids = set(ids)
+    return sorted(
+        u.unit_id for u in segment if u.unit_id not in ids and any(lk.source in ids for lk in u.pre)
+    )
+
+
+def _left_behind(segment, ids):
+    """(held, readers) at a taught retire (DESIGN-1221 r2, lens A 1): the units of `ids` still in
+    `segment`, and its units outside `ids` that link to one (`_retire_readers`). A retire row is
+    true only when both are empty: the units really left, and nothing left behind reads them."""
+    ids = set(ids)
+    return sorted(u.unit_id for u in segment if u.unit_id in ids), _retire_readers(segment, ids)
 
 
 def _door_discard(exc):
@@ -1284,6 +1309,10 @@ class Grower:
         self.posed = {}  # taught problem id -> its pose row (unit_arm, k, batch, values)
         self._held = {}  # taught problem id -> its held problems' reads, baseline and boundary state
         self._running = None  # the held problem whose loop Grower.run is running now
+        # G6 (c): told when a grow loop solves its problem, after the save; given to each loop posed without its own
+        # (P3, dated 2026-12-28: set by the harness's solve arm only; owner = thread "Let solved problems ask for
+        # sleep"; expires 2027-02-28. A problem marked solved without a loop, as G9's `_g9_apply_source` does, is not told.)
+        self.solved_sink = None
 
     @classmethod
     def over_ledger(cls, ledger):
@@ -1293,6 +1322,7 @@ class Grower:
         grower.percept, grower.problems, grower.posed, grower._ledger = None, {}, {}, ledger
         grower._held = {}
         grower._running = None
+        grower.solved_sink = None
         return grower
 
     @property
@@ -1313,8 +1343,12 @@ class Grower:
 
     def _refuse_live_home(self):
         """No taught loop is built and no taught row written on the LIVE home's lake (keyed on the
-        ledger's lake path, like the percept slot) until T6c's guard routing lands and the owner has
-        said yes. Checked in `pose_arm`, the one constructor, so no entry point goes around it."""
+        ledger's lake path, like the percept slot) until the owner's yes to the WHOLE live-lift ask of
+        one-grower-t6-fold-1205.md sections 13 and 15 and its later lines (the binding taught retention
+        read, the Brain retire op, the four row kinds of section 13 and the taught kinds added since,
+        the boot-time guard, whether percept grows on a VOID live home, ...). One-grower-t6c-unbuilt-
+        DESIGN-1221.md D1 and D2 close only the guard map's L and 4 rows (r2, lens A 2). Checked in
+        `pose_arm`, the one constructor, so no entry point goes around it."""
         from snn_data_lake.substrate.home import LiveHomeRefused, assert_not_live_home
 
         try:
@@ -1340,6 +1374,8 @@ class Grower:
             raise AdmissionRefused(
                 "a values change needs a ledger, its dated amendment note and the amendment's record"
             )
+        if ledger.flat_first():  # G3 amendments (n), (p): beta never enters a marked ledger
+            raise AdmissionRefused(f"no values change on a {ledger.flat_rule()} ledger ((n), (p))")
         self._refuse_live_home()
         rows = [r for r in ledger.events() if r.get("kind") in (POSE_KIND, VALUES_KIND)]
         if not rows:
@@ -1374,6 +1410,8 @@ class Grower:
             )
         if loop.problem_id in self.problems:
             raise AdmissionRefused(f"problem {loop.problem_id!r} is already held by the grower")
+        if loop.solved_sink is None:
+            loop.solved_sink = self.solved_sink
         self.problems[loop.problem_id] = loop
 
     def pose_arm(
@@ -1388,12 +1426,19 @@ class Grower:
         held=None,
         report=None,
         claimed=False,
+        keep_trial=False,
         **loop,
     ):
         """One-grower T6b: build a taught problem's loop HERE, on the grower's own ledger, and hold it. The
         batch is `column_batch.batch_size(unit_arm, k)`; `loop` carries GrowthLoop's other arguments. The
         first pose writes one `taught_pose` row; a later pose naming another arm or k is refused. Every
-        admission re-reads the grower's growth state first (`_require_open`)."""
+        admission re-reads the grower's growth state first (`_require_open`). The percept guards' taught
+        forms (one-grower-t6c-unbuilt-DESIGN-1221.md D1, D2): the grower gates every batch's labels itself
+        and mints the ticket the learner spends; a source's reported evaluations are a non-negative int,
+        else the batch is refused with one `taught_count_refused` row (r2) and nothing paid.
+        `keep_trial` (night practice in pieces): an unfinished trial's units are not retired but taken up
+        again in a new trial, as they were born."""
+        from snn_data_lake.gates.unit_label_gate import require_admissible
         from snn_data_lake.growth.growth_loop import GrowthLoop
 
         ledger = self.ledger
@@ -1410,7 +1455,19 @@ class Grower:
         }
         if loop.get("presize") is not None:  # G9 arm A5: recorded, so a re-pose must name it again
             entry["presize"] = loop["presize"]
-        want = {**entry, "presize": loop.get("presize")}
+        if loop.get("attempt_first"):  # row G9's order: recorded for the same reason
+            if held:  # a trial opens on a grown batch; an attempt with none is unruled
+                raise AdmissionRefused(
+                    "G9_ATTEMPT_FIRST_HELD: attempt_first is posed without held="
+                )
+            entry["attempt_first"] = True
+        if loop.get("fixed_schedule"):  # G9: a passed check ends nothing; recorded likewise
+            if held:  # a held trial commits a solve; here no pass is one: unruled
+                raise AdmissionRefused(
+                    "G9_FIXED_SCHEDULE_HELD: fixed_schedule is posed without held="
+                )
+            entry["fixed_schedule"] = True
+        want = {**{f: None for f in ("presize", "attempt_first", "fixed_schedule")}, **entry}
         rows, was = (
             [],
             None,
@@ -1423,16 +1480,16 @@ class Grower:
         if rows and was != want:
             raise AdmissionRefused(
                 f"problem {problem_id!r} was posed as {was}: a re-pose names the same arm, k and values "
-                "(and presize)"
+                "(and presize, attempt_first, fixed_schedule)"
             )
 
         closed = self.taught_closed(problem_id)
         if closed is not None:
             raise TaughtRefused(closed)
         self._recover_commit_rows(problem_id, learner)
-        self._finish_trials(problem_id, tuple(learner.segment))
+        kept = self._finish_trials(problem_id, tuple(learner.segment), keep_trial)
         self._finish_blocked(problem_id)
-        why = self._taught_mismatch(problem_id, tuple(learner.segment))
+        why = self._taught_mismatch(problem_id, tuple(learner.segment), kept)
         if why is not None:  # the restart form of guard 2: the whole segment against the ledger
             raise TaughtRefused(f"taught guard 2, problem {problem_id!r}: {why}")
 
@@ -1554,9 +1611,26 @@ class Grower:
                 "faulted": False,  # a run raised mid-trial: no further run until posed again
                 "since": (),  # the units admitted since the last commit: the trial
                 "trial_reads": [],  # report only: held items lost at each admit of the trial
+                "full": False,  # the read before a commit: the limited check reads everything
                 "refused": 0,  # retention-refused trials in the current run
                 "in_a_row": 0,  # of those, since the run's last commit
             }
+
+        def counted(n):
+            # guard 4's taught form (D2): a reported count is never coerced into the spend row (a plain
+            # list evaluated nothing it can report). r2 (lens A 7): the refusal leaves one row
+            out = source(n)
+            if isinstance(out, tuple) and len(out) > 1:
+                evals = out[1]
+                if isinstance(evals, bool) or not isinstance(evals, int) or evals < 0:
+                    ledger.record_event(
+                        {"kind": COUNT_KIND, "problem_id": problem_id, "reported": repr(evals)}
+                    )
+                    raise TaughtRefused(
+                        f"guard 4, problem {problem_id!r}: the source reported {evals!r} "
+                        "evaluations; a count is a non-negative int"
+                    )
+            return out
 
         def admit(*args, **kwargs):
             self._require_open()
@@ -1566,6 +1640,16 @@ class Grower:
             if problem_id in self._held:
                 self._backstop(learner, problem_id, args[0])  # before the ticket and any birth row
             out = None if admission is None else admission(*args, **kwargs)
+            if out is not None:
+                # the label gate's percept path (D1): the caller's labels gated HERE, under the
+                # grower's own resolver; the learner spends this ticket, the caller's is dropped
+                labels = list(out[0])
+                ticket = require_admissible(
+                    labels,
+                    resolve_problem=lambda pid: pid == problem_id,
+                    known_unit=ledger.known_unit,
+                )
+                out = labels, ticket
             if problem_id in self._held:
                 learner.trial_open()  # the trial opens before the learner's admit
             return out
@@ -1574,7 +1658,7 @@ class Grower:
             learner,
             problem_id,
             ledger,
-            source,
+            counted,
             entry["batch"],
             admission=admit,
             after_admit=self._guard_taught,
@@ -1585,6 +1669,8 @@ class Grower:
             built.on_solve = self._solve_snapshot
         if held:
             built.before_attempt = self._open_trial
+            if hasattr(learner, "saved_reads"):
+                built.before_end = lambda: learner.saved_reads(False)
             built.terminal_report = lambda: {"concurrent_discards": self._concurrent(problem_id)}
             inner = built.run
 
@@ -1612,18 +1698,61 @@ class Grower:
                 row["uncounted"] = True
             ledger.record_event(row)
         self.posed[problem_id] = entry
+        if kept:
+            batches = {}
+            for r in ledger.units():
+                if r["unit_id"] in kept:
+                    batches.setdefault(r["batch_id"], []).append(r)
+            before = {u.unit_id for u in learner.segment}
+            try:
+                learner.trial_take_up(list(batches.values()))
+            except BaseException:  # as in `run`: the copy is dropped, never kept
+                self._held[problem_id]["faulted"] = True
+                learner.trial_discard()
+                raise
+            self._held[problem_id]["since"] = tuple(
+                u for u in learner.segment if u.unit_id not in before
+            )
         return built
 
     def pose_taught(
-        self, owner, problem, *, factory, teach_schedule, projections, unit_arm, k, **loop
+        self,
+        owner,
+        problem,
+        *,
+        factory,
+        teach_schedule,
+        projections,
+        unit_arm,
+        k,
+        allowed_block=None,
+        scope=None,
+        feed_law=None,
+        growth_fix=None,
+        **loop,
     ):
         """One-grower T6b, the owner-binding line: pose `problem` on the Brain `owner` whose grower this is.
         Binds the REAL owner actor through the existing door (`CanonicalGrowthAdapter.for_brain`) and builds
         the loop on the grower's ledger with the adapter's own trace-trained source. After a restart the
         caller poses again with the SAME factory, arm and k (a differing one is refused) and the loop
-        resumes from the ledger's rows. Refused on the LIVE home until T6c's guard routing lands and the
-        owner has said yes."""
-        from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter
+        resumes from the ledger's rows. Refused on the LIVE home (`_refuse_live_home`) until the owner's
+        yes to the whole live-lift ask of one-grower-t6-fold-1205.md sections 13 and 15 (the retention
+        read, the Brain retire op, the row kinds, the boot-time guard, ...; DESIGN-1221 r2, lens A 2).
+        `allowed_block` (G10 N39 B2) is the seed block the factory seed is checked against, handed on
+        to `for_brain`; omitted, it is G3's SEED_BLOCK."""
+        from snn_data_lake.growth.growth_loop import (
+            CONFIRM_PROBLEMS,
+            FLAT_SHARED_RULE,
+            MEMORY_GROWTH_PROBLEMS,
+            SEED_BLOCK,
+            CanonicalGrowthAdapter,
+            ConfirmGrowthAdapter,
+            ExamGrowthAdapter,
+            GeneratedGrowthAdapter,
+            MemoryGrowthAdapter,
+            ScorerSchedule,
+            ServedGrowthAdapter,
+        )
 
         if self.percept is None or getattr(owner, "grower", None) is not self:
             raise AdmissionRefused("a taught problem is posed on the Brain whose grower this is")
@@ -1632,6 +1761,20 @@ class Grower:
             raise AdmissionRefused("a grower with no ledger holds no taught problem")
         if problem.id in self.problems:
             raise AdmissionRefused(f"problem {problem.id!r} is already held by the grower")
+        from snn_data_lake.readout.taught_problems import (
+            EXAM_PROBLEMS,
+            GS_FIT_EPOCHS,
+            GS_PROBLEMS,
+            solo_home,
+        )
+
+        held = [
+            *ledger.problem_ids(),
+            *self.problems,
+        ]  # c1dw r1 fold 2; the percept grower is no problem
+        why = solo_home([pid for pid in held if pid != "percept"], problem.id)
+        if why is not None:
+            raise AdmissionRefused(why)
         self._refuse_live_home()
         before = ledger.values
         if before is not None and before != taught_values():
@@ -1645,7 +1788,35 @@ class Grower:
                 "GATE10_REFUSED: a canonical-adapter run with diagnosis on certifies the chat "
                 "learner, not the taught learner; only a run marked uncounted=True may run"
             )
-        loop.setdefault("n_codes", problem.n_teach_codes(factory["seed"]))
+        fit = growth_fix.get("fit_epochs") if type(growth_fix) is dict else None
+        if fit is not None and fit != loop.get("epochs"):  # before the binding, so nothing is held
+            raise AdmissionRefused(f"EXAM_FIT: fit_epochs {fit!r} is one attempt's epochs")
+        if (
+            fit is None and ledger.flat_rule() == FLAT_SHARED_RULE
+        ):  # amendment (p) 3, before the binding
+            raise AdmissionRefused(f"SHARED_NO_EXAM: {problem.id!r} is posed only with an exam (p)")
+        if fit is not None and loop.get("held") and problem.id not in GS_PROBLEMS:
+            raise AdmissionRefused("EXAM_HELD: exam.v1 is posed without held=")
+        if problem.id in GS_PROBLEMS and scope != {"train": [problem.id], "served": []}:
+            raise AdmissionRefused(f"SHARED_SCOPE: {problem.id!r} is posed for itself alone")
+        if problem.id in GS_PROBLEMS and fit != GS_FIT_EPOCHS:  # (p) 7: its limit counts these fits
+            raise AdmissionRefused(
+                f"SHARED_FIT: {problem.id!r}: one attempt is {GS_FIT_EPOCHS} epochs"
+            )
+        if fit is not None and loop.get("fixed_schedule"):  # a passed exam ends nothing there, and
+            # leaves fewer than EXAM_TRIES failures before the next batch: EXAM_NO_FAILURE mid-run
+            raise AdmissionRefused("EXAM_FIXED_SCHEDULE: exam.v1 is posed without fixed_schedule")
+        served = type(teach_schedule) is ScorerSchedule  # G3 (m): a sealed sitting's pose
+        if served:
+            if loop.get("held"):
+                raise AdmissionRefused("SERVED: no held problems on a served sitting ((m) r4 R1')")
+            if problem.id in ledger.problem_ids():
+                raise AdmissionRefused(
+                    f"SERVED: {problem.id!r} was already run on this home ((n) N9: refused)"
+                )
+            loop["n_codes"], loop["served"] = teach_schedule.n_codes, True  # never the items
+        else:
+            loop.setdefault("n_codes", problem.n_teach_codes(factory["seed"]))
         # ruling S (A+B 2026-12-06 05:52Z): the projection table covers the problem's LIFETIME births,
         # refusals included. Ordinals are spent like ids, never reused (ruling (b)); every birth is
         # charged by a spend row before any trial op, and the row stands for a refused or concurrent
@@ -1676,8 +1847,43 @@ class Grower:
                 f"lifetime (k_max {values.k_max} x batch {batch} x floor(budget {budget} / {batch})); "
                 f"the table lacks ordinals {short[:3]}{'...' if len(short) > 3 else ''}"
             )
-        adapter = CanonicalGrowthAdapter.for_brain(
-            owner, problem, factory=factory, teach_schedule=teach_schedule, projections=projections
+        # F5 lift (route c, condition 4): Dale by ordinal is fixed by the LIFETIME batch, so a law block
+        # naming another batch or problem is refused here, before the binding and any birth
+        if feed_law is not None and (
+            type(feed_law) is not dict
+            or feed_law.get("batch") != batch
+            or feed_law.get("problem_id") != problem.id
+        ):
+            raise AdmissionRefused(
+                f"FEED_LAW_BATCH: problem {problem.id!r} grows in batches of {batch}; the law block "
+                f"names {feed_law.get('problem_id') if type(feed_law) is dict else feed_law!r} "
+                f"batch {feed_law.get('batch') if type(feed_law) is dict else None}"
+            )
+        # G3 amendment (l): a generated id binds through the generated adapter (its own identity check)
+        kind = (
+            ServedGrowthAdapter
+            if served
+            else GeneratedGrowthAdapter
+            if getattr(problem, "kind", None) == "gen"
+            else ConfirmGrowthAdapter  # G3 growth confirmation: its own closed list
+            if problem.id in CONFIRM_PROBLEMS
+            else ExamGrowthAdapter  # posed under exam.v1: gf and gs, closed lists
+            if problem.id in EXAM_PROBLEMS
+            else MemoryGrowthAdapter  # G3 memory units: its own closed list
+            if problem.id in MEMORY_GROWTH_PROBLEMS
+            else CanonicalGrowthAdapter
+        )
+        adapter = kind.for_brain(
+            owner,
+            problem,
+            factory=factory,
+            teach_schedule=teach_schedule,
+            projections=projections,
+            allowed_block=SEED_BLOCK if allowed_block is None else allowed_block,
+            **({} if scope is None else {"scope": scope}),
+            # reviewer D2: the law's batch is pinned at the bind to this lifetime batch too
+            **({} if feed_law is None else {"feed_law": feed_law, "lifetime_batch": batch}),
+            **({} if growth_fix is None else {"growth_fix": growth_fix}),
         )
         loop.setdefault("resolve_problem", lambda pid: pid == problem.id)
         ledger.values = taught_values()  # after the owner binding: a refused binding sets nothing
@@ -1690,11 +1896,12 @@ class Grower:
             raise
 
     # ---- one-grower T6c piece A: the taught guard 2 and the one growth count ----
-    def _taught_mismatch(self, problem_id, segment):
+    def _taught_mismatch(self, problem_id, segment, trial=()):
         """None, or why `segment` (the learner's grown units for `problem_id`) disagrees with the ledger.
         Only the birth fields that never change after admission are compared (`TAUGHT_BIRTH_FIELDS`),
         exact on the stored bytes; `threshold`, `out` and `active` may move after birth. A unit with a
-        `unit_retire` row must be inactive or absent; every other born unit must be in the segment."""
+        `unit_retire` row must be inactive or absent; every other born unit must be in the segment, but
+        for those of a `trial` that is taken up again."""
         ledger = self.ledger
         born = {r["unit_id"]: r for r in ledger.units() if r["problem_id"] == problem_id}
         retired = {
@@ -1718,7 +1925,7 @@ class Grower:
                 return f"unit {unit.unit_id} differs from its birth row"
             if unit.unit_id in retired and unit.active:
                 return f"unit {unit.unit_id} is retired in the ledger and active in the segment"
-        missing = sorted(set(born) - retired - seen)
+        missing = sorted(set(born) - retired - seen - set(trial))
         return f"born units {missing} are not in the segment" if missing else None
 
     def _guard_taught(self, loop, units, before):
@@ -1726,9 +1933,13 @@ class Grower:
         ledger, and be the segment before plus exactly this batch. On a mismatch, where the learner can
         restore a segment (`_install`) the batch comes OUT: the segment is put back, `unit_retire` rows
         are written for the batch so ledger and learner agree, one `taught_refusal` row names the reason
-        and the problem takes no further batch. Where it cannot (the Brain's adapter) NO retire row is
-        written (it would be false): the refusal row says `rolled_back: false` and taught growth closes
-        on the whole grower; the home is VOID. Both are read back from the ledger (`taught_closed`).
+        and the problem takes no further batch. Where it cannot (the Brain's adapter), or where its
+        restore does not give back exactly the pre-batch segment (a batch unit still held, or a unit
+        left that links to one: the closed-mask rule; DESIGN-1221 D4 and r2; or a pre-batch unit
+        changed), NO retire row is written (it would be false): the refusal row says `rolled_back:
+        false` (and `restored: true` when the restore ran; its reason names each cause that holds and
+        the changed pre-batch units, r3) and taught growth closes on the whole grower; the home is VOID. Both are read back
+        from the ledger (`taught_closed`).
         The ticket is spent and the batch's spend row STANDS (births are immortal: the budget was
         paid). Raises TaughtRefused (an AdmissionRefused and a LedgerError)."""
         pid = loop.problem_id
@@ -1747,18 +1958,44 @@ class Grower:
                 held["trial_reads"].append(self._retention_loss(pid))
             return
         restore = getattr(loop.learner, "_install", None)
-        if restore is not None:
+        rolled_back, fields = restore is not None, {}
+        if rolled_back:
             restore(before)
-        self._refuse_taught(pid, units, why, restore is not None, "taught guard 2")
+            # D4 and r2 (lens A 1): the batch is out only if the restore gave back exactly the
+            # pre-batch segment, no batch unit held and no unit reading one (the closed-mask rule)
+            now = tuple(loop.learner.segment)
+            batch = [u.unit_id for u in units]
+            still, readers = _left_behind(now, batch)
+            if still or readers or now != tuple(before):
+                # r3 (lens A A9): name each cause only when it holds, and the pre-batch units changed
+                was, got = {u.unit_id: u for u in before}, {u.unit_id: u for u in now}
+                skip = {*batch, *readers}
+                changed = sorted(i for i in {*was, *got} - skip if was.get(i) != got.get(i))
+                causes = [
+                    f"batch units still held {still}" if still else "",
+                    f"closed-mask rule: units {readers} link to the batch" if readers else "",
+                    f"pre-batch units changed {changed}" if changed else "",
+                ]
+                causes = [c for c in causes if c] or ["the pre-batch segment's order changed"]
+                why = f"{why}; restored, but not to the pre-batch segment: {'; '.join(causes)}"
+                rolled_back, fields = False, {"restored": True}  # r2 (lens A 3): the restore ran
+        self._refuse_taught(pid, units, why, rolled_back, "taught guard 2", **fields)
 
     def _backstop(self, learner, pid, units):
         """The grower's own admission assertion (section 32 point 5): EVERY unit of EVERY batch
         against EVERY held text, by the learner's one `crosses` test (the source wrapper calls the
         same one). A fire means a source let a crossing unit through: one durable row names the unit
         and the admission is refused before any ticket or birth row."""
+        hook = getattr(learner, "birth_extra", None)  # G3 O4: the scope this batch is stamped with
+        stamp = hook(units) if hook is not None else None
         for other, held in self._held[pid]["held"].items():
             for k, text in enumerate(held.texts if held.assert_silent else ()):
                 for unit in units:
+                    if stamp is not None and other not in stamp[unit.unit_id]["scope"]:
+                        # the unit's feed cannot reach `other` (scoped_feed); counted, never silent
+                        n = self._held[pid].get("backstop_scope_skips", 0)
+                        self._held[pid]["backstop_scope_skips"] = n + 1
+                        continue
                     if learner.crosses(unit, text):
                         self.ledger.record_event(
                             {
@@ -1804,21 +2041,23 @@ class Grower:
     # ---- the binding retention read (record section 18, decided lines 4-6) ----
     def _held_now(self, pid):
         # the fork's current state: the trial when open
-        state = _held_state(self.problems[pid].learner)
-        return {
-            other: tuple(bool(x) for x in h.read(state))
-            for other, h in self._held[pid]["held"].items()
-        }
+        state, held = _held_state(self.problems[pid].learner), self._held[pid]["held"]
+        many = getattr(state, "held_items_many", None)
+        if many is not None and all(h.item for h in held.values()):
+            now = many([h.item for h in held.values()], self._held[pid]["full"])
+            if now is not None:
+                return {other: now[h.item[0]] for other, h in held.items()}
+        return {other: tuple(bool(x) for x in h.read(state)) for other, h in held.items()}
 
     def _retention_loss(self, pid):
         """None, or which held items (right at the pose's baseline) the current state (the trial,
         when one is open) reads wrong. Item by item, never a net count: one item lost and another
-        gained is a loss."""
+        gained is a loss. The read is left in the pose's record as `now`."""
         held = self._held.get(pid)
         if held is None:
             return None
-        lost = {}
-        for other, now in self._held_now(pid).items():
+        lost, held["now"] = {}, self._held_now(pid)
+        for other, now in held["now"].items():
             gone = [
                 i for i, (was, is_) in enumerate(zip(held["baseline"][other], now)) if was > is_
             ]
@@ -1919,19 +2158,31 @@ class Grower:
         `unit_retire` rows, their spend row stands, the problem STAYS OPEN. Returns False.
 
         VOID (`rolled_back: false`, the whole grower closes): the committed learner changed during
-        the trial, or the commit pass failed partway. A trial that wrote outside what a trial may
-        write (the committed learner untouched) is dropped like a refused one and RAISES; it is not
-        counted toward amendment (i)'s stop."""
+        the trial, the commit pass failed partway, or after the discard the learner still holds a
+        trial unit or a unit that links to one (the closed-mask rule; DESIGN-1221 D4 and r2): that
+        row carries the trial's own reason and `lost`, and is written before any trial or retire row.
+        On the posed path a latched binding makes the segment read after the discard raise before
+        the trial row; the next pose's `_finish_trials` writes the rows (an unfinished trial). A
+        trial that wrote outside what a trial may write (the committed learner untouched) is dropped
+        like a refused one and RAISES; it is not counted toward amendment (i)'s stop."""
+        from snn_data_lake.readout.saved_reads import SavedReadsMissed
+
         pid, held, learner = loop.problem_id, self._held[loop.problem_id], loop.learner
         units = held["since"]
         fault = learner.trial_fault()
         if fault is not None and fault[0] == "committed":
             learner.trial_discard()
             self._refuse_taught(pid, units, f"trial fork: {fault[1]}", False, "taught trial fork")
-        lost = None if fault is not None else self._retention_loss(pid)
+        # row G11, rule 3 (f): everything before a solve, and before a commit if anything but a lesson
+        # happened since the last full read; a run that ends reads the rest (`before_end`)
+        held["full"] = True if solved else "commit"
+        try:
+            lost = None if fault is not None else self._retention_loss(pid)
+        finally:
+            held["full"] = False
         if fault is None and lost is None:
             gained, gone = {}, {}
-            for other, now in self._held_now(pid).items():
+            for other, now in held.pop("now").items():  # the read just judged
                 was, seen = held["baseline"][other], held["gained"][other]
                 gone[other] = sorted(i for i in seen if not now[i])
                 seen |= {i for i, ok in enumerate(now) if ok and not was[i]}
@@ -1947,12 +2198,20 @@ class Grower:
             }
             # report only, on the row and not in the close body (the door pins its fields)
             out = _max_abs_out(learner)
+            row = {"max_abs_out": out}
+            # G3 O4 (lens R5): persisted, row-only. Meaning: skips counted since THIS pose in THIS
+            # process (the trials refused before this commit included); last row wins, never sum
+            # rows; a pose that ends without a commit writes none, and a restart starts at zero
+            if "backstop_scope_skips" in held:
+                row["backstop_scope_skips"] = held["backstop_scope_skips"]
             if getattr(learner, "TRIAL_CLOSE_FIRST", False):
                 # POSED order (dated t6 amendment 2026-12-06): the bracket close carries this body
                 # and goes in first; the row follows. A failed bracket leaves the state out and the
                 # home latched: VOID. A row with no equal closed bracket is never written (R-CLOSE-BODY)
                 try:
                     learner.trial_commit(body)
+                except SavedReadsMissed:  # no verdict on the batch: a crash, the latch is closed
+                    raise
                 except Exception as exc:
                     # C 2026-12-06: the door re-checks under its lock and may DISCARD at the commit
                     # (a chat turn landed after our trial_fault): that is the trial/concurrent
@@ -1971,9 +2230,11 @@ class Grower:
                             False,
                             "taught commit",
                         )
-                    self.ledger.record_event({"kind": COMMIT_KIND, **body, "max_abs_out": out})
+                    self.ledger.record_event({"kind": COMMIT_KIND, **body, **row})
+                    if hasattr(learner, "saved_reads"):
+                        learner.saved_reads(True)
             else:
-                self.ledger.record_event({"kind": COMMIT_KIND, **body, "max_abs_out": out})
+                self.ledger.record_event({"kind": COMMIT_KIND, **body, **row})
                 try:
                     learner.trial_commit()
                 except Exception as exc:  # the row says committed and the state is not in: VOID
@@ -1983,6 +2244,9 @@ class Grower:
             if fault is None:
                 held.update(since=(), trial_reads=[], in_a_row=0)
                 return True
+        by = (getattr(learner, "last_check", None) or {}).get("taught_by")
+        if fault is None and by is not None:  # the training core: its lessons are repeated first
+            learner.trial_recheck()
         learner.trial_discard()
         if fault is not None:
             why, lost_rows = f"trial fork: {fault[1]}", {}
@@ -1991,6 +2255,20 @@ class Grower:
                 f"{other!r} {items}" for other, items in sorted(lost.items())
             )
             lost_rows = {other: list(items) for other, items in lost.items()}
+        # D4 and r2 (lens A 1, B 3): the trial's units must be OUT and nothing the learner holds may
+        # read one; else no trial or retire row is true, and the VOID row (the trial's own reason and
+        # `lost` first) is written before any of them
+        still, readers = _left_behind(tuple(learner.segment), [u.unit_id for u in units])
+        if still or readers:
+            self._refuse_taught(
+                pid,
+                units,
+                f"{why}; after the discard the learner holds trial units {still}, closed-mask "
+                f"rule: units {readers} link to the trial's units",
+                False,
+                "taught trial retire",
+                lost=lost_rows,
+            )
         ledger = self.ledger
         ledger.record_event(
             {
@@ -2002,6 +2280,7 @@ class Grower:
                 "teaching_undone": True,
                 "epochs": int(epochs),
                 **({"concurrent": True} if fault is not None and fault[0] == "concurrent" else {}),
+                **({} if by is None else {"taught_by": by}),
             }
         )
         for unit in units:
@@ -2053,7 +2332,7 @@ class Grower:
         have = [
             # row-only fields stripped: a recovered row matches its body (written once, never
             # again); a recovered row carries no max_abs_out (the state at the close is not kept)
-            {k: v for k, v in r.items() if k not in ("kind", "recovered", "max_abs_out")}
+            {k: v for k, v in r.items() if k not in ("kind", "recovered", *_ROW_ONLY)}
             for r in self.ledger.events()
             if r.get("kind") == COMMIT_KIND and r.get("problem_id") == problem_id
         ]
@@ -2063,14 +2342,16 @@ class Grower:
             else:
                 self.ledger.record_event({"kind": COMMIT_KIND, **body, "recovered": True})
 
-    def _finish_trials(self, problem_id, segment):
+    def _finish_trials(self, problem_id, segment, keep=False):
         """Crash safety at a pose of a problem posed with held problems (its pose row carries `held`).
         (a) Births with no `taught_commit` and no `taught_trial_refused` row after them are an
         UNFINISHED trial (a crash between an admit and its commit): one trial row is written for them
         and they are retired, so the problem comes back at its last commit. (b) A refused trial whose
         retire rows were cut short gets them finished from the row's own unit ids. Either way the
-        units must already be OUT of the learner: a learner still holding them is refused (the caller
-        restores the last committed state first; no row is written)."""
+        units must already be OUT of the learner, and no unit it holds may link to one (the
+        closed-mask rule, DESIGN-1221 D4): a learner breaking either is refused (the caller restores the
+        last committed state first; no row is written). `keep`: (a) writes nothing and the units are
+        returned, to be taken up again."""
         ledger = self.ledger
         retired, pending, refused, posed = set(), [], [], False
         for row in ledger.rows():
@@ -2091,15 +2372,23 @@ class Grower:
             elif kind == "unit_retire":
                 retired.add(row["unit_id"])
         if not posed:
-            return
-        inside = {u.unit_id for u in segment}
+            return ()
         unfinished = [u for u in pending if u not in retired]
         owed = [u for u in refused if u not in retired]
-        if inside & set(unfinished + owed):
+        still, readers = _left_behind(segment, unfinished + owed)  # D4, r2: the one helper
+        if still:
             raise TaughtRefused(
                 f"problem {problem_id!r}: the learner holds units of an unfinished or refused trial "
-                f"{sorted(inside & set(unfinished + owed))}; restore the last committed state first"
+                f"{still}; restore the last committed state first"
             )
+        if readers:  # D4: no retire row while the learner holds a unit that reads one
+            raise TaughtRefused(
+                f"problem {problem_id!r}: closed-mask rule: the learner's units {readers} link to "
+                "units of an unfinished or refused trial; restore the last committed state first"
+            )
+        kept = ()
+        if keep:
+            kept, unfinished = tuple(unfinished), []
         if unfinished:
             ledger.record_event(
                 {
@@ -2121,6 +2410,7 @@ class Grower:
                     "reason": "taught trial refused",
                 }
             )
+        return kept
 
     def _finish_blocked(self, problem_id):
         """Crash safety for the disposition row (A 17:38Z): it is written after the pause row, so a
@@ -2173,9 +2463,11 @@ class Grower:
 
     def taught_closed(self, problem_id=None):
         """None, or why taught growth is closed, read from the LEDGER (so it survives a restart): any
-        `taught_refusal` row that was not rolled back closes the WHOLE grower (the learner still holds
-        units the ledger refused: the home is VOID for every instrument reading it); a rolled-back one
-        closes its own problem."""
+        `taught_refusal` row that was not rolled back closes the WHOLE grower (the learner may still
+        hold units the ledger refused, or a unit that links to one; with `restored: true` its restore
+        ran and did not give back the pre-batch segment, DESIGN-1221 r2: no retire row could be true,
+        and the home is VOID for every instrument reading it); a rolled-back one closes its own
+        problem."""
         ledger = self.ledger
         rows = (
             [] if ledger is None else [r for r in ledger.events() if r.get("kind") == REFUSAL_KIND]
@@ -2213,11 +2505,18 @@ class Grower:
     def unposed_unsettled(self):
         """Taught problems the grower does NOT hold whose ledger has an unsettled batch (births journaled,
         spend row missing: a crash, or a restart before the re-pose), each with its age in ledger rows
-        since its last birth row. For the state report."""
+        since its last birth row. For the state report.
+
+        On a grower with a percept engine (the Brain's) each row also carries `sleep_marks_since_birth`
+        (one-grower-t6c-unbuilt-DESIGN-1221.md D3): the `percept_sleep` rows after that birth row, one
+        per sleep begun with a ledger bound. A LOWER BOUND on the sleeps since the birth: a sleep begun
+        while growth is refused writes no mark, and a lake older than the marks (1211 section 9.1) has
+        none for its older sleeps. None when the lake holds no mark at all: no sleep is known, never 0.
+        Percept births raise the row age, never this one. No wall time: no row carries a clock."""
         ledger = self.ledger
         if ledger is None:
             return []
-        rows, out = ledger.rows(), []
+        rows, out, marks = ledger.rows(), [], None
         for pid in ledger.problem_ids():
             if pid in self.problems or pid == PERCEPT_PROBLEM:
                 continue
@@ -2228,9 +2527,20 @@ class Grower:
                     for i, r in enumerate(rows)
                     if r.get("kind") == "unit" and r.get("problem_id") == pid
                 )
-                out.append(
-                    {"problem_id": pid, "unsettled": owed, "rows_since_birth": len(rows) - 1 - last}
-                )
+                row = {
+                    "problem_id": pid,
+                    "unsettled": owed,
+                    "rows_since_birth": len(rows) - 1 - last,
+                }
+                if self.percept is not None:
+                    if marks is None:  # r2 (lens B 7): the pass runs only once a row is unsettled
+                        from snn_data_lake.growth.neurogenesis_engine import SLEEP_MARK_KIND
+
+                        marks = [i for i, r in enumerate(rows) if r.get("kind") == SLEEP_MARK_KIND]
+                    row["sleep_marks_since_birth"] = (
+                        sum(1 for i in marks if i > last) if marks else None
+                    )
+                out.append(row)
         return out
 
     def run(self, problem_id):

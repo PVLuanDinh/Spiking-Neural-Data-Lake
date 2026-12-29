@@ -184,6 +184,7 @@ class LiveBrain:
                 self._pc = PredictiveCodingNetwork(
                     dims=(len(pat), self._pc_r1, self._pc_r2), seed=self._seed
                 )
+                self.arm._built("predictive_coding")
             self._pc.reset()
             trace = self._pc.infer(
                 pat, steps=60, lr=0.05

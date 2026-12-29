@@ -1,0 +1,93 @@
+{
+ "before_main_b4480db3": {
+  "10000": {
+   "restart_s": 1.5592699509998056,
+   "fp": 2103433453,
+   "fp_before": 2103433453,
+   "note": null,
+   "n": 10000
+  },
+  "100000": {
+   "restart_s": 11.648163237000063,
+   "fp": 2263083,
+   "fp_before": 2263083,
+   "note": null,
+   "n": 100000
+  },
+  "300000": {
+   "restart_s": 34.891447179999886,
+   "fp": 1329565881,
+   "fp_before": 1329565881,
+   "note": null,
+   "n": 300000
+  },
+  "1000000": {
+   "restart_s": 126.04500547199996,
+   "fp": 2353663600,
+   "fp_before": 2353663600,
+   "note": null,
+   "n": 1000000
+  }
+ },
+ "after_table_check_only": {
+  "10000": {
+   "restart_s": 1.0502580900001703,
+   "fp": 2103433453,
+   "fp_before": 2103433453,
+   "note": null,
+   "n": 10000
+  },
+  "100000": {
+   "restart_s": 4.38213552399975,
+   "fp": 2263083,
+   "fp_before": 2263083,
+   "note": null,
+   "n": 100000
+  },
+  "300000": {
+   "restart_s": 11.046533937000277,
+   "fp": 1329565881,
+   "fp_before": 1329565881,
+   "note": null,
+   "n": 300000
+  },
+  "1000000": {
+   "restart_s": 31.670444445000612,
+   "fp": 2353663600,
+   "fp_before": 2353663600,
+   "note": null,
+   "n": 1000000
+  }
+ },
+ "after_with_bulk_draw": {
+  "10000": {
+   "restart_s": 0.9515554130002783,
+   "fp": 2103433453,
+   "fp_before": 2103433453,
+   "note": null,
+   "n": 10000
+  },
+  "100000": {
+   "restart_s": 3.070916624000347,
+   "fp": 2263083,
+   "fp_before": 2263083,
+   "note": null,
+   "n": 100000
+  },
+  "300000": {
+   "restart_s": 8.356568410999898,
+   "fp": 1329565881,
+   "fp_before": 1329565881,
+   "note": null,
+   "n": 300000
+  },
+  "1000000": {
+   "restart_s": 24.38643594900077,
+   "fp": 2353663600,
+   "fp_before": 2353663600,
+   "note": null,
+   "n": 1000000
+  }
+ },
+ "method": "scratch NORD_HOME; save_state(RESERVOIR_STATE, reservoir_carrier(make_reservoir(0,n),0,0)); make_brain(seed=0, persist=True) once (first boot), close; timed second make_brain (the restart); fingerprint compared with the first boot; one BLAS thread; cloud 4-core"
+}

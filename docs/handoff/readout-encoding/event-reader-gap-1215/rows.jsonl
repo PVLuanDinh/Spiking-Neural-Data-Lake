@@ -1,0 +1,35 @@
+{"seed": 9901, "problem": "ii.twin", "mode": "label", "labels": "all", "epoch": 1, "answers": {"GREET": 16}, "acc": 0.5, "margin_med": 0.19631257051858064, "n": 16}
+{"seed": 9901, "problem": "ii.twin", "mode": "label", "labels": "all", "epoch": 5, "answers": {"GREET": 16}, "acc": 0.5, "margin_med": 2.4392588257642256, "n": 16}
+{"seed": 9901, "problem": "ii.twin", "mode": "label", "labels": "all", "epoch": 15, "answers": {"GOAL": 8, "GREET": 8}, "acc": 1.0, "margin_med": 1.785066167984244, "n": 16}
+{"seed": 9901, "problem": "ii.twin", "mode": "label", "labels": "all", "epoch": 30, "answers": {"GOAL": 8, "GREET": 8}, "acc": 1.0, "margin_med": 3.3362053011742034, "n": 16}
+{"seed": 9901, "problem": "ii.twin", "mode": "label", "labels": "all", "epoch": 60, "answers": {"GOAL": 8, "GREET": 8}, "acc": 1.0, "margin_med": 4.993828833166674, "n": 16}
+{"seed": 9901, "problem": "ii.twin", "mode": "reward", "labels": "all", "epoch": 1, "answers": {"ATTENTION": 12, "INTEROCEPT": 4}, "acc": 0.0, "margin_med": 0.01068040928910996, "n": 16}
+{"seed": 9901, "problem": "ii.twin", "mode": "reward", "labels": "all", "epoch": 5, "answers": {"ARM": 4, "GREET": 8, "MEMORY": 4}, "acc": 0.5, "margin_med": 0.09955231211424476, "n": 16}
+{"seed": 9901, "problem": "ii.twin", "mode": "reward", "labels": "all", "epoch": 15, "answers": {"GREET": 16}, "acc": 0.5, "margin_med": 8.556173204004129, "n": 16}
+{"seed": 9901, "problem": "ii.twin", "mode": "reward", "labels": "all", "epoch": 30, "answers": {"GREET": 16}, "acc": 0.5, "margin_med": 8.811274170307104, "n": 16}
+{"seed": 9901, "problem": "ii.twin", "mode": "reward", "labels": "all", "epoch": 60, "answers": {"GREET": 16}, "acc": 0.5, "margin_med": 8.81249102764335, "n": 16}
+{"seed": 9903, "problem": "ii.twin", "mode": "label", "labels": "all", "epoch": 1, "answers": {"GOAL": 16}, "acc": 0.5, "margin_med": 2.2964219535552974, "n": 16}
+{"seed": 9903, "problem": "ii.twin", "mode": "label", "labels": "all", "epoch": 5, "answers": {"GREET": 8, "GOAL": 8}, "acc": 1.0, "margin_med": 1.1590816378035012, "n": 16}
+{"seed": 9903, "problem": "ii.twin", "mode": "label", "labels": "all", "epoch": 15, "answers": {"GREET": 8, "GOAL": 8}, "acc": 1.0, "margin_med": 3.3552998460648595, "n": 16}
+{"seed": 9903, "problem": "ii.twin", "mode": "label", "labels": "all", "epoch": 30, "answers": {"GREET": 8, "GOAL": 8}, "acc": 1.0, "margin_med": 4.990781490514806, "n": 16}
+{"seed": 9903, "problem": "ii.twin", "mode": "label", "labels": "all", "epoch": 60, "answers": {"GREET": 8, "GOAL": 8}, "acc": 1.0, "margin_med": 10.598147128628938, "n": 16}
+{"seed": 9902, "problem": "ii.xor", "mode": "label", "labels": "all", "epoch": 1, "answers": {"GREET": 16}, "acc": 0.5, "margin_med": 0.24511699244745433, "n": 16}
+{"seed": 9902, "problem": "ii.xor", "mode": "label", "labels": "all", "epoch": 5, "answers": {"GOAL": 16}, "acc": 0.5, "margin_med": 0.7921898527106102, "n": 16}
+{"seed": 9902, "problem": "ii.xor", "mode": "label", "labels": "all", "epoch": 15, "answers": {"GOAL": 16}, "acc": 0.5, "margin_med": 1.6800227454120122, "n": 16}
+{"seed": 9902, "problem": "ii.xor", "mode": "label", "labels": "all", "epoch": 30, "answers": {"GREET": 16}, "acc": 0.5, "margin_med": 0.5254852743531586, "n": 16}
+{"seed": 9902, "problem": "ii.xor", "mode": "label", "labels": "all", "epoch": 60, "answers": {"GREET": 16}, "acc": 0.5, "margin_med": 0.10493285149460263, "n": 16}
+{"seed": 9902, "problem": "ii.twin", "mode": "label", "labels": "all", "epoch": 1, "answers": {"GREET": 16}, "acc": 0.5, "margin_med": 0.9785726685573044, "n": 16}
+{"seed": 9902, "problem": "ii.twin", "mode": "label", "labels": "all", "epoch": 5, "answers": {"GREET": 16}, "acc": 0.5, "margin_med": 1.8664055612587074, "n": 16}
+{"seed": 9902, "problem": "ii.twin", "mode": "label", "labels": "all", "epoch": 15, "answers": {"GREET": 8, "GOAL": 8}, "acc": 1.0, "margin_med": 2.754238453960106, "n": 16}
+{"seed": 9902, "problem": "ii.twin", "mode": "label", "labels": "all", "epoch": 30, "answers": {"GREET": 8, "GOAL": 8}, "acc": 1.0, "margin_med": 6.338634368201738, "n": 16}
+{"seed": 9902, "problem": "ii.twin", "mode": "label", "labels": "all", "epoch": 60, "answers": {"GREET": 8, "GOAL": 8}, "acc": 1.0, "margin_med": 14.749682825372915, "n": 16}
+{"seed": 9903, "problem": "ii.xor", "mode": "label", "labels": "all", "epoch": 1, "answers": {"GREET": 16}, "acc": 0.5, "margin_med": 0.1470750048941465, "n": 16}
+{"seed": 9903, "problem": "ii.xor", "mode": "label", "labels": "all", "epoch": 5, "answers": {"GOAL": 16}, "acc": 0.5, "margin_med": 2.3736046034310405, "n": 16}
+{"seed": 9903, "problem": "ii.xor", "mode": "label", "labels": "all", "epoch": 15, "answers": {"GOAL": 16}, "acc": 0.5, "margin_med": 1.2054034288239315, "n": 16}
+{"seed": 9903, "problem": "ii.xor", "mode": "label", "labels": "all", "epoch": 30, "answers": {"GOAL": 16}, "acc": 0.5, "margin_med": 2.3736046034310405, "n": 16}
+{"seed": 9903, "problem": "ii.xor", "mode": "label", "labels": "all", "epoch": 60, "answers": {"GREET": 16}, "acc": 0.5, "margin_med": 1.3620042264855385, "n": 16}
+{"seed": 9901, "problem": "ii.xor", "mode": "label", "labels": "all", "epoch": 1, "answers": {"GOAL": 16}, "acc": 0.5, "margin_med": 1.1873761744254345, "n": 16}
+{"seed": 9901, "problem": "ii.xor", "mode": "label", "labels": "all", "epoch": 5, "answers": {"GREET": 16}, "acc": 0.5, "margin_med": 0.9614723464072608, "n": 16}
+{"seed": 9901, "problem": "ii.xor", "mode": "label", "labels": "all", "epoch": 15, "answers": {"GREET": 16}, "acc": 0.5, "margin_med": 1.785066167984244, "n": 16}
+{"seed": 9901, "problem": "ii.xor", "mode": "label", "labels": "all", "epoch": 30, "answers": {"GREET": 4, "GOAL": 12}, "acc": 0.75, "margin_med": 1.7487543786812338, "n": 16}
+{"seed": 9901, "problem": "ii.xor", "mode": "label", "labels": "all", "epoch": 60, "answers": {"GREET": 12, "GOAL": 4}, "acc": 0.75, "margin_med": 1.9719783559213937, "n": 16}

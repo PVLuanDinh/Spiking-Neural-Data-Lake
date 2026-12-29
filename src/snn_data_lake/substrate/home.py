@@ -248,8 +248,14 @@ _T_GOAL = b"\x0b"
 # `segments/` directory and no `lake_index.db`, so both tags only ever saw scratch segment tiers
 # inside self-checks and tests. Their RETENTION rows and TAG_DISPOSITIONS rows went in the same
 # commit, so `registry_consistent()` stays true. The tag bytes 0x0C and 0x0D are FREE again --
-# the highest tag in use is 0x0B, which is what the next mint must check, per the 0x09/0x0A
-# lesson above.
+# the highest tag in use was 0x0B then and is 0x0E (below) since 2026-12-27, which is what the next
+# mint must check, per the 0x09/0x0A lesson above.
+
+# _T_WEB: one looked-up fact with its sources (sensorimotor/web_records.py; signed text specs/022
+# evidence/web-lookup-ROW-1227.md 3.1). A tag of its own because a FACT drops trust, licence, date and
+# address and is learned from. 0x0E, not a freed 0x0C/0x0D: older texts still name those. Both
+# registries checked before minting.
+_T_WEB = b"\x0e"
 
 # FULL cadence: a fresh FULL every 64 deltas bounds a cold reconstruction to <= 64 delta applies
 # after the newest FULL. A storage-layer engineering constant (same class as lake_migrate's
@@ -1665,25 +1671,30 @@ def next_session(episodes=None, path=None):
     return 1 + max((n for n in map(session_number, episodes) if n is not None), default=0)
 
 
-def load_episodes(path=None, limit=None, kinds=None, *, all_kinds=False):
-    """Compatibility read: decoded episodes, undecodable records skipped. The R2 strict boot read
-    is `strict_episode_pass` / `strict_episode_replay` (bounded boot: streamed, never a list)."""
-    # M2 (piece 2): with a limit, only the last `limit` decoded episodes are ever held
-    out = collections.deque(maxlen=limit) if limit else []
+def iter_episodes(path=None, kinds=None, *, all_kinds=False):
+    """The lake's decoded episodes one at a time, oldest first, undecodable records skipped."""
     for payload in _log(path).replay():
         if payload[:1] != _T_EPISODE:
             continue
         try:
             episode = unpack_episode(payload[1:])
-            if all_kinds or (
+            wanted = all_kinds or (
                 is_autobiographical_episode(episode)
                 if kinds is None
                 else episode.get("kind") in kinds
-            ):
-                out.append(episode)
+            )
         except Exception:
             continue
-    return list(out)
+        if wanted:
+            yield episode
+
+
+def load_episodes(path=None, limit=None, kinds=None, *, all_kinds=False):
+    """Compatibility read: decoded episodes, undecodable records skipped. The R2 strict boot read
+    is `strict_episode_pass` / `strict_episode_replay` (bounded boot: streamed, never a list)."""
+    # M2 (piece 2): with a limit, only the last `limit` decoded episodes are ever held
+    episodes = iter_episodes(path, kinds, all_kinds=all_kinds)
+    return list(collections.deque(episodes, maxlen=limit) if limit else episodes)
 
 
 def chain_digest(digest, item):

@@ -1,0 +1,19 @@
+{
+ "what": "Spread of the paired RULE - NO-LAYER difference at the larger-N row's size, plain and finished.\nMade-up kernel (sigma 30, c/a 1, lambda 50), exposed substrate 10598, dev arm seeds. Only SDs are written:\nthe means, t values and verdicts are withheld, as in the rehearsal. Needs networkx 3.6.1.",
+ "networkx": "3.6.1",
+ "n": 25000,
+ "m": 126511,
+ "seeds": [
+  13200,
+  13201,
+  13202,
+  13203,
+  13204,
+  13205,
+  13206,
+  13207
+ ],
+ "sd_plain": 0.006260643231398975,
+ "sd_finished": 0.0065356595029078,
+ "wall_s": 743
+}

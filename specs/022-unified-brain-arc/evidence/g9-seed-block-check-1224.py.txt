@@ -1,0 +1,24 @@
+G=[672000+64*k for k in range(1000)]
+off={"validation":7_777_777,"future":8_888_888,"future_d":9_999_999}
+g=set(G)
+# integer streams this block makes
+new={}
+for s in G:
+    for k in range(64): new.setdefault(s+k,[]).append(("teach/position",s))
+    for n,o in off.items(): new.setdefault(s+o,[]).append((n,s))
+    for l in range(1,17): new.setdefault(s*1000+l,[]).append(("reader init",s))
+    for c in (8,9,10,11,12,13,14,15,16,17,18): new.setdefault((1_000_003+s)*31+c-1,[]).append(("pool",s))
+    new.setdefault(1_000_003+s,[]).append(("recording",s))
+print("repeats inside the block:",sum(len(set(x[1] for x in v))>1 for v in new.values()))
+bad={}
+for t in range(0,1_000_000):
+    if 672000<=t<736000: continue
+    v=[(t,"teach")]+[(t+o,n) for n,o in off.items()]+[(t*1000+l,"reader init") for l in range(1,17)]+[((1_000_003+t)*31+c-1,"pool") for c in range(8,19)]+[(1_000_003+t,"recording")]
+    for x,n in v:
+        if x in new:
+            for m,s in new[x]: bad.setdefault((m,n),[]).append((s,t))
+for k,v in bad.items():
+    r=[p for p in v if p[1]<120000]; print(k,len(v),"other seeds",min(p[1] for p in v),max(p[1] for p in v),v[:4], len({p[0] for p in v}))
+dirty={p[0] for v in bad.values() for p in v}
+clean=[s for s in G if s not in dirty]
+print(len(clean),"clean; first",clean[:8],"pilot",clean[8:25],"need 70:",clean[25],clean[94],"spare to",clean[118])

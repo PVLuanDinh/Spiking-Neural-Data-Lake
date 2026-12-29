@@ -465,12 +465,39 @@ def _registry(models, state):
 class KernelTick:
     """propagate -> deliver -> rotate over a KernelState. Single mechanism, any thread count."""
 
-    def __init__(self, state, synapses, decay, v_reset, refrac_ticks, threads=1, models=None):
+    #: the models whose integrate reads `decay` (v * decay + cur); a per-unit decay is refused on any
+    #: other model, where it would be silently ignored
+    DECAY_MODELS = ("lif", "alif")
+
+    def __init__(
+        self,
+        state,
+        synapses,
+        decay,
+        v_reset,
+        refrac_ticks,
+        threads=1,
+        models=None,
+        unit_decay=None,
+    ):
         import numpy as np
 
         self._models = _registry(models, state)
         if not (0.0 < float(decay) <= 1.0):
             raise ValueError("decay is the caller's per-tick membrane retention in (0, 1]")
+        #: per-unit decay (G5 leak-mix row, 2026-12-21; default None = the scalar path, unchanged):
+        #: one float32 retention per unit, passed to each (partition, model) group as its slice.
+        #: With a vector, the scalar `decay` is not read again: a later write to `self.decay`
+        #: changes nothing (without one, `decay` is read live at every tick, as before)
+        self.unit_decay = None
+        if unit_decay is not None:
+            unit_decay = np.array(unit_decay, dtype=np.float32)
+            if unit_decay.shape != (state.n_units,):
+                raise ValueError(f"REFUSED: unit_decay is one value per unit ({state.n_units})")
+            if not np.all((unit_decay > 0.0) & (unit_decay <= 1.0)):
+                raise ValueError("REFUSED: every unit_decay entry is a retention in (0, 1]")
+            unit_decay.flags.writeable = False
+            self.unit_decay = unit_decay
         self.state, self.syn = state, synapses
         self.decay, self.v_reset = float(decay), float(v_reset)
         self.refrac_ticks = int(refrac_ticks)
@@ -497,6 +524,26 @@ class KernelTick:
                 ]
                 for m in self._members
             ]
+        #: (unit_decay only) each group's float32 slice, cut once here; flag-off reads `self.decay`
+        #: at every tick, as before (a caller may set it after construction)
+        self._decays = None
+        if self.unit_decay is not None:
+            self._decays = [[self.unit_decay[m] for _, m in groups] for groups in self._groups]
+            # reviewer A (2026-12-21): a unit whose model ignores decay may not be marked (its
+            # entry must be the scalar), else the mark would be silently dropped
+            scalar = np.float32(self.decay)
+            marked = sorted(
+                {
+                    model.name
+                    for groups, decays in zip(self._groups, self._decays, strict=True)
+                    for (model, _), d in zip(groups, decays, strict=True)
+                    if model.name not in self.DECAY_MODELS and np.any(d != scalar)
+                }
+            )
+            if marked:
+                raise ValueError(
+                    f"REFUSED: unit_decay marks units whose model ignores decay: {marked}"
+                )
         #: per-partition delay rings: ring[p][slot] = list of bundle keys due that slot
         self._rings = [[[] for _ in range(synapses.max_delay + 1)] for _ in range(self.p_parts)]
         #: per-partition INTEGER accumulators over the full index space (owner-written only)
@@ -542,12 +589,13 @@ class KernelTick:
         refrac = arrays["refrac"]
         last = arrays["last_spike"]
         out = []
-        for model, m in self._groups[p]:  # D4 Phase B: one dispatch per (partition, model)
+        for g, (model, m) in enumerate(self._groups[p]):  # D4 Phase B: one per (partition, model)
+            decay = self.decay if self._decays is None else self._decays[p][g]
             inj = self._acc[p][m]
             if ext_q is not None:
                 inj = inj + ext_q[m]
             cur = inj / scale  # float64, exactly HEAD's subexpression (D6 changes this one line)
-            model.integrate(arrays, m, cur, self.decay, model.params)
+            model.integrate(arrays, m, cur, decay, model.params)
             self._acc[p][m] = 0
             gated = refrac[m] > 0
             refrac[m] = np.maximum(refrac[m] - 1, 0)

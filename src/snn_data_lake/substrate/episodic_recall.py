@@ -134,6 +134,7 @@ for the noise/self-check only; ASCII-only output.
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.substrate.episodic_recall
 """
 
+import collections
 import math
 import random
 import zlib
@@ -141,6 +142,7 @@ import zlib
 import numpy as np
 
 from snn_data_lake.faculties.vsa_reasoning import (
+    _HV_CACHE,
     D,
     bind,
     bundle,
@@ -402,6 +404,10 @@ class EpisodicRecall:
             return None
         return bundle(parts)
 
+    def _episode_key(self, episode):
+        raw = "|".join(f"{s}={self._valstr(episode[s])}" for s in sorted(episode)).encode("ascii")
+        return zlib.crc32(raw)
+
     def encode(self, episode):
         """Encode + store one episode dict {slot: value}. Returns a crc32 key. The trace is a single
         superposed spike code; every filler value enters the slot codebook (semantic vocabulary).
@@ -417,11 +423,69 @@ class EpisodicRecall:
             raise ValueError("cannot encode an empty episode")
         # same predicate _trace bundles on -- the count of role-filler bindings actually superposed
         n_slots = sum(1 for v in episode.values() if v is not None)
-        raw = "|".join(f"{s}={self._valstr(episode[s])}" for s in sorted(episode)).encode("ascii")
-        key = zlib.crc32(raw)
+        key = self._episode_key(episode)
         self._episodes.append({"key": key, "trace": trace, "S": n_slots})
         self._trace_rows.add(trace)  # mirror; single append site, same order as _episodes
         return key
+
+    def to_reload(self, episodes, last, places=(), moods=(), valued=(), block=1024):
+        """What a start puts back in this store, in the lake's order: the `last` episodes, and for
+        each listed cue the one it recalls from the whole lake. `episodes()` gives a fresh pass over
+        the lake, oldest first. Returns (those episodes, the keys of `valued` no episode has,
+        how many episodes this store cannot read).
+
+        The listed cues: every place with every mood (the wake tick's), and the forms chat asks in
+        (who, with a place, a mood or both). Places are `places` and those in the lake; `moods` are
+        all the moods a cue can name, so one first felt after the start is covered too. Any other
+        cue may recall another episode: a place first met after the start, or one a person types.
+
+        Each listed cue is answered as by a store of every episode: its winner is here, whatever
+        beats that is not, and ties still go to the older one. So the size is bounded by `last` plus
+        the number of cues, not by the length of the life."""
+        # dicts, not sets: their order does not depend on the process
+        met = (self._valstr(ep["where"]) for ep in episodes() if ep.get("where") is not None)
+        places = dict.fromkeys([*places, *met])
+        at_place = [{"where": p} for p in places]
+        in_mood = [{"affect": m} for m in moods]
+        both = [{**p, **m} for p in at_place for m in in_mood]
+        cues = both + [{"who": "self", **c} for c in [{}, *at_place, *in_mood, *both]]
+        cue_traces = np.empty((len(cues), D), dtype=np.float32)
+        for i, cue in enumerate(cues):
+            cue_traces[i] = self._trace(cue, register=False)
+        best, winner = np.full(len(cues), -np.inf), [None] * len(cues)
+        newest, valued = collections.deque(maxlen=last), set(valued)
+        known = set(_HV_CACHE)
+        rows, unread = [], 0  # rows: (position, episode, trace)
+
+        def judge():
+            if rows:
+                score = cue_traces @ np.array([row[2] for row in rows], dtype=np.float32).T
+                top = np.argmax(score, axis=1)  # the first of equals, as `_retrieve` ranks them
+                for i in np.flatnonzero(score[np.arange(len(cues)), top] > best):
+                    best[i], winner[i] = score[i, top[i]], rows[top[i]][:2]
+                rows.clear()
+            for label in list(_HV_CACHE):  # every episode has fillers of its own: do not keep them
+                if label not in known:
+                    _HV_CACHE.pop(label, None)
+
+        for at, ep in enumerate(episodes()):
+            try:
+                for slot in ep:
+                    self._ensure_slot(slot)
+                valued.discard(self._episode_key(ep))
+                trace = self._trace(ep, register=False)
+            except Exception:
+                trace = None
+            if trace is None:  # `encode` refuses it too
+                unread += 1
+                continue
+            newest.append((at, ep))
+            rows.append((at, ep, trace))
+            if len(rows) == block:
+                judge()
+        judge()
+        back = dict([*newest, *filter(None, winner)])
+        return [back[at] for at in sorted(back)], valued, unread
 
     # ---- retrieval + reconstruction ----------------------------------------------------
     def _retrieve(self, cue_trace, k=1):

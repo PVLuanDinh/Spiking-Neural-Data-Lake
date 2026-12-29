@@ -327,6 +327,8 @@ REGIONS = {
         "g10_arms",
         # G10 pre-registration DRAFT section 3: the ENGINE binder for the arm runners -- keep and cost by sealed sittings on discarded copies of a throwaway arm home, one fresh copy per problem; never the live home
         "g10_engine_binder",
+        # G10 pre-registration 8e E5.11: the stream pilot RUNNER (design g10-pilot-runner-DESIGN-1215 r2), slice 1 run half: pins, refusals, the LOOP A/A + redraw wrapper; no read across arms; never the live home
+        "g10_pilot",
         # G10 pre-registration DRAFT section 8a: STAGE 0 of the pilot -- one generation per seed on a throwaway home; price, A/A difference, readout-rate liveness; pins nothing, never the live home
         "g10_stage0",
         # G10 pre-registration DRAFT section 6: the design instrument (joint sizing of a rung by simulation, a null control and a reachable red); arithmetic only, no Brain
@@ -362,6 +364,8 @@ REGIONS = {
         "g6_posed_binding",
         # specs/022 G6 (T114) part (e): the REM v2 adoption screen's driver (G6-REM-V2-PREREG-DRAFT-1221.md, A+B confirmed): fixture v1+C, paired v1/v2 nights, both branches printed
         "g6_rem_v2_prereg",
+        # T113 (G5) Part D D2 step 1 (2026-12-14): the return-path arms + PD-P2 planted reds on a throwaway Brain
+        "g5_part_d2",
         # specs/022 T112 (G4) Part D / T2: the W1 wiring site (afferent draw at admission) and T2's positive control on fixtures (DRAFT amendment g4-part-d-amendment-DRAFT-1205.md); bare invocation is its self-check
         "g4_part_d",
         # specs/022 T112 (G4) T2: the positive control on the grown cascade (PC-X, link-only grown units reading kernel-drawn planted sources; DESIGN-PCX-1214.md); bare invocation is its self-check
@@ -441,6 +445,28 @@ REGIONS = {
         "g9_recut_run",
         # G9 re-cut arms (prereg 2.1, 2.3): teach on the grower's posed loop and the brain's real sleep, per arm; offline
         "g9_arms",
+        # G9 controls (prereg 2.1, 2.3): the whole-engine freeze with its planted twin, and drawn wirings between grown units; offline
+        "g9_wiring_freeze",
+        # G9 path arms (prereg 2.1): A1, A4, A0c, A3c, A0a, A3a, one path of a posed read changed by its bind row; offline
+        "g9_path_arms",
+        # G9 feed and source controls (prereg 2.1, 2.2): A2 and A6 as matched growth sources, A9 and A0-shuf as twin reads of A0; offline
+        "g9_feed_controls",
+        # G9 O3 shams (prereg 2.2, 3.4): per path the neuter arm's hook passing the signal unchanged, and its planted twin; offline
+        "g9_shams",
+        # G9 screen (sign-off text r9 S5, 2026-12-23): 8 seeds, arms N0, N0R, A0, A5 on one problem; locked by HOLD; offline
+        "g9_screen",
+        # G3 growth confirmation (plan r4, 2026-12-23): per seed, every unit source grows one new problem from one saved brain; offline
+        "growth_confirm",
+        # G3 grow on failure (design r3, 2026-12-23): is the first growth decision, by an exam, right; offline
+        "grow_on_failure",
+        # G3 shared brain (design r3, 2026-12-24): several five-word problems in one throwaway home; offline
+        "shared_home",
+        # Curiosity's picker (curiosity-pick-DESIGN-1228-r3.md): which unsolved problem of a list night practice teaches next; off
+        "curiosity_pick",
+        # Guard across problems (row P5b, 2026-12-28): solved problems sharing sentences with a new one, read before and after it; offline
+        "problem_overlap",
+        # Training core judge (evidence/training-core-same-answers-RULE-1227.md): is a batched core byte-identical to the engine; offline
+        "training_core_check",
         # P9e (PREREG-P9E-DRAFT.md d1): one reader and one growth form, the two-stage A/B reading and its reds; offline
         "p9e_ab",
         # G1C-NEW (PREREG-NEW.md sections 1b, 3, 5): the CI-IN reference ridge, Gate 1's e1/e2 and the pool-free known answers; offline
@@ -463,6 +489,10 @@ REGIONS = {
         "rpe_charge",
         # G10 design rule 5 (DRAFT amendment 2026-12-05): the sealed exam store and its separate scorer process over G2's Problem contract; scaffolding, no consumer until G10's runners exist
         "sealed_exam",
+        # G10 held-out exam X1 (design g10-heldout-exam-DESIGN-1215 sec 12-13): the scorer-only side of hx.draw (rule table, draw, scorer copy, C-1..C-6); never imported by an examinee
+        "hx_exam",
+        # G10 held-out exam X1 B2: the compose examinee adapter (the brain side of an hx.draw sitting; sees the wire only)
+        "hx_examinee",
         # specs/022 G6 (T114) part (c): the sleep-pressure HARNESS (rescheduling, A6 shuffle, A7 meter); never a scheduler
         "sleep_pressure",
         # specs/022 G6 (T114) part (a): the live sleep-pruner census + per-pruner neuter-A/B (R0-R4, E)
@@ -471,6 +501,8 @@ REGIONS = {
         "sleep_mask_apply",
         # specs/022 R3 / T104 P1: the 2026-09-27 sleep-plasticity arms F1-F4 (two-process scratch-home arm-seeds, the presentation ledger, K1-K14, rulings 9 / 9a); never the live lake
         "sleep_plasticity_ab",
+        # specs/022 G6 (T114) part (e): short / medium / long nights at equal work, shuffled order, a night stopped and gone on with; practice only
+        "sleep_length_arms",
         "snn_mnist_stdp_genn",
         # G2 / T110 P3: the taught campaign -- the canonical incumbent through G0's channel, the presized and NGSNN front-ends, the explicit-history control, B3-B8, the G-R2 reading and the driver (evidence g2-taught-problems.md 2.4, 2.5, 2.8, 2.9, 2.15)
         "taught_campaign",
@@ -520,6 +552,8 @@ REGIONS = {
         "trained_brain",
         "wavefront_planner",
         "web_ingest",
+        # what the brain looked up, apart from what it learns (nothing calls the writer yet)
+        "web_records",
         # PROMOTED 2026-08-11 (#10 family C2b): the curated world-KB (605 real triples) + masked-slot adapter
         "world_kb_stream",
     ],
@@ -582,6 +616,7 @@ REGIONS = {
         # H01 HUMAN cortex reference data: value + units + provenance + bound
         "cortical_prior",
         "dendritic_neuron",
+        "feed_law",  # G3 F5 join law, split out of feed_readout (PR 102); bind_engine checks columns by it
         "feed_readout",  # G3: reservoir/direct/random latency plumbing; teaching still open.
         "function_preserving_growth",
         # G9LIVE step 6: the owner-lent, path-free goal handle (2 doors, 6 kinds); caller at step 8
@@ -645,8 +680,16 @@ REGIONS = {
         "growable_readout",
         # GAP7 commit 5: the inseparable mapping's problem vocabulary + encoder, moved here from instruments/inseparable_mapping so engine code never imports that instrument
         "inseparable_problem",
+        # T131 (2026-12-15): the E.S1 event-code posed reader, selected by a posed bind's reader_code marker (dormant on the live home)
+        "event_code",
+        # T131 vrls r1 (2026-12-21): the online ridge read on the posed path, selected by reader_code event.v3/vrls160 (dormant on the live home)
+        "online_ridge",
         "interaction_learning",
         "posed_problem",
+        # G9 path arms (2026-12-28): one path of a posed read changed by its bind row; refused on the live home, off by default
+        "posed_path",
+        # rule correction (2026-12-28): the owner's line, from chat or command, to correct_posed / correct_rule; takes nothing on the live home
+        "corrections",
         # PROMOTED from reasoning/brain_adapters/ 2026-08-12 (#10 lane 4c): the ONE live-tick
         # percept readout (feedback alignment + fixed-random L6, no weight transport) --
         # engine/brain.py constructs it lazily on every real percept; numpy-only, CORE tier.
@@ -661,6 +704,7 @@ REGIONS = {
         # Reached from sensorimotor/recognizer_bank.py. Its blocker was an UNRESTORED process-global
         # `random.seed(0)`, fixed with infra/brain_bundle.py's snapshot-seed-restore pattern.
         "snn_moe_classifier",
+        "saved_reads",  # G11 decision 2: held reads limited to what a change can touch; off by default
         # GAP7 commit 6 (owner D-654): G2 / T110 P2, the Problem contract G3/G5/G6/G9 import (splits as episodes, the future_d guard, the solved predicate, the budget fields, learning OFF; evidence g2-taught-problems.md 2.6, 2.7, 2.15), with the problem vocabulary and Reader, moved here from instruments/taught_problems so engine code never imports that instrument
         "taught_problems",
         # G10 generator, the pure half (moved engine-side from instruments/problem_generator, PR 86 9ccdb2e7b; renamed from readout/problem_generator 2026-12-15 because the live tables key modules by bare name): generated taught problems by id, read by taught_problems
@@ -689,6 +733,8 @@ REGIONS = {
         "autonomous_loop",
         "brain",
         "learn_daemon",
+        # P4b: which learners a restart gives back, and what each record is bound to
+        "learner_records",
         "live_brain",
         # 022 T034: typed workspace-report snapshot; the broadcast's declared consumer
         "report_channel",
@@ -870,6 +916,9 @@ TORCH_TIER = {
     ],
     "faculties": [
         "language_acquisition",
+    ],
+    "training": [
+        "many_brains",  # training core 2026-12-27: many small brains in one batch; nothing calls it yet
     ],
 }
 

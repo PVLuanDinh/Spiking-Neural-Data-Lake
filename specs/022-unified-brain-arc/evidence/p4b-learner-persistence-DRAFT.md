@@ -178,6 +178,8 @@ dir passing `assert_not_live_home`:
   It is not a stochastic effect, so there is no SD to measure and no power to state.
 - A fixed count is used, as a one-shot, which P1 item 3 allows for a non-stochastic claim. The reason is stated here.
 
+Target: every conjunct holds exactly on both seeds.
+
 **Seeds.**
 - The cross-process tests use seeds 7 and 11, the probe's seeds, both of which reach the lazy JEPA and Valence builds
   within 300 ticks.
@@ -510,3 +512,196 @@ Appended by the integrator (claude-engine-1024). Nothing above is edited.
 - **Closes:** 5.6's OPEN ruling (B6) and the policy-enforcer's MINOR-1 (#6248). The freeze cites this section, not 4.3.
 - **Still owed by the build commit (unchanged):** `jepa_world_model.py:634`'s docstring ("a `_T_*` record tag") is
   corrected to name the sub-record.
+
+## OPEN GAP, dated 2026-12-23 (reviewers A and B): three live learners are still forgotten at a restart
+
+- Completing section 2.4 closes this file's paperwork, not its gap. Of the four learners in section 1.2, `_plan_w` has
+  since been deleted (T125). The other three still learn live and `Brain._flush_prototypes` saves none of them: the JEPA
+  world model (`AutonomousArm.jepa`), `ValenceLearner` (`AutonomousArm._valence`) and `LearnedAttention`
+  (`Brain._learned_attn`). After a restart they start again from nothing.
+- Owner: the thread "Finish the revised SNDL Engine in the cloud". Due 2027-01-31: a re-cut of this plan to the three
+  learners at main's head; the build follows it.
+- This is Luan's never-forget rule (P4b). The date is a due date: passing it never closes the gap. Luan is told before the
+  first live restart.
+- Enforced by tests/test_p4b_restart_restore.py::test_the_unsaved_live_learners_are_not_overdue.
+
+## 7. Re-cut at e74bc30ed (2026-12-23, r3 with reviewers A's and B's points; both signed text and scope, the build still needs C and D): the gap is wider than three
+
+Written by the thread that owns the open gap above. Sections 2 to 5 stay the design except where this section changes them.
+Nothing is built.
+
+### 7.1 What was measured
+
+- One brain (seed 7, `persist=True`, a scratch home, the real `eprop-snn` tier) ran 300 ticks and was closed. A new process
+  opened a copy of that home. Every field reachable from the `Brain` object was compared: the parent after 300 ticks, the
+  child at 0 ticks, a fresh brain at 0 ticks.
+- 886 fields moved in the parent. 740 read the same as fresh in the child, and 32 came back different from both.
+- `p4b-census-1223/not-restored-seed7.txt` lists all 772, each with one ruling: RECORD, SAVED, DATED or PASSING. The rulings are this
+  draft's reading of the code, not measurements. SAVED fields marked "to be proved" stay open until the census test is green.
+- Limits: one seed, one run, one read point. For a learner built on a later tick the evidence is not the run but the
+  code: its class has no save or load, and `brain.py` names it in no save call. The run held no danger event.
+
+### 7.2 What gets a record
+
+| record | content | bound to (a mismatch is refused, whole and by name) |
+|---|---|---|
+| `jepa` | encoder, predictor, target, and `AutonomousArm._z_goal` (a mean of its latents: kept or refused together) | action names in order, input width |
+| `valence` | `w` | input width |
+| `attention` | `w`, `_exp` | perception encoder, `dim`, `n_bands` |
+| `percept_readout` | weights, `b1`, `b2` and the rest of its learned biases, its baselines; the seed stands for the fixed random matrices | perception encoder, input width |
+| `percept_surprise` | each neuron's `w`, `_mu`, `_var` | perception encoder, input width |
+| `predictive_coding` | `w1`, `w2` | its layer sizes |
+| `simulator` (`_cfsim`) | `W`, `b` | action names in order, width |
+| `appraisal` | `w_pos`, `w_neg`, `w_aro` | width |
+| `self_model` (`_gsm`) | `w` | width |
+| `control_value` (`_learned_evc`) | `_value`, `_cost`, `_expected` | nothing further |
+| `forward_model` (`efferent._fm`) | `a_hat`, `b_hat` | arm body |
+| `task_set` (`_task_set`) | `_shifter.w`, the set in force, the running good-conflict mean | numbers of sets, inputs and actions |
+| `amygdala` | `w_exc`, `w_inh`, `elapsed` | input width |
+| `policy` | `Brain._drive_w`, `_drive_value`, `_percept_value`, `_recall_value`, `_rpe_base`, `_learned_latency` | drive names, action names |
+| `arm_gains` | `pfc_gain`, `curiosity_gain`, `empowerment_gain`, `_stn_gain` with their baselines; `_visits`, `_rext_base` | the arm record's id, as `q` is |
+| `place` | `_place_value`, the place map (`_grid_place`, `_grid_can`), `_allo`, and the position estimate they are relative to | all together or none; action names |
+| `affective_memory` | `_affmem` episodes (up to 256) | its capacity |
+| `novelty` | `_novelty` counts | its seed (the buckets come from random planes drawn from it), bits and width |
+
+- `AutonomousArm.amyg` did not move in the run (no contact) and has no save code. It adds caution only; the reflex and the
+  E-STOP do not read it, and its record stays outside that path.
+- `Brain._episodic` gets no record of its own: this build refills it (7.4 item 5).
+- Where A and B differed, the stricter ruling is taken: `_affmem` and `_novelty` get records (B), the place group gets one (A), on
+  B's condition that the position is saved with it.
+- `_plan_w` leaves sections 2 to 5 (deleted, T125).
+
+### 7.3 Dated lines: not saved by this build
+
+Owner of each: this thread. Date to decide: 2027-01-31. A dated line is a debt, not an exemption.
+
+| store | what losing it costs |
+|---|---|
+| `curiosity` progress averages | interest in contexts already learned comes back for a while; keyed by the arm's unit ids, so it must be bound to the arm |
+| `_xmodal` objects | sound-to-sight pairs are learned again |
+| running baselines (`_lc_base`, `_lg_base`, `_nov_base`, `_margin_base`, `_pc_surprise_ema`, `_access_ema`, `_sal_*`, `_metacog._conf_base`) | gates start from a cold average |
+| `_metacog._rel_q`, `insula`, `_agency`, `_lp`, `_critic`, `_climb` | the same, one per faculty |
+| `Brain.buffer` | a restart by day loses the day's experience waiting for the night's replay into the Q table |
+| `_reentrant._use`, `_assoc` | learned links; small, because they fade 5% a tick |
+| `_growth_stop` | the growth gate's history; the growth owner is asked first |
+| `_time_clock` and the arm's coverage map | saved today, restored only under `NORD_TIME_CELLS_RESTORE=1`. `learn_daemon.bat` sets it, so the live brain has no gap; a start without that script forgets both |
+
+`Brain.attractor.W` is excluded by name: it stores three made-up test patterns, not experience.
+
+### 7.4 Changes to the design
+
+1. **One failing learner must not stop the others.** Today `_flush_prototypes` runs in one `try` that returns False, and the restore
+   loop has one `try` for all keys. Each record is isolated on both sides. A failure, or a value that is NaN or infinite, keeps
+   that learner's last good record, writes the others, and is named in `state()` and in the flush result. Reds: a planted learner
+   that raises and one that holds NaN; every other learner comes back.
+2. **Mechanism otherwise unchanged** (2.1 with 5.7's corrections): one `state_dict` / `load_state_dict` pair per class, a named
+   sub-record each in `growing_learners.json`, refusal whole, carried until the lazy build, one note channel. Owner ruling A
+   (section 6) covers the form.
+3. **JEPA's reward head.** `save_weights` omits `Wr`/`br`. The live brain does not turn that head on. A model that has one is refused,
+   and the refusal shows in the note and the flush result.
+4. **The flush's early exit.** `_flush_prototypes` writes nothing for a brain with no units. A learner changed since construction must
+   also count; the warm-up does not.
+5. **Load order.** `percept_surprise` loads after its warm-up, or the warm-up is skipped. `amygdala` loads inside `_amygdala_for`, after the
+   line that builds an empty one for a new width. `Brain._episodic` is refilled from the lake's
+   episodes at start, which nothing does today (`_restore_episodes` fills only `_episode_consolidator` and `_episode_window`), and
+   `_recall_value` loads after it. Red: after a restart, `complete()` on a cue from before it returns the same key, and that key finds
+   its saved value. A `_recall_value` whose episode is older than the refill's limit is kept in the record, not dropped.
+   **Keys, for every record:** JSON turns integer keys into text (amygdala, novelty) and refuses pair keys (`_visits`,
+   `_place_value`), so each record converts its keys both ways, with a test per kind of key.
+6. **The census becomes the test, on the register that exists.** Each learner in `instruments/eligible_circuit_census.py` carries "saved by" or a dated
+   reason; no second list. The run must include a contact, a rewarded tick, a real percept and a night. A learner that still did not
+   move is reported as "not exercised", which is a red without a dated reason. Planted reds: a learner object that moves, one that does not,
+   a plain number on the arm, and a table with tuple keys. This replaces the text search in
+   `tests/test_p4b_restart_restore.py::test_the_unsaved_live_learners_are_not_overdue`. Until then the next code commit puts
+   every record of 7.2 into `UNSAVED_LEARNERS`, same date.
+7. **Evidence per learner** stays C1 to C7 of 2.2, with 5.1's live-array and functional legs. The kill-and-restart leg (C3) is run for every
+   learner.
+8. **Size.** Section 2.9 covers JEPA alone. The whole record is measured again: it is rewritten whenever any learner moved, so every night.
+9. **Task-set weights have no limit.** B drove the class alone for 300 made-up steps and they reached about -40 and -420. A restart
+   resets that today. Their range on a longer real run is reported before they are saved.
+
+### 7.5 The first live restart
+
+- A restart that is chosen waits for every record of 7.2. It does not wait for the dated lines. A crash or a reboot does not wait.
+- **Waiting does not save what a brain already running has learned in these stores.** Its code cannot write them, so its next restart
+  loses them whatever is built. The wait protects what is learned afterwards. Luan is told both halves.
+
+### 7.6 Dated note, 2026-12-28: the stores of 7.3 that are now saved
+
+Built on batch 15's head 3f7104b2b, with the same mechanism as 7.2 (one record per learner, refused whole). Not reviewed yet.
+
+| record | what it holds | refused when it comes from |
+|---|---|---|
+| `baselines` | the running averages of the first table's third row, with the reliability averages | another perception encoder |
+| `curiosity` | progress averages per arm unit | another set of arm units |
+| `day_buffer` | the day's experience waiting for the night | another set of arm units |
+| `crossmodal` | sound-to-sight pairs | another vision or audio encoder |
+| `links` | `_reentrant._use` and `_assoc` | nothing: they are keyed by content |
+| `interoception`, `agency`, `surprise_progress`, `criticality`, `climb` | one faculty each | `criticality`: another size or seed; `climb`: another body |
+
+One change in how a tick runs: the first waking tick used to overwrite the surprise average with its own surprise. It now does so
+only when the average is still 0, so a restored average is blended, not replaced. A brain that was not restarted runs as before.
+
+Still not saved, same owner and date (2027-01-31): `_growth_stop` (its refit rows come back from the saved trajectory, its record of learning
+progress at each refit does not; the growth owner is asked) and the chat beliefs (`_recursive_tom`, `_tom_obj`, `_false_beliefs`).
+`NORD_TIME_CELLS_RESTORE` is unchanged.
+
+### 7.7 Dated note, 2026-12-28: the growth stop
+
+Replaces the `_growth_stop` line at the end of 7.6. The growth owner answered on 2026-12-28 and measured it: today 17 of 18 held stops
+reopen after a restart. A twenty-ninth record, `growth_stop`, now holds what the saved trajectory cannot give back: the |LP| reading at each
+refit, the verdicts, and the tick of the last row the gate was fed. Not reviewed yet.
+
+- The record is used only if that tick is in the restored trajectory. The rows up to it fill the gate's history without a new |LP| reading,
+  the count of rows fed becomes their number, and the counts in the verdicts move by the same difference. Later rows are fed as usual.
+- With no record, a malformed one, or no matching tick, the gate is rebuilt from the rows, and |LP| is read for the newest row only.
+- A problem's state (`_problems`) is not saved: the growth loop feeds it before every decision.
+
+The chat beliefs: 7.8.
+
+### 7.8 Dated note, 2026-12-28: the chat beliefs
+
+Replaces the chat-belief line at the end of 7.6. A thirtieth record, `chat_beliefs`, holds where each object was last said to be, what the person
+and the brain each saw of it (`_recursive_tom`), and the object last spoken of (`_tom_obj`). `_false_beliefs` is computed from them at the
+load, as after every statement. So the first live restart that writes and then reads this record no longer forgets what the brain believed about
+the person it talked to. A brain already running on older code still forgets it at its first restart onto this code: nothing was
+written. Luan is told that beforehand (reviewers A and B). Nothing of 7.3 is left without a record. Not reviewed yet.
+
+### 7.9 Dated note, 2026-12-28: the size of the saved learner
+
+`interaction_learner.json` holds every posed problem in one record, and some of its fields change every night, so every save wrote every
+problem again. Measured on a full-size home with two solved problems (`connect-parts-1227/full-night`): 20.7 MB a save, about 10 MB a problem.
+
+**Step 1, built.** 8.5 MB of each solved problem was its lesson plan: 204,800 lessons of 128 kinds. The file now holds each different lesson
+once plus the order (`pack_plans`, `unpack_plans` in `engine/learner_records.py`, not in `interaction_learning.py`: a change there makes the
+served capacity table stale). Same home: 3.05 MB a save, the carriers read back equal; a save takes about 0.2 s longer and a start
+opens it in about the time it took before (3 s against 2 s on a busy machine). Only the file changes: no digest, snapshot or live state sees this form. Older files open as
+before. Code older than this refuses a file written by it, and leaves it as it was.
+Before the live brain first runs this, its lake is backed up, and going back means that backup (reviewer B).
+`state()["learner_saved_bytes"]` counts what these saves have written since the start.
+
+**Step 2, an accepted design, NOT BUILT (A and B, 2026-12-28).** At 1.2 MB a problem the need is not there yet. It is built when one of these is
+measured: a night over 200 MB, learner saves over 1 GB in one real day, or a save that holds the tick too long. The daily figure is
+looked at once, at the live brain's own sleep rhythm, before practice is switched on there. Owner: the engine thread, review by 2027-02-28.
+- Rule: an entry of the carrier map (a problem, or the shared population) of 100 kB or more whose bytes equal those in the last durable save is
+  written to a record of its own, `posed_part.<name>.<sha256>`. From then on the main record holds `{name, sha256}` in its place. When the entry changes,
+  the main record holds it in full again, until it is unchanged for one save.
+- A kill loses nothing: the part is written first, the main record second, and a part is written only while the durable main record holds that
+  entry in full. So no write ever replaces a part that the durable main record refers to.
+- A start joins the parts before anything reads the record. A missing part, or one whose sha256 differs, refuses the whole record as a
+  damaged one is refused today: the brain starts closed for learning and writes nothing over it.
+- Cost of a night that changed no problem, same home: about 0.1 MB, whatever the number of solved problems. A problem being taught costs about
+  1.2 MB a save while it is taught.
+- What still changes every night is the lake position, its digest, the rewiring count and the sleep notes. Not saving them when nothing else
+  changed would only make the next start read more rows again, so they are still saved. A save with equal bytes is already not written.
+- Not reached by this, each with the same owner and date: every save still builds every entry in memory (about 0.5 s a solved problem), and the
+  shared population (0.26 MB a solved problem, A's figure) goes out in full whenever any problem is taught.
+
+What the text and the build must hold before step 2 lands (A and B):
+- The sha256 is part of the part's name, so an older copy of the main record finds its own part or says that it is missing. A
+  consolidation drops the parts that the kept main record does not refer to, never one that it does.
+- The part is read back and its sha256 compared before the main record drops the full copy.
+- One function joins the parts, and every reader of the raw record (`replay_hydration.py` too) uses it or refuses.
+- A brain closed by one bad part names that part, and there is a named way back.
+- The test: teach, solve, quiet save, change, quiet save. The lake is cut after every record in it, and each cut opens with the same digests or is
+  refused as damaged. The same after a consolidation. Code with step 1 only refuses such a file and leaves it alone.

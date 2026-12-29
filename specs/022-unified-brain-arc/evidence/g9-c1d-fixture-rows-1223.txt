@@ -1,0 +1,7 @@
+ROW 9900 A0 law SOLVED attempts 2 teaches 64 units 18 future 36 48 silenced 36 cpu 18.0
+ROW 9900 A0 zero feed SOLVED attempts 2 teaches 64 units 18 future 36 48 silenced 36 cpu 16.4
+ROW 9900 A5 law SOLVED attempts 4 teaches 128 units 18 future 36 48 silenced 36 cpu 42.9
+ROW 9901 A0 law UNSOLVED attempts 15 teaches 480 units 135 future 36 48 silenced 40 cpu 463.6
+ROW 9902 A0 law SOLVED attempts 6 teaches 192 units 54 future 48 48 silenced 48 cpu 84.9
+ROW 9902 A0 zero feed SOLVED attempts 4 teaches 128 units 36 future 48 48 silenced 48 cpu 38.4
+ROW 9902 A5 law SOLVED attempts 5 teaches 160 units 54 future 48 48 silenced 48 cpu 86.4

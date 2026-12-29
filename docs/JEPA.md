@@ -63,7 +63,7 @@ asserted with the flag ON in `autonomous_loop.py` and `live_brain.py` self-check
 A single linear layer is a toy. To scale, the core gains an optional **hidden-layer encoder**
 (`z = unit(tanh(We @ tanh(W1@x + b1) + be))`), persisted as **`snn_jepa/2`** (the encoder as an ordered
 list of `[W, b]` layers). A freshly-built core model stays linear; a **deep** encoder arrives via
-`load_weights(snn_jepa/2)` and is **served + frozen** -- only the predictor keeps adapting online. The
+`load_state_dict(snn_jepa/2)` and is **served + frozen** -- only the predictor keeps adapting online. The
 core self-check proves the hidden layer is load-bearing: a 2-layer encoder makes XOR separable (4/4)
 while the single-layer control (same output layer, no hidden pre-layer) cannot (1/4).
 
@@ -76,7 +76,7 @@ GPU and the **export -> core bridge is bit-identical** (max |diff| 3.33e-16 over
 ruff-excluded, not in CI, behind the `[gpu]` / `[train]` extra; without torch it prints a guidance message
 and exits cleanly. Train + serve:
 
-The trainer (`reasoning/jepa_scaffold_torch.py`) was retired by del-reasoning 1f; the zero-dep core still serves an exported encoder: `JepaWorldModel(...).load_weights("<export>.json")`, no torch.
+The trainer (`reasoning/jepa_scaffold_torch.py`) was retired by del-reasoning 1f; the zero-dep core still serves an exported encoder: `JepaWorldModel(...).load_state_dict(json.load(open("<export>.json")))`, no torch (the actions and widths must match the model; it returns False otherwise).
 
 > Path corrected 2026-07-30: `research/` became `src/snn_data_lake/reasoning/` in v3.78 (`627b2e2b`),
 > so the runnable form is `python -m snn_data_lake.reasoning.<module>`. The files are the same files;

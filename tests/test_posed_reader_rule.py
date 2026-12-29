@@ -209,7 +209,9 @@ def test_r_out_flip_a_full_read_flipped_by_the_out_term_is_wrong_and_steps(monke
 
 def test_r_out_flip_static_the_gate_answer_is_the_pre_teach_full_read():
     src = inspect.getsource(posed_problem.PosedActor._effect_read_teach)
-    first = src.index("answer = learner.respond(features)")
+    # the learner's own read, or its `teach_answer`: that read without the refusal of untaught lines
+    assert src.index("respond = learner.respond\n") < src.index("answer = respond(features)")
+    first = src.index("answer = respond(features)")
     assert first < src.index("_reader_label_1a(value, event_id, features, answer, label)")
     body = inspect.getsource(posed_problem.PosedActor._reader_label_1a)
     assert "pred = learner.responses.index(answer)" in body.replace(
@@ -627,6 +629,8 @@ def test_r_teach_cap_every_registered_problem_has_one_item_count_per_epoch():
     from snn_data_lake.readout.taught_problems import PROBLEMS
 
     for pid, problem in sorted(PROBLEMS.items()):
+        if pid == "hx.draw":  # G10 X1 sec 13 B-2: refused fail-closed
+            continue
         for seed in range(4):
             assert len({len(e) for e in problem.teach_epochs(seed, 16)}) == 1, (pid, seed)
             assert teach_cap_for(pid, seed) == 400 * len(next(iter(problem.teach_epochs(seed, 1))))

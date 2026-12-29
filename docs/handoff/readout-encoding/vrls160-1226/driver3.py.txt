@@ -1,0 +1,142 @@
+"""The fresh test of the repaired vrls: one job (VRLS160-FRESH-PLAN-1226.md, section 3).
+
+usage: python -P driver3.py.txt PIN.json MODE ARM PROBLEM SEED   -> json lines on stdout
+  MODE spent      seeds 261200-261207 of the read block: the rehearsal and the timing; never evidence
+       block      the seeds in PIN.json
+       shuffled   as block, with the labels dealt again over the teaches
+  ARM  event.v3/vrls160 or event.v2/ticks4, as real code, read after 200, 400 and 1,600 teaches
+A vrls160 job also refits its own recorded percepts: at start 160, compared with the real answers ("refit_differs"), and
+at start 1, which is today's vrls (rows of arm "event.v3/vrls"). The bind is the signed benchmark's (its driver.py.txt).
+"""
+
+import json
+import random
+import runpy
+import sys
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent.parent
+NEW, OLD, TICKS4 = "event.v3/vrls160", "event.v3/vrls", "event.v2/ticks4"
+READS, SHUFFLED, EPS = (200, 400, 1600), ("i.S1C0", "c1d"), 1e-9
+IF = ("i.S0C0", "i.S1C0", "i.S0C1", "i.S1C1", "i.S1C0.f16")
+HELD = {**dict.fromkeys(IF, 32), "c1d": 80, "ii.twin": 16, "ii.xor": 16}
+
+
+def refit(percepts, labels, asked):
+    """{(teaches, start): answers}: the reader's running standardisation, then the solve that P = I/start gives."""
+    names = sorted(set(labels))
+    n = len(percepts[0])
+    mean, m2, s, b, out = np.zeros(n), np.zeros(n), np.zeros((n, n)), np.zeros((len(names), n)), {}
+    for i, (v, y) in enumerate(zip(percepts, labels, strict=True), 1):
+        d = v - mean
+        mean = mean + d / i
+        m2 = m2 + d * (v - mean)
+        z = (v - mean) / (np.sqrt(m2 / i) + EPS)
+        s += np.outer(z, z)
+        b[names.index(y)] += z
+        if i in READS:
+            q = (np.array(asked) - mean) / (np.sqrt(m2 / i) + EPS)
+            for start in (1, 160):
+                w = np.linalg.solve(s + start * np.eye(n), b.T)
+                out[i, start] = [names[k] for k in np.argmax(q @ w, axis=1)]
+    return out
+
+
+def main(pin_file, mode, arm, problem, seed):
+    from snn_data_lake.engine import brain as eb
+    from snn_data_lake.readout import taught_problems as tp
+    from snn_data_lake.substrate import home
+
+    seeds = range(261200, 261208) if mode == "spent" else json.loads(Path(pin_file).read_text())["seeds"]
+    seeds = seeds[:8] if mode == "shuffled" else seeds
+    if mode not in ("spent", "block", "shuffled") or arm not in (NEW, TICKS4):
+        raise SystemExit(f"REFUSED: {mode} {arm}")
+    if problem not in HELD or seed not in seeds:
+        raise SystemExit(f"REFUSED: {mode} {arm} {problem} {seed}")
+    if mode == "shuffled" and problem not in SHUFFLED:
+        raise SystemExit(f"REFUSED: no shuffled control on {problem}")
+    driver = runpy.run_path(str(HERE / "posed-reader-benchmark-1225/driver.py.txt"))
+    driver["ARMS"][NEW] = (NEW, "RSTDP_D", False)
+    P, teach = tp.PROBLEMS[problem], []
+    for epoch in P.teach_epochs(seed, READS[-1]):
+        teach += epoch
+        if len(teach) >= READS[-1]:
+            break
+    held = [*P.episodes(seed, "future"), *(P.episodes(seed, "validation") if problem == "c1d" else ())]
+    texts = {tuple(t.text for t in ep) for ep in held}
+    assert len(teach) == READS[-1] and len(held) == HELD[problem], (len(teach), len(held))
+    if problem == "c1d":
+        taught = {tuple(t.text for t in ep) for ep in teach}
+        assert len(texts) == 20 and not texts & taught, "c1d's 20 texts are not new"
+    if mode == "shuffled":
+        dealt = [ep[-1].label for ep in teach]
+        random.Random(f"posed-reader-benchmark-shuffle:{seed}").shuffle(dealt)
+        teach = [(*ep[:-1], tp.Turn(ep[-1].text, ep[-1].role, y)) for ep, y in zip(teach, dealt, strict=True)]
+    rows, percepts, asked, got = [], [], [], []
+
+    def row(name, n, answers, refused=None, **more):
+        right = 0 if refused else sum(a == ep[-1].label for a, ep in zip(answers, held, strict=True))
+        rows.append(
+            {"arm": name, "problem": problem, "seed": seed, "shuffled": mode == "shuffled", "teaches": n}
+            | {"correct": right, "n_held": len(held), "refused": refused, "answers": answers, **more}
+        )
+
+    with home.throwaway_home():
+        home.require_isolated_home()
+        brain = eb.make_brain(seed=seed, persist=True)
+        try:
+            assert brain.reservoir.slow_mask is None and brain.reservoir.n == 256
+            brain.bind_part_d_reader(driver["factory"](problem, arm, seed, list(brain.brain._ixn.responses)))
+            actor, done, refused = brain._g9_actors[problem], 0, None
+            if arm == NEW:  # record what the learner is handed; the learner itself runs untouched
+                kind = type(actor.reader.learner)
+                encode = kind.encode
+                kind.encode = lambda self, v: got.append(encode(self, v)) or got[-1]
+
+            def handed(call):
+                got.clear()
+                out = call()
+                if arm == NEW:
+                    assert got and all(np.array_equal(g, got[0]) for g in got), "one episode, two percepts"
+                return out, (got[0] if got else None)
+
+            masks = {
+                "neuron_mask": [True] * len(actor.reader.learner.neurons),
+                "return_mask": [True] * len(actor.port.rows),
+                "return_neutered": False,
+            }
+            for n in READS:
+                answers = []
+                try:
+                    while done < n and not refused:
+                        ep = teach[done]
+                        percepts.append(handed(lambda ep=ep: brain.learn_part_d_episode(problem, ep, **masks))[1])
+                        done += 1
+                    if not refused:
+                        actor = brain._g9_actors[problem]
+                        turns = [[(t.text, t.role, None) for t in ep] for ep in held]
+                        read = [handed(lambda t=t, actor=actor: actor.read_held(t)) for t in turns]
+                        answers, asked = [a for a, _ in read], [x for _, x in read]
+                except ValueError as e:  # the event reader's own failure; every other error ends the job
+                    if "EVENT_CODE: no line fired" not in str(e):
+                        raise
+                    refused = f"after {done} teaches: {e}"
+                assert brain._r2_fault is None, brain._r2_fault
+                assert refused or actor.teaches == n, (actor.teaches, n)
+                row(arm, n, [] if refused else answers, refused)
+        finally:
+            brain.close()
+    if arm == NEW:
+        said = refit(percepts, [ep[-1].label for ep in teach], asked)
+        for r in list(rows):
+            r["refit_differs"] = sum(a != b for a, b in zip(r["answers"], said[r["teaches"], 160], strict=True))
+            if mode != "shuffled":
+                row(OLD, r["teaches"], said[r["teaches"], 1])
+    for r in rows:
+        print(json.dumps(r))
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:5], int(sys.argv[5]))

@@ -394,6 +394,7 @@ def test_r_arm_1b_restore_mid_stream_then_continue_matches_a_continuous_run(monk
                     )
                     assert q2.out_stats == q.out_stats and q2.held_digest() == digest
                     brain._g9_actors[Q] = q2
+                    brain._g9_guard({Q: q2})  # what every install of a restored actor owes
                     learners.add(id(q2.reader.learner))
                     q = q2
                 now[0] = seq[k]

@@ -10,9 +10,20 @@ import hashlib
 import importlib
 import json
 import math
+import re
+from contextlib import contextmanager
 from pathlib import Path
+from weakref import WeakValueDictionary
 
 GRADIENT_CLAIM = {
+    "_reader_learner": (
+        "NOT_A_RULE",
+        "T131 reader_code: constructs the posed reader's label learner (the incumbent, an E.S1 event reader or the online ridge read); it reads no error or reward and moves no weight.",
+    ),
+    "PosedActor._learner_mark": (
+        "NOT_A_RULE",
+        "Correction rule: a digest of the reader's own learner, compared before an undo; it reads the weights and writes none.",
+    ),
     "consolidate_certificate": (
         "NOT_A_RULE",
         "Sleep install: computes a fresh branch K certificate (an LP over the actor's posed keys) and returns the diagnosis and record; it reads the reader's weights for digests and writes none. The write is Brain.consolidate_posed's (declared DIRECT_SOLVE).",
@@ -28,6 +39,18 @@ GRADIENT_CLAIM = {
     "PosedActor.stale_trace_learner": (
         "NOT_A_RULE",
         "Predicate: whether a port actor's return rows learn without the per_event trace marker; returns a bool, changes nothing.",
+    ),
+    "PosedActor._new_fit": (
+        "NOT_A_RULE",
+        "exam.v1: at the first teach of a new attempt, puts a start-weight reader in the learned one's place; reads no label or error.",
+    ),
+    "PosedActor._quiet": (
+        "NOT_A_RULE",
+        "Predicate: whether the problem was posed with the early end of an attempt; changes nothing.",
+    ),
+    "PosedActor._start_learner": (
+        "NOT_A_RULE",
+        "Constructs the reader the factory names, with its start weights, band and rate; no update.",
     ),
     "PosedActor._effect": (
         "NOT_A_RULE",
@@ -81,17 +104,106 @@ LINE_SET_OPS = ("solved",)
 #: return rule, and the op that adopts it on a pre-marker port actor with no port history
 TRACE_PER_EVENT = "per_event"
 TRACE_OPS = ("trace",)
+#: amendment (p) 13 (g3-growth-loop.md): the growth setting under which an attempt ends early, and the op
+#: that uses up the rest of its lessons.
+#: P3 DISPOSITION (2026-12-26): no live caller; expires with exam.v1, 2027-03-31.
+QUIET_RULE = "quiet.v1"
+QUIET_OPS = ("rest",)
+#: CORRECTION RULE, item step (plan row G5, dated 2026-12-11; docs/handoff/g5-correction-1228/DESIGN-1228.md): a
+#: teacher gives one saved text of a solved problem a new answer. `correct` is the supersede row (only the reader's
+#: own weights move, by its own lesson step); `correct_held` is a correction the trial refused, kept in the journal.
+#: P3 DISPOSITION (2026-12-28): no live caller (CORRECT_LIVE); expires 2027-02-28.
+CORRECT_OPS = ("correct", "correct_held")
+#: the rule step (docs/handoff/rule-correction-1228/DESIGN-1228-r2.md): the teacher names a case by words, and every
+#: saved text of it gets the new answer in one row. Same expiry, same lock.
+RULE_OPS = ("correct_rule", "correct_rule_held", "correct_rule_undo")
+#: k of the plan row: a rule change rests on at least this many saved texts with the same old and new answer
+RULE_TEXTS = 3
+#: of the never-taught texts outside the case, at most this share may change its answer
+RULE_REST = 0.1
+#: a rule is judged on at least this many never-taught texts in its case, and this many outside it
+RULE_SEEN = (3, 10)
+#: the most lessons on the corrected text, and the most passes over the other saved texts, in one correction
+CORRECT_LESSONS, CORRECT_PASSES = 1600, 50
+#: who may correct: "person:<name>" or "test:<name>". A looked-up page is no teacher until the web test has passed.
+CORRECT_TEACHERS = ("person", "test")
+#: kinds whose label or text differs by epoch: their first teach epoch is not what was taught
+CORRECT_KINDS_REFUSED = ("u", "us", "if")
 RANK_RULE = "rank_code v1"
 #: R2 live widening (docs/handoff/R2-LIVE-WIDENING-DESIGN-DRAFT-1217.md r1, lenses A+B 2026-12-17): an
 #: open reader widens by one line per join, ranked in the block form (born block, joined block). HELD
 #: (READOUT-WIDENING-LAW-DESIGN-1205.md R7): while False no reader widens, and join_in_transaction
-#: keeps raising JoinWaits. Flipping it is its own ruling after the P9e stage-1 adoption line, or, if
-#: no line by 2026-12-31, back to the reviewers (dormancy row "r2_live").
+#: keeps raising JoinWaits. Back with the reviewers on 2026-12-23, as this line asked (no P9e stage-1 adoption line):
+#: A and B keep the hold, to 2027-02-28. It lifts only by its own ruling, after (1) a named reader is adopted, (2) the
+#: boot replays join and leave rows, with the kill test, (3) there is a rule for open readers with a `reader_code`,
+#: and (4) Luan's yes to the first live join. If the adopted reader does not rank, the block form is retired.
 R2_LIVE = False
 #: the rank rule a learner holding a joined line is stamped with (one-way: a v5 carrier)
 BLOCK_RULE = "block_rank v1"
 #: the posed reader carrier of a learner in the block form; an older build refuses it by schema
 OWNER_SCHEMA_V5 = "g9.part_d.owner.v5"
+#: T131 posed reader code marker (design r1 2026-12-15, /mnt/project-files/t131/POSED-READER-INFORMATIVE-DESIGN-
+#: R0-1215.md): a bind factory carrying `reader_code` = this reads through readout.event_code's E.S1 learner;
+#: an actor without it keeps the incumbent rank reader. One-way (the bind row is the record); plain actors only.
+READER_CODE_EVENT = "event.v1/raw"
+#: the order-carrying code (POSED-ORDER-CODE-DESIGN-R0-1215.md r1): ticks per read by code
+READER_CODE_TICKS = "event.v2/ticks2"
+READER_CODE_TICKS4 = "event.v2/ticks4"
+#: the online ridge read (ONLINE-RIDGE-READ-R1-DESIGN-1221.md r1): the pool's membrane v after the last turn;
+#: started at P = I/160 (VRLS160-DESIGN-1226.md). The start before it was named event.v3/vrls and is refused
+READER_CODE_VRLS = "event.v3/vrls160"
+READER_CODES = {
+    READER_CODE_EVENT: 1,
+    READER_CODE_TICKS: 2,
+    READER_CODE_TICKS4: 4,
+    READER_CODE_VRLS: 1,
+}
+
+
+def is_compose(problem_id):
+    """G2 2.19: a registered problem of the `compose` kind (posed ONLY as a composite over its parts)."""
+    from snn_data_lake.readout import taught_problems as tp
+
+    return getattr(tp.PROBLEMS.get(problem_id), "kind", None) == "compose"
+
+
+def compose_bind_check(factory):
+    """G2 2.19.7 item 3 + 2.19.8 item 1 (posed-path guards): a compose id binds only as a composite
+    whose parts equal its problem's `parts`, in order; a compose id is never a composite's part."""
+    from snn_data_lake.readout import taught_problems as tp
+
+    comp = factory.get("composite")
+    if is_compose(factory["problem_id"]):
+        parts = getattr(tp.PROBLEMS[factory["problem_id"]], "parts", None)
+        _need(
+            comp is not None and parts is not None and tuple(comp["parts"]) == tuple(parts),
+            "COMPOSE_COMPOSITE_ONLY: a compose problem binds only as a composite over its own parts",
+        )
+    _need(
+        comp is None or not any(is_compose(q) for q in comp["parts"]),
+        "COMPOSE_NOT_A_PART: a compose problem is never a composite's part",
+    )
+
+
+def _reader_learner(labels, seed, code, given=0):
+    """The posed reader's label learner: the incumbent (code None), an E.S1 event reader or the online ridge read.
+    `given`: the joined lines an event reader is born with, after the pool's born ones, whose start weights
+    they do not move."""
+    from snn_data_lake.instruments import g5_part_d_cells as cells
+
+    if code is None:
+        return cells._learner(labels, cells.PD_H, seed)
+    _need(code in READER_CODES, f"reader_code: only {sorted(READER_CODES)} are known")
+    from snn_data_lake.readout.event_code import EventCodeLearner, Tick4CodeLearner, TickCodeLearner
+    from snn_data_lake.readout.online_ridge import VrlsLearner
+
+    cls = {
+        READER_CODE_EVENT: EventCodeLearner,
+        READER_CODE_TICKS: TickCodeLearner,
+        READER_CODE_TICKS4: Tick4CodeLearner,
+        READER_CODE_VRLS: VrlsLearner,
+    }[code]
+    return cls(list(labels), cells.PD_H * READER_CODES[code] + given, seed=seed)
 
 
 #: the `trial` of a retire on an UNSOLVED owner (retire guard, C+D 2026-12-05 20:56Z): the retire is
@@ -185,7 +297,7 @@ POOL_RETIRED = (
 
 #: posed trial fork (design r1, A+B 2026-12-06): the ops a trial runs and a bracket re-executes;
 #: an op inside a bracket carries `bracket` = the open mark's event id (membership by TAG)
-TRIAL_OPS = ("teach", "read", "admit")
+TRIAL_OPS = ("teach", "read", "admit", "rest")
 #: the three bracket marks; written only by the door's trial commit and the boot's abandon
 BRACKET_MARKS = ("trial_commit_open", "trial_commit_close", "trial_commit_abandoned")
 #: the close carries the grower's `taught_commit` row body field for field (R-CLOSE-BODY)
@@ -321,6 +433,9 @@ def _source_receipt():
         "snn_data_lake.instruments.g5_part_d_cells",
         "snn_data_lake.instruments.g5_readout_cells",
         "snn_data_lake.readout.interaction_learning",
+        "snn_data_lake.readout.event_code",  # T131 reader_code (lens C/D fold 2026-12-15)
+        "snn_data_lake.readout.online_ridge",  # T131 vrls r1 (lens D H5, lens C H3)
+        "snn_data_lake.readout.posed_path",  # G9 path arms (2026-12-28)
         "snn_data_lake.reservoir.recurrent_pool",
         "snn_data_lake.gates.replay_gate",
         "snn_data_lake.growth.grown_code",
@@ -358,7 +473,8 @@ def behaviour_digest(reader):
     seeded vectors (not pool output) are encoded and driven through every label neuron, one teach
     step is applied in the arm's own form, and the drives and weights after it are read again.
 
-    Necessary, never sufficient. Of the nine receipt files it exercises interaction_learning,
+    Necessary, never sufficient. Of the receipt files it exercises interaction_learning (and the
+    bound reader-code module, event_code or online_ridge, if any),
     plasticity.r_stdp, g5_part_d_cells (the learner factory) and g5_readout_cells (the outcome
     values; on a producer arm the producer's factor). It does NOT exercise recurrent_pool, replay_gate,
     grown_code, grown_feed, or this file's own turn loop: a change there with these four
@@ -366,37 +482,51 @@ def behaviour_digest(reader):
 
     Two limits, disclosed. The host list carries no numpy or libm version, so a library upgrade
     that moves one float gives a false G9_BEHAVIOUR_CHANGED (fails closed). The twin is built at
-    PD_H: once the learner is built wider or the reader's form changes, every save goes UNBOUND
+    PD_H (PD_H x K for an order code, by `_reader_learner`): once the learner is built wider or the reader's form changes, every save goes UNBOUND
     and every restore raises G9_PROBE_RAISED until this probe is rebuilt (readout encoding row)."""
     import random
 
     from snn_data_lake.instruments import g5_part_d_cells as cells
     from snn_data_lake.instruments.g5_readout_cells import PD_OUTCOME
 
-    twin = cells._learner(reader.labels, cells.PD_H, reader.seed)
-    k = 0
+    given = len(getattr(reader, "given", ()))
+    twin = _reader_learner(reader.labels, reader.seed, getattr(reader, "code", None), given)
+    # PD_H for every one-tick reader (the draws are unchanged); PD_H x K for the order code
+    width, k = twin.n_in, 0
     if hasattr(reader.learner, "born"):  # R2 live widening r1: the twin takes the block form too
-        from snn_data_lake.readout.block_rank import adopt_block_rank
+        from snn_data_lake.readout.block_rank import adopt_block_rank, widen_learner
 
-        adopt_block_rank(twin)
         k = reader.learner.n_in - reader.learner.born
         if k:
-            twin.widen(k)
+            widen_learner(twin, k)
+        else:
+            adopt_block_rank(twin)
     twin._restore_snapshot(reader.learner._snapshot())
     producer = copy.deepcopy(reader.producer)
     rng = random.Random(f"g9.probe.v3.{cells.PD_H}")
-    vectors = [[rng.random() for _ in range(cells.PD_H)] for _ in range(PROBE_VECTORS)]
-    vectors += [[float(rng.random() < 0.1) for _ in range(cells.PD_H)] for _ in range(PROBE_MASKS)]
+    vectors = [[rng.random() for _ in range(width)] for _ in range(PROBE_VECTORS)]
+    vectors += [[float(rng.random() < 0.1) for _ in range(width)] for _ in range(PROBE_MASKS)]
     if k:  # joined lines' values from their own stream, so no unwidened digest moves
         jr = random.Random(f"g9.probe.v3.joined.{cells.PD_H}")
         vectors = [v + [float(jr.random() < 0.5) for _ in range(k)] for v in vectors]
+    vrls = getattr(reader, "code", None) == READER_CODE_VRLS  # vrls r1: reads every vector
+    if getattr(reader, "code", None) is not None and not vrls:  # the event reader: fired masks only
+        vectors = vectors[PROBE_VECTORS:]
     out = []
 
     def read():
         for v in vectors:
             code = twin.encode(v)
-            out.append([float(t) for t in code])
-            out.append([float(twin._drive(n, code)) for n in twin.neurons])
+            out.append([-1.0 if t is None else float(t) for t in code])
+            if vrls:  # its own scores (no label neuron drives this reader) and the answer its
+                # rule picks from them, so an edited answer rule is a changed behaviour (lens D D1)
+                drives = twin._label_drives(code)
+                out.append([float(x) for x in drives])
+                out.append(twin._pick(drives))
+            else:
+                out.append([float(twin._drive(n, code)) for n in twin.neurons])
+        if vrls:  # every taught label below the untaught ones' 0: no probe vector need reach it
+            out.append(twin._pick([-1.0 if c else 0.0 for c in twin._vrls["taught"]]))
 
     read()
     # two teach steps, never chosen by the twin's own answer: the first on a continuous vector,
@@ -417,6 +547,10 @@ def behaviour_digest(reader):
             twin.interact(vector, feedback, _record=False)
     read()
     out.append([[float(w) for w in n.w] for n in twin.neurons])
+    if vrls:  # the solve's whole state after the two teaches, in a fixed key order (a restored
+        # block's dict order is the saved file's, so the dict itself is never dumped)
+        keys = ("taught", "mean", "m2", "p", "w", "since")  # `since`: a widened reader only
+        out.append([twin._vrls[k] for k in keys if k in twin._vrls])
     return hashlib.sha256(json.dumps(out, separators=(",", ":")).encode()).hexdigest()
 
 
@@ -428,13 +562,13 @@ class OwnedPartDReader:
     DELTA comparators stay in pd_cell until their OWN full carriers are provided.
     """
 
-    def __init__(self, problem, labels, seed, arm, reservoir_of):
+    def __init__(self, problem, labels, seed, arm, reservoir_of, code=None, given=()):
         from snn_data_lake.instruments import g5_part_d_cells as cells
         from snn_data_lake.instruments.g5_readout_cells import PD_POOL_MODES, BrainProducer
         from snn_data_lake.readout import taught_problems as tp
         from snn_data_lake.reservoir.recurrent_pool import KernelLsmPool, LsmPool
 
-        _need(tp.PROBLEMS.get(problem.id) is problem, "unknown/custom Problem factory")
+        _need(tp.is_growth_problem(problem), "unknown/custom Problem factory")
         _need(
             type(seed) is int
             and type(arm) is str
@@ -470,7 +604,11 @@ class OwnedPartDReader:
             and isinstance(self.drive._pool, KernelLsmPool),
             "noncanonical pool host",
         )
-        self.learner = cells._learner(self.labels, cells.PD_H, self.seed)
+        self.code = code  # T131 reader_code marker: None = the incumbent rank reader
+        #: the joined units whose pool lines this reader was BORN with (the bind row's `pool_lines`,
+        #: JOIN-TEST-BRAIN-DESIGN-1228.md r2): lines 256 on, in this order. Not a widening (R2)
+        self.given = tuple(given)
+        self.learner = _reader_learner(self.labels, self.seed, code, len(self.given))
         # restores that found the reservoir's structure changed since the save (carrier design
         # note item 3): the actor resumed on a fresh reset fork instead of being refused
         self.structure_resumes = 0
@@ -486,8 +624,9 @@ class OwnedPartDReader:
         self.code_crossings = 0
         #: None while the problem is open; the line set it was solved at, once solved (R1)
         self.solved = None
-        #: an open learner's joined lines, [unit_id, "live" | "left"] in join order (R2, held)
-        self.joined = []
+        #: the joined lines, [unit_id, "live" | "left"] in order: the `given` ones, or an open
+        #: learner's in join order (R2, held)
+        self.joined = [[u, "live"] for u in self.given]
         #: an open learner's OWN units that joined (R3 owner mask: no line), in join order
         self.masked = []
         #: True only inside read_held on a staged pool copy (a join's or leave's trial read): the
@@ -506,34 +645,33 @@ class OwnedPartDReader:
         on, so every line is a born one and the stamp is a function of the learner alone (a replay
         on a later, wider pool stamps the same set). `joined` ([unit_id, "live" | "left"] rows)
         is empty until a widened learner exists."""
-        pool, n = self.drive._pool, self._born
+        pool, n = self.drive._pool, self.born
         _need(
             pool.n >= n and not any(i in pool._joined for i in range(n)),
             "READOUT_LINE_MAP_MISMATCH: the learner's lines are not the pool's first born lines",
         )
         joined = copy.deepcopy(self.joined)
+        rule = RANK_RULE if self.code is None else self.code
         stamp = {
             "born": n,
             "joined": joined,
             "t_post": float(self.learner.t_post),
-            "rule": BLOCK_RULE if joined else RANK_RULE,
+            "rule": BLOCK_RULE if joined and self.code is None else rule,
         }
+        if self.ticks > 1:  # order code: the born width per tick and the tick count
+            stamp["ticks"] = self.ticks
         return {**stamp, "digest": _stamp_digest(stamp)}
-
-    @property
-    def _born(self):
-        """The born line count: the block form's `born`, else the learner's width."""
-        return getattr(self.learner, "born", self.learner.n_in)
 
     def widen_for_join(self, unit_id, owner, *, dry=False):
         """R2 live widening r1 (HELD while R2_LIVE is False): unit `unit_id`, grown by problem
         `owner`, joined the pool. An open learner takes one line for it in the block form (born
         lines ranked among born, joined among joined), so no old drive moves for any value of the
-        new line (red W-R5). A solved learner keeps its line set (R1): False. A problem's learner
+        new line (red W-R5). A coded reader ranks nothing and takes one zero line per tick
+        (R2-CODED-READER-WIDENING-1228.md). A solved learner keeps its line set (R1): False. A problem's learner
         takes no line for its own units (R3): recorded in `masked`, False. True when a line was
         added. `dry=True` (build review A1/B1): every refusal, no change; the join site runs it on
         every open reader BEFORE its commit, so nothing can refuse after the commit."""
-        from snn_data_lake.readout.block_rank import BlockRankLearner, adopt_block_rank
+        from snn_data_lake.readout.block_rank import BlockRankLearner, widen_learner
         from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
 
         _need(R2_LIVE, "R2_HELD: live readout widening is held (R7); the join waits")
@@ -547,12 +685,17 @@ class OwnedPartDReader:
         )
         lr = self.learner
         _need(
-            type(lr) in (SpikingInteractionLearner, BlockRankLearner)  # identity, as adopt
+            (
+                getattr(lr, "CODE_RULE", None) == self.code
+                if self.code is not None
+                else type(lr) in (SpikingInteractionLearner, BlockRankLearner)  # identity, as adopt
+                and float(lr.t_post) == float(self.born)
+            )
             and lr.stack is None
             and lr.naca is None
             and lr.delta_sink is None
             and lr._syn_delta is None
-            and float(lr.t_post) == float(self._born),
+            and not self.given,  # born with the joined lines of its pose: it never widens
             "widen: no block-form widening for this learner's state",
         )
         if dry:
@@ -560,7 +703,7 @@ class OwnedPartDReader:
         if owner == self.problem_id:
             self.masked.append(unit_id)
             return False
-        adopt_block_rank(lr).widen(1)
+        widen_learner(lr, self.ticks)
         self.joined.append([unit_id, "live"])
         return True
 
@@ -572,12 +715,15 @@ class OwnedPartDReader:
         only extra lines allowed are the units under trial: those in the staged copy and not in
         THE reservoir (`_staged_read`, B low 4)."""
         pool = self.drive._pool
-        if pool.n == self.learner.n_in and not self.joined and not self.masked:
+        if pool.n == self.born and not self.joined and not self.masked:
             return True
+        if self.given:  # exactly the pool it was born on
+            later = [pool._unit_ids.get(i) for i in range(self.born, pool.n)]
+            return sorted(later) == sorted(self.given)
         if not R2_LIVE:
             return False
         held = {u for u, _ in self.joined} | set(self.masked) | set(self._staged_read or ())
-        return all(pool._unit_ids.get(i) in held for i in range(self._born, pool.n))
+        return all(pool._unit_ids.get(i) in held for i in range(self.born, pool.n))
 
     @property
     def line_map(self):
@@ -631,13 +777,35 @@ class OwnedPartDReader:
         )
         return hashlib.sha256(blob.encode()).hexdigest()
 
+    @property
+    def ticks(self):
+        """Per-tick masks one read gives this learner: 1, or the order code's K."""
+        return 1 if self.code is None else READER_CODES[self.code]
+
+    @property
+    def born(self):
+        """The pool lines one tick gives this learner: the block form's `born`, else its n_in for
+        every one-tick code."""
+        width = getattr(self.learner, "born", self.learner.n_in - len(self.given))
+        _need(width % self.ticks == 0, "the order code's width is born x ticks")
+        return width // self.ticks
+
+    def tick_lines(self, ticks):
+        """The order code's read: each tick's features cut to the born lines (as `lines`), then
+        concatenated in tick order; then each joined unit's ticks, in join order."""
+        _need(len(ticks) == self.ticks, "the order code reads exactly its own tick count")
+        n, cut = self.born, [self.lines(t) for t in ticks]
+        born = [v for row in cut for v in row[:n]]
+        return born + [row[j] for j in range(n, len(cut[0])) for row in cut]
+
     def lines(self, features):
         """`features` (one value per pool unit) cut to this learner's line set. A pool wider than
         the learner is read only by a SOLVED learner, over the set it was solved at; an open one
         is refused (R2, the widened learning learner, is held)."""
-        n = self._born
+        n = self.born
         joined = self.joined if self.solved is None else self.solved["joined"]
-        if not hasattr(self.learner, "born"):  # the incumbent form: its first n_in lines, as R1
+        # neither the block form nor born with joined lines: its first n_in lines, as R1
+        if not hasattr(self.learner, "born") and not self.given:
             joined = ()
         _need(
             self.solved is not None or self.open_width_ok(),
@@ -682,11 +850,11 @@ class OwnedPartDReader:
         )
         # R2 live widening r1: a learner in the block form writes v5 with its line set; an older
         # build refuses v5 by schema (the one-way door). Every other learner writes v4 unchanged.
-        block = hasattr(self.learner, "born") or bool(self.masked)
+        block = hasattr(self.learner, "born") or bool(self.masked) or bool(self.given)
         v5 = (
             {
                 "lines": {
-                    "born": self._born,
+                    "born": self.born,
                     "joined": copy.deepcopy(self.joined),
                     "masked": list(self.masked),
                 }
@@ -752,7 +920,7 @@ class OwnedPartDReader:
         `owner_of(unit_id)` (R2 live widening r1, W-R2): the problem that grew a unit, so an open
         learner saved before later joins widens over them in pool order at restore."""
         from snn_data_lake.readout import taught_problems as tp
-        from snn_data_lake.readout.block_rank import adopt_block_rank
+        from snn_data_lake.readout.block_rank import widen_learner
         from snn_data_lake.readout.interaction_learning import _merge_state
         from snn_data_lake.reservoir.recurrent_pool import _crc_arrays
 
@@ -829,15 +997,24 @@ class OwnedPartDReader:
             "G9_CODE_CHANGED_UNBOUND: source files changed and no behaviour digest was saved",
         )
         staged = type(self)(
-            tp.PROBLEMS[self.problem_id], self.labels, self.seed, self.arm, self.reservoir_of
+            tp.growth_problem(self.problem_id),
+            self.labels,
+            self.seed,
+            self.arm,
+            self.reservoir_of,
+            code=self.code,
+            given=self.given,
+        )
+        _need(
+            not self.given or v5 and [r[0] for r in lines["joined"]] == list(self.given),
+            "READOUT_LINE_MAP_MISMATCH: not the lines this reader was born with",
         )
         staged.rule = self.rule  # the bound rule picks the probe's form (behaviour_digest)
         staged.learner._g9_reader_band = self.learner._g9_reader_band  # band row: the probe too
         if v5:  # the block form, as wide as it was saved, before its weights are restored
-            _need(lines["born"] == staged.learner.n_in, "READOUT_LINE_MAP_MISMATCH: born width")
-            if lines["joined"]:
-                adopt_block_rank(staged.learner)
-                staged.learner.widen(len(lines["joined"]))
+            _need(lines["born"] == staged.born, "READOUT_LINE_MAP_MISMATCH: born width")
+            if lines["joined"] and not self.given:
+                widen_learner(staged.learner, len(lines["joined"]) * staged.ticks)
             staged.joined = copy.deepcopy(lines["joined"])
             staged.masked = list(lines["masked"])
         staged.learner._restore_snapshot(saved["learner"])
@@ -904,11 +1081,11 @@ class OwnedPartDReader:
             # widen) widens it in pool order, owner-masked (R3); a unit already left is marked
             # left. Never narrower.
             _need(
-                R2_LIVE and staged._born <= pool.n and callable(owner_of),
+                R2_LIVE and staged.born <= pool.n and callable(owner_of),
                 "G9_POOL_WIDTH_CHANGED: an open learner, R2 is held",
             )
             held = {u for u, _ in staged.joined} | set(staged.masked)
-            for i in range(staged._born, pool.n):
+            for i in range(staged.born, pool.n):
                 uid = pool._unit_ids.get(i)
                 _need(uid is not None, "G9_POOL_WIDTH_CHANGED: a later line has no unit id")
                 if uid not in held:
@@ -933,7 +1110,9 @@ class OwnedPartDReader:
             # as rebuilt, with the same digest, read time and rank rule.
             _need(
                 type(solved) is dict
-                and set(solved) == {"born", "joined", "t_post", "rule", "digest"}
+                and set(solved)
+                == {"born", "joined", "t_post", "rule", "digest"}
+                | ({"ticks"} if staged.ticks > 1 else set())  # order code: line_stamp's own key
                 and solved["digest"]
                 == _stamp_digest({k: solved[k] for k in solved if k != "digest"})
                 and solved == staged.line_stamp(),
@@ -1040,6 +1219,15 @@ def line_owner(owner, unit_id):
     return None if row is None else row["problem_id"]
 
 
+def correct_teacher(teacher):
+    """The kinds of teacher a correction accepts, by name; every other source is refused."""
+    kind, _, name = teacher.partition(":") if type(teacher) is str else ("", "", "")
+    _need(
+        kind in CORRECT_TEACHERS and name,
+        f"CORRECT_TEACHER: one of {CORRECT_TEACHERS}, a colon and a name",
+    )
+
+
 def posed_source(value):
     """Strict canonical source JSON; no construction, feature extraction or draw."""
 
@@ -1069,6 +1257,9 @@ def posed_source(value):
             *LINE_SET_OPS,
             *TRACE_OPS,
             *CONSOLIDATE_OPS,
+            *QUIET_OPS,
+            *CORRECT_OPS,
+            *RULE_OPS,
         },
         "unknown typed posed operation",
     )
@@ -1095,7 +1286,15 @@ def posed_source(value):
             and set(f)
             - {"engine_binding", "out_band", "composite", "trace", "credit", "composite_port"}
             - {"answer", "m_out", "out_rule", "out_w_max", "reader_teach", "m_r", "teach_cap"}
-            - {"reader_band", "teach_key"}
+            - {
+                "reader_band",
+                "teach_key",
+                "reader_code",
+                "out_step",
+                "reader_lr",
+                "pool_lines",
+                "path",
+            }
             == {
                 "problem_id",
                 "labels",
@@ -1113,6 +1312,21 @@ def posed_source(value):
             "factory fields",
         )
         need(f["population_origin"] in {"born", "constructed"}, "named real population origin")
+        check_reader_lr(f)  # G3 N37.0: the bound reader rate, typed (a one-way door)
+        # JOIN-TEST-BRAIN-DESIGN-1228.md r2: a reader born with the pool's joined lines (one-way door)
+        given = f.get("pool_lines", [0])
+        need(
+            type(given) is list
+            and given
+            and all(type(u) is int and u >= 0 for u in given)
+            and given == sorted(set(given))
+            and ("pool_lines" not in f or f.get("reader_code") == READER_CODE_EVENT),
+            f"pool_lines: the joined unit ids, ascending, on a {READER_CODE_EVENT} reader only",
+        )
+        if "path" in f:  # a G9 path arm: one path of this problem's read is changed
+            from snn_data_lake.readout.posed_path import check_path
+
+            need(check_path(f) is None, f"G9_PATH: {check_path(f)}")
         rb = f.get("reader_band")  # POSED-READER BAND row r1: the ratchet marker, exact shape
         need(
             rb is None
@@ -1162,6 +1376,16 @@ def posed_source(value):
             ),
             "out_v1: out_rule (1a, 1b, plain) and a finite out_w_max > 0 with it",
         )
+        # cq.and r3.4 (G10 design r3, docs PR 92 36884a8c5 sec 10): the OUT deposit's step multiplier,
+        # tuned on a grid with the reader step held; on an out_v1 composite only
+        need(
+            "out_step" not in f
+            or "answer" in f
+            and type(f["out_step"]) is float
+            and math.isfinite(f["out_step"])
+            and f["out_step"] > 0.0,
+            "out_step: a finite float > 0 on an out_v1 composite factory only",
+        )
         need(
             "reader_teach" not in f
             or f["reader_teach"] == READER_TEACH_RULE
@@ -1169,6 +1393,27 @@ def posed_source(value):
             or (f["reader_teach"] in (READER_TEACH, READER_TEACH_MARGIN) and "composite" in f),
             "reader_teach: label_margin_v1 or pa1_band_v1 on any factory; label_1a or "
             "label_1a_margin on a composite factory only",
+        )
+        need(
+            "reader_code" not in f
+            or (
+                f["reader_code"] in READER_CODES
+                and not {"teach_key", "composite", "composite_port"} & set(f)
+                and f.get("reader_teach", READER_TEACH_RULE) == READER_TEACH_RULE
+                and all(type(r) is dict and r.get("delay") == 0 for r in f["attachments"])
+            ),
+            f"reader_code: only {sorted(READER_CODES)}, on a plain actor taught by the arm's own teach "
+            f"or reader_teach {READER_TEACH_RULE} (band allowed; no teach_key, composite or other "
+            "reader_teach: their rules read the rank code or were never probed) and return rows at "
+            "delay 0 (the inert-return ruling's dated line)",
+        )
+        # T131 vrls r1 (design "Bind"): the online ridge read is taught by label through its own solve, so
+        # no reader_teach rule and no band, and the arm is RSTDP_D (RSTDP_BRAIN teaches by a scalar reward,
+        # which has no ridge target). An out_v1 answer is composite-only, refused above for every code.
+        need(
+            f.get("reader_code") != READER_CODE_VRLS
+            or (not {"reader_teach", "reader_band"} & set(f) and f["arm"] == "RSTDP_D"),
+            "VRLS_BIND: event.v3/vrls160 binds on arm RSTDP_D with no reader_teach or reader_band",
         )
         if f.get("reader_teach") == READER_TEACH_PA1:
             # POSED READER PA-I r1 (A+B 21:04Z): defined on certified keys inside the band, and only
@@ -1216,7 +1461,13 @@ def posed_source(value):
             "teach_cap: a positive int, exactly with reader_teach label_margin_v1 or pa1_band_v1",
         )
         if "teach_cap" in f:
-            cap = teach_cap_for(f["problem_id"], f["seed"])
+            carrier = f.get("engine_binding")
+            served = type(carrier) is dict and carrier.get("schedule") == SCORER_V1
+            cap = (
+                served_teach_cap(f["problem_id"])  # G3 (m) r4 R2': never the problem's items
+                if served
+                else teach_cap_for(f["problem_id"], f["seed"])
+            )
             need(
                 f["teach_cap"] <= cap,
                 f"teach_cap: at most TEACH_CAP_V1 x the problem's items per epoch ({cap})",
@@ -1226,34 +1477,7 @@ def posed_source(value):
             "trace: present only as per_event (eligibility row r1)",
         )
         if "engine_binding" in f:
-            config = f["engine_binding"]
-            need(
-                type(config) is dict and set(config) == {"schedule", "projections"},
-                "complete engine binding carrier",
-            )
-            need(
-                type(config["schedule"]) is list
-                and config["schedule"]
-                and all(
-                    type(epoch) is list
-                    and epoch
-                    and all(
-                        type(episode) is list
-                        and episode
-                        and all(
-                            type(t) is list
-                            and len(t) == 3
-                            and type(t[0]) is str
-                            and t[1] in {"context", "probe"}
-                            for t in episode
-                        )
-                        for episode in epoch
-                    )
-                    for epoch in config["schedule"]
-                ),
-                "typed frozen engine schedule",
-            )
-            need(type(config["projections"]) is dict, "typed frozen projection carrier")
+            check_engine_binding(f["engine_binding"])
         need(f["problem_id"] == value["problem_id"] and type(f["seed"]) is int, "factory identity")
         from snn_data_lake.instruments.g5_part_d_cells import LABEL_ARMS, PD_H
         from snn_data_lake.readout import _IXN_INTENTS
@@ -1336,6 +1560,16 @@ def posed_source(value):
                 and ids == sorted(set(ids))
                 and value.get("read_v") == 2,  # a cold read only: the port is restored after it
                 "silenced: a sorted non-empty list of distinct unit ids, on a read_v 2 read",
+            )
+        if "memory" in value:  # G3 memory units: the digest of the turns they step, before the step
+            from snn_data_lake.growth.grown_code import turns_digest
+
+            extra.add("memory")
+            need(
+                type(value["turns"]) is list
+                and all(type(t) is list and len(t) == 3 for t in value["turns"])
+                and value["memory"] == turns_digest(value["turns"]),
+                "stale_state: the row's turns are not the ones its memory units stepped",
             )
         base = set(value) - extra
         need(
@@ -1570,6 +1804,101 @@ def posed_source(value):
             set(value) == common | {"trace"} and value["trace"] == TRACE_PER_EVENT,
             "trace row: the per_event marker only",
         )
+    elif op == "rest":  # amendment (p) 13: the lessons an attempt that ends early leaves unused
+        need(
+            set(value) == common | {"lessons"}
+            and type(value["lessons"]) is int
+            and value["lessons"] > 0,
+            "rest row: the lessons it uses up, a whole number above 0",
+        )
+    elif op in CORRECT_OPS:
+        own = {"lessons"} if op == "correct" else {"fixed", "moved"}
+        need(
+            set(value) == common | {"turns", "old", "new", "teacher", "time", "never_taught"} | own
+            and all(type(value[k]) is str and value[k] for k in ("old", "new", "teacher", "time"))
+            and type(value["turns"]) is list
+            and value["turns"]
+            and all(
+                type(t) is list and [type(x) for x in t] == [str, str, type(None)]
+                for t in value["turns"]
+            ),
+            "correction fields: label-free turns, old, new, teacher, time",
+        )
+        correct_teacher(value["teacher"])
+        unseen = value["never_taught"]
+        need(
+            type(unseen) is dict
+            and set(unseen) == {"read", "changed"}
+            and type(unseen["read"]) is int
+            and type(unseen["changed"]) is list
+            and len(unseen["changed"]) <= unseen["read"]
+            and all(
+                type(e) is list and e and all(type(t) is str for t in e) for e in unseen["changed"]
+            ),
+            "correction: the never-taught texts read, and those whose answer changed",
+        )
+        if op == "correct":
+            need(
+                type(value["lessons"]) is int and value["lessons"] > 0,
+                "correct row: the lessons it took, a whole number above 0",
+            )
+        else:
+            need(
+                type(value["fixed"]) is bool
+                and type(value["moved"]) is list
+                and all(type(k) is int and k >= 0 for k in value["moved"])
+                and (value["moved"] or not value["fixed"]),
+                "correct_held row: why it was refused",
+            )
+    elif op == "correct_rule_undo":
+        need(
+            set(value) == common | {"teacher", "time"}
+            and all(type(value[k]) is str and value[k] for k in ("teacher", "time")),
+            "correct_rule_undo row: teacher, time",
+        )
+        correct_teacher(value["teacher"])
+    elif op in RULE_OPS:
+        own = {"lessons"} if op == "correct_rule" else {"missed", "moved"}
+
+        def places(got):
+            return type(got) is list and all(type(k) is int and k >= 0 for k in got)
+
+        def words(got):
+            return type(got) is list and all(type(w) is str and w for w in got)
+
+        need(
+            set(value)
+            == common | {"words", "texts", "old", "new", "teacher", "time", "case", "rest"} | own
+            and words([value[k] for k in ("old", "new", "teacher", "time")])
+            and words(value["words"])
+            and value["words"]
+            and places(value["texts"])
+            and len(value["texts"]) >= RULE_TEXTS,
+            "rule correction fields: words, saved texts by place, old, new, teacher, time",
+        )
+        correct_teacher(value["teacher"])
+        case, rest = value["case"], value["rest"]
+        need(
+            places(case)
+            and len(case) == 2
+            and case[0] <= case[1]
+            and type(rest) is dict
+            and set(rest) == {"read", "changed"}
+            and places([rest["read"]])
+            and type(rest["changed"]) is list
+            and all(words(e) and e for e in rest["changed"]),
+            "rule correction: never-taught texts of the case [now new, read]; of the rest, those that changed",
+        )
+        if op == "correct_rule":
+            need(
+                type(value["lessons"]) is int and value["lessons"] > 0,
+                "correct_rule row: the lessons it took, a whole number above 0",
+            )
+        else:
+            need(
+                places(value["missed"]) and places(value["moved"]),
+                "correct_rule_held row: the saved texts that were not fixed, and those that moved",
+            )
     else:
         need(set(value) == common, "reset/solved fields")
     return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
@@ -1578,6 +1907,14 @@ def posed_source(value):
 _UNIT_KEYS = frozenset({"unit_id", "w_in", "threshold", "window", "sign", "out", "active"})
 #: grown cascade, 2026-12-05: the link keys, written only for a unit with links
 _LINK_UNIT_KEYS = frozenset({"pre", "depth", "chain"})
+
+
+def memory_key(units, turns):
+    """What a teach or read of `turns` says beside them where a memory unit is among `units`: the digest of the
+    turns that unit will step (g3-growth-loop.md, amendment 2026-12-28). {} without one."""
+    from snn_data_lake.growth.grown_code import turns_digest
+
+    return {"memory": turns_digest(turns)} if any(u.cell for u in units) else {}
 
 
 def unit_rows(units):
@@ -1726,7 +2063,7 @@ SOLVED_LEARNED = "SOLVED-LEARNED"
 #: Q4 (A+B): one install per night until a timing row sizes it
 CONSOLIDATE_PER_NIGHT = 1
 #: factory entries written by rows AFTER the bind (never bind fields)
-POST_BIND_MARKS = ("composite_solved", "installed")
+POST_BIND_MARKS = ("composite_solved", "installed", "corrections", "rule_undo", "path_held")
 #: teach_cap's registered source (A+B 2026-12-07 11:05Z item 3 owed line 1; per-problem 11:14Z): 400
 #: teach EPOCHS, the L1 cap of amendment A1 (c1040d31, stated before data). The door counts teach
 #: EVENTS (one learn_part_d_episode = one item), so a bind's cap is teach_cap_for(problem, seed)
@@ -1742,23 +2079,36 @@ def teach_cap_for(problem_id, seed):
     from snn_data_lake.readout import taught_problems as tp
 
     _need(
-        problem_id in tp.PROBLEMS, "teach_cap: a registered problem (its texts give the item count)"
+        tp.growth_refusal(problem_id) is None,
+        "teach_cap: a registered problem, or an (l)-admitted one (its texts give the item count)",
     )
     _need(type(seed) is int, "teach_cap: an int factory seed")
     # A 11:18Z: the cap assumes every epoch has one item count (teach_epochs samples the same item
     # list each epoch); refused if the first TEACH_CAP_EPOCHS_CHECKED epochs disagree
-    sizes = {len(e) for e in tp.PROBLEMS[problem_id].teach_epochs(seed, TEACH_CAP_EPOCHS_CHECKED)}
+    sizes = {
+        len(e) for e in tp.growth_problem(problem_id).teach_epochs(seed, TEACH_CAP_EPOCHS_CHECKED)
+    }
     _need(
         len(sizes) == 1,
         f"teach_cap: {problem_id}'s teach epochs differ in item count {sorted(sizes)}",
     )
+    if problem_id in tp.GS_PROBLEMS:  # (p) 7: each attempt is a new reader, taught GS_FIT_EPOCHS
+        return tp.GS_ATTEMPTS * tp.GS_FIT_EPOCHS * sizes.pop()
     return TEACH_CAP_V1 * sizes.pop()
 
 
 def reader_d1(learner):
     """D1 = lr x |phi|^2 (design sec 10.2): the drive change one +1 deposit on code i makes on code i,
     and the largest it makes on any code (Cauchy-Schwarz; rank_code is a permutation, so |phi|^2 is a
-    constant of the reader). Read from the learner's own kernels: PSP and eligibility."""
+    constant of the reader). Read from the learner's own kernels: PSP and eligibility.
+    The event reader (E.S1, T131 lens ruling 2026-12-15): every active line has the one tick-0 kernel,
+    so |phi|^2 = k x the one line's term and depends on the percept's active-line count k. D1 is then
+    returned PER ACTIVE LINE (a constant of the reader); `margin_counted` scales it by the percept's k,
+    which is the drive change one +1 deposit on that percept makes on that percept."""
+    _need(
+        getattr(learner, "CODE_RULE", None) != READER_CODE_VRLS,
+        "reader_d1: event.v3/vrls160 has no deposit kernel, so no D1",
+    )
     n = learner.neurons[0]
     _need(
         all((m.lr, m.a_plus, m.tau_plus) == (n.lr, n.a_plus, n.tau_plus) for m in learner.neurons)
@@ -1767,12 +2117,165 @@ def reader_d1(learner):
         and learner.naca is None,
         "reader_d1: one deposit kernel per reader, eligibility kernel = PSP kernel, no stack/naca",
     )
+    if getattr(learner, "CODE_RULE", None) is not None:
+        _need(learner.CODE_RULE in READER_CODES, "reader_d1: an unknown code rule")
+        dt = learner.t_post - 0.0
+        return float(n.lr) * (learner._psp(dt) * (n.a_plus * math.exp(-dt / n.tau_plus)))
     total = 0.0
     for k in range(learner.n_in):
         dt = learner.t_post - k
         if dt > 0.0:
             total += learner._psp(dt) * (n.a_plus * math.exp(-dt / n.tau_plus))
     return float(n.lr) * total
+
+
+def check_engine_binding(config):
+    """A bind factory's `engine_binding` carrier: the pre-frozen form {schedule: epochs of turns,
+    projections}, or G3 (m) r3 R4's served form {schedule: "scorer_v1", job: the driver's 64-hex HMAC
+    job digest, projections}, and nothing else."""
+    if type(config) is dict and config.get("schedule") == SCORER_V1:
+        _need(
+            set(config) == {"schedule", "job", "projections"}
+            and type(config["job"]) is str
+            and re.fullmatch(r"[0-9a-f]{64}", config["job"]) is not None,
+            "scorer_v1 engine binding: exactly schedule, job (64-hex HMAC) and projections",
+        )
+        _need(type(config["projections"]) is dict, "typed frozen projection carrier")
+        return
+    _need(
+        type(config) is dict
+        and (
+            # G3 O4: a TRAIN pose's declared scope (validated at bind: growth_loop._check_o4_scope);
+            # F5 lift: a non-zero table's law block (recomputed at bind: feed_readout.check_feed_law)
+            {"schedule", "projections"}
+            <= set(config)
+            <= {"schedule", "projections", "scope", "feed_law", "growth_fix"}
+            and type(config.get("scope", {})) is dict
+            and type(config.get("growth_fix", {})) is dict  # checked: growth_loop.check_growth_fix
+            and type(config.get("feed_law", {})) is dict
+        ),
+        "complete engine binding carrier",
+    )
+    _need(
+        type(config["schedule"]) is list
+        and config["schedule"]
+        and all(
+            type(epoch) is list
+            and epoch
+            and all(
+                type(episode) is list
+                and episode
+                and all(
+                    type(t) is list
+                    and len(t) == 3
+                    and type(t[0]) is str
+                    and t[1] in {"context", "probe"}
+                    for t in episode
+                )
+                for episode in epoch
+            )
+            for epoch in config["schedule"]
+        ),
+        "typed frozen engine schedule",
+    )
+    _need(type(config["projections"]) is dict, "typed frozen projection carrier")
+
+
+def check_reader_lr(factory):
+    """G3 N37.0 (g3-n37-reader-rate-path-DESIGN-1215.md r1): `reader_lr`, when present, is a finite
+    float > 0 (stamped by the Brain's door from this boot's harness rate; never a hand value)."""
+    if "reader_lr" in factory:
+        v = factory["reader_lr"]
+        _need(
+            type(v) is float and math.isfinite(v) and v > 0.0,
+            f"reader_lr: a finite float > 0, got {v!r}",
+        )
+
+
+#: G10 N40 rate lever (g3-n40-rate-lever-and-b7-DESIGN-1215.md sec 1, A+B): the one rule field a port
+#: join may differ in, and only for a factory carrying a stamped `reader_lr`. The population's rule
+#: is never rewritten: the return port deposits at the FOUNDER's rate; the lever is the reader's rate.
+RATE_LEVER_EXEMPT = ("lr",)
+
+
+def _rule_matches(population_rule, rule, exempt):
+    """The port join's rule compare: exact apart from the `exempt` fields."""
+    return {k: v for k, v in population_rule.items() if k not in exempt} == {
+        k: v for k, v in rule.items() if k not in exempt
+    }
+
+
+def set_reader_rate(learner, rate):
+    """G3 N37.0: the ONE site that sets a posed reader learner's rate (at bind; static red,
+    tests/test_g10_read_sites.py): the learner and every label neuron, deposit cache rebuilt."""
+    learner.lr = float(rate)
+    for n in learner.neurons:
+        n.lr = learner.lr
+    learner._syn_delta = None
+
+
+#: G3 (m): the served schedule kind, and each served family's item count (a family constant; a served
+#: sitting never reads the problem's items, r4 R2')
+SCORER_V1 = "scorer_v1"
+SERVED_N_CODES = {"cap4d": 4}
+
+
+def is_served(factory):
+    """G10 N39 B3: a posed actor bound for a G3 (m) served sitting (its engine binding is scorer_v1)."""
+    eb = factory.get("engine_binding")
+    return type(eb) is dict and eb.get("schedule") == SCORER_V1
+
+
+def served_teach_cap(problem_id):
+    """A scorer_v1 bind's teach cap: TEACH_CAP_V1 epochs x the family's served item count."""
+    from snn_data_lake.readout import problem_generator_pure as pg
+    from snn_data_lake.readout import taught_problems as tp
+
+    _need(tp.growth_refusal(problem_id) is None, "teach_cap: an (l)-admitted generated problem")
+    family = pg.parse(problem_id)[0] if pg.is_generated(problem_id) else None
+    _need(family in SERVED_N_CODES, f"teach_cap: {problem_id!r} is of no served family")
+    return TEACH_CAP_V1 * SERVED_N_CODES[family]
+
+
+def reader_default_lr():
+    """The rate a posed reader learner is built with (its constructor's)."""
+    return float(_reader_learner(["A", "B"], 0, None).neurons[0].lr)
+
+
+def bound_m_r(labels, seed, reader_lr):
+    """G3 N37.0 F7: the m_r a label_margin_v1 / pa1_band_v1 bind must carry when its reader is bound at
+    `reader_lr` (the Brain's `posed_reader_lr()`; None = the constructor's rate): reader_d1 at that rate."""
+    learner = _reader_learner(list(labels), seed, None)
+    if reader_lr is not None:
+        set_reader_rate(learner, reader_lr)
+    return reader_d1(learner)
+
+
+def check_restored_reader_lr(actor):
+    """READER_LR_RESTORE (N37.0 r1 F8): after a restore loads the saved learner, its rate (the learner
+    and every neuron) must equal the bind factory's `reader_lr`, when the factory carries one."""
+    want = actor.factory.get("reader_lr")
+    if want is None:
+        return
+    learner = actor.reader.learner
+    _need(
+        {learner.lr} | {n.lr for n in learner.neurons} == {want},
+        f"READER_LR_RESTORE: the saved reader rate differs from the bind's reader_lr {want!r}",
+    )
+
+
+def bound_reader_lr(actor):
+    """N38 witness (G3 N37.0 r1 F3): the rate this actor's reader was GIVEN at bind -- the factory's
+    stamped `reader_lr` itself, never recomputed; None when the bind carried none. READER_LR_WITNESS
+    refuses when the learner or any label neuron no longer holds it."""
+    got = actor.factory.get("reader_lr")
+    if got is not None:
+        learner = actor.reader.learner
+        _need(
+            {learner.lr} | {n.lr for n in learner.neurons} == {got},
+            f"READER_LR_WITNESS: the reader no longer holds its bound reader_lr {got!r}",
+        )
+    return got
 
 
 def reader_weights_digest(neurons):
@@ -1834,6 +2337,8 @@ def margin_counted(learner, features, tgt, m_r):
     code = learner.encode(features)
     drives = [learner._drive(n, code) for n in learner.neurons]
     lead = drives[tgt] - max(v for k, v in enumerate(drives) if k != tgt)
+    if getattr(learner, "CODE_RULE", None) is not None:  # event reader: m_r is D1 per active line
+        m_r = m_r * sum(1 for t in code if t is not None)
     return tgt if lead >= m_r else -1
 
 
@@ -1997,9 +2502,25 @@ def held_out_check(brain, problem_id, stored, known_keys=()):
     return HELD_OUT_HELD if compare_held_out(stored, now, known_keys) else HELD_OUT_MOVED
 
 
+#: `held_digest`'s form, written in front of it. Without it: a build before 2026-12-28, whose digest
+#: covered neither the units' pulse nor their scopes
+HELD_DIGEST_V = "v2:"
+
+
+def held_digest_check(actor, stored):
+    """Judge a stored `held_digest` against `actor` now: held, moved or unread. An older seal can't
+    say whether a pulse or a scope was lost since, so at best it is unread, never held: ask the
+    problem again and store a new seal. A form this build doesn't know is unread too."""
+    if stored.startswith(HELD_DIGEST_V):
+        return HELD_OUT_HELD if stored == actor.held_digest() else HELD_OUT_MOVED
+    if ":" not in stored and stored != actor.held_digest(old=True):
+        return HELD_OUT_MOVED
+    return HELD_OUT_UNREAD
+
+
 def retention_digest(brain, problem_id):
     """Q3: the digest a retention check compares. A port (shared) actor: its held_out.v1 digest. Any
-    other actor: `held_digest`, byte-identical to before this row."""
+    other actor: `held_digest`."""
     actor = brain._g9_actors[problem_id]
     if getattr(actor, "shared", False):
         return brain.held_output_record(problem_id)["digest"]
@@ -2171,8 +2692,15 @@ class GrownPopulation:
     before it (R-SINGLE-IDENTICAL); step 2b makes the Brain own one population that every actor
     reads. Nothing here branches on a problem id."""
 
+    #: OUT-OF-TRIAL DEPOSIT GUARD (G3 gap iii; out-of-trial-guard-HAZARDS-1228.md). False = on. True
+    #: only on a restored copy (every trial's) until the Brain installs it, and inside `judging`
+    judged = False
+
     def __init__(self):
-        self.units, self.feed, self.learned = (), [], None
+        self._units, self.feed, self.learned = (), [], None
+        #: {problem_id: actor} reading this population, so a solved one's units are known. Never
+        #: saved; weak, so a copy of the population does not copy its actors
+        self.holders = WeakValueDictionary()
         #: unit ids frozen by solve rows (port step 2b; flag-on Brains only, empty otherwise)
         self.frozen = frozenset()
         #: {problem_id: [ids]} per solve row (step 2d-i); `frozen` is their union
@@ -2187,6 +2715,52 @@ class GrownPopulation:
         #: a2 (unit-source part 2): {unit_id: (reader ids)} from birth rows; a unit not named here
         #: is a1-era and drives every read. Empty = the build before a2, byte-identical carrier
         self.scopes = {}
+        #: G3 growth fix: ids of the units born under join_law_ordinal.v3 (each delivers 1 when it
+        #: fired, not a fading pulse). Empty = the build before it, byte-identical carrier
+        self.equal_pulse = frozenset()
+
+    @property
+    def units(self):
+        return self._units
+
+    @units.setter
+    def units(self, value):
+        self.refuse_deposit(value)
+        self._units = value
+
+    def guarded_ids(self):
+        """The units a solved problem relies on: every freeze set, and its own segment."""
+        solved = [a.segment_ids() for a in self.holders.values() if a.reader.solved is not None]
+        return self.frozen.union(*solved)
+
+    @contextmanager
+    def judging(self):
+        """The guard is off inside: what is written was already decided (a journaled row's replay)."""
+        was, self.judged = self.judged, True
+        try:
+            yield
+        finally:
+            self.judged = was
+
+    def refuse_deposit(self, units, leaving=()):
+        """Refused, before anything is written: `units` holds a guarded unit with another bit in any
+        field but `active` (a silenced read), or lacks one that is not `leaving` (a judged retire)."""
+        if self.judged:
+            return
+        ids = self.guarded_ids().difference(leaving)
+        new = {u.unit_id: u for u in units} if ids else {}
+        moved = [
+            u.unit_id
+            for u in self._units
+            if u.unit_id in ids
+            and new.get(u.unit_id) is not u
+            and (u.unit_id not in new or _unit_bits(new[u.unit_id]) != _unit_bits(u))
+        ]
+        _need(
+            not moved,
+            f"OUT_OF_TRIAL_DEPOSIT: unit(s) {moved} serve a solved problem; outside a trial they "
+            "keep their weights",
+        )
 
     def unit_scopes(self):
         """Per unit in `units` order: its scope tuple or None (a1)."""
@@ -2231,6 +2805,8 @@ class GrownPopulation:
             saved.update(schema="g9.posed.population.v2", out_band=True)
         if self.scopes:  # a2: an older build refuses the unknown field (fail-closed, 11.4)
             saved["scopes"] = {str(k): list(v) for k, v in sorted(self.scopes.items())}
+        if self.equal_pulse:  # as scopes: an older build refuses the unknown field
+            saved["equal_pulse"] = sorted(self.equal_pulse)
         return saved
 
     @classmethod
@@ -2251,6 +2827,13 @@ class GrownPopulation:
         if scopes is not None:
             _need(type(scopes) is dict and scopes, "a2 scopes: a non-empty dict")
             saved = {k: v for k, v in saved.items() if k != "scopes"}
+        pulse = saved.get("equal_pulse") if type(saved) is dict else None
+        if pulse is not None:
+            _need(
+                type(pulse) is list and pulse and all(type(u) is int for u in pulse),
+                "equal_pulse: a non-empty list of unit ids",
+            )
+            saved = {k: v for k, v in saved.items() if k != "equal_pulse"}
         _need(
             type(saved) is dict
             and (
@@ -2281,6 +2864,7 @@ class GrownPopulation:
         out.mid_episode_binds = copy.deepcopy(saved["mid_episode_binds"])
         out.retired_over = copy.deepcopy(saved["retired_over"])
         out.scopes = {int(k): tuple(v) for k, v in (scopes or {}).items()}
+        out.equal_pulse = frozenset(pulse or ())
         return out
 
     def restore_in_place(self, saved):
@@ -2288,7 +2872,8 @@ class GrownPopulation:
         (every actor's view holds it)."""
         other = type(self).from_state(saved)
         _need(other.out_band == self.out_band, "out_band is fixed per population")
-        self.units, self.feed, self.scopes = other.units, other.feed, other.scopes
+        self._units, self.feed, self.scopes = other.units, other.feed, other.scopes
+        self.equal_pulse = other.equal_pulse
         if self.learned is not None and other.learned is not None:
             self.learned.factory.clear()
             self.learned.factory.update(other.learned.factory)
@@ -2301,15 +2886,22 @@ class GrownPopulation:
         self.retired_over = other.retired_over
 
 
+def _unit_bits(u):
+    """A unit's fields as exact text, `active` left out."""
+    floats = [[float(v).hex() for v in x] for x in (u.w_in, u.out, (u.threshold,))]
+    return floats, u.window, u.sign, repr(u.pre), u.depth, u.chain
+
+
 def _without(population, uid):
     """Port step 2d-ii: a NEW population without unit `uid`. Its unit row, feed column, return
     rows (with their weights) and port-factory entries leave together; every other entry keeps its
     bytes and order. `frozen_by` is the solve rows' record and stays as written."""
     out = type(population).from_state(population.state())
+    out.judged = population.judged
     ids = [u.unit_id for u in out.units]
     _need(uid in ids, "retire names a unit the population holds, by its id")
     k = ids.index(uid)
-    out.units = out.units[:k] + out.units[k + 1 :]
+    out._units = out.units[:k] + out.units[k + 1 :]  # the judged retire takes the unit out
     out.feed = [row[:k] + row[k + 1 :] for row in out.feed]
     lr = out.learned
     keep = [i for i, r in enumerate(lr.rows) if r["target"] != uid]
@@ -2330,6 +2922,7 @@ def _with_units(population, own, new_ids):
     rows with their weights and port-factory entries, appended after every held entry in `_join`'s
     append order (new ids above every held id). Every held entry keeps its bytes and order."""
     out = type(population).from_state(population.state())
+    out.judged = population.judged
     _need(
         min(new_ids) > max((u.unit_id for u in out.units), default=-1),
         "port append: new unit ids must exceed every held id (append order = id order)",
@@ -2340,6 +2933,7 @@ def _with_units(population, own, new_ids):
     out.units = tuple(out.units) + tuple(own.units[cols[i]] for i in new_ids)
     out.feed = [a + [b[cols[i]] for i in new_ids] for a, b in zip(out.feed, own.feed, strict=True)]
     out.scopes.update({i: own.scopes[i] for i in new_ids if i in own.scopes})  # a2
+    out.equal_pulse |= own.equal_pulse & set(new_ids)
     sl, ol, new = out.learned, own.learned, set(new_ids)
     _need(
         set(ol.factory["sources"]) <= set(sl.factory["sources"]),
@@ -2386,6 +2980,13 @@ def population_prefix_holds(before, population):
     )
 
 
+def fixed_parts(factory):
+    """A `copy.deepcopy` memo that hands on the bound schedule and projections themselves (see
+    `PosedActor._factory_copy`: nothing edits them after the bind)."""
+    bound = factory.get("engine_binding") or {}
+    return {id(bound[k]): bound[k] for k in ("schedule", "projections") if k in bound}
+
+
 def _population_field(name):
     return property(
         lambda self: getattr(self.population, name),
@@ -2395,6 +2996,10 @@ def _population_field(name):
 
 class PosedActor:
     """Real pool, Part D reader, actual grown segment/feed and plastic return state."""
+
+    #: G10 E5.10 seam: the served turn handler sets a list here for one scored read; `_pose` hands
+    #: the read's start state out through it (never serialized: not in state_dict)
+    _g10_routing_capture = None
 
     #: POSED COLD TEACH r1: which pass of a `teach_v: 2` event is running ("cold", "warm"), else None.
     #: Set only by `_cold_pass_only` / `_warm_pass_only` for the duration of one `_effect`.
@@ -2418,6 +3023,7 @@ class PosedActor:
         #: population to the Brain's one snapshot (P3)
         self.shared = False
 
+        from snn_data_lake.growth.feed_law import JOIN_LAW_ORDINAL_V3
         from snn_data_lake.growth.grown_code import GrownReturnPort
         from snn_data_lake.growth.grown_feed import check_feed
         from snn_data_lake.readout import _IXN_INTENTS
@@ -2436,15 +3042,21 @@ class PosedActor:
             # carries population True (checked there); this structural re-check mirrors that value
             | ({"population": True} if "composite_port" in factory else {})
         )
-        _need(factory["problem_id"] in tp.PROBLEMS, "registered problem")
-        self.factory = copy.deepcopy(factory)
+        _need(tp.growth_refusal(factory["problem_id"]) is None, "registered problem")
+        compose_bind_check(factory)
+        self.factory = copy.deepcopy(factory, fixed_parts(factory))
+        if self._path() is not None:  # a G9 path arm may change this problem's encoder
+            reservoir_of = self._path().carrying(self.factory, reservoir_of)
         self.reader = OwnedPartDReader(
-            tp.PROBLEMS[factory["problem_id"]],
+            tp.growth_problem(factory["problem_id"]),
             tuple(factory["labels"]),
             factory["seed"],
             factory["arm"],
             reservoir_of,
+            code=factory.get("reader_code"),
+            given=factory.get("pool_lines", ()),
         )
+        self.population.holders[factory["problem_id"]] = self
         _need(self.reader.labels == tuple(_IXN_INTENTS), "canonical ordered output vocabulary")
         if factory.get("reader_teach") in (READER_TEACH_RULE, READER_TEACH_PA1):
             self.reader.rule = factory["reader_teach"]
@@ -2455,6 +3067,8 @@ class PosedActor:
                 f"reader_band: w_max must equal the canonical accessor's ({band})",
             )
             self.reader.learner._g9_reader_band = band
+        if "reader_lr" in factory:  # G3 N37.0: bound before the m_r pin is judged
+            set_reader_rate(self.reader.learner, factory["reader_lr"])
         _need(
             factory.get("reader_teach") not in (READER_TEACH_RULE, READER_TEACH_PA1)
             or factory["m_r"] == reader_d1(self.reader.learner),
@@ -2487,7 +3101,7 @@ class PosedActor:
 
             require_admissible(
                 born.values(),
-                resolve_problem=lambda p: p in tp.PROBLEMS,
+                resolve_problem=lambda p: tp.growth_refusal(p) is None,
                 known_unit=lambda uid: False,
             )
         else:
@@ -2503,11 +3117,25 @@ class PosedActor:
         refuse_scoped_cascade(
             self.population.scopes, [u.unit_id for u in self.units], factory["attachments"]
         )
+        self.check_heard_once()
+        # G3 growth fix: v3 is a gain AND a pulse; a binding with one and births with the other
+        # (either way round) would read under neither law
+        law = (factory.get("engine_binding") or {}).get("feed_law") or {}
+        v3 = {k for k, r in born.items() if r.get("feed_law") == JOIN_LAW_ORDINAL_V3}
+        _need(
+            v3 == (set(born) if law.get("name") == JOIN_LAW_ORDINAL_V3 else set()),
+            "FEED_LAW_PULSE: the birth rows and the binding name different feed laws",
+        )
+        self.population.equal_pulse = frozenset(v3)
+        _need(
+            all(u.unit_id in v3 for u in self.units if u.cell),
+            "MEMORY_PULSE: a memory unit is heard under join_law_ordinal.v3 only",
+        )
         feed = np.asarray(factory["w_feed"])
         _need(
             feed.dtype.kind in "fiu"
-            and feed.shape == (self.reader.learner.n_in, len(self.units))
-            and self.reader.drive._pool.n >= self.reader.learner.n_in,
+            and feed.shape == (self.reader.born, len(self.units))
+            and self.reader.drive._pool.n >= self.reader.born,
             "real pool x unit feed matrix; no shape coercion",
         )
         check_feed(feed, self.units)
@@ -2519,19 +3147,8 @@ class PosedActor:
             "explicit source-bound grown-segment read time",
         )
         self.port = None
+        rule = self._return_rule()
         if self.units:
-            n = self.reader.learner.neurons[0]
-            rule = {
-                k: float(getattr(n, k))
-                for k in ("lr", "a_plus", "a_minus", "tau_plus", "tau_minus", "tau_e")
-            }
-            _need(
-                all(
-                    {k: float(getattr(other, k)) for k in rule} == rule
-                    for other in self.reader.learner.neurons
-                ),
-                "one actual Part D local rule profile",
-            )
             self.port = GrownReturnPort(
                 self.units,
                 born,
@@ -2563,9 +3180,38 @@ class PosedActor:
         self.return_neutered = False
         self.last_held_afferents = None  # gate 10: digest of the last held read's afferents
         self.reads = self.teaches = 0
+        # the count at the last lesson that made a deposit, or heard or left a waiting return signal
+        self.busy = 0
         # path piece 2 (A+B 23:12Z fold 2): S1 arm 1b's per-label sums, LEARNED state (carrier,
         # held digest, snapshot); empty unless an out_v1 actor runs arm 1b
         self.out_stats = {}
+
+    def _return_rule(self):
+        """The reader's one Part D local rule profile: the return port's `rule` (one derivation for a
+        port the actor builds and for a unit-less actor's declared return spec)."""
+        n = self.reader.learner.neurons[0]
+        rule = {
+            k: float(getattr(n, k))
+            for k in ("lr", "a_plus", "a_minus", "tau_plus", "tau_minus", "tau_e")
+        }
+        _need(
+            all(
+                {k: float(getattr(other, k)) for k in rule} == rule
+                for other in self.reader.learner.neurons
+            ),
+            "one actual Part D local rule profile",
+        )
+        return rule
+
+    def declared_return_spec(self):
+        """The factory-declared return spec: the sources, signs, rule and wiring the port this actor
+        builds would carry (GrownReturnPort's factory fields; PosedActor passes no wiring)."""
+        sources = list(self.reader.labels + self.composite_keys())
+        return {
+            "sources": sources,
+            "signs": {x: self.factory["source_signs"][x] for x in sources},
+            "rule": self._return_rule(),
+        }
 
     def composite_keys(self):
         """The keyed return sources (`part:label`) of a composite actor; () for every other."""
@@ -2666,6 +3312,7 @@ class PosedActor:
                             u.sign,
                             list(u.out),
                             u.active,
+                            *([u.cell] if u.cell else []),
                         ]
                         for u in sorted(self.units, key=lambda u: u.unit_id)
                     ]
@@ -2702,31 +3349,55 @@ class PosedActor:
 
     def _join(self, shared, attach):
         """Step 2d-i P5: every check BEFORE any write; then append (or verify on restore)."""
+        from snn_data_lake.growth.grown_code import GrownReturnPort
+
         own_units, own_feed, own = self.population.units, self.population.feed, self.port
-        _need(own is not None and shared.learned is not None, "port actors hold units")
+        # N39 B3 r3 (a): a unit-less actor joins on its factory-declared return spec; it appends
+        # nothing and reads the population's units through a view of the kind it would build
+        _need(
+            shared.learned is not None,
+            "port actors hold units"
+            if own is not None
+            else "a unit-less join needs a population with units (F8: no learned half to read yet)",
+        )
+        _need(own is not None or not own_units, "port actors hold units")
         _need(
             shared.out_band == self.population.out_band,
             "one out_band per population: a join between bound-ON and bound-OFF is refused",
         )
-        sl, ol = shared.learned, own._learned
+        sl, ol = shared.learned, None if own is None else own._learned
+        of = own._learned.factory if own is not None else self.declared_return_spec()
         # G10 step 3 S1 (A+B 06:00Z): the population's vocabulary is the union of the plain labels
         # and every composite's keyed sources (keyed rows exist only on composite targets); the
         # plain prefix, each source's sign, the rule and the wiring stay single
-        ss, os_ = sl.factory["sources"], ol.factory["sources"]
+        ss, os_ = sl.factory["sources"], of["sources"]
         plain = [x for x in os_ if SOURCE_SEP not in x]
         _need(
             ss[: len(plain)] == plain
             and [x for x in ss if SOURCE_SEP not in x] == plain
-            and all(sl.factory["signs"].get(x, v) == v for x, v in ol.factory["signs"].items())
-            and sl.factory["rule"] == ol.factory["rule"]
-            and sl.factory.get("wiring") == ol.factory.get("wiring"),
+            and all(sl.factory["signs"].get(x, v) == v for x, v in of["signs"].items())
+            and _rule_matches(
+                sl.factory["rule"],
+                of["rule"],
+                RATE_LEVER_EXEMPT if "reader_lr" in self.factory else (),
+            )
+            and sl.factory.get("wiring") == of.get("wiring"),
             "one return source vocabulary, sign set, rule and wiring per population",
         )
         _need(
             not attach or set(os_) <= set(ss), "actor segment differs from the population carrier"
         )
+        _need(
+            self.factory["t_post_g"] > max((u.window for u in shared.units), default=0),
+            "explicit source-bound grown-segment read time (over the population's units)",
+        )
         own_ids = [u.unit_id for u in own_units]
-        if attach:
+        if own is None:
+            _need(
+                not any(SOURCE_SEP in x for x in os_),
+                "a unit-less join adds no keyed source (a composite holds units)",
+            )
+        elif attach:
             from dataclasses import fields
 
             def bind_fields(u):
@@ -2745,6 +3416,7 @@ class PosedActor:
                     for u in own_units
                 )
                 and set(own_ids) <= held
+                and self.population.equal_pulse == shared.equal_pulse & set(own_ids)
                 and all(r in sl.rows for r in ol.rows)
                 and all(
                     [row[col[i]] for i in own_ids] == mine
@@ -2761,6 +3433,7 @@ class PosedActor:
             shared.units = tuple(shared.units) + tuple(own_units)
             shared.feed = [a + b for a, b in zip(shared.feed, own_feed, strict=True)]
             shared.scopes.update(self.population.scopes)  # a2: scopes ride the append
+            shared.equal_pulse |= self.population.equal_pulse
             for key in ("targets", "birth_rows", "attachments"):
                 sl.factory[key].extend(copy.deepcopy(ol.factory[key]))
             sl.rows.extend(ol.rows)
@@ -2770,14 +3443,33 @@ class PosedActor:
                     sl.factory["sources"].append(x)
                     sl.factory["signs"][x] = ol.factory["signs"][x]
         self.population = shared
-        self.port = own.view_on(sl)
+        self.check_heard_once()
+        shared.holders[self.factory["problem_id"]] = self
+        self.port = own.view_on(sl) if own is not None else GrownReturnPort.episode_view(sl)
         self.shared = True
+
+    def check_heard_once(self):
+        """No reader hears one unit twice (JOIN-TEST-BRAIN-DESIGN-1228.md r2, 3.3): a unit whose pool
+        line this reader was born with has no feed column that reaches it."""
+        pid, scopes = self.factory["problem_id"], self.population.scopes
+        held = {u.unit_id for u in self.population.units} | {u.unit_id for u in self.units}
+        twice = sorted(
+            u for u in held & set(self.reader.given) if scopes.get(u) is None or pid in scopes[u]
+        )
+        _need(not twice, f"HEARD_TWICE: {pid!r} hears units {twice} by pool line and feed column")
 
     def grow_view(self):
         """After an append, this actor's episode view spans the new rows (sparse: no memory)."""
         if self.port is not None:
             for v in (self.port.eligibility, self.port.pre, self.port.post):
                 v.n = len(self.port.rows)
+
+    def _factory_copy(self):
+        """A copy of the factory for a snapshot, a saved state or a restaged actor. The bound schedule
+        and projections go in by reference: nothing edits them after the bind, and every taught text
+        takes several copies of every actor (G3 growth rehearsal, 2026-12-23: over half the teaching
+        time)."""
+        return copy.deepcopy(self.factory, fixed_parts(self.factory))
 
     def snapshot(self):
         if self.shared:  # P3: the population (units, feed, learned half) is the Brain's snapshot
@@ -2788,7 +3480,7 @@ class PosedActor:
             units, feed = self.units, copy.deepcopy(self.feed)
         return {
             "shared": self.shared,
-            "factory": copy.deepcopy(self.factory),
+            "factory": self._factory_copy(),
             "neutered": self.return_neutered,
             "reader": self.reader.snapshot(),
             "port": port,
@@ -2798,6 +3490,7 @@ class PosedActor:
             "event": self.last_event_id,
             "reads": self.reads,
             "teaches": self.teaches,
+            "busy": self.busy,
             "out_stats": copy.deepcopy(self.out_stats),
         }
 
@@ -2811,9 +3504,10 @@ class PosedActor:
         else:
             if self.port is not None:
                 self.port.load_state_dict(snap["port"])
-            self.units, self.feed = snap["units"], snap["feed"]
+            self.population._units, self.feed = snap["units"], snap["feed"]
         self.clock, self.last_event_id = snap["clock"], snap["event"]
         self.reads, self.teaches = snap["reads"], snap["teaches"]
+        self.busy = snap["busy"]
 
     def apply(self, value, *, owner, event_id):
         """The owner has already admitted the exact canonical source; no second emit."""
@@ -2832,12 +3526,56 @@ class PosedActor:
         )
         return self.effect(value, event_id=event_id)
 
+    def _arrivals(self, neutered, delivered):
+        """The return arrivals this event's units read with."""
+        path = self._path()
+        neutered = neutered or path is not None and path.return_off(self.factory)
+        got = self.port.context(self.units, self.clock, neutered=neutered, delivered=delivered)
+        return got if path is None else path.arrivals(self.factory, got)
+
+    def _path(self):
+        """The module that changes one path of this problem's read (a G9 arm), or None."""
+        if "path" not in self.factory:
+            return None
+        from snn_data_lake.readout import posed_path
+
+        return posed_path
+
+    def _event_percept_check(self, value):
+        """T131 reader_code (lens D fold 2026-12-15): the E.S1 reader refuses a percept with no fired
+        line or a non-0/1 feature. Read here, on a copy of the actor's pool and under the arrivals the
+        event will read with, so the refusal comes BEFORE the writer appends (never an unreplayable
+        row that closes the latch). Pure: the pool copy is dropped."""
+        pool = copy.deepcopy(self.reader.drive._pool)
+        pool.reset_carriers()
+        pool.count = 0
+        cold = value["op"] == "read" and value.get("read_v") == 2
+        afferents = (
+            {}
+            if self.port is None
+            else self._arrivals(value["return_neutered"] or cold, value.get("delivered", ()))
+        )
+        features, _, _ = self._turn_features(
+            pool, value["turns"], self.reader.learner.tau, afferents
+        )
+        try:
+            self.reader.learner.encode(features)
+        except ValueError as e:
+            _need(False, f"READER_CODE_PERCEPT: {e}")
+
     def validate_effect(self, value):
         # distinct-from: gates/selfcheck_cache.py -- that reads source-file inputs; this is the
         # pure width/vocabulary refusal of a posed teach/read source against this actor.
         # The owner runs it BEFORE the common writer appends (a deterministic input error must
         # not become an immortal unreplayable event); replay runs it again through `_effect`.
         posed_source(value)
+        if value["op"] in ("teach", "read"):
+            _need(
+                ("memory" in value) == any(u.cell for u in self.units),
+                "MEMORY_ROW: a row names its turns' digest exactly when a memory unit is there",
+            )
+        if self.reader.code is not None and value["op"] in ("teach", "read"):
+            self._event_percept_check(value)
         if value["op"] == "solved":
             # idempotent on the same line set; a different one never replaces it
             _need(
@@ -2872,6 +3610,25 @@ class PosedActor:
                 "trace row: a pre-marker port actor with no port history only",
             )
             return
+        if value["op"] == "rest":
+            _need(
+                value["lessons"] == self.rest_due(),
+                "QUIET_NOT: no whole scheduled epoch of this attempt was quiet, or another lesson count",
+            )
+            return
+        if value["op"] in CORRECT_OPS:
+            self.correct_check(value["turns"], value["old"], value["new"])
+            return
+        if value["op"] == "correct_rule_undo":
+            self.undo_check()
+            return
+        if value["op"] in RULE_OPS:
+            texts, old = self.rule_check(value["words"], value["new"])
+            _need(
+                [texts, old] == [value["texts"], value["old"]],
+                "CORRECT_OLD: the case is not answered now as the row says",
+            )
+            return
         if value["op"] not in {"teach", "read"}:
             return
         _need(
@@ -2883,6 +3640,13 @@ class PosedActor:
             or ("teach_v" in value) == (self.factory.get("teach_key") == TEACH_KEY_COLD),
             "TEACH_V: teach_v 2 exactly on a teach_key cold_v1 actor",
         )
+        if value["op"] == "teach" and self._out_v1() and not self.population.judged:
+            held = sorted(self.population.guarded_ids().intersection(self.segment_ids()))
+            _need(  # here, before the append: a row refused after it could never be replayed
+                not held,
+                f"OUT_OF_TRIAL_DEPOSIT: this problem's own unit(s) {held} also serve a solved "
+                "problem, so it takes no lesson outside a trial and stays open",
+            )
         _need(
             value["op"] == "read" or not self.stale_trace_learner(),
             "G9_RETURN_TRACE_PREFIX: return rows would learn under the stale trace (pre-marker "
@@ -2905,6 +3669,19 @@ class PosedActor:
         _need(  # before the append: a silencer that leaves a unit active never reads as silenced
             all(not u.silenced().active for u in self.units if u.unit_id in off),
             "G9_SILENCE_NOT_APPLIED: a listed unit stays active when silenced",
+        )
+        if off:  # the closed-mask rule, refused before the append (reviewers A+B, 2026-12-23)
+            from snn_data_lake.growth.candidate_lifecycle import silence_units
+
+            try:
+                silence_units(self.units, off)
+            except ValueError as exc:
+                raise PosedRefused(f"G9_SILENCED_OPEN_SET: {exc}") from exc
+        _need(
+            self.reader.code != READER_CODE_VRLS
+            or value["op"] == "read"
+            or all(value["neuron_mask"]),
+            "VRLS_MASK: one teach moves every label's row; a partial neuron mask means nothing here",
         )
         comp = self.factory.get("composite")
         if comp is None:
@@ -2936,35 +3713,179 @@ class PosedActor:
                 "registered target/shuffle vocabulary",
             )
 
-    def _turn_features(self, pool, turns, tau, afferents):
+    def _turn_features(self, pool, turns, tau, afferents, units=None):
         """The posed read's features: every turn of the event in order through `pool` (already reset by
         the caller), the grown units driving it through the feed. ONE implementation, used by the
         effect and by the gate 10 key read (`posed_keys`), so the certified code is the read's code.
-        Returns (the last turn's features, its ranks, its unit crossings)."""
-        from snn_data_lake.growth.grown_code import latencies, segment_psp
+        `units` (G10 E5.10 r1, B fold 1): the routing record's silenced copy of `self.units` (same ids,
+        same order); None = `self.units`. Returns (the last turn's features, its ranks, its unit
+        crossings)."""
+        from snn_data_lake.growth.grown_code import _psp, kept_latencies
+        from snn_data_lake.growth.neuron_zoo import MemoryCells
         from snn_data_lake.instruments import g5_readout_cells as cells
         from snn_data_lake.readout import inseparable_problem as ip
 
+        units = self.units if units is None else units
+        memory = MemoryCells(units)  # new cells: their state starts with the episode
+        plain = [u for u in units if not u.cell] if memory.units else units
         features, ranks, crossing = None, None, None
-        for text, _role, _target in turns:
+        for text, role, _target in turns:
+            lesson = None if _target is None else self.teaches  # a read's turns carry no label
             ranks = ip.ranks(text)
             crossing = dict(
                 zip(
-                    (u.unit_id for u in self.units),
-                    latencies(self.units, ranks, tau, afferents=afferents),
+                    (u.unit_id for u in plain),
+                    kept_latencies(plain, ranks, tau, afferents=afferents),
                     strict=True,
                 )
             )
-            phi = segment_psp(self.units, ranks, tau, self.factory["t_post_g"], afferents=afferents)
+            t_post = self.factory["t_post_g"]  # phi: `segment_psp` on the latencies just taken
+            phi = [0.0 if t is None else _psp(t_post - t, tau) for _, t in sorted(crossing.items())]
+            if memory.units:  # their one step of this turn; a spike is one equal pulse
+                heard = dict(zip(crossing, phi, strict=True))
+                fired = memory.step(text, role)
+                crossing |= {k: 1 if spike else None for k, spike in fired.items()}
+                heard |= {k: float(spike) for k, spike in fired.items()}
+                phi = [heard[u.unit_id] for u in units]
+            flat = self.population.equal_pulse
+            if flat:  # join_law_ordinal.v3: a unit that fired delivers 1, whatever its step
+                phi = [
+                    float(p > 0.0) if u.unit_id in flat else p
+                    for u, p in zip(units, phi, strict=True)
+                ]
             rows = self.feed
+            _need(all(len(row) == len(phi) for row in rows), "one feed column per unit")
+            hot = [j for j, p in enumerate(phi) if p]  # a silent unit adds exactly 0.0
+            rows = [[row[j] for j in hot] for row in rows]
             if self.population.scopes:  # a2: a column feeds only the readers in its unit's scope
-                rows = scoped_feed(rows, self.population.unit_scopes(), self.factory["problem_id"])
-            feed = [sum(w * p for w, p in zip(row, phi, strict=True)) for row in rows]
+                scopes = [self.population.scopes.get(units[j].unit_id) for j in hot]
+                rows = scoped_feed(rows, scopes, self.factory["problem_id"])
+            drive = [phi[j] for j in hot]
+            feed = [sum((v * p for v, p in zip(row, drive, strict=True)), 0.0) for row in rows]
             # a line joined after this actor's feed was drawn takes no drive from it: the zero
             # row join_fed_unit gives every other feed (growable.grow_rows)
             feed += [0.0] * (pool.n - len(feed))
-            features = self.reader.lines(cells.pool_features(pool, text, feed=feed).tolist())
+
+            def read(
+                p, text=text, feed=feed, phi=phi, lesson=lesson
+            ):  # the one feed into Q's features (G10 R-FEED)
+                def fed():
+                    return cells.pool_features(p, text, feed=feed).tolist()
+
+                path = self._path()
+                if path is None:
+                    return fed()
+                return path.pool_read(self.factory, fed, p, feed, phi, text, lesson)
+
+            raw = read(pool)
+            # vrls r1: the reader's percept is the membrane v after this turn's read (G5 need 1)
+            if self.reader.code == READER_CODE_VRLS:
+                raw = pool.v.tolist()
+            features = self.reader.lines(raw) if self.reader.ticks == 1 else None
+        if self.reader.ticks > 1 and turns:  # order code r1: the last turn's later ticks
+            features = self.reader.tick_lines([raw, *self._scratch_ticks(pool, read)])
         return features, ranks, crossing
+
+    def _scratch_ticks(self, pool, read):
+        """Order code r1 (lenses C+D): ticks 2..K of the last turn, `read` (the last turn's own
+        pool read, same input and feed) on a scratch COPY of the fork; the fork itself advances
+        exactly as for any reader."""
+        _need(pool.t_in == 1, "ORDER_CODE_T_IN: a tick is one pool step only at T_in 1")
+        scratch = copy.deepcopy(pool)
+        _need(
+            scratch.observer is None, "ORDER_CODE_OBSERVER: a pool observer would see scratch ticks"
+        )
+        return [read(scratch) for _ in range(self.reader.ticks - 1)]
+
+    def routing_record(self, capture, read):
+        """G10 E5.10 (routing-record design r1): which grown units scored read `read` (the served
+        turn's 0-based index in the sitting) went through. `capture` is the read's own start state
+        from the `_g10_routing_capture` seam (a deep copy of its reset pool, its afferents, turns,
+        features). Every re-read runs on a fresh deep copy of that pool and returns nothing: the
+        actor is untouched. crossed = units with a latency on the last turn; path = crossed units
+        with a non-zero in-scope feed column; touch = path units whose single silencing
+        (`silence_units`) changes the read's features (exact compare). Linked units are refused by
+        name (never silenced). Holds unit ids and counts only, never a label or an answer."""
+        from threadpoolctl import threadpool_limits
+
+        from snn_data_lake.growth.candidate_lifecycle import silence_units
+
+        if (
+            self.factory.get("answer") == COMPOSITE_ANSWER
+        ):  # sec 2.4: the out-vote route is not in v1
+            return {"read": read, "units_present": len(self.units), "composite": True}
+        units = tuple(self.units)  # feed column j is units[j] (check_feed)
+        ids = [u.unit_id for u in units]
+        turns, tau, afferents = capture["turns"], capture["tau"], capture["afferents"]
+        learner = self.reader.learner
+
+        def reread(silenced=()):
+            # the capture IS the read's own start state (taken after `_pose`'s reset): re-read it
+            # as it is, never reset again (reviewer D: a reset would move a non-zero start count)
+            pool = copy.deepcopy(capture["pool"])
+            use = silence_units(units, silenced) if silenced else units
+            return self._turn_features(pool, turns, tau, copy.deepcopy(afferents), units=use)
+
+        def lead(features, tgt):
+            code = learner.encode(features)
+            drives = [learner._drive(n, code) for n in learner.neurons]
+            return drives[tgt] - max(v for k, v in enumerate(drives) if k != tgt)
+
+        with threadpool_limits(limits=1):
+            base, _ranks, crossing = reread()
+            row = {"read": read, "units_present": len(units), "baseline_mismatch": False}
+            if (
+                base != capture["features"]
+            ):  # A fold 6: a re-read that is not the read names nothing
+                row["baseline_mismatch"] = True
+                return {
+                    **row,
+                    "crossed": 0,
+                    "path": [],
+                    "touch": [],
+                    "linked": [],
+                    "out_of_scope_crossed": 0,
+                }
+            raw = rows = self.feed
+            if self.population.scopes:
+                rows = scoped_feed(rows, self.population.unit_scopes(), self.factory["problem_id"])
+            crossed = [i for i in ids if crossing.get(i) is not None]
+            column = {i: any(row[j] != 0.0 for row in rows) for j, i in enumerate(ids)}
+            path = [i for i in crossed if column[i]]
+            # sec 3 (lens A fold 2): crossed units whose column O4's scope removed (report-only)
+            unscoped = {i: any(row[j] != 0.0 for row in raw) for j, i in enumerate(ids)}
+            row["out_of_scope_crossed"] = sum(unscoped[i] and not column[i] for i in crossed)
+            sources = {lk.source for u in units for lk in u.pre}
+            linked = [
+                i for i, u in zip(ids, units, strict=True) if i in path and (u.pre or i in sources)
+            ]
+            row.update(crossed=len(crossed), path=path, linked=linked)
+            if (
+                linked
+            ):  # B fold 4: an open-subtree mask is never taken; the seed reads NOT MEASURABLE
+                return {**row, "touch": [], "joint_only": False, "joint_residual": False}
+            code = learner.encode(base)
+            drives = [learner._drive(n, code) for n in learner.neurons]
+            tgt = max(range(len(drives)), key=drives.__getitem__)
+            touch, dlead = [], {}
+            for i in path:
+                moved = reread((i,))[0]
+                if moved != base:
+                    touch.append(i)
+                    dlead[str(i)] = float(lead(moved, tgt) - lead(base, tgt))
+            joint = reread(tuple(path))[0] != base if path else False
+            residual = [i for i in path if i not in touch]
+            row.update(
+                touch=touch,
+                joint_only=bool(joint and not touch),
+                joint_residual=bool(touch and residual and reread(tuple(residual))[0] != base),
+                dlead=dlead,
+                dlead_zero=sum(v == 0.0 for v in dlead.values()),
+                # sec 2.5: all of path silenced leaves the read as it was, yet a single unit moved
+                # it (exact cancellation): the record cannot name the set; NOT MEASURABLE
+                joint_cancel=bool(touch and not joint),
+            )
+        return row
 
     def _unit_credit(self, value, ranks, tau, afferents):
         """Alpha row (b) r1: on a composite actor carrying the credit marker, a teach's keyed rows learn
@@ -3004,12 +3925,13 @@ class PosedActor:
         runs the learner's existing label step (+1 on the taught neuron, -1 on the wrong answer). No
         reward path, no other reader touched. Reader margin row r1 (`label_1a_margin`): a right answer
         counts as right only if the target's drive leads every other label's by m_r (out term
-        excluded); a thin right answer then gets the same label step (+1 on the target only)."""
+        excluded); a thin right answer then gets the same label step (+1 on the target only).
+        Returns whether it made a deposit (pa1_band_v1, which is not told apart: True)."""
         if self._teach_pass == "warm":  # cold teach r1: the reader learned in the cold pass
-            return
+            return False
         if self.factory.get("reader_teach") == READER_TEACH_PA1:
             self._pa1_step(value, event_id, features, label)
-            return
+            return True
         learner = self.reader.learner
         tgt, pred = learner.responses.index(label), learner.responses.index(answer)
         counted = pred
@@ -3019,13 +3941,14 @@ class PosedActor:
         ):
             counted = margin_counted(learner, features, tgt, self.factory["m_r"])
         if out_arm_d("1a", li=tgt, d=1.0, target=tgt, answer=counted, stats={}) == 0.0:
-            return
+            return False
         old_mask = learner._g9_neuron_mask
         learner._g9_neuron_mask = list(value["neuron_mask"])
         try:
             learner.interact(features, label, _key=value["turns"][-1][0], _event_id=event_id)
         finally:
             learner._g9_neuron_mask = old_mask
+        return True
 
     def _pa1_step(self, value, event_id, features, label):
         """POSED READER PA-I r1 (A+B 21:04Z): on this event's (cold) features, loss = max(0, D1 - (z_y -
@@ -3072,6 +3995,8 @@ class PosedActor:
         units = list(self.segment_units())
         for li, d in [(tgt, 1.0)] + ([(pred, -1.0)] if pred != tgt else []):
             d = out_arm_d(f["out_rule"], li=li, d=d, target=tgt, answer=pred, stats=stats)
+            if "out_step" in f:  # cq.and r3.4: scales the out deposit only (absent = today's bytes)
+                d = d * f["out_step"]
             units = grown_out_deposit(
                 units,
                 li,
@@ -3097,6 +4022,10 @@ class PosedActor:
             return self._cold_teach(value, event_id=event_id)
         if type(value) is dict and value.get("op") == "consolidate":
             return self._consolidate(value, event_id=event_id)
+        if type(value) is dict and value.get("op") in CORRECT_OPS:
+            return self._correct(value, event_id=event_id)
+        if type(value) is dict and value.get("op") in RULE_OPS:
+            return self._correct_rule(value, event_id=event_id)
         return self._effect(value, event_id=event_id)
 
     def consolidate_check(self):
@@ -3128,6 +4057,231 @@ class PosedActor:
                 "consolidate_v": value["consolidate_v"],
             },
         }
+        self.last_event_id = event_id
+        return None
+
+    def saved_episodes(self):
+        """The saved texts of this problem: its first teach epoch at the actor's seed (`held_output_record`'s
+        items), label-free, in teach order. Where a schedule was bound, that one: a picked problem was
+        taught fewer texts, and after a restart only its own binding knows which."""
+        from snn_data_lake.readout.taught_problems import growth_problem
+
+        bound = (self.factory.get("engine_binding") or {}).get("schedule")
+        if type(bound) is list:
+            return [[[text, role, None] for text, role, *_ in ep] for ep in bound[0]]
+        (epoch,) = growth_problem(self.factory["problem_id"]).teach_epochs(self.factory["seed"], 1)
+        return [[[t.text, t.role, None] for t in ep] for ep in epoch]
+
+    def never_taught(self, splits=("future",)):
+        """The distinct held-out texts of this problem that no lesson taught, label-free."""
+        from snn_data_lake.readout.taught_problems import growth_problem
+
+        saved, out = self.saved_episodes(), []
+        for split in splits:
+            for ep in growth_problem(self.factory["problem_id"]).episodes(
+                self.factory["seed"], split
+            ):
+                turns = [[t.text, t.role, None] for t in ep]
+                if turns not in saved and turns not in out:
+                    out.append(turns)
+        return out
+
+    def newest_label(self, episode):
+        """The right answer to a taught episode: its newest correction, else its taught label."""
+        turns = [[t.text, t.role, None] for t in episode]
+        for row in reversed(self.factory.get("corrections", ())):
+            if row["turns"] == turns:
+                return row["new"]
+        return episode[-1].label
+
+    def correct_check(self, turns, old, new):
+        """Which corrections may be tried, by name. Nothing moves."""
+        self._correctable()
+        _need(
+            turns in self.saved_episodes(), "CORRECT_NOT_SAVED: not a taught text of this problem"
+        )
+        _need(new in self.reader.labels and new != old, "CORRECT_LABEL: another known label")
+        _need(self.read_held(turns) == old, "CORRECT_OLD: the reader does not answer `old` now")
+
+    def _correctable(self):
+        """The problems whose answers a teacher may correct, by name."""
+        from snn_data_lake.readout.taught_problems import growth_problem
+
+        f = self.factory
+        _need("composite" not in f and "answer" not in f, "CORRECT_COMPOSITE: plain problems only")
+        _need(
+            growth_problem(f["problem_id"]).kind not in CORRECT_KINDS_REFUSED,
+            "CORRECT_KIND: a problem whose texts or answers differ by epoch",
+        )
+        _need(
+            self.reader.solved is not None,
+            "CORRECT_UNSOLVED: an open problem is taught, not corrected",
+        )
+        _need(
+            self.reader.code == READER_CODE_VRLS
+            or (
+                self.reader.code == READER_CODE_EVENT and f.get("reader_teach") == READER_TEACH_RULE
+            ),
+            "CORRECT_READER: only event.v3/vrls160, or event.v1/raw taught by label_margin_v1",
+        )
+
+    @staticmethod
+    def in_case(words, turns):
+        """Whether every one of `words` stands in this text, as a whole word."""
+        return set(words) <= {word for text, _, _ in turns for word in text.split()}
+
+    def rule_check(self, words, new):
+        """The saved texts (by place) that a rule correction gives the answer `new`, and the one answer they
+        have now. Refused by name otherwise; nothing moves."""
+        self._correctable()
+        _need(
+            self.reader.code == READER_CODE_EVENT,
+            "RULE_READER: only event.v1/raw; new texts did not follow a corrected case on event.v3/vrls160",
+        )
+        _need(new in self.reader.labels, "CORRECT_LABEL: another known label")
+        now = {
+            k: self.read_held(e)
+            for k, e in enumerate(self.saved_episodes())
+            if self.in_case(words, e)
+        }
+        texts = [k for k, answer in now.items() if answer != new]
+        _need(
+            len(texts) >= RULE_TEXTS,
+            f"RULE_FEW: {len(texts)} of {len(now)} saved texts with these words would change; a rule "
+            f"needs {RULE_TEXTS}",
+        )
+        olds = {now[k] for k in texts}
+        _need(
+            len(olds) == 1, f"RULE_MIXED: these texts have more than one answer now: {sorted(olds)}"
+        )
+        return texts, olds.pop()
+
+    def _learner_mark(self):
+        """This reader's own learner, all that a correction changes. `state_mark` also covers the shared return
+        port, which grows with every unit born for another problem."""
+        return hashlib.sha256(
+            json.dumps(self.reader.learner._snapshot(), sort_keys=True).encode()
+        ).hexdigest()
+
+    def undo_check(self):
+        """The newest corrected rule can be taken back exactly while the reader is as it left it."""
+        self._correctable()
+        undo = self.factory.get("rule_undo")
+        _need(undo is not None, "UNDO_NONE: no corrected rule to take back")
+        _need(
+            undo["mark"] == self._learner_mark(),
+            "UNDO_LATER: this problem was corrected or changed again since; correct it instead",
+        )
+
+    def _correct_lessons(self, turns, new, event_id):
+        """The lessons of a correction of one text."""
+        return self._correct_texts([turns], new, event_id)
+
+    def _correct_texts(self, texts, new, event_id, settle=False):
+        """The correction itself: lessons on the corrected texts until each reads `new`; if another saved answer
+        moved, one pass over the other saved texts with the answers they had, and again. Only the reader learns.
+        Returns the lessons taken; whether it worked is judged by the caller's own held reads.
+        `settle` (the rule step): then passes over all saved texts until one teaches nothing, that is, until
+        every text leads by the teaching rule's own margin. It keeps other never-taught texts as they were."""
+        learner, tau = self.reader.learner, self.reader.learner.tau
+        saved = self.saved_episodes()
+        at = [saved.index(turns) for turns in texts]
+        # each text as a held read has it: a reset fork of THE reservoir, no arrivals (`freeze_set`)
+        x = [
+            self._turn_features(reservoir_fork(self.reader.reservoir_of()), ep, tau, {})[0]
+            for ep in saved
+        ]
+        want = [learner.respond(v) for v in x]
+        for k in at:
+            want[k] = new
+        mask = [True] * len(learner.neurons)
+
+        def lesson(k):
+            if self.reader.code == READER_CODE_VRLS:
+                learner.interact(x[k], want[k], _key=saved[k][-1][0], _event_id=event_id)
+                return True
+            value = {"turns": saved[k], "neuron_mask": mask}
+            return self._reader_label_1a(value, event_id, x[k], learner.respond(x[k]), want[k])
+
+        used = own = 0
+        for _ in range(CORRECT_PASSES):
+            while any(learner.respond(x[k]) != new for k in at):
+                for k in at:
+                    if learner.respond(x[k]) != new:
+                        if own == CORRECT_LESSONS * len(at):
+                            return used
+                        lesson(k)
+                        own, used = own + 1, used + 1
+            if all(learner.respond(v) == w for v, w in zip(x, want, strict=True)):
+                break
+            for k in range(len(saved)):
+                if k not in at:
+                    lesson(k)
+                    used += 1
+        for _ in range(CORRECT_PASSES if settle else 0):
+            taught = sum(lesson(k) for k in range(len(saved)))
+            used += taught
+            if not taught:
+                break
+        return used
+
+    def _correct(self, value, *, event_id):
+        """A `correct` row repeats the lessons its trial took and is remembered in the factory (carried by
+        state_dict); a `correct_held` row changes nothing."""
+        posed_source(value)
+        _need(event_id != self.last_event_id, "duplicate actor event")
+        self.validate_effect(value)
+        if value["op"] == "correct":
+            used = self._correct_lessons(value["turns"], value["new"], event_id)
+            _need(used == value["lessons"], "CORRECT_REPLAY: not the lessons the trial took")
+            row = {k: copy.deepcopy(value[k]) for k in ("turns", "old", "new", "teacher", "time")}
+            self.factory = {
+                **self.factory,
+                "corrections": [*self.factory.get("corrections", ()), row],
+            }
+        self.last_event_id = event_id
+        return None
+
+    def _correct_rule(self, value, *, event_id):
+        """`_correct` for a whole case: one row, and each of its texts is remembered as corrected."""
+        posed_source(value)
+        _need(event_id != self.last_event_id, "duplicate actor event")
+        self.validate_effect(value)
+        if value["op"] == "correct_rule":
+            saved = self.saved_episodes()
+            turns = [saved[k] for k in value["texts"]]
+            before = json.dumps(self.reader.learner._snapshot())
+            used = self._correct_texts(turns, value["new"], event_id, settle=True)
+            _need(used == value["lessons"], "CORRECT_REPLAY: not the lessons the trial took")
+            row = {k: value[k] for k in ("old", "new", "teacher", "time")}
+            self.factory = {
+                **self.factory,
+                "corrections": [
+                    *self.factory.get("corrections", ()),
+                    *({"turns": t, **row} for t in turns),
+                ],
+                # one string, so that the many copies of a factory cost nothing
+                "rule_undo": {
+                    "texts": value["texts"],
+                    "old": value["old"],
+                    "new": value["new"],
+                    "mark": self._learner_mark(),
+                    "learner": before,
+                },
+            }
+        if value["op"] == "correct_rule_undo":
+            undo, saved = self.factory["rule_undo"], self.saved_episodes()
+            self.reader.learner._restore_snapshot(json.loads(undo["learner"]))
+            row = {
+                "old": undo["new"],
+                "new": undo["old"],
+                **{k: value[k] for k in ("teacher", "time")},
+            }
+            rows = [{"turns": saved[k], **row} for k in undo["texts"]]
+            self.factory = {
+                **{k: v for k, v in self.factory.items() if k != "rule_undo"},
+                "corrections": [*self.factory["corrections"], *rows],
+            }
         self.last_event_id = event_id
         return None
 
@@ -3193,6 +4347,11 @@ class PosedActor:
             self.factory = {**self.factory, "trace": TRACE_PER_EVENT}
             self.last_event_id = event_id
             return None
+        if value["op"] == "rest":  # amendment (p) 13: the lesson count moves, nothing else
+            self.validate_effect(value)
+            self.teaches += value["lessons"]
+            self.last_event_id = event_id
+            return None
         if value["op"] == "reset":  # the episode boundary
             # a fresh fork per posed episode, never the live pool (F32)
             self.reader.drive._pool = reservoir_fork(self.reader.reservoir_of())
@@ -3220,7 +4379,11 @@ class PosedActor:
             # H: taught episodes carry return arrivals by design; a judged read is cold. It runs on
             # the port with pending, pre and post empty, and the port (weights, eligibility, clock,
             # last event) and the actor clock are restored after, so it neither sees nor leaves carry.
-            cold = (copy.deepcopy(self.port.state_dict()), self.clock)
+            # Shared population: the episode half is all a read can move (`snapshot` rests on it too).
+            port = (
+                self.port.episode_state() if self.shared else copy.deepcopy(self.port.state_dict())
+            )
+            cold = (port, self.clock)
             self.port.pending.clear()
             # merge with port step 2d-i: pre/post are SparseRows; clear() = every row None, same length
             self.port.pre.clear()
@@ -3235,11 +4398,15 @@ class PosedActor:
             if units is not None:  # only a silenced read swaps; a teach's unit updates stand
                 self.units = units
             if cold is not None:
-                self.port.load_state_dict(cold[0])
+                (self.port.load_episode_state if self.shared else self.port.load_state_dict)(
+                    cold[0]
+                )
                 self.clock = cold[1]
 
     def _pose(self, value, *, event_id):
         """The teach/read body of `_effect` (split out so a cold read can restore around it)."""
+        if value["op"] == "teach":
+            self._new_fit()
         pool = self.reader.drive._pool
         pool.reset_carriers()  # actual G5 episode reset, return continuation is explicitly separate.
         # reset_carriers keeps the percept count; zeroed so the fork's whole state after an event
@@ -3249,18 +4416,17 @@ class PosedActor:
         pool.count = 0
         tau = self.reader.learner.tau
         delivered = value.get("delivered", ())  # alpha route: the door's recorded fill
-        afferents = (
-            {}
-            if self.port is None
-            else self.port.context(
-                self.units, self.clock, neutered=value["return_neutered"], delivered=delivered
-            )
-        )
+        afferents = {} if self.port is None else self._arrivals(value["return_neutered"], delivered)
         _need(
             "teach_v" not in value or self._teach_pass is not None,
             "TEACH_V: a cold teach runs only through PosedActor.effect (its two passes)",
         )
+        routing = self._g10_routing_capture
+        if routing is not None and value["op"] == "read":  # G10 E5.10: the read's own start state
+            routing.append({"pool": copy.deepcopy(pool), "afferents": copy.deepcopy(afferents)})
         features, ranks, crossing = self._turn_features(pool, value["turns"], tau, afferents)
+        if routing is not None and value["op"] == "read":
+            routing[-1].update(turns=copy.deepcopy(value["turns"]), features=features, tau=tau)
         learner = self.reader.learner
         capture = learner.__dict__.get("_g9_key_capture")
         if capture is not None:  # cold teach r1 key seam: read by reds, posed_keys and the re-test
@@ -3292,7 +4458,13 @@ class PosedActor:
         from snn_data_lake.instruments import g5_readout_cells as cells
 
         learner = self.reader.learner
-        answer = learner.respond(features)  # out_v1: the pre-teach posed read, out term included
+        busy = self.port is not None and bool(self.port.pending)
+
+        # a teach reaches a joined line that no teach has moved; a read of it is refused
+        respond = learner.respond
+        if value["op"] == "teach":
+            respond = getattr(learner, "teach_answer", respond)
+        answer = respond(features)  # out_v1: the pre-teach posed read, out term included
         reward, credit = 0.0, False
         if value["op"] == "teach":
             label = (
@@ -3301,8 +4473,9 @@ class PosedActor:
                 else value["turns"][-1][2]
             )
             if self.factory.get("reader_teach") in READER_TEACH_GATED:  # READER_TEACH_RULE incl.
-                self._reader_label_1a(value, event_id, features, answer, label)
+                busy |= self._reader_label_1a(value, event_id, features, answer, label)
             elif self.reader.arm != "RSTDP_NOTUNE":
+                busy = True
                 if self.reader.producer is not None:
                     reward = float(
                         self.reader.producer.factor(
@@ -3334,7 +4507,7 @@ class PosedActor:
             self.teaches += 1
         else:
             self.reads += 1
-        answer = learner.respond(features)
+        answer = respond(features)
         # Existing Part D posts are scheduled at t_post. Emit the selected REAL
         # neuron's post through the existing pre_spike/post_spike operations;
         # no new firing threshold or expected-answer source is introduced.
@@ -3342,11 +4515,22 @@ class PosedActor:
         # A scheduled readout emission uses the actual R-STDP neuron methods.
         # Learning-OFF may carry return state but never changes reader traces.
         neuron = copy.deepcopy(learner.neurons[li])
-        code = learner.encode(features)
-        for k, t in enumerate(code):
-            neuron.pre_spike(k, float(t))
+        if self.reader.code != READER_CODE_VRLS:  # vrls r1: no spike code (a membrane v is no time)
+            code = learner.encode(features)
+            for k, t in enumerate(code):
+                if t is not None:  # event reader: a silent line delivers nothing
+                    neuron.pre_spike(k, float(t))
         neuron.post_spike(learner.t_post)
-        packet = (answer, self.clock + float(neuron.t_post))
+        neutered, source, path = value["return_neutered"], answer, self._path()
+        if path is not None:
+            neutered = neutered or path.return_off(self.factory)
+            if value["op"] == "teach":
+                source, held = path.sent(self.factory, answer, self.teaches)
+                if held is not None:
+                    self.factory = {**self.factory, "path_held": held}
+                if source is None:  # nothing to send yet
+                    neutered, source = True, answer
+        packet = (source, self.clock + float(neuron.t_post))
         delay = max((r["delay"] for r in self.port.rows), default=0) if self.port else 0
         end = (
             self.clock
@@ -3369,7 +4553,7 @@ class PosedActor:
                 )
                 if self.population.frozen
                 else tuple(value["return_mask"]),
-                neutered=value["return_neutered"],
+                neutered=neutered,
                 delivered=delivered,
                 per_event=self.factory.get("trace") == TRACE_PER_EVENT,
                 unit_credit=credit
@@ -3377,6 +4561,9 @@ class PosedActor:
                 else self._unit_credit(value, ranks, tau, afferents),
             )
             self.port.prune_pending(tau)  # bounded carry: only arrivals a later read can feel
+            busy |= bool(self.port.pending)
+        if busy and value["op"] == "teach":
+            self.busy = self.teaches
         self.clock, self.last_event_id = end, event_id
         return answer
 
@@ -3403,17 +4590,23 @@ class PosedActor:
         conditions (freeze_set's function; also step 2d-i's admission assertion: a second bind's
         units must be silent on every solved problem's taught texts)."""
         from snn_data_lake.growth.grown_code import latencies
+        from snn_data_lake.growth.neuron_zoo import MemoryCells
         from snn_data_lake.readout import inseparable_problem as ip
         from snn_data_lake.readout import taught_problems as tp
 
         if not units:
             return []
-        (epoch,) = tp.PROBLEMS[self.factory["problem_id"]].teach_epochs(self.factory["seed"], 1)
+        (epoch,) = tp.growth_problem(self.factory["problem_id"]).teach_epochs(
+            self.factory["seed"], 1
+        )
         tau, fired = self.reader.learner.tau, set()
+        plain = [u for u in units if not u.cell]
         for episode in epoch:
+            memory = MemoryCells(units)
             for turn in episode:
-                crossing = latencies(units, ip.ranks(turn.text), tau, afferents={})
-                fired |= {u.unit_id for u, t in zip(units, crossing, strict=True) if t is not None}
+                crossing = latencies(plain, ip.ranks(turn.text), tau, afferents={})
+                fired |= {u.unit_id for u, t in zip(plain, crossing, strict=True) if t is not None}
+                fired |= {k for k, spike in memory.step(turn.text, turn.role).items() if spike}
         return sorted(fired)
 
     def may_fire_on_taught(self, units, bound):
@@ -3421,18 +4614,22 @@ class PosedActor:
         drive plus `bound[unit_id]` (the most any carried afferents can add, `afferent_bound`) reaches
         threshold at some step of the window on some taught text of this problem. A superset of
         `fires_on_taught` (the bound is >= 0), so it covers cold (judged) and carried reads alike.
+        No afferent reaches a memory unit's cell, so `fires_on_taught` itself answers for one.
         Ranks are computed once per distinct text."""
         from snn_data_lake.growth.grown_code import _drive
         from snn_data_lake.readout import inseparable_problem as ip
         from snn_data_lake.readout import taught_problems as tp
 
-        (epoch,) = tp.PROBLEMS[self.factory["problem_id"]].teach_epochs(self.factory["seed"], 1)
+        (epoch,) = tp.growth_problem(self.factory["problem_id"]).teach_epochs(
+            self.factory["seed"], 1
+        )
         texts = dict.fromkeys(turn.text for episode in epoch for turn in episode)
-        tau, fired = self.reader.learner.tau, set()
+        tau = self.reader.learner.tau
+        fired = set(self.fires_on_taught([u for u in units if u.cell]))
         for text in texts:
             ranks = ip.ranks(text)
             for u in units:
-                if u.active and u.unit_id not in fired:
+                if u.active and not u.cell and u.unit_id not in fired:
                     if any(
                         _drive(u, ranks, tau, t) + bound[u.unit_id] >= u.threshold
                         for t in range(1, u.window + 1)
@@ -3440,20 +4637,29 @@ class PosedActor:
                         fired.add(u.unit_id)
         return sorted(fired)
 
-    def held_digest(self):
+    def held_digest(self, old=False):
         """Posed solve snapshot (A+B 2026-12-06 02:53Z): a digest of everything a held read's answer
         depends on: the reader's state mark (learner weights, solved stamp, return-port weights),
-        the units, the feed, and the post-reset fingerprint of a fork of THE reservoir (what
-        `read_held` reads through). The held read's return context is not in it: it is always the
-        reset (empty) context. `read_held` rolls everything back, so a held read leaves it unchanged."""
+        the units, the feed, how each unit is heard (its pulse and its scope), and the post-reset
+        fingerprint of a fork of THE reservoir (what `read_held` reads through). `old`: the form
+        without pulse and scope, only to read a seal written in it (`held_digest_check`). The held
+        read's return context is not in it: it is always the reset (empty) context. `read_held`
+        rolls everything back, so a held read leaves it unchanged."""
         pool = reservoir_fork(self.reader.reservoir_of())
         pool.reset_carriers()
         pool.count = 0
         parts = [self.reader.state_mark(), unit_rows(self.units), self.feed, pool.fingerprint()]
         if self.factory.get("answer") == COMPOSITE_ANSWER:  # path piece 2: learned 1b sums
             parts.append(self.out_stats)
+        if self._path() is not None:  # a G9 path arm: the read's changed path
+            parts.append(self.factory["path"])
+        if not old:  # by unit: a retired unit's number may stay in both, a rebuilt brain lacks it
+            pulse, scopes = self.population.equal_pulse, self.population.scopes
+            parts.append(
+                [[u.unit_id, u.unit_id in pulse, scopes.get(u.unit_id)] for u in self.units]
+            )
         blob = json.dumps(parts, sort_keys=True)
-        return hashlib.sha256(blob.encode()).hexdigest()
+        return ("" if old else HELD_DIGEST_V) + hashlib.sha256(blob.encode()).hexdigest()
 
     def held_output(self, episodes, parts_list=None):
         """held_out.v1 items: per episode, the held read's answer and every label's drive on that read
@@ -3463,13 +4669,18 @@ class PosedActor:
 
         learner = self.reader.learner
         items = []
+        learner.__dict__["_g9_capture"] = []  # in the copy, as it is in every read below
+        try:
+            snap = self.snapshot()  # one for every read: each leaves the actor as it found it
+        finally:
+            learner.__dict__.pop("_g9_capture", None)
         with threadpool_limits(limits=1):  # B low 2: the key's "blas1"
             for k, turns in enumerate(episodes):
                 capture = []
                 learner.__dict__["_g9_capture"] = capture
                 try:
                     answer = self.read_held(
-                        turns, parts=None if parts_list is None else parts_list[k]
+                        turns, parts=None if parts_list is None else parts_list[k], snap=snap
                     )
                 finally:
                     learner.__dict__.pop("_g9_capture", None)
@@ -3477,15 +4688,18 @@ class PosedActor:
                 items.append([answer, [float(x).hex() for x in capture[-1]]])
         return items
 
-    def read_held(self, turns, *, pool=None, left_units=(), return_neutered=False, parts=None):
+    def read_held(
+        self, turns, *, pool=None, left_units=(), return_neutered=False, parts=None, snap=None
+    ):
         """R4's read: this actor's answer to one label-free episode with learning OFF, on a
         reset fork of `pool` (a staged copy, e.g. one with a leave applied) or of THE reservoir.
         No event, no journal row; every carrier it touched is rolled back. `left_units` names
         the units the copy has left: the read is taken as if each were already marked left
         (the leave wrapper judges BEFORE it commits mark_left), and the marks roll back too.
         `parts` (alpha route r1 section 4, a composite actor only): the parts' own cold held
-        answers, in part order, delivered at the pinned offsets; required on a composite actor."""
-        snap = self.snapshot()
+        answers, in part order, delivered at the pinned offsets; required on a composite actor.
+        `snap`: this actor's `snapshot()` as it stands, for a caller with many reads in a row."""
+        snap = self.snapshot() if snap is None else snap
         afferents = None
         try:
             # the units under trial: in the staged copy, not in THE reservoir (B low 4)
@@ -3497,6 +4711,8 @@ class PosedActor:
             )
             for unit_id in left_units:
                 self.reader.mark_left(unit_id)
+            if pool is not None and self._path() is not None:
+                pool = self._path().carried(self.factory, pool)
             self.reader.drive._pool = reservoir_fork(
                 self.reader.reservoir_of() if pool is None else pool
             )
@@ -3517,6 +4733,7 @@ class PosedActor:
                 "neuron_mask": [True] * len(self.reader.learner.neurons),
                 "return_mask": [True] * (0 if self.port is None else len(self.port.rows)),
                 "return_neutered": return_neutered,
+                **memory_key(self.units, turns),
                 "read_v": 2,
             }
             comp = self.factory.get("composite")
@@ -3544,7 +4761,7 @@ class PosedActor:
             port = None if self.port is None else self.port.state_dict()
         return {
             "schema": schema,
-            "factory": copy.deepcopy(self.factory),
+            "factory": self._factory_copy(),
             "units": unit_rows(units),
             "feed": feed,
             "reader": self.reader.state_dict(bind=bind),
@@ -3559,12 +4776,95 @@ class PosedActor:
                 "out_stats": copy.deepcopy(self.out_stats),
                 "out_table": [list(u.out) for u in self.segment_units()],
             }
-            if self._out_v1()
+            if self._out_v1()  # a composite's, which never ends early
+            else {"quiet": self.busy}
+            if self._quiet()
             else {}
         )
 
+    def _quiet(self):
+        """Whether this problem was posed with amendment (p) 13's early end, for the reader it is for."""
+        f = self.factory
+        fix = (f.get("engine_binding") or {}).get("growth_fix") or {}
+        return (
+            fix.get("quiet") == QUIET_RULE
+            and f.get("reader_teach") == READER_TEACH_RULE
+            and not {"teach_key", "composite"} & set(f)
+        )
+
+    def quiet_epochs(self, start):
+        """How many scheduled epochs the attempt that began at lesson `start` needs: up to the end of
+        its first one with no busy lesson in or after it, or all."""
+        binding = self.factory["engine_binding"]
+        sizes = [len(e) for e in binding["schedule"][: binding["growth_fix"]["fit_epochs"]]]
+        for k, size in enumerate(sizes, 1):
+            if self.busy <= start:
+                return k
+            start += size
+        return len(sizes)
+
+    def rest_due(self):
+        """The lessons left of an attempt that may end here, else 0."""
+        if not self._quiet() or self.reader.solved is not None:
+            return 0
+        binding = self.factory["engine_binding"]
+        sizes = [len(e) for e in binding["schedule"][: binding["growth_fix"]["fit_epochs"]]]
+        used = self.teaches % sum(sizes)
+        ends = sum(sizes[: self.quiet_epochs(self.teaches - used)])
+        return sum(sizes) - used if used == ends else 0
+
+    def hearing(self):
+        """What decides, beside the text, how a lesson is heard when no return signal waits, and the
+        return weights: the units and the pool's structure (amendment (p) 13 point 3)."""
+        weights = None if self.port is None else list(self.port.weights)
+        pool = self.reader.drive._pool.params_fingerprint()
+        source = json.dumps([weights, unit_rows(self.units), pool])
+        return hashlib.sha256(source.encode()).hexdigest()
+
     def _out_v1(self):
         return self.factory.get("answer") == COMPOSITE_ANSWER
+
+    def _new_fit(self):
+        """Growth setting exam.v1: the first teach of each attempt after the first starts the reader over
+        from its start weights. A function of the teach count and the bind row, so a replay repeats it."""
+        binding = self.factory.get("engine_binding") or {}
+        fit = (binding.get("growth_fix") or {}).get("fit_epochs")
+        if fit is None or not self.teaches or self.reader.solved is not None:
+            return
+        if self.teaches % sum(map(len, binding["schedule"][:fit])):
+            return
+        _need(
+            len(self.reader.joined) == len(self.reader.given) and not self.reader.masked,
+            "GROWTH_FIX_EXAM: a reader widened over joined lines has no start weights",
+        )
+        self.reader.learner = self._start_learner()
+
+    def _start_learner(self):
+        """This actor's label learner with its start weights, as its factory names it."""
+        f = self.factory
+        given = len(self.reader.given)
+        learner = _reader_learner(self.reader.labels, f["seed"], f.get("reader_code"), given)
+        if "reader_band" in f:
+            learner._g9_reader_band = self.reader.learner._g9_reader_band
+        if "reader_lr" in f:
+            set_reader_rate(learner, f["reader_lr"])
+        return learner
+
+    def _hand_reader(self, staged, admitting):
+        """An admission hands this actor's reader to `staged` whole. Under the growth_fix restart
+        setting the ADMITTING actor's learner starts over instead while the problem is unsolved
+        (G3 growth fix 3): `staged`'s own start-weight learner stays, everything else is carried."""
+        fix = (self.factory.get("engine_binding") or {}).get("growth_fix") or {}
+        start = None
+        if admitting and "restart" in fix and self.reader.solved is None:
+            _need(
+                len(self.reader.joined) == len(self.reader.given) and not self.reader.masked,
+                "GROWTH_FIX_RESTART: a reader widened over joined lines has no start weights",
+            )
+            start = staged.reader.learner
+        staged.reader.load_state_dict(self.reader.state_dict())
+        if start is not None:
+            staged.reader.learner = start
 
     def expanded(self, value, birth_records):
         """Stage an admission, preserving every old learned weight/trace/pending arrival."""
@@ -3584,7 +4884,7 @@ class PosedActor:
             ),
             "admission cannot resample old feed",
         )
-        staged.reader.load_state_dict(self.reader.state_dict())
+        self._hand_reader(staged, True)
         if self.port is not None:
             old_keys = [(r["source"], r["target"]) for r in self.port.rows]
             new_index = {(r["source"], r["target"]): k for k, r in enumerate(staged.port.rows)}
@@ -3605,8 +4905,13 @@ class PosedActor:
             for attr in ("clock", "last_event_id", "reset_count"):
                 setattr(staged.port, attr, getattr(self.port, attr))
             staged.port._validate_state()
+        elif staged.port is not None:
+            # the first units: their port starts at the actor's own time, or a brain saved before the
+            # next lesson is refused at restore (G9_RETURN_CLOCK_JOIN)
+            staged.port.clock = self.clock
         staged.clock, staged.last_event_id = self.clock, self.last_event_id
         staged.reads, staged.teaches = self.reads, self.teaches
+        staged.busy = self.busy
         staged.return_neutered = self.return_neutered
         return staged
 
@@ -3615,7 +4920,7 @@ class PosedActor:
         fields from the row, every new output circuit eligible (owner1038), old masks kept."""
         from snn_data_lake.readout import _IXN_INTENTS
 
-        factory = copy.deepcopy(self.factory)
+        factory = self._factory_copy()
         for key in ("units", "birth_rows", "w_feed", "attachments"):
             factory[key] = copy.deepcopy(value[key])
         new_ids = [r["unit_id"] for r in value["units"]]
@@ -3644,7 +4949,7 @@ class PosedActor:
         # re-cut dev finding, 2026-12-07: it refused "factory fields" on every shared admit)
         mark = factory.get("composite_solved")
         staged = type(self)(
-            copy.deepcopy({k: v for k, v in factory.items() if k != "composite_solved"}),
+            {k: v for k, v in factory.items() if k != "composite_solved"},  # it takes a copy
             birth_records,
             self.reader.reservoir_of,
             population,
@@ -3652,7 +4957,7 @@ class PosedActor:
         )
         if mark is not None:
             staged.factory = {**staged.factory, "composite_solved": copy.deepcopy(mark)}
-        staged.reader.load_state_dict(self.reader.state_dict())
+        self._hand_reader(staged, value["problem_id"] == self.factory["problem_id"])
         new_index = {(r["source"], r["target"]): k for k, r in enumerate(staged.port.rows)}
         old_to_new = {}
         for old_k, r in enumerate(self.port.rows):
@@ -3666,6 +4971,7 @@ class PosedActor:
         staged.port._validate_state()
         staged.clock, staged.last_event_id = self.clock, self.last_event_id
         staged.reads, staged.teaches = self.reads, self.teaches
+        staged.busy = self.busy
         staged.return_neutered = self.return_neutered
         staged.out_stats = copy.deepcopy(self.out_stats)
         return staged
@@ -3719,6 +5025,7 @@ class PosedActor:
             staged.port._validate_state()
         staged.clock, staged.last_event_id = self.clock, self.last_event_id
         staged.reads, staged.teaches = self.reads, self.teaches
+        staged.busy = self.busy
         staged.return_neutered = self.return_neutered
         return staged
 
@@ -3754,6 +5061,7 @@ class PosedActor:
         staged.port._validate_state()
         staged.clock, staged.last_event_id = self.clock, self.last_event_id
         staged.reads, staged.teaches = self.reads, self.teaches
+        staged.busy = self.busy
         staged.return_neutered = self.return_neutered
         return staged
 
@@ -3785,6 +5093,7 @@ class PosedActor:
                 and saved["factory"].get("answer") == COMPOSITE_ANSWER
                 else set()
             )
+            | ({"quiet"} & set(saved))
             and saved["schema"]
             == (
                 SHARED_ACTOR_SCHEMA
@@ -3823,6 +5132,7 @@ class PosedActor:
         else:
             staged = cls(saved["factory"], birth_records, reservoir_of, population, attach=True)
             units, feed = staged.segment_units(), staged.segment_feed()
+        staged.population.judged = True  # a copy, until a Brain installs it
         _need(
             unit_rows(units) == saved["units"] and feed == saved["feed"],
             "admitted population/feed differs from the saved factory",
@@ -3832,6 +5142,7 @@ class PosedActor:
             accept_code_change=accept_code_change,
             owner_of=lambda u: (birth_records.get(u) or {}).get("problem_id"),
         )
+        check_restored_reader_lr(staged)
         _need((staged.port is None) == (saved["port"] is None), "missing actual return carrier")
         if staged.shared:
             staged.port.load_episode_state(saved["port"])
@@ -3874,6 +5185,14 @@ class PosedActor:
         )
         staged.return_neutered = saved["neutered"]
         staged.reads, staged.teaches = saved["reads"], saved["teaches"]
+        # saved without the number: unknown, so a whole epoch is watched from here on
+        staged.busy = saved.get("quiet", staged.teaches)
+        _need(
+            type(staged.busy) is int
+            and 0 <= staged.busy <= staged.teaches
+            and ("quiet" not in saved or staged._quiet()),
+            "quiet: the count at the last lesson that was not quiet, on a problem posed with it",
+        )
         _need(
             not (staged.stale_trace_learner() and staged.teaches > 0),
             "G9_RETURN_TRACE_PREFIX: a carrier whose return rows learned under the stale trace "
@@ -3926,8 +5245,8 @@ def sync_actor_context(ixn, actors):
     _need(
         len(updated) == len(seg)
         and all(
-            (a.unit_id, a.w_in, a.threshold, a.window, a.sign, a.active)
-            == (b.unit_id, b.w_in, b.threshold, b.window, b.sign, b.active)
+            (a.unit_id, a.w_in, a.threshold, a.window, a.sign, a.active, a.cell)
+            == (b.unit_id, b.w_in, b.threshold, b.window, b.sign, b.active, b.cell)
             for a, b in zip(seg, updated, strict=True)
         ),
         "chat changed immutable population",

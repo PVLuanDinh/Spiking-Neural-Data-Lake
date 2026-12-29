@@ -123,6 +123,11 @@ has a metric that shows it:
 Not named by the row, added on review (A1): **each join costs about n**, so growth by joins would cost about N^2 in
 all once T117a wires the join into the grower (`reservoir.join_s`, section 2).
 
+Added 2026-12-21 (reviewer D on PR 102, G11 scale note, doc only): **the F5 join law costs units x N x k at
+bind.** `check_feed_law` recomputes every ordinal's column (`feed_law.join_law_feed_column`, join_law_ordinal.v1),
+and each column walks every same-sign pool entry (N rows x k entries per row) with its own seeded draw, so a bind
+that checks a table of U lifetime ordinals costs O(U x N x k); not measured by this row.
+
 ## 7. Keeping units on disk re-opens T068
 
 A design that keeps most units on disk is paging. Paging was built and deleted on its cost null (S5 / T068:

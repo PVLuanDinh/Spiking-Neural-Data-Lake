@@ -46,8 +46,7 @@ def test_train_only_ids_reach_positions_0_to_99_and_stay_out_of_the_set():
         pg.resolve("gen.cap4d.v1.w0.i1000")
     with pytest.raises(pg.Refused, match="world 100 is not in the committed"):
         pg.resolve("gen.cap4d.v1.w100.i0")
-    with pytest.raises(pg.Refused, match="outside the registered set"):
-        pg.scoreable(ids[0])
+    pg.scoreable(ids[0])  # G2 section 8 (SHA_FLIP): cap4d may be scored
     assert pg.generations("cap4d", 0) == len(ids) == 100
 
 

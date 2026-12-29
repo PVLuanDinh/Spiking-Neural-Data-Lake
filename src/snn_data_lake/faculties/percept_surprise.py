@@ -28,12 +28,15 @@ numpy-only, ASCII-only, deterministic (per-instance seeds; no global RNG).
 
 import numpy as np
 
+from snn_data_lake.infra._mathutils import finite_nest
 from snn_data_lake.plasticity.oja_pca import OjaNeuron
 
 
 class PerceptSurprise:
     """Online unsupervised surprise = normalized reconstruction residual off a locally-learned
     top-k principal subspace (stacked Oja neurons + deflation = Sanger's rule)."""
+
+    STATE_FORMAT = "percept_surprise.v1"
 
     def __init__(self, in_dim, k=4, lr=0.05, seed=0, baseline_decay=0.03, n_sigma=2.0, eps=1e-8):
         self.in_dim = int(in_dim)
@@ -53,6 +56,34 @@ class PerceptSurprise:
         # n_sigma is a RELATIVE shape parameter (cf. episodic_recall._analytic_thresh N_SIGMA).
         self._mu = None
         self._var = 0.0
+
+    def state_dict(self):
+        """Each neuron's weights and the residual baseline (mu is None before the first percept)."""
+        return {
+            "fmt": self.STATE_FORMAT,
+            "in_dim": self.in_dim,
+            "k": self.k,
+            "w": [nrn.w.tolist() for nrn in self._neurons],
+            "mu": None if self._mu is None else float(self._mu),
+            "var": float(self._var),
+        }
+
+    def load_state_dict(self, d):
+        """Restore `state_dict()`; False (unchanged) on another format or geometry, or a bad value."""
+        if not isinstance(d, dict) or d.get("fmt") != self.STATE_FORMAT or "mu" not in d:
+            return False
+        if d.get("in_dim") != self.in_dim or d.get("k") != self.k:
+            return False
+        w, mu, var = d.get("w"), d["mu"], d.get("var")
+        if not finite_nest(w, self.k, self.in_dim) or not (finite_nest(var) and var >= 0.0):
+            return False
+        if mu is not None and not finite_nest(mu):
+            return False
+        for nrn, row in zip(self._neurons, w):
+            nrn.w = np.array(row, dtype=float)
+        self._mu = None if mu is None else float(mu)
+        self._var = float(var)
+        return True
 
     def _prep(self, x):
         """Latent -> L2-normalized numpy vector (keeps Oja stable; directional surprise)."""

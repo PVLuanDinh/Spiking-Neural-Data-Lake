@@ -1,0 +1,17 @@
+import sys, json, numpy as np
+sys.path.insert(0,'src')
+from snn_data_lake.instruments import h01_partb_tangential as pb
+from snn_data_lake.instruments import h01_distance_kernel as t3
+z=np.load('/mnt/project-files/h01_c3_graph.npz')
+pop=pb.make_pop_f4(t3.xyz_um(z['xyz_nm']), z['layer'], z['sign'])
+cnt=np.zeros(pb.N_CELL,np.int64); tot=np.zeros(pop.nl,np.int64); exc=np.zeros(pop.nl,np.int64)
+for i,j in pb._f4_pairs(len(pop.xyz)):
+    lat,rad=pb.f4_lat_rad(pop.fr,i,j); sh=(rad<=pb.F4_SHELL_UM)&(lat<pop.d_max)
+    amb=pb.f4_ambiguous(pop.fr,i,j)
+    lb=(lat/pb.F4_LAT_BIN_UM).astype(int)
+    tot+=np.bincount(lb[sh],minlength=pop.nl)[:pop.nl]; exc+=np.bincount(lb[sh&amb],minlength=pop.nl)[:pop.nl]
+    k=sh&~amb; cnt+=np.bincount(pop.cls[i[k]]*pb.N_CLASS+pop.cls[j[k]],minlength=pb.N_CELL)
+print('shell pairs kept', int(cnt.sum()), 'excluded share', exc.sum()/tot.sum())
+s=np.sort(cnt)[::-1]; print('cells with >0', (cnt>0).sum(), '>=1e3',(cnt>=1e3).sum(),'>=1e4',(cnt>=1e4).sum(),'>=1e5',(cnt>=1e5).sum())
+print('share of kept pairs in cells >=1e4', cnt[cnt>=1e4].sum()/cnt.sum())
+json.dump({'cell_shell_pairs':cnt.tolist(),'excluded_by_bin':exc.tolist(),'shell_by_bin':tot.tolist()},open('/mnt/project-files/g4-partb-f4/shell-counts.json','w'))

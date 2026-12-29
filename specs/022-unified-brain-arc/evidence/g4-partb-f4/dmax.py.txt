@@ -1,0 +1,20 @@
+import sys, numpy as np
+sys.path.insert(0,'src')
+from snn_data_lake.instruments import h01_partb_tangential as pb
+from snn_data_lake.instruments import h01_distance_kernel as t3
+z=np.load('/mnt/project-files/h01_c3_graph.npz'); xyz=t3.xyz_um(z['xyz_nm'])
+fr=pb.f4_frame(xyz); blk=t3.region_blocks(xyz); N=len(xyz)
+nb=1500; tot=np.zeros(nb,np.int64); cur=np.zeros(nb,np.int64)
+bmax=np.zeros(4)  # per held-out block f: max lat among pairs with both ends outside f
+for s in range(0,N,256):
+    e=min(s+256,N); i=np.repeat(np.arange(s,e),N); j=np.tile(np.arange(N),e-s); m=i!=j; i,j=i[m],j[m]
+    lat,rad=pb.f4_lat_rad(fr,i,j); c=pb.f4_curved(fr,i,j)
+    b=np.minimum((lat/2).astype(int),nb-1)
+    tot+=np.bincount(b,minlength=nb); cur+=np.bincount(b[c],minlength=nb)
+    for f in range(4):
+        mm=(blk[i]!=f)&(blk[j]!=f)
+        if mm.any(): bmax[f]=max(bmax[f],lat[mm].max())
+cf=np.cumsum(cur)/np.maximum(np.cumsum(tot),1)
+ok=np.flatnonzero(cf<0.10)
+print('D_CURV um', (ok.max()+1)*2 if len(ok) else 0, 'frac curved at 500/1000/2000um', cf[249], cf[499], cf[999])
+print('block support max lat per held-out block', bmax)

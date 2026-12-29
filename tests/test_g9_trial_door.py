@@ -225,6 +225,106 @@ def test_a_masked_digest_outside_the_closed_list_fails_the_commit_and_changes_no
         assert ops[0] == "trial_commit_open" and "trial_commit_close" not in ops
 
 
+def test_an_op_in_a_trial_or_a_bracket_takes_no_rollback_copy_and_a_failed_one_leaves_no_trace(
+    monkeypatch,
+):
+    """A trial and a bracket work on copies that a raise drops whole, so a taught text copies
+    nothing more; the chat learner, which no op moves, is put back from the bracket's one copy."""
+    from snn_data_lake.readout.posed_problem import PosedActor
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        actor = brain._g9_actors["ii.xor"]
+        before, taken, real = _committed(brain), [], brain._g9_snapshot
+        monkeypatch.setattr(brain, "_g9_snapshot", lambda **kw: taken.append(kw) or real(**kw))
+        _open_with_ops(brain, actor)
+        assert not taken
+
+        def broken(self, value, *, owner, event_id):
+            brain.brain._ixn.neurons[0].w[0] += 1.0
+            raise RuntimeError("constructed op failure")
+
+        monkeypatch.setattr(PosedActor, "apply", broken)
+        with pytest.raises(RuntimeError, match="constructed op failure"):
+            brain._g9_trial_commit(_commit_body())
+        after = _committed(brain)
+        assert not taken and brain._r2_fault is not None
+        assert brain._g9_actors["ii.xor"] is actor and after[:2] == before[:2]
+
+
+@pytest.mark.parametrize("when", ["before the publish", "after the publish"])
+def test_a_failed_live_lesson_puts_the_whole_chat_learner_back(monkeypatch, when):
+    """Every saved field of the chat learner, posed carriers too, is as before the lesson."""
+    from snn_data_lake.readout.posed_problem import PosedActor
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        chat = brain.brain._ixn
+        before, publish, moved = json.dumps(chat._snapshot()), brain._g9_publish_context, []
+        assert '"ii.xor"' in before
+
+        def fail(*a, **kw):
+            if when == "after the publish":
+                publish(*a, **kw)
+                moved.append(json.dumps(chat._snapshot()) != before)
+            chat.neurons[0].w[0] += 1.0
+            raise RuntimeError("constructed op failure")
+
+        if when == "after the publish":
+            monkeypatch.setattr(brain, "_g9_publish_context", fail)
+        else:
+            monkeypatch.setattr(PosedActor, "apply", fail)
+        with pytest.raises(RuntimeError, match="constructed op failure"):
+            _teach(brain, brain._g9_actors["ii.xor"])
+        assert all(moved) and len(moved) == (when == "after the publish")
+        assert json.dumps(chat._snapshot()) == before
+
+
+def test_a_failed_commit_closes_the_latch_before_it_puts_the_chat_learner_back(monkeypatch):
+    """Reviewer D: a mismatch leaves the latch open until the commit closes it. If putting the chat
+    learner back fails too, learning is closed all the same and the first error is still named."""
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        _open_with_ops(brain, brain._g9_actors["ii.xor"])
+        real = brain._g9_slice_digest
+        monkeypatch.setattr(
+            brain,
+            "_g9_slice_digest",
+            lambda a, p, ids=None: (
+                real(a, p, ids) if ids is None or ids[0].startswith("trial:") else "0" * 64
+            ),
+        )
+        chat = brain.brain._ixn
+        put_back = type(chat)._restore_snapshot
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(
+                type(chat),
+                "_restore_snapshot",
+                lambda self, saved: 1 / 0 if self is chat else put_back(self, saved),
+            )
+            with pytest.raises(ZeroDivisionError) as raised:
+                brain._g9_trial_commit(_commit_body())
+        assert "G9_TRIAL_MISMATCH" in str(raised.value.__context__)
+        assert "G9_TRIAL_MISMATCH" in json.dumps(brain._r2_fault, default=repr)
+        assert brain._g9_actors["ii.xor"] is actor
+
+
+def test_a_feed_row_of_another_width_is_refused_by_the_read():
+    """Reviewer D: the feed sum reads only the units that fired, so it checks the width itself."""
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        for wrong in (lambda row: row[:-1], lambda row: [*row, 0.0]):
+            with pytest.MonkeyPatch.context() as mp:
+                mp.setattr(actor, "feed", [wrong(row) for row in actor.feed])
+                with pytest.raises(PosedRefused, match="one feed column per unit"):
+                    actor._turn_features(
+                        actor.reader.drive._pool, _teach_value(actor)["turns"], 8.0, {}
+                    )
+
+
 def _crash_in_bracket(brain, after, *, chat=False, flush=None):
     """Raise inside the bracket after `after` re-executed ops (the journal then holds an open
     bracket and a prefix of its tagged ops, as a process crash would leave it)."""
@@ -465,6 +565,34 @@ def test_a_trial_op_that_moves_the_chat_learner_is_void():
         finally:
             del brain._g9_door
         assert brain._r2_fault is not None and brain._g9_trial is None
+
+
+@pytest.mark.pool
+def test_the_chat_digest_sees_every_small_change_and_makes_no_text_of_a_saved_problem(monkeypatch):
+    """A trial takes this digest twice for every lesson, so it must stay quick with many solved
+    problems; it must also still see one changed number, sign of zero or type in any of them."""
+    with _private_brain() as (brain, _):
+        _bind(brain)
+        carrier = brain.brain._ixn._g9_carriers["ii.xor"]
+        carrier["probe"] = {"w": [0.5, 0.0], "n": 1}
+        before = brain._g9_chat_digest()
+        assert brain._g9_chat_digest() == before
+        for place, value in ((0, 0.5 + 2.0**-53), (1, -0.0), (1, 0), (1, "0.0")):
+            old = carrier["probe"]["w"][place]
+            carrier["probe"]["w"][place] = value
+            assert brain._g9_chat_digest() != before
+            carrier["probe"]["w"][place] = old
+            assert brain._g9_chat_digest() == before
+        carrier["probe"]["n"] = (
+            object()
+        )  # marshal refuses it: the text of its repr is taken, as before
+        odd = brain._g9_chat_digest()
+        carrier["probe"]["n"] = 1
+        assert odd != before == brain._g9_chat_digest()
+        real, texts = json.dumps, []
+        monkeypatch.setattr(json, "dumps", lambda x, **kw: texts.append(x) or real(x, **kw))
+        brain._g9_chat_digest()
+        assert not any(isinstance(x, dict) and "probe" in x for x in texts)
 
 
 def _commit_after(ticks, plant=None):
@@ -751,7 +879,8 @@ def test_a_lockless_boot_refuses_every_posed_op_until_the_bracket_is_abandoned()
 def test_every_common_writer_caller_holds_the_r2_lock():
     """Fold 2026-12-06 (B, C): `_g9_bracket_own` is a plain instance flag, safe only while every
     caller of `_append_learner_event` holds `_r2_lock`. A static census: the callers are exactly
-    these, and each takes the lock itself except `_g9_mark_append`, whose callers hold it."""
+    these, and each takes the lock itself except `_g9_mark_append` and `_g9_core_bracket`, whose
+    callers hold it."""
     import ast
     from pathlib import Path
 
@@ -773,7 +902,9 @@ def test_every_common_writer_caller_holds_the_r2_lock():
             withs = [i for n in ast.walk(f) if isinstance(n, ast.With) for i in n.items]
             found[f.name] = any("lock" in ast.unparse(i.context_expr) for i in withs)
     assert found == {
+        "_g9_core_bracket": False,  # STEP-3: called by `_g9_trial_commit` alone, under the lock
         "_g9_door": True,
+        "_g9_live_core": True,  # STEP-2-r2: the rows of an attempt the training core taught
         "_g9_mark_append": False,
         "_journal_recruit": True,  # PR 55: the vision/audio write-ahead recruit row
         "_record_percept": True,

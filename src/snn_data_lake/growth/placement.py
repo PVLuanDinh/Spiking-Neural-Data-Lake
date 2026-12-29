@@ -460,7 +460,7 @@ DENSITY_ASSUMED_SOURCE = (
 )
 #: DEPRECATED, TESTS ONLY (A+B 2026-12-05): the retired fixture's NAME, kept so about 30 test importers merge
 #: cleanly; no src file may use it (red: tests/test_one_grower_admission.py). DATED REMOVAL LINE: removed by a
-#: rename of the test importers after PR 23 merges, at the latest 2026-12-31.
+#: rename of the test importers after PR 23 merges, at the latest 2027-01-31 (was 2026-12-31; A+B 2026-12-23).
 DENSITY_FIXTURE_PER_MM2 = DENSITY_ASSUMED_PER_MM2
 DENSITY_FIXTURE_SOURCE = DENSITY_ASSUMED_SOURCE
 

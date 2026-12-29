@@ -1,0 +1,97 @@
+"""T131 vrls r1 red 15, the A/B (ONLINE-RIDGE-READ-R1-DESIGN-1221.md, "Reds" 15): the honesty guard.
+
+usage: PYTHONUTF8=1 PYTHONPATH=src python -P ab.py.txt GATE ROWS DUMPS
+GATE is PR 147's vrls_gate.py.txt at 5ee8be0fe, ROWS its vrls-gate-261019/rows.jsonl, and DUMPS the dumps/ those rows
+were read from (run_vrls.sh.txt at PR 25 8e4005910 regenerates them; each npz is checked against its row's sha256).
+The production reader, built by the posed factory (`_reader_learner` with the 9 intents), is taught each dump's V in
+stream order and answers each Vh probe; G5's labels are mapped by name. It must give every rls_v and rls_v_permuted
+in ROWS, and the frozen gate's rls() answer on every probe. Exits 1 on any difference.
+"""
+
+import hashlib
+import importlib.machinery
+import importlib.util
+import json
+import pathlib
+import sys
+
+import numpy as np
+
+from snn_data_lake.readout import _IXN_INTENTS
+from snn_data_lake.readout.posed_problem import READER_CODE_VRLS, _reader_learner
+
+GATE_SHA = "e0a62adc362c3dae6d935942fa970203bb65df3c3aaa46ac76f6220b6c0d727b"
+ROWS_SHA = "ec67322898850af64495ee0a6915857c27a924dc3606330d6410349716217bda"
+
+
+def sha(p):
+    return hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
+
+
+def frozen_gate(path):
+    """The gate module, loaded from its file (a .txt needs an explicit loader)."""
+    loader = importlib.machinery.SourceFileLoader("vrls_gate", str(path))
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("vrls_gate", loader))
+    loader.exec_module(mod)
+    return mod
+
+
+def gate_answers(gate, V, y, Vh, yh, k):
+    """The frozen rls()'s accuracy and its answer indices, read off its own first_max call."""
+    got, real = [], gate.first_max
+    gate.first_max = lambda S, A: got.append(real(S, A)) or got[-1]
+    try:
+        return gate.rls(V, y, Vh, yh, k), got[0]
+    finally:
+        gate.first_max = real
+
+
+def r1_answers(V, y, Vh, labels, seed):
+    """The production reader's answers (label names) on Vh after one teach per row of V, in order."""
+    lr = _reader_learner(_IXN_INTENTS, seed, READER_CODE_VRLS)
+    for x, t in zip(V, y, strict=True):
+        lr.interact(x, labels[t])
+    return [lr.respond(x) for x in Vh]
+
+
+def main(gate_path, rows_path, dumps):
+    print(f"sha256 ab.py.txt {sha(__file__)}")
+    print("python", sys.version.replace("\n", " "), "| numpy", np.__version__)
+    for p, want in ((gate_path, GATE_SHA), (rows_path, ROWS_SHA)):
+        if sha(p) != want:
+            sys.exit(f"REFUSED: {p} is not the frozen file (sha256 {want})")
+    gate = frozen_gate(gate_path)
+    rows = [json.loads(line) for line in pathlib.Path(rows_path).read_text().splitlines()]
+    reads = probes = 0
+    bad = []
+    for row in rows:
+        npz = pathlib.Path(dumps) / f"{row['cell']}_{row['seed']}.npz"
+        if sha(npz) != row["npz_sha256"]:
+            sys.exit(f"REFUSED: {npz.name} is not the dump the rows read")
+        with np.load(npz) as z:
+            d = {f: z[f] for f in z.files}
+        labels = [str(s) for s in d["labels"]]
+        for mode in gate.MODES:
+            V, y, Vh, yh = (d[f"{mode}_{a}"] for a in ("V", "y", "Vh", "yh"))
+            permuted = np.random.default_rng(row["seed"]).permutation(y)  # the gate's own draw
+            for key, t in (("rls_v", y), ("rls_v_permuted", permuted)):
+                mine = r1_answers(V, t, Vh, labels, row["seed"])
+                acc, theirs = gate_answers(gate, V, t, Vh, yh, len(labels))
+                differ = sum(m != labels[i] for m, i in zip(mine, theirs, strict=True))
+                ours = float(np.mean([m == labels[i] for m, i in zip(mine, yh, strict=True)]))
+                reads, probes = reads + 1, probes + len(mine)
+                if differ or ours != row[mode][key] or acc != row[mode][key]:
+                    bad.append((row["cell"], row["seed"], mode, key, differ, ours, acc, row[mode][key]))
+    print(f"{reads} reads ({len(rows)} fixtures x 2 modes x rls_v and rls_v_permuted), {probes} probes")
+    for b in bad:
+        print("DIFFERS cell %s seed %s %s %s: %d answers differ; r1 %.5f, gate %.5f, row %.5f" % b)
+    print(
+        "A/B PASS: every rls_v and rls_v_permuted reproduced and 0 answers differ from the frozen rls()"
+        if not bad
+        else f"A/B FAIL: {len(bad)} of {reads} reads differ"
+    )
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:4])

@@ -272,6 +272,9 @@ ORDER_FREE_BUNDLE_WALKS = {
     "growth/h01_ingest.py": "out-degree sums per pre, then sorted",
     "reservoir/kernel_tick.py": "compile_bundles builds by_pre from its own fresh dict",
     "growth/feed_readout.py": "fixed_point_check concatenates every bundle, then np.sort",
+    # G11 fast restart 2026-12-21: table_edge_sums batches bundles into additive (mod 2^256) sums,
+    # the only flagged walk in this file today (a per-file row: a new walk here needs a re-read)
+    "reservoir/recurrent_pool.py": "table_edge_sums: additive sums",
 }
 
 
@@ -487,8 +490,9 @@ def test_a_restart_replay_checks_the_table_and_the_maintained_sums_follow_live_j
 
 
 def test_a_restart_refuses_a_table_that_disagrees_with_its_rows():
-    """A stray entry the rows never list: the restart's check refuses it by name (with a join row,
-    the params fingerprint, which chains the live edges, refuses first)."""
+    """A stray entry the rows never list: the restart's check refuses it by name. (Until the G11
+    fast join, 2026-12-17, a join row's params fingerprint read the staged table and refused first;
+    it now reads the rows, so the table check after the replay is the one that refuses.)"""
     pool = _make()
     _corrupt_table(pool._syn)
     with pytest.raises(ValueError, match="disagrees with the rows"):
@@ -497,7 +501,7 @@ def test_a_restart_refuses_a_table_that_disagrees_with_its_rows():
     row = _join_row(trial, +1, 1)
     row = dict(row, params=trial.apply_join(row, dry=True))
     _corrupt_table(trial._syn)
-    with pytest.raises(ValueError, match="journaled fingerprint"):
+    with pytest.raises(ValueError, match="disagrees with the rows"):
         trial.replay_structure([{"kind": "join", **row}], pool_tag=TAG, batch=False)
 
 

@@ -1,0 +1,28 @@
+import sys,os,time
+sys.path.insert(0,"tests"); os.environ["PYTEST_CURRENT_TEST"]="fixture"
+import test_g9_arms as T
+from snn_data_lake.substrate import home
+from snn_data_lake.readout import posed_problem as pp, taught_problems as tp
+from snn_data_lake.growth.feed_readout import apply_feed_law
+import test_one_grower_t6b as o
+mode=sys.argv[1]; EP=int(sys.argv[2]); cap=int(sys.argv[3]); 
+def pose(brain,problem,arm):
+    o.PID="c1d"
+    kw=T._pose(epochs=None)(brain,problem,arm)
+    kw["teach_schedule"]=tuple(tuple(tuple(e) for e in ep) for ep in problem.teach_epochs(T.SEED,15*EP)); kw["epochs"]=EP
+    f=kw["factory"]; labels=f["labels"]
+    f["problem_id"]="c1d"
+    if mode=="rule":
+        f["reader_code"]="event.v1/raw"; f["reader_teach"]=pp.READER_TEACH_RULE
+        f["m_r"]=pp.reader_d1(pp._reader_learner(labels,T.SEED,"event.v1/raw"))
+        f["teach_cap"]=cap
+        f["reader_band"]={"form":pp.READER_BAND_FORM,"w_max":pp.canonical_out_w_max(len(labels),T.SEED)}
+    kw["projections"],kw["feed_law"]=apply_feed_law(brain.reservoir,T.SEED,"c1d",9,kw["projections"])
+    return kw
+with home.throwaway_home(), T._owner() as brain:
+    print("cap_for",pp.teach_cap_for("c1d",T.SEED),"epoch",len(next(iter(tp.PROBLEMS["c1d"].teach_epochs(T.SEED,1)))),flush=True)
+    arm=T.G9Arm("A0",pose=pose,sleep_ticks=1); t=time.time()
+    try: arm.teach(brain,"c1d"); r=arm.taught[0]; print({k:r[k] for k in("state","attempts","spend_units","budgets","cost")})
+    except Exception as e: print("RAISED",type(e).__name__,str(e)[:300])
+    a=brain._g9_actors.get("c1d"); print("teaches",a and a.teaches,"units",a and len(a.units),"wall",round(time.time()-t,1),"fault",brain._r2_fault)
+    if a: print("code",getattr(a.reader,"code",None),"moved",T._reader_inputs_moved(brain,"c1d"))

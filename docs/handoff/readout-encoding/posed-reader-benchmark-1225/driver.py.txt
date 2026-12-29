@@ -1,0 +1,134 @@
+"""Posed-reader benchmark: one job (POSED-READER-BENCHMARK-PREREG-1225.md, section 4).
+
+usage: python -P driver.py.txt PIN.json MODE ARM PROBLEM SEED   -> one json line a held read, on stdout
+  MODE fixture    seed 3, budget 1,600: every arm binds, and the job is timed; never evidence
+       practice   seeds 261003-261010 (exposed), read at 1,600 teaches and at the problem's cap; never evidence
+       block      the seeds and the budgets in PIN.json, one read
+       shuffled   as block, with the labels dealt again over the teaches
+G5's llp.py.txt (PR 195) cut to its unmasked arm: no wake ticks, no restart, no join, no unit that feeds.
+"""
+
+import json
+import random
+import sys
+
+BASE, PRACTICE = 1600, range(261003, 261011)
+VRLS = "event.v3/vrls"
+ARMS = {  # arm -> (reader_code, factory arm, taught by label_margin_v1 + band + cap)
+    "R.rule": (None, "RSTDP_D", True),
+    "R.reward": (None, "RSTDP_BRAIN", False),
+    "event.v1/raw": ("event.v1/raw", "RSTDP_D", True),
+    "event.v2/ticks4": ("event.v2/ticks4", "RSTDP_D", True),
+    VRLS: (VRLS, "RSTDP_D", False),
+}
+IF = ("i.S0C0", "i.S1C0", "i.S0C1", "i.S1C1", "i.S1C0.f16")
+HELD = {**dict.fromkeys(IF, 32), "c1d": 48, "ii.twin": 16, "ii.xor": 16}
+
+
+def factory(problem, arm, seed, labels):
+    """llp.py.txt's bind: one constructed unit that feeds nothing."""
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.readout import posed_problem as pp
+
+    code, teacher, rule = ARMS[arm]
+    unit = GrownUnit(900, (0.0,) * 52, 0.5, 12, 1, (0.0,) * len(labels))
+    f = {
+        "problem_id": problem,
+        "labels": labels,
+        "seed": seed,
+        "arm": teacher,
+        "population_origin": "constructed",
+        "units": pp.unit_rows((unit,)),
+        "birth_rows": [],
+        "w_feed": [[0.0] for _ in range(256)],
+        "t_post_g": 15.0,
+        "source_signs": dict.fromkeys(labels, 1),
+        "attachments": [
+            {"source": s, "target": 900, "sign": 1, "weight": 0.0, "delay": 0, "receipt": "3" * 64} for s in labels
+        ],
+        "out_eligible": [[True] * len(labels)],
+    }
+    if code is not None:
+        f["reader_code"] = code
+    if rule:
+        f.update(
+            reader_teach=pp.READER_TEACH_RULE,
+            m_r=pp.reader_d1(pp._reader_learner(labels, seed, code)),
+            teach_cap=pp.teach_cap_for(problem, seed),
+            reader_band={"form": pp.READER_BAND_FORM, "w_max": pp.canonical_out_w_max(len(labels), seed)},
+        )
+    return f
+
+
+def plan(pin, mode, problem, seed):
+    """(teaches at which the held split is read, seed allowed)."""
+    from snn_data_lake.readout import posed_problem as pp
+
+    if mode == "practice":
+        return sorted({BASE, pp.teach_cap_for(problem, seed)}), seed in PRACTICE
+    if mode == "fixture":
+        return [BASE], seed == 3
+    few = pin["seeds"][:8] if problem in ("i.S1C0", "c1d") else ()
+    return [pin["teaches"].get(problem)], seed in (few if mode == "shuffled" else pin["seeds"])
+
+
+def main(pin_file, mode, arm, problem, seed):
+    from snn_data_lake.engine import brain as eb
+    from snn_data_lake.readout import taught_problems as tp
+    from snn_data_lake.substrate import home
+
+    with open(pin_file) as f:
+        pin = json.load(f)
+    if mode not in ("fixture", "practice", "block", "shuffled") or arm not in ARMS or problem not in HELD:
+        raise SystemExit(f"REFUSED: {mode} {arm} {problem}")
+    reads, allowed = plan(pin, mode, problem, seed)
+    if not allowed or reads[0] is None:
+        raise SystemExit(f"REFUSED: {mode} may not use seed {seed} on {problem}")
+    P, teach = tp.PROBLEMS[problem], []
+    for epoch in P.teach_epochs(seed, reads[-1]):  # more epochs than needed; the stream is drawn epoch by epoch
+        teach += epoch
+        if len(teach) >= reads[-1]:
+            break
+    held = P.episodes(seed, "future")
+    assert len(teach) == reads[-1] and len(held) == HELD[problem], (len(teach), len(held))
+    if mode == "shuffled":
+        labels = [ep[-1].label for ep in teach]
+        random.Random(f"posed-reader-benchmark-shuffle:{seed}").shuffle(labels)
+        teach = [(*ep[:-1], tp.Turn(ep[-1].text, ep[-1].role, y)) for ep, y in zip(teach, labels, strict=True)]
+    base = {"arm": arm, "problem": problem, "seed": seed, "shuffled": mode == "shuffled", "n_held": len(held)}
+    with home.throwaway_home():
+        home.require_isolated_home()
+        brain = eb.make_brain(seed=seed, persist=True)
+        try:
+            assert brain.reservoir.slow_mask is None and brain.reservoir.n == 256
+            brain.bind_part_d_reader(factory(problem, arm, seed, list(brain.brain._ixn.responses)))
+            actor, done, refused = brain._g9_actors[problem], 0, None
+            masks = {
+                "neuron_mask": [True] * len(actor.reader.learner.neurons),
+                "return_mask": [True] * len(actor.port.rows),
+                "return_neutered": False,
+            }
+            for n in reads:
+                answers = []
+                try:
+                    while done < n and not refused:
+                        brain.learn_part_d_episode(problem, teach[done], **masks)
+                        done += 1
+                    if not refused:
+                        actor = brain._g9_actors[problem]
+                        answers = [actor.read_held([(t.text, t.role, None) for t in ep]) for ep in held]
+                except ValueError as e:  # the event readers' own failure; every other error ends the job
+                    if "EVENT_CODE: no line fired" not in str(e):
+                        raise
+                    refused = f"after {done} teaches: {e}"
+                assert brain._r2_fault is None, brain._r2_fault
+                assert refused or actor.teaches == n, (actor.teaches, n)
+                right = 0 if refused else sum(a == ep[-1].label for a, ep in zip(answers, held, strict=True))
+                answers = [] if refused else answers
+                print(json.dumps({**base, "teaches": n, "correct": right, "refused": refused, "answers": answers}))
+        finally:
+            brain.close()
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:5], int(sys.argv[5]))

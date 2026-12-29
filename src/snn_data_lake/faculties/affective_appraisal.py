@@ -52,6 +52,7 @@ random.Random(seed), so two runs with the same seed are identical.
 
 import random
 
+from snn_data_lake.infra._mathutils import finite_nest
 from snn_data_lake.sensorimotor.spike_preprocessing import T, encode_latency
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
@@ -121,12 +122,31 @@ class AffectiveAppraisal:
     plasticity. No backprop, no gradient -- generalizes fear_conditioning's single CS-US BLA readout
     to a full dimensional appraisal."""
 
+    STATE_FORMAT = "affective_appraisal.v1"
+
     def __init__(self, dim, seed=0):
         self.dim = dim
         self.seed = seed  # kept for API symmetry with the rest of amygdala/*; unused by
         self.w_pos = [0.0] * dim  # appraise()/learn(), which are deterministic pure functions of
         self.w_neg = [0.0] * dim  # (weights, input) -- see module docstring.
         self.w_aro = [0.0] * dim
+
+    def state_dict(self):
+        return {
+            "fmt": self.STATE_FORMAT,
+            "dim": self.dim,
+            **{k: [float(v) for v in getattr(self, k)] for k in ("w_pos", "w_neg", "w_aro")},
+        }
+
+    def load_state_dict(self, d):
+        """Restore `state_dict()`; False (unchanged) on another format or width, or a bad value."""
+        if not isinstance(d, dict) or d.get("fmt") != self.STATE_FORMAT or d.get("dim") != self.dim:
+            return False
+        if not all(finite_nest(d.get(k), self.dim) for k in ("w_pos", "w_neg", "w_aro")):
+            return False
+        for k in ("w_pos", "w_neg", "w_aro"):
+            setattr(self, k, [float(v) for v in d[k]])
+        return True
 
     def appraise(self, features):
         """(valence, arousal) readout for a feature vector of length `dim` -- no learning."""

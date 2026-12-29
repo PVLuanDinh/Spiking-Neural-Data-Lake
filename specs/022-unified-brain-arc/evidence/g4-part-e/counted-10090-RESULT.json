@@ -1,0 +1,360 @@
+{
+ "seeds": [
+  13210,
+  13211,
+  13212,
+  13213,
+  13214,
+  13215,
+  13216,
+  13217
+ ],
+ "fixture": false,
+ "substrate_seed": 10090,
+ "n_row": {
+  "row": "larger-N row, 2026-12-22",
+  "lambda_bound": 1.028,
+  "n_before_planted_check": 25000,
+  "planted_check_sha256": "0593ba20b73784335463316ff1a72584f16014d0ebcf355d4021110a09495a65"
+ },
+ "n": 25000,
+ "m": 126511,
+ "ir": {
+  "ir1_ok": true,
+  "ir1_nmi": [
+   0.9934607289866977,
+   0.9930458785640033,
+   0.9932903574304742,
+   0.9934968401997185,
+   0.9940296268372979,
+   0.9938510154103147,
+   0.9949902590271275,
+   0.9936425078283532
+  ],
+  "ir2_ok": true,
+  "seeds": [
+   13300,
+   13301,
+   13302,
+   13303,
+   13304,
+   13305,
+   13306,
+   13307
+  ],
+  "twin_seeds": [
+   13310,
+   13311,
+   13312,
+   13313,
+   13314,
+   13315,
+   13316,
+   13317
+  ],
+  "ir1_plain": {
+   "t": 1203.1764463500724,
+   "nmi": [
+    0.776490040229786,
+    0.7737336342515376,
+    0.7745058390668049,
+    0.7770184120490388,
+    0.7758524521576218,
+    0.7761040954999314,
+    0.778472585266822,
+    0.7738582500201678
+   ]
+  },
+  "ir2_plain": {
+   "t": -1.727646931889652
+  }
+ },
+ "search": {
+  "finishing_step": true,
+  "networkx": "3.6.1"
+ },
+ "dbar": 10.120886602617444,
+ "dbar_bound": "lower",
+ "dbar_record_label": "LOWER BOUND: the 167.6 um slab cuts partners off every soma and reconstruction is incomplete; central-third degree 12.107 (n 4463) vs outer thirds 9.109 (n 8756)",
+ "sigma_um": 21.219307359094067,
+ "kernel_sd_um": 91.39169582902811,
+ "density_l26_per_mm2": 48020.42508515423,
+ "side_um": 721.5343382280819,
+ "drawn_side_um": 721.5343382280819,
+ "tail": {
+  "measure": "radial kernel mass beyond the half-side for a unit at the sheet centre",
+  "value": 0.00924297638738645,
+  "bar": 0.011108996538242306,
+  "inputs": {
+   "a": 1.0,
+   "sigma_um": 21.219307359094067,
+   "c": 2.8320442652458593,
+   "lambda_um": 54.10372016214192,
+   "half_side_um": 360.76716911404094
+  },
+  "n_for_bar": 23437
+ },
+ "substrate_claim": "on one substrate draw",
+ "beta": 0.0,
+ "beta_fallback": true,
+ "shared_partner": "untested (beta = 0 fallback)",
+ "depth_scope": "the kernel is measured within 200 um of depth only; if T2 wires units farther apart in depth, T2's record says the kernel is extrapolated there, or T2 restricts its claim to the shell",
+ "depth_line": "T4 applies the in-shell kernel to every L2-L6 pair: extrapolated in depth beyond the shell",
+ "f4_open_for_t4": {
+  "density": "bears on T4: N and the drawn side read the record's measured L2-L6 density",
+  "consumers": "closed for T4 by g4_part_e's own reader; T2's consumers stay closed"
+ },
+ "half": {
+  "refused": [
+   "IMPOSED",
+   "IMPOSED-RANDOM"
+  ],
+  "q": {
+   "RULE": [
+    0.5928984487729134,
+    0.5990791899342799,
+    0.5971670957343719,
+    0.5990681463457622,
+    0.5958450730718734,
+    0.5993746956020435,
+    0.6025911708889615,
+    0.600193260043676
+   ],
+   "DIST-ONLY": [
+    0.5928984487729134,
+    0.5990791899342799,
+    0.5971670957343719,
+    0.5990681463457622,
+    0.5958450730718734,
+    0.5993746956020435,
+    0.6025911708889615,
+    0.600193260043676
+   ],
+   "FLAT-KERNEL": [
+    0.3101153359368921,
+    0.3096251595692027,
+    0.30949851012807533,
+    0.31122712079640935,
+    0.3105658120743354,
+    0.311271131514455,
+    0.3093904356563187,
+    0.31013108182745636
+   ],
+   "NO-LAYER": [
+    0.5892357189893003,
+    0.5964014537386724,
+    0.5995953398502186,
+    0.5962658355875826,
+    0.5972637935348888,
+    0.5943831563845972,
+    0.5934090469040273,
+    0.5964238022085128
+   ],
+   "RANDOM": [
+    0.29702527845834126,
+    0.29781958890455457,
+    0.2972723272441893,
+    0.29723958354437696,
+    0.29694152577317867,
+    0.29818543850672236,
+    0.2988029595343441,
+    0.29652937076855423
+   ],
+   "RANDOM-SEQ": [
+    0.3064193739821252,
+    0.3075403081198035,
+    0.30797955194684534,
+    0.30657474463841816,
+    0.3076904604801161,
+    0.3094978579269883,
+    0.30762546511321276,
+    0.3073103004733232
+   ]
+  },
+  "rule_credited": true,
+  "verdicts": {
+   "RULE>RANDOM": {
+    "t": 327.49883898235623,
+    "met": true
+   },
+   "RULE>RANDOM-SEQ": {
+    "t": 295.6436886456272,
+    "met": true
+   },
+   "shared-partner": {
+    "t": 0.0,
+    "met": false
+   },
+   "distance": {
+    "t": 261.09453961788006,
+    "met": true
+   },
+   "layer": {
+    "t": 2.2629347174702104,
+    "met": true
+   }
+  },
+  "plain": {
+   "q": {
+    "RULE": [
+     0.5928485854584193,
+     0.5973043252223333,
+     0.596603630483671,
+     0.5969065283260778,
+     0.593984200352971,
+     0.5993746956020435,
+     0.599444345442289,
+     0.600193260043676
+    ],
+    "DIST-ONLY": [
+     0.5928485854584193,
+     0.5973043252223333,
+     0.596603630483671,
+     0.5969065283260778,
+     0.593984200352971,
+     0.5993746956020435,
+     0.599444345442289,
+     0.600193260043676
+    ],
+    "FLAT-KERNEL": [
+     0.2826603091538832,
+     0.28316607355554374,
+     0.2835069467020568,
+     0.28304996682924394,
+     0.2894400089632904,
+     0.28497011571413916,
+     0.28277273588155044,
+     0.29072550077355136
+    ],
+    "NO-LAYER": [
+     0.589104116762421,
+     0.5964014537386724,
+     0.5995953398502186,
+     0.5962236356749118,
+     0.5968849975052795,
+     0.5911720489091263,
+     0.5933561751296547,
+     0.591222204694118
+    ],
+    "RANDOM": [
+     0.2585824391746974,
+     0.2576894390233108,
+     0.2587977228279052,
+     0.2584988791476803,
+     0.25917546218991044,
+     0.26003186978971826,
+     0.25974005224303215,
+     0.25838437379263707
+    ],
+    "RANDOM-SEQ": [
+     0.2791092248124564,
+     0.2848978379505598,
+     0.28078602649709566,
+     0.2813526841185723,
+     0.2802277267464831,
+     0.2899241081489293,
+     0.28198896093368475,
+     0.2807278657614719
+    ]
+   },
+   "verdicts": {
+    "RULE>RANDOM": {
+     "t": 374.12918162859364,
+     "met": true
+    },
+    "RULE>RANDOM-SEQ": {
+     "t": 287.91062392650497,
+     "met": true
+    },
+    "shared-partner": {
+     "t": 0.0,
+     "met": false
+    },
+    "distance": {
+     "t": 231.1062955530139,
+     "met": true
+    },
+    "layer": {
+     "t": 1.716137925942783,
+     "met": false
+    }
+   },
+   "rule_credited": true
+  }
+ },
+ "search_labels": {
+  "layer": "depends on the search: the verdict differs with and without the finishing step"
+ },
+ "layer_claimed": false,
+ "layer_label": "layer term NOT CLAIMED: it needs MET with and without the finishing step; inconclusive, deletes nothing",
+ "edge_length": {
+  "rule_mean_um": 93.86247983710038,
+  "kernel_mean_partner_um": 104.00310275773596,
+  "seed": 13210
+ },
+ "dbar_label": "dbar is a LOWER BOUND (z-slab truncation): M and every IMPOSED share are lower bounds; every arm is sparser than H01",
+ "imposed_primary": {
+  "k": 8,
+  "share": 1.44584,
+  "state": "REFUSED",
+  "cause": "count limit: M = 126511 exceeds the 87500 within-column pairs",
+  "cause_kind": "count limit",
+  "label": "NOT RUN at the engine's column size 8 (count limit: M = 126511 exceeds the 87500 within-column pairs): G-R9 (vii) untested at k = 8, to be reported to the owner by name",
+  "dbar_lower": "count-limit refusal holds at the true dbar"
+ },
+ "imposed_secondary": {
+  "k": 25,
+  "share": 0.4217033333333333,
+  "state": "SCORED",
+  "q": {
+   "IMPOSED": [
+    0.9989997280930962,
+    0.9989997422136543,
+    0.9989997235945114,
+    0.9989997203455334,
+    0.9989997330915239,
+    0.9989997553345269,
+    0.9989997270934107,
+    0.9989997150971843
+   ],
+   "IMPOSED-RANDOM": [
+    0.9989997280930962,
+    0.9989997422136543,
+    0.9989997235945114,
+    0.9989997203455334,
+    0.9989997330915239,
+    0.9989997553345269,
+    0.9989997270934107,
+    0.9989997150971843
+   ]
+  },
+  "q_note": "report-only: set by the construction; never cite as 'imposed is more modular' or set against RULE's Q; the comparison that matters is G9's task half",
+  "q_plain": {
+   "IMPOSED": [
+    0.9989997280930962,
+    0.9989997422136543,
+    0.9989997235945114,
+    0.9989997203455334,
+    0.9989997330915239,
+    0.9989997553345269,
+    0.9989997270934107,
+    0.9989997150971843
+   ],
+   "IMPOSED-RANDOM": [
+    0.9989997280930962,
+    0.9989997422136543,
+    0.9989997235945114,
+    0.9989997203455334,
+    0.9989997330915239,
+    0.9989997553345269,
+    0.9989997270934107,
+    0.9989997150971843
+   ]
+  },
+  "label": "imposed columns of k* = 25, not the engine's column size; never decides",
+  "dbar_lower": "k* is sized on a lower bound: the 2 x dbar cap may not hold"
+ },
+ "state": "SCORED",
+ "record_sha256": "54ddb657fd5b2da7e5ded2bb7b938803da13d67df3291e8a06cd6925762180df",
+ "git_head": "01a2d32395712a8572fc209c358d1612c8ce13df"
+}

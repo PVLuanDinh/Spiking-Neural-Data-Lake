@@ -84,11 +84,10 @@ Deps: math, random, json (numpy/torch allowed project-wide); ASCII-only prints, 
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.faculties.jepa_world_model
 """
 
-import json
 import math
 import random
 
-from snn_data_lake.infra._mathutils import dot, mean, unit
+from snn_data_lake.infra._mathutils import dot, finite_nest, mean, unit
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
 GRADIENT_CLAIM = {
@@ -134,14 +133,18 @@ def _clamp(x, lo, hi):
     return lo if x < lo else hi if x > hi else x
 
 
+class RewardHeadNotSaved(ValueError):
+    """`state_dict` of a model with a reward head (Wr/br): the record has no field for it."""
+
+
 class JepaWorldModel:
     """A minimal deterministic linear JEPA latent world model.
 
     encode()/target_encode() are the online / EMA-target encoders (both unit(tanh(W@x + b))); predict() is the
     action-conditioned residual latent predictor (duck-typed for PrefrontalExecutive.plan()); train_step() runs
     one online update of the JEPA invariance loss + VICReg anti-collapse and EMA-updates the target; latent_std()
-    is collapse telemetry; make_goal_value() builds a negative-L1 latent goal_value for plan(); save/load persist
-    the weights as tagged JSON with a trust-boundary check."""
+    is collapse telemetry; make_goal_value() builds a negative-L1 latent goal_value for plan(); state_dict/
+    load_state_dict carry the weights as tagged plain data with a trust-boundary check."""
 
     def __init__(
         self,
@@ -250,7 +253,7 @@ class JepaWorldModel:
         self._buf = []  # ring buffer of recent online latents (VICReg + telemetry)
         self._prev = None  # (prev online latent, prev action index) for 2-step term
         # OPTIONAL pre-encoder HIDDEN LAYER [W1, b1] (a DEEPER encoder trained in the torch tier and imported via
-        # load_weights(snn_jepa/2)). When set, encode() becomes a 2-layer MLP and the deep encoder is SERVED and
+        # load_state_dict(snn_jepa/2)). When set, encode() becomes a 2-layer MLP and the deep encoder is SERVED and
         # FROZEN (only the predictor keeps adapting online); a freshly-constructed model is always linear (None).
         self.enc_hidden = None  # online encoder's hidden layer [W1, b1], or None (linear)
         self.tgt_hidden = None  # EMA target encoder's hidden layer [W1t, b1t], or None
@@ -610,153 +613,99 @@ class JepaWorldModel:
             stds.append(math.sqrt(var))
         return mean(stds)
 
-    def save_weights(self, path):
-        """Persist the weights as tagged JSON. A linear model writes `snn_jepa/1`; a model carrying a hidden
-        encoder (a deep encoder imported from the torch tier) writes `snn_jepa/2` with the encoder as an ordered
-        list of [W, b] layers `enc_layers`/`tgt_layers`. Floats round-trip exactly.
+    def state_dict(self):
+        """The learned arrays as tagged plain data, bound to the action names and the widths. A
+        linear model writes `snn_jepa/1`; one with a hidden encoder writes `snn_jepa/2`, the encoder
+        as ordered [W, b] layers. The VICReg buffer and the 2-step term are not state. A reward head
+        (Wr/br) has no field here, so a model with one raises rather than lose it."""
+        if self.Wr is not None:
+            raise RewardHeadNotSaved("JepaWorldModel reward head Wr/br is not saved")
 
-        P4b STATUS -- a SECOND DURABLE STORE that is not on the wake tick. RE-COUNTED 2026-08-05,
-        and the previous count was wrong in the direction that mattered. These weights ARE learned
-        state, and P4b says learned state belongs in `brain_lake.bin` under a record tag, "not a
-        sidecar file, not a JSON blob".
+        def rows(M):
+            return [[float(v) for v in row] for row in M]
 
-        This note said "a tree-wide search found ZERO callers of `save_weights`/`load_weights`
-        outside this module's own `main()`, so nothing live writes a sidecar today and there is no
-        violation to fix". `save_weights` has zero external callers; `load_weights` has one --
-        `reasoning/jepa_scaffold_torch.py::verify_transfer` constructs a `JepaWorldModel` and calls
-        `core.load_weights(path)` on an `snn_jepa/2` export, reached from that module's own
-        `train`/export flow. So the path this note described as a future hazard -- "the documented
-        purpose of `snn_jepa/2` is importing a torch-tier-trained deep encoder into the brain" -- is
-        BUILT AND EXERCISED, on the train tier rather than the wake tick.
+        def vec(v):
+            return [float(x) for x in v]
 
-        That changes the disposition from "nothing to fix" to "open P4b work with a named owner":
-        the brain's learned encoder round-trips through a JSON file beside the lake, and only the
-        tier it runs on keeps it off the live path. Closing it means a `_T_*` record tag in
-        `substrate/home.py`, which is outside this module -- recorded here so the next reader finds
-        it before wiring the import into the wake tick rather than after."""
         obj = {
             "actions": list(self.actions),
             "in_dim": self.in_dim,
             "latent_dim": self.L,
-            "tau": self.tau,
-            "lr": self.lr,
-            "lambda_inv": self.lambda_inv,
-            "lambda_var": self.lambda_var,
-            "lambda_cov": self.lambda_cov,
-            "buffer": self.buffer,
-            "anti_collapse": self.anti_collapse,
-            "Wz": self.Wz,
-            "Wa": self.Wa,
-            "b": self.b,
+            "Wz": rows(self.Wz),
+            "Wa": rows(self.Wa),
+            "b": vec(self.b),
         }
         if self.enc_hidden is None:
             obj.update(
-                {"format": "snn_jepa/1", "We": self.We, "be": self.be, "Wt": self.Wt, "bt": self.bt}
+                format="snn_jepa/1",
+                We=rows(self.We),
+                be=vec(self.be),
+                Wt=rows(self.Wt),
+                bt=vec(self.bt),
             )
         else:
             th = self.tgt_hidden if self.tgt_hidden is not None else self.enc_hidden
             obj.update(
-                {
-                    "format": "snn_jepa/2",
-                    "hidden": len(self.enc_hidden[1]),
-                    "enc_layers": [[self.enc_hidden[0], self.enc_hidden[1]], [self.We, self.be]],
-                    "tgt_layers": [[th[0], th[1]], [self.Wt, self.bt]],
-                }
+                format="snn_jepa/2",
+                enc_layers=[
+                    [rows(self.enc_hidden[0]), vec(self.enc_hidden[1])],
+                    [rows(self.We), vec(self.be)],
+                ],
+                tgt_layers=[[rows(th[0]), vec(th[1])], [rows(self.Wt), vec(self.bt)]],
             )
-        with open(path, "w", encoding="ascii") as f:
-            json.dump(obj, f)
+        return obj
 
-    def load_weights(self, path):
-        """Load weights from tagged JSON with a trust-boundary check. Accepts `snn_jepa/1` (linear encoder) and
-        `snn_jepa/2` (a DEEP encoder as `enc_layers=[[W1,b1],[W2,b2]]`, served + frozen -- only the predictor
-        adapts online afterwards). Validates the format tag and every shape, raising ValueError on any mismatch
-        (never trust an unvalidated weight file). Missing hyper-parameter metadata defaults to the instance's."""
-        with open(path, encoding="ascii") as f:
-            obj = json.load(f)
-        fmt = obj.get("format") if isinstance(obj, dict) else None
+    def load_state_dict(self, d):
+        """Restore `state_dict()`, `snn_jepa/1` or `/2` (a deep encoder is served frozen). False
+        (unchanged) on another format, other actions or widths, any bad shape or value, or a model
+        with a reward head."""
+        if not isinstance(d, dict) or self.Wr is not None:
+            return False
+        fmt, L, D = d.get("format"), self.L, self.in_dim
         if fmt not in ("snn_jepa/1", "snn_jepa/2"):
-            raise ValueError(
-                "bad JEPA weight file: missing/incorrect 'format' tag (expected snn_jepa/1 or /2)"
-            )
-        L = int(obj.get("latent_dim", -1))
-        D = int(obj.get("in_dim", -1))
-        na = len(obj.get("actions", []))
-        Wz, Wa, b = obj.get("Wz"), obj.get("Wa"), obj.get("b")
-
-        def _shape_ok(M, rows, cols):
-            return (
-                isinstance(M, list)
-                and len(M) == rows
-                and all(isinstance(row, list) and len(row) == cols for row in M)
-            )
-
-        if not (L > 0 and D > 0 and na > 0):
-            raise ValueError("bad JEPA weight file: non-positive dimensions")
-        if not (
-            _shape_ok(Wz, L, L) and _shape_ok(Wa, L, na) and isinstance(b, list) and len(b) == L
-        ):
-            raise ValueError("bad JEPA weight file: predictor shape mismatch")
-
+            return False
+        if d.get("actions") != list(self.actions):
+            return False
+        if d.get("in_dim") != D or d.get("latent_dim") != L:
+            return False
+        Wz, Wa, b = d.get("Wz"), d.get("Wa"), d.get("b")
+        if not (finite_nest(Wz, L, L) and finite_nest(Wa, L, self.n_act) and finite_nest(b, L)):
+            return False
+        hidden = None
         if fmt == "snn_jepa/1":
-            We, be, Wt, bt = obj.get("We"), obj.get("be"), obj.get("Wt"), obj.get("bt")
-            if not (_shape_ok(We, L, D) and isinstance(be, list) and len(be) == L):
-                raise ValueError("bad JEPA weight file: encoder shape mismatch")
-            if Wt is None or bt is None:  # a torch /1 export may ship only the online encoder
-                Wt, bt = [row[:] for row in We], be[:]
-            elif not (_shape_ok(Wt, L, D) and isinstance(bt, list) and len(bt) == L):
-                raise ValueError("bad JEPA weight file: target-encoder shape mismatch")
-            enc_hidden = tgt_hidden = None
-        else:  # snn_jepa/2: a 2-layer deep encoder
-            enc_layers, tgt_layers = obj.get("enc_layers"), obj.get("tgt_layers")
-            if not (isinstance(enc_layers, list) and len(enc_layers) == 2):
-                raise ValueError(
-                    "bad JEPA weight file: snn_jepa/2 needs enc_layers=[[W1,b1],[W2,b2]]"
-                )
-            (W1, b1), (We, be) = enc_layers[0], enc_layers[1]
-            H = len(b1) if isinstance(b1, list) else -1
-            if not (
-                _shape_ok(W1, H, D)
-                and _shape_ok(We, L, H)
-                and isinstance(be, list)
-                and len(be) == L
-            ):
-                raise ValueError("bad JEPA weight file: deep-encoder shape mismatch")
-            if tgt_layers is None:  # default the target to a copy of the online deep encoder
-                W1t, b1t, Wt, bt = [r[:] for r in W1], b1[:], [r[:] for r in We], be[:]
-            else:
-                (W1t, b1t), (Wt, bt) = tgt_layers[0], tgt_layers[1]
-                if not (_shape_ok(W1t, H, D) and _shape_ok(Wt, L, H)):
-                    raise ValueError("bad JEPA weight file: target deep-encoder shape mismatch")
-            enc_hidden, tgt_hidden = [W1, b1], [W1t, b1t]
+            We, be, Wt, bt = d.get("We"), d.get("be"), d.get("Wt"), d.get("bt")
+            width = D
+        else:
+            try:
+                (W1, b1), (We, be) = d["enc_layers"]
+                (W1t, b1t), (Wt, bt) = d["tgt_layers"]
+                width = len(b1)
+            except (KeyError, TypeError, ValueError):
+                return False
+            if not all(finite_nest(M, width, D) for M in (W1, W1t)):
+                return False
+            if not all(finite_nest(v, width) for v in (b1, b1t)):
+                return False
+            hidden = (W1, b1), (W1t, b1t)
+        if not all(finite_nest(M, L, width) for M in (We, Wt)):
+            return False
+        if not all(finite_nest(v, L) for v in (be, bt)):
+            return False
 
-        # trusted: adopt the validated weights and geometry (metadata defaults to the instance's when absent)
-        self.actions = tuple(obj["actions"])
-        self.n_act = na
-        self._aidx = {a: i for i, a in enumerate(self.actions)}
-        self.in_dim, self.L = D, L
-        # gamma and rho_max are DERIVED from L in __init__; re-derive them for the loaded geometry so
-        # a file of another width does not carry the constructor's width (2026-09-05, the collapse arc).
-        # lambda_var is read from the file below: an old snn_jepa/1 file restores its 1.0 beside these.
-        self.gamma = 0.5 / math.sqrt(self.L)
-        self.rho_max = math.sqrt(self.L)
-        self.tau = float(obj.get("tau", self.tau))
-        self.lr = float(obj.get("lr", self.lr))
-        self.lambda_inv = float(obj.get("lambda_inv", self.lambda_inv))
-        self.lambda_var = float(obj.get("lambda_var", self.lambda_var))
-        self.lambda_cov = float(obj.get("lambda_cov", self.lambda_cov))
-        self.buffer = int(obj.get("buffer", self.buffer))
-        self.anti_collapse = bool(obj.get("anti_collapse", True))
-        self.We = [row[:] for row in We]
-        self.be = be[:]
-        self.Wz = [row[:] for row in Wz]
-        self.Wa = [row[:] for row in Wa]
-        self.b = b[:]
-        self.Wt = [row[:] for row in Wt]
-        self.bt = bt[:]
-        self.enc_hidden = [[r[:] for r in enc_hidden[0]], enc_hidden[1][:]] if enc_hidden else None
-        self.tgt_hidden = [[r[:] for r in tgt_hidden[0]], tgt_hidden[1][:]] if tgt_hidden else None
+        def rows(M):
+            return [[float(v) for v in row] for row in M]
+
+        def vec(v):
+            return [float(x) for x in v]
+
+        self.We, self.be, self.Wt, self.bt = rows(We), vec(be), rows(Wt), vec(bt)
+        self.Wz, self.Wa, self.b = rows(Wz), rows(Wa), vec(b)
+        self.enc_hidden, self.tgt_hidden = (
+            ([rows(W), vec(v)] for W, v in hidden) if hidden else (None, None)
+        )
         self._buf = []
         self._prev = None
+        return True
 
 
 # =========================================================================================================
@@ -997,14 +946,11 @@ def main():
         and det_a.bt == det_b.bt
     )
 
-    # ---- SAVE / LOAD round-trip (exact) ----
-    import os
-    import tempfile
+    # ---- STATE round-trip through JSON text (exact) ----
+    import json
 
-    tmp = os.path.join(tempfile.gettempdir(), "snn_jepa_roundtrip.json")
-    full.save_weights(tmp)
     loaded = JepaWorldModel(ACTIONS, in_dim=IN_DIM, latent_dim=LATENT, seed=99)
-    loaded.load_weights(tmp)
+    assert loaded.load_state_dict(json.loads(json.dumps(full.state_dict())))
     probe = _render([0.3, 0.7], encoders, random.Random(4), NOISE)
     roundtrip = (
         loaded.We == full.We
@@ -1015,7 +961,6 @@ def main():
         and loaded.encode(probe) == full.encode(probe)
         and loaded.predict(loaded.encode(probe), "HOLD") == full.predict(full.encode(probe), "HOLD")
     )
-    os.remove(tmp)
 
     # ---- HIDDEN ENCODER (snn_jepa/2): a served DEEP encoder represents structure a single linear layer can't ----
     # XOR is not separable by one (tanh) layer; a hidden layer (OR/AND -> XOR) makes it separable. The OUTPUT
@@ -1030,11 +975,9 @@ def main():
     deep = JepaWorldModel(ACTIONS, in_dim=2, latent_dim=2, seed=0)
     deep.enc_hidden, deep.tgt_hidden = [W1x, b1x], [[r[:] for r in W1x], b1x[:]]
     deep.We, deep.be, deep.Wt, deep.bt = Wex, bex, [r[:] for r in Wex], bex[:]
-    p2 = os.path.join(tempfile.gettempdir(), "snn_jepa2_roundtrip.json")
-    deep.save_weights(p2)  # writes snn_jepa/2 (the deep encoder as enc_layers)
     served = JepaWorldModel(ACTIONS, in_dim=2, latent_dim=2, seed=1)
-    served.load_weights(p2)  # round-trip a deep encoder
-    os.remove(p2)
+    # a deep encoder travels as snn_jepa/2
+    assert served.load_state_dict(json.loads(json.dumps(deep.state_dict())))
     deep_lat = [served.encode(x) for x in xor_in]
     v2_roundtrip = deep_lat == [deep.encode(x) for x in xor_in]
     lin = JepaWorldModel(
@@ -1089,7 +1032,7 @@ def main():
         f"(deterministic: {plan_det})"
     )
     print(
-        f"determinism : two seed=7 models byte-identical: {same_weights}; save/load round-trip: {roundtrip}"
+        f"determinism : two seed=7 models byte-identical: {same_weights}; state round-trip: {roundtrip}"
     )
     print(
         f"(5) hidden  : deep 2-layer encoder separates XOR {deep_acc}/4 vs single-layer control {lin_acc}/4; "

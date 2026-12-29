@@ -61,6 +61,8 @@ machinery -- it emits a scalar gain and selects no action, drives no hardware; t
 import random
 import zlib
 
+from snn_data_lake.infra._mathutils import finite_nest
+
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
 GRADIENT_CLAIM = {
     "LearnedEVC.learn": (
@@ -85,6 +87,8 @@ class LearnedEVC:
     Representation/value-side only: emits a scalar gain, selects no action, drives no hardware.
     Deterministic: per-instance random.Random(seed); the LIF readout uses a fixed crc32-derived seed
     so the gain is a pure function of the net level (no global seeding anywhere)."""
+
+    STATE_FORMAT = "learned_evc.v1"
 
     def __init__(
         self,
@@ -120,6 +124,28 @@ class LearnedEVC:
         self.thresholds = [self.rng.uniform(0.2, 3.0) for _ in range(self.n_cells)]
         # fixed readout seed (crc32, never builtin hash) -> the rate is a reproducible fn of level.
         self.readout_seed = zlib.crc32(f"evc-readout-{self._seed}".encode())
+
+    # ---- persistence ----
+    def state_dict(self):
+        return {
+            "fmt": self.STATE_FORMAT,
+            "value": float(self._value),
+            "cost": float(self._cost),
+            "expected": float(self._expected),
+        }
+
+    def load_state_dict(self, d):
+        """Restore `state_dict()`; False (unchanged) on another format, a bad value, or a value or
+        cost outside its learning bounds."""
+        if not isinstance(d, dict) or d.get("fmt") != self.STATE_FORMAT:
+            return False
+        value, cost, expected = d.get("value"), d.get("cost"), d.get("expected")
+        if not all(finite_nest(v) for v in (value, cost, expected)):
+            return False
+        if not (0.0 <= value <= self.value_max and 0.0 <= cost <= self.cost_max):
+            return False
+        self._value, self._cost, self._expected = float(value), float(cost), float(expected)
+        return True
 
     # ---- learned scalars (the whole point: NOT the fixed 0.1 / fixed gain) -----------------------
     @property

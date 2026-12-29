@@ -172,11 +172,17 @@ def test_c3_ey_sabotage_matches_the_count_and_never_empties():
     m.fit(xtr, ytr)
     L = int(m.n_units)
     assert L >= 2
-    run = spc.ArmRun(seed=0, arm="ey_sabotage", ticks=0)
-    sab = spc._ey_sabotage(run, [1, L + 3])
-    assert sab(m, xtr, ytr) == 1 and int(m.n_units) == L - 1 and len(m.last_keep) == L - 1
+    rec = spc.Recorder()
+    sab = spc._ey_sabotage([[20, 1], [40, L + 3]], rec)
+    rec.refit_tick = 20
+    spare = list(range(1, L))  # every unit but the first is protected
+    first = m.W[0].clone()
+    assert sab(m, xtr, ytr, protect=spare) == 1 and m.last_keep == spare and m.pruned
+    assert not any(torch.equal(first, w) for w in m.W)
+    rec.refit_tick = 30  # a refit the live arm cut nothing at
+    assert sab(m, xtr, ytr) == 0 and m.last_keep is None and int(m.n_units) == L - 1
+    rec.refit_tick = 40
     assert sab(m, xtr, ytr) == L - 2 and int(m.n_units) == 1  # capped: one unit always survives
-    assert run.sabotage_shortfall == (L + 3) - (L - 2)
     assert isinstance(m.W, torch.Tensor)
 
 
@@ -547,3 +553,26 @@ def test_both_p_ll_twins_must_lose_ruling_31():
     assert gone.disposition == "REFUSED" and "missing" in gone.words
     # the other pruners keep their single twin (no random key needed)
     assert spc._decide("P-EY", spc._constructed("P-EY", 0.9, 0.8, 0.5)).disposition == "KEEP"
+
+
+def test_end_state_digest_sees_the_smallest_drift_in_each_judged_population():
+    from types import SimpleNamespace as NS
+
+    import numpy as np
+
+    from snn_data_lake.sleep.lifelong_consolidation import LifelongConsolidator
+
+    ll = LifelongConsolidator(2, 4)
+    ll.learner.observe([1.0, 0.0])
+    ll.labels, ll._utility = [0], type(ll._utility)([0.5])
+    model = NS(W=np.ones((1, 2)), b=np.ones(1), beta=np.ones((1, 2)))
+    brain = NS(attractor=NS(W=[[0.0, 0.1], [0.1, 0.0]]), _ll=ll, neuro=NS(_model=model))
+    seen = [spc.end_state_digest(brain)]
+    assert spc.end_state_digest(brain) == seen[0]
+    brain.attractor.W[0][1] = float(np.nextafter(0.1, 1.0))
+    seen.append(spc.end_state_digest(brain))
+    ll._utility.credit(0, 1e-15)
+    seen.append(spc.end_state_digest(brain))
+    model.beta[0, 1] = np.nextafter(1.0, 2.0)
+    seen.append(spc.end_state_digest(brain))
+    assert len(set(seen)) == 4

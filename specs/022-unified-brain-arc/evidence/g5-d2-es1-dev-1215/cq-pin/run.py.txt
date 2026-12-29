@@ -1,0 +1,7 @@
+import json, sys, time
+import snn_data_lake.instruments.g5_part_d2 as d
+s = int(sys.argv[1]); t = time.time()
+rec = d.compose_dev(s)
+rec["wall_s"] = round(time.time() - t, 1)
+json.dump(rec, open(f"/tmp/cqdev/{s}.json", "w"), default=str, indent=1)
+print(s, rec.get("verdict"), rec.get("void"), rec["wall_s"])

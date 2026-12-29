@@ -70,7 +70,7 @@ not the battery.
 
 - OWED, dated 2026-12-05 (amendment H ruling row). The readable-seed rule is the reviewers' merge (either
   arm below the ceiling; subset primary, all-eight beside it, disagreement = INCONCLUSIVE). If the
-  campaign reads P-DP `INCONCLUSIVE`, that is not a resting place: owed then, by 2026-12-31, either a
+  campaign reads P-DP `INCONCLUSIVE`, that is not a resting place: owed then, by 2027-02-28 (was 2026-12-31; A+B 2026-12-23), either a
   dated pre-data line raising P-DP's difficulty (level chosen on the OFF arm alone, fresh claimed dev
   seeds) and a re-read, or a recorded decision by both reviewers to leave it. The builder proposes the
   difficulty line once the landing head is pinned.
@@ -137,3 +137,34 @@ so every current mask is closed and no result changes. Still open in the table (
 `joint_mask_search.py::_masked` (the search proposing only closed masks: refuse vs project-to-closure is a
 design choice for reviewers), `candidate_lifecycle.silence_units`, `growth_campaign.MASKED`, the T6c
 taught-trial retire.
+
+- OWED, dated 2026-12-26, due 2027-02-28 (amendment L; replaces the difficulty line in the 2026-12-05 row above,
+  which is DECLINED). If the counted read leaves P-DP `INCONCLUSIVE`, its benefit needs a new task with its own
+  plan and seeds: recall that is below the ceiling WITHOUT pruning, on readings taken after removals have
+  started, shown on the OFF arm first (for example overlapping or more patterns). Or the saving itself, once the
+  recurrent step is sparse (228 of 552 pairs are non-zero at the end of the dev runs).
+  TRIGGERED 2026-12-26: the counted read left P-DP `INCONCLUSIVE` with 0 of 8 readable seeds (5 needed). More seeds
+  at this cue do not help, because recall is at its ceiling once the pruner acts; the new task sets its own count.
+
+## Built 2026-12-28 (branch claude/g6-next-1228, stacked on PR 200; no G6 deciding seed read)
+
+- **The declared-purpose guard on `future_d`** (owed since 2026-12-23): `Problem.construction_episodes(..., purpose=)`
+  needs `construction_check` or `g6d_resolve`; the check sits in `_items`, so the private routes meet it too. The raw
+  partition functions cannot ask why, so a test lists who calls them. It is its own commit and must not enter the
+  growth confirmation's tree.
+- **(d)'s re-solve**: `g6_mask_binding.resolve_saved` and `decide_d`. Once per seed and arm, with the row written before
+  the read. It refuses an unjudged, uncommitted or changed network and the spent seeds 9900-9907. Tested on the planted
+  population with a real new process (12301), and C14's red: a save without its feed synapses does not re-solve
+  (12331).
+- **Still owed for (d):** the posed actors' own save path (the sleep path applying a mask, P4 wiring after the deciding
+  read), then the same read on G3's solved populations.
+- **OWED, dated 2026-12-28, due 2027-02-28, owner: the G6 thread (P-EY, the growth engine's own pruner).** P-EY is
+  `INCONCLUSIVE`: harm not measured, on either machine. Measured in the cloud on Linux (`freeze-4-cloud.json`; the live
+  brain runs on the PC): SD of live minus OFF 2.9 percentage points, 6,306 seeds needed. That count comes from a
+  margin of 1 item in 1,111, so this measure cannot answer the question at any size we would run, and repeating
+  it is not the way forward. On two of four spent seeds, the choice of machine alone moved the score by about 3
+  points, as much as this SD. The twin could not be matched on 12001 (1 cut short) and 12004 (2 short), each time
+  because the growth gate was shut there. Limit: P-EY's count leaves out the cuts made when a unit is committed,
+  which are on in every arm.
+  What is owed: another measure with its own text, margin and seeds, and before it A's and B's rule for a twin that
+  cannot match live's cuts, tried on exposed seeds outside 12001-12008. It counts toward nothing until then.

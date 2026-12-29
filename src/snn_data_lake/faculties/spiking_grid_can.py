@@ -112,6 +112,8 @@ import math
 
 import numpy as np
 
+from snn_data_lake.infra._mathutils import finite_nest
+
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
 GRADIENT_CLAIM = {
     "SpikingGridCAN._calibrate": (
@@ -259,6 +261,36 @@ class SpikingGridCAN:
         self.syn = self._bump(pos)
         self.v = np.zeros((self.n, self.n))
         return self.decode()
+
+    STATE_FORMAT = "spiking_grid_can.v1"
+
+    def state_dict(self):
+        """The bump (membranes and synaptic field) and every landmark's stored phase."""
+        return {
+            "fmt": self.STATE_FORMAT,
+            "n": self.n,
+            "spacing": self.spacing,
+            "v": self.v.tolist(),
+            "syn": self.syn.tolist(),
+            "landmarks": {k: w.tolist() for k, w in self._landmarks.items()},
+        }
+
+    def load_state_dict(self, d):
+        """Restore `state_dict()`; False (unchanged) on another format or sheet, or a bad value."""
+        if not isinstance(d, dict) or d.get("fmt") != self.STATE_FORMAT:
+            return False
+        if d.get("n") != self.n or d.get("spacing") != self.spacing:
+            return False
+        marks = d.get("landmarks")
+        if not isinstance(marks, dict):
+            return False
+        if not all(
+            finite_nest(a, self.n, self.n) for a in (d.get("v"), d.get("syn"), *marks.values())
+        ):
+            return False
+        self.v, self.syn = np.array(d["v"], dtype=float), np.array(d["syn"], dtype=float)
+        self._landmarks = {k: np.array(w, dtype=float) for k, w in marks.items()}
+        return True
 
     # ---- landmark phase reset: Hebbian place->grid anchor + graded correction of accumulated drift ----
     def observe_landmark(self, landmark_id, true_pos=None, gain=None):

@@ -29,17 +29,20 @@ with the grown-segment port after R2's P1.
 """
 
 import copy
+import errno
 import hashlib
+import itertools
 import json
 import os
 import random
+import re
 import statistics
 import zlib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from snn_data_lake.gates.unit_label_gate import LABEL_FIELDS, require_admissible
-from snn_data_lake.growth.grown_cascade import check_wiring
+from snn_data_lake.growth.grown_cascade import check_wiring, wiring_um_per_step
 from snn_data_lake.growth.grown_code import apply_unit_row
 from snn_data_lake.growth.growth_stop import GrowthStop
 from snn_data_lake.growth.learning_progress import GoalStore, fold_view
@@ -60,6 +63,12 @@ GRADIENT_CLAIM = {
         "after each epoch, a label-free push-down dW_i = -eta * e_i on every listed text the candidate "
         "crosses on. That pass is a LOCAL HEURISTIC and is NOT a gradient of any stated objective",
     ),
+    "CanonicalGrowthAdapter.four_refits": (
+        "NOT_A_RULE",
+        "the solved check's four refits (growth fix 4): scratch copies of the posed actor taught by its own "
+        "existing step (`PosedActor.effect`), then read on held-out taught texts. It carries the learn verb "
+        "'fit' in its name only; it defines no update, and the copies are dropped",
+    ),
 }
 
 #: diagnoses that license growth (2.4); every other kind attempts without growth or not at all
@@ -70,9 +79,10 @@ A_MAX = 3  # consecutive no-growth attempts per budget (2.6 D3), a disclosed ses
 #: BAND-KEYED STOP (DESIGN band-keyed-stop-DESIGN-1206.md r0, A+B CONFIRMED 2026-12-06 19:26Z; G10 rung C
 #: step 1): `GrowthLoop(stop_rule="band")` keys the stop on band_margin instead of the box certificate.
 #: DATED P3 ROW: an opt-in switch, owner G3, reason "awaiting rung C's first band-stop run and Luan's yes
-#: for any live loop", dated 2026-12-06, expires 2026-12-31 (adopt as default, or delete).
+#: for any live loop", dated 2026-12-06, expires 2027-02-28 (re-dated 2026-12-23, A+B: after the growth
+#: confirmation; adopt as default, or delete).
 STOP_RULES = ("box", "band")
-STOP_RULE_P3_EXPIRES = "2026-12-31"
+STOP_RULE_P3_EXPIRES = "2027-02-28"
 #: the band kinds a SEPARABLE box read maps to under "band" (DESIGN section 1)
 SEPARABLE_IN_BAND, CAPACITY_IN_BAND, BAND_UNREAD = (
     "SEPARABLE_IN_BAND",
@@ -84,6 +94,10 @@ ENCODER = "text_features n_in=52"
 
 class LedgerError(RuntimeError):
     """A refused ledger operation: a missing or live path, a seq gap, a starved budget, an exhausted retry."""
+
+
+class SittingClosed(Exception):
+    """G3 (m): the scorer's `spent` or `done` reached a served attempt; the sitting ends with no G3 verdict."""
 
 
 def _int_id(value, what):
@@ -108,10 +122,25 @@ class BudgetValues:
 #: `Ledger.new_teaching` and, for GAP4 r21 1.2 (no row may write SOLVED), the two SOLVED writers
 #: `record_attempt` and `set_state` (static red: tests/test_one_grower_t5_commit.py). Taught problems
 #: keep k_max.
-#: DATED P3 ROW (D-716 hold, r21 7.3 (ii)): the standing branch of new_teaching has no production caller
-#: until GAP4 step 10 (the budget half: turnover renewal at the refit) lands; region growth, reason
-#: "awaiting GAP4 step 10", dated 2026-12-05, expires 2026-12-31, then re-panelled for deletion (P3).
+#: The dated P3 row of 2026-12-05 ("awaiting GAP4 step 10") is CLOSED, 2026-12-23 (A+B): grower.py's standing slot
+#: calls the standing branch of new_teaching; not on the live home until GAP4 step 11.
 STANDING_PROBLEMS = frozenset({"percept"})
+# G3 amendment (n), 2026-12-15 (A+B): a ledger whose `budget_rule` row precedes every non-standing problem
+# row and pose row runs every admitted generated problem at `first`; beta never enters. Loosens (h) 1 and sets
+# aside (h) 9 within that scope only. Written only by instruments/engine_generation.py (static red).
+BUDGET_RULE_KIND = "budget_rule"
+FLAT_FIRST_RULE = "flat_first_gen_v1"
+FLAT_FIRST_LABEL = "flat budget (n), not beta"
+# G3 amendment (p), 2026-12-24: the same marker for a shared brain's problems (`gs.` ids), whose floor is lifted
+# because they open only with exam.v1. Written only by instruments/shared_home.py.
+FLAT_SHARED_RULE = "flat_shared_gs_v1"
+SHARED_PREFIX = "gs."
+SHARED_BATCH = 9  # a shared problem's draw is used up when no further batch fits
+#: rule -> (the label its open rows carry, the one module that may write its marker)
+FLAT_RULES = {
+    FLAT_FIRST_RULE: (FLAT_FIRST_LABEL, "snn_data_lake.instruments.engine_generation"),
+    FLAT_SHARED_RULE: ("flat budget (p), not beta", "snn_data_lake.instruments.shared_home"),
+}
 
 
 @dataclass
@@ -222,6 +251,95 @@ class Ledger:
         row.update(fields)
         self._append_raw(row)
 
+    # ---- amendment (n): the flat-first marker -----------------------------------------------------------
+    def flat_first(self):
+        """True iff this ledger carries a flat-budget marker, amendment (n)'s or (p)'s."""
+        return self.flat_rule() is not None
+
+    def flat_rule(self):
+        """The rule of this ledger's flat-budget marker (a key of FLAT_RULES), or None. The marker's scope is
+        its position (N2): one marker, before every non-standing problem row and pose row; any other
+        placement is a corrupt ledger, refused on read (FLAT_FIRST_LATE)."""
+        from snn_data_lake.growth.grower import PERCEPT_PROBLEM, POSE_KIND
+
+        marked, scoped = None, False
+        for r in self._store.events():
+            kind = r.get("kind")
+            if kind == BUDGET_RULE_KIND:
+                if marked or scoped or r.get("rule") not in FLAT_RULES:
+                    raise LedgerError(
+                        "FLAT_FIRST_LATE: the marker must be the one row before every non-standing "
+                        "problem and pose row (amendment (n) N2); this ledger is corrupt"
+                    )
+                marked = r["rule"]
+            elif kind == POSE_KIND or (
+                kind == "problem" and r.get("problem_id") != PERCEPT_PROBLEM
+            ):
+                scoped = True
+        return marked
+
+    def mark_flat_first_gen(self):
+        """Write amendment (n)'s marker. Only `instruments/engine_generation.py` may call this
+        (FLAT_FIRST_WRITER); refused once any non-standing problem row or pose row exists, or a marker
+        exists (FLAT_FIRST_ORDER: one-way, never written late)."""
+        self._mark_flat(FLAT_FIRST_RULE)
+
+    def mark_flat_shared(self):
+        """Write amendment (p)'s marker, under the same two refusals. Only `instruments/shared_home.py`."""
+        self._mark_flat(FLAT_SHARED_RULE)
+
+    def _mark_flat(self, rule):
+        import sys
+
+        caller = sys._getframe(2).f_globals.get("__name__")
+        if caller != FLAT_RULES[rule][1]:
+            raise LedgerError(f"FLAT_FIRST_WRITER: only {FLAT_RULES[rule][1]} marks it ({caller})")
+        from snn_data_lake.growth.grower import PERCEPT_PROBLEM, POSE_KIND
+
+        late = [
+            r
+            for r in self._store.events()
+            if r.get("kind") == BUDGET_RULE_KIND
+            or r.get("kind") == POSE_KIND
+            or (r.get("kind") == "problem" and r.get("problem_id") != PERCEPT_PROBLEM)
+        ]
+        if late:
+            raise LedgerError(
+                f"FLAT_FIRST_ORDER: the marker precedes every non-standing problem and pose row "
+                f"(found {late[0].get('kind')!r})"
+            )
+        self._append_raw({"kind": BUDGET_RULE_KIND, "rule": rule})
+
+    def _refuse_flat_first_read(self):
+        if self.flat_first():
+            raise LedgerError(
+                f"FLAT_FIRST_NOT_A_G3_READ: a {self.flat_rule()} ledger is never a G3 read "
+                "(no baseline, no positive-solve read; amendments (n) and (p))"
+            )
+
+    @staticmethod
+    def _flat_first_scope(problem_id):
+        """Amendment (n) 2: only generated ids of an (l) family open on a marked ledger."""
+        from snn_data_lake.growth.grower import PERCEPT_PROBLEM
+        from snn_data_lake.readout import problem_generator_pure as pg
+        from snn_data_lake.readout.taught_problems import GENERATED_GROWTH_FAMILIES, growth_refusal
+
+        if problem_id == PERCEPT_PROBLEM:  # the standing problem (the percept id, D1-R7)
+            return
+        family = None
+        if pg.is_generated(problem_id):
+            try:
+                family = pg.parse(problem_id)[0]
+            except pg.Refused:
+                family = None
+        if family not in GENERATED_GROWTH_FAMILIES:
+            raise LedgerError(
+                f"FLAT_FIRST_SCOPE: {problem_id!r} is not a generated id of {GENERATED_GROWTH_FAMILIES}"
+            )
+        why = growth_refusal(problem_id)
+        if why is not None:
+            raise LedgerError(f"FLAT_FIRST_SCOPE: {problem_id!r} is not (l)-admitted: {why}")
+
     # ---- the fold ------------------------------------------------------------------------------------
     def ledger(self, problem_id):
         rows = self._problem_rows(problem_id)
@@ -272,16 +390,23 @@ class Ledger:
         """median(spend of SOLVED problems with POSITIVE spend), or None before the first one (P1).
         A composite (g3-composite-budget-DESIGN-1215.md r1 sec 5.7) enters ONCE, as its members' summed
         spend, only when every member is SOLVED; its members never enter one by one."""
+        self._refuse_flat_first_read()
         groups = self.composite_groups()
         members = {pid for g in groups for pid in g["members"]}
         spends = []
         for pid in self.problem_ids():
             rec = self.ledger(pid)
-            if pid not in members and rec.state == "SOLVED" and rec.spend_units > 0:
+            if (
+                pid not in members
+                and self._compose_parts(pid) is None
+                and rec.state == "SOLVED"
+                and rec.spend_units > 0
+            ):
                 spends.append(rec.spend_units)
         for g in groups:
             recs = [self.ledger(pid) for pid in g["members"]]
-            total = sum(r.spend_units for r in recs)
+            # G2 2.19.7 item 2: a compose problem's spend never enters 2.7's baseline
+            total = sum(r.spend_units for r in recs if self._compose_parts(r.problem_id) is None)
             if all(r.state == "SOLVED" for r in recs) and total > 0:
                 spends.append(total)
         return statistics.median(spends) if spends else None
@@ -289,12 +414,23 @@ class Ledger:
     def _positive_solve_exists(self):
         """Composite budget r1 sec 5.2: a SOLVED problem with positive spend exists on this ledger,
         composite members included. On a ledger with no composite row this is `baseline() is not None`."""
+        self._refuse_flat_first_read()
         return any(
             rec.state == "SOLVED" and rec.spend_units > 0
             for rec in (self.ledger(pid) for pid in self.problem_ids())
         )
 
     # ---- composite budget (g3-composite-budget-DESIGN-1215.md r1) --------------------------------------
+    @staticmethod
+    def _compose_parts(problem_id):
+        """G2 2.19 (docs PR 92 bb85cc952): a registered `compose` problem's own `parts`, else None."""
+        from snn_data_lake.readout.taught_problems import PROBLEMS
+
+        problem = PROBLEMS.get(problem_id)
+        if getattr(problem, "kind", None) != "compose":
+            return None
+        return tuple(problem.parts)
+
     def composite_groups(self):
         """The composite rows, each checked against the member open rows -> [row]. LedgerError
         COMPOSITE_TORN on a composite row missing a member's open row, or an open row naming a composite
@@ -331,6 +467,8 @@ class Ledger:
         positive-spend solve on this ledger, or when a member is open, there are fewer than two parts,
         ids repeat, a member is not a registered taught problem, a composite row exists, or `first` <
         a member's n_codes. Never stands in for beta (amendment (h) point 9). Callers: an allow-list (static red)."""
+        if self.flat_first():
+            raise LedgerError(f"FLAT_FIRST: no composite on a {self.flat_rule()} ledger")
         members = [(str(p), int(n)) for p, n in members]
         ids = [p for p, _ in members]
         if len(ids) < 3 or ids[-1] != composite_id:
@@ -343,6 +481,15 @@ class Ledger:
         if unknown:  # the percept (standing) problem and any unregistered id
             raise LedgerError(
                 f"composite members must be registered taught problems (never standing): {unknown}"
+            )
+        # G2 2.19.7 item 3 (G3's guards): a compose id is only ever Q, over exactly its own parts
+        as_part = [p for p in ids[:-1] if self._compose_parts(p) is not None]
+        if as_part:
+            raise LedgerError(f"COMPOSE_AS_PART: a compose problem is never a part: {as_part}")
+        parts = self._compose_parts(composite_id)
+        if parts is not None and tuple(ids[:-1]) != parts:
+            raise LedgerError(
+                f"COMPOSE_PARTS: {composite_id!r} composes {list(parts)}, not {ids[:-1]}"
             )
         if self.composite_groups():
             raise LedgerError("one composite per ledger until amendment (h) sets beta")
@@ -370,8 +517,23 @@ class Ledger:
             )
 
     # ---- the API -------------------------------------------------------------------------------------
-    def open_problem(self, problem_id, n_codes):
+    def open_problem(self, problem_id, n_codes, exam=False):
+        """`exam`: the problem is posed with an exam (amendment (p) 3 opens a shared problem on no other)."""
         if problem_id in self.problem_ids():
+            return self.ledger(problem_id)
+        rule = self.flat_rule()
+        if rule == FLAT_SHARED_RULE and not exam:
+            raise LedgerError(f"SHARED_NO_EXAM: {problem_id!r} opens only with an exam (p)")
+        if rule is not None:  # amendments (n), (p): no baseline is read or written
+            budget = self.budget_for(problem_id, n_codes)
+            self._write(
+                problem_id,
+                "open",
+                budget=budget,
+                baseline=None,
+                n_codes=int(n_codes),
+                budget_rule=FLAT_RULES[rule][0],
+            )
             return self.ledger(problem_id)
         base = self.baseline()
         budget = self.budget_for(problem_id, n_codes)
@@ -383,7 +545,32 @@ class Ledger:
         would write now under `values` (default the ledger's own)."""
         if problem_id in self.problem_ids():
             return self.ledger(problem_id).budget
+        if self._compose_parts(problem_id) is not None:  # G2 2.19.7 item 3
+            raise LedgerError(
+                f"COMPOSE_SOLO: {problem_id!r} is a compose problem; it opens only as Q "
+                "through open_composite"
+            )
         values = self.values if values is None else values
+        shared, rule = problem_id.startswith(SHARED_PREFIX), self.flat_rule()
+        if (
+            rule == FLAT_SHARED_RULE
+        ):  # amendment (p): every shared problem at `first`, with no floor
+            if not shared:
+                raise LedgerError(
+                    f"FLAT_FIRST_SCOPE: {problem_id!r} is not a {SHARED_PREFIX} problem"
+                )
+            return values.first
+        if rule is not None:  # amendment (n): every admitted generated problem at `first`
+            self._flat_first_scope(problem_id)
+            budget = values.first
+            if budget < n_codes:
+                raise LedgerError(
+                    f"problem {problem_id!r}: budget {budget} < {n_codes} distinct taught codes -- a "
+                    "construction/budget mismatch, never run with a starved budget (D5)"
+                )
+            return budget
+        if shared:
+            raise LedgerError(f"SHARED_UNMARKED: {problem_id!r} opens only on a (p)-marked ledger")
         base = self.baseline()
         if base is None and not self._positive_solve_exists():
             budget = values.first
@@ -458,14 +645,74 @@ class Ledger:
             return
         if budget is not None or report:
             raise LedgerError(f"problem {problem_id!r}: a taught problem's budget is fixed at open")
+        if self._compose_parts(problem_id) is not None:  # G2 2.19.7 item 2: K does not apply
+            raise LedgerError(f"COMPOSE_NO_ATTEMPT: {problem_id!r} draws no fresh budget")
         rec = self.ledger(problem_id)
         if rec.budgets_drawn >= self.values.k_max:
             raise LedgerError(
                 f"problem {problem_id!r}: {self.values.k_max} budgets drawn; growth exhausted, OPEN"
             )
+        if (
+            self.flat_rule() == FLAT_SHARED_RULE
+            and not self.shared_draw_used_up(problem_id)
+            and not (
+                self._filling(problem_id) and rec.spend_since_teach + SHARED_BATCH > rec.budget
+            )
+        ):
+            raise LedgerError(
+                f"SHARED_DRAW_OPEN: {problem_id!r} is {rec.state} with {rec.spend_since_teach} of "
+                f"{rec.budget} units spent and {self.failed_exams(problem_id)} failed exams since; "
+                "the next draw waits until this one is used up unsolved (p)"
+            )
         self._write(problem_id, "teach")
         if rec.state != "SOLVED":
             self.set_state(problem_id, "OPEN")
+
+    def failed_exams(self, problem_id):
+        """The attempts recorded without a solve in a row, back to the last batch: exam.v1's each hold a
+        wrong answer; under exam.v2 a right one that did not decide counts too (amendment (p) 11)."""
+        failed = 0
+        for row in reversed(self._problem_rows(problem_id)):
+            if row["op"] == "spend" and row["units"]:
+                break
+            if row["op"] == "attempt":
+                check = row.get("check") or {}
+                if row["solved"] or not (check.get("wrong") or check.get("rule") == "exam.v2"):
+                    break
+                failed += 1
+        return failed
+
+    def _filling(self, problem_id):
+        """Amendment (p) 14: the first growth is begun and not yet FLOOR_UNITS."""
+        spent = [r for r in self._problem_rows(problem_id) if r["op"] == "spend" and r["units"]]
+        return bool(spent) and "floor" in spent[-1] and sum(r["units"] for r in spent) < FLOOR_UNITS
+
+    def _level_rights(self, problem_id):
+        """exam.v2: whether each attempt recorded since the last batch was right, oldest first."""
+        rights = []
+        for row in self._problem_rows(problem_id):
+            if row["op"] == "spend" and row["units"]:
+                rights = []
+            elif row["op"] == "attempt":
+                rights.append(not row["check"]["wrong"])
+        return rights
+
+    def run_ended(self, problem_id):
+        """Amendment (p) 9: the last run wrote its end row (a run that was cut did not), and no further
+        draw was opened since."""
+        rows = self._problem_rows(problem_id)
+        last = [r for r in rows if r["op"] in ("run", "teach", "state")][-1:]
+        return bool(last) and last[0]["op"] == "state" and last[0]["state"] != "OPEN"
+
+    def shared_draw_used_up(self, problem_id):
+        """Amendment (p) 2: no further batch fits, and the last one failed its exams too. A run that
+        ended early (trials refused or discarded, lessons used up) leaves its draw open."""
+        rec = self.ledger(problem_id)
+        return (
+            rec.state == "UNSOLVED"
+            and rec.spend_since_teach + SHARED_BATCH > rec.budget
+            and self.failed_exams(problem_id) >= EXAM_TRIES
+        )
 
     def known_unit(self, unit_id):
         """True for EVERY id ever born -- the birth rows are IMMORTAL (_T_GOAL 0x0B), pruned units included."""
@@ -480,11 +727,8 @@ class Ledger:
         before any write (Codex cp5 #5). `encoder` names the input encoder the units were built on and is
         stamped on every birth row (GAP4 verdict J2); the default is the taught text encoder.
 
-        P3 DISPOSITION: EXEMPT (owner: decision row D-702; date 2026-11-29),
-        expires 2026-12-31 (decision row D-716; moved from 2026-12-13 by the owner, 2026-12-05): the non-default `encoder` arm has no
-        production caller until GAP4 O1O7 verdict BUILD ORDER step 5 (= r11 section 12 step 6,
-        the grower.py admission body) binds it; step 6 must show both the UNSOLVED and SOLVED
-        arms or the keyword is deleted, not parked.
+        P3 DISPOSITION CLOSED, 2026-12-23 (A+B; was decision row D-702): grower.py's percept admission passes a
+        non-default `encoder`.
 
         `extra` ({unit_id: {field: value}}, optional; one-grower T3) adds fields to a unit's birth row
         (the percept admission's row digest, placement source and placement inputs). A field the row
@@ -541,6 +785,11 @@ class Ledger:
         problems and restarts, so `labels_by(records, "batch_id")` never merges two columns."""
         return max((r["batch_id"] for r in self.units()), default=-1) + 1
 
+    def problem_batches(self, problem_id):
+        """How many batches `problem_id` has had born on this lake (distinct batch ids in its immortal birth
+        rows): the problem's own batch ordinal for its next batch (G10 N39 B4)."""
+        return len({r["batch_id"] for r in self.units() if r["problem_id"] == problem_id})
+
     def next_unit_id(self):
         """One past the highest unit id in the immortal birth rows (pruned units included): a new
         source, loop, problem or process on this lake continues past every unit ever born, so no id
@@ -596,7 +845,7 @@ class Ledger:
         if not isinstance(row, dict):
             raise ValueError(f"record_event takes another owner's row, got {row!r}")
         row = fold_view(dict(row))  # SNAPSHOT, judged as the fold will see it (a subclass can lie)
-        if row.get("kind") in ("problem", "unit"):
+        if row.get("kind") in ("problem", "unit", BUDGET_RULE_KIND):  # the (n) marker: its own door
             raise ValueError(f"record_event takes another owner's row, got {row!r}")
         self._append_raw(row)
 
@@ -979,9 +1228,10 @@ def staged_pair_dphi(actor, episodes, pairs, unit=None, col=None):
 # ---- unit-source part 2: THE src column producer (DESIGN g3-unit-output-path r1 sec 4 + 11) ------
 COLUMN_RULE, COLUMN_L, COLUMN_F0 = "witness_lines_v1", 8, 0.5
 COLUMN_LABEL = "column by witness sensitivity (heuristic); L=8, f0=0.5 chosen, not derived"
-#: 11.7: bind_engine's caller-supplied non-zero projections are test-only; the column rule is the
-#: one src producer of a grown unit's feed column
-PROJECTIONS_TEST_ONLY = True
+#: 11.7's PROJECTIONS_TEST_ONLY (bind_engine's non-zero projections test-only) RETIRED 2026-12-15 by
+#: the F5 lift (f5-feed-column-lift-DESIGN-1215.md route c, A+B): a non-zero table is drawn by
+#: join_law_ordinal.v1 and recomputed at bind, and the live home refuses it at bind and at boot
+FEED_COLUMNS_LIVE_REFUSED = True
 
 
 def column_from_sensitivity(d, *, n, L=COLUMN_L, f0=COLUMN_F0, dale=None):
@@ -1134,21 +1384,24 @@ POSED_LICENCE = "posed-code licence (gate 10)"
 
 #: G3's seed block (SEEDS.md): every seed the loop hands a randomness stream stays inside it
 SEED_BLOCK = (9000, 10000)
-#: DATED 2026-12-05 (g3-growth-loop.md amendment (e); reviewers A and B): the join contrast's DECIDING block,
-#: the ONE named second block. It is accepted only when the join contrast's own caller passes it as
-#: `allowed_block`; every default stays G3's block, so G3's own arms still refuse it. No other block is accepted.
-JOIN_CONTRAST_BLOCK = (772000, 772064)
-JOIN_BOARD_CLAIM = {
+#: DATED 2026-12-15 (G10 prereg N39 B2, section 28, docs PR 92 db0d693d1; reviewers A and B, A's route): the
+#: G10 cap4d served-sitting RUN block. G10 run seeds (each a boot seed: learner, factory, home) are claimed
+#: inside it by later dated board lines. Accepted only where a caller names it (G10 hands it to `pose_taught`
+#: as `allowed_block`); every default stays G3's block, so G3's own callers refuse a G10 seed. The admission
+#: seed stays in SEED_BLOCK: make_admission refuses this block by name.
+G10_RUN_BLOCK = (880000, 881000)
+G10_BOARD_CLAIM = {
     "file": "memory/archive/sndl-board-live/SEEDS.md",
-    "line": 56,
-    "time": "2026-12-05T09:20Z",
-    "sha256": "209eb45596253df0ae4a2824b353fcef82c5b4ab79466a6064faf38e9d4baecd",
+    "line": 170,
+    "time": "2026-12-15T14:38:27Z",
+    "sha256": "3ff8fad7aaf714694b3badb3cb068e296102e47782763bef7661df9a89c2d5d6",
 }
 
 
 def seed_block(allowed_block=SEED_BLOCK):
-    """The [lo, hi) block a seed guard checks: G3's, or the one named second block. Anything else is refused."""
-    if allowed_block not in (SEED_BLOCK, JOIN_CONTRAST_BLOCK):
+    """The [lo, hi) block a seed guard checks: G3's, or G10's run block, by name. Anything else is
+    refused (the join contrast's block 772000-772063 closed unspent, 2026-12-23)."""
+    if allowed_block not in (SEED_BLOCK, G10_RUN_BLOCK):
         raise ValueError(f"REFUSED: {allowed_block!r} is not a registered seed block")
     return allowed_block
 
@@ -1164,17 +1417,329 @@ def candidate_stream_key(seed, problem_id, ordinal):
     return f"g9:candidate:{seed}:{problem_id}:{ordinal}"
 
 
-def make_admission(*, site, centre_um, density_per_mm2, seed, allowed_block=SEED_BLOCK):
+#: with MemoryError the closed list of a full machine: a fault of the machine, not of the brain
+MACHINE_ERRNO = (errno.ENOSPC, errno.EDQUOT, errno.ENOMEM)
+
+#: G3 memory units (docs/handoff/g3-memory-units-1228/DESIGN-1228.md, signed by A and B 2026-12-28): source name ->
+#: (the cell its units name, how the batch is chosen). "static" is today's stateless unit. "shuffled" scores
+#: against shuffled labels and "random" reads none; both are reported arms, never a null (its section 5).
+#: P3 DISPOSITION (2026-12-28): no live caller; expires 2027-02-28, then deleted unless a counted run keeps them.
+MEMORY_SOURCES = {
+    f"memory.{cell}{how and '.' + how}.v1": (cell, how)
+    for cell, hows in {
+        **dict.fromkeys(("alif", "autapse", "dendritic"), ("", "shuffled", "random")),
+        **dict.fromkeys(("lif", "autapse.cut", "dendritic.cut", "static"), ("",)),
+    }.items()
+    for how in hows
+}
+#: the closed list a memory source is posed on: 16 fillers (the pool alone holds the cue), 64 and 256
+MEMORY_GROWTH_PROBLEMS = ("i.S1C0.f16", "i.S1C0.f64", "i.S1C0.f256")
+MEMORY_TAUGHT = 64  # the source reads the problem's first 64 taught episodes
+MEMORY_WORDS = 3  # and tries every set of one to three of their words
+#: G3 growth fix (2026-12-23, plan r2 section 10): the pose settings, each off unless named.
+#: P3 DISPOSITION (reviewer C, 2026-12-23): `growth_fix`, join_law_ordinal.v3 and `attempt_first` are
+#: named in src only by the test instrument `instruments/growth_confirm.py`, no live caller, and
+#: `fixed_schedule` (reviewer D, 2026-12-23) only by G9's instruments `g9_arms` and `g9_screen`; expires
+#: 2027-03-31, then re-panelled for deletion unless the growth confirmation's verdict keeps them.
+GROWTH_FIXES = {
+    "source": (
+        *("column.v1", "column.random.v1", "column.shuffled.v1"),
+        # P3 DISPOSITION: as exam.v2 below
+        *("column.v2", "column.shuffled.v2", "column.shuffled.v3"),
+        # G9's arms A6 and A2 (instruments/g9_feed_controls.py), MATCHED_SOURCES below
+        *("column.random.v2", "unit.random.v1"),
+        *MEMORY_SOURCES,
+    ),
+    "restart": ("start_weights.v1",),
+    "check": ("four_refits.v1", "exam.v1", "exam.v2"),
+    "fit_epochs": range(1, 401),  # the exams only: the epochs of one attempt, each a new fit
+    "quiet": ("quiet.v1",),  # amendment (p) 13: posed_problem.QUIET_RULE, `gs.` problems only
+    "floor": ("floor99.v1",),  # amendment (p) 14: the first growth is FLOOR_UNITS, `gs.` only
+    # WIRING-NOTE-r2 (A+B 2026-12-27) step 1: training/many_brains.py teaches the trials, `gs.` only
+    # P3 DISPOSITION (2026-12-27): no live caller; expires 2027-02-28 unless a counted run uses it
+    # v2 = STEP-2-r2 (A+B 2026-12-27): the live attempts too, compared with the engine once a level
+    # v3 = STEP-3 (A+B): exams and commits too; ".checked" = the engine repeats everything, as a
+    # counted run needs
+    "core": ("many_brains.v1", "many_brains.v2", "many_brains.v3", "many_brains.v3.checked"),
+}
+CORE_V3 = ("many_brains.v3", "many_brains.v3.checked")
+CORE_EXAM_TEXTS = 16  # an exam's texts the engine reads again where it does not read them all
+FLOOR_UNITS = 99
+FLOOR_SOURCES = ("column.v2", "column.shuffled.v2", "column.shuffled.v3")
+#: random units matched to the batch "column.v1" would keep: by inputs per unit, or by firing.
+#: P3 DISPOSITION (2026-12-28): named in src only by G9's test instrument `g9_feed_controls`, no live
+#: caller; expires 2027-03-31, then re-panelled for deletion unless G9's campaign uses A2 or A6.
+MATCHED_SOURCES = ("column.random.v2", "unit.random.v1")
+#: the final ends of a problem whose first growth was taken out again, (p) 14 point 6
+FLOOR_UNDONE = "first growth undone by the brain"
+FLOOR_STOPPED = "first growth undone by a stop from outside"
+#: exam.v2 (amendment (p) 11): `gs.` problems only; `level_passed` is its rule
+#: P3 DISPOSITION (2026-12-26): no live caller; expires with exam.v1, 2027-03-31.
+EXAMS = ("exam.v1", "exam.v2")
+#: exam.v1 (g3-grow-on-failure-ROW-1223.md r3, A and B): failed attempts recorded just before each batch.
+#: P3 DISPOSITION (2026-12-23): `exam.v1`, `fit_epochs` and GF_PROBLEMS have no live caller; expires
+#: 2027-03-31, then re-panelled for deletion unless the row's own test keeps them.
+#: P3 DISPOSITION (2026-12-24): nor have amendment (p)'s marker, GS_PROBLEMS and their lesson limit; the
+#: same date, unless the shared-brain test or G10's exam keeps them.
+EXAM_TRIES = 4
+#: the pause reason when the bound lessons hold no further attempt (amendment (p) 7, reviewer B)
+LESSON_LIMIT = "lesson limit reached"
+#: exam.v1's other early end, named for (p) 4: eight trials without four failed exams on record
+TRIALS_DISCARDED = "trials discarded, too few failed exams on record"
+
+
+def level_passed(rights, fifth=False):
+    """exam.v2 on the attempts made at one level of units, oldest first (True: every exam text right):
+    True passed, False not, None: run another. Four always run; three must be right and the fourth, whose
+    reader is kept, one of them. `fifth` (a new problem on a set that exists already, never in growth):
+    when only the fourth was wrong, one more attempt decides. Any other attempt after the fourth raises."""
+    if len(rights) < EXAM_TRIES:
+        return None
+    only_fourth = fifth and tuple(rights[:EXAM_TRIES]) == (True, True, True, False)
+    if len(rights) > EXAM_TRIES:
+        if not only_fourth or len(rights) > EXAM_TRIES + 1:
+            raise ValueError(f"EXAM_LEVEL: {len(rights)} attempts at one level: {rights}")
+        return rights[-1]
+    if only_fourth:
+        return None
+    return rights[-1] and sum(rights) >= EXAM_TRIES - 1
+
+
+COLUMN_V2_WORDS = 8  # column.v2 tries 2**words - 1 sets
+COLUMN_TAU = 8.0  # the learner's PSP time constant, as `grown_source` hands trace_train
+
+
+def check_growth_fix(fix, problem):
+    """A pose's `growth_fix` block: some of GROWTH_FIXES' keys, each at a value named there."""
+    from snn_data_lake.readout.posed_problem import _need
+
+    _need(
+        type(fix) is dict
+        and fix
+        and all(k in GROWTH_FIXES and fix[k] in GROWTH_FIXES[k] for k in fix),
+        f"GROWTH_FIX_UNKNOWN: {fix!r} names a setting outside {GROWTH_FIXES}",
+    )
+    _need(
+        ("fit_epochs" in fix) == (fix.get("check") in EXAMS)
+        and type(fix.get("fit_epochs", 1)) is int,
+        "GROWTH_FIX_EXAM: an exam names its fit_epochs, a whole number, and nothing else does",
+    )
+    _need(
+        fix.get("check") != "exam.v2" or problem.id.startswith(SHARED_PREFIX),
+        f"GROWTH_FIX_EXAM_V2: exam.v2 is for {SHARED_PREFIX} problems only",
+    )
+    _need(
+        "quiet" not in fix or fix.get("check") in EXAMS and problem.id.startswith(SHARED_PREFIX),
+        f"GROWTH_FIX_QUIET: an early end is for {SHARED_PREFIX} problems under an exam only",
+    )
+    _need(
+        "floor" not in fix
+        or (fix.get("check") == "exam.v2" and fix.get("source") in FLOOR_SOURCES),
+        "GROWTH_FIX_FLOOR: a first growth of 99 units needs exam.v2 and column.v2 or its twins",
+    )
+    _need(
+        "core" not in fix or fix.get("check") == "exam.v2" and "quiet" not in fix,
+        "GROWTH_FIX_CORE: the training core teaches under exam.v2, without an early end",
+    )
+    _need(
+        "check" not in fix or problem.kind == "combo",
+        "GROWTH_FIX_CHECK: the refits hold out (R1, R2) cells, and the exam is a validation split "
+        "that is never taught; only a combo problem has either",
+    )
+    _need(
+        (fix.get("source") in MEMORY_SOURCES) == (problem.id in MEMORY_GROWTH_PROBLEMS),
+        f"GROWTH_FIX_MEMORY: a memory source and only it grows on {MEMORY_GROWTH_PROBLEMS}",
+    )
+
+
+def column_unit(on, ranks, unit_id, sign, n_out):
+    """The unit the column source makes for the input lines `on` of one text (its `ranks`): it fires only
+    when all their words are present."""
+    from snn_data_lake.growth.grown_code import GrownUnit, _psp
+    from snn_data_lake.readout.inseparable_problem import N_IN
+
+    window = max(ranks[i] for i in on) + 1
+    drive = [_psp(window - ranks[i], COLUMN_TAU) for i in on]
+    return GrownUnit(
+        unit_id,
+        tuple(1.0 if i in on else 0.0 for i in range(N_IN)),
+        sum(drive) - min(drive) / 2,
+        window,
+        sign,
+        (0.0,) * n_out,
+    )
+
+
+def column_batch(texts, labels, seed, problem_id, ordinal, count, kind, n_out, first_id=0):
+    """G3 growth fix 2: one batch of `count` units that share their word positions. A candidate batch
+    draws a random non-empty set of positions; its units are the word combinations met there in the
+    taught `texts` (random order, repeated to `count`), each firing only when all its words are
+    present. Of 20 candidates the one whose units' firing has the largest summed Eq. 6 contribution
+    to the centred taught labels is kept (the first on a tie); "column.random.v1" draws one and reads
+    no label; "column.shuffled.v1" scores against the labels shuffled once per seed. "column.v2" and
+    "column.shuffled.v2" (amendment (p) 12) draw no positions: their candidates are every non-empty set
+    once, small sets first, for at most eight words; "column.shuffled.v3" (amendment (p) 14) is that
+    twin with the labels shuffled afresh for every batch. MATCHED_SOURCES run "column.v1"'s search and
+    then replace the batch it keeps, reading the labels through one number only: "column.random.v2" (G9
+    A6) redraws the set of positions at the kept set's size, so every unit has as many inputs;
+    "unit.random.v1" (G9 A2) swaps each unit for one drawn from every word combination that fires on as
+    many taught texts, so an equal-pulse feed column drives the pool as strongly. The last unit is
+    inhibitory. Returns (units, unit-by-text evaluations), the search's cost as `trace_train`'s."""
+    from snn_data_lake.growth.candidate_lifecycle import contribution
+    from snn_data_lake.growth.grown_code import latency
+    from snn_data_lake.readout import inseparable_problem as ip
+    from snn_data_lake.readout.interaction_learning import text_features
+
+    ranks = [ip.ranks(t) for t in texts]
+    lines = [
+        sorted((i for i, v in enumerate(text_features(t, ip.N_IN)) if v), key=r.__getitem__)
+        for t, r in zip(texts, ranks, strict=True)
+    ]
+    m = len(lines[0])
+    if any(len(x) != m for x in lines):
+        raise ValueError(f"REFUSED: {problem_id}: the column source needs one word count per text")
+
+    def unit(n, positions, k):
+        on = [lines[n][j] for j in positions]
+        return column_unit(on, ranks[n], first_id + k, 1 if k < count - 1 else -1, n_out)
+
+    def fires(u):
+        return sum(latency(u, r, COLUMN_TAU) is not None for r in ranks)
+
+    every = kind in ("column.v2", "column.shuffled.v2", "column.shuffled.v3")
+    if (every or kind == "unit.random.v1") and m > COLUMN_V2_WORDS:
+        raise ValueError(f"COLUMN_V2_WORDS: {problem_id}: {m} words, at most {COLUMN_V2_WORDS}")
+    y = list(labels)
+    if kind in ("column.shuffled.v1", "column.shuffled.v2"):
+        y = random.Random(f"shuf:{seed}").sample(y, len(y))
+    if kind == "column.shuffled.v3":
+        y = random.Random(f"shuf:{seed}:{problem_id}:{ordinal}").sample(y, len(y))
+    names = sorted(set(y))
+    residual = [[float(v == c) - y.count(c) / len(y) for c in names] for v in y]
+    scored = {}
+
+    def score(u):
+        key = (u.w_in, u.threshold, u.window)
+        if key not in scored:
+            fired = [float(latency(u, r, COLUMN_TAU) is not None) for r in ranks]
+            scored[key] = contribution(fired, residual)
+        return scored[key]
+
+    def draw(rng, positions):
+        order = rng.sample(range(len(texts)), len(texts))
+        met = {}  # one text per word combination, in drawn order
+        for n in order:
+            met.setdefault(tuple(lines[n][j] for j in positions), n)
+        met = list(met.values())
+        return [unit(met[k % len(met)], positions, k) for k in range(count)]
+
+    key = candidate_stream_key(seed, problem_id, ordinal)
+    rng = random.Random(f"col:{key}")
+    best = None
+    tries = 1 if kind == "column.random.v1" else 2**m - 1 if every else 20
+    sets = (
+        [c for k in range(1, m + 1) for c in itertools.combinations(range(m), k)] if every else []
+    )
+    for n_try in range(tries):
+        positions = sets[n_try] if every else sorted(rng.sample(range(m), rng.randint(1, m)))
+        batch = draw(rng, positions)
+        total = 0.0 if tries == 1 else sum(map(score, batch))
+        if best is None or total > best[0]:
+            best = (total, batch, len(positions))
+    _, batch, size = best
+    if kind == "column.random.v2":
+        rng = random.Random(f"matched:{key}")
+        batch = draw(rng, sorted(rng.sample(range(m), size)))
+    if kind == "unit.random.v1":
+        rng, same = random.Random(f"matched:{key}"), {}
+        for positions in (c for k in range(1, m + 1) for c in itertools.combinations(range(m), k)):
+            for n in range(len(texts)):
+                u = unit(n, positions, 0)
+                same.setdefault(fires(u), {})[u.w_in, u.threshold, u.window] = u
+        batch = [
+            replace(rng.choice(list(same[fires(u)].values())), unit_id=u.unit_id, sign=u.sign)
+            for u in batch
+        ]
+    return batch, tries * count * len(texts)
+
+
+def memory_batch(episodes, labels, seed, problem_id, ordinal, count, kind, n_out, first_id=0):
+    """G3 memory units: one batch of `count` units of `kind` (MEMORY_SOURCES). The candidates are every set of
+    one to MEMORY_WORDS words of the taught `episodes`, each a unit with weight 1 on its words. A candidate's
+    score is the Eq. 6 contribution of its spike at the last turn to the centred labels, `column_batch`'s. The
+    `count` best are kept, ties in a seeded order; the last one is inhibitory. Returns (units, unit steps)."""
+    from snn_data_lake.growth.candidate_lifecycle import contribution
+    from snn_data_lake.growth.grown_code import GrownUnit, MemoryCell, latency
+    from snn_data_lake.growth.neuron_zoo import MemoryCells
+    from snn_data_lake.readout import inseparable_problem as ip
+
+    cell, how = MEMORY_SOURCES[kind]
+    words = sorted({w for turns in episodes for text, _ in turns for w in text.split()})
+    sets = [c for k in range(1, MEMORY_WORDS + 1) for c in itertools.combinations(words, k)]
+    key = candidate_stream_key(seed, problem_id, ordinal)
+    random.Random(f"mem:{key}").shuffle(sets)
+
+    def unit(chosen, uid, sign):
+        on = [ip._bucket(w) for w in chosen]
+        if (
+            cell == "static"
+        ):  # as they stand in a turn that holds them all, else in one of their own
+            turn = (t for turns in episodes for t, _ in turns if set(chosen) <= set(t.split()))
+            return column_unit(on, ip.ranks(next(turn, " ".join(chosen))), uid, sign, n_out)
+        w_in = tuple(float(i in on) for i in range(ip.N_IN))
+        return GrownUnit(uid, w_in, 1.0, 1, sign, (0.0,) * n_out, True, (MemoryCell(cell),), 1, 1)
+
+    evals = 0
+    if how != "random":
+        candidates = [unit(c, k, 1) for k, c in enumerate(sets)]
+        fired = [[] for _ in sets]
+        for turns in episodes:
+            if cell == "static":
+                ranks = ip.ranks(turns[-1][0])
+                spikes = {u.unit_id: latency(u, ranks, COLUMN_TAU) is not None for u in candidates}
+                evals += len(sets)
+            else:
+                cells = MemoryCells(candidates)
+                for text, role in turns:
+                    spikes = cells.step(text, role)
+                evals += len(sets) * len(turns)
+            for k, row in enumerate(fired):
+                row.append(float(spikes[k]))
+        y = list(labels)
+        if how == "shuffled":
+            y = random.Random(f"shuf:{key}").sample(y, len(y))
+        names = sorted(set(y))
+        residual = [[float(v == c) - y.count(c) / len(y) for c in names] for v in y]
+        score = [contribution(row, residual) for row in fired]
+        sets = [sets[k] for k in sorted(range(len(sets)), key=lambda k: -score[k])]
+    return [
+        unit(c, first_id + k, 1 if k < count - 1 else -1) for k, c in enumerate(sets[:count])
+    ], evals
+
+
+def make_admission(
+    *, site, centre_um, density_per_mm2, seed, allowed_block=SEED_BLOCK, per_problem_ledger=None
+):
     """The admission a GrowthLoop needs: G7's `place_labeled` with the campaign's site, centre and density (no
     defaults here: G4's Part B measures the density), each unit's role read off its Dale sign (E +1, I -1) so a
     role/sign disagreement cannot exist, then G7's gate. Returns admission(units, problem_id, batch_id, *,
     resolve_problem, known_unit) -> (labels, ticket). The labels are created and gated in ONE function, which is
     what G7's creation census requires; the ticket is consumed by `grown_code.admit_rows`. `seed` has no default
     and must lie in G3's block; the per-batch stream is the block-relative sum modulo the block width, so it
-    never leaves the block (a default 0 + batch 300 once reached a protected seed)."""
+    never leaves the block (a default 0 + batch 300 once reached a protected seed). With `per_problem_ledger`
+    (G10 N39 B4) the offset is the problem's own batch ordinal on that ledger instead of the ledger-global
+    batch id, so one admission seed gives one stream on any two ledgers (N37.2's common random numbers); the
+    default keeps the global offset."""
+    if allowed_block == G10_RUN_BLOCK:  # N39 B2 (lens A): run seeds boot; admission seeds never
+        raise ValueError("REFUSED: the admission seed stays in SEED_BLOCK, never the G10 run block")
     lo, hi = seed_block(allowed_block)
     if isinstance(seed, bool) or not isinstance(seed, int) or not lo <= seed < hi:
         raise ValueError(f"seed {seed!r} is outside the allowed block {lo}-{hi - 1}")
+
+    def offset(problem_id, batch_id):
+        if per_problem_ledger is None:
+            return batch_id
+        return per_problem_ledger.problem_batches(problem_id)
 
     def admission(units, problem_id, batch_id, *, resolve_problem, known_unit):
         labels = place_labeled(
@@ -1184,7 +1749,7 @@ def make_admission(*, site, centre_um, density_per_mm2, seed, allowed_block=SEED
             site=site,
             problem_id=problem_id,
             batch_id=batch_id,
-            seed=lo + (seed - lo + batch_id) % (hi - lo),
+            seed=lo + (seed - lo + offset(problem_id, batch_id)) % (hi - lo),
             roles=["E" if u.sign > 0 else "I" for u in units],
             centre_um=centre_um,
             density_per_mm2=density_per_mm2,
@@ -1238,6 +1803,8 @@ def _check_stop_rule(learner, stop_rule):
 class GrowthLoop:
     """One posed problem's grow-attempt loop (2.6)."""
 
+    shared = False  # `run` sets it: the ledger carries amendment (p)'s marker
+
     def __init__(
         self,
         learner,
@@ -1256,13 +1823,18 @@ class GrowthLoop:
         admission,
         resolve_problem,
         kept=None,
-        um_per_step=None,
+        wiring_record=None,
         after_admit=None,
         after_attempt=None,
         uncounted=False,
         stop_rule="box",
         presize=None,
+        attempt_first=False,
+        fixed_schedule=False,
+        served=False,
     ):
+        if Ledger._compose_parts(problem_id) is not None:  # G2 2.19.7 item 2: no G3 attempt
+            raise LedgerError(f"COMPOSE_NO_ATTEMPT: no grow-attempt loop runs on {problem_id!r}")
         # The refusal stays an UNBOUND call: a subclass override of require_ready cannot
         # license a loop (tests/test_growth_loop.py pins it). Exactly the base gate: every
         # canonical adapter -- bound or not -- goes through require_ready; since the E2d
@@ -1293,6 +1865,17 @@ class GrowthLoop:
             bool(diagnosis),
         )
         self.epochs, self.a_max, self.n_codes = int(epochs), int(a_max), int(n_codes)
+        # G3 amendment (m) r2 point 1: the ONE served branch, only with a served (`scorer_v1`) learner,
+        # diagnosis OFF (GATE10) and one scorer teach epoch per attempt
+        self.served = served is True
+        if self.served != (getattr(learner, "served", False) is True):
+            raise LedgerError(
+                "SERVED: a served loop needs a served learner, and a served learner a served loop"
+            )
+        if self.served and (self.diagnosis or self.epochs != 1):
+            raise LedgerError("SERVED: diagnosis is OFF and one attempt is one served epoch")
+        if self.served and presize is not None:  # `run` would take the served branch and drop it
+            raise LedgerError("SERVED: a served sitting takes no presize (G9 arm A5)")
         self.gate = gate if gate is not None else GrowthStop()
         self.solved_sink = (
             solved_sink  # called once per OPEN -> SOLVED transition (G6's scheduler gate)
@@ -1303,8 +1886,12 @@ class GrowthLoop:
         # grown cascade (2026-12-05): kept() -> the unit ids their sleep review KEPT; a batch with links refuses
         # without it (no row kind records "kept" for a grown unit yet; binding it is owed with PR 31 / T6)
         self.kept = kept
-        self.um_per_step = (
-            um_per_step  # the wiring record's ONE value for the delay rule (reviewer D)
+        # the delay rule's value and its tag, both from the ONE wiring record (reviewer D; 1222)
+        # P3 DISPOSITION (reviewer D, landing batch 5, 2026-12-22): dormant, no src caller passes
+        # `wiring_record` until G3's attachment arms do (specs/022 T112); expires 2027-03-31, then
+        # re-panelled for deletion. It keeps growth/wiring_prior reachable without a live use.
+        self.um_per_step, self.um_per_step_source = (
+            (None, None) if wiring_record is None else wiring_um_per_step(wiring_record)
         )
         # one-grower T6c: the grower's taught guard 2, called right after the learner's admit with
         # (loop, units, the segment before); None on a bare loop (tests only)
@@ -1313,6 +1900,7 @@ class GrowthLoop:
         # the attempt row is written; False = the trial was discarded. None: no held problem named
         self.after_attempt = after_attempt
         self.before_attempt = None  # set by the grower beside after_attempt: the trial opens here
+        self.before_end = None  # set there too: the last full read of old answers (row G11)
         # set by the grower (A+B 2026-12-06 00:39Z): called once a solve is final (after the commit,
         # if any) and BEFORE the attempt row; writes the solve snapshot of the held items
         self.on_solve = None
@@ -1335,6 +1923,27 @@ class GrowthLoop:
         if presize is not None and self.diagnosis:  # A0's a_max terminals have no presized twin
             raise ValueError("presize runs with diagnosis off (a counted pose, gate 10)")
         self.presize, self._presizing = presize, False
+        # row G9 "The brain attempts with its weights. On failure, G3's loop grows" (reviewer B
+        # 2026-12-23): with diagnosis off the loop below grows before its first attempt. True = one
+        # attempt before any growth step, once per problem lifetime (A5: after its presize, one more
+        # attempt, so the arms' teaching caps stay equal). False: today's order, unchanged.
+        if type(attempt_first) is not bool or (attempt_first and self.diagnosis):
+            raise ValueError("attempt_first is a bool and runs with diagnosis off")
+        self.attempt_first = attempt_first
+        # G9 (reviewers A to D 2026-12-23, sign-off text S4): True = every attempt its budgets allow runs. A
+        # passed check is written on the attempt's row (`passed`) and ends nothing: the row is not a
+        # solve, and the learner is told of none, so its reader goes on as an unsolved one. False: off.
+        if type(fixed_schedule) is not bool or (fixed_schedule and (self.diagnosis or self.served)):
+            raise ValueError("fixed_schedule is a bool and runs with diagnosis off, never served")
+        self.fixed_schedule = fixed_schedule
+        # exam.v1: growth only on EXAM_TRIES failed exams recorded just before it (`_grow` checks)
+        fix = getattr(learner, "growth_fix", dict)()
+        self.exam, self.four = fix.get("check") in EXAMS, fix.get("check") == "exam.v2"
+        self.floor = fix.get("floor")
+        if self.exam and (self.diagnosis or presize is not None):
+            raise ValueError("GROWTH_FIX_EXAM: runs with diagnosis off and without a presize")
+        if self.exam and self.fixed_schedule:
+            raise ValueError("EXAM_FIXED_SCHEDULE: exam.v1 is posed without fixed_schedule")
 
     def _may_grow(self, rec):
         self.gate.observe_problem(
@@ -1348,6 +1957,12 @@ class GrowthLoop:
 
     def _grow(self):
         """True when one whole batch was admitted; False when the source had none to give (Codex cp5 #4)."""
+        filling = self.ledger._filling(self.problem_id)
+        if self.exam and not filling and self._failed_exams() < EXAM_TRIES:
+            raise LedgerError(
+                f"EXAM_NO_FAILURE: problem {self.problem_id!r}: {self._failed_exams()} failed exams on "
+                f"record since its last batch; a batch needs {EXAM_TRIES}"
+            )
         _check_stop_rule(self.learner, self.stop_rule)  # B (19:33Z): and right before any admission
         if self.ledger.unsettled(self.problem_id):
             raise LedgerError(
@@ -1382,9 +1997,31 @@ class GrowthLoop:
                 )
                 labels = list(labels)
                 check_wiring(
-                    units, labels, self.ledger.birth_records(), self.kept, self.um_per_step
+                    units,
+                    labels,
+                    self.ledger.birth_records(),
+                    self.kept,
+                    self.um_per_step,
+                    self.um_per_step_source,
                 )
-                self.ledger.record_units(units, labels, self.problem_id, batch_id)  # write-ahead
+                hook = getattr(self.learner, "birth_extra", None)  # G3 O4: the pose's scope stamp
+                stamp = (hook(units) if hook is not None else None) or {}
+                extra = {
+                    u.unit_id: {
+                        **stamp.get(u.unit_id, {}),
+                        # a linked unit's row names its um_per_step's source
+                        **(
+                            {"um_per_step_source": self.um_per_step_source}
+                            if u.pre and not u.cell
+                            else {}
+                        ),
+                    }
+                    for u in units
+                    if (u.pre and not u.cell) or stamp
+                }
+                self.ledger.record_units(  # write-ahead
+                    units, labels, self.problem_id, batch_id, extra=extra or None
+                )
         except (LedgerError, ValueError):  # UnitLabelRefused is a ValueError
             self._pay_search(
                 evals, report
@@ -1396,6 +2033,8 @@ class GrowthLoop:
             return False
         self._mark_run()
         tag = {"presized": True} if self._presizing else {}
+        if self.floor and (filling or not self.ledger.ledger(self.problem_id).spend_units):
+            tag["floor"] = self.floor
         self.ledger.record_spend(self.problem_id, len(units), evals=evals, **report, **tag)
         before = tuple(self.learner.segment)
         self.learner.admit(
@@ -1426,6 +2065,22 @@ class GrowthLoop:
             )
         return True
 
+    def _undone(self):
+        """Amendment (p) 14 point 6: how the first growth was taken out again, or None."""
+        from snn_data_lake.growth.grower import TRIAL_KIND
+
+        if not self.floor:
+            return None
+        born = [r for r in self.ledger.units() if r["problem_id"] == self.problem_id][:1]
+        for r in self.ledger.events() if born else ():
+            if r.get("kind") == TRIAL_KIND and born[0]["unit_id"] in r["unit_ids"]:
+                stopped = r["reason"].startswith("unfinished trial")
+                return FLOOR_STOPPED if stopped else FLOOR_UNDONE
+        return None
+
+    def _failed_exams(self):
+        return self.ledger.failed_exams(self.problem_id)
+
     def _mark_run(self):
         """The run row is written at a run's FIRST journal write, never at its start: a run that journals
         nothing (a refusal before any write) is no run, so the next one is not a retry (2.6)."""
@@ -1442,35 +2097,51 @@ class GrowthLoop:
         """One attempt; a solve durably saves (P4d) before the optional sink is told."""
         if self.before_attempt is not None:
             self.before_attempt(self)
-        solved = bool(self.learner.attempt(self.epochs))
+        epochs = self.epochs
+        if self.shared:  # (p) 9: an attempt that a stop cut is finished, never replaced
+            epochs = self.learner.epochs_due(self.ledger.ledger(self.problem_id).attempts, epochs)
+        solved = bool(self.learner.attempt(epochs))
+        if self.four:  # exam.v2: a right attempt solves only as its level's fourth
+            solved = bool(level_passed([*self.ledger._level_rights(self.problem_id), solved]))
         if self.after_attempt is not None and not self.after_attempt(self, self.epochs, solved):
             return False  # the trial was discarded: no attempt row (its trial row holds the epochs)
+        passed = {"passed": solved} if self.fixed_schedule else {}
+        solved = solved and not self.fixed_schedule
         if solved and self.on_solve is not None:
             self.on_solve(self)  # the first thing written at the solve, learning off
         self._mark_run()
-        self.ledger.record_attempt(self.problem_id, solved, self.epochs, **self._band_row())
+        check = getattr(self.learner, "last_check", None)  # growth_fix check: what decided it
+        self.ledger.record_attempt(
+            self.problem_id,
+            solved,
+            self.epochs,
+            **self._band_row(),
+            **passed,
+            **({} if check is None else {"check": check}),
+        )
         if solved:
             # P4d save-on-solve, durable BEFORE the sink is told (a sleep that runs finds its save
             # row in the lake whatever the optional, default-None scheduler gate does). unit_ids are
             # IDs ONLY -- the IMMORTAL birth rows carry the weights (P4b: no second store); the fold
             # supplies the accounting sleep's prune/save decision reads.
-            rec = self.ledger.ledger(self.problem_id)
-            self.ledger.record_sleep_save(
-                {
-                    "problem_id": self.problem_id,
-                    "unit_ids": [
-                        r["unit_id"]
-                        for r in self.ledger.units()
-                        if r["problem_id"] == self.problem_id
-                    ],
-                    "spend_units": rec.spend_units,
-                    "attempts": rec.attempts,
-                }
-            )
+            self._save_on_solve()
             self._tell_solved()
         if solved and self.solved_sink is not None:
             self.solved_sink(self.ledger.ledger(self.problem_id))
         return solved
+
+    def _save_on_solve(self):
+        rec = self.ledger.ledger(self.problem_id)
+        self.ledger.record_sleep_save(
+            {
+                "problem_id": self.problem_id,
+                "unit_ids": [
+                    r["unit_id"] for r in self.ledger.units() if r["problem_id"] == self.problem_id
+                ],
+                "spend_units": rec.spend_units,
+                "attempts": rec.attempts,
+            }
+        )
 
     def _tell_solved(self):
         """Readout widening law R1 (2026-12-05): the learner's adapter is told of the solve AFTER the
@@ -1484,10 +2155,20 @@ class GrowthLoop:
         from snn_data_lake.growth.batch_reconciler import reconcile_batches
 
         reconcile_batches(self.ledger, self.problem_id)
-        rec = self.ledger.open_problem(self.problem_id, self.n_codes)
+        rec = self.ledger.open_problem(self.problem_id, self.n_codes, exam=self.exam)
+        if self.served:
+            return self._run_served(rec)
         if not rec.open:
             if rec.state == "SOLVED":  # a crash between the ledger's SOLVED row and the posed
+                if self.ledger.flat_rule() == FLAT_SHARED_RULE and not any(  # (p) 9
+                    r.get("kind") == "sleep_save" and r["problem_id"] == self.problem_id
+                    for r in self.ledger.events()
+                ):
+                    self._save_on_solve()
                 self._tell_solved()  # "solved" event: told again here (the event is idempotent)
+                if self.exam:  # rule 6: a later wrong answer is recorded, nothing else
+                    late = {"kind": "solved_exam", "problem_id": self.problem_id}
+                    self.ledger.record_event({**late, **self.learner.exam()})
             return rec
         if self.diagnosis and self.learner.diagnose(**self._diag_kw()) == "DATA":
             self.ledger.set_state(self.problem_id, "CONTRADICTORY", **self._report())
@@ -1499,7 +2180,13 @@ class GrowthLoop:
                 f"G9_A5_PRESIZE_PARTIAL: problem {self.problem_id!r} holds {rec.spend_units} of its "
                 f"presize {self.presize} units; the arm's row is void"
             )
+        self.shared = self.ledger.flat_rule() == FLAT_SHARED_RULE
         if (
+            self.shared
+        ):  # amendment (p) 9 replaces the retry rule: a cut run goes on, an end is final
+            if self.ledger.run_ended(self.problem_id):
+                return rec
+        elif (
             rec.runs_this_budget > 0
         ):  # read BEFORE any write of this run: `rec` is the replayed ledger
             # a retry (a run already started under this budget, spent or not): no new teaching, so no fresh
@@ -1509,19 +2196,47 @@ class GrowthLoop:
             return self._paused()
         if self.presize is not None:
             return self._run_presized(rec)
+        if self.attempt_first and rec.attempts == 0 and not self.exam:
+            _check_stop_rule(self.learner, self.stop_rule)
+            if self._attempt():
+                return self.ledger.ledger(self.problem_id)
+            if self.stop:
+                return self._paused()
         idle = 0
         while True:
             # B (19:33Z): the stop/out_band pairing is re-checked at every pass, not only at
             # construction (a population switched ON before its first admission is refused here)
             _check_stop_rule(self.learner, self.stop_rule)
+            undone = self._undone()
+            if undone:  # by a stop: the pose has just retired the units
+                return self._paused(undone)
             rec = self.ledger.ledger(self.problem_id)
+            tries, filling = 0, self.ledger._filling(self.problem_id)
+            while self.exam and not filling and self._failed_exams() < EXAM_TRIES:
+                if tries == 2 * EXAM_TRIES:  # discarded trials leave no failed exam on record
+                    return self._paused(TRIALS_DISCARDED)
+                tries += 1
+                due = self.epochs
+                if self.shared:
+                    due = self.learner.epochs_due(self.ledger.ledger(self.problem_id).attempts, due)
+                if not self.learner.lessons_left(due):
+                    return self._paused(LESSON_LIMIT)
+                if self._attempt():
+                    return self.ledger.ledger(self.problem_id)
+                undone = self._undone()
+                if self.stop or undone:
+                    return self._paused(undone)
             kind = self._diagnose() if (self.gated and self.diagnosis) else "CAPACITY"
             if kind == "DATA":
                 self.ledger.set_state(self.problem_id, "CONTRADICTORY", **self._report())
                 return self.ledger.ledger(self.problem_id)
             if kind in GROWTH_KINDS or kind == CAPACITY_IN_BAND:
                 if not self._may_grow(rec):
-                    return self._paused()
+                    if not filling:
+                        return self._paused()
+                    self.ledger.new_teaching(self.problem_id)  # (p) 14 point 4: only here
+                    continue
+                getattr(self.learner, "between_batches", lambda: None)()
                 if not self._grow():
                     return self._paused()
                 idle = 0
@@ -1542,6 +2257,10 @@ class GrowthLoop:
                     )
                     return self.ledger.ledger(self.problem_id)
                 idle += 1
+            if self.exam:  # the new batch's attempts are the ones above
+                if self.stop:  # set while the batch was drawn: the run ends with it
+                    return self._paused()
+                continue
             if self._attempt():
                 return self.ledger.ledger(self.problem_id)
             if self.stop:  # amendment (i): the grower's early stop on refused trials
@@ -1557,7 +2276,8 @@ class GrowthLoop:
                         return self._paused()  # source_dry names it "source exhausted"
             finally:
                 self._presizing = False
-        for _ in range(int(rec.budget // self.batch)):
+        first = self.attempt_first and rec.attempts == 0
+        for _ in range(int(rec.budget // self.batch) + first):
             _check_stop_rule(self.learner, self.stop_rule)
             if self._attempt():
                 return self.ledger.ledger(self.problem_id)
@@ -1565,7 +2285,39 @@ class GrowthLoop:
                 break
         return self._paused()
 
+    def _run_served(self, rec):
+        """G3 (m) r2-r4: a sealed sitting's loop. No trial (no `_held` entry), no growth before one served
+        epoch, no retry. A served solve writes an attempt row with `solved` False and `served_solved`
+        True, then state SOLVED_SERVED (open stays True): no on_solve, no save row, no solved event, no
+        sink. The scorer's spent/done reaching an attempt writes CLOSED_SERVED and no attempt row."""
+        pid = self.problem_id
+        if self.before_attempt is not None or self.after_attempt is not None:
+            raise LedgerError("SERVED: no trial opens on a served sitting ((m) r4 R1')")
+        if not rec.open or rec.runs_this_budget > 0:
+            raise LedgerError(f"SERVED: {pid!r} was already run on this home ((n) N9: no retry)")
+        self._ran, self.source_dry, self.stop = False, False, False
+        while True:
+            if self.learner.has_served_epoch():  # (m) r4 R3': no draw before one served epoch
+                _check_stop_rule(self.learner, self.stop_rule)
+                if not self._may_grow(self.ledger.ledger(pid)) or not self._grow():
+                    return self._paused()
+            try:
+                solved = bool(self.learner.attempt(1))
+            except SittingClosed:
+                self.ledger.set_state(pid, "CLOSED_SERVED")
+                return self.ledger.ledger(pid)
+            self._mark_run()
+            if solved:
+                self.ledger.record_attempt(pid, False, 1, served_solved=True, **self._band_row())
+                self.ledger.set_state(pid, "SOLVED_SERVED")
+                return self.ledger.ledger(pid)
+            self.ledger.record_attempt(pid, False, 1, **self._band_row())
+            if self.stop:
+                return self._paused()
+
     def _report(self):
+        if self.before_end is not None:
+            self.before_end()
         report = {} if self.terminal_report is None else dict(self.terminal_report())
         report.update(self._band_row())
         return report
@@ -1617,21 +2369,24 @@ class GrowthLoop:
             row["band_read"] = dict(self.band_reads[-1])
         return row
 
-    def _paused(self):
+    def _paused(self, reason=None):
         report, rec = self._report(), self.ledger.ledger(self.problem_id)
         if report.get("concurrent_discards") and rec.spend_since_teach + self.batch > rec.budget:
             # A+B 2026-12-06: a concurrent discard spends budget (ticket consumed, spend row
             # stands), so a budget run out with any of them never reads as a plain UNSOLVED
             report["reason"] = BUDGET_UNDER_CONCURRENCY
+        if reason is not None:
+            report["reason"] = reason
         self.ledger.set_state(self.problem_id, "UNSOLVED", **report)
         return self.ledger.ledger(self.problem_id)
 
 
 #: The posed path's CLOSED identity allow-list: named registered problems only (never "any Problem", no
-#: generated or unregistered problem). ii.xor and ii.twin are the original two; ii.xor stays listed with its
+#: unregistered problem; generated ids only through GeneratedGrowthAdapter under G3 amendment (l), 2026-12-15). ii.xor and ii.twin are the original two; ii.xor stays listed with its
 #: C16 finding (its witness is not expressible as first-crossing units: REFUSED, unread in G3). c1d entered
 #: 2026-12-05 (reviewers A+B) on its C16 pass (g3-c16-port-control-1205.md). ACCEPTANCE IS NOT SOLVABILITY:
 #: C16 passed with the stack OFF; whether the stacked learner solves c1d on the posed path is unmeasured.
+#: red-7 (2026-12-21): "growable" is not a posed need; canonical-adapter-problems-1205.md re-label
 CANONICAL_PROBLEMS = ("ii.xor", "ii.twin", "c1d")
 #: branch K sec 5: a CAPACITY_IN_CONE read licenses no admission until held silence is checked there
 CONE_ADMISSION_WITHHELD = (
@@ -1672,10 +2427,8 @@ def _cone_kind_to_loop(diagnosis):
 #: the posed side's line-set ops (readout widening law R1). Read from readout/posed_problem.py, where
 #: the posed path owner declares them when the ops exist; until then nothing is emitted (the op would
 #: be refused by the posed source's validation and close a solve that is otherwise good).
-#: DATED P3 ROW (A, 2026-12-05 18:37Z): `emit_solved` is switched off and `held_items` has no
-#: production caller until the posed side's ops and `PosedActor.read_held` land; owner of that
-#: wire: the steps 6-8 thread (posed_problem.py, PR 30); reason "awaiting the posed line-set ops";
-#: dated 2026-12-05, expires 2026-12-31, then re-panelled for deletion (P3).
+#: The dated P3 row of 2026-12-05 ("awaiting the posed line-set ops") is CLOSED, 2026-12-23 (A+B):
+#: posed_problem.py declares LINE_SET_OPS and has `PosedActor.read_held`.
 def _line_set_ops():
     from snn_data_lake.readout import posed_problem
 
@@ -1708,11 +2461,86 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
     # `actors`: a posed trial's registry (the adapter's `held_items_of`); None = the committed one
     actor = (owner._g9_actors if actors is None else actors)[problem.id]
     (epoch,) = problem.teach_epochs(seed, 1)
-    return tuple(
-        actor.read_held([[turn.text, turn.role, None] for turn in episode], pool=pool, **kw)
-        == episode[-1].label
-        for episode in epoch
+    if getattr(owner, "_practice_rest", None) is None:
+        kw["snap"] = actor.snapshot()  # one for every read: each leaves the actor as it found it
+    right = []
+    for episode in epoch:
+        turns = [[turn.text, turn.role, None] for turn in episode]
+        right.append(actor.read_held(turns, pool=pool, **kw) == actor.newest_label(episode))
+        practice_rest(owner)
+    return tuple(right)
+
+
+def practice_rest(owner, long=False):
+    """Night practice in pieces (`shared_home.Pieces`) may stop here for a tick. Else nothing.
+    `long`: what was just done took seconds, not one lesson's time, so the piece ends here."""
+    stop = getattr(owner, "_practice_rest", None)
+    if stop is not None:
+        stop(long)
+
+
+def _pose_batch(ledger, problem_id, named):
+    """The lifetime batch a feed law must be drawn at (reviewer D, 2026-12-21): the problem's pose
+    rows fix it; rows that disagree are refused by name (no first or last wins); no row leaves the
+    binder's `named` batch."""
+    from snn_data_lake.growth.grower import POSE_KIND
+    from snn_data_lake.readout.posed_problem import _need
+
+    rows = [
+        r
+        for r in ledger.events()
+        if r.get("kind") == POSE_KIND and r.get("problem_id") == problem_id
+    ]
+    _need(
+        all("batch" in r for r in rows),
+        f"FEED_LAW_BATCH_ROWS: a pose row of {problem_id} names no batch (reviewer D r3)",
     )
+    batches = {r["batch"] for r in rows}
+    _need(
+        len(batches) <= 1,
+        f"FEED_LAW_BATCH_ROWS: {problem_id}'s pose rows disagree on the batch {sorted(batches)}",
+    )
+    return batches.pop() if batches else named
+
+
+def _check_o4_scope(owner, problem_id, scope, *, served):
+    """G3 O4 bind refusals for a declared TRAIN scope (O4_SCOPE_REFUSED, by name)."""
+    from snn_data_lake.readout.posed_problem import _need
+
+    def ids(v):
+        return type(v) is list and all(type(x) is str and x for x in v) and v == sorted(set(v))
+
+    _need(not served, "O4_SCOPE_REFUSED: a served adapter declares no scope")
+    _need(owner._g9_port_mode, "O4_SCOPE_REFUSED: a scope needs a multi-problem port Brain")
+    _need(not owner._g9_on_live_home(), "O4_SCOPE_REFUSED: never on the live home")
+    _need(
+        type(scope) is dict
+        and set(scope) <= {"train", "served"}
+        and "train" in scope
+        and all(ids(v) for v in scope.values()),
+        f"O4_SCOPE_REFUSED: malformed scope {scope!r} (sorted unique str lists 'train', 'served')",
+    )
+    _need("served" in scope, "O4_SCOPE_REFUSED: the served list is declared (empty if none)")
+    _need(
+        problem_id in scope["train"], f"O4_SCOPE_REFUSED: the owner {problem_id!r} is not in train"
+    )
+    solved = [
+        p
+        for p in (*scope["train"], *scope["served"])
+        if p in owner._g9_actors and owner._g9_actors[p].reader.solved is not None
+    ]
+    _need(not solved, f"O4_SCOPE_REFUSED: declared ids already solved {solved}")
+
+
+def held_problem(problem, seed):
+    """A solved problem as another posed problem holds it: `grower.Held` over the held read (cold,
+    learning off) and its distinct taught texts, the silent check on. It needs no posed loop, so a
+    fresh process can hold a problem that an earlier one solved."""
+    from snn_data_lake.growth.grower import Held
+
+    (epoch,) = problem.teach_epochs(seed, 1)
+    texts = tuple(dict.fromkeys(turn.text for episode in epoch for turn in episode))
+    return Held(lambda state: state.held_items_of(problem, seed), texts, True, (problem.id, seed))
 
 
 class CanonicalGrowthAdapter:
@@ -1726,6 +2554,12 @@ class CanonicalGrowthAdapter:
     reads through the durable retention_final row.
     """
 
+    served = False  # G3 (m): only ServedGrowthAdapter serves
+    last_check = None  # growth_fix check: the last attempt's {"validation", "refits"}
+    lesson_notes = (
+        None  # (p) 9: called once per attempt; what it returns is told every lesson reached
+    )
+
     _MISSING = (
         "grown-reader/admission",
         "retention_select",
@@ -1733,16 +2567,31 @@ class CanonicalGrowthAdapter:
         "cold restore/Brain integration",
     )
 
+    @staticmethod
+    def _identity_check(problem):
+        """Refuses anything but one of the CANONICAL_PROBLEMS objects (the closed identity list; the
+        raise line is byte-pinned, tests/test_taught_problems_home.py SITE_ADAPTER); returns the problem
+        the adapter keeps."""
+        from snn_data_lake.readout import taught_problems as tp
+
+        if type(problem) is not tp.Problem or not any(
+            problem is tp.PROBLEMS[pid] for pid in CANONICAL_PROBLEMS
+        ):
+            raise ValueError("registered ii.xor/ii.twin/c1d problem required")
+        return problem
+
     def __init__(self, learner, problem, *, seed, allowed_block=SEED_BLOCK):
         # Check the namespace BEFORE any Problem access or schedule RNG.
         lo, hi = seed_block(allowed_block)
         if type(seed) is not int or not lo <= seed < hi:
-            raise ValueError("canonical seed must be an exact int in SEED_BLOCK")
+            raise ValueError(
+                f"canonical seed must be an exact int in its seed block {lo}-{hi - 1} "
+                "(SEED_BLOCK unless a named block is passed)"
+            )
 
         from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
         from snn_data_lake.readout import _IXN_INTENTS
         from snn_data_lake.readout import inseparable_problem as ip
-        from snn_data_lake.readout import taught_problems as tp
         from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
         from snn_data_lake.readout.taught_problems import Reader
 
@@ -1758,17 +2607,19 @@ class CanonicalGrowthAdapter:
             raise ValueError("canonical post time required")
         if tuple(learner.responses) != tuple(_IXN_INTENTS):
             raise ValueError("canonical response order required")
-        if type(problem) is not tp.Problem or not any(
-            problem is tp.PROBLEMS[pid] for pid in CANONICAL_PROBLEMS
-        ):
-            raise ValueError("registered ii.xor/ii.twin/c1d problem required")
+        problem = self._identity_check(problem)
 
         reader = Reader(learner, history=False)
+        if self.served:  # G3 (m) r3 R2: no item of the problem; the set is filled from the wire
+            self.learner, self.problem, self.seed = learner, problem, seed
+            self._reader, self._texts, self._labels, self._episodes = reader, (), (), ()
+            self.last_diagnosis = None
+            return
         epochs = list(problem.teach_epochs(seed, 1))
         if len(epochs) != 1:
             raise ValueError("one canonical construction epoch required")
         epoch = epochs[0]
-        texts = tuple(reader.text(episode) for episode in epoch)
+        texts = tuple(self._item_text(reader, episode) for episode in epoch)
         labels = tuple(episode[-1].label for episode in epoch)
         if (
             not texts
@@ -1783,25 +2634,79 @@ class CanonicalGrowthAdapter:
         self._episodes = tuple(tuple((t.text, t.role) for t in episode) for episode in epoch)
         self.last_diagnosis = None
 
+    @staticmethod
+    def _item_text(reader, episode):
+        """The text that names one taught item."""
+        return reader.text(episode)
+
     @classmethod
     def for_brain(
-        cls, owner, problem, *, factory, teach_schedule, projections, allowed_block=SEED_BLOCK
+        cls,
+        owner,
+        problem,
+        *,
+        factory,
+        teach_schedule,
+        projections,
+        allowed_block=SEED_BLOCK,
+        scope=None,
+        feed_law=None,
+        lifetime_batch=None,
+        growth_fix=None,
     ):
-        """Bind the actual canonical owner, never a lookalike or a second learner."""
+        """Bind the actual canonical owner, never a lookalike or a second learner. `scope` (G3 O4):
+        a TRAIN pose's declared scope on a port Brain (see bind_engine)."""
         adapter = cls(owner.brain._ixn, problem, seed=factory["seed"], allowed_block=allowed_block)
-        adapter.bind_engine(owner, factory, teach_schedule, projections)
+        adapter.bind_engine(
+            owner,
+            factory,
+            teach_schedule,
+            projections,
+            scope=scope,
+            feed_law=feed_law,
+            lifetime_batch=lifetime_batch,
+            growth_fix=growth_fix,
+        )
         return adapter
 
-    def bind_engine(self, owner, factory, teach_schedule, projections):
+    def bind_engine(
+        self,
+        owner,
+        factory,
+        teach_schedule,
+        projections,
+        *,
+        scope=None,
+        feed_law=None,
+        lifetime_batch=None,
+        growth_fix=None,
+    ):
         """Freeze supplied schedules/routing in the existing typed factory carrier.
 
         No schedule or projection is generated here. Births remain G3/G7 rows
         written before installation, through the existing lake writer.
+
+        `scope` (G3 O4, o4-scoped-train-DESIGN-1215.md r0): {"train": [ids], "served": [ids]}, sorted
+        unique str lists, the owner in "train"; frozen into the binding config (the sha covers it).
+        Every birth of this pose is then stamped with the owner plus the declared ids still unsolved
+        (`birth_extra`). Refused (O4_SCOPE_REFUSED) off a port Brain, on the live home, on a served
+        adapter, malformed, without the owner, or naming an id solved at bind. None: unchanged.
+
+        `feed_law` (F5 lift, f5-feed-column-lift-DESIGN-1215.md route c): a non-zero feed table
+        carries a join_law_ordinal.v1 block, frozen into the binding config and RECOMPUTED here
+        (feed_readout.check_feed_law); no block = every column zero. Non-zero columns are refused on
+        the live home (FEED_COLUMN_LIVE, fail-closed) and on a served adapter. The block's batch is
+        pinned to the problem's lifetime batch (reviewer D2, 2026-12-21): the ledger's taught_pose
+        row when the problem has one, else `lifetime_batch` (pose_taught passes its own); a block
+        with neither is refused (FEED_LAW_BATCH).
+
+        `growth_fix` (G3 growth fix, 2026-12-23): `check_growth_fix`'s block, frozen into the binding
+        config; refused on the live home and on a served adapter. None: unchanged.
         """
         from snn_data_lake.engine.brain import Brain
         from snn_data_lake.instruments.joint_mask_search import RetentionSets
         from snn_data_lake.readout import taught_problems as tp
-        from snn_data_lake.readout.posed_problem import _need, posed_source
+        from snn_data_lake.readout.posed_problem import SCORER_V1, _need, posed_source
 
         _need(
             type(owner) is Brain and owner.brain._ixn is self.learner,
@@ -1816,20 +2721,35 @@ class CanonicalGrowthAdapter:
             factory["population_origin"] == "born",
             "growth adapter requires admitted population origin",
         )
-        _need(
-            type(teach_schedule) is tuple
-            and teach_schedule
-            and all(type(epoch) is tuple and epoch for epoch in teach_schedule),
-            "pre-frozen teaching schedule required",
-        )
-        _need(
-            all(
-                type(episode) is tuple and episode and all(type(t) is tp.Turn for t in episode)
-                for epoch in teach_schedule
-                for episode in epoch
-            ),
-            "registered teaching turns required",
-        )
+        if self.served:  # G3 (m) r3 R4: the scorer_v1 schedule this adapter was built with
+            _need(
+                teach_schedule is self._schedule,
+                "SERVED: the scorer_v1 schedule the adapter was built with",
+            )
+            _need(
+                self.problem.id not in owner._g9_actors,
+                "SERVED: scorer_v1 binds an id never bound on this home",
+            )
+            _need(  # N39 B3 (design r2 D2'): a fresh served actor joins the population holding nothing
+                not owner._g9_port_mode
+                or factory["units"] == factory["attachments"] == factory["birth_rows"] == [],
+                "SERVED: a served factory on a port Brain holds no units, attachments or birth_rows",
+            )
+        else:
+            _need(
+                type(teach_schedule) is tuple
+                and teach_schedule
+                and all(type(epoch) is tuple and epoch for epoch in teach_schedule),
+                "pre-frozen teaching schedule required",
+            )
+            _need(
+                all(
+                    type(episode) is tuple and episode and all(type(t) is tp.Turn for t in episode)
+                    for epoch in teach_schedule
+                    for episode in epoch
+                ),
+                "registered teaching turns required",
+            )
         _need(factory["arm"] != "RSTDP_BRAIN_SHUF", "shuffle schedule remains unbound")
         _need(
             type(projections) is dict
@@ -1845,15 +2765,6 @@ class CanonicalGrowthAdapter:
                 and type(entry["return"]) is list,
                 "G9_POOL256_WIDTH: explicit projection column required",
             )
-            # unit-source part 2 (11.7): a caller-supplied NON-ZERO feed column is test-only; the
-            # witness column rule is the one src producer (live grown units keep zero columns until
-            # Luan's first-restart ask)
-            _need(
-                not PROJECTIONS_TEST_ONLY
-                or not any(entry["feed"])
-                or "PYTEST_CURRENT_TEST" in os.environ,
-                "PROJECTIONS_TEST_ONLY: a non-zero caller feed column outside tests",
-            )
             _need(
                 all(
                     type(row) is dict and set(row) == {"source", "sign", "weight", "delay"}
@@ -1861,13 +2772,61 @@ class CanonicalGrowthAdapter:
                 ),
                 "explicit return descriptors required",
             )
-        config = {
-            "schedule": [
-                [[[t.text, t.role, t.label] for t in episode] for episode in epoch]
-                for epoch in teach_schedule
-            ],
-            "projections": copy.deepcopy(projections),
-        }
+        # F5 lift (route c, A+B 2026-12-15; replaces 11.7's test-only clause): non-zero columns
+        # are for scratch, instrument and exam-copy homes; the live home is Luan's own yes
+        non_zero = any(any(entry["feed"]) for entry in projections.values())
+        live = (non_zero or growth_fix is not None) and owner._g9_on_live_home()
+        _need(
+            not (FEED_COLUMNS_LIVE_REFUSED and non_zero and live),
+            "FEED_COLUMN_LIVE: non-zero feed columns are for scratch, instrument and exam-copy "
+            "homes only; live is Luan's own yes",
+        )
+        _need(
+            feed_law is None or not self.served,
+            "FEED_LAW_MISMATCH: a served adapter binds zero feed columns only",
+        )
+        if growth_fix is not None:
+            check_growth_fix(growth_fix, self.problem)
+            _need(not self.served, "GROWTH_FIX_SERVED: a served adapter takes no growth_fix")
+            _need(not live, "GROWTH_FIX_LIVE: never on the live home")
+        if self.problem.id in MEMORY_GROWTH_PROBLEMS:
+            from snn_data_lake.growth.feed_law import JOIN_LAW_ORDINAL_V3
+
+            _need(
+                (growth_fix or {}).get("source") in MEMORY_SOURCES
+                and (feed_law or {}).get("name") == JOIN_LAW_ORDINAL_V3,
+                "MEMORY_POSE: a memory problem is posed with a memory source and join_law_ordinal.v3",
+            )
+        if scope is not None:
+            _check_o4_scope(owner, self.problem.id, scope, served=self.served)
+        if self.served and owner._g9_port_mode:  # O4 served pin (design r0 item 5)
+            for actor in owner._g9_actors.values():
+                for uid, s_ in sorted(actor.population.scopes.items()):
+                    _need(
+                        self.problem.id in s_,
+                        f"O4_SERVED_EXCLUDED: unit {uid}'s scope {list(s_)} excludes the served "
+                        f"id {self.problem.id!r} (declare served ids before TRAIN births)",
+                    )
+        if self.served:
+            config = {
+                "schedule": SCORER_V1,
+                "job": teach_schedule.job,
+                "projections": copy.deepcopy(projections),
+            }
+        else:
+            config = {
+                "schedule": [
+                    [[[t.text, t.role, t.label] for t in episode] for episode in epoch]
+                    for epoch in teach_schedule
+                ],
+                "projections": copy.deepcopy(projections),
+            }
+        if scope is not None:
+            config["scope"] = copy.deepcopy(scope)
+        if feed_law is not None:
+            config["feed_law"] = copy.deepcopy(feed_law)
+        if growth_fix is not None:
+            config["growth_fix"] = copy.deepcopy(growth_fix)
         config_source = json.dumps(config, sort_keys=True, separators=(",", ":"), allow_nan=False)
         bound_factory = copy.deepcopy(factory)
         if "engine_binding" in bound_factory:
@@ -1877,15 +2836,32 @@ class CanonicalGrowthAdapter:
             )
         else:
             bound_factory["engine_binding"] = config
+        from snn_data_lake.growth.feed_law import check_feed_law
+
+        ledger = getattr(getattr(owner, "grower", None), "ledger", None)  # None: no unit ledger
+        if feed_law is not None and ledger is not None:
+            lifetime_batch = _pose_batch(ledger, self.problem.id, lifetime_batch)
+        check_feed_law(
+            feed_law,
+            projections,
+            owner.reservoir,
+            self.problem.id,
+            factory["seed"],
+            batch=lifetime_batch,
+        )
         posed_source({"op": "bind", "problem_id": self.problem.id, "factory": bound_factory})
         with owner._r2_lock:
             _need(owner._r2_fault is None, "common all-learning latch is closed")
             # A14 freezes each OLD task's validation/future order before search.
-            retention = {
-                pid: RetentionSets.for_problem(tp.PROBLEMS[pid], actor.factory["seed"])
-                for pid, actor in owner._g9_actors.items()
-                if pid != self.problem.id
-            }
+            retention = (
+                {}  # G3 (m) r3 R1: no retention sets on a served sitting (no held guard)
+                if self.served
+                else {
+                    pid: RetentionSets.for_problem(tp.growth_problem(pid), actor.factory["seed"])
+                    for pid, actor in owner._g9_actors.items()
+                    if pid != self.problem.id
+                }
+            )
             if self.problem.id in owner._g9_actors:
                 _need(
                     owner._g9_actors[self.problem.id].factory == bound_factory,
@@ -1893,6 +2869,7 @@ class CanonicalGrowthAdapter:
                 )
             else:
                 owner.bind_part_d_reader(bound_factory)
+            self._o4_scope = copy.deepcopy(scope)
             self._engine_binding = {
                 "owner": owner,
                 "schedule": teach_schedule,
@@ -1900,6 +2877,32 @@ class CanonicalGrowthAdapter:
                 "sha256": hashlib.sha256(config_source.encode()).hexdigest(),
                 "retention": retention,
             }
+
+    def birth_extra(self, units):
+        """G3 O4: the birth-row fields this pose stamps on `units` ({unit_id: {"scope": [...]}}): the
+        owner plus every declared id not solved NOW (a scope never widens: a later birth after an id
+        solves excludes it; earlier rows are never rewritten). A join_law_ordinal.v3 pose also stamps
+        the law (the row then says how the unit delivers). None when the pose declares neither."""
+        from snn_data_lake.growth.feed_law import JOIN_LAW_ORDINAL_V3
+
+        law = json.loads(self._engine_binding["config"]).get("feed_law") or {}
+        stamp = {"feed_law": law["name"]} if law.get("name") == JOIN_LAW_ORDINAL_V3 else {}
+        scope = getattr(self, "_o4_scope", None)
+        if scope is None:
+            return {u.unit_id: dict(stamp) for u in units} if stamp else None
+        actors = self._engine_binding["owner"]._g9_actors
+        ids = {self.problem.id} | {
+            p
+            for p in (*scope["train"], *scope["served"])
+            if p not in actors or actors[p].reader.solved is None
+        }
+        return {u.unit_id: {"scope": sorted(ids), **stamp} for u in units}
+
+    def growth_fix(self):
+        """The pose's growth_fix block, {} when it named none."""
+        if not hasattr(self, "_engine_binding"):
+            return {}
+        return json.loads(self._engine_binding["config"]).get("growth_fix", {})
 
     def _require_engine(self):
         if not hasattr(self, "_engine_binding"):
@@ -1939,16 +2942,37 @@ class CanonicalGrowthAdapter:
         binding, _ = self._require_engine()
         binding["owner"]._g9_trial_probe(self.problem.id)
 
-    def trial_open(self):
+    def trial_open(self, carried=0):
         """Idempotent, as the arm fork: one trial from the first admit or attempt after a commit or
-        a discard until the next."""
+        a discard until the next. `carried`: how many units already spent it takes up again."""
         if self._trial_open_here():
             self._require_engine()  # a dropped trial raises here, never reopens silently
             return
         binding, _ = self._require_engine()
-        owner = binding["owner"]
-        owner._g9_trial_open(self.problem.id)
+        owner, first = binding["owner"], 1
+        if "floor" in self.growth_fix():  # (p) 14 point 5: until the first growth is spent
+            spent = owner.grower.ledger.ledger(self.problem.id).spend_units
+            first = 1 if spent > carried else FLOOR_UNITS // SHARED_BATCH
+        owner._g9_trial_open(self.problem.id, first)
         self._trial = owner._g9_trial
+
+    def between_batches(self):
+        """Before a batch is drawn, no row of it written."""
+        practice_rest(self._engine_binding["owner"], long=True)
+
+    def trial_take_up(self, batches):
+        """Practice in pieces, after a restart: the unfinished trial's batches go into a new trial as
+        they were born. `batches`: their birth rows, one list for each, oldest first."""
+        from snn_data_lake.gates.unit_label_gate import require_admissible
+        from snn_data_lake.growth.grown_cascade import unit_from_birth_row
+
+        self.trial_open(sum(map(len, batches)))
+        for rows in batches:
+            ticket = require_admissible(
+                rows, resolve_problem=lambda p: p == self.problem.id, known_unit=lambda uid: False
+            )
+            self.admit([unit_from_birth_row(r) for r in rows], rows, ticket)
+            practice_rest(self._engine_binding["owner"])
 
     def trial_fault(self):
         """None, or (side, why) as the door names it. A trial the door already dropped is a
@@ -1962,22 +2986,24 @@ class CanonicalGrowthAdapter:
 
     def holds_ticket(self, ticket):
         """Ticket rule D (A+B 2026-12-06 05:26Z): True only for THIS exact ticket, held by an admit
-        inside THIS adapter's open trial. The loop's amendment (e) check accepts it in place of a
+        inside THIS adapter's open trial (several tickets in a first growth of amendment (p) 14,
+        one for each batch). The loop's amendment (e) check accepts it in place of a
         consumed ticket; it is consumed exactly once when the trial ends (the bracket's admit at
         commit, or `trial_discard`)."""
-        held = getattr(self, "_held_ticket", None)
-        return (
-            held is not None
-            and held["ticket"] is ticket
+        held = getattr(self, "_held_ticket", None) or ()
+        return any(
+            h["ticket"] is ticket
             and self._trial_open_here()
-            and held["trial"] is self._trial
+            and h["trial"] is self._trial
             and self._engine_binding["owner"]._g9_trial is self._trial
+            for h in held
         )
 
     def _settle_ticket(self):
         held, self._held_ticket = getattr(self, "_held_ticket", None), None
-        if held is not None and not held["ticket"].consumed:
-            held["ticket"].consume(held["rows"])
+        for h in held or ():
+            if not h["ticket"].consumed:
+                h["ticket"].consume(h["rows"])
 
     def trial_commit(self, commit):
         """The door's bracket (open, tagged re-execution, masked check, close carrying `commit`,
@@ -1986,10 +3012,10 @@ class CanonicalGrowthAdapter:
         if not self._trial_open_here():
             raise LedgerError("G9_NO_TRIAL: no posed trial of this adapter is open")
         binding, _ = self._require_engine()
-        held = getattr(self, "_held_ticket", None)
+        held = getattr(self, "_held_ticket", None) or ()
         try:
             closed = binding["owner"]._g9_trial_commit(
-                commit, ticket=None if held is None else held["ticket"]
+                commit, tickets=tuple(h["ticket"] for h in held)
             )
         except BaseException:
             self._settle_ticket()  # a ticket never outlives its trial in memory (C, D)
@@ -1997,19 +3023,26 @@ class CanonicalGrowthAdapter:
         finally:
             self._trial = None
         self._held_ticket = None
-        if held is not None and not held["ticket"].consumed:
+        if not all(h["ticket"].consumed for h in held):
             raise LedgerError("G9_TICKET_HELD: the bracket committed without paying the ticket")
         return closed
+
+    def trial_recheck(self):
+        """Before a refusal is written: the engine repeats what the training core taught (WIRING-NOTE-r2)."""
+        if self._trial_open_here():
+            self._engine_binding["owner"]._g9_trial_recheck()
 
     def trial_discard(self):
         """The trial registry is dropped (nothing was journaled); a held ticket is consumed with
         the refused rows here, so it can never pay for another batch (ticket rule D)."""
-        if self._trial_open_here():
-            owner = self._engine_binding["owner"]
-            if owner._g9_trial is self._trial:
-                owner._g9_trial_discard()
+        try:
+            if self._trial_open_here():
+                owner = self._engine_binding["owner"]
+                if owner._g9_trial is self._trial:
+                    owner._g9_trial_discard()  # raises when the trial edited a saved state
+        finally:
             self._trial = None
-        self._settle_ticket()
+            self._settle_ticket()
 
     def closed_commit(self, commit):
         """R-CLOSE-BODY: True iff a closed bracket of this problem carries exactly `commit`."""
@@ -2053,15 +3086,28 @@ class CanonicalGrowthAdapter:
             owner, problem, seed, actors=actors if problem.id in actors else owner._g9_actors
         )
 
-    def as_held(self):
-        """This (solved) problem as another posed problem holds it: `grower.Held` over the held
-        read (cold, learning off) and its distinct taught texts, the silent check on."""
-        from snn_data_lake.growth.grower import Held
+    def held_items_many(self, held, full):
+        """`held_items_of` for all of `held` [(problem id, seed)] in one limited check, or None where that
+        check is off or an actor's own seed is another (they are then read one by one, in full)."""
+        binding, _ = self._require_engine()
+        owner = binding["owner"]
+        actors = {**owner._g9_actors, **self._registry(owner)}
+        if owner._g9_saved is None or any(
+            "composite" in actors[p].factory or actors[p].factory["seed"] != seed
+            for p, seed in held
+        ):
+            return None
+        read = owner._g9_saved_outputs(actors, [p for p, _ in held], full=full)
+        return {p: right for p, (_, right) in read.items()}
 
-        (epoch,) = self.problem.teach_epochs(self.seed, 1)
-        texts = tuple(dict.fromkeys(turn.text for episode in epoch for turn in episode))
-        problem, seed = self.problem, self.seed
-        return Held(lambda state: state.held_items_of(problem, seed), texts, True)
+    def saved_reads(self, committed):
+        """The limited check's full reads: after a commit, else before the problem's end is written."""
+        owner = self._require_engine()[0]["owner"]
+        (owner.saved_reads_committed if committed else owner.saved_reads_settle)()
+
+    def as_held(self):
+        """This (solved) problem as another posed problem holds it."""
+        return held_problem(self.problem, self.seed)
 
     def _retention_read(self, pid, episode):
         """Learning OFF on actual old circuits; full caller snapshot is restored by A14.
@@ -2069,6 +3115,8 @@ class CanonicalGrowthAdapter:
         This transient read never appends a durable event that could survive the
         snapshot rollback. Labels remain solely in this judging consumer.
         """
+        from snn_data_lake.readout.posed_problem import memory_key
+
         binding, _ = self._require_engine()
         actor = self._registry(binding["owner"])[pid]
         turns = []
@@ -2085,11 +3133,13 @@ class CanonicalGrowthAdapter:
                     "neuron_mask": [True] * len(actor.reader.learner.neurons),
                     "return_mask": [True] * (0 if actor.port is None else len(actor.port.rows)),
                     "return_neutered": False,
+                    **memory_key(actor.units, turns),
                 },
                 event_id=f"g9.retention.off:{actor.reads}",
             )
             if turn.role == "probe":
-                result.append((answer, turn.label))
+                last = turn is episode[-1]
+                result.append((answer, actor.newest_label(episode) if last else turn.label))
         return tuple(result)
 
     def read_retention(self, problem_id, *, meter=None):
@@ -2216,6 +3266,7 @@ class CanonicalGrowthAdapter:
         responses = (0.0,) * len(learner.responses)
         pid = self.problem.id
         counter = ordinal = 0
+        column = self.growth_fix().get("source")
 
         def source(count):
             """One draw; ids continue past the lake's births, stream ordinals past the problem's."""
@@ -2225,6 +3276,18 @@ class CanonicalGrowthAdapter:
             # still advance); a journaled draw counter is the upgrade if a carried lake needs it
             counter = max(counter, ledger.next_unit_id())
             ordinal = max(ordinal, sum(r["problem_id"] == pid for r in ledger.units()))
+            if column is not None:  # G3 growth fix 2
+                texts, labels, batch = self._texts, self._labels, column_batch
+                if column in MEMORY_SOURCES:
+                    texts, labels, batch = *self._taught_episodes(), memory_batch
+                units, evals = batch(
+                    *(texts, labels, self.seed, pid, ordinal, int(count), column),
+                    len(responses),
+                    first_id=counter,
+                )
+                counter += len(units)
+                ordinal += len(units)
+                return units, evals
             units = []
             for i in range(int(count)):
                 # a string stream key: no draw can land on a registered integer seed (the old
@@ -2352,7 +3415,10 @@ class CanonicalGrowthAdapter:
         """
         from snn_data_lake.readout import taught_problems as tp
 
-        needs_beta = sequence or (ledger is not None and ledger._positive_solve_exists())
+        flat = ledger is not None and ledger.flat_first()  # amendment (n): beta never enters
+        needs_beta = not flat and (
+            sequence or (ledger is not None and ledger._positive_solve_exists())
+        )
         beta = tp.BETA if ledger is None or ledger.values.beta is None else ledger.values.beta
         missing = CanonicalGrowthAdapter._MISSING
         if hasattr(self, "_engine_binding"):
@@ -2376,7 +3442,7 @@ class CanonicalGrowthAdapter:
     @property
     def segment(self):
         _, actor = self._require_engine()
-        return tuple(actor.units)
+        return tuple(actor.segment_units())  # the actor's own segment (= all, flag off)
 
     def admit(self, units, labels, ticket):
         """G3/G7: actual ticket and durable births precede actor installation."""
@@ -2387,6 +3453,10 @@ class CanonicalGrowthAdapter:
         with owner._r2_lock:
             binding, actor = self._require_engine()
             config = json.loads(binding["config"])
+            if config.get("feed_law") is not None:
+                from snn_data_lake.growth.feed_law import check_law_pool
+
+                check_law_pool(config["feed_law"], owner.reservoir)
             new = tuple(sorted(units, key=lambda u: u.unit_id))
             _need(
                 new
@@ -2394,7 +3464,7 @@ class CanonicalGrowthAdapter:
                 and {r["unit_id"] for r in labels} == {u.unit_id for u in new},
                 "exact actual G7 batch identities required",
             )
-            complete = tuple((*actor.units, *new))
+            complete = tuple((*actor.segment_units(), *new))
             born = owner._g9_birth_records()
             _need(
                 all(u.unit_id in born for u in complete),
@@ -2405,7 +3475,7 @@ class CanonicalGrowthAdapter:
                 all(r["problem_id"] == self.problem.id for r in births),
                 "different posing birth owner",
             )
-            feed = copy.deepcopy(actor.feed)
+            feed = copy.deepcopy(actor.segment_feed())
             attachments = copy.deepcopy(actor.factory["attachments"])
             # projections are frozen before any id is minted, so they are keyed by the unit's ORDINAL
             # among this problem's immortal births (0 = its first), not by its lake-unique id
@@ -2432,9 +3502,11 @@ class CanonicalGrowthAdapter:
                     ticket=ticket,
                 )
                 return
-            # ticket rule D (A+B 2026-12-06 05:26Z): one held ticket at a time, keyed to this trial
+            # ticket rule D (A+B 2026-12-06 05:26Z): one held ticket at a time, keyed to this trial.
+            # Amendment (p) 14 point 5: a first growth holds one for each of its batches
+            held = getattr(self, "_held_ticket", None) or []
             _need(
-                getattr(self, "_held_ticket", None) is None,
+                len(held) < self._trial["admissions"],
                 "G9_TICKET_HELD: a second admit while this trial holds a ticket",
             )
             owner._g9_trial_apply(
@@ -2449,11 +3521,8 @@ class CanonicalGrowthAdapter:
                 ticket=ticket,
             )
             new_ids = {u.unit_id for u in new}
-            self._held_ticket = {
-                "ticket": ticket,
-                "trial": self._trial,
-                "rows": [r for r in births if r["unit_id"] in new_ids],
-            }
+            rows = [r for r in births if r["unit_id"] in new_ids]
+            self._held_ticket = [*held, {"ticket": ticket, "trial": self._trial, "rows": rows}]
 
     def on_solved(self):
         """R1: the loop's solve, told to the posed side as one journaled event (`emit_solved`)."""
@@ -2489,6 +3558,36 @@ class CanonicalGrowthAdapter:
             actors=self._registry(owner),
         )
 
+    @staticmethod
+    def _cursor(schedule, actor):
+        """(whole epochs taught, lessons taught of the next one)."""
+        completed, offset = 0, actor.teaches
+        while completed < len(schedule) and offset >= len(schedule[completed]):
+            offset -= len(schedule[completed])
+            completed += 1
+        return completed, offset
+
+    def lessons_left(self, epochs):
+        """Whether the bound schedule holds one more attempt of `epochs`."""
+        binding, actor = self._require_engine()
+        return self._cursor(binding["schedule"], actor)[0] + epochs <= len(binding["schedule"])
+
+    def epochs_due(self, attempts, fit):
+        """(p) 9: the epochs that finish the next attempt, after `attempts` recorded ones of `fit` epochs
+        each. `fit` for an attempt not begun (`attempt` skips the lessons a cut epoch had), 0 when every
+        lesson was taught and only the exam and its row are missing."""
+        binding, actor = self._require_engine()
+        due = (attempts + 1) * fit - self._cursor(binding["schedule"], actor)[0]
+        if not 0 <= due <= fit:
+            raise LedgerError(f"SHARED_LESSONS: {attempts} attempts on record, {due} epochs due")
+        return due
+
+    def _engine_repeats(self, core):
+        """Whether the engine does this attempt's lessons and exam again: a level's fourth; under v3
+        every later one too, and all of them when checked."""
+        before = len(self._engine_binding["owner"].grower.ledger._level_rights(self.problem.id))
+        return before == 3 or core in CORE_V3 and (before > 3 or core.endswith(".checked"))
+
     def attempt(self, epochs):
         """Resume the durable teaching cursor; never redraw an epoch after restart."""
         from snn_data_lake.readout import taught_problems as tp
@@ -2496,31 +3595,56 @@ class CanonicalGrowthAdapter:
         binding, actor = self._require_engine()
         with binding["owner"]._r2_lock:
             binding, actor = self._require_engine()
-            if type(epochs) is not int or epochs <= 0:
+            exam = self.growth_fix().get("check") in EXAMS
+            if type(epochs) is not int or epochs < (0 if exam else 1):
                 raise LedgerError("attempt needs a positive exact epoch count")
             schedule = binding["schedule"]
-            completed, offset = 0, actor.teaches
-            while completed < len(schedule) and offset >= len(schedule[completed]):
-                offset -= len(schedule[completed])
-                completed += 1
+            completed, offset = self._cursor(schedule, actor)
             if completed + epochs > len(schedule):
                 raise LedgerError("attempt would redraw or exceed its pre-frozen teaching schedule")
             owner, trial = binding["owner"], self._trial_open_here()
-            for epoch in schedule[completed : completed + epochs]:
+            taught = actor.teaches
+            note = None if self.lesson_notes is None else self.lesson_notes()
+            quiet, heard = "quiet" in self.growth_fix(), None
+            due, by = schedule[completed : completed + epochs], self.growth_fix().get("core")
+            core = by
+            if by is not None:  # WIRING-NOTE-r2: v1 trials only; the row names who taught
+                rest = [e for epoch in due for e in epoch][offset:]
+                why, repeated = "a live attempt", False
+                if trial and rest:
+                    v3 = by in CORE_V3
+                    why = owner._g9_trial_core(
+                        [self._trial_lesson(actor, e) for e in rest],
+                        not v3 or self._engine_repeats(by),
+                    )
+                    repeated = v3 and why is None and "core_commits" not in owner._g9_trial
+                elif by != "many_brains.v1" and (
+                    offset or epochs != self.growth_fix()["fit_epochs"] or completed % epochs
+                ):
+                    why = "a cut attempt"
+                elif by != "many_brains.v1":
+                    why, repeated = owner._g9_live_core(
+                        [self._trial_lesson(actor, e) for e in rest], self._engine_repeats(by)
+                    )
+                if why is None:
+                    due, by = (), f"{by}, cpu" + ", repeated by the engine" * repeated
+                    if note is not None:
+                        note(taught + len(rest))
+                else:
+                    by = f"engine: {why}"
+            for epoch in due:
+                if quiet:  # amendment (p) 13
+                    _, actor = self._require_engine()
+                    before, heard = heard, actor.hearing()
+                    if left := actor.rest_due():
+                        if before not in (None, heard):  # None: a start at the quiet epoch's end
+                            raise LedgerError("QUIET_MOVED: a quiet epoch changed what is heard")
+                        rest = {"op": "rest", "problem_id": self.problem.id, "lessons": left}
+                        (owner._g9_trial_apply if trial else owner._g9_apply_source)(rest)
+                        break
                 for episode in epoch[offset:]:
                     if trial:  # the trial door: the trial registry only, nothing journaled
-                        owner._g9_trial_apply(
-                            {
-                                "op": "teach",
-                                "problem_id": self.problem.id,
-                                "turns": [[t.text, t.role, t.label] for t in episode],
-                                "shifted_label": None,
-                                "neuron_mask": [True] * len(actor.reader.learner.neurons),
-                                "return_mask": [True]
-                                * (0 if actor.port is None else len(actor.port.rows)),
-                                "return_neutered": False,
-                            }
-                        )
+                        owner._g9_trial_apply(self._trial_lesson(actor, episode))
                     else:
                         owner.learn_part_d_episode(
                             self.problem.id,
@@ -2530,9 +3654,28 @@ class CanonicalGrowthAdapter:
                             * (0 if actor.port is None else len(actor.port.rows)),
                             return_neutered=False,
                         )
+                    taught += 1
+                    if note is not None:
+                        note(taught)
                 offset = 0
+            if trial:  # ruling 4D as amended: the lessons edited no solved problem's saved state
+                owner._g9_trial_check_states()
+            if exam:
+                self.last_check = self.exam()
+                if by is not None:
+                    self.last_check["taught_by"] = by
+                if core in ("many_brains.v2", *CORE_V3):
+                    _, actor = self._require_engine()
+                    self.last_check["clipped"] = actor.reader.learner._g9_reader_clipped
+                if quiet:
+                    _, actor = self._require_engine()
+                    fit = sum(map(len, schedule[: self.growth_fix()["fit_epochs"]]))
+                    self.last_check["epochs"] = actor.quiet_epochs(actor.teaches - fit)
+                return not self.last_check["wrong"]
 
             def read(episode):
+                if self.problem.id in MEMORY_GROWTH_PROBLEMS and episode[-1].role != "probe":
+                    return None  # its answer would go unread: the probe's read holds every turn
                 if trial:
                     return owner._g9_trial_apply(
                         {
@@ -2556,7 +3699,407 @@ class CanonicalGrowthAdapter:
                 )
 
             reads = tp.read_split(self.problem, self.seed, "validation", read)
-            return tp.solved(self.problem, self.seed, "validation", reads)
+            right = tp.solved(self.problem, self.seed, "validation", reads)
+            if "check" not in self.growth_fix():
+                return right
+            refits = self.four_refits(schedule[completed : completed + epochs]) if right else None
+            self.last_check = {"validation": right, "refits": refits}
+            return right and sum(refits) == len(self._texts)
+
+    def _trial_lesson(self, actor, episode):
+        return {
+            "op": "teach",
+            "problem_id": self.problem.id,
+            "turns": [[t.text, t.role, t.label] for t in episode],
+            "shifted_label": None,
+            "neuron_mask": [True] * len(actor.reader.learner.neurons),
+            "return_mask": [True] * (0 if actor.port is None else len(actor.port.rows)),
+            "return_neutered": False,
+        }
+
+    def exam(self):
+        """exam.v1, exam.v2: this reader's answer to every text of the exam, once, learning off, each from a
+        reset state. No event, no journal row. Returns the exam's size and each wrong answer as [text,
+        answer, label], under exam.v2 with its name."""
+        from snn_data_lake.readout import taught_problems as tp
+
+        binding, _ = self._require_engine()
+        owner = binding["owner"]
+        with owner._r2_lock:
+            _, actor = self._require_engine()
+            check = self.growth_fix()["check"]
+            items, wrong = tp.exam_items(self.problem, self.seed, check), []
+            said, read = None, {}
+            ids = actor.reader.learner._replay_ids
+            kept = list(ids)
+            if self._trial_open_here():
+                # a trial's lessons have no event id yet, and a held read's rollback takes only real
+                # ids or None; a read with learning off draws nothing from the ring
+                ids[:] = [None if str(e).startswith("trial:") else e for e in ids]
+            try:
+                if (core := self.growth_fix().get("core")) in CORE_V3:  # the core reads the exam
+                    texts = [tp.combo_text(self.problem.family, item) for item in items]
+                    if whole := self._engine_repeats(core):
+                        again = texts
+                    else:  # the last and some more, others after each attempt
+                        draw = random.Random(f"{self.seed}:{self.problem.id}:{actor.teaches}")
+                        again = (
+                            draw.sample(texts[:-1], min(CORE_EXAM_TEXTS, len(texts)) - 1)
+                            + texts[-1:]
+                        )
+                    said, why = binding["owner"]._g9_core_exam(actor, texts, again)
+                    by = f"{core}, cpu" + ", repeated by the engine" * whole
+                    read = {"read_by": by if why is None else f"engine: {why}"}
+                for item in items:
+                    text = tp.combo_text(self.problem.family, item)
+                    answer = said[text] if said else actor.read_held([[text, "probe", None]])
+                    label = self.problem.label(self.seed, item)
+                    if answer != label:
+                        wrong.append([text, answer, label])
+                    practice_rest(owner)
+            finally:
+                ids[:] = kept
+        rule = {"rule": check} if check == "exam.v2" else {}
+        return {"exam": len(items), "wrong": wrong, **rule, **read}
+
+    def four_refits(self, epochs, folds=None):
+        """G3 growth fix 4: for each of `folds` (None: `taught_problems.check_folds`), a scratch copy of this actor
+        from its start weights, with the units and pool as they are, is taught `epochs` without the
+        fold's texts and read on them. Returns the right answers per fold. No event, no journal row;
+        only taught texts are read."""
+        from snn_data_lake.readout import taught_problems as tp
+        from snn_data_lake.readout.posed_problem import GrownPopulation, PosedActor
+
+        binding, actor = self._require_engine()
+        owner, right = binding["owner"], []
+        truth = dict(zip(self._texts, self._labels, strict=True))
+        for fold in tp.check_folds(self.problem, self.seed) if folds is None else folds:
+            population = None
+            if actor.shared:
+                population = GrownPopulation.from_state(actor.population.state())
+            twin = PosedActor(
+                copy.deepcopy(actor.factory),
+                owner._g9_birth_records(),
+                owner._reservoir_of,
+                population,
+                attach=actor.shared,
+            )
+            masks = {
+                "neuron_mask": [True] * len(twin.reader.learner.neurons),
+                "return_mask": [True] * (0 if twin.port is None else len(twin.port.rows)),
+                "return_neutered": False,
+            }
+            for n, epoch in enumerate(epochs):
+                for i, episode in enumerate(epoch):
+                    if episode[-1].text in fold:
+                        continue
+                    value = {
+                        "op": "teach",
+                        "problem_id": self.problem.id,
+                        "turns": [[t.text, t.role, t.label] for t in episode],
+                        "shifted_label": None,
+                        **masks,
+                    }
+                    twin.effect(value, event_id=f"{n}-{i}")
+            right.append(
+                sum(twin.read_held([[t, "probe", None]]) == truth[t] for t in sorted(fold))
+            )
+        return right
+
+
+class GeneratedGrowthAdapter(CanonicalGrowthAdapter):
+    """G3 amendment (l), 2026-12-15 (A+B): the canonical adapter for an (l)-admitted GENERATED problem. Only the
+    identity check differs (`taught_problems.growth_refusal`: an (l) family, served in the committed table,
+    scoreable, C16g PASS on this table); every other construction check is inherited unchanged, the complete
+    item set and `seed_block` included. ACCEPTANCE IS NOT SOLVABILITY."""
+
+    @staticmethod
+    def _identity_check(problem):
+        from snn_data_lake.readout import problem_generator_pure as pg
+        from snn_data_lake.readout import taught_problems as tp
+
+        if type(problem) is not tp.Problem or problem.kind != "gen":
+            raise ValueError("a generated problem required")
+        why = tp.growth_refusal(problem.id)
+        if why is None and problem.id in tp.PROBLEMS:
+            why = "a registered id on a generated object"
+        if why is None and not tp.is_growth_problem(problem):
+            why = "the object differs from pg.problem(id) (a custom factory)"
+        if why is not None:
+            raise ValueError(f"(l)-admitted generated problem required: {why}")
+        return pg.problem(problem.id)  # fresh: a later change to the caller's object is never read
+
+
+#: G3 growth confirmation (2026-12-23, reviewers A and B): its problems, a CLOSED list of its own
+CONFIRM_PROBLEMS = ("gc.m1", "gc.u", "gc.easy", "gc.m1x6")
+
+
+class ConfirmGrowthAdapter(CanonicalGrowthAdapter):
+    """The canonical adapter for a CONFIRM_PROBLEMS object; only the identity check differs."""
+
+    @staticmethod
+    def _identity_check(problem):
+        from snn_data_lake.readout import taught_problems as tp
+
+        if type(problem) is not tp.Problem or not any(
+            problem is tp.PROBLEMS[pid] for pid in CONFIRM_PROBLEMS
+        ):
+            raise ValueError(f"growth confirmation problem required: one of {CONFIRM_PROBLEMS}")
+        return problem
+
+
+class ExamGrowthAdapter(CanonicalGrowthAdapter):
+    """The canonical adapter for the problems posed under exam.v1, `taught_problems.EXAM_PROBLEMS`, a
+    closed list; only the identity check differs."""
+
+    @staticmethod
+    def _identity_check(problem):
+        from snn_data_lake.readout import taught_problems as tp
+
+        if type(problem) is not tp.Problem or tp.EXAM_PROBLEMS.get(problem.id) is not problem:
+            raise ValueError(f"exam.v1 problem required, gf or gs: {problem.id!r}")
+        return problem
+
+
+class MemoryGrowthAdapter(CanonicalGrowthAdapter):
+    """The canonical adapter for a MEMORY_GROWTH_PROBLEMS object. An item is named by its whole episode (its
+    last turn alone is the same text under both labels), and the source reads episodes already taught."""
+
+    @staticmethod
+    def _identity_check(problem):
+        from snn_data_lake.readout import taught_problems as tp
+
+        if type(problem) is not tp.Problem or not any(
+            problem is tp.resolve(pid) for pid in MEMORY_GROWTH_PROBLEMS
+        ):
+            raise ValueError(f"memory problem required: one of {MEMORY_GROWTH_PROBLEMS}")
+        return problem
+
+    @staticmethod
+    def _item_text(reader, episode):
+        return " ".join(t.text for t in episode)
+
+    def _taught_episodes(self):
+        """The first MEMORY_TAUGHT episodes this problem was taught, as (text, role) turns, and their labels."""
+        binding, actor = self._require_engine()
+        lessons = [e for epoch in binding["schedule"] for e in epoch]
+        taught = lessons[: min(actor.teaches, MEMORY_TAUGHT)]
+        if not taught:
+            raise LedgerError(f"MEMORY_UNTAUGHT: {self.problem.id!r}: no lesson to read yet")
+        return [[(t.text, t.role) for t in e] for e in taught], [e[-1].label for e in taught]
+
+
+@dataclass(frozen=True)
+class ScorerSchedule:
+    """G3 (m): a sealed sitting's schedule. `job` is the driver's HMAC job digest (64 hex, self-declared
+    by argv; the driver checks it); `n_codes` the served family's item count; `feed` the scorer's pull
+    side: `pull()` -> ("teach", turns) | ("read", turns) | ("closed", why), `reply(answer)`."""
+
+    job: str
+    n_codes: int
+    feed: object
+
+
+class ServedGrowthAdapter(GeneratedGrowthAdapter):
+    """G3 amendment (m) r2-r4 (A and B confirm with changes): the generated adapter on a sealed sitting.
+    Its items come ONLY from the wire (the served teach turns of this sitting); one attempt is one served
+    teach epoch, every teach episode answered by the posed read BEFORE it is taught, solved iff every
+    answer matched its served label (not G2's predicate); no draw before one full served epoch."""
+
+    served = True
+
+    def __init__(self, learner, problem, *, seed, schedule, allowed_block=SEED_BLOCK):
+        from snn_data_lake.readout import problem_generator_pure as pg
+        from snn_data_lake.readout.posed_problem import SERVED_N_CODES
+
+        if type(schedule) is not ScorerSchedule:
+            raise ValueError("SERVED: a ScorerSchedule required")
+        if type(schedule.job) is not str or re.fullmatch(r"[0-9a-f]{64}", schedule.job) is None:
+            raise ValueError("SERVED: the job digest is 64 lowercase hex")
+        if not (
+            callable(getattr(schedule.feed, "pull", None))
+            and callable(getattr(schedule.feed, "reply", None))
+        ):
+            raise ValueError("SERVED: the feed pulls and replies")
+        super().__init__(learner, problem, seed=seed, allowed_block=allowed_block)
+        family = pg.parse(self.problem.id)[0]
+        if type(schedule.n_codes) is not int or schedule.n_codes != SERVED_N_CODES.get(family):
+            raise ValueError(
+                f"SERVED: {family} serves {SERVED_N_CODES.get(family)} items per epoch"
+            )
+        self._schedule, self._pairs, self._pending, self._closed = schedule, {}, None, None
+        # G10 E5.10: the per-read routing records of this sitting, and the served-turn counter
+        self._routing, self._served_index = [], 0
+
+    @classmethod
+    def for_brain(
+        cls,
+        owner,
+        problem,
+        *,
+        factory,
+        teach_schedule,
+        projections,
+        allowed_block=SEED_BLOCK,
+        scope=None,
+        feed_law=None,
+        lifetime_batch=None,
+    ):
+        adapter = cls(
+            owner.brain._ixn,
+            problem,
+            seed=factory["seed"],
+            schedule=teach_schedule,
+            allowed_block=allowed_block,
+        )
+        adapter.bind_engine(
+            owner,
+            factory,
+            teach_schedule,
+            projections,
+            scope=scope,
+            feed_law=feed_law,
+            lifetime_batch=lifetime_batch,
+        )
+        return adapter
+
+    def has_served_epoch(self):
+        return bool(self._texts)
+
+    def grown_source(self, ledger):
+        """r3 R3: each draw is a fresh base draw over the served pairs as they are then. Ids and stream
+        ordinals continue from the ledger's births (a batch refused before its birth rows is redrawn,
+        as for any new source)."""
+
+        def served_source(count):
+            if not self.has_served_epoch():  # r4 R3'
+                raise LedgerError("SERVED: no draw before one full served epoch")
+            return super(ServedGrowthAdapter, self).grown_source(ledger)(count)
+
+        return served_source
+
+    def diagnose(self, band_margin=False):
+        raise LedgerError("SERVED: diagnosis is OFF on a served sitting (GATE10; r4 R2')")
+
+    def _pull(self):
+        msg, self._pending = (self._pending, None) if self._pending is not None else (None, None)
+        msg = msg if msg is not None else self._schedule.feed.pull()
+        if msg[0] == "closed":
+            self._closed = msg[1]
+        return msg
+
+    def _turn(self, owner, actor, kind, turns, *, teach):
+        """Answer one served turn on the posed actor (learning off for the read); a labelled final
+        teach turn is then taught. One lock per turn, never held while waiting on the feed."""
+        from snn_data_lake.readout import taught_problems as tp
+
+        masks = {
+            "neuron_mask": [True] * len(actor.reader.learner.neurons),
+            "return_mask": [True] * (0 if actor.port is None else len(actor.port.rows)),
+            "return_neutered": False,
+        }
+        index, self._served_index = self._served_index, self._served_index + 1
+        if kind == "teach" and turns[-1].label is None:
+            return None  # as today's teach callback: only a labelled final turn is taught
+        bare = tuple(tp.Turn(t.text, t.role, None) for t in turns)
+        record = kind == "read" and self.routing_on
+        with owner._r2_lock:
+            capture = []
+            # G10 E5.10: the scored read hands out its start state (design r1 Q5); `actor` is the
+            # registry's actor for this attempt (admissions come between attempts)
+            reading = actor
+            if record:
+                reading._g10_routing_capture = capture
+            try:
+                answer = owner.read_part_d_episode(self.problem.id, bare, **masks)
+            finally:
+                if record:
+                    del reading._g10_routing_capture
+            if record:  # a read that handed out not exactly one start state names nothing (NOT
+                # MEASURABLE): a second op-"read" inside the window would leave the record
+                # describing the wrong read (lens B fold 1)
+                self._routing.append(
+                    reading.routing_record(capture[0], index)
+                    if len(capture) == 1
+                    else {"read": index, "no_capture": True, "captures": len(capture)}
+                )
+            if kind == "teach" and teach:
+                owner.learn_part_d_episode(self.problem.id, tuple(turns), **masks)
+        return answer
+
+    #: G10 E5.10: the routing record is written on every served sitting; off only in the
+    #: observer-effect red (record on and off must give the same answers)
+    routing_on = True
+
+    def routing(self, units_admitted):
+        """The receipt's `routing` field (schema g10.routing.v1, design r1 sec 3)."""
+        reads = list(self._routing)
+        return {
+            "schema": "g10.routing.v1",
+            "definition": "touch.features.single_silence",
+            # sec 3: grown units on the actor at the first scored read (None: no scored read)
+            "units_present": reads[0].get("units_present") if reads else None,
+            "units_admitted": units_admitted,
+            "reads": reads,
+            "scope": {
+                "problem": self.problem.id,
+                "out_of_scope_crossed": sum(r.get("out_of_scope_crossed", 0) for r in reads),
+            },
+        }
+
+    def attempt(self, epochs):
+        """One served teach epoch; ends at the first READ after its teach turns (kept for the next pull)
+        or raises SittingClosed at the scorer's spent/done."""
+        if type(epochs) is not int or epochs != 1:
+            raise LedgerError("SERVED: one attempt is one served epoch")
+        binding, actor = self._require_engine()
+        owner, feed, taught, right = binding["owner"], self._schedule.feed, [], True
+        while True:
+            msg = self._pull()
+            if msg[0] in ("closed", "spent"):  # spent: B stopped the scorer's teach (not terminal)
+                raise SittingClosed(msg[-1])
+            kind, turns = msg
+            if kind == "read" and taught:
+                self._pending = msg
+                break
+            answer = self._turn(owner, actor, kind, turns, teach=True)
+            feed.reply(answer)
+            if kind == "teach" and turns[-1].label is not None:
+                taught.append(turns)
+                right = right and answer == turns[-1].label
+        self._fill(taught)
+        return right
+
+    def _fill(self, taught):
+        pairs = dict(self._pairs)
+        for turns in taught:
+            text, label = self._reader.text(turns), turns[-1].label
+            if label not in self.learner.responses or pairs.setdefault(text, label) != label:
+                raise LedgerError(f"SERVED_ITEM: {text!r} served with label {label!r}")
+        if not self._texts and (
+            len(pairs) != self._schedule.n_codes or len(taught) < self._schedule.n_codes
+        ):
+            raise LedgerError(
+                f"SERVED_ITEM_SET: the first served epoch holds {len(pairs)} distinct texts, "
+                f"{self._schedule.n_codes} required"
+            )
+        self._pairs = pairs
+        self._texts, self._labels = tuple(pairs), tuple(pairs.values())
+
+    def drain(self):
+        """After the loop returns: answer every read and teach every served teach turn (each already
+        charged), with no growth and no judge, until the scorer closes. Returns its reason."""
+        if self._closed is not None:
+            return self._closed
+        binding, actor = self._require_engine()
+        owner, feed = binding["owner"], self._schedule.feed
+        while True:
+            msg = self._pull()
+            if msg[0] == "closed":
+                return msg[1]
+            if msg[0] == "spent":
+                continue
+            feed.reply(self._turn(owner, actor, msg[0], msg[1], teach=True))
 
 
 def main():

@@ -37,6 +37,8 @@ from snn_data_lake.growth.wiring_prior import (
     RecordRefused,
     _check,
     attach_probabilities,
+    check_lateral_density,
+    is_lateral,
     kernel_shape,
     pathway_cell,
     population,
@@ -111,6 +113,9 @@ def density(record):
 
 def sheet_size(record):
     """N = the smallest of SHEET_SIZES whose disc diameter at the record's density is >= 6 x sigma_um."""
+    # clearance (design 1217 section 34): 6 x sigma ignores 92 % of this kernel
+    if is_lateral(record):
+        raise RecordRefused("T2 has no sheet-size rule for a kernel with an exponential part")
     rho, sigma = density(record), float(_check(record)["sigma_um"])
     for n in SHEET_SIZES:
         if 2000.0 * math.sqrt(n / (rho * math.pi)) >= 6.0 * sigma:
@@ -118,7 +123,7 @@ def sheet_size(record):
     raise Infeasible(f"no sheet of {SHEET_SIZES} units covers 6 x {sigma} um at {rho}/mm^2")
 
 
-def planted_world(record, *, seed, inside=0):
+def planted_world(record, *, seed, inside=0, problem=PROBLEM):
     """Label records of the planted sheet: witnesses 0 and 1 (plus `inside` decoys, the dilution series) in a
     disc at the site centre, and decoys filling a disc sheet of sheet_size(record) units at the same
     density. Every planted unit is an excitatory cortex unit (roles "E"); the two witnesses sit in
@@ -130,7 +135,7 @@ def planted_world(record, *, seed, inside=0):
         raise Infeasible(f"{n_in} cluster units do not fit a sheet of {n}")
     ids_in = list(range(n_in))  # 0 and 1 are the witnesses (G7 unit_ids are non-negative ints)
     # region stays a literal at each call so the growth coverage census can attribute the site
-    common = dict(site=SITE, problem_id=PROBLEM, centre_um=CENTRE_UM, density_per_mm2=rho)
+    common = dict(site=SITE, problem_id=problem, centre_um=CENTRE_UM, density_per_mm2=rho)
     cluster = place_labeled(
         n_in,
         unit_ids=ids_in,
@@ -156,7 +161,7 @@ def planted_world(record, *, seed, inside=0):
         u["position"] = (*u["position"][:4], (lo + hi) / 2.0)
     units = cluster + sheet
     require_admissible(
-        units, resolve_problem=_is_problem, known_unit=lambda uid: False
+        units, resolve_problem=problem.__eq__, known_unit=lambda uid: False
     )  # G7 admission
     return {"units": units, "witness": (0, 1)}
 
@@ -232,6 +237,8 @@ def twin_weights(new, existing, record):
         for s in (1, -1)
     }
     ua, ud, ux, uy, _ = new["position"]
+    if is_lateral(rec):
+        check_lateral_density([*existing, new], rec)
     out = np.zeros(len(existing))
     for j, v in enumerate(existing):
         va, vd, vx, vy, _ = v["position"]

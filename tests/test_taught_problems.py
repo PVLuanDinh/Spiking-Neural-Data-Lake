@@ -4,6 +4,8 @@ U / U_S fixtures read through a stateless reader, the predicate (B9), the budget
 learning OFF (B12), with every P2 red. No Brain is built; seeds are the dev block 8000-8003 and
 the exposed scratch seed 8900."""
 
+from pathlib import Path
+
 import pytest
 
 from snn_data_lake.instruments import delayed_cue as dc
@@ -26,6 +28,18 @@ def test_registry_covers_every_registered_problem():
         "aii",
         "U",
         "U_S",
+        "cq.and",  # g2 2.19 (compose kind, 2026-12-15)
+        "cq.null",
+        "cq.projx",  # g2 2.20 (G5 control block, 2026-12-15)
+        "cq.projt",
+        "cq.nand",
+        "hx.draw",  # G10 held-out exam X1 (design sec 12 B-5): rule held by the scorer
+        "i.S1C0.f16",  # G2 2.21 (T131 N8, 2026-12-21): G5's live-pool row's two cells only
+        "i.S1C0.f64",
+        "gc.m1",  # G3 growth confirmation (2026-12-23)
+        "gc.u",
+        "gc.easy",
+        "gc.m1x6",
     }
     assert tp.PROBLEMS["i.S1C0"].delay_turns == 1 and tp.PROBLEMS["c1d"].delay_turns == 0
 
@@ -48,9 +62,52 @@ def test_future_d_refused_to_learners_and_open_to_construction_checks():
     p = tp.PROBLEMS["c1d"]
     with pytest.raises(PermissionError):
         p.episodes(8000, "future_d")
-    assert len(p.construction_episodes(8000, "future_d")) == 48
+    assert len(p.construction_episodes(8000, "future_d", purpose="construction_check")) == 48
+    assert p.presentations(8000, "future_d") == 48  # a count is no read
     with pytest.raises(ValueError):
         tp.PROBLEMS["i.S0C1"].construction_episodes(8000, "future_d")
+
+
+@pytest.mark.parametrize("purpose", [None, "", "growth", "g6d", "construction_check "])
+def test_future_d_needs_a_declared_purpose_on_every_route(purpose):
+    """2026-12-23: an offline script read future_d on 9900-9907 by the public path, by mistake."""
+    p = tp.PROBLEMS["c1d"]
+    for read in (
+        lambda: p.construction_episodes(8000, "future_d", purpose=purpose),
+        lambda: p._episodes(8000, "future_d", 0, purpose),
+        lambda: p._items(8000, "future_d", purpose),
+    ):
+        with pytest.raises(PermissionError, match="declare one of"):
+            read()
+    assert p.construction_episodes(8000, "future", purpose=purpose)  # other splits are unchanged
+    assert len(p.construction_episodes(8000, "future_d", purpose="g6d_resolve")) == 48
+
+
+def test_only_known_sources_reach_the_raw_partition_or_declare_a_purpose():
+    """The raw partition functions return every split, future_d included, and cannot ask why. So who
+    calls them is a list: a new caller reds here and is read by a person. The same for a declared
+    purpose."""
+    import re
+
+    src = Path(tp.__file__).resolve().parents[1]
+    raw = re.compile(r"\b(combo_partition|c1dw_partition)\b")  # aliased imports too
+    declared = re.compile(r"g6d_resolve|purpose=\"construction_check\"")
+    found = {"raw": set(), "declared": set()}
+    for f in src.rglob("*.py"):
+        text = f.read_text(encoding="utf-8")
+        for name, pattern in (("raw", raw), ("declared", declared)):
+            if pattern.search(text):
+                found[name].add(f.relative_to(src).as_posix())
+    assert found["raw"] == {
+        "readout/taught_problems.py",
+        "instruments/delayed_cue.py",  # B13 / B14, learner-free
+        "instruments/g6_mask_binding.py",  # the planted population's fixture
+        "instruments/g9_recut_run.py",  # split sizes and disjointness
+    }
+    assert found["declared"] == {
+        "readout/taught_problems.py",
+        "instruments/g6_mask_binding.py",  # G6(d)'s one re-solve: `resolve_saved`
+    }
 
 
 def test_future_d_not_reachable_through_any_learner_path():
@@ -158,6 +215,15 @@ def test_b9_b11_b12():
         "ii.xor": 4,
         "ii.twin": 4,
         "aii": 4,
+        "cq.and": 8,  # g2 2.19.4: the 8 teach pairs (a pacing floor only)
+        "cq.null": 8,
+        "cq.projx": 8,
+        "cq.projt": 8,
+        "cq.nand": 8,
+        "hx.draw": 8,  # the 8 demo pairs
+        "i.S1C0.f16": 8,  # G2 2.21 (T131 N8, 2026-12-21): (i)'s 8 items
+        "i.S1C0.f64": 8,
+        **dict.fromkeys(("gc.m1", "gc.u", "gc.easy", "gc.m1x6"), 32),
     }
     assert tp.check_b12(tp.canonical_incumbent(8000), tp.PROBLEMS["i.S1C1"], 8000)["ok"]
 

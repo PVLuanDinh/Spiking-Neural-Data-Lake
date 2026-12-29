@@ -1,0 +1,2972 @@
+{
+ "dbar": {
+  "E": 68747,
+  "N": 13219,
+  "dbar": 10.401240638474922,
+  "degree_by_face_distance": [
+   {
+    "from_um": 0.0,
+    "mean_degree": 8.420363134911515,
+    "n": 4351,
+    "to_um": 27.9395
+   },
+   {
+    "from_um": 27.9395,
+    "mean_degree": 10.787060158910329,
+    "n": 4405,
+    "to_um": 55.879
+   },
+   {
+    "from_um": 55.879,
+    "mean_degree": 11.95160206139368,
+    "n": 4463,
+    "to_um": 83.8185
+   }
+  ],
+  "degree_central_third": 11.95160206139368,
+  "degree_outer_thirds": 9.611009593421654,
+  "label": "LOWER BOUND: the 167.6 um slab cuts partners off every soma and reconstruction is incomplete; central-third degree 11.952 (n 4463) vs outer thirds 9.611 (n 8756)",
+  "lower_bound": true,
+  "n_central_third": 4463,
+  "n_outer_thirds": 8756,
+  "reciprocal_pairs": 499,
+  "somata": "neurons only (H01 c3 types: pyramidal, interneuron, spiny stellate, atypical spiny)"
+ },
+ "reading": "PASS",
+ "record": {
+  "a": 1.0,
+  "artifact_sha256": null,
+  "bin_edges": {
+   "lateral_um": {
+    "step": 2.0,
+    "to": 1000.0
+   },
+   "radial_um": [
+    0.0,
+    25.0,
+    50.0,
+    75.0,
+    100.0,
+    125.0,
+    150.0,
+    175.0,
+    200.0
+   ]
+  },
+  "c": 0.0,
+  "cell_amplitudes": {
+   "0": {
+    "shell_pairs": 168342,
+    "source": "measured",
+    "value": 0.007175060016738177
+   },
+   "1": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "2": {
+    "shell_pairs": 128048,
+    "source": "measured",
+    "value": 0.007724654740928229
+   },
+   "3": {
+    "shell_pairs": 244589,
+    "source": "measured",
+    "value": 0.005055410651876477
+   },
+   "4": {
+    "shell_pairs": 14,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "5": {
+    "shell_pairs": 26,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "6": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "7": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "8": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "9": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "10": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "11": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "12": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "13": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "14": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "15": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "16": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "17": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "18": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "19": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "20": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "21": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "22": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "23": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "24": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "25": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "26": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "27": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "28": {
+    "shell_pairs": 128048,
+    "source": "measured",
+    "value": 0.007724654740928229
+   },
+   "29": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "30": {
+    "shell_pairs": 1834522,
+    "source": "measured",
+    "value": 0.0441306114540949
+   },
+   "31": {
+    "shell_pairs": 3554524,
+    "source": "measured",
+    "value": 0.05432008281775021
+   },
+   "32": {
+    "shell_pairs": 175414,
+    "source": "measured",
+    "value": 0.049305289701031346
+   },
+   "33": {
+    "shell_pairs": 311750,
+    "source": "measured",
+    "value": 0.0525209505175466
+   },
+   "34": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0029
+   },
+   "35": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0059
+   },
+   "36": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0269
+   },
+   "37": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0622
+   },
+   "38": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.001
+   },
+   "39": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0066
+   },
+   "40": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "41": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "42": {
+    "shell_pairs": 244589,
+    "source": "measured",
+    "value": 0.0063352614498198906
+   },
+   "43": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "44": {
+    "shell_pairs": 3554524,
+    "source": "measured",
+    "value": 0.04402047037221667
+   },
+   "45": {
+    "shell_pairs": 6854408,
+    "source": "measured",
+    "value": 0.03303970253099145
+   },
+   "46": {
+    "shell_pairs": 304524,
+    "source": "measured",
+    "value": 0.045638162519601976
+   },
+   "47": {
+    "shell_pairs": 542102,
+    "source": "measured",
+    "value": 0.03191087205507733
+   },
+   "48": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0691
+   },
+   "49": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0077
+   },
+   "50": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0548
+   },
+   "51": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.1004
+   },
+   "52": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0364
+   },
+   "53": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0156
+   },
+   "54": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "55": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "56": {
+    "shell_pairs": 14,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "57": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "58": {
+    "shell_pairs": 175414,
+    "source": "measured",
+    "value": 0.041515882588599506
+   },
+   "59": {
+    "shell_pairs": 304524,
+    "source": "measured",
+    "value": 0.0543539501151608
+   },
+   "60": {
+    "shell_pairs": 532644,
+    "source": "measured",
+    "value": 0.04456168505724304
+   },
+   "61": {
+    "shell_pairs": 961362,
+    "source": "measured",
+    "value": 0.05502448309427708
+   },
+   "62": {
+    "shell_pairs": 74846,
+    "source": "measured",
+    "value": 0.0007991858687205449
+   },
+   "63": {
+    "shell_pairs": 245114,
+    "source": "measured",
+    "value": 0.0014865345384193404
+   },
+   "64": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0269
+   },
+   "65": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0622
+   },
+   "66": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.001
+   },
+   "67": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0066
+   },
+   "68": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "69": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "70": {
+    "shell_pairs": 26,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "71": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "72": {
+    "shell_pairs": 311750,
+    "source": "measured",
+    "value": 0.043382599912996866
+   },
+   "73": {
+    "shell_pairs": 542102,
+    "source": "measured",
+    "value": 0.030556564487753096
+   },
+   "74": {
+    "shell_pairs": 961362,
+    "source": "measured",
+    "value": 0.04182808391946014
+   },
+   "75": {
+    "shell_pairs": 1733222,
+    "source": "measured",
+    "value": 0.031880057992923164
+   },
+   "76": {
+    "shell_pairs": 148780,
+    "source": "measured",
+    "value": 0.01898967611625073
+   },
+   "77": {
+    "shell_pairs": 494517,
+    "source": "measured",
+    "value": 0.002834974859503185
+   },
+   "78": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0548
+   },
+   "79": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.1004
+   },
+   "80": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0364
+   },
+   "81": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0156
+   },
+   "82": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "83": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "84": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "85": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "86": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0515
+   },
+   "87": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0818
+   },
+   "88": {
+    "shell_pairs": 74846,
+    "source": "measured",
+    "value": 0.016782903243131444
+   },
+   "89": {
+    "shell_pairs": 148780,
+    "source": "measured",
+    "value": 0.02626231803311271
+   },
+   "90": {
+    "shell_pairs": 189588,
+    "source": "measured",
+    "value": 0.051599204584246695
+   },
+   "91": {
+    "shell_pairs": 783238,
+    "source": "measured",
+    "value": 0.04341179541269644
+   },
+   "92": {
+    "shell_pairs": 28203,
+    "source": "measured",
+    "value": 0.001101680400549854
+   },
+   "93": {
+    "shell_pairs": 93698,
+    "source": "measured",
+    "value": 0.0023407696220746014
+   },
+   "94": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.001
+   },
+   "95": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0166
+   },
+   "96": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "97": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "98": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "99": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "100": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0316
+   },
+   "101": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0437
+   },
+   "102": {
+    "shell_pairs": 245114,
+    "source": "measured",
+    "value": 0.008775349049378687
+   },
+   "103": {
+    "shell_pairs": 494517,
+    "source": "measured",
+    "value": 0.013174294935338329
+   },
+   "104": {
+    "shell_pairs": 783238,
+    "source": "measured",
+    "value": 0.025292969696875604
+   },
+   "105": {
+    "shell_pairs": 3244776,
+    "source": "measured",
+    "value": 0.015556818436128276
+   },
+   "106": {
+    "shell_pairs": 149247,
+    "source": "measured",
+    "value": 0.008292351049720065
+   },
+   "107": {
+    "shell_pairs": 486376,
+    "source": "measured",
+    "value": 0.017402226201825334
+   },
+   "108": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0034
+   },
+   "109": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0211
+   },
+   "110": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "111": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "112": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "113": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "114": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.001
+   },
+   "115": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.001
+   },
+   "116": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.001
+   },
+   "117": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.001
+   },
+   "118": {
+    "shell_pairs": 28203,
+    "source": "measured",
+    "value": 0.00036722680018328466
+   },
+   "119": {
+    "shell_pairs": 149247,
+    "source": "measured",
+    "value": 0.0003543739764837635
+   },
+   "120": {
+    "shell_pairs": 128620,
+    "source": "measured",
+    "value": 0.09988711745476539
+   },
+   "121": {
+    "shell_pairs": 379616,
+    "source": "measured",
+    "value": 0.1219332880811204
+   },
+   "122": {
+    "shell_pairs": 6500,
+    "source": "assumed: CONN_PROB",
+    "value": 0.008
+   },
+   "123": {
+    "shell_pairs": 37900,
+    "source": "measured",
+    "value": 0.007393590267365527
+   },
+   "124": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "125": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "126": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "127": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "128": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0755
+   },
+   "129": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0323
+   },
+   "130": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0755
+   },
+   "131": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0323
+   },
+   "132": {
+    "shell_pairs": 93698,
+    "source": "measured",
+    "value": 0.001894908741679439
+   },
+   "133": {
+    "shell_pairs": 486376,
+    "source": "measured",
+    "value": 0.002243340799484367
+   },
+   "134": {
+    "shell_pairs": 379616,
+    "source": "measured",
+    "value": 0.019287034843930573
+   },
+   "135": {
+    "shell_pairs": 1121830,
+    "source": "measured",
+    "value": 0.02636590515176727
+   },
+   "136": {
+    "shell_pairs": 23357,
+    "source": "measured",
+    "value": 0.005699452074403733
+   },
+   "137": {
+    "shell_pairs": 137310,
+    "source": "measured",
+    "value": 0.022345292099973563
+   },
+   "138": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "139": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "140": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "141": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "142": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.001
+   },
+   "143": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.001
+   },
+   "144": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.001
+   },
+   "145": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.001
+   },
+   "146": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.001
+   },
+   "147": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.001
+   },
+   "148": {
+    "shell_pairs": 6500,
+    "source": "assumed: CONN_PROB",
+    "value": 0.001
+   },
+   "149": {
+    "shell_pairs": 23357,
+    "source": "measured",
+    "value": 0.0015543960202919274
+   },
+   "150": {
+    "shell_pairs": 12586,
+    "source": "measured",
+    "value": 0.039783487594408785
+   },
+   "151": {
+    "shell_pairs": 88618,
+    "source": "measured",
+    "value": 0.07296342795666234
+   },
+   "152": {
+    "shell_pairs": 1153,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "153": {
+    "shell_pairs": 5388,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "154": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "155": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "156": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0042
+   },
+   "157": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0076
+   },
+   "158": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0042
+   },
+   "159": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0076
+   },
+   "160": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.1057
+   },
+   "161": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.0453
+   },
+   "162": {
+    "shell_pairs": 37900,
+    "source": "measured",
+    "value": 0.005464827588922345
+   },
+   "163": {
+    "shell_pairs": 137310,
+    "source": "measured",
+    "value": 0.008196149611959415
+   },
+   "164": {
+    "shell_pairs": 88618,
+    "source": "measured",
+    "value": 0.020747423731894466
+   },
+   "165": {
+    "shell_pairs": 620676,
+    "source": "measured",
+    "value": 0.012967353741235206
+   },
+   "166": {
+    "shell_pairs": 9295,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "167": {
+    "shell_pairs": 43292,
+    "source": "measured",
+    "value": 0.004743170629755644
+   },
+   "168": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "169": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "170": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "171": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "172": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "173": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "174": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "175": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "176": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "177": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "178": {
+    "shell_pairs": 1153,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "179": {
+    "shell_pairs": 9295,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "180": {
+    "shell_pairs": 5178,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "181": {
+    "shell_pairs": 18468,
+    "source": "measured",
+    "value": 0.007069860042910627
+   },
+   "182": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "183": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "184": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "185": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "186": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "187": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "188": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "189": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "190": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "191": {
+    "shell_pairs": 0,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "192": {
+    "shell_pairs": 5388,
+    "source": "assumed: CONN_PROB",
+    "value": 0.02
+   },
+   "193": {
+    "shell_pairs": 43292,
+    "source": "measured",
+    "value": 0.005881531580896999
+   },
+   "194": {
+    "shell_pairs": 18468,
+    "source": "measured",
+    "value": 0.008558251630891812
+   },
+   "195": {
+    "shell_pairs": 68012,
+    "source": "measured",
+    "value": 0.008895388937744657
+   }
+  },
+  "cell_min_pairs": 10000,
+  "claim": "a lateral kernel in the circle-fit laminar frame, within a 200 um laminar shell",
+  "confirmatory_seeds": [
+   10350,
+   10351,
+   10352,
+   10353,
+   10354,
+   10355,
+   10356,
+   10357
+  ],
+  "d_max_um": 1000.0,
+  "dbar": {
+   "E": 68747,
+   "N": 13219,
+   "dbar": 10.401240638474922,
+   "degree_by_face_distance": [
+    {
+     "from_um": 0.0,
+     "mean_degree": 8.420363134911515,
+     "n": 4351,
+     "to_um": 27.9395
+    },
+    {
+     "from_um": 27.9395,
+     "mean_degree": 10.787060158910329,
+     "n": 4405,
+     "to_um": 55.879
+    },
+    {
+     "from_um": 55.879,
+     "mean_degree": 11.95160206139368,
+     "n": 4463,
+     "to_um": 83.8185
+    }
+   ],
+   "degree_central_third": 11.95160206139368,
+   "degree_outer_thirds": 9.611009593421654,
+   "label": "LOWER BOUND: the 167.6 um slab cuts partners off every soma and reconstruction is incomplete; central-third degree 11.952 (n 4463) vs outer thirds 9.611 (n 8756)",
+   "lower_bound": true,
+   "n_central_third": 4463,
+   "n_outer_thirds": 8756,
+   "reciprocal_pairs": 499,
+   "somata": "neurons only (H01 c3 types: pyramidal, interneuron, spiny stellate, atypical spiny)"
+  },
+  "dbar_disclosure": "observed directed density about 3.46e-4, far below biological short-range connection probability; dbar inherits it (reconstruction completeness not separated)",
+  "degenerate": false,
+  "degenerate_bar_um": 333.3333333333333,
+  "delay_histogram": {
+   "300_floor": {
+    "delay0_share": 0.9999991746396366,
+    "share_by_delay": [
+     0.9999991746396366,
+     8.253603633479469e-07,
+     1.9696621981672204e-23,
+     8.828676200503596e-51,
+     0.0
+    ]
+   },
+   "600_ceil": {
+    "delay0_share": 0.0,
+    "share_by_delay": [
+     0.0,
+     0.9999999999999999,
+     1.9696621981672204e-23,
+     0.0,
+     0.0
+    ]
+   },
+   "600_floor": {
+    "delay0_share": 0.9999999999999999,
+    "share_by_delay": [
+     0.9999999999999999,
+     1.9696621981672204e-23,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "900_floor": {
+    "delay0_share": 0.9999999999999999,
+    "share_by_delay": [
+     0.9999999999999999,
+     8.828676200503596e-51,
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "density": {
+   "all_strips_note": "f4_density's rule (mean over every interior strip), for contrast only",
+   "all_strips_pooled_per_mm2": 26323.61889081766,
+   "arc_range_um": [
+    2329.958635970529,
+    5802.507926478939
+   ],
+   "assumed_per_mm2": 110000.0,
+   "band_index": "f4_depth band: 0 = white matter, 1..5 = Layers 6..2, 6 = Layer 1",
+   "cover": 0.8,
+   "dec5_projection_per_mm2": 27000.0,
+   "edge_strips": [
+    {
+     "band_span_u": {
+      "1": 0.0,
+      "2": 0.0,
+      "3": 0.0,
+      "4": 0.0,
+      "5": 0.0
+     },
+     "per_mm2": 894.7905295370354,
+     "strip": 0
+    },
+    {
+     "band_span_u": {
+      "1": 0.0,
+      "2": 0.27003441533129124,
+      "3": 0.952615543501051,
+      "4": 0.8575782743235587,
+      "5": 0.8874221203935964
+     },
+     "per_mm2": 1908.8864630123421,
+     "strip": 17
+    }
+   ],
+   "full_depth_per_strip_per_mm2": [
+    50048.61695210485,
+    53657.60542123756,
+    54254.132440928915,
+    52196.11422299373,
+    50346.880461950524,
+    46618.586588879545
+   ],
+   "full_depth_rule": "every band 1..5 has somata in the strip whose u span (max - min) >= 0.8 of the band's one unit of u",
+   "full_depth_strip_indices": [
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "full_depth_strips": [
+    {
+     "band_span_u": {
+      "1": 0.9775627942437519,
+      "2": 0.9955853341221939,
+      "3": 0.9860933937737308,
+      "4": 0.9969632259795951,
+      "5": 0.9780962968851314
+     },
+     "per_mm2": 50048.61695210485,
+     "strip": 10
+    },
+    {
+     "band_span_u": {
+      "1": 0.9447334359749165,
+      "2": 0.996320050068618,
+      "3": 0.9920092655858004,
+      "4": 0.9945759784380908,
+      "5": 0.9888013804967137
+     },
+     "per_mm2": 53657.60542123756,
+     "strip": 11
+    },
+    {
+     "band_span_u": {
+      "1": 0.9697361233868551,
+      "2": 0.9899189056873592,
+      "3": 0.9984176558619788,
+      "4": 0.9933594762510194,
+      "5": 0.9976089210661128
+     },
+     "per_mm2": 54254.132440928915,
+     "strip": 12
+    },
+    {
+     "band_span_u": {
+      "1": 0.9923256882238036,
+      "2": 0.9962943979869776,
+      "3": 0.9967951699203152,
+      "4": 0.9962478826607226,
+      "5": 0.9967311743438421
+     },
+     "per_mm2": 52196.11422299373,
+     "strip": 13
+    },
+    {
+     "band_span_u": {
+      "1": 0.9363717857658732,
+      "2": 0.9949636175288348,
+      "3": 0.9919874235449857,
+      "4": 0.9973265924298031,
+      "5": 0.9981855392504171
+     },
+     "per_mm2": 50346.880461950524,
+     "strip": 14
+    },
+    {
+     "band_span_u": {
+      "1": 0.9667703278493215,
+      "2": 0.9864558427382735,
+      "3": 0.987780908628137,
+      "4": 0.9946106462707642,
+      "5": 0.9933486708849246
+     },
+     "per_mm2": 46618.586588879545,
+     "strip": 15
+    }
+   ],
+   "line_max_sample_gap_um": 35.99533868122966,
+   "line_step_um": 1.0,
+   "line_u": 3.0,
+   "n_full_depth_strips": 6,
+   "n_somata": 14215,
+   "n_strips_interior": 16,
+   "n_strips_total": 18,
+   "per_band": {
+    "0": {
+     "mean": 656.1797216604926,
+     "per_strip": [
+      864.9641785524676,
+      656.1797216604926,
+      745.6587746141962,
+      835.1378275678998,
+      536.8743177222212,
+      298.26350984567847
+     ],
+     "sd": 212.58468812022957
+    },
+    "1": {
+     "mean": 2132.584095396601,
+     "per_strip": [
+      2445.7607807345635,
+      2147.497270888885,
+      2087.8445689197492,
+      2087.8445689197492,
+      2207.1499728580206,
+      1819.4074100586386
+     ],
+     "sd": 202.95073087926895
+    },
+    "2": {
+     "mean": 6606.536743081778,
+     "per_strip": [
+      6382.83911069752,
+      6800.4080244814695,
+      6323.186408728384,
+      6084.575600851841,
+      7188.150587280851,
+      6860.060726450605
+     ],
+     "sd": 410.5865619742719
+    },
+    "3": {
+     "mean": 8082.941116817886,
+     "per_strip": [
+      7784.677606972208,
+      8142.593818787022,
+      7874.156659925911,
+      8947.905295370354,
+      7665.372203033937,
+      8082.941116817887
+     ],
+     "sd": 460.13853208246127
+    },
+    "4": {
+     "mean": 10702.68894496243,
+     "per_strip": [
+      11214.70797019751,
+      11065.576215274672,
+      10856.791758382697,
+      10707.660003459858,
+      10737.486354444425,
+      9633.911368015415
+     ],
+     "sd": 558.76997241716
+    },
+    "5": {
+     "mean": 20495.67418489554,
+     "per_strip": [
+      20759.140285259222,
+      21982.020675626503,
+      22548.72134433329,
+      20073.13421261416,
+      19059.038279138855,
+      18551.9903124012
+     ],
+     "sd": 1582.0248206336069
+    },
+    "6": {
+     "mean": 2510.3845412011274,
+     "per_strip": [
+      596.5270196913569,
+      2863.3296945185134,
+      3817.7729260246842,
+      3459.8567142098705,
+      2952.808747472217,
+      1372.012145290121
+     ],
+     "sd": 1256.1698595369987
+    }
+   },
+   "per_band_per_mm2": {
+    "0": 656.1797216604926,
+    "1": 2132.584095396601,
+    "2": 6606.536743081778,
+    "3": 8082.941116817886,
+    "4": 10702.68894496243,
+    "5": 20495.67418489554,
+    "6": 2510.3845412011274
+   },
+   "pooled_per_mm2": 51186.98934801586,
+   "scale_factor_note": "distance scale factor sqrt(rho_ref / measured); the adopted assumed constant is not changed by this row (a separate reviewed change)",
+   "scale_factor_vs_assumed": 1.465941195086848,
+   "scale_factor_vs_dec5": 0.7262766619184937,
+   "sd_across_full_depth_strips_per_mm2": 2807.1915491774757,
+   "strip_area_mm2": 0.0335274,
+   "strip_um": 200.0,
+   "tapered_note": "interior strips that miss some band's depth; reported, never pooled",
+   "tapered_strips": [
+    {
+     "band_span_u": {
+      "1": 0.0,
+      "2": 0.0,
+      "3": 0.0,
+      "4": 0.0,
+      "5": 0.0
+     },
+     "per_mm2": 477.22161575308553,
+     "strip": 1
+    },
+    {
+     "band_span_u": {
+      "1": 0.2439192722820558,
+      "2": 0.0,
+      "3": 0.0,
+      "4": 0.0,
+      "5": 0.0
+     },
+     "per_mm2": 1163.227688398146,
+     "strip": 2
+    },
+    {
+     "band_span_u": {
+      "1": 0.8033618353682273,
+      "2": 0.0,
+      "3": 0.0,
+      "4": 0.0,
+      "5": 0.0
+     },
+     "per_mm2": 1998.3655159660457,
+     "strip": 3
+    },
+    {
+     "band_span_u": {
+      "1": 0.9370531076826212,
+      "2": 0.37662486811848206,
+      "3": 0.0,
+      "4": 0.0,
+      "5": 0.0
+     },
+     "per_mm2": 3370.377661256167,
+     "strip": 4
+    },
+    {
+     "band_span_u": {
+      "1": 0.9311363763657554,
+      "2": 0.960273352619865,
+      "3": 0.0,
+      "4": 0.0,
+      "5": 0.0
+     },
+     "per_mm2": 5189.7850713148055,
+     "strip": 5
+    },
+    {
+     "band_span_u": {
+      "1": 0.9865029878739869,
+      "2": 0.9774564519774,
+      "3": 0.8582679360160612,
+      "4": 0.0,
+      "5": 0.0
+     },
+     "per_mm2": 6800.4080244814695,
+     "strip": 6
+    },
+    {
+     "band_span_u": {
+      "1": 0.982332869685166,
+      "2": 0.9978671696464523,
+      "3": 0.9899237909230507,
+      "4": 0.536618514170347,
+      "5": 0.0
+     },
+     "per_mm2": 12855.157274348741,
+     "strip": 7
+    },
+    {
+     "band_span_u": {
+      "1": 0.9761298798858227,
+      "2": 0.9794360366151524,
+      "3": 0.9956776433400485,
+      "4": 0.9876425988381783,
+      "5": 0.11076788590701092
+     },
+     "per_mm2": 21296.014602981442,
+     "strip": 8
+    },
+    {
+     "band_span_u": {
+      "1": 0.9891105409969637,
+      "2": 0.9868959418226937,
+      "3": 0.9900354090897197,
+      "4": 0.9933374727989333,
+      "5": 0.7095631775661868
+     },
+     "per_mm2": 32630.027977117225,
+     "strip": 9
+    },
+    {
+     "band_span_u": {
+      "1": 0.4453529331421979,
+      "2": 0.9994583396211343,
+      "3": 0.9951714488782288,
+      "4": 0.9940632424313747,
+      "5": 0.9712377825751926
+     },
+     "per_mm2": 28275.38073337032,
+     "strip": 16
+    }
+   ],
+   "z_extent_um": 167.637
+  },
+  "density_scope": "neurons in the c3 graph only (types 3, 4, 7, 8); a LOWER BOUND for detection, as dbar",
+  "density_source": "measured: F4 full-depth strip rule (design 16/17); record only, constant unchanged",
+  "depth_scope": "the kernel is measured within 200 um of depth only; if T2 wires units farther apart in depth, T2's record says the kernel is extrapolated there, or T2 restricts its claim to the shell",
+  "edges_sha256": "c5c7603cd1a2c04c446f59fc22296c239cd27692a8694107e1d7edc6d0979b98",
+  "edges_source": "planted: R2b_gauss60 world (sigma 60 um) on H01 positions, edge draw seed 56032",
+  "excluded_share_by_lat_bin": [
+   0.0,
+   0.010179640718562874,
+   0.008500400962309543,
+   0.020043659456241317,
+   0.013752072564127572,
+   0.0194916220221133,
+   0.015045953157426623,
+   0.02223670277755152,
+   0.017076997344919142,
+   0.021487390633041687,
+   0.017147026632615834,
+   0.0225531914893617,
+   0.019037521895454965,
+   0.020135746606334843,
+   0.021594407922110342,
+   0.020876662873288074,
+   0.023604904319926664,
+   0.021763009748729918,
+   0.025338476665910294,
+   0.022199108469539375,
+   0.027921723714714304,
+   0.024426814972329,
+   0.032551921402810595,
+   0.030699246165843515,
+   0.03869479798411207,
+   0.034370576402513224,
+   0.0386090034050996,
+   0.03250082310333474,
+   0.03650749931141548,
+   0.034341524889729046,
+   0.03654065892211007,
+   0.03275892232330301,
+   0.03525690995345108,
+   0.03302217780518404,
+   0.03447545186786176,
+   0.03463643147334384,
+   0.03159576835163946,
+   0.033115759180864596,
+   0.03080312282600294,
+   0.0334616702614445,
+   0.030896080235899556,
+   0.03326802507836991,
+   0.029648352459318843,
+   0.030954739408716854,
+   0.02919137172165436,
+   0.03223943976756314,
+   0.03130722323952426,
+   0.03181427343078246,
+   0.03054399915740692,
+   0.031393595634692704,
+   0.0311738494743438,
+   0.030675064944308033,
+   0.030748686287091796,
+   0.03228508603539144,
+   0.030794193292251394,
+   0.032472235634958956,
+   0.03246233722018895,
+   0.032551995122281685,
+   0.031230905017312783,
+   0.032501120728300976,
+   0.033123725356900065,
+   0.032724325419607576,
+   0.03195679468877384,
+   0.03309684646457789,
+   0.03207531167839878,
+   0.03211730681414582,
+   0.03369195434058059,
+   0.0337917890073662,
+   0.03397707322110916,
+   0.03516525088557967,
+   0.034789477299265056,
+   0.03516335116605204,
+   0.034120369564839145,
+   0.037185454799986,
+   0.03728487813400891,
+   0.03615311072554088,
+   0.036449633393701754,
+   0.03795897381344964,
+   0.03737638677205544,
+   0.03919480050550641,
+   0.037532555567448,
+   0.03925220126923286,
+   0.039086533241648874,
+   0.039453269301810125,
+   0.03985984167300098,
+   0.03991283617671162,
+   0.042048972699127496,
+   0.041950241984271025,
+   0.04099493321050207,
+   0.04298885900883596,
+   0.040681335907778775,
+   0.04459407464409388,
+   0.04299597336224253,
+   0.044088098164296444,
+   0.04444226429902875,
+   0.04345283349903503,
+   0.04508962282898136,
+   0.04546991546494281,
+   0.04591705178808735,
+   0.044676484068309985,
+   0.04444974554707379,
+   0.04640250260688217,
+   0.04697169321675251,
+   0.045380121687453256,
+   0.048331113532711786,
+   0.047775014658013384,
+   0.04789136540909734,
+   0.048762281356547706,
+   0.05145350022424267,
+   0.04997430362832768,
+   0.049492411708233756,
+   0.04898773763476257,
+   0.051148802095054936,
+   0.04959139340022758,
+   0.05042680014122827,
+   0.05042016806722689,
+   0.050669116265475274,
+   0.051259537995191805,
+   0.05093710953769263,
+   0.05196778288830153,
+   0.050716440422322775,
+   0.05137544736452002,
+   0.05207742260891495,
+   0.053748529164565476,
+   0.05184168865435356,
+   0.05512595072138302,
+   0.05347310461668785,
+   0.054294028931325275,
+   0.05501798253125535,
+   0.05313121378632058,
+   0.053379713132354206,
+   0.05390546141786397,
+   0.05672020469156507,
+   0.054592664719246994,
+   0.05769974642197103,
+   0.053930844658524,
+   0.05465224244779858,
+   0.056911624686228686,
+   0.056294956282034715,
+   0.056483502236435536,
+   0.0568039813211146,
+   0.05665771841375848,
+   0.055706283913880626,
+   0.056557017543859646,
+   0.056896513994354116,
+   0.058367301972017185,
+   0.05738029283735655,
+   0.05818694760970664,
+   0.05619717686623302,
+   0.05892853207572118,
+   0.057464126505356074,
+   0.056410482856070476,
+   0.058404241101260745,
+   0.05925086643561717,
+   0.06013382833514883,
+   0.058638040925863805,
+   0.05947175872222718,
+   0.05958056357572909,
+   0.05992959942966627,
+   0.0595044311810454,
+   0.05818181818181818,
+   0.05772510997396535,
+   0.06042680984665787,
+   0.059752483087852665,
+   0.060627997466292646,
+   0.060806975318453256,
+   0.06071395754847009,
+   0.058653476974501434,
+   0.06083173909082627,
+   0.06192686775366461,
+   0.060498705545714675,
+   0.06168519280911212,
+   0.06174953202757613,
+   0.06088602974723971,
+   0.06021855916249598,
+   0.0596365144081266,
+   0.06429799426934098,
+   0.06291231994886662,
+   0.06116718876899872,
+   0.0619649692611066,
+   0.06297648200341911,
+   0.06164001487541837,
+   0.06372446973376819,
+   0.06134755075433042,
+   0.06353013096329736,
+   0.06321502936153288,
+   0.06367512406514293,
+   0.06410316201846843,
+   0.06371497914653974,
+   0.06501285165184993,
+   0.0631923049787164,
+   0.06283806029819858,
+   0.06599044503541926,
+   0.06453064317514445,
+   0.06323923297542014,
+   0.06434297335004374,
+   0.0664599976153571,
+   0.0655869298328454,
+   0.06503544585911752,
+   0.06299605532056461,
+   0.06484666093436514,
+   0.0659259081874566,
+   0.06407007891117064,
+   0.06603318541385299,
+   0.06633420029110693,
+   0.06747521416883243,
+   0.06436096012314205,
+   0.06405916108429974,
+   0.06670209938878555,
+   0.06356176216527498,
+   0.06440941817474216,
+   0.06534070337203408,
+   0.06722503857174345,
+   0.06444714459295262,
+   0.06599587828827737,
+   0.06628958724431333,
+   0.06647928632530857,
+   0.06714358961838025,
+   0.06432289109299813,
+   0.06481389331210191,
+   0.06834709119496855,
+   0.06665522651500294,
+   0.06791234254443267,
+   0.06661370012662314,
+   0.06656543277488736,
+   0.06782608695652174,
+   0.06833337495941456,
+   0.06769292483578197,
+   0.06858222505766305,
+   0.06870039682539683,
+   0.06997606148418797,
+   0.0645129025805161,
+   0.07065311902218468,
+   0.06539066989830339,
+   0.06949080231886967,
+   0.06635947033951946,
+   0.0686794539832575,
+   0.06794540011163545,
+   0.067797037822017,
+   0.07060408827417879,
+   0.06771721697512792,
+   0.0686654758867058,
+   0.06734177215189874,
+   0.06973620860046119,
+   0.06888275221307456,
+   0.06684198432353768,
+   0.0688217692642132,
+   0.06846329393061361,
+   0.06983503735243875,
+   0.06831624351060257,
+   0.06813471502590673,
+   0.07005357188629431,
+   0.0700556852883061,
+   0.06930564568462037,
+   0.06859489003373519,
+   0.07192484842176482,
+   0.06819542413909785,
+   0.07016718913270638,
+   0.070236981602744,
+   0.0696013027262699,
+   0.07060269959192216,
+   0.06978696610347361,
+   0.06791323073690846,
+   0.06807573294173179,
+   0.06913488961656279,
+   0.06998046565651232,
+   0.06861090602257146,
+   0.07036122833558935,
+   0.07285771223595058,
+   0.07007972031676245,
+   0.07116134893912672,
+   0.06897196261682242,
+   0.07067479390993797,
+   0.06884242733299337,
+   0.06880968392737054,
+   0.07009836949198221,
+   0.0710997442455243,
+   0.07048339909278793,
+   0.0709379092828696,
+   0.07097979743270325,
+   0.0725575875276474,
+   0.07321265510017726,
+   0.06860136822673471,
+   0.07226251786340226,
+   0.07186740572864048,
+   0.07155678851174935,
+   0.07223328514143866,
+   0.07337497613267505,
+   0.07032144552741085,
+   0.07055449330783939,
+   0.07218495315185453,
+   0.07267553220598698,
+   0.07332037756801776,
+   0.07259901127589846,
+   0.07329202900563998,
+   0.07024804866531485,
+   0.06997949115902666,
+   0.0708626269389577,
+   0.06971549822709887,
+   0.0726325467361324,
+   0.07331986985302368,
+   0.07085247003472611,
+   0.0718002375431254,
+   0.07354765933446136,
+   0.07232827632536527,
+   0.07333184057321988,
+   0.07463447806868412,
+   0.07138561979211408,
+   0.07194408786193125,
+   0.06954114827074535,
+   0.07117063322812704,
+   0.0734352318333191,
+   0.0753311728921485,
+   0.07348633506811136,
+   0.07421841419033155,
+   0.07517189576471947,
+   0.07196237412355368,
+   0.07108406063389987,
+   0.07311021350259665,
+   0.07278142439927132,
+   0.07372935753048958,
+   0.07099097006474842,
+   0.07217095111939212,
+   0.0722096201942651,
+   0.07781598048723148,
+   0.07300034928396787,
+   0.07280652666921922,
+   0.07298113871696342,
+   0.07252727860945267,
+   0.07333353022829972,
+   0.07451521107753689,
+   0.07382232992493647,
+   0.07448316597755464,
+   0.07562473907079383,
+   0.07305663975210798,
+   0.07346730959297973,
+   0.07186422699549191,
+   0.07676570005337129,
+   0.07192400482509047,
+   0.07232300289889722,
+   0.06998351566012288,
+   0.07248569958536363,
+   0.0745313214449017,
+   0.07272727272727272,
+   0.07222272439663743,
+   0.07408975444538526,
+   0.07424288773325176,
+   0.07491976157725813,
+   0.07229097494717779,
+   0.07195700093607513,
+   0.07195763956904995,
+   0.07475317348377997,
+   0.07244644663050473,
+   0.07372828784119106,
+   0.07477640839659465,
+   0.07370505600594096,
+   0.07406719881195471,
+   0.07381101376720901,
+   0.07569733490712555,
+   0.07432811623121531,
+   0.07295951504654687,
+   0.07779037540942303,
+   0.07571711332432687,
+   0.07357025628077263,
+   0.07253217533591365,
+   0.07275967731849166,
+   0.07717761250472709,
+   0.078721919025257,
+   0.07244901205892647,
+   0.07453515537491599,
+   0.07586405161949786,
+   0.07536333058323284,
+   0.07419947760472091,
+   0.07528017931476144,
+   0.07718185313341022,
+   0.07320696225013724,
+   0.07431340872374798,
+   0.07669027688345138,
+   0.07365955231650183,
+   0.07502172443757844,
+   0.07489495461397826,
+   0.07438559600473124,
+   0.07800368469535465,
+   0.07462539755401816,
+   0.07648992611398626,
+   0.07559521870826955,
+   0.07364135831071689,
+   0.07664497469269703,
+   0.07481962244259216,
+   0.07475336025955108,
+   0.07686686154663833,
+   0.07512498758401483,
+   0.07662428206234853,
+   0.07633409121305336,
+   0.07739586464909644,
+   0.0754887520085699,
+   0.07490233059409943,
+   0.07636523088339461,
+   0.07571074352094019,
+   0.07868122977346279,
+   0.07481548882822768,
+   0.07543409229106142,
+   0.0771735811933919,
+   0.07453774385072096,
+   0.07745037855535093,
+   0.07549614676396371,
+   0.07782020848384766,
+   0.07516049719983608,
+   0.07703231616500987,
+   0.0750733137829912,
+   0.07536511435657206,
+   0.07964138700900021,
+   0.07592573384503683,
+   0.07639589493825014,
+   0.07635870510101185,
+   0.07626059174885401,
+   0.07599092020254933,
+   0.07489499876469136,
+   0.07615571776155718,
+   0.07336669250828107,
+   0.07506410481576452,
+   0.07604698489771144,
+   0.07620785235605768,
+   0.07602669585790459,
+   0.0754206837667651,
+   0.07583511016346837,
+   0.07647686832740214,
+   0.07708887132696314,
+   0.0761337543053961,
+   0.07767025218548765,
+   0.07638313955581152,
+   0.07754243435369215,
+   0.07772735523688509,
+   0.07697313713438664,
+   0.08088557650153441,
+   0.07733362378825837,
+   0.07561569090104704,
+   0.07809648930734983,
+   0.07591488108386717,
+   0.0774214924713765,
+   0.07570221090318532,
+   0.07703397035448933,
+   0.0789230370945671,
+   0.07724410329023364,
+   0.07785623075189664,
+   0.07521844208960773,
+   0.07685157644259369,
+   0.08104945262363156,
+   0.07816773017319964,
+   0.0771628116551517,
+   0.07832120366529657,
+   0.07542228126779275,
+   0.07555657212564806,
+   0.07992106561420818,
+   0.07572985745864776,
+   0.07809646987218503,
+   0.07775336340156509,
+   0.08007835004032722,
+   0.07694970004614675,
+   0.07733322954775435,
+   0.07781169107135957,
+   0.07636150692953347,
+   0.0755309254379166,
+   0.08039613225202745,
+   0.07430701141392965,
+   0.07555745474322119,
+   0.08030600235386426,
+   0.07742998352553541,
+   0.07767412443671437,
+   0.07644848724540242,
+   0.07567266801796431,
+   0.07795278746342832,
+   0.07884393981499861,
+   0.07724691210929743,
+   0.07936951316839586,
+   0.07842503132958725,
+   0.0807428502667362,
+   0.08297567954220315,
+   0.0771867564624753,
+   0.07605381895044917,
+   0.08018906364599462,
+   0.07862256233028882,
+   0.07889722278532334,
+   0.07637270534363629,
+   0.0806292208861802,
+   0.07610976261982146,
+   0.07544994028252543,
+   0.07476126654380968,
+   0.08038854463238988,
+   0.07997038134024435,
+   0.0766781195005447,
+   0.08181818181818182,
+   0.07947550383674847,
+   0.07825792525500487,
+   0.07734666214842427,
+   0.07954400983175827,
+   0.08014389091061196,
+   0.07983636286955421,
+   0.07966868755870549,
+   0.07814625850340136
+  ],
+  "exposure_note": "PLANTED FIXTURE: edges are not H01's; never a reading of H01",
+  "form": "mix",
+  "form_note": "on 3 of the 7 Gaussian-only planted worlds form selection picked the two-part form, so a two-part form here is not evidence for a second part, nor for agreement with T3; and on 26 of 280 Gaussian-world fits the exponential part carried 1-3.5 % of the kernel and so was judged, so a judged exponential part is no evidence of one either",
+  "form_selected": "gauss",
+  "frame": "f4_laminar_lateral",
+  "frame_note": "F4 is built from the same circles as the band labels: its agreement with the labels is by construction, and its agreement with true lamination is untested",
+  "lambda_um": 24.54604687937309,
+  "part_min_share": 0.01,
+  "part_shares": {
+   "exp": 0.006142035304347571,
+   "gauss": 0.9938579646956524
+  },
+  "parts_judged": [
+   "gauss"
+  ],
+  "parts_not_identified": [
+   "exp"
+  ],
+  "planted": true,
+  "population_sha256": "95c9159560660a439a9d2c59978c0442bcaefa71763f3043d2fbd809facd51b6",
+  "provenance": null,
+  "radial_factor": {
+   "bin_um": 25.0,
+   "values_rmax1": [
+    1.0,
+    0.8634943413494036,
+    0.7792414971194539,
+    0.6936757082379477,
+    0.5933141127132568,
+    0.5267076643179932,
+    0.47615410826291954,
+    0.4057656787189001
+   ]
+  },
+  "reading": "PASS",
+  "rho_fitted": 0.03200071183840221,
+  "shell_pairs_kept": 35468942,
+  "sigma_um": 60.11411851183961,
+  "source": "part_b_lateral",
+  "theta": [
+   4.0962447309548065,
+   3.2005508180314366,
+   -3.4419971314797566
+  ],
+  "um_per_step": 600.0,
+  "um_per_step_source": "assumed: median of direct body-temperature axonal measurements, one value per cell class per study (Olah pyramidal recomputed 0.65-0.76 (recomputed from the published group means, unpublished; the published 0.851 gives the same median), Li PV 0.46 / SST 0.38, Casale FS 0.6 / SOM 0.9); Micheva (room temperature) and Girard (orthodromic, includes synaptic delay) excluded; constant speed assumed; median 0.60 m/s, one step = 1 ms, so 0.6 m/s = 600 um/step",
+  "usable_by_t2": false,
+  "why": [
+   "density: measured in the record (full-depth strip rule); the assumed constant moves only on A+B",
+   "consumers: wiring_prior._check / grown_cascade.check_wiring do not yet read a part_b_lateral record (a reviewed change, with its reds)"
+  ]
+ },
+ "states": {
+  "interior": {
+   "G-F": 1
+  },
+  "neuron": {
+   "G-F": 1
+  },
+  "region_aggregate": {
+   "G-F": 1
+  },
+  "region_blocks": [
+   {
+    "G-F": 1
+   },
+   {
+    "G-F": 1
+   },
+   {
+    "G-F": 1
+   },
+   {
+    "G-F": 1
+   }
+  ]
+ },
+ "units": [
+  {
+   "converged": true,
+   "edge_instances": 99199,
+   "edges_kept": 55146,
+   "forms": {
+    "exp": -531097.2111452728,
+    "gauss": -526806.2552211502,
+    "mix": -526602.5015164119
+   },
+   "interior": {
+    "G-F": 70075.89299210848
+   },
+   "neuron": {
+    "G-F": 195747.74192125665
+   },
+   "region": [
+    {
+     "G-F": 27490.3558962361
+    },
+    {
+     "G-F": 45963.32962005041
+    },
+    {
+     "G-F": 52020.53009767487
+    },
+    {
+     "G-F": 36539.02589155914
+    }
+   ],
+   "seed": 10350,
+   "th_forms": {
+    "exp": [
+     [
+      2.2677663515861886,
+      3.7432041180561737,
+      1.1297300888036976
+     ],
+     [
+      2.2610236217641795,
+      3.7448314832497767,
+      1.1501863664689513
+     ],
+     [
+      2.4089232873439976,
+      3.7488912664745326,
+      -3.424105754265931
+     ],
+     [
+      2.3680159093976343,
+      3.7433124753405487,
+      1.081850895554014
+     ],
+     [
+      2.2095159966985607,
+      3.7471643569841806,
+      1.1535808600689486
+     ]
+    ],
+    "gauss": [
+     [
+      4.0919083351320005,
+      2.4677864947101114,
+      -3.6074437260689685
+     ],
+     [
+      4.0939000783157,
+      3.2598001135217753,
+      -3.60464627966914
+     ],
+     [
+      4.096660758545374,
+      2.4682746620904616,
+      -3.602200353059022
+     ],
+     [
+      4.092815634236116,
+      2.403086011622567,
+      -3.606987362093485
+     ],
+     [
+      4.094846744361881,
+      3.260122015357047,
+      -3.6034248443210832
+     ]
+    ],
+    "mix": [
+     [
+      4.094491787482728,
+      3.009649098868544,
+      -3.0332547685165046
+     ],
+     [
+      4.093899479893112,
+      7.763562635765345,
+      -61.18906754081125
+     ],
+     [
+      4.096662603781493,
+      8.065112034604837,
+      -194.87236988867505
+     ],
+     [
+      4.096814882697314,
+      3.2297358420472233,
+      -2.7048251778080252
+     ],
+     [
+      4.094844363883719,
+      8.15531365728172,
+      -39.00448313933239
+     ]
+    ]
+   }
+  },
+  {
+   "converged": true,
+   "edge_instances": 99252,
+   "edges_kept": 55146,
+   "forms": {
+    "exp": -531316.421522094,
+    "gauss": -527016.1436227969,
+    "mix": -527018.2503493604
+   },
+   "interior": {
+    "G-F": 70083.9171447857
+   },
+   "neuron": {
+    "G-F": 195609.51646580524
+   },
+   "region": [
+    {
+     "G-F": 27490.3558962361
+    },
+    {
+     "G-F": 45963.32962005041
+    },
+    {
+     "G-F": 52020.53009767487
+    },
+    {
+     "G-F": 36539.02589155914
+    }
+   ],
+   "seed": 10351,
+   "th_forms": {
+    "exp": [
+     [
+      2.2509380132995314,
+      3.7461908461536395,
+      1.1474622679932331
+     ],
+     [
+      2.26555558971947,
+      3.7493338894615453,
+      1.1391316468058208
+     ],
+     [
+      2.2730171609769876,
+      3.742017503807344,
+      1.1283267029660817
+     ],
+     [
+      2.264776210767545,
+      3.7440173406196235,
+      1.1302443321933933
+     ],
+     [
+      2.265651651915846,
+      3.7438162324461217,
+      1.1304044866892347
+     ]
+    ],
+    "gauss": [
+     [
+      4.095282559176278,
+      2.4677249435228648,
+      -3.604036656941036
+     ],
+     [
+      4.0959919270689635,
+      2.4680120849335827,
+      -3.603063124823207
+     ],
+     [
+      4.0910932708493775,
+      3.574581202699634,
+      -1.1504009769015724
+     ],
+     [
+      4.0935884258677655,
+      2.4688017439128727,
+      -3.6047659449690324
+     ],
+     [
+      4.092616933452101,
+      2.467396895360057,
+      -3.607067907273865
+     ]
+    ],
+    "mix": [
+     [
+      4.097541874148777,
+      3.2643884351866452,
+      -3.2767688524625553
+     ],
+     [
+      4.0959917384565045,
+      -0.43449928784299297,
+      -13.195476076509234
+     ],
+     [
+      4.091093069213112,
+      -2.483404249481845,
+      -9.417833074254784
+     ],
+     [
+      4.09803537995753,
+      3.200469642604632,
+      -2.5932928357304412
+     ],
+     [
+      4.0945108902902,
+      3.136861906063449,
+      -3.4274753159778637
+     ]
+    ]
+   }
+  },
+  {
+   "converged": true,
+   "edge_instances": 99213,
+   "edges_kept": 55146,
+   "forms": {
+    "exp": -531065.9403262321,
+    "gauss": -526808.8471259502,
+    "mix": -526810.3248795286
+   },
+   "interior": {
+    "G-F": 70007.5832346784
+   },
+   "neuron": {
+    "G-F": 195703.19876025908
+   },
+   "region": [
+    {
+     "G-F": 27490.3558962361
+    },
+    {
+     "G-F": 45963.32962005041
+    },
+    {
+     "G-F": 52020.53009767487
+    },
+    {
+     "G-F": 36539.02589155914
+    }
+   ],
+   "seed": 10352,
+   "th_forms": {
+    "exp": [
+     [
+      2.22007331960186,
+      3.74713560245901,
+      1.1484499569525943
+     ],
+     [
+      2.265807889292401,
+      3.7437716142899338,
+      1.1302837938031125
+     ],
+     [
+      2.2564160671912186,
+      3.7457967747803287,
+      1.1479139958580682
+     ],
+     [
+      2.2574478103379336,
+      3.745601457859174,
+      1.1477850367456166
+     ],
+     [
+      2.255298910525006,
+      3.7481717661670277,
+      1.1414032835923003
+     ]
+    ],
+    "gauss": [
+     [
+      4.096431751333398,
+      2.403316305741259,
+      -3.6023849734772666
+     ],
+     [
+      4.092579622776448,
+      2.4674151127384167,
+      -3.6070816778600756
+     ],
+     [
+      4.093962618873114,
+      2.468562254544191,
+      -3.6591914169488726
+     ],
+     [
+      4.094119769713322,
+      2.4685250577082187,
+      -3.6045270324570833
+     ],
+     [
+      4.0948053359695615,
+      2.468849357482318,
+      -3.603439752687693
+     ]
+    ],
+    "mix": [
+     [
+      4.1002374270867055,
+      3.255085743055705,
+      -2.7539945127548586
+     ],
+     [
+      4.095802317306948,
+      3.1244804913077164,
+      -2.8900044934936293
+     ],
+     [
+      4.095193484034315,
+      2.996245115181712,
+      -3.7636091667179645
+     ],
+     [
+      4.095548522720002,
+      3.272194116970213,
+      -3.735134327877878
+     ],
+     [
+      4.094805072632185,
+      -0.7139858852942137,
+      -18.054632826616853
+     ]
+    ]
+   }
+  },
+  {
+   "converged": true,
+   "edge_instances": 99280,
+   "edges_kept": 55146,
+   "forms": {
+    "exp": -531451.9530961263,
+    "gauss": -527135.5882415229,
+    "mix": -527136.2290199591
+   },
+   "interior": {
+    "G-F": 70032.89327784712
+   },
+   "neuron": {
+    "G-F": 195838.0229457228
+   },
+   "region": [
+    {
+     "G-F": 27490.3558962361
+    },
+    {
+     "G-F": 45963.32962005041
+    },
+    {
+     "G-F": 52020.53009767487
+    },
+    {
+     "G-F": 36539.02589155914
+    }
+   ],
+   "seed": 10353,
+   "th_forms": {
+    "exp": [
+     [
+      2.263182798839119,
+      3.7445369166942117,
+      1.1500660342776312
+     ],
+     [
+      2.2655987235883366,
+      3.7438327629336468,
+      1.1304469774135595
+     ],
+     [
+      2.2650923778608356,
+      3.7492578734268687,
+      1.1392076038974777
+     ],
+     [
+      2.270160270410977,
+      3.7423869716622433,
+      1.1492578470700525
+     ],
+     [
+      2.262397023323482,
+      3.749036623440105,
+      1.1416313585139526
+     ]
+    ],
+    "gauss": [
+     [
+      4.092970095756355,
+      2.4672531141754073,
+      -3.6069269101263552
+     ],
+     [
+      4.091578038258458,
+      2.4026656704579468,
+      -3.6074463391195053
+     ],
+     [
+      4.0980516414429,
+      2.468289741106627,
+      -3.6010865570782116
+     ],
+     [
+      4.0913142852056765,
+      2.900432436129164,
+      -3.2974340865296132
+     ],
+     [
+      4.096728172158758,
+      2.468259019394165,
+      -3.602160141561406
+     ]
+    ],
+    "mix": [
+     [
+      4.095428224279914,
+      3.1730947210272276,
+      -3.1840688544821587
+     ],
+     [
+      4.0916664107376866,
+      -1.9581842945351577,
+      5.061672056243619
+     ],
+     [
+      4.101853097172267,
+      3.270332780273373,
+      -2.7555133354530836
+     ],
+     [
+      4.0930654283662395,
+      2.901432182673645,
+      -3.3173357065442928
+     ],
+     [
+      4.097828917409769,
+      3.208214825482075,
+      -4.0000483168259295
+     ]
+    ]
+   }
+  },
+  {
+   "converged": true,
+   "edge_instances": 99361,
+   "edges_kept": 55146,
+   "forms": {
+    "exp": -531620.9130492843,
+    "gauss": -527344.8729736818,
+    "mix": -527364.2305329725
+   },
+   "interior": {
+    "G-F": 69954.14668649714
+   },
+   "neuron": {
+    "G-F": 196065.79272446758
+   },
+   "region": [
+    {
+     "G-F": 27490.3558962361
+    },
+    {
+     "G-F": 45963.32962005041
+    },
+    {
+     "G-F": 52020.53009767487
+    },
+    {
+     "G-F": 36539.02589155914
+    }
+   ],
+   "seed": 10354,
+   "th_forms": {
+    "exp": [
+     [
+      2.2598216730166083,
+      3.7451827143400767,
+      1.147134627747643
+     ],
+     [
+      2.2680391653239784,
+      3.7431701775713897,
+      1.149345023243042
+     ],
+     [
+      2.2224837928442867,
+      3.746816165211931,
+      1.1550729432775806
+     ],
+     [
+      2.2218755696356887,
+      3.746832149777137,
+      1.1547740387401055
+     ],
+     [
+      2.3868963844448876,
+      3.748902215744109,
+      1.078638832445244
+     ]
+    ],
+    "gauss": [
+     [
+      4.094725091547446,
+      2.4028550701663782,
+      -3.6034690070797737
+     ],
+     [
+      4.091858875457804,
+      3.258793648334741,
+      -1.2386118347100472
+     ],
+     [
+      4.0946420101026,
+      3.2602308167215046,
+      -3.6035090542102326
+     ],
+     [
+      4.095735913277588,
+      3.2592113864596435,
+      1.1288725071252017
+     ],
+     [
+      4.095743782557815,
+      2.3659458797833066,
+      -3.6599141129281834
+     ]
+    ],
+    "mix": [
+     [
+      4.098540488158594,
+      3.2212696191411587,
+      -2.74922781894504
+     ],
+     [
+      4.0934114691105865,
+      3.214514155510202,
+      -3.654369303051775
+     ],
+     [
+      4.096394564176636,
+      3.2216108261111893,
+      -3.5356781464340337
+     ],
+     [
+      4.098464183195506,
+      3.1880680642405514,
+      -3.0798297200533433
+     ],
+     [
+      4.095744121205275,
+      6.09991415275023,
+      -61.054875017101956
+     ]
+    ]
+   }
+  },
+  {
+   "converged": true,
+   "edge_instances": 99369,
+   "edges_kept": 55146,
+   "forms": {
+    "exp": -531811.9718168972,
+    "gauss": -527562.1780878771,
+    "mix": -527495.7765472536
+   },
+   "interior": {
+    "G-F": 70118.9411354911
+   },
+   "neuron": {
+    "G-F": 196015.26400039205
+   },
+   "region": [
+    {
+     "G-F": 27490.3558962361
+    },
+    {
+     "G-F": 45963.32962005041
+    },
+    {
+     "G-F": 52020.53009767487
+    },
+    {
+     "G-F": 36539.02589155914
+    }
+   ],
+   "seed": 10355,
+   "th_forms": {
+    "exp": [
+     [
+      2.234180780820826,
+      3.7474078141573175,
+      1.152418774074555
+     ],
+     [
+      2.2581231613174397,
+      3.7454684871962938,
+      1.1478737582094027
+     ],
+     [
+      2.2463891650511183,
+      3.7466032992811913,
+      1.1481101426677056
+     ],
+     [
+      2.2608843100675613,
+      3.744850224375024,
+      1.1316691721755614
+     ],
+     [
+      2.262877889898213,
+      3.74459981919087,
+      1.150077340072396
+     ]
+    ],
+    "gauss": [
+     [
+      4.095697900884346,
+      2.467550969826209,
+      -3.6038566523496183
+     ],
+     [
+      4.094269216213961,
+      2.4691406059376293,
+      -3.6037295305624277
+     ],
+     [
+      4.094769373860347,
+      2.4689074138267344,
+      -3.603404744495286
+     ],
+     [
+      4.093605462802621,
+      2.468791642036267,
+      -3.6047560967710828
+     ],
+     [
+      4.093461746616546,
+      2.467046651801531,
+      -3.6067115906660447
+     ]
+    ],
+    "mix": [
+     [
+      4.097155179070706,
+      3.2217465666480143,
+      -3.7179802363096943
+     ],
+     [
+      4.096471752875969,
+      3.2530049741172924,
+      -3.3055071149970976
+     ],
+     [
+      4.096807821639565,
+      3.1559390935202734,
+      -3.363978685336958
+     ],
+     [
+      4.09360563278581,
+      8.110312509296453,
+      -99.22995229079982
+     ],
+     [
+      4.095898163981381,
+      3.099391965088018,
+      -3.1563940753135764
+     ]
+    ]
+   }
+  },
+  {
+   "converged": true,
+   "edge_instances": 99376,
+   "edges_kept": 55146,
+   "forms": {
+    "exp": -531762.6789964398,
+    "gauss": -527479.3647534219,
+    "mix": -527481.7815720929
+   },
+   "interior": {
+    "G-F": 70091.7092716776
+   },
+   "neuron": {
+    "G-F": 196075.19750020502
+   },
+   "region": [
+    {
+     "G-F": 27490.3558962361
+    },
+    {
+     "G-F": 45963.32962005041
+    },
+    {
+     "G-F": 52020.53009767487
+    },
+    {
+     "G-F": 36539.02589155914
+    }
+   ],
+   "seed": 10356,
+   "th_forms": {
+    "exp": [
+     [
+      2.2577608980331654,
+      3.745533401957124,
+      1.1478818396832988
+     ],
+     [
+      2.260021540964585,
+      3.7452218461819067,
+      1.1351242206174845
+     ],
+     [
+      2.2580293422148063,
+      3.74548215449839,
+      1.147877060403288
+     ],
+     [
+      2.405881311531994,
+      3.7462978300068293,
+      -3.4237288898403517
+     ],
+     [
+      2.2551583530457675,
+      3.7478809142270175,
+      1.1426860354181774
+     ]
+    ],
+    "gauss": [
+     [
+      4.093827086039509,
+      2.4686219460714653,
+      -3.6046700286867766
+     ],
+     [
+      4.094440507478099,
+      3.2609599448269964,
+      -3.6032393334500687
+     ],
+     [
+      4.0946269746485005,
+      3.260369002961296,
+      -3.603398109167668
+     ],
+     [
+      4.094160912552848,
+      2.469231184115917,
+      -3.603758939433986
+     ],
+     [
+      4.095343335396354,
+      2.4033681028384546,
+      -3.6040133006808555
+     ]
+    ],
+    "mix": [
+     [
+      4.095545309412044,
+      3.2056369252251162,
+      -3.5504580747755883
+     ],
+     [
+      4.096909993249334,
+      3.0742279343605015,
+      -3.125007494253155
+     ],
+     [
+      4.09826719369163,
+      2.974666367965927,
+      -2.653152550523214
+     ],
+     [
+      4.095428814153497,
+      3.2276840103127475,
+      -3.86006272033136
+     ],
+     [
+      4.095343196126857,
+      8.2211525008772,
+      -36.75278908533595
+     ]
+    ]
+   }
+  },
+  {
+   "converged": true,
+   "edge_instances": 99399,
+   "edges_kept": 55146,
+   "forms": {
+    "exp": -531939.1571383639,
+    "gauss": -527753.0187008097,
+    "mix": -527623.5377030638
+   },
+   "interior": {
+    "G-F": 70123.80184883956
+   },
+   "neuron": {
+    "G-F": 196002.12687030667
+   },
+   "region": [
+    {
+     "G-F": 27490.3558962361
+    },
+    {
+     "G-F": 45963.32962005041
+    },
+    {
+     "G-F": 52020.53009767487
+    },
+    {
+     "G-F": 36539.02589155914
+    }
+   ],
+   "seed": 10357,
+   "th_forms": {
+    "exp": [
+     [
+      2.254801105187613,
+      3.747852445607305,
+      1.1427852492083264
+     ],
+     [
+      2.2490258953475584,
+      3.7463216054856856,
+      1.1481415058788231
+     ],
+     [
+      2.2692981711747917,
+      3.7424002973608337,
+      1.1293014370548269
+     ],
+     [
+      2.26181720957428,
+      3.7446564084170886,
+      1.1501693902532462
+     ],
+     [
+      2.2539419106602,
+      3.7460295690989645,
+      1.1379187169835046
+     ]
+    ],
+    "gauss": [
+     [
+      4.094827972290631,
+      3.2601337887253417,
+      -1.2372341821688417
+     ],
+     [
+      4.09548913174892,
+      2.4676329094779534,
+      -3.603961648031349
+     ],
+     [
+      4.09238362996855,
+      2.4027919252332754,
+      -3.607051756733913
+     ],
+     [
+      4.093112498653526,
+      2.467192529697088,
+      -3.6068726139241063
+     ],
+     [
+      4.094783727987096,
+      3.260232648454653,
+      -1.2372181787269279
+     ]
+    ],
+    "mix": [
+     [
+      4.0948272460002535,
+      8.480563715861013,
+      -28.492550290994192
+     ],
+     [
+      4.100085400257931,
+      3.20449350717698,
+      -2.561351652389549
+     ],
+     [
+      4.09787896508716,
+      3.0237423610723644,
+      -2.28193338146648
+     ],
+     [
+      4.093112318292484,
+      -0.1583676568726476,
+      -16.615579764220467
+     ],
+     [
+      4.096401552752068,
+      3.218678632346431,
+      -3.61251495947523
+     ]
+    ]
+   }
+  }
+ ]
+}
