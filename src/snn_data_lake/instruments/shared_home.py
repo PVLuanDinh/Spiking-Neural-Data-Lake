@@ -776,14 +776,22 @@ def teach(
         )
     # a trial would refuse beside a broken one, and that ends this problem for good though it did nothing
     try:
-        moved = brain._g9_marked_groups_moved(sorted(groups), {})
+        moved = brain._g9_marked_groups_moved(sorted(groups), {}, rest=True)
     except PosedRefused as exc:  # a web group whose list of lessons isn't the one of its mark
         moved = str(exc)
     if moved:
         raise LedgerError(f"SHARED_GROUP_BROKEN: {moved}: mend it, then call again")
     if problem_id in brain.grower.problems:  # after an error in this process: write nothing
         raise LedgerError(f"SHARED_HELD: this process ran {problem_id!r}; go on in a new one")
-    _solved(ledger, problem_id)
+    old = [p for p in _solved(ledger, problem_id) if p in brain._g9_actors]
+    if brain._g9_saved is not None:
+        old = []  # `saved_reads_settle` below reads them all, also before the start's row
+    for pid in old:  # the pose finds a lost answer too, and that would end this problem for good
+        alone = "composite" not in brain._g9_actors[pid].factory  # the groups are looked at above
+        if gone := alone and brain._answers_gone(pid):
+            raise LedgerError(
+                f"SHARED_OLD_BROKEN: {pid} no longer has its saved texts {gone} right: mend it, then call again"
+            )
     # A+B 2026-12-27: a void end voids its home, with or without the core, until it is lifted
     if (void := void_row(ledger)) is not None:
         return ended(CORE_VOID, refusal=void["refusal"])

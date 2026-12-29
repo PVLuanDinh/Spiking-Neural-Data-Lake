@@ -421,7 +421,7 @@ def test_the_owner_hears_what_a_broken_group_answers_and_which_part_is_damaged(b
     cost = brain.respond(f"set aside {NEW}", human=True)["reply"]
     assert cost.startswith(f"{NEW} has not been learned again yet") and line in cost
     other = brain.respond(f"set aside {ONE}", human=True)["reply"]
-    assert "learned again yet" not in other
+    assert other.startswith(f"If {ONE} still answers, but not as it did")
     had = brain.grower._solve_snapshots()
     one = had[ONE]
     monkeypatch.setattr(brain.grower, "_solve_snapshots", lambda: {ONE: one})
