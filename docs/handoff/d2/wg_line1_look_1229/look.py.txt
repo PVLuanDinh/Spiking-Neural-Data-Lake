@@ -1,0 +1,59 @@
+"""Exploratory, spent seeds only: does w 0.8125 help the reader (vrls160's solve) on problems that need earlier turns?
+usage: f16.py check SEED | f16.py run PROBLEM SEED OUT   (no brain: the pool alone, reset per episode, read as blind.py does)"""
+import json, runpy, sys, time
+import numpy as np
+sys.path[:0] = ["docs/handoff/d2", "docs/handoff/d3"]
+import wg_measure as wm
+from snn_data_lake.instruments.g5_readout_cells import pool_features
+from snn_data_lake.readout.taught_problems import PROBLEMS
+
+D = runpy.run_path("docs/handoff/readout-encoding/vrls160-1226/driver3.py.txt")
+N = 1600
+
+
+def episodes(pid, seed):
+    P, teach = PROBLEMS[pid], []
+    for epoch in P.teach_epochs(seed, N):
+        teach += epoch
+        if len(teach) >= N:
+            break
+    return teach[:N], list(P.episodes(seed, "future"))
+
+
+def percept(pool, ep):
+    pool.reset_carriers()
+    pool.count = 0
+    for t in ep:
+        pool_features(pool, t.text)
+    return np.array(pool.carriers()["v"], dtype=np.float64)
+
+
+def arm(pid, seed, w):
+    pool, cache = wm.pool(seed, w=w), {}
+    def x(ep):
+        k = tuple(t.text for t in ep)
+        if k not in cache:
+            cache[k] = percept(pool, ep)
+        return cache[k]
+    teach, held = episodes(pid, seed)
+    return [x(e) for e in teach], [e[-1].label for e in teach], [x(e) for e in held], [e[-1].label for e in held]
+
+
+if sys.argv[1] == "check":
+    seed = int(sys.argv[2])
+    z = np.load(f"/mnt/project-files/t131/vrls160-block-1227/percepts/i.S1C0.f16__{seed}.npz")
+    t0 = time.time()
+    tx, ty, hx, hy = arm("i.S1C0.f16", seed, 0.25)
+    same = np.array_equal(np.array(tx), z["x"][z["teach"]]) and np.array_equal(np.array(hx), z["x"][z["held"]])
+    print("seed", seed, "percepts equal the real brain's:", same, "labels:", list(z["teach_y"]) == ty and list(z["held_y"]) == hy, f"{time.time()-t0:.0f}s")
+    if not same:
+        print("max diff", np.abs(np.array(tx) - z["x"][z["teach"]]).max())
+else:
+    pid, seed, out = sys.argv[2], int(sys.argv[3]), sys.argv[4]
+    row = {"problem": pid, "seed": seed}
+    for w in (0.25, 0.8125):
+        tx, ty, hx, hy = arm(pid, seed, w)
+        got = D["refit"](tx, ty, hx)
+        row[str(w)] = {str(n): sum(a == b for a, b in zip(got[n, 160], hy, strict=True)) for n in (200, 400, 1600)}
+        row["held"] = len(hy)
+    open(f"{out}/{pid}__{seed}.json", "w").write(json.dumps(row))
