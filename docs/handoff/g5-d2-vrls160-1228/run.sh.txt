@@ -41,10 +41,10 @@ for p in ("cq.and", "cq.null"):
         r.pop("wall_s"), r.pop("module_path")
     assert a == b, p
 P
-for s in $(seq 9520 9527); do echo "$s cq.and"; echo "$s cq.null"; done | half 2048 "$OUT"
-whole "$OUT" $(seq 9520 9527)
+for s in 9537 9538 9540 9541 9542 9543 9116 9117; do echo "$s cq.and"; echo "$s cq.null"; done | half 2048 "$OUT"
+whole "$OUT" 9537 9538 9540 9541 9542 9543 9116 9117
 sound
-for s in 9537 9538 9540 9541 9542 9543; do  # the reserve: one seed at a time, only until 8 are READ
+for s in 9118 9120 9121 9122 9123; do  # the reserve: one seed at a time, only until 8 are READ
   if [ ! -e "$OUT/${s}_cq.and.json" ] && [ ! -e "$OUT/${s}_cq.null.json" ]; then  # a started seed is finished first
     N=$($PY -P $D/read.py.txt "$OUT" --count 2>/dev/null) || exit 4
     [ "$N" -ge 8 ] && break

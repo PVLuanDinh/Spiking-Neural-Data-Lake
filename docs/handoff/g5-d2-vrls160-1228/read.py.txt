@@ -6,7 +6,7 @@ import sys
 
 from snn_data_lake.instruments import g5_part_d2 as d2
 
-ORDER = (*range(9520, 9528), 9537, 9538, 9540, 9541, 9542, 9543)  # 8, then the reserve in this order
+ORDER = (9537, 9538, 9540, 9541, 9542, 9543, 9116, 9117, 9118, 9120, 9121, 9122, 9123)  # 8, then the reserve in this order
 EPOCHS = 2048  # 4 lessons each: 8,192 lessons a part
 
 
@@ -101,9 +101,9 @@ def selftest():
     assert len(load(plant(ORDER[:10]))) == 10
     assert refused(plant(ORDER[:7])) and refused(plant((*ORDER[:8], ORDER[9])))
     for bad in ({"part_epochs": 8}, {"part_reader_code": "event.v2/ticks4"}, {"code_sha256": "b"}, {"seed": 1}):
-        assert refused(plant(ORDER[:8], ((9523, "cq.null"), bad))), bad
-    d = plant(ORDER[:8], ((9523, "cq.null"), {"error": "X: y"}))
-    assert faults(d) == {"9523 cq.null": "error: X: y"} and faults(plant(ORDER[:8])) == {}
+        assert refused(plant(ORDER[:8], ((9540, "cq.null"), bad))), bad
+    d = plant(ORDER[:8], ((9540, "cq.null"), {"error": "X: y"}))
+    assert faults(d) == {"9540 cq.null": "error: X: y"} and faults(plant(ORDER[:8])) == {}
 
     def seed(s, verdict="MET", lead=0.06, lessons=4 * EPOCHS):
         rel = {p: {"passed": lead >= 0.05, "median_margin": lead, "signed_form_lead": lead / 2} for p in d2.Q_PARTS}
@@ -112,13 +112,13 @@ def selftest():
     good = [seed(s) for s in ORDER[:8]]
     b = beside(good, "MET")
     assert b["counts_for_deleting_ticks4"] and b["released_in"] == "8 of 8 brains" and b["under_0.05_in_signed_form"] == "16 of 16 parts"
-    assert b["met_without_9520_and_9521"] == "6 of 6 seeds"
+    assert b["met_without_9520_and_9521"] == "8 of 8 seeds"
     miss = [seed(s, "NOT READ", 0.04) for s in ORDER[8:10]]
     assert beside(good + miss[:1], "MET")["counts_for_deleting_ticks4"]
     b = beside(good + miss, "MET")
-    assert not b["counts_for_deleting_ticks4"] and b["seeds_not_read"] == [9537, 9538] and b["released_in"] == "8 of 10 brains"
+    assert not b["counts_for_deleting_ticks4"] and b["seeds_not_read"] == [9118, 9120] and b["released_in"] == "8 of 10 brains"
     assert not beside(good, "NOT MET")["counts_for_deleting_ticks4"]
-    assert len(beside([seed(9520, lessons=8 * EPOCHS)], "MET")["more_than_one_attempt"]) == 2
+    assert len(beside([seed(9537, lessons=8 * EPOCHS)], "MET")["more_than_one_attempt"]) == 2
     assert all(d2.cq_tshuf_screen(s) for s in ORDER)
     print("SELFTEST PASSED")
 

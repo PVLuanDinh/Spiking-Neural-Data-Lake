@@ -51,8 +51,12 @@ that size, and the high score came from the draw of the labels alone. This expla
 
 ## Next step: joint ruling of A (07:53Z) and B (07:52Z)
 **The same test once more, unchanged, on fresh seeds; only the seed lists change,** and E or F confirms that. Terms:
-1. The six held seeds first (9537, 9538, 9540, 9541, 9542, 9543), then eight from the keeper, the lowest free numbers by the board. The first eight are the block, the last
-   six the reserve.
+1. The six held seeds first, then eight from the keeper, the lowest free numbers by the board. **Block: 9537, 9538, 9540, 9541, 9542, 9543, 9116, 9117. Reserve: 9118, 9120, 9121, 9122, 9123**
+   (SEEDS.md 50a56fe1bd8e, line 294). 9000-9105 are exposed; 9106-9115 never ran, but line 49 withdraws them and the code refuses them by name.
+   Disclosed by the keeper: no run used 9116-9123 (every board line, 523 branch tips, the text files under `lanes`). The unrun D5-PRE draft planned 9110-9139.
+   (9119 is claimed too but never runs: it fails the committed label screen `cq_tshuf_screen`, because shifting the answers would not change Q's labels there. So the
+   reserve has five seeds and not six. The screen looks at Q's labels only and says nothing about the twins.) G9 once proposed 9120-9136, one unit test uses 9123 as a planted value, and neighbouring seeds share some random numbers in curiosity, sleep and replay, which
+   this test doesn't call. A run that computed "9100 + index" and wrote nothing down would be missed.
 2. One repeat, one read, judged alone by the unchanged rule. Both runs stand in the same sentence, and the pooled twins of both together are printed.
 3. If the control fails again, the test in this form ends: no third run, and a new form with several twins comes to A and B. Said beforehand: luck alone fails the
    control in 3 to 5 of 100 runs. A small leak, which lifts the twins' average to 0.66, would still pass the bar in about one run of four (reviewer A).
