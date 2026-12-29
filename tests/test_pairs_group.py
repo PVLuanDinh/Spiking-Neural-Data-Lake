@@ -796,7 +796,7 @@ def test_a_trial_that_changes_a_marked_group_is_dropped_before_anything_is_writt
 def test_a_problem_that_disturbs_a_marked_group_ends_refused_and_grows_nothing(marked):
     brain, check = marked, marked._g9_composite_retire_check
     before, born = group_state(brain), births(brain)
-    brain._g9_composite_retire_check = lambda cid, copies, probes: (
+    brain._g9_composite_retire_check = lambda cid, copies, probes, rest: (
         (1, ("composite held items changed", {"composite": cid})) if copies else check(cid, copies)
     )
     try:

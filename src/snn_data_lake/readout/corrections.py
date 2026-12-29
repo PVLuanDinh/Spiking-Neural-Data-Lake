@@ -83,16 +83,16 @@ def parse(line):
 
 def _aside_cost(problem, brain=None):
     """What the owner reads before `set aside` is taken: the first fact is reviewer A's, and so is the one about a
-    group that broke. The command doesn't know the brain, so it says that one with an if."""
+    skill that is still here. The command doesn't know the brain, so it says that one with an if."""
     untried = "has not been learned again yet. I won't try that by myself: the session on the PC does it once, right after. "
-    group = (
-        f"If {problem} is a combined skill that broke while its parts still answer, it {untried}"
-    )
+    group = f"If {problem} still answers, but not as it did when I solved it, it {untried}"
     if brain is not None:
         actor = (getattr(brain, "_g9_actors", None) or {}).get(problem)
         parts = [] if actor is None else (actor.factory.get("composite") or {}).get("parts", [])
-        alone = parts and all(p in brain._g9_actors for p in parts)
-        group = f"{problem} {untried}" if alone else ""
+        if parts and all(p in brain._g9_actors for p in parts):
+            group = f"{problem} {untried}"
+        elif parts or actor is None:
+            group = ""
     return group + (
         f"The more I learn while {problem} is set aside, the likelier it stays lost. It counts as lost from then on, "
         "and nothing in this home counts for a measured claim any more. My other problems keep their answers, and I "
@@ -181,7 +181,7 @@ def _lift(brain, held):
 
 
 def _set_aside(brain, held, pid):
-    """What came of `set aside`, in a few sentences: of a group that broke also what it answers now."""
+    """What came of `set aside`, in a few sentences: of one that is still here also what changed."""
     broke = brain.set_aside(pid, _said_words(held)).get("broke")
     wait = sorted(brain._g9_waiting())
     if brain._practice_fault and not wait:
@@ -194,7 +194,11 @@ def _set_aside(brain, held, pid):
 
 
 def _broke(broke):
-    """What a combined skill that broke answers now, and whether its parts are damaged too."""
+    """What a combined skill that broke answers now, and whether its parts are damaged too. Of a single skill how many
+    answers it lost."""
+    untried = "It has not been learned again yet, and I won't try that by myself: the session on the PC does it once now."
+    if not broke["shown"]:
+        return f" It lost {len(broke['changed'])} of its own saved answers. {untried}"
     asked = "; ".join(
         f'"{text}" ({", ".join(map(str, said))}): was {was}, is {now}'
         for text, said, was, now in broke["shown"]
@@ -208,7 +212,7 @@ def _broke(broke):
     )
     return (
         f" {len(broke['changed'])} of its check questions have another answer now, first: {asked}."
-        f"{parts or ' Its parts keep all their own saved answers.'} It has not been learned again yet, and I won't try that by myself: the session on the PC does it once now."
+        f"{parts or ' Its parts keep all their own saved answers.'} {untried}"
     )
 
 
