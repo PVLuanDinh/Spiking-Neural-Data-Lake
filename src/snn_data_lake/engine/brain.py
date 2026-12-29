@@ -7737,13 +7737,15 @@ class Brain:
         cache = getattr(self, "_g9_birth_cache", None)
         if cache is not None and cache[0] == key:
             return dict(cache[1])
-        records = {}
-        for row in store.events():
+        # a write that is no birth row (every lesson is one) adds its own rows only
+        mark, goes_on, rows = store.events_after(None if cache is None else cache[2])
+        records = dict(cache[1]) if goes_on else {}
+        for row in rows:
             if row.get("kind") == "unit" and row.get("origin") == "born":
                 uid = row.get("unit_id")
                 _need(type(uid) is int and uid not in records, "duplicate/malformed real birth")
                 records[uid] = row
-        self._g9_birth_cache = (key, records)
+        self._g9_birth_cache = (key, records, mark)
         return dict(records)
 
     @staticmethod
