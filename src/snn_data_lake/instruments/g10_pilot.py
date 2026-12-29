@@ -273,7 +273,9 @@ def run_seed(spec, seed, make_binder, lake_of, factor=None, done=(), save=None):
     FROZEN; on a later arm, after an earlier arm carried, it is a SEED VOID, and so are generation-0 population
     digests that differ across the arms (N40.7 item 10). `done` holds the run block's results so far, for the
     2-of-4 stop (`check_may_run`). A source file changed during an arm's run refuses (red 8). `save(out)` keeps the
-    four finished arms before 13c's prices start, so a stop during a price loses no arm (reviewer D)."""
+    four finished arms before 13c's prices start, so a stop during a price loses no arm (reviewer D). It writes
+    `out` to disk at once: the same object gets the prices later. The finished result REPLACES the saved one, never a
+    second row of the seed (it would count twice); after a stop during a price the saved row is the seed's result."""
     check_spec(spec)
     world = world_of(spec, seed)
     check_may_run(spec, seed, done)
