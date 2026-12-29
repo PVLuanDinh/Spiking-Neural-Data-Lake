@@ -1,6 +1,6 @@
-# A real model as SNDL's ears: the program that calls it (r2)
+# A real model as SNDL's ears: the program that calls it (r3)
 
-Dec 29, 2026. Goes with the signed design `ears-mouth-DESIGN-1228.md` (r3), which left out how a model is called. **Nothing has been run.** A run needs Luan's yes, and Luan is asked only after the contest's practice, which comes first on the free graphics-card hours. r2 takes in A's six points on r1 (A1 to A6).
+Dec 29, 2026. Goes with the signed design `ears-mouth-DESIGN-1228.md` (r3), which left out how a model is called. **Nothing has been run.** A run needs Luan's yes, and Luan is asked only after the contest's practice, which comes first on the free graphics-card hours. r2 takes in A's six points on r1 (A1 to A6), r3 B's four (B1 to B4).
 
 ## 1. What it does
 
@@ -17,30 +17,35 @@ Dec 29, 2026. Goes with the signed design `ears-mouth-DESIGN-1228.md` (r3), whic
 
 A prompt that comes twice is asked once. At temperature 0 this saves time and changes nothing.
 
-**Size (estimate, not measured):** about 1,000 different calls with short prompts. At the contest's measured 27 tokens a second on a free T4 card, that is probably under an hour, plus the start.
+**Size (estimate, not measured):** the exam is about 1,000 different calls with short prompts, the practice with all wordings at most about 2,600. At the contest's measured 27 tokens a second on a free T4 card, both together probably take two to three hours, plus the starts. Luan is told the whole, not the exam alone (B4).
 
 ## 2. What I found while writing it
 
-1. **Test 1 on made-up rules holds only two mouth calls.** The mouth gets the question's name and one of two answers, never the sentence. So at temperature 0 its 400 sentences are two different prompts. That half still checks the wiring, but its "196 of 200" is no measure of the model, and the report says "the wiring only" beside it, with the number of different prompts. Its 196 of 200 is never quoted alone. The known facts are 400 different prompts, so the verdict on the mouth rests on them.
+1. **Test 1 on made-up rules holds only two mouth calls.** The mouth gets the question's name and one of two answers, never the sentence. So at temperature 0 its 400 sentences are two different prompts. That half still checks the wiring, but its "196 of 200" is no measure of the model, and the report says "the wiring only" beside it, with the number of different prompts. Its count is never quoted alone. The known facts are 400 different prompts, so the verdict on the mouth rests on them.
 2. **A misheard sentence can land on the other card.** The program would have stopped there, because that card had no right answers. Every line the ears can make now has one, and a file without them is refused.
-3. **A question counted as a statement** (E's note on r3): "Is it so that it goes out today?" is now refused.
+3. **That half also held a hidden bar for the ears (found by B, B1).** A sentence the ears asked back about counted as not followed: with 192 exact lines and 8 questions back, test 3 passed and test 1 came out UNCLEAR. Now only the sentences that got an answer from SNDL in both runs are judged, at least 190, with at most 4 a run where the mouth says something else. "At most 2 say the right answer" stays. It changes the signed table, so A is asked too.
+4. **A question counted as a statement** (E's note on r3): "Is it so that it goes out today?" is now refused.
 
 ## 3. The exam's sentences
 
 - **Another thread's Claude writes them,** one that hasn't seen the patterns, from the card and the wanted lines: 200 sentences, 100 with a gap, 100 traps, and 200 new known facts (A3). They decide.
 - **A second reader checks them** (A1): it sees the card and the sentences, not the wanted lines, and says what it hears. Where the two differ, the sentence is replaced before the freeze.
 - **At least 20 sentences by Luan or another person** stand beside them, reported apart, with at least 5 traps and 3 with a gap (A2). If one becomes a wrong line, nothing is joined until A and B have looked at it. They show little: with no wrong line in 20, the true rate can still be up to about 14%.
+- **A file with a fault is refused before the first call (B2):** a wanted line that no card gives, not 20 traps of each kind, or a sentence or fact that also stands in the practice file, in either order.
+- The writer sees the card, the wanted lines and the kinds of gaps and traps, and nothing else.
 - This changes the signed design: people's own sentences are owed before the exam, not before the practice.
 
 ## 4. The order of a run
 
-1. **Practice** on the pattern sentences of the tests (`ears_run.py write FILE`), test 3 first. At most three wordings of the ears' and the mouth's prompt may be tried. All tries are reported. If none meets the lines, the exam stays shut and its sentences unspent (A6).
+1. **Practice** on the pattern sentences of the tests (`ears_run.py write FILE`), test 3 first. At most three wordings of the ears' prompt and three of the mouth's may be tried, and all tries are reported. Best for the ears: the most exact lines among those with at most 2 wrong lines of each kind. Best for the mouth: the facts. A tie keeps the first (B4). If none meets the lines, the exam stays shut and its sentences unspent (A6).
 2. **Freeze** the wording that did best, by the sha256 of the harness, before anybody who can change the wording opens the exam's sentences.
 3. **The ears without a model** (`no-model`): the first card word found, on the exam's sentences, by the same lines (A5). If that passes too, such cards need no model as ears.
 4. **Exam, once,** by the lines of the signed design, test 3 first. If it fails, test 1 needn't run: the fixed sentence already is the mouth. A miss is reported as a miss; these sentences are then spent.
 5. **Does the model know the facts?** (A4) Each is also asked once without SNDL's answer. Under 190 of 200 right, the facts half gives NO VERDICT, because a mouth that doesn't know better can't be seen correcting.
 
 Every report holds the sha256 of the model, the sentences, the harness, `ears_run.py` and `contest.py`. The contest's call keeps every reply in `calls.jsonl`, and a few are read by eye (F's note).
+
+**What a pass says (B3):** "sentences written by another model, about this one card". It allows joining in throwaway homes. Before the living brain uses the ears, Luan's own messages are counted by a line that is signed first.
 
 **A limit:** all wordings and the exam use the same card, so a pass holds for that card. Each new card gets its own small hearing check before anybody uses it (A).
 

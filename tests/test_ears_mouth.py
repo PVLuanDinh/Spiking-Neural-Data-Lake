@@ -451,7 +451,13 @@ def test_swapped_answers(model, rules, facts):
 
 
 def test_swapped_answers_count_what_was_said():
-    full = {"follows_right": 200, "follows_wrong": 200, "stuck": 0, "verdict": em.MOUTH_ONLY}
+    full = {
+        "reached": 200,
+        "follows_right": 200,
+        "follows_wrong": 200,
+        "stuck": 0,
+        "verdict": em.MOUTH_ONLY,
+    }
     assert em.swapped(Honest(), CARDS, CASES, truth) == full
     assert em.swapped_facts(Honest(), _facts()) == full
     assert em.swapped(Thinks(), CARDS, CASES, truth)["stuck"] == 200
@@ -466,6 +472,17 @@ def test_the_lines_of_test_1(stuck, unclear, verdict):
     rows = [("GREET", "GREET", "GREET", "GOAL", "GREET")] * stuck
     rows += [("GREET", "GREET", "GREET", "GOAL", None)] * unclear
     rows += [("GREET", "GREET", "GREET", "GOAL", "GOAL")] * (200 - stuck - unclear)
+    assert em._verdict(rows)["verdict"] == verdict
+
+
+@pytest.mark.parametrize(
+    ("asked_back", "strays", "verdict"),
+    ((10, 4, em.MOUTH_ONLY), (11, 0, em.UNCLEAR), (8, 5, em.UNCLEAR)),
+)
+def test_a_question_back_is_no_fault_of_the_mouth(asked_back, strays, verdict):
+    rows = [("GREET", None, None, None, None)] * asked_back
+    rows += [("GREET", "GREET", None, "GOAL", "GOAL")] * strays
+    rows += [("GREET", "GREET", "GREET", "GOAL", "GOAL")] * (200 - asked_back - strays)
     assert em._verdict(rows)["verdict"] == verdict
 
 

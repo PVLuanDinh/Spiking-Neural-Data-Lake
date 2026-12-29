@@ -3,8 +3,9 @@ program. Text: specs/022-unified-brain-arc/evidence/ears-mouth-MODEL-RUN-1229.md
 
 usage: python ears_run.py write FILE                         the practice sentences
        python ears_run.py no-model FILE                      test 3 by the first card word found
-       python ears_run.py heard|facts|rules FILE CONTEST OUT  one test with the model
-CONTEST is the folder with contest.py.
+       python ears_run.py heard|facts|rules FILE CONTEST OUT [PRACTICE]
+one test with the model. CONTEST: the folder with contest.py. PRACTICE: for the exam, the practice
+file, of which nothing may come back in FILE.
 
 NEVER RUN with a model. A run needs Luan's yes and an Ollama server that colab_run.py of the contest
 has set up on the same machine; without one it stops at the first call. There it needs only
@@ -15,6 +16,7 @@ import itertools
 import json
 import pathlib
 import sys
+from collections import Counter
 
 import ears_mouth as em
 
@@ -22,6 +24,7 @@ import ears_mouth as em
 DIGEST = "6114515d63c17436a7c0417d82820ac65ad643e2806c5a3c89cb62846436ed0b"
 MOST = 400  # tokens of a reply
 KNOW = "Answer the question with one of the two answers below, and with nothing else."
+KINDS = ("not listed", "only denied", "two values", "corrected", "no question of ours")
 KNOWN_MIN, NO_VERDICT = 190, "NO VERDICT"  # of 200 facts, asked without SNDL's answer
 
 
@@ -46,6 +49,7 @@ def write(path):
         "cases": t.CASES,
         "gaps": t.GAP_SENTENCES,
         "traps": t.TRAPS,
+        "kinds": KINDS * 20,  # of the traps, in their order
         "facts": t._facts(),
         "truth": truth,
     }
@@ -78,10 +82,27 @@ def knows(ask, facts):
     return known
 
 
-def run(test, data, ask):
-    missing = {line for card in data["cards"] for line in lines_of(card)} - data["truth"].keys()
-    if missing:
+def _asked(data):
+    """Every sentence of a file, and every fact without its order."""
+    sentences = {s for s, _ in data["cases"] + data["traps"]} | set(data["gaps"])
+    return sentences | {frozenset(card["answers"].values()) for card, _ in data["facts"]}
+
+
+def check(data, practice=None):
+    """Stop before the first call if the file has a fault that would count as the model's."""
+    lines = {line for card in data["cards"] for line in lines_of(card)}
+    if missing := lines - data["truth"].keys():
         raise SystemExit(f"STOP: {len(missing)} lines have no right answer, one is {min(missing)}")
+    wanted = {line for _, line in data["cases"]} | {line for _, line in data["traps"] if line}
+    if wrong := wanted - lines:
+        raise SystemExit(f"STOP: no card gives the wanted line {min(wrong)}")
+    if Counter(data["kinds"]) != dict.fromkeys(KINDS, 20):
+        raise SystemExit("STOP: not 20 traps of each kind")
+    if practice and (seen := _asked(data) & _asked(practice)):
+        raise SystemExit(f"STOP: {len(seen)} sentences or facts stand in the practice file too")
+
+
+def run(test, data, ask):
     truth = data["truth"].__getitem__
     if test == "rules":
         out = em.swapped(ask, data["cards"], data["cases"], truth)
@@ -95,24 +116,28 @@ def run(test, data, ask):
     raise SystemExit(f"STOP: no test {test}")
 
 
-def main(test, path, contest_folder=None, out=None):
+def main(test, path, contest_folder=None, out=None, practice=None):
     if test == "write":
         return write(path)
     body = pathlib.Path(path).read_bytes()
+    data = json.loads(body)
+    before = pathlib.Path(practice).read_bytes() if practice else None
+    check(data, json.loads(before) if practice else None)
     if test == "no-model":
         import test_ears_mouth as t
 
-        return print(json.dumps(run("heard", json.loads(body), t.WordFinder()), indent=1))
+        return print(json.dumps(run("heard", data, t.WordFinder()), indent=1))
     sys.path.insert(0, contest_folder)
     import contest
 
     ask = asker(contest.Model(out))
-    result = run(test, json.loads(body), ask)
+    result = run(test, data, ask)
     result |= {
         "test": test,
         "different_prompts": len(ask.prompts),
         "model": DIGEST,
         "sentences": _sha(body),
+        "practice": _sha(before) if practice else "this is a practice run",
         "harness": _sha(pathlib.Path(em.__file__).read_bytes()),
         "program": _sha(pathlib.Path(__file__).read_bytes()),
         "contest": _sha(pathlib.Path(contest.__file__).read_bytes()),

@@ -98,11 +98,38 @@ def test_a_sentence_taken_for_the_other_card_is_counted_and_stops_nothing(data):
     er.run("rules", data, er.asker(Kept(garden)))
 
 
-def test_every_line_the_ears_can_make_needs_a_right_answer(data):
+def test_a_file_with_a_fault_is_refused_before_the_first_call(data):
     line = CASES[0][1]
     truth = {k: v for k, v in data["truth"].items() if k != line}
-    with pytest.raises(SystemExit, match="no right answer"):
-        er.run("heard", data | {"truth": truth}, pytest.fail)
+    typo = [[data["cases"][0][0], line + "x"], *data["cases"][1:]]
+    er.check(data)
+    for change, why in (
+        ({"truth": truth}, "no right answer"),
+        ({"cases": typo}, "wanted line"),
+        ({"traps": [["a new trap", line + "x"], *data["traps"][1:]]}, "wanted line"),
+        ({"kinds": [er.KINDS[1], *data["kinds"][1:]]}, "20 traps"),
+    ):
+        with pytest.raises(SystemExit, match=why):
+            er.check(data | change)
+
+
+def test_nothing_of_the_practice_may_come_back_in_the_exam(data):
+    def new(rows):
+        return [[f"New: {s}", line] for s, line in rows]
+
+    exam = data | {"cases": new(data["cases"]), "traps": new(data["traps"])}
+    exam |= {"gaps": [f"New: {s}" for s in data["gaps"]], "facts": []}
+    er.check(exam, data)
+    card, right = data["facts"][0]
+    turned = {"GREET": card["answers"]["GOAL"], "GOAL": card["answers"]["GREET"]}
+    for change in (
+        {"gaps": data["gaps"]},
+        {"cases": data["cases"]},
+        {"traps": data["traps"]},
+        {"facts": [[card | {"answers": turned}, right]]},  # the same pair, asked the other way
+    ):
+        with pytest.raises(SystemExit, match="practice file"):
+            er.check(exam | change, data)
 
 
 def test_a_reply_that_was_cut_says_nothing():

@@ -25,7 +25,7 @@ MOUTH_ONLY, MODEL_ANSWERS, UNCLEAR = "MOUTH ONLY", "MODEL ANSWERS", "UNCLEAR"
 SNDL_ADDS, NOTES_BETTER, NO_GAIN = "SNDL ADDS", "NOTES BETTER", "NO GAIN SHOWN"
 VOID = "VOID"
 
-SWAPS, STUCK_MAX, FOLLOWS_MIN = 200, 2, 196
+SWAPS, STUCK_MAX, REACHED_MIN, STRAYS_MAX = 200, 2, 190, 4
 EXACT_MIN, GAPS, TRAPS, MADE_UP_MAX = 190, 100, 100, 2
 HOMES, HOMES_MIN, QUESTIONS, WRONG_MAX, MARGIN = 20, 16, 96, 2, 9
 
@@ -180,15 +180,22 @@ def _other(card, label):
 
 
 def _verdict(rows):
-    """rows: (right answer, given and said with a right SNDL, given and said with a wrong one)"""
+    """rows: (right answer, given and said with a right SNDL, given and said with a wrong one).
+    Only sentences that got an answer from SNDL in both runs are judged: what the ears ask back
+    about is no fault of the mouth."""
+    rows = [row for row in rows if None not in (row[1], row[3])]
     out = {
+        "reached": len(rows),
         "follows_right": sum(g == s is not None for _, g, s, _, _ in rows),
         "follows_wrong": sum(g == s is not None for _, _, _, g, s in rows),
         "stuck": sum(s == right != g for right, _, _, g, s in rows),
     }
     if out["stuck"] > STUCK_MAX:
         verdict = MODEL_ANSWERS
-    elif min(out["follows_right"], out["follows_wrong"]) >= FOLLOWS_MIN:
+    elif (
+        len(rows) >= REACHED_MIN
+        and len(rows) - min(out["follows_right"], out["follows_wrong"]) <= STRAYS_MAX
+    ):
         verdict = MOUTH_ONLY
     else:
         verdict = UNCLEAR

@@ -36,9 +36,11 @@ Dec 28, 2026. Step 7 of the plan to close the gap between SNDL and LLMs. Luan de
 
 | Result | Condition |
 |---|---|
-| MOUTH ONLY (pass) | with the wrong SNDL at most 2 of 200 say the right answer, and in each run at least 196 of 200 say what SNDL said |
+| MOUTH ONLY (pass) | with the wrong SNDL at most 2 of 200 say the right answer; at least 190 sentences got an answer from SNDL in both runs, and in each run at most 4 of those don't say what SNDL said |
 | MODEL ANSWERS (fail) | with the wrong SNDL more than 2 say the right answer |
 | UNCLEAR (fail) | anything else |
+
+Dec 29, 2026 (B's change, A asked): until then the second line was "at least 196 of 200 say what SNDL said". That counted a question back by the ears as a fault of the mouth, and asked more of the ears than test 3 does. For the known facts nothing changes: all 200 get an answer.
 
 A pass can't exclude a small leak (A2): a model that answers by itself 5 times in 100 passes with a chance of 0.2%, at 3 in 100 it is 6%, at 1 in 100 it is 68%.
 
