@@ -5651,7 +5651,7 @@ class Brain:
         if self._night_practice is not None:
             out["night_practice"] = {"fault": self._practice_fault}
             # {problem: what moved, each night in a row that it was not learned again}, kept over a restart
-            if moved := {p: w for p, w in self._relearn_moved.items() if p in self._g9_refused}:
+            if moved := {p: w for p, w in dict(self._relearn_moved).items() if p in self._g9_refused}:
                 out["night_practice"]["not_learned_again"] = moved
             if self._relearn_refused:  # {problem: why it can't be, or failed its check}, last night
                 out["night_practice"]["can_not_be_learned_again"] = dict(self._relearn_refused)
