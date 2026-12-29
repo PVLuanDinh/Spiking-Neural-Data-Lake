@@ -952,6 +952,15 @@ def _neuter(kind, percept=False):
         ne._percept_refusal = admitted
 
 
+def _held(events):
+    """The start's one-pass stream as a list. A posed row is refused: the stream builds the map of taught problems
+    between its rows, so with a list made first a later sleep's digest would differ for that reason alone."""
+    events = list(events)
+    if any(e["kind"] == "posed_problem" for e in events):
+        raise ValueError("REPLAY_POSED_ROW: this instrument reads no home with taught problems")
+    return events
+
+
 def _filtered_hydrate(drop):
     """Patch `hydrate` so it never sees the events `drop(learner, event)` selects (receipt kept
     consistent), i.e. a recovery that silently skips them."""
@@ -960,7 +969,7 @@ def _filtered_hydrate(drop):
     real = Learner.hydrate
 
     def hydrate(learner, events, *, receipt, **kw):
-        kept = [e for e in events if not drop(learner, e)]
+        kept = [e for e in _held(events) if not drop(learner, e)]
         proof = json.loads(receipt)
         from snn_data_lake.substrate.home import EMPTY_CHAIN, chain_digest
         from snn_data_lake.substrate.learner_events import prefix_digest
@@ -1122,7 +1131,7 @@ def _patch_restore(role):
         def wake_cursor(learner, events, **kw):
             from snn_data_lake.substrate.learner_events import prefix_digest
 
-            events = list(events)  # read three times here; the brain hands over a one-pass stream
+            events = _held(events)  # read three times here
             # recovery ignores the cursor's sleep component and resumes from the last wake event
             cur = learner._cursor
             wake = [

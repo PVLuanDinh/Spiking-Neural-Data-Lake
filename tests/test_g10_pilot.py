@@ -8,7 +8,7 @@ from snn_data_lake.instruments import g10_arms as ga
 from snn_data_lake.instruments import g10_pilot as gp
 
 
-def _run(tmp_path, spec=None, make=None, seed=1, done=()):
+def _run(tmp_path, spec=None, make=None, seed=1, done=(), save=None):
     spec = spec or gp.fixture_spec()
     binders = {}
 
@@ -16,9 +16,8 @@ def _run(tmp_path, spec=None, make=None, seed=1, done=()):
         binders[arm] = gp.FixtureLoopBinder(gp.RATE, best=0.03, shifted=0.15, shift_at=2)
         return binders[arm]
 
-    out = gp.run_seed(
-        spec, seed, make or default, lambda arm: str(tmp_path / f"{arm}.bin"), done=done
-    )
+    lake = lambda arm: str(tmp_path / f"{arm}.bin")  # noqa: E731
+    out = gp.run_seed(spec, seed, make or default, lake, done=done, save=save)
     return out, binders
 
 
@@ -418,7 +417,11 @@ def test_the_rate_frozen_stream_runs_no_live_comparison(tmp_path):
 
 
 def test_13c_is_priced_once_after_the_four_arms_and_a_failure_costs_no_seed(tmp_path):
+    """The arms are saved before the first price; a later seed takes only the missing price."""
     asked = []
+
+    def save(out):
+        asked.append(("saved", list(out["arms"]), list(out["records"]), dict(out["prices_13c"])))
 
     class Priced(gp.FixtureLoopBinder):
         training = [{"problem": "p"}]
@@ -437,14 +440,24 @@ def test_13c_is_priced_once_after_the_four_arms_and_a_failure_costs_no_seed(tmp_
         names.append(arm)
         return Priced(gp.RATE, best=0.03, shifted=0.15, shift_at=2)
 
-    out, _ = _run(tmp_path, make=make)
+    saved = ("saved", list(gp.ARMS), list(gp.ARMS), {})
+    with pytest.raises(gp.PilotRefused, match="save"):
+        _run(tmp_path, make=make)
+    names.clear()
+    out, _ = _run(tmp_path, make=make, save=save)
     assert names == [*gp.ARMS, gp.TWIN] and list(out["arms"]) == list(gp.ARMS)
-    assert asked == [("twin", [{"problem": "p"}]), "silenced"] and out["void"] is None
+    assert asked == [saved, ("twin", [{"problem": "p"}]), "silenced"] and out["void"] is None
     assert out["prices_13c"]["silenced"] == {
         "status": "NOT RECORDED",
         "why": "RuntimeError: planted",
     }
+    asked.clear()
     (tmp_path / "b").mkdir()
-    done = [{**out, "prices_13c": {"twin": out["prices_13c"]["twin"]}}]
-    again, _ = _run(tmp_path / "b", make=make, seed=2, done=done)
-    assert again["prices_13c"] == {} and names[-1] != gp.TWIN
+    again, _ = _run(tmp_path / "b", make=make, seed=2, done=[out], save=save)
+    assert asked == [saved, "silenced"] and names[-1] != gp.TWIN
+    assert list(again["prices_13c"]) == ["silenced"]
+    asked.clear()
+    (tmp_path / "c").mkdir()
+    both = {**out, "prices_13c": {k: {"status": "PRICED"} for k in ("twin", "silenced")}}
+    last, _ = _run(tmp_path / "c", make=make, seed=2, done=[both], save=save)
+    assert last["prices_13c"] == {} and asked == []

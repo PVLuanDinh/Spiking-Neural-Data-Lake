@@ -1119,6 +1119,11 @@ EXCLUDED: tuple[Excluded, ...] = (
         "SavedReads: the last outputs of solved problems and marks of what they used, for one process; "
         "no learned state, and a new process reads everything again.",
     ),
+    Excluded(
+        "Brain._g9_laid_aside",
+        "The problems that their owner set aside, with the owner's words, read from the journal at each start; "
+        "no learned state.",
+    ),
     Excluded("Brain._g9_unlock_error", "release_owner(): the OS unlock error text, a reading."),
     # GD held grid readers (PR 108; census folds 2026-12-21, reviewer D): the set itself,
     # Brain._grid_held, is a Record (REQUIRED_UNMAPPED, fold 2 on 3be1d7fc); these two companions
@@ -1367,7 +1372,7 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "PASSING",
         "",
         "caches read again from what they copy; a count of this process",
-        "_g9_fixed_digests _g9_birth_cache _g9_tripwired _g9_actors.reader.learner._g9_reader_clipped",
+        "_g9_fixed_digests _g9_birth_cache _g9_tripwired* _g9_actors.reader.learner._g9_reader_clipped",
     ),
     (
         "PASSING",
@@ -1552,7 +1557,7 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "_grid_held_* _growth_feed_refusals _gsm_prev _help_drive _homeo_x _imagined_best "
         "_imagined_surprise _interval_timer _lake_kept _lake_night _lake_pruned "
         "_lake_refus* _last_res _learner_saved_bytes _lp_mean _metacog_explore _metacog_hold _metacog_rel "
-        "_neuro_feed_refusals _nights _novelty_live _pc_surprise _perc_hits _perc_seen "
+        "_neuro_feed_refusals _night_onset _nights _novelty_live _pc_surprise _perc_hits _perc_seen "
         "_perceived_digit _perceived_word _percept_conf _perception_acc "
         "_perception_unified _place_correction _place_fault* _place_from_spiking_bump "
         "_place_here _proto_recruit_refused _prototype_faults _real_novelty _real_percept "

@@ -2130,6 +2130,23 @@ not carry over.
 
 Signed, (p) 12: reviewer A and reviewer B, 2026-12-26, on 38d939b43, with their edits put in above (points 5 and 6).
 
+*Dated line, 2026-12-29 (ruled by reviewers A and B, 02:28Z; `word-sets-DESIGN-1229-r2-signed.md`, 44a08663793f, sections 4
+and 6):* a unit on three or more word places can fire before all its words are there once a text has six or more words,
+because the first words together are stronger than all are at the end. It concerns every source that builds this unit:
+`column.v1`, `column.v2`, their twins `column.random.v1`, `column.shuffled.v1`, `.v2` and `.v3`, G9's two control sources
+`column.random.v2` and `unit.random.v1`, and the static partner of the memory units.
+Sets with this fault:
+
+| Words in a text | One or two places | Three | Four | Five | Six | Seven | Eight |
+|---|---|---|---|---|---|---|---|
+| up to 5 | none | none | none | none | - | - | - |
+| 6 | none | 1 of 20 (places 0, 1, 5) | 1 of 15 | 1 of 6 | 0 of 1 | - | - |
+| 7 | none | 3 of 35 | 5 of 35 | 3 of 21 | 1 of 7 | 0 of 1 | - |
+| 8 | none | 7 of 56 | 12 of 70 | 9 of 56 | 7 of 28 | 1 of 8 | 0 of 1 |
+
+No five-word `gs.` result is touched, and nothing frozen changes. The first new problem with six to eight words prints how many
+of its units fire although a word is missing, and before its run A and B decide whether it uses a repaired source under a new name.
+
 **(p) 13, 2026-12-26: an attempt may end early, `quiet.v1`** (built, off by default). Found by reviewer D: the
 reader's rule (`label_margin_v1`) changes nothing once every taught text is answered right by its margin. For `gs.` problems.
 

@@ -393,6 +393,8 @@ REGIONS = {
         # specs/022 T112 (G4) T3: H01 connection probability vs soma distance -- flat / Gaussian / exponential / mixture,
         # held-out on neuron folds, region blocks and the z-interior; the planted stage gates every edge read
         "h01_distance_kernel",
+        # specs/022 T112 (G4) Part B2: shared partners beyond distance, degree and partner location (planted record + A/B signature gate the one read)
+        "h01_partb2_shared",
         # specs/022 T112 (G4) Part B: the TANGENTIAL kernel with pathway structure (F / G / P arms), gated by its own planted record
         "h01_partb_tangential",
         "ignition_instrument",
@@ -702,6 +704,8 @@ REGIONS = {
         "posed_path",
         # rule correction (2026-12-28): the owner's line, from chat or command, to correct_posed / correct_rule; takes nothing on the live home
         "corrections",
+        # 2026-12-29: problems of the owner's own, taught by rules they say; night practice in throwaway homes only, off by default
+        "own_lessons",
         # PROMOTED from reasoning/brain_adapters/ 2026-08-12 (#10 lane 4c): the ONE live-tick
         # percept readout (feedback alignment + fixed-random L6, no weight transport) --
         # engine/brain.py constructs it lazily on every real percept; numpy-only, CORE tier.

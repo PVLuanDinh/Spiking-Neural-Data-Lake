@@ -97,12 +97,13 @@ def test_a_wrong_seed_or_block_is_refused_before_anything_is_written(homes, seed
     assert [list(brain.grower.ledger.events()), list(brain.grower.ledger.rows())] == before
 
 
-def test_a_block_with_saved_reads_is_refused_before_anything_is_written(homes):
+@pytest.mark.parametrize("setting", ["saved", "words"])
+def test_a_block_with_another_new_setting_is_refused_before_anything_is_written(homes, setting):
     brain = homes(BLOCK_SEED)
     sh.mark(brain.grower.ledger)
     before = list(brain.grower.ledger.rows())
     with pytest.raises(LedgerError, match="SHARED_SETTING"):
-        sh.teach(brain, ONE, BLOCK_SEED, block=gl.GROWTH_BLOCK, saved=True)
+        sh.teach(brain, ONE, BLOCK_SEED, block=gl.GROWTH_BLOCK, **{setting: True})
     assert list(brain.grower.ledger.rows()) == before
 
 

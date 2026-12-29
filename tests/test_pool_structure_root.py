@@ -20,7 +20,7 @@ TAG = "brain.reservoir"
 
 def _join(pool, sign, join_seed, *, unit_id=None, model=None):
     encoder_row = rp.w_in(B.reservoir_recording_seed(SEED), pool.n + 1)[pool.n]
-    row = pool.draw_join(sign, join_seed, encoder_row)
+    row = pool.draw_join(sign, join_seed, encoder_row, coin=True)
     if model is not None:
         row = dict(row, model=model, unit_crc=rp.unit_crc(row["sign"], row["encoder_row"], model))
     row = dict(row, unit_id=join_seed if unit_id is None else unit_id, pool=TAG)

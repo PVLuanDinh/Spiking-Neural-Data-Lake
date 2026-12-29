@@ -446,6 +446,14 @@ EXEMPT = {
         "EXEMPT wire row pending G3's/G4's campaign import -- DATED 2026-10-10 stack "
         "correction. Revisit this row when the campaign record lands.",
     ),
+    "h01_partb2_shared": (
+        "permanent",
+        "specs/022 T112 (G4) Part B2, DATED 2026-12-28: the shared-partner instrument "
+        "(docs/handoff/g4-partb2-shared-partners-DESIGN-1228.md). A MEASUREMENT INSTRUMENT on positions and "
+        "the pinned artifact -- it builds no Brain, ticks nothing and never touches the lake (the "
+        "h01_partb_tangential shape). Reachable from run_selfchecks and its CLI, never from a tick. Its "
+        "consumer is a record: growth/wiring_prior.py's beta, through a later clearance step",
+    ),
     # wiring_prior's "wire" row RETIRED 2026-12-22 (landing batch 5): PR 123's growth_loop reads the
     # wiring record through grown_cascade.wiring_um_per_step, which imports this module's _check. It is
     # REACHABLE, not charged: no live caller passes a wiring_record yet, and _check still refuses T3's

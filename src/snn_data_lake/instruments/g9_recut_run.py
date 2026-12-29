@@ -593,7 +593,8 @@ def planted_checks():
             eret_pool_void({**saved, "params": saved["params"] ^ 1}, _Planted(pool)) is not None,
         )
     )
-    pool.join(1, 1, [0.0] * pool.w_in.shape[1])  # the brain pool has an encoder: one row per join
+    # the brain pool has an encoder: one row per join
+    pool.join(1, 1, [0.0] * pool.w_in.shape[1], coin=False)
     checks.append(
         (
             "one join refuses the width row",

@@ -121,7 +121,7 @@ def grow_pairs(brain, start, seed):
         _need(not brain._g9_on_live_home(), "PAIRS_LIVE: no such group in the living brain")
         _need(brain._r2_fault is None, "PAIRS_STOPPED: the brain is stopped")
         busy = {
-            "a problem that could not be restored": brain._g9_refused,
+            "a problem that could not be restored": brain._g9_waiting(),
             "a bracket that was left open": brain._g9_unabandoned,
             "an open bracket": brain._g9_bracket,
             "an open trial": brain._g9_trial,

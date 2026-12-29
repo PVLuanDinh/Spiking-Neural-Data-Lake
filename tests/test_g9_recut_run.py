@@ -12,7 +12,7 @@ _post_test_homes = test_module_home_isolation.post_test_homes
 
 
 def _join(pool):
-    pool.join(1, 1, [0.0] * pool.w_in.shape[1])
+    pool.join(1, 1, [0.0] * pool.w_in.shape[1], coin=True)
 
 
 def test_one_join_on_a_pool_whose_posed_learners_are_all_solved_refuses_by_name():

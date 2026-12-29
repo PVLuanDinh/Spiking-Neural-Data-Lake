@@ -241,6 +241,10 @@ class SavedReads:
         self.owed, self.port, self.passed = "", None, False
         # the code these checks ran on: only a process on the same goes on from this `beside`
         self.code = None
+        # `check_groups`: {group: (its mark, {(text, what its two parts say): its item}, the full read these
+        # items were read again for, the units of its population)}, how many full reads there were, and
+        # the checks side by side that the groups still have to come: a count of their own
+        self.heard, self.fulls, self.beside_groups = {}, 0, beside
 
     def check(self, actors, episodes, *, full=False, rest=None):
         """{problem_id: held_output items} for `actors` {problem_id: actor} on `episodes`
@@ -251,6 +255,8 @@ class SavedReads:
         on all units, as the last read of a counted run does.
         `rest`: called after each text read, to let the brain live in between (practice in pieces). None
         comes back, and nothing is kept, if anything a mark covers moved in one: the caller starts again."""
+        from snn_data_lake.growth.grown_code import every_unit
+
         plan, why, marks = {}, {}, self._marks(actors)
         if rest is not None and any(None in m[:2] for m in marks.values()):
             return None  # no mark could say that nothing moved in a stop
@@ -279,7 +285,9 @@ class SavedReads:
                 whole = whole | {self._where_a_leak_shows(actors[pid], keys, units)}
             asked[pid] = sorted(whole)
             todo = every if reason else sorted(set(np.flatnonzero(touched).tolist()) | whole)
-            got[pid] = _read(actors[pid], episodes[pid], todo, sorted(whole), rest)
+            # the last read of a counted run rests on no shortcut (row G11: the word index)
+            with every_unit() if full == "whole" else contextlib.nullcontext():
+                got[pid] = _read(actors[pid], episodes[pid], todo, sorted(whole), rest)
         if rest is not None:
             now = self._marks(actors)
             for pid, (own, pool, units) in marks.items():
@@ -312,6 +320,7 @@ class SavedReads:
         }
         if missed:
             self.kept.clear()
+            self.heard.clear()
             for pid, (keys, touched, *_) in plan.items():  # the whole list, for the report
                 now = actors[pid].held_output(episodes[pid])
                 was = before[pid]["items"] if pid in before else {}
@@ -326,6 +335,74 @@ class SavedReads:
             w.endswith(" units") and w != "all units" for w in why.values()
         )
         self.passed = self.passed or bool(full and reason)
+        self.fulls += bool(full and reason)
+        return out
+
+    def check_groups(self, actors, episodes, said, *, full=False):
+        """{problem_id: held_output items} for groups that hear two answers and no word (`pairs.v1`), on `episodes`
+        {problem_id: [turns, ...]} with what the two parts `said` {problem_id: [[a, b], ...]} there. The parts are
+        plain problems and come from `check`; no group ever goes into it, nor into the ledger's row.
+
+        A group's read is a function of its text, the two answers and what `_group_mark` covers: its own state,
+        the reservoir's reset fork, the units it hears with their votes, and the return rows of those units, through
+        which the two answers arrive. The mark is compared whole: one difference and all is read, on the units it
+        hears. A new process has none. `full` (once for each full read of `check`), or a check that is still side
+        by side: all is read, on the units it hears, and held against what was kept; "whole": on all units too.
+        Side by side counts only a check in which a group's mark stood while other units had changed.
+        The alarm: of every group one text for each different pair of answers is read on ALL units, at each
+        call, live or staged. Another group's unit hears no words, so it leaks by the pair and not by the text;
+        for one that hears words the text is taken on which it fires. No stop inside: the parts' answers and
+        the group's belong to one moment."""
+        from snn_data_lake.growth.grown_code import every_unit
+
+        out, missed, pools, seen, stood = {}, {}, {}, {}, False
+        for pid, actor in sorted(actors.items()):
+            keys = [json.dumps(turns) for turns in episodes[pid]]
+            asks = [json.dumps(ask) for ask in zip(keys, said[pid], strict=True)]
+            own, pool, pop = on_own_units(actor), actor.reader.reservoir_of(), actor.population
+            if id(pool) not in pools:
+                pools[id(pool)] = _mark(lambda p=pool: _fork_content(p))
+            mark = _mark(lambda o=own: _group_mark(o))
+            mark = None if mark is None or pools[id(pool)] is None else (mark, pools[id(pool)])
+            if id(pop) not in seen:
+                seen[id(pop)] = _Units(pop, self.seen)
+            units = seen[id(pop)]
+            old, kept, read_at, before = self.heard.get(pid, (None, {}, {}, units))
+            if mark is None or mark != old:
+                kept, read_at = {}, {}
+            elif rows := units.moved_from(before):
+                stood = stood or any(rows)
+            every = self.beside_groups > 0
+            todo = [
+                k
+                for k, ask in enumerate(asks)
+                if every or ask not in kept or full and read_at.get(ask) != self.fulls
+            ]
+            pairs = {}
+            for k, both in enumerate(said[pid]):
+                pairs.setdefault(tuple(both), []).append(k)
+            whole = [
+                at[self._where_a_leak_shows(actor, [keys[k] for k in at], units)]
+                for at in pairs.values()
+            ]
+            if full == "whole":
+                whole = list(range(len(asks)))
+            with every_unit() if full == "whole" else contextlib.nullcontext():  # as in `check`
+                fresh, cold = _read_group(own, episodes[pid], said[pid], todo)
+                real, _ = _read_group(actor, episodes[pid], said[pid], whole)
+            items = kept | {asks[k]: item for k, item in fresh.items()}
+            wrong = {k for k in fresh if asks[k] in kept and kept[asks[k]] != fresh[k]}
+            wrong |= {k for k in whole if items[asks[k]] != real[k]}
+            if wrong:
+                missed[pid] = sorted(wrong)
+            out[pid] = [copy.deepcopy(items[ask]) for ask in asks]
+            read_at = read_at | {asks[k]: self.fulls for k in fresh if full}
+            self.heard[pid] = mark if cold else None, items, read_at, units
+        if missed:
+            self.kept.clear()
+            self.heard.clear()
+            raise SavedReadsMissed(missed)
+        self.beside_groups -= self.beside_groups > 0 and stood
         return out
 
     def committed(self, actors):
@@ -456,7 +533,8 @@ def _read(actor, episodes, todo, whole, rest):
                 rest()
         return out
 
-    memos = [(memo, list(memo)) for memo in (grown_code._QUIET, grown_code._CHECKED)]
+    kept = (grown_code._QUIET, grown_code._CHECKED, grown_code._INDEX)
+    memos = [(memo, list(memo)) for memo in kept]
     got = items(own, todo)
     if own is not actor:  # they keep the last two populations': the brain's, not this copy's
         for memo, was in memos:
@@ -465,6 +543,38 @@ def _read(actor, episodes, todo, whole, rest):
     if not cold:
         got = real = items(actor, list(range(len(episodes))))
     return got, {k for k in whole if real[k] != got[k]}, cold
+
+
+def _read_group(actor, episodes, said, texts):
+    """({text: the group's item} for `texts`, with what its two parts `said` on each, whether the read was cold)."""
+    from snn_data_lake.growth import grown_code
+
+    if not texts:
+        return {}, True
+    kept = (grown_code._QUIET, grown_code._CHECKED, grown_code._INDEX)
+    memos = [(memo, list(memo)) for memo in kept]
+    items = actor.held_output([episodes[k] for k in texts], [list(said[k]) for k in texts])
+    for memo, was in memos:  # as in `_read`: the brain's, not this copy's
+        memo[:] = was
+    return dict(zip(texts, items, strict=True)), _read_cold(actor)
+
+
+def _group_mark(own):
+    """What a group's read uses beside its text, the two answers and the reservoir. `own`: the group on the units
+    it hears (`on_own_units`)."""
+    pop = own.population
+    port = pop.learned
+    return content(
+        [
+            _actor_content(own),
+            list(pop.units),  # with `out`, which `_Units` leaves out
+            pop.feed,
+            [[u.unit_id in pop.equal_pulse, pop.scopes.get(u.unit_id)] for u in pop.units],
+            None
+            if port is None
+            else [port.rows, port.weights, [port.factory[k] for k in PER_UNIT[:3]]],
+        ]
+    )
 
 
 def _read_cold(actor):
