@@ -294,15 +294,16 @@ def test_a_later_problem_ends_the_same_beside_a_group_with_the_limited_check(
 def test_growth_s_own_read_of_a_group_is_the_full_one(marked):
     brain = marked
     texts, group = _texts(brain), growth_problem(GROUP)
-    full = growth_loop.held_items(brain, group, small.SEED)
-    parts = brain._g9_actors[GROUP].factory["composite"]["parts"]
+    factory = brain._g9_actors[GROUP].factory
+    seed, parts = factory["seed"], factory["composite"]["parts"]  # the texts it was taught
+    full = growth_loop.held_items(brain, group, seed)
     said = [[brain._g9_actors[p].read_held(t) for p in parts] for t in texts]
     items = brain._g9_actors[GROUP].held_output(texts, said)
     brain.saved_reads_on()
     for whole in (True, False):
         out = brain._g9_group_outputs(None, [GROUP], full=whole, own=True)
         assert out == {GROUP: items}
-        (epoch,) = group.teach_epochs(small.SEED, 1)
+        (epoch,) = group.teach_epochs(seed, 1)
         right = tuple(a == ep[-1].label for (a, _), ep in zip(items, epoch, strict=True))
         assert right == full
 
