@@ -221,6 +221,7 @@ LABEL_READS = {
     ),
     "instruments/combined_skill.py": {"_exam": OPEN, "_tried": OPEN, "_look": OPEN, "_start": OPEN},
     "instruments/curiosity_pick.py": {"Picker.pick": OPEN},
+    "instruments/hidden_step.py": {"_look": OPEN},
     "instruments/g9_feed_controls.py": {"_active_lines": OWN, "source_check.check": OWN},
     "instruments/g9_recut_run.py": {"among_taught": OWN},
     "instruments/g6_mask_binding.py": {"resolve_saved": "never-taught texts only; and " + OWN},

@@ -908,6 +908,7 @@ def night_practice(
     picker=None,
     relearn=False,
     combine=False,
+    hidden=False,
     **settings,
 ):
     """The brain's `night_practice` argument: each night teaches one whole problem of the list, in its order.
@@ -920,8 +921,9 @@ def night_practice(
     2027-02-28 unless a list run uses it). `relearn`: a night that finds refused problems teaches one of them its
     saved lessons again (`Brain.relearn_posed`) and does nothing else (P3: off; gone by 2027-02-28 with it).
     `combine`: a problem that two solved ones explain gets a group that hears their answers (`combined_skill`),
-    before anything is grown for it."""
-    from snn_data_lake.instruments import combined_skill
+    before anything is grown for it. `hidden`, with `combine`: a problem that no old answer explains, but two simple
+    steps do, has these taught first, one a night, and is combined out of them (`hidden_step`)."""
+    from snn_data_lake.instruments import combined_skill, hidden_step
     from snn_data_lake.readout.posed_problem import PosedRefused
     from snn_data_lake.readout.taught_problems import GS_PROBLEMS
 
@@ -980,10 +982,14 @@ def night_practice(
                 yield pid
 
         for pid in in_turn():
+            # a void end may stand without a start
+            fresh = not _rows(ledger, pid, START_KIND) and not ledger.run_ended(pid)
+            if combine and fresh:
+                if combined_skill.combine(brain, pid, seed):
+                    return
+                if hidden:
+                    pid = hidden_step.next_step(brain, pid, seed, problems) or pid
             before = len(_rows(ledger, pid, START_KIND))
-            fresh = not before and not ledger.run_ended(pid)  # a void end may stand without a start
-            if combine and fresh and combined_skill.combine(brain, pid, seed):
-                return
             teach(brain, pid, seed, exam=exam, source=source, floor=floor, piece=piece, **settings)
             if len(_rows(ledger, pid, START_KIND)) > before:
                 ends = [r.get("reason") for r in ledger._problem_rows(pid) if r["op"] == "state"]
@@ -993,6 +999,8 @@ def night_practice(
 
     if piece is not None and settings.get("core") is not None:
         raise ValueError("practice in pieces is taught by the engine alone, not by `core`")
+    if hidden and not combine:
+        raise ValueError("HIDDEN_ALONE: the steps are learned to be combined, say combine=True")
     if relearn and settings.get("saved"):  # the last full read's row holds the reader it had before
         raise ValueError("RELEARN_SAVED: `saved` would take a relearned reader for a missed change")
     return night if piece is None else Pieces(night, piece)

@@ -282,6 +282,13 @@ EXEMPT = {
         "caller, shared_home.night_practice, is itself never reached from a live root. Consumers: "
         "tests/test_combined_skill.py and run_selfchecks. Goes by 2027-02-28 unless a list run uses it.",
     ),
+    "hidden_step": (
+        "wire",
+        "Hidden steps by night (hidden-step-DESIGN-1229.md): when no old answer explains a new problem, but one rule made of "
+        "two simple steps does, night practice teaches these first and then combines them. A counting program finds them. Off "
+        "by default, throwaway homes only; its one caller, shared_home.night_practice, is itself never reached from a live "
+        "root. Consumers: tests/test_hidden_step.py and run_selfchecks. Goes by 2027-02-28 unless a list run uses it.",
+    ),
     "problem_overlap": (
         "permanent",
         "The guard across problems (overlap-guard-PLAN-1228.md, row P5b): teaches one problem beside solved ones that share "
