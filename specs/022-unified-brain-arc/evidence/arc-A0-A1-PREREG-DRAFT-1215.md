@@ -620,3 +620,12 @@ The hold stands: this change is about restarts, not a fix to how the engine read
 28 covers this too. Merged build (cloud): gate on seed 5, L0 103 of 103, L1 PASS at epoch 11
 (`arc-a0a1-dev-1222/gate-seed5-main-2b8887865.jsonl`); the same four test groups as section 28 pass (move gate 426).
 No A1 read was made.
+
+## 35. Dated note 2026-12-29: gate-driver re-pin at main 29894fac9 (landing batches 22 to 26)
+
+`taught_problems.py` moved to 9efb69b5224ec03000ba405caa92fc3aa335162c: new "say it back" and stated-lesson
+problems, and a rule on which `gs` problems may share a home. The other drivers and both grid pins are unchanged, and
+so is the `i.S0C0` episode hash. No file under `reservoir/` moved. The hold stands: these batches do not change the
+grid path's code. The A+B read owed in section 28 covers this too. Merged build (cloud): gate on seed 5, L0 103 of 103,
+L1 PASS at epoch 11 (`arc-a0a1-dev-1222/gate-seed5-main-29894fac9.jsonl`); the same four test groups as section 28
+pass (move gate 434). No A-read was made.
