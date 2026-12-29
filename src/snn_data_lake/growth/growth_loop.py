@@ -2534,6 +2534,74 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
     return tuple(right)
 
 
+#: a shared home's ends (`instruments/shared_home.py`), here because the owner's line reads them (`readout/corrections.py`)
+CORE_VOID = "void: a fault of the training core"
+VOID_LIFTED = "shared_void_lifted"  # the one way back after such an end (`lift_void`)
+
+
+def _void_rows(ledger):
+    """Every void end that stands against this home: none was lifted after it."""
+    found = []
+    for row in ledger.rows():
+        if row.get("kind") == VOID_LIFTED:
+            found = []
+        elif row.get("reason") == CORE_VOID:
+            found.append(row)
+    return found
+
+
+def void_row(ledger):
+    """The first of `_void_rows`, else None."""
+    return next(iter(_void_rows(ledger)), None)
+
+
+def lift_void(brain, said):
+    """The way back for a brain after one void end, which else ends every later problem too (A+B 2026-12-27).
+    `said`: the owner's words that allow it; they stand in the row. Allowed once in a home's life, in a new
+    process (the fault closed the old one's learning), and only if the brain, as its journal rebuilt it, still
+    has every answer right that it had right when it solved each problem: the taught texts of the first epoch,
+    not the exam's, and answers, not weights. A solved problem without such a
+    record is refused by name. Problems already ended void stay ended. The home may practise again, but never counts
+    for a measured claim (reviewer F, 2026-12-28): what the faulty core taught earlier can answer right from
+    another state; the row says so. Caller: the owner's line `lift void: <why>`
+    (`readout.corrections`), which the live home never takes; gone or in use by 2027-02-28. Returns the row."""
+    from snn_data_lake.readout.taught_problems import growth_problem
+
+    if not isinstance(said, str) or not said.strip():
+        raise LedgerError("VOID_WORDS: only the owner's own words lift a void end")
+    ledger = brain.grower.ledger
+    with brain._r2_lock:
+        voids = _void_rows(ledger)
+        if not voids:
+            raise LedgerError("VOID_NONE: no void end stands against this home")
+        if any(r.get("kind") == VOID_LIFTED for r in ledger.events()):
+            raise LedgerError("VOID_TWICE: one was lifted here before; this home stays void")
+        for name in ("_r2_fault", "_g9_refused", "_g9_unabandoned", "_g9_bracket", "_g9_trial"):
+            if getattr(brain, name, None):
+                raise LedgerError(f"VOID_NOT_READY: {name} is set; restart the brain first")
+        had, checked = brain.grower._solve_snapshots(), {}
+        for pid in (p for p in ledger.problem_ids() if ledger.ledger(p).state == "SOLVED"):
+            if pid not in had or pid not in brain._g9_actors:
+                raise LedgerError(f"VOID_UNCHECKED: nothing to compare {pid!r} with")
+            seed = brain._g9_actors[pid].factory["seed"]
+            now = held_items(brain, growth_problem(pid), seed)
+            if len(now) != len(had[pid]) or any(
+                was and not is_ for was, is_ in zip(had[pid], now, strict=True)
+            ):
+                raise LedgerError(f"VOID_LOST: {pid!r} lost answers it had; this home stays void")
+            checked[pid] = sum(map(bool, now))
+        row = {
+            "kind": VOID_LIFTED,
+            "problem_id": voids[0]["problem_id"],
+            "voids": [[v["problem_id"], v.get("refusal")] for v in voids],
+            "counts_for_a_claim": False,
+            "said": said,
+            "still_right": checked,
+        }
+        ledger.record_event(row)
+    return row
+
+
 def practice_rest(owner, long=False):
     """Night practice in pieces (`shared_home.Pieces`) may stop here for a tick. Else nothing.
     `long`: what was just done took seconds, not one lesson's time, so the piece ends here."""

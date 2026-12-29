@@ -486,6 +486,7 @@ def changed(record, **fields):
         lambda r: changed(r, name="Bo Example"),
         lambda r: changed(r, line=HEIGHT),
         lambda r: changed(r, trust="trusted"),
+        lambda r: changed(r, reader=None),
         lambda r: changed(r, do="move the arm"),
         lambda r: changed(r, sources=[]),
         lambda r: changed(r, sources=r["sources"][::-1]),

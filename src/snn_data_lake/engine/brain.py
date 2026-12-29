@@ -785,6 +785,22 @@ GRADIENT_CLAIM = {
         "NOT_A_RULE",
         "Learning a refused problem again: reads the journal's rows; it writes no weight.",
     ),
+    "Brain._relearn_record": (
+        "NOT_A_RULE",
+        "Learning a refused problem again: reads the exams and reports on record; it writes no weight.",
+    ),
+    "Brain._relearn_finished": (
+        "NOT_A_RULE",
+        "Learning a refused problem again: whether the last attempt was a whole one; it writes no weight.",
+    ),
+    "Brain._relearn_weights": (
+        "NOT_A_RULE",
+        "Learning a refused problem again: a copy of today's population with the return weights that the lessons gave; it computes none.",
+    ),
+    "Brain._relearn_heard": (
+        "NOT_A_RULE",
+        "Learning a refused problem again: held reads of the solved problems on a copy with the new return weights; it writes no weight of the brain.",
+    ),
     "Brain._relearn_state": (
         "NOT_A_RULE",
         "Learning a refused problem again: digests compared before and after; it writes no weight.",
@@ -9866,7 +9882,7 @@ class Brain:
             asked = [str(k) for k in range(len(base))]
         base = [fixed.get(ep, a) for ep, a in zip(asked, base, strict=True)]
         before = self._g9_composite_probe(cid, {})
-        after = self._g9_composite_probe(cid, copies)
+        after = self._g9_composite_probe(cid, copies) if copies else before
         changed = [
             i
             for i, (s, b, a) in enumerate(zip(base, before, after, strict=True))

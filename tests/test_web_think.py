@@ -500,6 +500,26 @@ def test_a_question_that_did_not_settle_goes_out_again_after_1_2_4_days_and_so_o
     assert got["answer"] == "yes" and got["heard"][0]["look"] == 9
 
 
+def test_what_an_older_page_reader_made_answers_nothing_and_its_question_goes_out_again(
+    mind, days, monkeypatch
+):
+    think(mind)
+    came_back("K2", HEIGHT, record("K2", HEIGHT, "yes", "yes"))
+    came_back("Ada", BORN, record("Ada", BORN, "no", "no"))
+    (got,) = look_again(mind)
+    assert got["answer"] == "yes" and open_answers() == []
+    for name, value in (("READER", "1" * 64), ("reader", lambda: "1" * 64)):  # a new one is signed
+        monkeypatch.setattr(web_records, name, value)
+    assert open_answers() == [got] and think(mind) is None
+    assert Known().now["K2", HEIGHT]["why"] == web_records.UNSETTLED
+    days(1)
+    assert look_again(mind) == [] and sorted(outbox()) == ["Ada", "K2"]
+    came_back("K2", HEIGHT, record("K2", HEIGHT, "no", "no"))
+    came_back("Ada", BORN, record("Ada", BORN, "no", "no"))
+    look_again(mind)  # the old "yes" doesn't disagree with the new "no"
+    assert Known().now["K2", HEIGHT]["says"] == "no" and open_answers() == []
+
+
 def test_a_clock_that_was_ahead_does_not_hold_a_question_back(mind, days):
     fact("Ada", BORN, "no")
     days(1000), think(mind), days(-1000)

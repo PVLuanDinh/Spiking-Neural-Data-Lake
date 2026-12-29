@@ -7,7 +7,7 @@ One line, the same in the cockpit's chat and at the PC's command line:
   correct both: every yes no = yes           a group of two questions: when the first says yes, the second no
   correct c1d: undo                          take the newest rule back: one that still waits, else exactly the last corrected one
   lift void: the core is repaired, go on     after a fault of the training core ended all learning here: once, and only
-                                             if every solved problem still has its answers (`shared_home.lift_void`)
+                                             if every solved problem still has its answers (`growth_loop.lift_void`)
 
 " / " stands between two lines of a text, as in chat. Each line becomes one file in <home>/corrections. `step`
 is the brain's side: it takes the files, oldest first, one text at once, a rule only while the brain sleeps, and
@@ -125,8 +125,7 @@ def _void_words(held):
 
 def _lift(brain, held):
     """What came of `lift void`, in one sentence."""
-    from snn_data_lake.growth.growth_loop import LedgerError
-    from snn_data_lake.instruments.shared_home import lift_void
+    from snn_data_lake.growth.growth_loop import LedgerError, lift_void
     from snn_data_lake.readout.posed_problem import PosedRefused
 
     try:
@@ -275,7 +274,7 @@ def step(brain):
 def _void_chat(brain, message):
     """`lift void` in chat only leaves the line: the check reads every solved problem, and the daemon's `step`
     serves an emergency stop meanwhile."""
-    from snn_data_lake.instruments.shared_home import void_row
+    from snn_data_lake.growth.growth_loop import void_row
 
     if brain.corrections_off():
         return "not changed: CORRECT_LIVE: no void end is lifted on the live home"

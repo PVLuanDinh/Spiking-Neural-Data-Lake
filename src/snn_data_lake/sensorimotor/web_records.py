@@ -38,9 +38,10 @@ from snn_data_lake.sensorimotor.ingest_guard import LicenseRefused, guard
 from snn_data_lake.substrate import home as _home
 from snn_data_lake.substrate.binlog import WRITES_OFF
 
-#: web.v1's tables below never change: a stored record is checked against them again when it is read, so
-#: a changed licence or line would hide it. A change is a new schema with tables of its own.
-SCHEMA = "web.v1"
+#: web.v2's tables below never change: a stored record is checked against them again when it is read, so
+#: a changed licence or line would hide it. A change is a new schema with tables of its own. web.v1 didn't
+#: name the page reader; none was ever written outside a test.
+SCHEMA = "web.v2"
 #: The only sites a page may come from, each with the licence its pages carry.
 SITES = {
     "en.wikipedia.org": "cc-by-sa-4.0",
@@ -59,7 +60,9 @@ LINES = {
     "higher than 4,000 m": ("api.opentopodata.org",),
 }
 #: sha256 of web_lookup.py, which reads the pages for these questions, as A, B, C and D signed it on 2026-12-27
-#: (web-lookup-ROW-1227-notes.md). Another reader, even with only a comment changed, is signed anew here.
+#: (web-lookup-ROW-1227-notes.md). Another reader, even with only a comment changed, is signed anew here. The
+#: records that the old one made then answer nothing, and their questions go out again. If A and B say that they
+#: stand, `Known` has to be told so in the same change.
 READER = "14bdc3f68cdb5221c54d158a32ac96041ecebc9164fed66e39bc47764bb65b9e"
 MAX_RAW = 300  # characters of the source's own words; a year or a height needs far fewer
 MAX_NAME = 255  # Wikipedia's own limit for a title
@@ -160,8 +163,9 @@ def _check_source(source):
         raise WebRecordRefused(str(exc)) from exc
 
 
-def make_web_record(name, line, sources):
-    """The checked record of one lookup. Raises WebRecordRefused.
+def make_web_record(name, line, sources, by=None):
+    """The checked record of one lookup. Raises WebRecordRefused. `by`: the sha256 of the page reader that made
+    it; None: the one in this tree, which makes it now.
 
     `sources` is Wikipedia, then each second source that was asked, in the table's order. The last one
     decides, and each one before it is kept with its own words because it gave no sure answer. A German
@@ -185,6 +189,8 @@ def make_web_record(name, line, sources):
         all(s["says"] == "can't tell" and s["raw"] != "B.C." for s in sources[1:-1]),
         "a sure answer or a B.C. year ends the asking",
     )
+    by = reader() if by is None else by
+    _need(type(by) is str and re.fullmatch("[0-9a-f]{64}", by), "reader is a page reader's sha256")
     says = [source["says"] for source in sources]
     settled = len(says) > 1 and says[0] == says[-1] != "can't tell"
     return {
@@ -193,6 +199,7 @@ def make_web_record(name, line, sources):
         "line": line,
         "answer": says[0] if settled else "not settled",
         "trust": "untrusted-data",
+        "reader": by,
         "sources": sources,
     }
 
@@ -200,7 +207,10 @@ def make_web_record(name, line, sources):
 def _checked(record):
     _need(isinstance(record, dict), "a web record is a dict")
     _need(
-        record == make_web_record(record.get("name"), record.get("line"), record.get("sources")),
+        record
+        == make_web_record(
+            *(record.get(k) for k in ("name", "line", "sources")), record.get("reader", "none")
+        ),
         "a field is missing, extra or not what its sources say",
     )
     return record
@@ -349,7 +359,8 @@ class Known:
               - when it was withdrawn;
               - when another settled record says the opposite, until one of the two is withdrawn;
               - when one source of a later record says the opposite. A later "can't tell" changes nothing;
-              - while the code that reads the pages isn't the signed one (`ready`).
+              - while the code that reads the pages isn't the signed one (`ready`);
+              - when another reader than the signed one made it. It goes out again when it is due.
     records   {sha256: web record}, names: the names in them, gone: the sha256 of the withdrawn ones.
     taken     the ids of the owner's words that are in the lake."""
 
@@ -403,6 +414,8 @@ class Known:
             return NOTHING | {"why": LEFT}
         stands, settled = None, set()
         for sha, record in self.of(question).items():
+            if self._signed and record["reader"] != READER:
+                continue
             if record["answer"] != UNSETTLED:
                 settled.add(record["answer"])
                 look = self._looks[sha]

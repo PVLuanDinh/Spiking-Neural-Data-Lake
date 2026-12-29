@@ -440,7 +440,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-28 (landing batch 22, web lookup and pairs): measured by import: 428.
     # 2026-12-28 (combined skills by night): + instruments.combined_skill, by import: 429.
     # 2026-12-28 (landing batch 24): + growth.set_steps, measured by import: 430.
-    assert len(S._MOVED) == 430 and "claustrum" not in S._MOVED
+    # 2026-12-29 (hidden steps by night): + instruments.hidden_step, by import: 431.
+    assert len(S._MOVED) == 431 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2
