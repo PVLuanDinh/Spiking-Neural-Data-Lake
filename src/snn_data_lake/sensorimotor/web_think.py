@@ -15,8 +15,8 @@ Designs: two-answers-group-DESIGN-1227.md and web-again-and-corrections-DESIGN-1
 specs/022-unified-brain-arc/evidence.
 
 NOT WIRED LIVE: `look_again` is called by night practice's picker alone (instruments/curiosity_pick.py), in
-scratch homes. `tell` is the chat's side of `work_out`: a person's line "<problem id>: K2 / Ada" names the
-group and the two things. The chat has it only where a caller hands it in, `make_brain(web_chat=tell)`,
+scratch homes. `reply` is the chat's side of `work_out`: a person's line "<problem id>: K2 / Ada" names the
+group and the two things. The chat has it only where a caller hands it in, `make_brain(web_chat=reply)`,
 and none does; the chat of the living brain refuses such a line before it gets here. Turning the lookup on
 in the living brain is the owner's own yes after its test.
 
@@ -89,7 +89,7 @@ def work_out(brain, problem, sentence, names, known=None):
         return kept if answer else None
 
 
-def tell(brain, problem, names):
+def reply(brain, problem, names):
     """What the chat says when a person asks the group `problem` about these `names`, in the parts' order:
     the answer and where each fact came from, or what is still missing, which has gone out by then. It says
     yes or no, the sites and the day, never a page's own words."""

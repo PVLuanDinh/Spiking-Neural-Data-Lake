@@ -1123,7 +1123,7 @@ class Brain:
         self._night_practice, self._practice_fault = night_practice, None
         # What the chat says to a person who asks a group of web facts: called with this brain, the problem and
         # the names. None = such a group isn't asked in chat. P3 DISPOSITION, dated 2026-12-29: no caller hands
-        # it in (the web skill's `tell`), and on the live home the chat refuses before it; owner =
+        # it in (the web skill's `reply`), and on the live home the chat refuses before it; owner =
         # the web lookup row; adopted = Luan's yes to the lookup, else removed with it by 2027-02-28.
         self._web_chat = web_chat
         self._relearn_moved, self._relearn_refused = {}, {}

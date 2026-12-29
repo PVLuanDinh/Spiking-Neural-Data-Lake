@@ -35,7 +35,7 @@ from snn_data_lake.sensorimotor.web_records import (
     save_web_record,
     withdraw,
 )
-from snn_data_lake.sensorimotor.web_think import look_again, tell, work_out
+from snn_data_lake.sensorimotor.web_think import look_again, reply, work_out
 from snn_data_lake.substrate import home
 from snn_data_lake.substrate.binlog import WRITES_OFF, BinLog
 
@@ -944,7 +944,7 @@ def test_show_says_what_stands_from_whom_and_what_waits(mind, capsys):
 @pytest.fixture
 def chat(mind, monkeypatch):
     """What the brain answers to a person who names the group and the two things."""
-    monkeypatch.setattr(mind, "_web_chat", tell)
+    monkeypatch.setattr(mind, "_web_chat", reply)
     return lambda names, human=True: mind._posed_answer(f"{Q}: {names}", human)[0]
 
 
@@ -996,7 +996,7 @@ def test_the_chat_looks_nothing_up_while_a_switch_is_off(mind, chat, monkeypatch
     assert without == f"{Q} combines other answers; I cannot answer it from its text yet."
     monkeypatch.setattr(mind, "_web_chat", None)
     assert chat("K2 / Ada") == without
-    monkeypatch.setattr(mind, "_web_chat", tell)
+    monkeypatch.setattr(mind, "_web_chat", reply)
     (folder() / "ON").unlink()
     assert "switched off" in chat("K2 / Ada")
     monkeypatch.setattr(mind, "_g9_on_live_home", lambda: True)

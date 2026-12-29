@@ -1029,6 +1029,10 @@ RESERVOIR_READ_SITES = {
     "instruments/g6_posed_binding.py::PosedReader._stage": (
         "G6 posed binding: a staged deepcopy reader forks that factory (never the live pool); not live"
     ),
+    "instruments/combined_skill.py::_tried": (
+        "posed readers (a pairs group tried beside the brain): hands the accessor to a throwaway "
+        "PosedActor, writes nothing; the group itself is born through the door and judged there"
+    ),
     "instruments/growth_confirm.py::pose": (
         "G3 growth confirmation. pose: size, weights and fingerprint, for the feed law; _lines: reset "
         "forks; throwaway homes only"
