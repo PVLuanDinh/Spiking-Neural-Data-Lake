@@ -5149,8 +5149,8 @@ class PosedActor:
         units must be silent on every solved problem's taught texts). A memory unit's spike depends on the
         turns before it, so it is stepped through every epoch this problem was taught, a begun one whole:
         a problem with fillers draws new ones in each. No other order of turns is judged here. A
-        memory unit's lessons are rebuilt from the seed: a pose with a schedule of its own is not seen (no
-        pose checks that)."""
+        memory unit's lessons are rebuilt from the seed: the grower refuses to hold a problem bound
+        with others (HELD_SCHEDULE)."""
         from snn_data_lake.growth.grown_code import latencies
         from snn_data_lake.growth.neuron_zoo import MemoryCells
         from snn_data_lake.readout import inseparable_problem as ip
