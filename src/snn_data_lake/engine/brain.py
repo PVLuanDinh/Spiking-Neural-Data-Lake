@@ -834,7 +834,9 @@ EPISODE_RETENTION_DAYS = 53
 #: Only the seed value -- `_episode_rate` is re-estimated from what the brain actually does.
 EPISODES_PER_DAY_AT_BOOT = 1.2
 #: A start says so when refilling the recall store takes longer. The scan reads every episode of the
-#: life; past this, save which episodes the cues recall instead (the ruling of 2026-12-24).
+#: life. Reviewers A and B, 2026-12-29 (after their ruling of 2026-12-24): the faster scan takes the place
+#: of a saved list, and past this, on any start, the next step comes to them: keep each cue's winner with
+#: its score and read only the newer episodes, all of them for a new place or after a night's rewrite.
 RECALL_RELOAD_SLOW_S = 60.0
 SELFBUILD_EVERY = 8  # autonomous self-build cadence: run the gated self-build once per N completed nights (opt-in via NORD_SELFMOD=1)
 
