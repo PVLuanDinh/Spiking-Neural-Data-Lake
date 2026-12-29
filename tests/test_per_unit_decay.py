@@ -526,23 +526,24 @@ def _slow_units_passes(tree):
                 yield node, node.args[1], params(node)
 
 
-def test_no_src_caller_passes_slow_units_while_the_path_is_dormant():
-    """Reviewer C (PR 150) F1, P3 dormancy: until the G5 live-pool leak-mix row's instrument is the
-    first src caller (PR 25 sec 9.7; expires 2027-02-28), nothing under src/ passes a slow_units
-    value except a function forwarding its own slow_units parameter (or None). When that caller
-    lands, this red and the dated line in make_reservoir's docstring fall together. Tightened per
-    C's low (2026-12-22): every pass form of _slow_units_passes, module level and lambdas too."""
+def test_the_only_src_caller_of_slow_units_is_the_brains_switch():
+    """Reviewer C (PR 150) F1, P3: the one src caller is a Brain made with `slow_quarter=True`, off
+    by default (2026-12-29, G5; expires 2027-02-28). Everything else under src/ only forwards its
+    own slow_units parameter (or None). Every pass form of _slow_units_passes is seen."""
     import ast
     import pathlib
 
     root = pathlib.Path(rp.__file__).resolve().parents[1]
-    callers = []
+    callers, switch = [], 0
     for path in sorted(root.rglob("*.py")):
         for node, value, scope in _slow_units_passes(ast.parse(path.read_text(encoding="utf-8"))):
             forwards = isinstance(value, ast.Name) and value.id == "slow_units" in scope
+            if path.name == "brain.py" and ast.unparse(value) == "self._slow_units":
+                switch += 1
+                continue
             if not forwards and not (isinstance(value, ast.Constant) and value.value is None):
                 callers.append(f"{path.relative_to(root)}:{node.lineno}")
-    assert callers == [], callers
+    assert callers == [] and switch == 3, (callers, switch)
 
 
 @pytest.mark.parametrize(
