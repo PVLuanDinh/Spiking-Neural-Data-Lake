@@ -10173,7 +10173,8 @@ class Brain:
 
     def _g9_set_offer(self, pid):
         """The sets that may be given to `pid`: the home's one `set_offer` record, refused unless offered and
-        left out are together exactly the brain's own solved sets (g10-set-grant-DESIGN-1224.md 5.0)."""
+        left out are together exactly the brain's own solved sets (g10-set-grant-DESIGN-1224.md 5.0). On a
+        practice list: `pid`'s own record."""
         from snn_data_lake.readout.posed_problem import SET_OFFER_KIND, _need, check_set_offer
 
         _need(not self._g9_on_live_home(), "PICK_SETS_LIVE: never on the live home")
@@ -10189,6 +10190,8 @@ class Brain:
         _need(not unlisted, f"PICK_SETS_UNLISTED: every problem hears units {unlisted}: no list")
         rows = [r for r in self._g9_store.events() if r.get("kind") == SET_OFFER_KIND]
         _need(rows, "SET_OFFER_MISSING: no record says which sets are offered")
+        if any(r.get("v") == 2 for r in rows):
+            return self._g9_own_offer(pid, rows)
         _need(len(rows) == 1, "SET_OFFER_TWICE: one record for one start")
         offered, left = check_set_offer(rows[0])
         own = self._g9_solved_sets(but=pid)
@@ -10196,6 +10199,30 @@ class Brain:
             {**offered, **left} == own,
             f"SET_OFFER_DIFFERS: the record names {sorted([*offered, *left])}, the brain's own solved "
             f"sets are {own}",
+        )
+        return offered
+
+    def _g9_own_offer(self, pid, rows):
+        """`_g9_set_offer` on a practice list. Before `pid`'s bind its record is exactly the brain's own solved
+        sets. Later each set in it must still be whole; one solved since is no error and is not offered."""
+        from snn_data_lake.readout.posed_problem import _need, check_own_offer
+
+        _need(all(r.get("v") == 2 for r in rows), "SET_OFFER_KINDS: a home holds one kind of offer")
+        mine = [r for r in rows if r.get("problem_id") == pid]
+        _need(mine, f"SET_OFFER_MISSING: no record says which sets {pid!r} is offered")
+        offered, actors = check_own_offer(mine[-1]), self._g9_actors
+        held = [p for p in offered if p in actors and actors[p].reader.solved is None]
+        held += sorted(self._g9_refused)  # its units are here, and it can be learned again
+        _need(not held, f"SET_OFFER_WAITS: {held} must be learned again first; nothing is ended")
+        own = self._g9_solved_sets(but=pid)
+        if pid not in actors:
+            _need(offered == own, f"SET_OFFER_OLD: the record names {offered}, not {own}")
+        gone = {
+            p: sorted({*ids} - {*own.get(p, ())}) for p, ids in offered.items() if own.get(p) != ids
+        }
+        _need(
+            not gone,
+            f"SET_OFFER_CHANGED: offered sets that are no longer whole, units gone: {gone}",
         )
         return offered
 
