@@ -112,11 +112,14 @@ def arrive(brain, problem_id, seed, items):
 class Picker:
     """One brain's picker. `grown`, `combined`: `beyond_luck`. `apart`: from how many lessons on a problem that no
     idea fits may be taken apart into two new steps (`hidden_step`, dated 2026-12-29); its group needs as many.
-    None: only with all its lessons. What it keeps saves reads and is rebuilt after a restart; what counts
-    is on the ledger."""
+    None: only with all its lessons. `one_new`, with `apart`: so is one made of an old recipe and one new step, also
+    with all its lessons, and only the new step is learned (P3: off; gone by 2027-02-28 unless a list run uses it).
+    What it keeps saves reads and is rebuilt after a restart; what counts is on the ledger."""
 
-    def __init__(self, grown=GROWN, combined=None, apart=None):
-        self.grown, self.combined, self.apart = grown, combined, apart
+    def __init__(self, grown=GROWN, combined=None, apart=None, one_new=False):
+        if one_new and apart is None:
+            raise ValueError("ONE_NEW_ALONE: say from how many lessons on, apart=48")
+        self.grown, self.combined, self.apart, self.one_new = grown, combined, apart, one_new
         self._said, self._found = {}, {}
 
     def hold(self, brain, problems, seed):
@@ -170,7 +173,7 @@ class Picker:
             and actor.reader.solved is not None
             and "composite" not in actor.factory  # it needs its parts' answers
         ]
-        looks, new, reads = {}, {}, 0
+        looks, new, steps, reads = {}, {}, {}, 0
         apart = {} if self.apart is None else self._taken_apart(ledger)
         for place, pid in enumerate(problems):
             if pid in tried or not lessons.get(pid):
@@ -183,7 +186,7 @@ class Picker:
                 combined = min(self.apart, self.grown if combined is None else combined)
             seen = (len(items), tuple(recipes))
             if self._found.get(pid, (None,))[0] != seen:  # else nothing is new since the last look
-                said = []
+                held = {}
                 for recipe in recipes if len(items) >= self._fewest() else ():
                     have = self._said.setdefault((recipe, pid), [])
                     for item in items[len(have) :]:
@@ -191,21 +194,24 @@ class Picker:
                         reads += 1
                         practice_rest(brain)
                     if None not in have:
-                        said.append(have)
+                        held[recipe[0]] = have
                 taught = [(i, tp.LABELS.index(tp.GS_PROBLEMS[pid].label(seed, i))) for i in items]
+                said = list(held.values())
                 bits, pair = beyond_luck(taught, said, self.grown, combined), None
-                if bits is None and not every and pid not in apart and self._apart(len(items)):
-                    pair = hidden_step.early(taught, said)
-                    bits = pair and len(items) - hidden_step.COST
-                self._found[pid] = seen, bits, pair
-                new[pid] = [len(items), bits]
-            _, bits, pair = self._found[pid]
-            if pair and len(hidden_step.free_slots(ledger, pid, problems)) < 2:
-                bits = None
+                may = self.one_new or bits is None and not every
+                if may and pid not in apart and self._apart(len(items)):
+                    pair = hidden_step.early(taught, said, self.one_new)
+                self._found[pid] = seen, bits, pair, held
+                new[pid] = [len(items), len(items) - hidden_step.COST if pair else bits]
+            _, bits, pair, held = self._found[pid]
+            if pair:
+                free = hidden_step.free_slots(ledger, pid, problems)
+                names = hidden_step.names(pair, items, held, free)
+                if None not in names:  # else no slot is free
+                    bits, steps[pid] = len(items) - hidden_step.COST, names
             looks[place] = bits, every
         named = choose(looks)
         pid = None if named is None else problems[named[0]]
-        pair = pid and self._found[pid][2]
         row = {
             "kind": LOOK_KIND,
             "problem_id": pid,
@@ -217,12 +223,14 @@ class Picker:
         }
         if self.apart is not None:
             row["needs"].append(self.apart)
-        if pair:  # not picked: it goes on getting lessons
+        if self.one_new:
+            row["one_new"] = True
+        if pid in steps:  # not picked: it goes on getting lessons
             row |= {"problem_id": None, "why": "apart", "apart": pid}
         if new or pid:
             ledger.record_event(row)
-        if pair:
-            return hidden_step.take_apart(brain, pid, pair, len(lessons[pid]), problems)
+        if pid in steps:
+            return hidden_step.take_apart(brain, pid, steps[pid], len(lessons[pid]), problems)
         if pid:
             self.hold(brain, problems, seed)
         return pid
