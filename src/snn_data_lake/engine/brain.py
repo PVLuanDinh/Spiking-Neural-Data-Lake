@@ -7221,24 +7221,36 @@ class Brain:
     def _slow_quarter_home(self):
         """A home's reservoir has the slow quarter from its birth or never: a reader taught on one pool
         answers wrongly on the other. Refused by name, before the boot writes anything. The home's own
-        mark says which it is, not the reservoir's record, which can be lost (reviewer D, PR 313)."""
+        mark says which it is, not the reservoir's record, which can be lost (reviewer D, PR 313); a
+        record that says slow refuses the plain boot too: the mark can be damaged (reviewers E, F)."""
         if self._slow_units and self._g9_on_live_home():
             raise RuntimeError(
                 "SLOW_QUARTER_LIVE: the slow quarter has no live caller yet; the first live use is Luan's"
             )
         if not self._persist:
             return
-        from snn_data_lake.substrate.home import KnowledgeLog, load_named_state, save_state
+        from snn_data_lake.substrate.home import (
+            KnowledgeLog,
+            load_named_state,
+            load_state,
+            save_state,
+        )
 
-        try:
-            marked = load_named_state(SLOW_QUARTER_STATE) is not None  # its bytes are never judged
-        except Exception:
-            if self._slow_units:
-                raise
-            return  # a lake that can't be read: the restore steps name it
-        if marked and not self._slow_units:
-            raise RuntimeError("SLOW_QUARTER_HOME: this home was made with the slow quarter")
-        if self._slow_units and not marked:
+        if not self._slow_units:
+            for says_slow in (
+                lambda: load_named_state(SLOW_QUARTER_STATE) is not None,  # its bytes: never judged
+                lambda: "slow" in (load_state(RESERVOIR_STATE) or {}),
+            ):
+                try:
+                    slow = says_slow()
+                except Exception:
+                    continue  # one that can't be read: the other is asked, the restore steps name it
+                if slow:
+                    raise RuntimeError(
+                        "SLOW_QUARTER_HOME: this home was made with the slow quarter"
+                    )
+            return
+        if load_named_state(SLOW_QUARTER_STATE) is None:
             if KnowledgeLog()._bin.count():
                 raise RuntimeError("SLOW_QUARTER_HOME: only a new, empty home can be made with it")
             if not save_state(SLOW_QUARTER_STATE, SLOW_QUARTER):

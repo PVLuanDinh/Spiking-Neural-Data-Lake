@@ -63,6 +63,45 @@ def test_a_slow_home_that_lost_its_reservoir_record_is_still_a_slow_home(monkeyp
         again.close()
 
 
+def test_a_slow_home_whose_mark_is_damaged_is_refused_without_the_setting(monkeypatch):
+    """Reviewer F (PR 313): the lake skips a record it can't read; the pool's still says slow."""
+    with home.throwaway_home():
+        brain = _brain(slow_quarter=True)
+        _, _, actor = _bind_as(brain, monkeypatch, **VRLS)
+        _teach(brain, actor)
+        brain.close()
+        path = home.knowledge_path()
+        with open(path, "rb") as f:
+            raw = bytearray(f.read())
+        assert raw.count(b"slow_quarter.json") == 1
+        raw[raw.find(b"slow_quarter.json")] ^= 1
+        with open(path, "wb") as f:
+            f.write(raw)
+        home._LOG_CACHE.clear()
+        assert home.load_named_state("slow_quarter.json") is None
+        with pytest.raises(RuntimeError, match="SLOW_QUARTER_HOME"):
+            _brain()
+
+
+def test_a_slow_home_whose_mark_can_not_be_read_is_refused_without_the_setting(monkeypatch):
+    """Reviewer E (PR 313): one failed read of the mark leaves the reservoir's own record."""
+    real = home.load_named_state
+
+    def fails(name, *args):
+        if name == "slow_quarter.json":
+            raise OSError("planted")
+        return real(name, *args)
+
+    with home.throwaway_home():
+        brain = _brain(slow_quarter=True)
+        _, _, actor = _bind_as(brain, monkeypatch, **VRLS)
+        _teach(brain, actor)
+        brain.close()
+        monkeypatch.setattr(home, "load_named_state", fails)
+        with pytest.raises(RuntimeError, match="SLOW_QUARTER_HOME"):
+            _brain()
+
+
 def test_no_unit_joins_it():
     with home.throwaway_home():
         brain = _brain(slow_quarter=True)
@@ -117,11 +156,14 @@ def test_an_event_past_80_turns_is_refused_before_anything_is_written(monkeypatc
         _, _, actor = _bind_as(brain, monkeypatch, **VRLS)
         probe = _episode()[-1]
         filler = probe._replace(role="context", label=None)
+        # the lake's own count: `_g9_store.events()` does not move on a teach (reviewer E)
+        before = home.KnowledgeLog()._bin.count()
         _teach(brain, actor, [filler] * 79 + [probe])
-        rows, taught = len(brain._g9_store.events()), actor.teaches
+        rows, taught = home.KnowledgeLog()._bin.count(), actor.teaches
+        assert rows > before
         with pytest.raises(pp.PosedRefused, match="SLOW_QUARTER_EVENT"):
             _teach(brain, actor, [filler] * 80 + [probe])
-        assert (len(brain._g9_store.events()), actor.teaches) == (rows, taught) and taught == 1
+        assert (home.KnowledgeLog()._bin.count(), actor.teaches) == (rows, taught) and taught == 1
         assert brain._r2_fault is None
         _teach(brain, actor)
         assert actor.teaches == 2

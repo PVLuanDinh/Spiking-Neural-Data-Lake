@@ -26,7 +26,7 @@ It rests on the read signed by A and B on 2026-12-29 (draft PR 311, 48 fresh see
 
 | Limit | How it is held |
 |---|---|
-| only new brains | SLOW_QUARTER_HOME: a home made without it is refused with it, and the other way round, before the boot writes. The home carries a mark from its birth, so it stays a slow home even if its reservoir's record is lost |
+| only new brains | SLOW_QUARTER_HOME: a home made without it is refused with it, and the other way round, before the boot writes. The home carries a mark from its birth, so it stays a slow home even if its reservoir's record is lost. If the mark is damaged, a reservoir record that says slow refuses the plain boot too (reviewers E and F). If neither can be read, nothing names it: the home boots on the plain pool |
 | 256 units, none joined | SLOW_QUARTER_JOIN: no unit joins or leaves its reservoir |
 | only a reader with its own no-harm pass (row 2, a and b) | SLOW_QUARTER_READER: only event.v3/vrls160 is built on that pool, at bind, replay and restore alike. The rank reader, event.v1/raw, ticks2, ticks4 and the grid readers are refused by name |
 | from rest | nothing to refuse: every posed read already runs on a reset copy of the reservoir (`reservoir_fork`), and nothing reads the waking pool. Whoever first builds a read of the waking pool refuses it in such a home, in the same commit |
