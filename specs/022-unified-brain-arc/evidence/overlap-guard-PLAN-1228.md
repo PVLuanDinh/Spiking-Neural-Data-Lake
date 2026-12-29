@@ -270,3 +270,36 @@ all, on 6 of 16 seeds. So HELD here does not mean that answers would have been l
 **What it leaves open.** Beside a problem that was not learned, 0 of 15 leaves room for a true rate of up to 18 % (95 %,
 one-sided). Beside a learned one, 0 of 1 leaves up to 95 %, which is no limit at all. `five` needs at least 3 learned ones to bring both fixtures to 4. No growth goes
 live on this half. Rows and verdict lines: `/mnt/project-files/overlap-guard-1228/run/`.
+
+## Result of `five` and of the row, 2026-12-29 (for A and B, not to be quoted before both have seen it)
+**`four` on 16 seeds (its limit), `five` on 4 seeds, which leaves room for a true rate up to 53 %. `four` carries the
+count; `five` shows that it also holds in the five-word case with learned columns.** All seeds are exposed, and no
+change was expected, by construction. In `five` the new problem was learned on all 4 seeds, in `four` on 1 of 16.
+
+**Proposed verdict: MET**, by the bar of the dated line of 05:50Z: `four` held on 12 of 12 (and on the four seeds
+after them), `five` on every read seed, at least 2 of them beside a learned new problem (4), and at least 4 beside a
+learned one over both fixtures (5). A and B rule on it.
+
+Seeds 9354, 9356, 9358 and 9360, the first four in the named order, from the untouched checkout b0147223c. All four
+were read, each phase started once, none failed. 22.0 core-hours, inside the 30 Luan allowed on 2026-12-29. No fifth
+seed was started. The four ran side by side.
+
+| seed | new problem | batches and units judged against the solved problems | verdict | right answers `leak` took (t0, t1, t2) | `retaught` took of t0 | core-hours |
+|---|---|---|---|---|---|---|
+| 9354 | learned, 8 attempts | 11, 99 | HELD | 0, 12, 6 | 244 of 408 sentences | 5.20 |
+| 9356 | learned, 8 attempts | 11, 99 | HELD | 0, 0, 2 | 184 of 416 | 4.92 |
+| 9358 | learned, 12 attempts | 12, 108 | HELD | 6, 1, 5 | 200 of 416 | 6.17 |
+| 9360 | learned, 12 attempts | 12, 108 | HELD | 5, 4, 1 | 210 of 416 | 5.73 |
+
+- In each of the 12 solved problems no answer and no line pattern on its 408 to 428 sentences had changed, nor what its
+  reader had learned, nor the return rows of the units that were there before. The same holds after the restart. A
+  second count from the raw rows, without the instrument's own comparison, agrees.
+- All new units fired on the sentences of all three solved problems. Of the 52 to 72 taught sentences that a solved
+  problem shares with the new one, 24 to 52 want another answer, depending on the seed and the problem.
+- `leak` moved every line pattern on every seed and took 42 right answers in all, some on each seed.
+
+**What it does not settle.** Units given to several problems (G10's grant), groups of old answers, corrected problems,
+units joined to the shared pool, sleep, and chat that names no problem (section 4). It says "not a common fault", not
+"never". Beside a LEARNED new problem 0 of 5 over both fixtures leaves up to 45 %. The condition of point 5 stands: the
+first time learned columns grow in the living brain beside solved problems, the same reading runs on a copy, before
+and after. Rows and verdict lines: `/mnt/project-files/overlap-guard-1228/run/`.
