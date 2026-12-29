@@ -1,14 +1,14 @@
 # Owed for the slow-leak mask on the brain's reservoir (G5, dated 2026-12-24)
 
-The mask gives a quarter of the pool's units a decay of 0.99 (`slow_units` in engine/brain.py). It is OFF: nothing in the
-engine passes `slow_units`. The evidence and both reviewers' rulings (A and B) are in
+The mask gives a quarter of the pool's units a decay of 0.99 (`slow_units` in engine/brain.py). It is OFF: no
+brain is made with it. The evidence and both reviewers' rulings (A and B) are in
 specs/022-unified-brain-arc/evidence/g5-leak-live-pool-DESIGN-DRAFT-1221.md, sections 16 to 20, with the scripts and rows in
 g5-d1-cg-1215/leak-live-pool-row/ beside it. Those files are copies from draft PR 25, which stays unmerged.
 
 | # | Owed | Status | Owner | When |
 |---|---|---|---|---|
 | 1 | A no-harm read for R (the rank-code reader) with the mask on, on a multi-turn problem that R solves | NOT TESTED, PARKED 2026-12-24. Never "met", "no harm" or a null result | the G5 thread | before any home has both the mask and an R bind; decided again by 2027-02-28, not renewed silently |
-| 2 | Two refusals, each with a failing test first: (a) the mask is refused while a reader without its own no-harm pass is bound; (b) such a bind is refused while the mask is on | not built | whoever writes the commit that first lets a live home turn the mask on | in that same commit |
+| 2 | Two refusals, each with a failing test first: (a) the mask is refused while a reader without its own no-harm pass is bound; (b) such a bind is refused while the mask is on | **BUILT 2026-12-29**, with the switch (section below); the live home still refuses it | the G5 thread | done |
 | 3 | Both slow-leak results for vrls read again with vrls160: the gain at 64 fillers and no-harm at 16 fillers | **MET 2026-12-28 for vrls160, signed by A and B** (g5-leak-vrls160-1228/BLOCK-RESULT-1228.md; seeds 261401-261416, 480 lessons): 64 fillers 0.654 to 0.936; 16 fillers 0.984 to 1.000. One problem (i.S1C0), 256 units, on batch 14's code; on main 0b5926467 all 27 practice and fixture rows repeat byte for byte. The mask stays off. Before that: the results of 2026-12-24 (64 fillers 0.613 to 0.941; 16 fillers 0.996 to 1.000; seeds 261051-261066, 240 lessons) were read with the old start, P = I, and stand for that reader only. Landing vrls160 first departs from the reader benchmark plan's section 7, where a row passes with the winner before the old reader goes (ruled by A and B, 2026-12-27) | the G5 thread | done |
 
 Readers without their own no-harm pass today: R, event.v1/raw, ticks2, ticks4 beyond its two one-turn problems (ii.xor and
@@ -19,6 +19,22 @@ mask on also needs its own ask to Luan.
 Corrected 2026-12-25 (reviewer A): row 1 called R "the rank-code reader a live bind carries". At main ff35cfead a live home can
 make no new posed bind with any reader: READER_RULE_LIVE asks for label_margin_v1, and READER_RULE_DORMANT refuses it there.
 What is owed does not change.
+
+## 2026-12-29: the switch is built, off, with its refusals
+`make_brain(slow_quarter=True)` gives a NEW home's reservoir the slow quarter (0.25 at 0.99, no other mix). Nothing in the engine passes it. Its tests: tests/test_slow_quarter.py.
+It rests on the read signed by A and B on 2026-12-29 (draft PR 311, 48 fresh seeds): MET "only for new brains, for reads from rest, and for events of up to about 80 steps". Each limit is held in code:
+
+| Limit | How it is held |
+|---|---|
+| only new brains | SLOW_QUARTER_HOME: a home made without it is refused with it, and the other way round, before the boot writes. A new home saves its reservoir's record at birth |
+| only a reader with its own no-harm pass (row 2, a and b) | SLOW_QUARTER_READER: only event.v3/vrls160 is built on that pool, at bind, replay and restore alike. The rank reader, event.v1/raw, ticks2, ticks4 and the grid readers are refused by name |
+| from rest | nothing to refuse: every posed read already runs on a reset copy of the reservoir (`reservoir_fork`), and nothing reads the waking pool |
+| at most 80 steps | SLOW_QUARTER_EVENT: one turn is one step, so an event of 81 turns or more is refused before its row is written, never cut short |
+| no live use | SLOW_QUARTER_LIVE: the live home refuses it until Luan's own yes |
+
+**Row 1 stays parked:** R can't be bound in such a home, so its no-harm read isn't needed for the switch. It is needed before R may be let in.
+**What such a brain can't do today:** use what still reads through R, event.v1/raw or ticks4. That is growth on failure (G3), the composite readers (G5's cq.and), G9, G10 and the grid tasks.
+**Not covered by the read:** a pool other than 256 units, joined units, and a whole brain living with it. Expires 2027-02-28 if Luan hasn't said yes.
 
 ## For whoever chooses the live reader
 On the brain's own pool with NO mask, R taught by label_margin_v1 does not reliably solve i.S0C0, whose answer is in the last

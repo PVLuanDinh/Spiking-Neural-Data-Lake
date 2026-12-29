@@ -176,6 +176,10 @@ def reservoir_recording_seed(brain_seed):
     return RESERVOIR_SEED_BASE + brain_seed
 
 
+#: G5: the one mix read against today's pool (signed MET 2026-12-29, PR 311): a quarter of the units leak at 0.99
+SLOW_QUARTER = {"frac": 0.25, "decay": 0.99}
+
+
 def make_reservoir(seed, n=None, neuron_models=None, *, slow_units=None):
     """The brain's one liquid reservoir pool (P4d, D14): Part D's tuned g1 LSM through the one pool
     factory the posed-problem readers use, form "carried", window 0, recording seed
@@ -185,10 +189,8 @@ def make_reservoir(seed, n=None, neuron_models=None, *, slow_units=None):
     the K pool).
     `slow_units` (G5 leak-mix row, 2026-12-21): None (the live brain's, unchanged), or
     {"frac", "decay"}: SLOW_RULE's units run at `decay` instead of lambda. Live use is a separate
-    decision. P3 DISPOSITION (reviewer C, PR 150 F1, 2026-12-21): dormant, reached by tests only
-    (no src caller passes slow_units; red test_no_src_caller_passes_slow_units_while_the_path_is_
-    dormant); trigger = the G5 live-pool leak-mix row's instrument becomes the first src caller
-    (PR 25 sec 9.7); expires 2027-02-28 (was 2026-12-31; A+B 2026-12-23)."""
+    decision. The one src caller is a Brain made with `slow_quarter=True` (SLOW_QUARTER; red
+    test_the_only_src_caller_of_slow_units_is_the_brains_switch), which holds the expiry."""
     from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
     from snn_data_lake.reservoir.recurrent_pool import N_IN, N, make_pool
 
@@ -1112,8 +1114,15 @@ class Brain:
         class_vocab=None,
         night_practice=None,
         practice_live=False,
+        slow_quarter=False,
     ):
         self._seed = int(seed)
+        # G5 slow quarter: SLOW_QUARTER for this brain's reservoir, or None (today's pool). Only for a home
+        # made new with it, read only by event.v3/vrls160, over at most 80 turns from rest (readout/
+        # posed_problem.py refuses the rest); the limits are those of the signed read, PR 311. P3 DISPOSITION, dated
+        # 2026-12-29: no live caller; owner = the G5 thread; expires 2027-02-28. Adopted = Luan's own yes
+        # for new brains; declined or lapsed = this argument and its refusals are removed.
+        self._slow_units = SLOW_QUARTER if slow_quarter else None
         # Called with this brain at the end of each night's first tick; None = no practice. The caller hands
         # it in (instruments/shared_home.py::night_practice), so the engine imports no instrument. P3
         # DISPOSITION, dated 2026-12-27: no live caller; owner = thread "Connect all built engine parts";
@@ -1259,6 +1268,7 @@ class Brain:
                 "MULTI_PROBLEM_PORT_LIVE: the multi-problem port is for scratch and instrument homes "
                 "only; live adoption is Luan's own yes"
             )
+        self._slow_quarter_home()
 
         # ---- the full live brain: PROVEN self-improve config ----
         # jepa=True is REQUIRED or the spiking curiosity yields no intrinsic reward.
@@ -1340,7 +1350,9 @@ class Brain:
                 # R2 flip owed (lens A, 2026-12-21): the lake's record is restored BEFORE the boot
                 # replay, so the posed actors restore (and their leaves replay) against THE
                 # reservoir as it was saved, joins and leaves included, not a fresh pool
-                self.reservoir = make_reservoir(self._seed, neuron_models=self._neuron_models)
+                self.reservoir = make_reservoir(
+                    self._seed, neuron_models=self._neuron_models, slow_units=self._slow_units
+                )
                 self._boot_reservoir()
                 self._r2_boot()
                 self._g9_refuse_live_feed_columns()
@@ -1643,7 +1655,9 @@ class Brain:
         # `_wake_tick` drives it with each wake percept; its output is NOT consumed yet (the
         # readout return is the next step).
         if not hasattr(self, "reservoir"):  # built and restored early when the R2 boot ran (F32)
-            self.reservoir = make_reservoir(self._seed, neuron_models=self._neuron_models)
+            self.reservoir = make_reservoir(
+                self._seed, neuron_models=self._neuron_models, slow_units=self._slow_units
+            )
             self._boot_reservoir()
         self._grid_held_note = self._restore_grid_held()  # GD: after the reservoir it is bound to
         # its encoder changes only through a journaled swap (growth/feed_readout.journal_swap)
@@ -7159,6 +7173,37 @@ class Brain:
             self._circadian_flush_failed += 1
             return False
 
+    def _slow_quarter_home(self):
+        """A home's reservoir has the slow quarter from its birth or never: a reader taught on one pool
+        answers wrongly on the other. Refused by name, before the boot writes anything."""
+        if self._slow_units and self._g9_on_live_home():
+            raise RuntimeError(
+                "SLOW_QUARTER_LIVE: the slow quarter has no live caller yet; the first live use is Luan's"
+            )
+        if not self._persist:
+            return
+        from snn_data_lake.substrate.home import KnowledgeLog, load_state
+
+        try:
+            rec = load_state(RESERVOIR_STATE, default=None)
+        except Exception:
+            if self._slow_units:
+                raise
+            return  # `_restore_reservoir` names it
+        if type(rec) is dict and ("slow" in rec) != (self._slow_units is not None):
+            made = "with" if "slow" in rec else "without"
+            raise RuntimeError(f"SLOW_QUARTER_HOME: this home was made {made} the slow quarter")
+        if rec is None and self._slow_units and KnowledgeLog()._bin.count():
+            raise RuntimeError("SLOW_QUARTER_HOME: only a new, empty home can be made with it")
+
+    def _grid_pool(self):
+        """A copy of THE reservoir for the grid readers, which have no no-harm read on the slow quarter."""
+        from snn_data_lake.readout.grid_answer import GridRefused
+
+        if self._slow_units:
+            raise GridRefused("REFUSED: SLOW_QUARTER_READER: no grid reader on the slow quarter")
+        return copy.deepcopy(self.reservoir)
+
     def _boot_reservoir(self):
         """The reservoir's boot counters, then its lake record restored (`_restore_reservoir`)."""
         self._reservoir_ticks = 0  # wake percepts the pool took, carried across restarts
@@ -7174,6 +7219,10 @@ class Brain:
         self._reservoir_flushed_structure = self._reservoir_structure()  # as the lake holds it
         self._reservoir_checkpoint_deferrals = 0  # learner checkpoints held back for it (lens B)
         self._learner_saved_bytes = 0  # written as interaction_learner.json since the start
+        if self._slow_units and self._persist and self._reservoir_restore_note is not None:
+            # a new slow-quarter home names its pool at once: `_slow_quarter_home` reads this record
+            if not self._flush_reservoir():
+                raise RuntimeError("SLOW_QUARTER_HOME: the new home's reservoir did not save")
 
     def _reservoir_structure(self):
         """(join rows, leave rows) THE reservoir has applied: what a durable record must carry.
@@ -7274,7 +7323,7 @@ class Brain:
             return "absent: fresh pool (the lake holds no reservoir record)"
         try:
             self.reservoir, self._reservoir_ticks = restore_reservoir(
-                rec, self._seed, neuron_models=self._neuron_models
+                rec, self._seed, neuron_models=self._neuron_models, slow_units=self._slow_units
             )
             # a replayed leave whose dropped-charge digest differs is logged, never refused
             # (AUTAPSE-DELAYS Decided (b)); it reaches state() here, not only the pool's memory
@@ -7380,8 +7429,6 @@ class Brain:
         arm under its prereg (ruling Dec 15 22:14Z, clean first, practised beside); for `augment`: a
         scorer arm pre-registered there. Either caller arrives under its own design and adds itself to
         the red. Expires 2027-02-28 (was 2026-12-31; A+B 2026-12-23): on lapse the unused keyword is removed, with history kept."""
-        import copy
-
         from snn_data_lake.readout.grid_answer import (
             SCORED,
             GridRefused,
@@ -7410,7 +7457,7 @@ class Brain:
             held = self._grid_held
             binding = self._grid_binding()
         results, frames = answer_grid_task(
-            copy.deepcopy(self.reservoir),
+            self._grid_pool(),
             demos,
             tests,
             arm,
@@ -7440,15 +7487,11 @@ class Brain:
         encoder swap) must call `rebind_grid_held(None)` itself, and `state()["grid_held_pending"]`
         counts what is still owed. Answering never calls it. Returns the report, kept at
         `state()["grid_held_rebind"]`; None when nothing is held."""
-        import copy
-
         from snn_data_lake.readout.grid_answer import rebind
 
         if self._grid_held is None:
             return None
-        report, frames = rebind(
-            self._grid_held, copy.deepcopy(self.reservoir), self._grid_binding(), limit
-        )
+        report, frames = rebind(self._grid_held, self._grid_pool(), self._grid_binding(), limit)
         self._grid_percepts += frames
         self._grid_held_rebind = report
         return report
