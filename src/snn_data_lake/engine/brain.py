@@ -8242,6 +8242,11 @@ class Brain:
             if value["op"] == "admit" and "population_admit" in value:
                 # written while its owner was live: the units join as recorded, with the factory of the
                 # owner's own bind row in place of the refused carrier's
+                logged = sorted(self._g9_refused_logged & set(self._g9_refused))
+                _need(  # as for a bind: apply takes no admission while an actor is refused
+                    not logged,
+                    f"multi-problem port: a shared admit row after the recorded refusal of {logged}",
+                )
                 born = self._g9_birth_records()
                 self._g9_admit_labels(actors, value, {u.unit_id for u in self._g9_population.units})
                 restaged, self._g9_population = self._g9_population_admit(actors, value, born)
@@ -9093,6 +9098,7 @@ class Brain:
             tried = pp.PosedActor.restore(state, born, stand._reservoir_of, population=today)
             finished = solved or self._relearn_finished(tried)
             read, wrong = solve["check"] if solve else check(tried) if finished else (0, 0)
+            last = False  # whether the attempt that was asked among today's units is on record
             if recorded and not solved:
                 # the record may start later (a batch that was paid and never joined), and a stop may
                 # have come before the row of the last one
@@ -9102,6 +9108,7 @@ class Brain:
                     f"RELEARN_ATTEMPTS: the exams on record had {[len(w) for w in was]} wrong answers, now "
                     f"there are {[len(w) for w in asked]}, or other ones",
                 )
+                last = finished and was == asked[-n:]
             if solve and exam:  # corrected: its new texts are asked once more, now on today's units
                 there, here = (
                     pp.relearn_reads(a, said if comp else None, rest) for a in (done, tried)
@@ -9143,8 +9150,10 @@ class Brain:
         lost = sorted(i for i in must if not (i < len(saved) and saved[i]))
         stand._g9_actors = {problem_id: tried}
         value = {"problem_id": problem_id, "attempts": rights}
-        if not solved:  # how many exams were compared: [on record, in the journal]
-            value["open"] = [len(recorded), len(asked)]
+        if (
+            not solved
+        ):  # what was compared: exams on record, in the journal, and whether the last is among them
+            value["open"] = [len(recorded), len(asked), last]
         value["saved"] = [sum(saved), len(saved)]
         same = None
         if digests and not comp:
@@ -9178,6 +9187,9 @@ class Brain:
                     read, wrong = max(asked, 1), len(moved[1].get("changed", [0])) if moved else 0
             if self._g9_population is not None and shared != self._g9_population.state():
                 groups += self._relearn_heard(shared)
+                # solved ones that are not here: each gets its own whole check when it is learned again
+                away = {v["problem_id"] for _, v in rows if v["op"] == "solved"}
+                value["not_asked"] = sorted(away & set(self._g9_refused) - {problem_id})
             unmoved()
             value["check"] = [wrong, read] if solved else None
             if not passed or lost or groups:

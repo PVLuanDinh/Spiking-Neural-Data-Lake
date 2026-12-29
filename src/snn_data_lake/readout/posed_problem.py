@@ -337,14 +337,22 @@ def _relearn_ok(value):
         return type(v) is list and len(v) == 2 and all(map(_count, v)) and v[0] <= v[1] > 0
 
     keys = {"op", "problem_id", "check", "attempts", "saved"}
+    if "not_asked" in value:
+        value = dict(value)
+        away = value.pop("not_asked")
+        if type(away) is not list or not all(type(p) is str for p in away):
+            return False
     early = value["op"] == "relearn_failed" and "why" in value  # it ended before its check
     if value["op"] == "relearn" and "open" in value:  # an unsolved problem has passed no check yet
         value = dict(value)
-        compared = value.pop("open")  # exams: [on record, in the journal]
+        compared = value.pop(
+            "open"
+        )  # exams: [on record, in the journal, the last one is on record]
         if (
             type(compared) is not list
-            or len(compared) != 2
-            or not all(map(_count, compared))
+            or len(compared) != 3
+            or not all(map(_count, compared[:2]))
+            or type(compared[2]) is not bool
             or value.get("check", 0) is not None
         ):
             return False

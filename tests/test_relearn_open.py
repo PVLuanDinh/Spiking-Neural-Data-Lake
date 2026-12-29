@@ -17,6 +17,7 @@ from test_night_practice import _made, _night
 from test_r2_replay_hydration import _close_for_restart
 from test_relearn_posed import _ops, _rows
 
+from snn_data_lake.engine.brain import Brain
 from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter as Adapter
 from snn_data_lake.instruments import growth_confirm as gc
 from snn_data_lake.instruments import shared_home as sh
@@ -80,8 +81,11 @@ def _grown(monkeypatch, passes, stop=None):
                     )
                     made = _killed(made, pid)
                     row = made.relearn_posed(pid)
-                    on_record, in_journal = row["open"]
-                    assert on_record <= in_journal <= on_record + 1
+                    on_record, in_journal, last = row["open"]
+                    assert in_journal == on_record + (
+                        stop[0] in ("before the exam", "before the row")
+                    )
+                    assert not last or stop[0] == "after a batch"
                     assert row["check"] is None and not made._g9_refused
                     now = made._g9_actors[pid]
                     assert now.reader.solved is None and now.state_dict() == was
@@ -199,7 +203,7 @@ def _back(made, kept, pid):
     _tamper_behaviour(pid)
 
 
-@pytest.mark.parametrize("then", ["nothing", "another lesson"])
+@pytest.mark.parametrize("then", ["nothing", "another lesson", "a recorded refusal"])
 def test_an_old_save_from_before_the_units_and_the_solve(monkeypatch, then):
     """Reviewer B: the solved problem's own return weights are in no save, so they come from its
     lessons. Another problem that was taught beside those units still stops the whole start."""
@@ -211,7 +215,7 @@ def test_an_old_save_from_before_the_units_and_the_solve(monkeypatch, then):
             with monkeypatch.context() as m:
                 _exams(m, {ONE: 9, TWO: 9, THREE: 9})
                 sh.teach(made, ONE, SEED)
-                if then != "nothing":
+                if then == "another lesson":
                     sh.pose(made, THREE, SEED)
                 with m.context() as at, pytest.raises(Stop):
                     small._stop(at, "mid lessons", TWO, 8 * 2 + 3)
@@ -223,19 +227,31 @@ def test_an_old_save_from_before_the_units_and_the_solve(monkeypatch, then):
                 assert sh.teach(made, TWO, SEED).state == "SOLVED"
                 people = made._g9_population.state()
                 was = made._g9_actors[TWO]._learner_mark()
-                if then != "nothing":
+                if then == "another lesson":
                     with m.context() as at, pytest.raises(Stop):
                         small._stop(at, "mid lessons", THREE, 3)
                         sh.teach(made, THREE, SEED)
                 _back(made, kept, TWO)
+                if then == "a recorded refusal":  # apply takes no admission after one
+                    real = Brain._g9_replay_event
+
+                    def recorded(self, *a, **k):
+                        self._g9_refused_logged |= set(self._g9_refused)
+                        return real(self, *a, **k)
+
+                    m.setattr(Brain, "_g9_replay_event", recorded)
                 made = gc.make(SEED)
                 if then != "nothing":
-                    assert "SHARED_ADMIT_REPLAY_OWNER_REFUSED" in str(made._r2_fault)
+                    said = {
+                        "another lesson": "SHARED_ADMIT_REPLAY_OWNER_REFUSED",
+                        "a recorded refusal": "a shared admit row after the recorded refusal",
+                    }
+                    assert said[then] in str(made._r2_fault)
                     return
                 assert made._r2_fault is None and list(made._g9_refused) == [TWO]
                 m.setattr(pp, "relearn_check", lambda *_: (8, 0))  # its verdict was set by the test
                 row = made.relearn_posed(TWO)
-                assert "open" not in row and row["same_as_solved"]
+                assert "open" not in row and row["same_as_solved"] and row["not_asked"] == []
                 assert made._g9_actors[TWO]._learner_mark() == was
                 assert made._g9_population.state() == people
         finally:
