@@ -50,7 +50,7 @@ It is **refused by name** when it is opened, and its journal is not touched. The
 | D2 with ticks4, signed 2026-12-15 (`g5-d2-cq-counted-1215`) | **fe9b714c92862f738816b4def84e9d5d8ad09ab6**, the head in its own record |
 | ticks4's release check, 50460-50467 (`order-code-k4-1215/run-50460`) | 1b654637b |
 | a saved home with ticks4 | **the build that saved it** (above) |
-| newest build on main that has the reader | 2b8887865 today. Batches 22 to 27 land first and still have it: **the last main before batch 28 goes here at the landing**. A home saved by one of them is opened with that one |
+| newest build on main that has the reader | 29894fac9 (batches 22 to 26, 2026-12-29); before it 2b8887865. Batch 27 lands next and still has it: **the last main before batch 28 goes here at the landing**. A home saved by one of them is opened with that one |
 
 The first two and 2b8887865 are on main, so they can't be lost. **Checked today on spent seed 9528:** at fe9b714c9 both arms give the signed record field by field except the wall
 time; at 2b8887865 the same, except for one check-up field (`preflight`) that is newer than the record.
@@ -94,9 +94,14 @@ only the reader codes of its binds (it finds a home saved with ticks4 on purpose
 | the sealed 20-brain test (`architecture-1226/results`) | not opened; its code names `event.v1/raw`, `ticks2` and `vrls160`, never ticks4 |
 | G3's growth confirmation | not opened; its owner says `event.v1/raw` only, from the frozen code |
 | G6's counted run | not opened; its owner says it binds no posed problem |
-| the PC's scratch homes | **pending**: the keeper runs the same script about 21:00Z today; the list goes here |
+| the PC, 108 small `lanes` folders | **0 of 2,582 brains**; no reader code of any kind |
+| the PC, backups, `sndl-homes`, `spiking-neural-data-lake\0`, Temp | **0 of 997 brains** (11 name `event.v1/raw`, 13 the rank reader, 3 `event.v3/vrls160`, so the search does see codes) |
+| the PC, six large `lanes` folders | **0 of 52 brains**; no reader code |
+| the PC, not opened | the brain-copy trial's folder (copies of the living home), `growth-confirm-1225`, `growth-confirm-out-1225` and `g6-counted-1226` (see G3 and G6 above), `wt-survival-draw` (by its name a G3 row of December 10, five days older than ticks4; nobody looked) |
 
-If one turns up on the PC, nothing is lost: the build that saved it opens it. The PC list goes in **before** this reaches main, with the number of unreadable lakes beside it.
+**The PC was searched by the keeper with the same script, ended 2026-12-29 20:41Z. 148 more files could not be read** ("not a SNDLBIN1 raw-binary log"). The ones the
+keeper looked at are, by path, decoys made by safety tests; they are not counted as "none". Outside the listed folders the user folder and `D:` were searched
+seven levels deep only. So this is no proof for the whole PC. If a home turns up later, nothing is lost: the build that saved it opens it.
 The script opens folders, `.tar` and `.tgz` only; homes kept in a `.zip` are not looked at.
 
 ## Sample size (P1)
