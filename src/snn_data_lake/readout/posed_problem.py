@@ -1351,7 +1351,11 @@ _BOUND = {}  # `_bind_checked`: sha256 of each bind value that passed, the last 
 def _bind_checked(value):
     """`posed_source` for a bind value, once for equal contents. Every trial and every admission copies
     every actor of the brain, and the bind check writes the whole factory out as text for each copy. The
-    contents are hashed at every call, so a factory edited in place is checked again."""
+    contents are hashed at every call, so a factory edited in place is checked again. The check rests on
+    the contents and on tables fixed in a process, but for one: `teach_cap` is held against the
+    problem's lessons as they are now, and a picker that narrows them (`Picker._narrow`) lowers it. A
+    copy made after that is not refused for its old cap. The door reads every bind row in full, and a
+    new process starts with nothing kept (reviewer D, 2026-12-29)."""
     try:
         # version 2: no references, so equal contents give equal bytes (an int, a float and a bool differ)
         seen = hashlib.sha256(marshal.dumps(value, 2)).digest()

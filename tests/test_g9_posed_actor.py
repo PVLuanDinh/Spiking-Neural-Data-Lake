@@ -522,9 +522,9 @@ def test_a_restored_carrier_continues_like_its_uninterrupted_twin(monkeypatch):
     seen = []
     effect = PosedActor._effect
 
-    def spy(self, value, *, event_id):
+    def spy(self, value, **k):
         seen.append(copy.deepcopy(value))
-        return effect(self, value, event_id=event_id)
+        return effect(self, value, **k)
 
     monkeypatch.setattr(PosedActor, "_effect", spy)
     with _private_brain() as (brain, _):
