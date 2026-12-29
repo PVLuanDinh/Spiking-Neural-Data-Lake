@@ -204,6 +204,8 @@ def test_code_that_changes_during_a_seed_stops_it_before_the_row_is_kept(monkeyp
 
 def test_a_non_fixture_seeds_poses_pass_the_arms_own_checks():
     """9900 is a fixture seed, where those checks are off (reviewer D). Posed here, never taught."""
+    from snn_data_lake.readout.taught_problems import resolve
+
     seed = 672000  # G9's block, tests only: never claimed for a run
     pose = sc.pose_for("c1d", seed, 1)
     with home.throwaway_home():
@@ -212,7 +214,7 @@ def test_a_non_fixture_seeds_poses_pass_the_arms_own_checks():
             for arm_id in sc.ARMS:
                 sized = {"presize": 135} if arm_id == "A5" else {}
                 full = lambda *a, sized=sized: {**pose(*a), **sized}  # noqa: E731
-                kw = g9_arms.G9Arm(arm_id, pose=full, sleep_ticks=1)._pose(brain, None)
+                kw = g9_arms.G9Arm(arm_id, pose=full, sleep_ticks=1)._pose(brain, resolve("c1d"))
                 assert kw["factory"]["seed"] == seed
         finally:
             brain.close()
