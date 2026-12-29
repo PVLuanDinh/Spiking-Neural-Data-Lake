@@ -210,6 +210,9 @@ exactly that population. If anything fails before the row, the old weights go ba
 Where another problem's solve row freezes units on the stand-in, only units that no earlier row froze and that are not
 this problem's own get today's weights; its own come from its lessons (found by PR 291's thread).
 
+The copy for that comparison takes every problem at once, under the lock and without a stop: a third such place beside
+the two in 6.1, and its time is owed before live use too (F).
+
 **Not exact, beside the two cases of section 4:** return weights of another problem that is still open. The exams on
 record decide.
 
