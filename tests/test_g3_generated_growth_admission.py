@@ -168,18 +168,22 @@ def spy(monkeypatch):
     return seen
 
 
-def _actor(solved=None):
+def _actor(solved=None, pid=None):
     from types import SimpleNamespace
+
+    from snn_data_lake.readout.posed_problem import PosedActor
 
     # `pre=()`: a fixture field only (T6c DESIGN-1221 r2, lens A 5): the retire op now reads every
     # carrier unit's links strictly, as a real carrier's GrownUnits carry them; no assertion changed
-    return SimpleNamespace(
-        factory={"seed": 9000},
+    actor = SimpleNamespace(
+        factory={"seed": 9000, "problem_id": pid},
         population=SimpleNamespace(scopes=()),
         reader=SimpleNamespace(solved=solved),
         units=[SimpleNamespace(unit_id=1, out=(0.0,), pre=())],
         consolidate_check=lambda: None,
     )
+    actor.first_round = lambda: PosedActor.first_round(actor)  # the real one: it asks the resolver
+    return actor
 
 
 # L-R7b bind family: the bind's teach cap reads a generated id's own texts once admitted
@@ -202,7 +206,7 @@ def test_held_read_family_resolves_a_generated_id(opened, spy):
 
     pid = _served()
     with pytest.raises(_Stop):
-        Brain.held_output_record(object(), pid, actors={pid: _actor()})
+        Brain.held_output_record(object(), pid, actors={pid: _actor(pid=pid)})
     assert spy == [pid]
 
 
@@ -211,7 +215,7 @@ def test_held_read_family_refuses_an_unadmitted_id():
 
     pid = _served()
     with pytest.raises(KeyError):
-        Brain.held_output_record(object(), pid, actors={pid: _actor()})
+        Brain.held_output_record(object(), pid, actors={pid: _actor(pid=pid)})
 
 
 # L-R7d consolidate/retire family
@@ -237,7 +241,7 @@ def test_consolidate_family_resolves_a_generated_id(opened, spy):
 
     pid = _served()
     with pytest.raises(_Stop):
-        Brain.consolidate_posed(_brain_stub({pid: _actor()}), pid, night=0)
+        Brain.consolidate_posed(_brain_stub({pid: _actor(pid=pid)}), pid, night=0)
     assert spy == [pid]
 
 
@@ -250,10 +254,14 @@ def test_retire_family_resolves_and_refuses(opened, spy, monkeypatch):
     rows = []
     ledger = SimpleNamespace(record_event=rows.append)
     with pytest.raises(_Stop):
-        Brain.retire_posed_unit(_brain_stub({pid: _actor(solved=1)}), pid, 1, ledger=ledger)
+        Brain.retire_posed_unit(
+            _brain_stub({pid: _actor(solved=1, pid=pid)}), pid, 1, ledger=ledger
+        )
     assert spy == [pid] and rows == []
     monkeypatch.delitem(tp.C16G_PASSED, "cap4d")
-    got = Brain.retire_posed_unit(_brain_stub({pid: _actor(solved=1)}), pid, 1, ledger=ledger)
+    got = Brain.retire_posed_unit(
+        _brain_stub({pid: _actor(solved=1, pid=pid)}), pid, 1, ledger=ledger
+    )
     assert got["reason"] == "no registered held texts for a solved owner"
 
 
@@ -262,7 +270,7 @@ def test_admit_family_admits_a_solved_generated_actor(opened, monkeypatch):
     from snn_data_lake.engine.brain import Brain
 
     pid = _served()
-    stub = _brain_stub({pid: _actor(solved=1)})
+    stub = _brain_stub({pid: _actor(solved=1, pid=pid)})
 
     def held_output_record(p, **_):
         raise _Stop(p)
