@@ -2,7 +2,7 @@
 # The D2 repeat with vrls160. usage: bash run.sh.txt OUT  (from the worktree root; OUT outside it). PLAN-1228.md
 # Started again on the same OUT after an outside stop, it runs only the halves that have no file yet.
 set -u
-FROZEN=no  # "yes" only in the commit that A and B sign
+FROZEN=yes  # "yes" only in the commit that A and B sign
 ROOT=$(git rev-parse --show-toplevel); D=docs/handoff/g5-d2-vrls160-1228; OUT=$(realpath -m "$1")
 if [ "$FROZEN" != yes ]; then echo "REFUSED: not frozen" >&2; exit 2; fi
 if [ -n "$(git status --porcelain)" ]; then echo "REFUSED: tree not clean" >&2; exit 2; fi
