@@ -104,6 +104,20 @@ def test_the_next_draw_waits_until_this_one_is_used_up_and_unsolved(marked, unit
     assert _rows(marked) == before
 
 
+def test_a_problem_is_over_only_after_its_last_draw(marked):
+    """What the owner hears of a problem of their own rests on this (`own_lessons._lost`)."""
+    over = sh.night_practice([ONE], 9900).over
+    marked.open_problem(ONE, TAUGHT, exam=True)
+    for draw in range(3):
+        assert not over(marked, ONE)
+        marked.record_spend(ONE, 45, 1)
+        _fail(marked)
+        marked.set_state(ONE, "UNSOLVED")
+        assert marked.run_ended(ONE) and over(marked, ONE) == (draw == 2)
+        if draw < 2:
+            marked.new_teaching(ONE)
+
+
 def test_only_a_driver_opens_a_draw():
     """Amendment (p) 2: the brain's own code calls `new_teaching` for the standing slot alone,
     and within the first growth of amendment (p) 14."""

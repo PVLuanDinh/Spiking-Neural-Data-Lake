@@ -115,12 +115,14 @@ def _labels(brain, said):
 
 
 def _spoken(brain, problem, label):
-    """An answer as the owner says it: yes or no for a group that hears facts of the web."""
+    """An answer as the owner says it: yes or no for a group that hears facts of the web, and in a problem of the
+    owner's own the word that they gave it."""
+    from snn_data_lake.readout.own_lessons import spoken
     from snn_data_lake.readout.posed_problem import web_labels
 
     group = _web_group(brain, problem)
     if group is None:
-        return label
+        return spoken(brain, problem, label)
     words = dict(zip(web_labels(group.factory, ["yes", "no"]), ("yes", "no"), strict=True))
     return words.get(label, label)
 
@@ -153,6 +155,7 @@ def _try(brain, said, at, teacher):
     """What came of one correction, in one sentence."""
     from snn_data_lake.readout import own_lessons
 
+    said = own_lessons.correction(brain, said)
     who, pid, new = {"teacher": teacher, "time": at}, said["problem"], said.get("new")
     if new is None:
         brain.undo_rule(pid, **who)
@@ -192,7 +195,7 @@ def _try(brain, said, at, teacher):
         pid, turns[0] if turns else [[t, "probe", None] for t in said["lines"]], new, **who
     )
     if row["op"] == "correct":
-        return f"done: {pid} answers {new} to it now. No other saved answer changed."
+        return f"done: {pid} answers {_spoken(brain, pid, new)} to it now. No other saved answer changed."
     return f"not changed: I tried it on a copy of {pid}, and {len(row['moved'])} other saved answers moved."
 
 
@@ -284,7 +287,12 @@ def step(brain):
             if str(exc).startswith(LATER):
                 waits.add(said["problem"])
                 continue
-            came = f"not changed: {exc}"
+            why = (
+                str(exc)
+                if "new" not in said
+                else own_lessons.spoken(brain, said["problem"], str(exc))
+            )
+            came = f"not changed: {why}"
         except Exception as exc:  # set aside: it would stop every later line, each cycle again
             came = (
                 f"an error, look at the journal before saying it again: {type(exc).__name__}: {exc}"
@@ -312,6 +320,7 @@ def _void_chat(brain, message):
 
 def chat(brain, message):
     """The chat's answer to a person's correction line, or None if it is none."""
+    from snn_data_lake.readout.own_lessons import correction, spoken
     from snn_data_lake.readout.posed_problem import PosedRefused
 
     said = parse(message)
@@ -331,6 +340,7 @@ def chat(brain, message):
         with brain._r2_lock:  # no lesson or tick stands in the middle of these reads
             # what every correction asks first
             actor, _ = brain._correct_copy(said["problem"], TEACHERS[0])
+            said = correction(brain, said)
             texts, old = [], ""
             if "words" in said:
                 texts, old = actor.rule_check(
@@ -339,7 +349,7 @@ def chat(brain, message):
                 old = _spoken(brain, said["problem"], old)
     except PosedRefused as exc:
         if not str(exc).startswith("G9_TRIAL_OPEN"):
-            return f"not changed: {exc}"
+            return f"not changed: {spoken(brain, said['problem'], str(exc))}"
         texts = None
     name = say(message, TEACHERS[0]).name
     return step(brain).get(name) or (

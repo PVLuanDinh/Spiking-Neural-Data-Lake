@@ -5925,11 +5925,14 @@ class Brain:
         row P11b's settled default, every other line stays on the learned route. A held read: nothing is
         taught or journaled. A problem of several lines takes them with " / " between; one that combines
         solved problems takes its parts' lines, in the parts' order. A group of web facts takes the names of
-        its things, from a person only: the names go out to be looked up (`_web_chat`)."""
+        its things, from a person only: the names go out to be looked up (`_web_chat`). A problem of the
+        owner's own is asked in the owner's words (`own_lessons.reply`)."""
+        from snn_data_lake.readout import own_lessons
         from snn_data_lake.readout.posed_problem import PosedRefused, is_compose
 
         actors = getattr(self, "_g9_actors", None) or {}
         message, refused = str(message), getattr(self, "_g9_refused", None) or {}
+        message = re.sub(r"^G(?=s\.t\d+\.own:)", "g", message)  # a phone's capital at the start
         pid = max(
             (p for p in {*actors, *refused} if message.startswith(f"{p}:")), key=len, default=None
         )
@@ -5950,6 +5953,11 @@ class Brain:
             trial = self._g9_trial is not None and self._practice_rest is None
             if self._r2_fault is not None or trial:
                 return f"I cannot read {pid} right now: my learning is stopped or mid-trial.", route
+            if pid in own_lessons.OWN:
+                try:
+                    return own_lessons.reply(self, pid, text), route
+                except PosedRefused as exc:
+                    return f"I cannot read {pid}: {exc}", route
             factory = actor.factory
             combined = is_compose(pid)
             if "composite" in factory and not combined:

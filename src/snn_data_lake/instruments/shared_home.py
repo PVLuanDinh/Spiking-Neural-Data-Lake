@@ -632,6 +632,24 @@ def end_held(brain, problem_id):
     return _ended(ledger, problem_id, starts[0]["seed"], HELD_ENDED)
 
 
+def _next_draw(ledger, problem_id):
+    """Whether an ended run goes on with the next draw of the problem's budget."""
+    states = [r for r in ledger._problem_rows(problem_id) if r["op"] == "state"]
+    return (
+        bool(states)
+        and "refusal" not in states[-1]
+        and states[-1].get("reason")
+        not in (CRASHED_TWICE, NO_PROGRESS, FLOOR_UNDONE, FLOOR_STOPPED, HELD_ENDED)
+        and ledger.ledger(problem_id).budgets_drawn < K_MAX
+        and ledger.shared_draw_used_up(problem_id)
+    )
+
+
+def _over(ledger, problem_id):
+    """Whether nothing more is taught of this problem, however it ended."""
+    return ledger.run_ended(problem_id) and not _next_draw(ledger, problem_id)
+
+
 def teach(
     brain,
     problem_id,
@@ -695,15 +713,7 @@ def teach(
         return ledger.ledger(problem_id)
 
     def next_draw():
-        states = [r for r in ledger._problem_rows(problem_id) if r["op"] == "state"]
-        return (
-            bool(states)
-            and "refusal" not in states[-1]
-            and states[-1].get("reason")
-            not in (CRASHED_TWICE, NO_PROGRESS, FLOOR_UNDONE, FLOOR_STOPPED, HELD_ENDED)
-            and ledger.ledger(problem_id).budgets_drawn < K_MAX
-            and ledger.shared_draw_used_up(problem_id)
-        )
+        return _next_draw(ledger, problem_id)
 
     def solved():
         return problem_id in ledger.problem_ids() and ledger.ledger(problem_id).state == "SOLVED"
@@ -748,7 +758,7 @@ def teach(
         with contextlib.suppress(Exception):  # a row that can't be written: a stop
             ledger.record_event(row)
 
-    if ledger.run_ended(problem_id) and not next_draw():
+    if _over(ledger, problem_id):
         return ledger.ledger(problem_id)
     groups = {c for p in brain._g9_actors for c in brain._g9_solved_composites_of(p)}
     if unheld := sorted(groups - set(_solved(ledger, problem_id))):
@@ -1069,7 +1079,8 @@ def night_practice(
 
     out = night_and_tell if own else night
     out = out if piece is None else Pieces(out, piece)
-    out.listed, out.own = listed, seed if own else None  # what a line of the owner is answered with
+    # what a line of the owner is answered with
+    out.listed, out.own, out.over = listed, seed if own else None, _over
     return out
 
 
