@@ -25,7 +25,7 @@ All seven counted problems hold the limit of 0.05 at both starts; the worst boun
 
 ## What it doesn't say
 - Nothing the brain solves today changes. Kept readers taught without the quarter break with it (practice, look 3): only for new brains.
-- One word is held longer. It isn't joined with a word of the question over 8 and more sentences: 0.497 to 0.504 right, chance, in both pools.
+- One word is held longer. It isn't joined with a word of the question over 8 and more sentences: 0.493 to 0.504 right after 1,600 lessons, chance, in both pools.
 - With today's reader the word is still wrong in 24% (lessons' words) and 35% (new words).
 - Synthetic streams, not real sound. Words of one synapse each. The reservoir alone, not a whole brain.
 
