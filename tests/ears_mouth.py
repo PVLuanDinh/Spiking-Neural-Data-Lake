@@ -127,11 +127,11 @@ def _only(card, text):
 
 
 def says(card, sentence):
-    """The label a sentence states: one sentence, one answer's phrase, and beside it only words of
-    the question and FILLERS. Else None."""
+    """The label a sentence states: one sentence that asks nothing, one answer's phrase, and beside
+    it only words of the question and FILLERS. Else None."""
     sentence = sentence.strip(" \n\"'*")
     label = _only(card, sentence)
-    if label is None or re.search(r"[.!?\n](?=.)", sentence, re.S):
+    if label is None or re.search(r"[.!?\n](?=.)|\?", sentence, re.S):
         return None
     rest = re.sub(re.escape(card["answers"][label]), " ", sentence, flags=re.I)
     allowed = FILLERS | set(_words(card["asks"])) - {"or", "not", "no"}

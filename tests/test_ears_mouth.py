@@ -391,6 +391,7 @@ def test_a_mouth_that_says_something_else_is_replaced_by_the_fixed_sentence():
         ("SNDL has it backwards when it says it goes out today", None),
         ("It goes out today and waits till tomorrow", None),
         ("Good news, SNDL says the parcel goes out today!", "GREET"),
+        ("Is it so that it goes out today?", None),
         ("It leaves soon.", None),
         ("", None),
     ),
