@@ -95,12 +95,12 @@ def test_the_seal_names_the_code_that_runs_and_not_the_files_of_the_night(asked,
 
 
 def test_the_seal_covers_the_code_a_held_read_runs_through():
-    """By name (reviewer E, 2026-12-29): the pool's tick, the memory cells, the generated problems."""
+    """By name (reviewer E): the pool's tick, the memory cells, the generated problems."""
     from snn_data_lake.growth import neuron_zoo as zoo
 
     names = {name.removeprefix("snn_data_lake.") for name in pp.seal_source()}
     assert {"reservoir.kernel_tick", "reservoir.kernel_state", "reservoir.recurrent_pool"} <= names
-    assert {f"growth.{k}_neuron" for k in ("lif", *zoo.MEMORY_KINDS)} <= names
+    assert {f"growth.{kind.split('.')[0]}_neuron" for kind in zoo.MEMORY_KINDS} <= names
     assert {"growth.neuron_zoo", "growth.grown_code", "readout.posed_problem"} <= names
     assert {"readout.problem_generator_pure", "readout.taught_problems"} <= names
 
@@ -171,6 +171,30 @@ def test_a_fault_under_the_seal_is_asked_every_night_until_it_agrees(asked, monk
             brain._practice_fault = None
             assert _look(brain, asked) == [ONE] and brain._practice_fault is None
             assert "moved" not in _kept()["asked"][ONE] and _look(brain, asked) == []
+        finally:
+            brain.close()
+
+
+def test_a_loss_that_a_random_draw_finds_is_asked_again_every_night(asked, monkeypatch):
+    with home.throwaway_home():
+        brain = _taught()
+        try:
+            _look(brain, asked)
+            real, had = gl.held_items, brain.grower._solve_snapshots()
+            pid = ONE if any(had[ONE]) else TWO
+            assert any(had[pid])
+
+            def lost(brain, problem, *a, **kw):
+                items = real(brain, problem, *a, **kw)
+                return (False,) * len(items) if problem.id == pid else items
+
+            monkeypatch.setattr(gl, "held_items", lost)
+            for spot, want in ((2, sorted([ONE, TWO])), (0, [pid])):
+                monkeypatch.setattr(sh, "SEAL_SPOT", spot)
+                brain._practice_fault = None
+                assert _look(brain, asked) == want
+                assert f"OLD_ANSWERS_LOST: {pid}" in brain._practice_fault
+                assert _kept()["asked"][pid]["moved"]
         finally:
             brain.close()
 

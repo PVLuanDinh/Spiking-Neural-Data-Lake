@@ -965,6 +965,7 @@ def ask_old_answers(brain, seed, code):
             faults.append(f"OLD_ANSWERS_LOST: {pid} no longer has texts {gone} right")
         if moved:
             faults.append(f"OLD_ANSWERS_SEAL: {pid} answers otherwise under the same seal")
+        if pid in again and (gone or moved):  # its seal is unbroken: only this mark asks it again
             kept["asked"][pid]["moved"] = True
         elif not gone:
             kept["asked"][pid] = {"seal": seal, "items": items}
