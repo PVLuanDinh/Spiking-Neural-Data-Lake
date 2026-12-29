@@ -275,7 +275,7 @@ the arm's closed state, fork kind "live". On `cap4d` nothing runs: the step prin
 **PRICE (E6.1).** Every generation has a price row (wall and CPU of TRAIN and EXAM, copy, hash, home size, peak
 memory, brain ticks and replay steps with their CPU, replay asked). Fork CPU, the wall time of a sitting and of a
 comparison, and the examinee's peak memory are kept. E6.8 prints the seed-to-seed SDs that A2 asked for.
-**13c's two prices (built 2026-12-29).** At the end of a finished seed, after its four arms and until one seed holds both, `run_seed`
+**13c's two prices (built 2026-12-29).** At the end of a finished seed, after its four arms are saved (dated 2026-12-29), each price until a seed holds it, `run_seed`
 prices one SHUFFLED-TWIN generation (`EngineBinder.twin_price`) and one sitting with silenced units
 (`silenced_price`). Seconds and counts, no score: the twin
 sits no EXAM, and the silenced sitting's row is dropped (the scorer's store keeps the scored sitting under the role
