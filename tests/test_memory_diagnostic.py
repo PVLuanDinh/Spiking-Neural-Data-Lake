@@ -185,8 +185,11 @@ def test_lp_sensitive_gate_fixture_flips_verdict():
     no_motion = GrowthStop(lp_reader=type("Reader", (), {"lp": lambda self, region: 0.0})())
     values = iter([0.0] * 12 + [10.0] * 3)
     motion = GrowthStop(lp_reader=type("Reader", (), {"lp": lambda self, region: next(values)})())
-    assert feed_and_decide(no_motion, rows)[0] is False
-    assert feed_and_decide(motion, rows)[0] is True
+    for n in range(
+        1, 16
+    ):  # one row a refit, as live: a gate that starts on them all reads |LP| once
+        still, moving = (feed_and_decide(gate, rows[:n])[0] for gate in (no_motion, motion))
+    assert still is False and moving is True
     assert _lp_sensitive_red()
     assert _lp_sensitive_red("f64")
     assert _lp_sensitive_red("a", "causal")

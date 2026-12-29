@@ -1,0 +1,15 @@
+rank1 gain 0.1 adapt 0.639 broken 0.639 const 0.112
+rank1 gain 0.3 adapt 0.598 broken 0.604 const 0.208
+rank1 gain 1.0 adapt 0.401 broken 0.412 const 0.203
+rank1 gain 3.0 adapt 0.202 broken 0.231 const 0.071
+rank1 gain 10.0 adapt 0.129 broken 0.135 const 0.075
+multi gain 0.1 adapt 0.233 broken 0.242 const 0.095
+multi gain 0.3 adapt 0.149 broken 0.150 const 0.128
+multi gain 1.0 adapt 0.096 broken 0.095 const 0.079
+multi gain 3.0 adapt 0.079 broken 0.080 const 0.055
+multi gain 10.0 adapt 0.078 broken 0.076 const 0.034
+amp multi spread 0.0 broken 0.064 const 0.123 tmatch 0.064
+amp multi spread 0.05 broken 0.055 const 0.118 tmatch 0.052
+amp multi spread 0.15 broken 0.046 const 0.101 tmatch 0.051
+amp multi spread 0.3 broken 0.046 const 0.069 tmatch 0.026
+amp multi spread 0.0423 broken 0.057 const 0.120 tmatch 0.053

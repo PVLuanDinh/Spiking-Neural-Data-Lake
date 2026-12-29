@@ -8,7 +8,7 @@ from snn_data_lake.readout import inseparable_problem as ip
 from snn_data_lake.readout import taught_problems as tp
 
 SEEDS = range(9900, 9908)
-SLOTS = [f"t{k}" for k in range(10)]
+SLOTS = [f"t{k}" for k in range(30)]
 
 
 def _one(slot):
@@ -55,7 +55,16 @@ def test_the_deal_is_fixed_by_the_seed_and_counts_its_redraws():
     assert tp.gs_deal(9900) == first and first[1] >= 0
     assert tp.gs_deal(9901)[0] != first[0]
     blocks = [first[0][slot]["teach"] for slot in SLOTS]
-    assert len({frozenset(b) for b in blocks}) == 10  # each try has a block of its own
+    assert len({frozenset(b) for b in blocks}) == 30  # each try has a block of its own
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_twenty_more_slots_leave_the_first_ten_and_the_new_problem_as_they_were(seed, monkeypatch):
+    now, redraws = tp.gs_deal(seed)
+    monkeypatch.setattr(tp, "GS_TRIES", 10)
+    ten, before = tp.gs_deal.__wrapped__(seed)
+    assert set(now) - set(ten) == {f"t{k}" for k in range(10, 30)}
+    assert redraws == before and all(now[slot] == ten[slot] for slot in ten)
 
 
 def test_no_future_d():
@@ -86,8 +95,8 @@ def test_the_labels_and_the_ten_even_splits():
 
 
 def test_the_ids_are_posable_but_never_registered():
-    assert len(tp.GS_PROBLEMS) == 10 * 60 + 90
-    assert "gs.t0.x3.0" not in tp.GS_PROBLEMS and "gs.t10.p3.0" not in tp.GS_PROBLEMS
+    assert len(tp.GS_PROBLEMS) == 30 * 60 + 90
+    assert "gs.t0.x3.0" not in tp.GS_PROBLEMS and "gs.t30.p3.0" not in tp.GS_PROBLEMS
     others = {*tp.PROBLEMS, *tp.DEV_PROBLEMS, *tp.GF_PROBLEMS}
     assert not set(tp.GS_PROBLEMS) & (others | {*gl.CANONICAL_PROBLEMS, *gl.CONFIRM_PROBLEMS})
     problem = _one("t3")
@@ -103,8 +112,8 @@ def test_a_shared_home_holds_no_other_family(other):
     assert "SOLO_HOME" in tp.solo_home(["gs.t0.p3.0"], other)
 
 
-def test_a_shared_home_takes_ten_tries_then_one_new_problem():
-    home = [f"gs.{slot}.p3.{k}" for k, slot in enumerate(SLOTS)]
+def test_a_shared_home_takes_thirty_problems_then_one_new_problem():
+    home = [f"gs.{slot}.p3.{k % 10}" for k, slot in enumerate(SLOTS)]
     for k, pid in enumerate(home):
         assert tp.solo_home(home[:k], pid) is None
     assert "SOLO_HOME" in tp.solo_home(home, "gs.t4.q5.1")  # a taught block is used once

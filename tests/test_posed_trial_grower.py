@@ -817,7 +817,8 @@ def test_the_door_discard_message_and_the_grower_parser_agree():
         and n.exc is not None
         and "G9_TRIAL_DISCARDED" in ast.unparse(n.exc)
     ]
-    assert raised == ["PosedRefused(f'G9_TRIAL_DISCARDED ({fault[0]}): {fault[1]}')"]
+    # twice since 2026-12-28 (practice in pieces): before the commit, and again after its rehearsal
+    assert raised == ["PosedRefused(f'G9_TRIAL_DISCARDED ({fault[0]}): {fault[1]}')"] * 2
     for outcome in ("concurrent", "trial"):
         exc = posed_problem.PosedRefused(f"G9_TRIAL_DISCARDED ({outcome}): a reason")
         assert _door_discard(exc) == (outcome, "a reason")

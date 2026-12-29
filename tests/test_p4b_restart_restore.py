@@ -581,13 +581,17 @@ def test_a_foreign_seed_brain_never_shelves_the_daemons_lifelong_store():
     assert first["i"] == 1 and first["units"] > 0, f"the first night learned nothing: {first}"
     assert first["kept"] == 0, first
     stray = _run(_SLEEP_AT, home, "SLEEPAT", "7")
-    assert "superseded: ['lifelong']" in (stray["note"] or "") and stray["kept"] == 1, stray
+    # criticality is bound to the seed too: refused, superseded and adopted beside lifelong
+    assert "superseded: ['criticality', 'lifelong']" in (stray["note"] or ""), stray
+    assert stray["kept"] == 2, stray
     back = _run(_CHILD, home, "CHILD", "1", "0")
     assert back["lifelong_units"] == first["units"] and back["ll"] == first["ll"], back
     adopted = f"adopted: ['growing_learners.refused.lifelong.{first['id']}.json']"
-    assert back["ll_i"] == 1 and back["note"] == f"refused: ['lifelong']; {adopted}", back["note"]
-    again = _run(_CHILD, home, "CHILD", "1", "0")  # `back` closed: the seed-7 record is kept now
-    assert again["note"] is None and again["kept"] == 2 and again["ll"] == first["ll"], again
+    other = "refused: ['criticality']; adopted: ['growing_learners.refused.criticality."
+    want = f"refused: ['lifelong']; {adopted}; {other}"
+    assert back["ll_i"] == 1 and back["note"].startswith(want), back["note"]
+    again = _run(_CHILD, home, "CHILD", "1", "0")  # `back` closed: the seed-7 records are kept now
+    assert again["note"] is None and again["kept"] == 4 and again["ll"] == first["ll"], again
 
 
 # A restarted brain relearns lifelong while every keep of a refused record fails (the lake append).

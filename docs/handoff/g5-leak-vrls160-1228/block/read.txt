@@ -1,0 +1,6 @@
+MET
+control shuf.f64: base 0.482 slow 0.523 (at most 0.625)
+gain gain.f64: base 0.654 slow 0.936 (bar 0.9) gain +0.281 (bar +0.1) sign 13+/1- p=0.00092
+no-harm noharm.f16: base 0.984 slow 1.000 (bar 0.950)
+base solves and slow does not, gain.f64: none
+base solves and slow does not, noharm.f16: none

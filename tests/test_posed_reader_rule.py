@@ -209,7 +209,9 @@ def test_r_out_flip_a_full_read_flipped_by_the_out_term_is_wrong_and_steps(monke
 
 def test_r_out_flip_static_the_gate_answer_is_the_pre_teach_full_read():
     src = inspect.getsource(posed_problem.PosedActor._effect_read_teach)
-    first = src.index("answer = learner.respond(features)")
+    # the learner's own read, or its `teach_answer`: that read without the refusal of untaught lines
+    assert src.index("respond = learner.respond\n") < src.index("answer = respond(features)")
+    first = src.index("answer = respond(features)")
     assert first < src.index("_reader_label_1a(value, event_id, features, answer, label)")
     body = inspect.getsource(posed_problem.PosedActor._reader_label_1a)
     assert "pred = learner.responses.index(answer)" in body.replace(

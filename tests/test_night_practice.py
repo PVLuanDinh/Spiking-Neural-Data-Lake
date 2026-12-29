@@ -24,6 +24,7 @@ from snn_data_lake.instruments import shared_home as sh
 from snn_data_lake.readout import posed_problem as pp
 from snn_data_lake.readout import taught_problems as tp
 from snn_data_lake.substrate import home
+from snn_data_lake.training import many_brains as mb
 
 OLD = {"exam": "exam.v1", "source": "column.v1", "floor": None}  # nine units first, so it is quick
 PASSES = {ONE: 9, TWO: 9}
@@ -161,7 +162,7 @@ def test_the_settings_are_the_ones_g3_and_g10_use(monkeypatch):
             sh.night_practice([ONE], SEED)(brain)
         finally:
             brain.close()
-    settings = {"exam": "exam.v2", "source": "column.v2", "floor": "floor99.v1"}
+    settings = {"exam": "exam.v2", "source": "column.v2", "floor": "floor99.v1", "piece": None}
     assert seen == [(ONE, SEED, settings)]
 
 
@@ -337,3 +338,129 @@ def test_a_solved_problem_off_the_list_is_not_left_out_without_a_word():
         units=lambda: [{"problem_id": ONE}, {"problem_id": "percept"}],
     )
     assert sh._solved(ledger, TWO) == [ONE, "g.old"]
+
+
+def test_a_solved_problem_that_is_not_on_the_list_refuses_practice_before_any_row(monkeypatch):
+    with home.throwaway_home():
+        brain = _made(None)
+        try:
+            ledger = brain.grower.ledger
+            real = ledger.rows
+            row = {"kind": "problem", "problem_id": "g.old", "op": "state", "state": "SOLVED"}
+            monkeypatch.setattr(ledger, "rows", lambda: [*real(), row])
+            with pytest.raises(RuntimeError, match="NIGHT_NOT_READY: g.old was solved, but is not"):
+                sh.night_practice([ONE], SEED, **OLD)(brain)
+            assert ONE not in brain.grower.ledger.problem_ids()
+        finally:
+            brain.close()
+
+
+def test_after_a_core_fault_by_day_and_a_restart_the_night_ends_no_problem(monkeypatch):
+    def broken(*a, **kw):
+        raise IndexError("x")
+
+    monkeypatch.setattr(mb, "attempt", broken)
+    settings = {**OLD, "exam": "exam.v2"}
+    with home.throwaway_home():
+        brain = _made(None)
+        sh.mark(brain.grower.ledger)
+        sh.teach(brain, ONE, SEED, core="many_brains.v2", **settings)
+        assert sh.outcome(brain, ONE)["result"] == sh.CORE_VOID
+        _close_for_restart(brain)
+        brain = _made(sh.night_practice([TWO], SEED, **settings))
+        try:
+            _night(brain)
+            fault = brain.state()["night_practice"]["fault"]
+            assert f"NIGHT_NOT_READY: {ONE} ended void" in fault
+            assert TWO not in brain.grower.ledger.problem_ids()
+        finally:
+            brain.close()
+
+
+def test_a_night_that_ends_void_stops_practice_and_names_it(monkeypatch):
+    def void(brain, pid, seed, **kw):
+        ledger = brain.grower.ledger
+        ledger.record_event({"kind": sh.START_KIND, "problem_id": pid})
+        monkeypatch.setattr(
+            ledger, "_problem_rows", lambda p: [{"op": "state", "reason": sh.CORE_VOID}]
+        )
+
+    monkeypatch.setattr(sh, "teach", void)
+    with home.throwaway_home():
+        brain = _made(sh.night_practice([ONE, TWO], SEED, **OLD))
+        try:
+            _night(brain)
+            assert f"{ONE} ended: {sh.CORE_VOID}" in brain.state()["night_practice"]["fault"]
+        finally:
+            brain.close()
+
+
+def test_a_night_that_writes_too_much_stops_practice(monkeypatch):
+    size, nights = [0], []
+
+    def writes(brain):
+        nights.append(brain._nights)
+        brain._append_budget.on_append(0x01, size[0])
+
+    with home.throwaway_home():
+        brain = _made(writes)
+        try:
+            monkeypatch.setattr(brain, "PRACTICE_NIGHT_BYTES", 1000)
+            size[0] = 600
+            for _ in range(2):  # each night has its own count
+                _night(brain)
+            assert brain.state()["night_practice"] == {"fault": None}
+            size[0] = 1001
+            for _ in range(2):
+                _night(brain)
+            assert len(nights) == 3
+            assert "PRACTICE_BYTES: 1001 B" in brain.state()["night_practice"]["fault"]
+        finally:
+            brain.close()
+
+
+def test_the_pieces_of_one_night_are_counted_together_and_the_first_fault_stays(monkeypatch):
+    with home.throwaway_home():
+        brain = _made(lambda b: None)
+        try:
+            monkeypatch.setattr(brain, "PRACTICE_NIGHT_BYTES", 1000)
+            for want in (False, True):
+                brain._append_budget.on_append(0x01, 600)
+                brain._practice_wrote()
+                assert (brain._practice_fault is not None) == want
+            brain._practice_fault = "first"
+            brain._practice_wrote()
+            assert brain._practice_fault == "first"
+        finally:
+            brain.close()
+
+
+def test_a_brain_that_cannot_count_what_it_writes_does_not_practise():
+    with home.throwaway_home():
+        brain = _made(sh.night_practice([ONE], SEED, **OLD))
+        try:
+            brain._append_budget = None  # as when the counter failed to start
+            _night(brain)
+            fault = brain.state()["night_practice"]["fault"]
+            assert "NIGHT_NOT_READY: nothing counts what a night writes" in fault
+            assert ONE not in brain.grower.ledger.problem_ids()
+        finally:
+            brain.close()
+
+
+def test_a_solved_problem_off_the_list_costs_no_listed_problem_in_three_boots():
+    with home.throwaway_home():
+        brain = _made(None)
+        ledger = brain.grower.ledger
+        ledger.values = sh.taught_values()
+        sh.mark(ledger)
+        ledger.open_problem("gs.old", 1, exam=True)
+        ledger.set_state("gs.old", "SOLVED")
+        for _ in range(3):
+            _close_for_restart(brain)
+            brain = _made(sh.night_practice([ONE], SEED, **OLD))
+            _night(brain)
+            assert "gs.old was solved" in brain.state()["night_practice"]["fault"]
+            assert ONE not in brain.grower.ledger.problem_ids()
+            assert not sh._rows(brain.grower.ledger, ONE, sh.START_KIND)
+        brain.close()

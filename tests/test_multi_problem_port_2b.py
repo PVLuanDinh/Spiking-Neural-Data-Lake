@@ -305,7 +305,7 @@ def test_the_freeze_set_equals_the_crossings_inside_real_held_reads(monkeypatch)
             _teach(brain, actor)
         expected = set(actor.freeze_set())
         assert expected == {0, 1}
-        seen, real = set(), grown_code.latencies
+        seen, real = set(), grown_code.kept_latencies
 
         def spy(units, ranks, tau, *, afferents=None):
             out = real(units, ranks, tau, afferents=afferents)
@@ -314,7 +314,7 @@ def test_the_freeze_set_equals_the_crossings_inside_real_held_reads(monkeypatch)
             seen.update(uid for uid, t in zip(ids, out, strict=True) if t is not None)
             return out
 
-        monkeypatch.setattr(grown_code, "latencies", spy)
+        monkeypatch.setattr(grown_code, "kept_latencies", spy)
         (epoch,) = PROBLEMS["ii.xor"].teach_epochs(actor.factory["seed"], 1)
         for ep in epoch:
             actor.read_held([[t.text, t.role, None] for t in ep])

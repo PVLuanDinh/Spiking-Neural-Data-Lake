@@ -1,0 +1,139 @@
+{
+ "OMP_NUM_THREADS": "2",
+ "boot_id": "ca4a67f7-61b1-4f9a-be2b-8be69757d6dd",
+ "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+ "host": "vm",
+ "numpy": "2.5.5",
+ "numpy_runtime": "[{'numpy_version': '2.5.5',\n  'python': '3.15.0b4 free-threading build (main, Jul 18 2026, 17:01:06) '\n            '[Clang 22.1.3 ]',\n  'uname': uname_result(system='Linux', node='vm', release='6.18.44-fc-v5796', version='#1 SMP PREEMPT_DYNAMIC @0', machine='x86_64')},\n {'simd_extensions': {'baseline': ['X86_V2'],\n                      'found': ['X86_V3', 'X86_V4', 'AVX512_ICL', 'AVX512_SPR'],\n                      'not_found': []}},\n {'ignore_floating_point_errors_in_matmul': False},\n {'architecture': 'SkylakeX',\n  'filepath': '/root/.sndl-precheck-venv315/lib/python3.15t/site-packages/numpy.libs/libscipy_openblas64_-4b78795a.so',\n  'internal_api': 'openblas',\n  'num_threads': 2,\n  'prefix': 'libscipy_openblas',\n  'threading_layer': 'pthreads',\n  'user_api': 'blas',\n  'version': '0.3.34.237.2'},\n {'filepath': '/root/.sndl-precheck-venv315/lib/python3.15t/site-packages/torch/lib/libgomp.so.1',\n  'internal_api': 'openmp',\n  'num_threads': 2,\n  'prefix': 'libgomp',\n  'user_api': 'openmp',\n  'version': None}]\n",
+ "perception_files": {
+  "models/eprop_nmnist.pt": "9b471619e39acfa03731b5817e324218ec2eac525844ab9dd528dc2f872cf9d3",
+  "models/eprop_shd.pt": "6b32f9eb38beeca391e8e95cfa3f3821f1213e1a286f2301066d6816f04b97d5",
+  "models/nmnist_pack.npz": "9863a50ead6190ae94673c9687284b834a3e2de8aea2cb0c2c8d60faf06d385d",
+  "models/shd_pack.npz": "295eef1755e2993ab5a77dcfb8f7f8cf3624181b50772d1fe4ca1bfc66e87c3a"
+ },
+ "perception_tier": "eprop-snn",
+ "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39"
+}
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+done live_12001.json
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+done ey_neuter_12001.json
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+done ey_sabotage_12001.json
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+done live_12002.json
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+done ey_neuter_12002.json
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+done ey_sabotage_12002.json
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+done live_12003.json
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+done ey_neuter_12003.json
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+done ey_sabotage_12003.json
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+done live_12004.json
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+done ey_neuter_12004.json
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+done ey_sabotage_12004.json
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+done live_12005.json
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+done ey_neuter_12005.json
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+done ey_sabotage_12005.json
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+done live_12006.json
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+done ey_neuter_12006.json
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+done ey_sabotage_12006.json
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+done live_12007.json
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+done ey_neuter_12007.json
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+done ey_sabotage_12007.json
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+done live_12008.json
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+done ey_neuter_12008.json
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+done ey_sabotage_12008.json
+{
+ "freeze": {
+  "build_fp": "d2e8bddee68207751f5a4c907d0988f786aafb5d6e5a052dcc6fddb90617710d",
+  "head": "59ded8b8235fd82281a27e394485c4f6850cb2de",
+  "instrument_digest": "b09929fba23d201f7de20f25166bcd8dc30623f9189b692057382eecc962c34f",
+  "pin": "0a63fdfd5842987ea8d85689590f226b77c50ea2",
+  "pyd_sha256": "2a8ec39a62b86fbccdaab9bc58127366ea63f72da1b786c3854c60026f7160d6"
+ },
+ "hosts": [
+  [
+   "3.15.0b4 free-threading build (main, Jul 18 2026, 17:01:06) [Clang 22.1.3 ]",
+   "2.15.0+cu132",
+   "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39"
+  ]
+ ],
+ "refused": [],
+ "script_commit": "59ded8b8235fd82281a27e394485c4f6850cb2de",
+ "sd_live_minus_off": 0.028738136425440916,
+ "seeds_for_r4_if_harmless": 6306,
+ "seeds_without_a_cut": [],
+ "twin_loses": null,
+ "twin_refused": [
+  "12001: ey_sabotage could not match the live count (1 short)",
+  "12004: ey_sabotage could not match the live count (2 short)"
+ ]
+}
+exit 0

@@ -78,9 +78,11 @@ def test_a_second_bind_joins_one_population_and_every_unit_drives_every_read(mon
         assert a.port.rows is b.port.rows and a.port is not b.port
         assert a.shared and b.shared and _sources()[-1]["population"] is True
         seen = []
-        real = gcode.latencies
+        real = gcode.kept_latencies
         monkeypatch.setattr(
-            gcode, "latencies", lambda units, *r, **k: seen.append(units) or real(units, *r, **k)
+            gcode,
+            "kept_latencies",
+            lambda units, *r, **k: seen.append(units) or real(units, *r, **k),
         )
         for actor, pid in ((a, "ii.xor"), (b, "ii.twin")):
             seen.clear()
