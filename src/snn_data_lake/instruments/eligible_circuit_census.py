@@ -821,6 +821,10 @@ EXCLUDED: tuple[Excluded, ...] = (
         "Brain._practice_worker",
         "The thread that runs one piece of live night practice; it holds no learned state.",
     ),
+    Excluded(
+        "Brain._g9_laid_aside",
+        "The owner's notes of lost problems set aside, rebuilt from the journal; it holds no learned state.",
+    ),
     Excluded("AutonomousArm.cpg", "MatsuokaCPG is a fixed oscillator with no learned weights."),
     Excluded(
         "AutonomousArm._coalition_ring",
