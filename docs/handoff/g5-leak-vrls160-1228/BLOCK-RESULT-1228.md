@@ -13,6 +13,10 @@ The slow leak's gain and no-harm, on i.S1C0 with a 256-unit pool after a restart
 | No harm, 16 fillers | 0.984 to 1.000 | at least 0.95 |
 | Shuffled control | 0.482 base, 0.523 slow | at most 0.625 |
 
+**Read 0.936 with its limit (added 2026-12-29, reviewer B):** it is for four filler words at one fixed length. With 24 filler words, still at 64 fillers, the slow quarter
+gets 0.822 in practice (spent seeds, 1,600 lessons; today's pool 0.491). A later registered read with 24 filler words, mixed lengths and new words is in draft PR 311: MET only for new
+brains, for reads from rest, and for events of up to about 80 steps.
+
 | Seed | 64 fillers: base, slow (of 32) | 16 fillers: base, slow |
 |---|---|---|
 | 261401 | 30, 32 | 32, 32 |
