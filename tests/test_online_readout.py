@@ -124,6 +124,27 @@ def test_the_instrument_survives_a_restart_as_a_tensor_distinct_from_the_online_
     )
 
 
+def test_the_instrument_keeps_its_own_width_when_a_new_category_came_after_the_last_solve():
+    """The online readout widens only the live beta. A save before the next open-gate solve holds a
+    narrower instrument: a restart gives it back as it was, not a copy of the online beta, so the
+    gate's evidence stays that of the batch-only twin (2026-12-30)."""
+    live = _run(6, OnlineReadout("delta"), ClosingGate(3), n=300)
+    twin = _run(6, None, ClosingGate(3), n=300)
+    OnlineReadout.widen(live._model, int(live._model.beta.shape[1]) + 1)
+    fresh = NeurogenesisSelfImprove(
+        seed=99, device="cpu", online_readout="delta", growth_gate=ClosingGate(0)
+    )
+    fresh_twin = NeurogenesisSelfImprove(seed=99, device="cpu", growth_gate=ClosingGate(0))
+    assert fresh.restore_growth_state(live.growth_state_bytes())
+    assert fresh_twin.restore_growth_state(twin.growth_state_bytes())
+    assert torch.equal(fresh._batch_beta, twin._model.beta)
+    assert torch.equal(fresh._model.beta, live._model.beta)
+    tail = _chain(6, 400, flip_every=100)[300:]
+    _feed(fresh, tail, 300)
+    _feed(fresh_twin, tail, 300)
+    assert [r[2] for r in fresh.trajectory] == [r[2] for r in fresh_twin.trajectory]
+
+
 def test_t4_sign_ab_reads_no_regression_on_the_recorded_pairs():
     """One-grower T4's A/B (one-grower-t4-sign-1205.md): the recorded 40 paired seeds through the
     fixed summary step (an evidence check; it does not re-run the seeds)."""

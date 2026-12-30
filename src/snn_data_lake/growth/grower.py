@@ -792,7 +792,8 @@ def restore_percept(
                 rows_b = [bb[i] for i in keep] + [float(births[u]["threshold"]) for u in new]
                 zero = [0.0] * m_out
                 rows_beta = [beta[i] for i in keep] + [zero for _ in new]
-                rows_inst = [inst[i] for i in keep] + [zero for _ in new]
+                m_inst = int(batch_beta.shape[1])  # it may be narrower than the live beta
+                rows_inst = [inst[i] for i in keep] + [[0.0] * m_inst for _ in new]
                 dev = model.W.device
                 model.W = torch.tensor(rows_w, dtype=torch.float32, device=dev).reshape(
                     len(rows_w), int(model.d_in)
@@ -802,7 +803,7 @@ def restore_percept(
                     len(rows_w), m_out
                 )
                 batch_beta = torch.tensor(rows_inst, dtype=torch.float32, device=dev).reshape(
-                    len(rows_w), m_out
+                    len(rows_w), m_inst
                 )
                 placed = [placed[i] for i in keep] + [None for _ in new]
                 ids = [blob_ids[i] for i in keep] + new
