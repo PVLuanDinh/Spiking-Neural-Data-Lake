@@ -209,8 +209,9 @@ def test_two_nights_of_practice_are_taught_as_the_engine_teaches_them(small, mon
 
 
 # ---- the commit of a later problem's trials ----
-def _both(m, core):
-    """ONE, then TWO in trials; how many commits were the core's, and all the brain ends with."""
+def _both(m, core, band=False):
+    """ONE, then TWO in trials; how many commits were the core's, and all the brain ends with.
+    `band`: whether every attempt met it."""
     count = []
     base._exams(m, {ONE: 9, TWO: 9})
     with base.home.throwaway_home():
@@ -223,7 +224,9 @@ def _both(m, core):
         try:
             for pid in (ONE, TWO):
                 assert teach(made, pid, SEED, core=core).state == "SOLVED"
-            by = [r["check"].get("taught_by") for r in _rows(made, TWO)]
+            checks = [r["check"] for r in _rows(made, TWO)]
+            by = [c.get("taught_by") for c in checks]
+            assert core is None or all((c["clipped"] > 0) is band for c in checks)
             state = made._g9_actors[TWO].state_dict()
             end = _end(made)
         finally:
@@ -302,18 +305,22 @@ def test_a_fault_in_the_cores_commit(ready, monkeypatch, fault):
     assert ready._g9_actors[TWO].teaches == 0
 
 
-def test_a_commit_that_met_the_band_with_units_is_the_engines(brain, monkeypatch):
+def test_a_commit_that_met_the_band_is_the_engines_only_when_the_reader_hears_a_unit(
+    small, monkeypatch
+):
+    """TWO meets the band in every attempt. At its first level the brain holds only ONE's units."""
     from snn_data_lake.readout import posed_problem as pp
     from snn_data_lake.readout import taught_problems as tp
 
     monkeypatch.setattr(pp, "canonical_out_w_max", lambda *a, **k: 0.31)
     monkeypatch.setattr(tp, "GS_FIT_EPOCHS", 3)
-    base._exams(monkeypatch, {ONE: 9, TWO: 9})
-    assert teach(brain, ONE, SEED, core=CORE).state == "SOLVED"
-    assert teach(brain, TWO, SEED, core=CORE).state == "SOLVED"
-    rows = [r["check"] for r in _rows(brain, TWO)]
-    assert all(r["clipped"] > 0 for r in rows)
-    assert [r["taught_by"] for r in rows] == [WHOLE] * 8  # it hears ONE's units
+    with monkeypatch.context() as m:
+        engine, _, none = _both(m, None)
+    with monkeypatch.context() as m:
+        core, by, count = _both(m, CORE, band=True)
+    assert (none, count) == (0, 3) and by == [BY] * 3 + [WHOLE] * 5
+    moved = [at.split("/")[-1] for at, *_ in _differ(engine, core)]
+    assert moved == ["trial_digest_masked"] * 8
 
 
 @pytest.mark.parametrize("fault", ["a lesson passed over", "a line that did not fire"])

@@ -11785,7 +11785,8 @@ class Brain:
         """WIRING-NOTE-r2 step 1 (A+B 2026-12-27): the training core teaches these lessons, the open
         trial's next ones, in place of the trial door. None, or why the engine must teach them; then
         nothing has changed. The commit teaches them again, a discard through `_g9_trial_recheck`.
-        Without `repeat` (v3, STEP-3) the commit is the core's too, unless the band was met with units."""
+        Without `repeat` (v3, STEP-3) the commit is the core's too, unless the band was met and the
+        reader hears a unit (B 2026-12-30)."""
         from snn_data_lake.readout.posed_problem import (
             PosedRefused,
             _need,
@@ -11849,7 +11850,8 @@ class Brain:
             finally:
                 self._g9_actors, self._g9_population = saved
             trial["core"] = (first, *start)
-            if not (repeat or actor.reader.learner._g9_reader_clipped and actor.units):
+            heard = any(s is None or pid in s for s in actor.population.unit_scopes())
+            if not (repeat or actor.reader.learner._g9_reader_clipped and heard):
                 trial["core_commits"] = (lessons, done)
             trial["ops"] += [(sources[x], None) for x in lessons]
             return None
