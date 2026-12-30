@@ -734,7 +734,7 @@ def restore_percept(
     back); a birth is REINSTALLED from its birth row (frozen input row and bias; readout column zero
     until the next refit re-solves it). A pre-ledger blob (no ids) is migrated only under `migrate`.
     A refusal FAILS SAFE: nothing installed, growth closed for this process (engine.growth_refused),
-    no repair row. `batch_beta` is the engine's instrument beta (L, m) aligned with the blob rows.
+    no repair row. `batch_beta` is the engine's instrument beta (L, own m) aligned with the blob rows.
     Returns True if installed."""
     import torch
 
