@@ -175,8 +175,14 @@ def late(ledger, steps):
     """Which of `steps` are a second try: the same step was missed before in another slot, and both are asked the
     same exam texts. Said wherever such a step is used (reviewer B, 2026-12-30)."""
     opened = {p: n for n, p in enumerate(ledger.problem_ids())}
-    ended = [p for p in opened if ledger.ledger(p).state not in ("SOLVED", "OPEN")]
-    missed = [p for p in ended if p not in own_lessons.OWN]  # their names don't say the rule
+    # ever, not now: a fresh budget sets a missed problem back to OPEN (reviewer D)
+    ended = lambda p: {r["state"] for r in ledger._problem_rows(p) if r["op"] == "state"}  # noqa: E731
+    missed = [
+        p
+        for p in opened
+        if ended(p) - {"SOLVED", "OPEN"}
+        and p not in own_lessons.OWN  # their names don't say the rule
+    ]
     rule = lambda step: step.split(".")[2:]  # noqa: E731
     out = []
     for step in steps or ():
