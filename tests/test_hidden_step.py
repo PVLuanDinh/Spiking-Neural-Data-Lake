@@ -4,6 +4,8 @@ The finder's tests need no brain. The brain tests use eight taught and eight exa
 exposed seed 9900, scripted exam verdicts and a scripted finder: bookkeeping, not a measure of
 learning. Throwaway homes only."""
 
+from types import SimpleNamespace
+
 import pytest
 import test_g3_shared_home as small
 from test_combined_skill import NEW, _stop, again, explained_by_both, ready, right
@@ -25,6 +27,7 @@ ready = ready  # test_combined_skill's: a brain that solved two problems, and NE
 SEED = small.SEED
 P, Q = ("p", 0, 3), ("q", 2, 7)
 ONE, TWO = "gs.t29.p3.3", "gs.t28.q5.7"  # where the two steps are taught: the last free slots
+AGAIN = "gs.t27.q5.7"  # where TWO is taught once more after it was missed
 FULL = "gs.t0.p3.0"  # any problem with all its 128 lessons
 
 
@@ -61,15 +64,19 @@ class Ledger:
     def problem_ids(self):
         return list(self.states)
 
+    def ledger(self, problem_id):
+        return SimpleNamespace(state=self.states[problem_id])
+
     def record_event(self, row):
         self.rows.append(row)
 
 
-def look(monkeypatch, rule, held=(), listed=(), solved=()):
+def look(monkeypatch, rule, held=(), listed=(), solved=(), missed=(), rows=(), row=False):
     """The steps named for FULL, taught by `rule`, in a brain that holds `held` {problem: rule}."""
     brain = type("Brain", (), {})()
     brain.grower = type("Grower", (), {})()
-    brain.grower.ledger = Ledger(dict.fromkeys(["percept", *held, *solved], "SOLVED"))
+    states = dict.fromkeys(["percept", *held, *solved], "SOLVED")
+    brain.grower.ledger = Ledger(states | dict.fromkeys(missed, "UNSOLVED"))
     items = {tp.combo_text(tp.GS, i): i for i in tp.GS_PROBLEMS[FULL].items(SEED, "teach")}
     monkeypatch.setattr(hs, "recipes", lambda brain: list(held))
     monkeypatch.setattr(
@@ -79,9 +86,10 @@ def look(monkeypatch, rule, held=(), listed=(), solved=()):
     )
     problem = tp.Problem(FULL, "combo", family=tp.GS, labelling=lambda *i: int(rule(i)))
     monkeypatch.setitem(tp.GS_PROBLEMS, FULL, problem)
-    row = hs._look(brain, FULL, SEED, listed)
-    assert brain.grower.ledger.rows == [row] and row["lessons"] == 128
-    return row["steps"]
+    brain.grower.ledger.rows += rows
+    found = hs._look(brain, FULL, SEED, listed)
+    assert brain.grower.ledger.rows == [*rows, found] and found["lessons"] == 128
+    return found if row else found["steps"]
 
 
 def test_the_steps_go_to_the_last_free_slots(monkeypatch):
@@ -116,7 +124,7 @@ def test_what_the_picker_explains_is_left_to_it(monkeypatch):
 def fresh(monkeypatch):
     """How a brain with nothing learned is opened, and a finder that names P and Q for NEW."""
     small._small(monkeypatch)
-    small._exams(monkeypatch, {ONE: 9, TWO: 9, NEW: 9})
+    small._exams(monkeypatch, {ONE: 9, TWO: 9, AGAIN: 9, NEW: 9})
     problem = tp.Problem(NEW, "combo", family=tp.GS, labelling=lambda *i: 0)
     monkeypatch.setitem(tp.GS_PROBLEMS, NEW, problem)
     monkeypatch.setitem(tp.EXAM_PROBLEMS, NEW, problem)
@@ -209,14 +217,62 @@ def unlearned(brain, monkeypatch, step):
     brain.grower.ledger.set_state(step, "UNSOLVED", reason=sh.CRASHED_TWICE)
 
 
-def test_a_step_that_was_not_learned_leaves_the_problem_to_growth(fresh, monkeypatch):
+def test_a_missed_step_is_taught_once_more_and_the_group_hears_it(fresh, monkeypatch):
     brain = fresh(combine=True, hidden=True)
     _night(brain)
     unlearned(brain, monkeypatch, TWO)
     brain = fresh(combine=True, hidden=True)
     _night(brain)
-    assert fine(brain) and states(brain) == {ONE: "SOLVED", TWO: "UNSOLVED", NEW: "SOLVED"}
+    assert fine(brain) and states(brain) == {ONE: "SOLVED", TWO: "UNSOLVED", AGAIN: "SOLVED"}
+    first, second = rows(brain, cs.FOUND_KIND)
+    assert first["steps"] == [ONE, TWO] and "again" not in first
+    more = {"steps": [ONE, AGAIN], "again": {TWO: AGAIN}, "second_try": [AGAIN]}
+    assert second == first | more
+    with monkeypatch.context() as m:
+        explained_by_both(m, brain, ONE, AGAIN)
+        m.setattr(tp, "GS_FIT_EPOCHS", 25)
+        brain = fresh(combine=True, hidden=True)
+        _night(brain)
+        assert fine(brain) and states(brain)[NEW] == "SOLVED" and all(right(brain))
+    (built,) = rows(brain, cs.BUILD_KIND)
+    assert sorted(built["parts"]) == [AGAIN, ONE] and built["second_try"] == [AGAIN]  # said (B)
+    end = {"problem": NEW, "missed": TWO, "second": AGAIN, "learned": True, "group": True}
+    assert hs.missed(brain.grower.ledger) == [end | {"state": "SOLVED"}]
+
+
+@pytest.mark.parametrize("free", [True, False])
+def test_a_step_that_was_missed_twice_leaves_the_problem_to_growth(fresh, monkeypatch, free):
+    """Or once, when no slot is free for a second try."""
+    brain = fresh(combine=True, hidden=True)
+    _night(brain)
+    unlearned(brain, monkeypatch, TWO)
+    if free:
+        brain = fresh(combine=True, hidden=True)
+        unlearned(brain, monkeypatch, AGAIN)
+    else:
+        monkeypatch.setattr(hs, "free_slots", lambda *a: [])
+    brain = fresh(combine=True, hidden=True)
+    _night(brain)
+    lost = {TWO: "UNSOLVED"} | ({AGAIN: "UNSOLVED"} if free else {})
+    assert fine(brain) and states(brain) == {ONE: "SOLVED", **lost, NEW: "SOLVED"}
     assert "composite" not in brain._g9_actors[NEW].factory
+    assert len(rows(brain, cs.FOUND_KIND)) == 1 + free
+    end = {"problem": NEW, "missed": TWO, "second": AGAIN, "learned": False, "group": False}
+    assert hs.missed(brain.grower.ledger) == ([end | {"state": "SOLVED"}] if free else [])
+
+
+def test_a_step_that_was_missed_before_is_named_so_wherever_it_is_used(monkeypatch):
+    """It was asked the same exam texts again (reviewer B, 2026-12-30)."""
+    p, q = (lambda i: hs.says(P, i)), (lambda i: hs.says(Q, i))
+    either = lambda i: p(i) or q(i)  # noqa: E731
+    named = {"kind": cs.FOUND_KIND, "problem_id": "gs.t1.q5.7", "steps": [TWO]}
+    more = {"rows": [named], "row": True}
+    row = look(monkeypatch, either, {AGAIN: q}, missed=[TWO], **more)
+    assert row["steps"] == [ONE, AGAIN] and row["second_try"] == [AGAIN]  # held since
+    row = look(monkeypatch, either, missed=[TWO], **more)
+    assert row["steps"] == [ONE, AGAIN] and row["second_try"] == [AGAIN]  # another problem's try
+    row = look(monkeypatch, either, {TWO: q}, **more)
+    assert row["steps"] == [ONE, TWO] and "second_try" not in row
 
 
 def test_a_step_whose_slot_is_taken_meanwhile_leaves_the_problem_to_growth(fresh):
@@ -294,18 +350,20 @@ def one_solved(fresh, monkeypatch, **more):
 
 
 @pytest.mark.parametrize("restart", [False, True])
-def test_a_missing_step_that_failed_with_all_lessons_there_is_not_tried_again(
+def test_a_missing_step_that_was_missed_twice_with_all_lessons_there_stays_missed(
     fresh, monkeypatch, restart
 ):
     """What was found is kept until a lesson or a recipe is new, and here none is (reviewer E)."""
     brain = one_solved(fresh, monkeypatch, one_new=True)
     cp.arrive(brain, NEW, SEED, items())
-    unlearned(brain, monkeypatch, TWO)
-    if restart:
-        brain = fresh(**early(picker=cp.Picker(grown=24, apart=6, one_new=True)))
+    for step in (TWO, AGAIN):
+        unlearned(brain, monkeypatch, step)
+        if restart:
+            brain = fresh(**early(picker=cp.Picker(grown=24, apart=6, one_new=True)))
     _night(brain)
-    assert len(rows(brain, cs.FOUND_KIND)) == 1
-    assert fine(brain) and states(brain) == {ONE: "SOLVED", TWO: "UNSOLVED", NEW: "SOLVED"}
+    assert [r["steps"] for r in rows(brain, cs.FOUND_KIND)] == [[ONE, TWO], [ONE, AGAIN]]
+    lost = {TWO: "UNSOLVED", AGAIN: "UNSOLVED"}
+    assert fine(brain) and states(brain) == {ONE: "SOLVED", **lost, NEW: "SOLVED"}
     assert "composite" not in brain._g9_actors[NEW].factory
 
 
@@ -417,18 +475,33 @@ def test_from_enough_lessons_on_the_steps_go_first_and_the_problem_stays_on_the_
     assert asked == [{}, {}, {ONE: "SOLVED"}]
 
 
-def test_a_failed_step_sends_the_problem_back_until_it_has_all_its_lessons(fresh, monkeypatch):
+def test_a_step_missed_twice_sends_the_problem_back_until_it_has_all_its_lessons(
+    fresh, monkeypatch
+):
     brain = fresh(**early())
     cp.arrive(brain, NEW, SEED, items(6))
     _night(brain)
     unlearned(brain, monkeypatch, TWO)
     brain = fresh(**early())
+    unlearned(brain, monkeypatch, AGAIN)
+    brain = fresh(**early())
     _night(brain)
-    assert fine(brain) and states(brain) == {ONE: "SOLVED", TWO: "UNSOLVED"}
+    lost = {TWO: "UNSOLVED", AGAIN: "UNSOLVED"}
+    assert fine(brain) and states(brain) == {ONE: "SOLVED", **lost}
     cp.arrive(brain, NEW, SEED, items())
     _night(brain)
-    assert fine(brain) and states(brain) == {ONE: "SOLVED", TWO: "UNSOLVED", NEW: "SOLVED"}
+    assert fine(brain) and states(brain) == {ONE: "SOLVED", **lost, NEW: "SOLVED"}
     assert "composite" not in brain._g9_actors[NEW].factory
+
+
+def test_the_second_try_takes_no_slot_that_the_list_needs(fresh, monkeypatch):
+    brain = fresh(**early())
+    cp.arrive(brain, NEW, SEED, items(6))
+    _night(brain)
+    unlearned(brain, monkeypatch, TWO)
+    assert hs.due(brain, [NEW, "gs.t27.p4.1"]) == "gs.t26.q5.7"  # B 2026-12-30
+    assert hs.due(brain, [NEW, "gs.t27.p4.1"]) == "gs.t26.q5.7"  # the same, not a further one
+    assert len(rows(brain, cs.FOUND_KIND)) == 2
 
 
 def taken_apart(held, lessons=6, **more):

@@ -171,6 +171,17 @@ def recipes(brain):
     ]
 
 
+def late(ledger, steps):
+    """Which of `steps` are a second try: the same step was missed before in another slot, and both are asked the
+    same exam texts. Said wherever such a step is used (reviewer B, 2026-12-30)."""
+    known = ledger.problem_ids()
+    named = {s for r in ledger.events() if r.get("kind") == FOUND_KIND for s in r["steps"]}
+    missed = [s for s in named if s in known and ledger.ledger(s).state != "SOLVED"]
+    rule = lambda step: step.split(".")[2:]  # noqa: E731
+    out = [s for s in steps or () if any(m != s and rule(m) == rule(s) for m in missed)]
+    return {"second_try": out} if out else {}
+
+
 def _look(brain, problem_id, seed):
     """Try a group for `problem_id`. The row that says what was found: a BUILD_KIND one, with the group's start,
     when it is worth building."""
@@ -186,6 +197,7 @@ def _look(brain, problem_id, seed):
         "parts": parts and list(parts),
         "lessons": len(right),
         "wrong": wrong,
+        **late(brain.grower.ledger, parts),
     }
     if start and wrong <= WRONG:  # one row, so no stop can lose a passed try
         row |= {"kind": BUILD_KIND, "start": start}

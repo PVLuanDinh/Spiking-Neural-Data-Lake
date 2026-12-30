@@ -5,7 +5,8 @@ step, two held recipes), its lessons may still hide two simple steps that the br
 word with an even split of one place's six words. If exactly one rule made of two such steps explains every lesson,
 the steps are taught first, one a night, each as an ordinary problem in a free slot of the closed list with that
 slot's own lessons. Then the pair look is made again and the group that hears both answers is built
-(`combined_skill`). When a step isn't learned, or none is found, the problem is grown whole, as before.
+(`combined_skill`). A step that was missed is taught once more in the next free slot, once for each problem
+(second-chance-LINE-1230.md). When that is missed too, or no step is found, the problem is grown whole, as before.
 
 A counting program finds the steps, not the neurons: say so in every claim, with that program's own number beside
 it. It is told which steps can exist (`STEPS`). It never reads an exam text. The steps' lessons are the brain's own:
@@ -26,7 +27,14 @@ Expires 2027-02-28 (hidden-step-DESIGN-1229.md)."""
 import itertools
 import math
 
-from snn_data_lake.instruments.combined_skill import FOUND_KIND, TRY_KIND, _heard, recipes
+from snn_data_lake.instruments.combined_skill import (
+    BUILD_KIND,
+    FOUND_KIND,
+    TRY_KIND,
+    _heard,
+    late,
+    recipes,
+)
 from snn_data_lake.instruments.curiosity_pick import _all_lessons, beyond_luck
 from snn_data_lake.readout import own_lessons
 from snn_data_lake.readout import taught_problems as tp
@@ -109,16 +117,58 @@ def _look(brain, problem_id, seed, listed):
         "steps": steps if None not in steps else [],  # no free slot: nothing to teach
         "lessons": len(lessons),
         "pairs": len(pairs),
+        **late(ledger, steps),
     }
     ledger.record_event(row)
     return row
 
 
+def _latest(ledger):
+    """{problem: its last row}: a second try of a missed step has a row of its own."""
+    return {r["problem_id"]: r for r in _found(ledger)}
+
+
+def _second_try(ledger, row, missed, listed):
+    """The row that teaches the step `missed` once more, in the next free slot: with that slot's own lessons, but
+    asked the same exam texts. None: it had its second try, or no slot is free."""
+    from snn_data_lake.instruments.shared_home import _over
+
+    free = free_slots(ledger, row["problem_id"], listed)
+    if "again" in row or not free or not _over(ledger, missed):
+        return None
+    step = ".".join([tp.GS, free[0], *missed.split(".")[2:]])
+    steps = [step if s == missed else s for s in row["steps"]]
+    row = {**row, "steps": steps, "again": {missed: step}, **late(ledger, steps)}
+    ledger.record_event(row)
+    return row
+
+
+def missed(ledger):
+    """What came of each second try and of its problem: the count that decides on 2027-02-28 whether growing
+    the whole stays the way out (reviewer A). A share of learned steps counts first tries only (B)."""
+    known = ledger.problem_ids()
+    built = {r["problem_id"] for r in ledger.events() if r.get("kind") == BUILD_KIND}
+    state = {p: ledger.ledger(p).state for p in known}
+    return [
+        {
+            "problem": pid,
+            "missed": first,
+            "second": second,
+            "learned": state.get(second) == "SOLVED",
+            "group": pid in built,
+            "state": state.get(pid),
+        }
+        for pid, row in _latest(ledger).items()
+        for first, second in row.get("again", {}).items()
+    ]
+
+
 def _next(brain, row, listed):
-    """The step of `row` to teach next, or None: one was not learned or can't be, or both are."""
+    """The step of `row` to teach next, or None: one was missed twice or can't be learned, or both are."""
     ledger = brain.grower.ledger
     known = ledger.problem_ids()
-    if any(s in known and ledger.ledger(s).state != "SOLVED" for s in row["steps"]):
+    lost = [s for s in row["steps"] if s in known and ledger.ledger(s).state != "SOLVED"]
+    if lost and (row := _second_try(ledger, row, lost[0], listed)) is None:
         return None
     step = next((s for s in row["steps"] if s not in known), None)
     if step is None or step not in listed and _slots([step]) & _slots(listed):
@@ -132,7 +182,7 @@ def _next(brain, row, listed):
 
 def next_step(brain, problem_id, seed, listed):
     """The step to teach before `problem_id`, or None: no step was found, or `_next`."""
-    row = next((r for r in _found(brain.grower.ledger) if r["problem_id"] == problem_id), None)
+    row = _latest(brain.grower.ledger).get(problem_id)
     if row is None:
         if brain.grower.solo_refusal(brain, problem_id):  # growth refuses it by name
             return None
@@ -164,6 +214,7 @@ def take_apart(brain, problem_id, steps, lessons, listed):
         "steps": steps,
         "lessons": lessons,
         "early": True,
+        **late(brain.grower.ledger, steps),
     }
     brain.grower.ledger.record_event(row)
     return _next(brain, row, listed)
@@ -173,9 +224,9 @@ def taken_apart(ledger):
     """{problem that was taken apart with part of its lessons: may its group be tried, or tried on?}. Not while a step
     isn't learned, nor after a group that failed: then it waits for all its lessons."""
     out = {}
-    for row in _found(ledger):
+    for pid, row in _latest(ledger).items():
         if row.get("early"):
-            pid, known = row["problem_id"], ledger.problem_ids()
+            known = ledger.problem_ids()
             learned = all(s in known and ledger.ledger(s).state == "SOLVED" for s in row["steps"])
             out[pid] = learned and not _failed(ledger, pid)
     return out
@@ -188,7 +239,7 @@ def _failed(ledger, problem_id):
 def due(brain, listed):
     """The step to teach tonight for a problem of the list that was taken apart with part of its lessons, or None."""
     ledger = brain.grower.ledger
-    rows = [r for r in _found(ledger) if r.get("early") and r["problem_id"] in listed]
+    rows = [r for p, r in _latest(ledger).items() if r.get("early") and p in listed]
     open_ = (r for r in rows if r["problem_id"] not in ledger.problem_ids())
     return next(filter(None, (_next(brain, r, listed) for r in open_)), None)
 
