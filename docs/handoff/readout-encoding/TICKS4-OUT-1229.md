@@ -50,7 +50,7 @@ It is **refused by name** when it is opened, and its journal is not touched. The
 | D2 with ticks4, signed 2026-12-15 (`g5-d2-cq-counted-1215`) | **fe9b714c92862f738816b4def84e9d5d8ad09ab6**, the head in its own record |
 | ticks4's release check, 50460-50467 (`order-code-k4-1215/run-50460`) | 1b654637b |
 | a saved home with ticks4 | **the build that saved it** (above) |
-| newest build on main that has the reader | 29894fac9 (batches 22 to 26, 2026-12-29); before it 2b8887865. Batch 27 lands next and still has it: **the last main before batch 28 goes here at the landing**. A home saved by one of them is opened with that one |
+| newest build on main that has the reader | 6e7491058 (batch 27, 2026-12-30), the last main before batch 28; before it 29894fac9 (batches 22 to 26) and 2b8887865. A home saved by one of them is opened with that one |
 
 The first two and 2b8887865 are on main, so they can't be lost. **Checked today on spent seed 9528:** at fe9b714c9 both arms give the signed record field by field except the wall
 time; at 2b8887865 the same, except for one check-up field (`preflight`) that is newer than the record.
