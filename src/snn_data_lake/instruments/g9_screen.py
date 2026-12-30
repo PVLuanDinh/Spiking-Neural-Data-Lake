@@ -21,6 +21,7 @@ Bare invocation is the self-check. `--seed 9900 --epochs 1 --out DIR` is a rehea
 """
 
 import argparse
+import contextlib
 import json
 import os
 import sys
@@ -45,6 +46,7 @@ SHORT = (
     "G9_N0_SHORT",
     "G9_A5_SHORT",
     "G9_A5_GREW",
+    "G9_BLOCK_BATCH:",  # a brain that ran past its seed's own numbers midway
 )
 
 
@@ -84,11 +86,15 @@ def back_row(ordinal):
 
 def pose_for(problem_id, seed, epochs):
     """`G9Arm`'s pose (S1, S4, Q5): the growth confirmation's `learned` arm on G9's schedule."""
+    from snn_data_lake.growth.growth_loop import G9_BLOCK
     from snn_data_lake.instruments import growth_confirm as gc
     from snn_data_lake.readout.taught_problems import BACK_PROBLEMS
 
+    block = None if seed == REHEARSAL_SEED else G9_BLOCK
+
     def pose(brain, problem, arm_id):
-        _, kw = gc.pose(brain, problem_id, seed, "start" if arm_id == "A5" else "learned", epochs)
+        arm = "start" if arm_id == "A5" else "learned"
+        _, kw = gc.pose(brain, problem_id, seed, arm, epochs, allowed_block=block)
         kw.pop("scope", None)  # one problem, on a brain without the multi-problem port
         fix = {"source": kw["growth_fix"]["source"]}  # the engine's own check: S4 names no other
         if arm_id not in ("N0", "A5"):
@@ -107,22 +113,54 @@ def pose_for(problem_id, seed, epochs):
     return pose
 
 
+@contextlib.contextmanager
+def drive_lines():
+    """S2's condition 4, reported only: for each read while open, the lines that spoke for the winning
+    label, how many carry 95% of its drive, and their effective count (`widening_runs`' measures)."""
+    from snn_data_lake.instruments.widening_runs import eff, lines95
+    from snn_data_lake.readout.event_code import EventCodeLearner
+
+    real, rows = EventCodeLearner._label_drives, []
+
+    def recorded(self, code):
+        drives = real(self, code)
+        weights = self.neurons[drives.index(max(drives))].w
+        shares = [abs(weights[i]) for i, t in enumerate(code) if t is not None]
+        rows.append({"spoke": len(shares), "lines95": lines95(shares), "effective": eff(shares)})
+        return drives
+
+    EventCodeLearner._label_drives = recorded
+    try:
+        yield rows
+    finally:
+        EventCodeLearner._label_drives = real
+
+
 def run_arm(seed, problem_id, arm_id, epochs, size=None):
     """One arm's row. `size`: A5's presize, the units A0 ended with on this seed."""
+    from snn_data_lake.growth.growth_loop import SeedBlockSpent
     from snn_data_lake.instruments import g9_recut_run as rr
     from snn_data_lake.instruments.growth_confirm import held_answers
     from snn_data_lake.readout.taught_problems import PROBLEMS
 
-    first, problem = [], PROBLEMS[problem_id]
+    first, last, done, problem = [], [], [], PROBLEMS[problem_id]
     truth = [problem.label(seed, item) for item in problem.items(seed, "future")]
 
     def after_attempt(brain, pid):
-        if not first:  # held-out answers after the first attempt; they decide nothing in the run
-            first.append(
-                rr.learning_off(
-                    lambda: rr.learning_digest(brain), lambda: held_answers(brain, pid, seed)
-                )
-            )
+        """Held-out answers after the first attempt, and the reader's lines after the last; they
+        decide nothing in the run."""
+
+        def read():
+            with drive_lines() as rows:
+                answers = held_answers(brain, pid, seed)
+            return answers, rows[:: len(rows) // len(answers)]  # the reader is asked twice a read
+
+        done.append(pid)
+        if len(done) in (1, ATTEMPTS):
+            answers, rows = rr.learning_off(lambda: rr.learning_digest(brain), read)
+            if not first:
+                first.append(answers)
+            last[:] = rows
 
     pose = pose_for(problem_id, seed, epochs)
     if arm_id == "A5":
@@ -133,13 +171,13 @@ def run_arm(seed, problem_id, arm_id, epochs, size=None):
     row["rehearsal"] = seed == REHEARSAL_SEED
     try:
         run = rr.run_row((problem_id,), arm, seed=seed)
-    except (G9ArmRefused, rr.G9RunRefused) as e:
+    except (G9ArmRefused, rr.G9RunRefused, SeedBlockSpent) as e:
         if not str(e).startswith(SHORT):
             raise
         return {**row, "void": str(e)}
     (taught,), void = arm.taught, run["void"]
     row.update(void=void, taught=taught, slept=arm.slept, return_signals=run["return_signals"])
-    row.update(first_answers=first[0], first_right=first[0] == truth)
+    row.update(first_answers=first[0], first_right=first[0] == truth, drive_lines=last)
     if void is None:
         (read,), (off,) = run["reads"], run["silenced_reads"]
         row.update(read=read, silenced=off, solved=read["right"] == read["n"])

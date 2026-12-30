@@ -23,9 +23,11 @@ UNITS = (GrownUnit(0, (0.0,), 1.0, 12, 1, (0.0,)),)
 FEED = np.ones((3, 1))
 
 
-def test_no_block_but_g3s_and_g10s_is_registered():
+def test_no_block_but_the_four_named_ones_is_registered():  # G9's and the growth tests': 2026-12-28
     assert gl.seed_block() == gl.SEED_BLOCK == (9000, 10000)
     assert gl.seed_block(gl.G10_RUN_BLOCK) == gl.G10_RUN_BLOCK == (880000, 881000)
+    assert gl.seed_block(gl.G9_BLOCK) == gl.G9_BLOCK == (672000, 736000)
+    assert gl.seed_block(gl.GROWTH_BLOCK) == gl.GROWTH_BLOCK == (832000, 880000)
     for other in (CLOSED, (772000, 772100), (0, 10**6), (9000, 772064), None):
         with pytest.raises(ValueError, match="not a registered seed block"):
             gl.seed_block(other)

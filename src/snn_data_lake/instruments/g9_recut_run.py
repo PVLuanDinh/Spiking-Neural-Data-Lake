@@ -22,8 +22,8 @@ An instrument, not a mechanism. Three pieces, each owed by the lifting amendment
     arms are `instruments/g9_arms.py` (prereg section 6 item 1, partly).
 
 Seeds: no seed is read before the campaign pre-registration carries it (the retention note). This
-driver accepts two nondeciding fixture seeds (`SEEDS`): make_brain's default 0 and 9900 from
-`growth_campaign.RED_SEEDS` (the real arms need a seed in G3's block); the freeze adds its blocks
+driver accepts three nondeciding seeds (`SEEDS`): make_brain's default 0, 9900 from
+`growth_campaign.RED_SEEDS` and 672000, G9's own block's test seed; the freeze adds its seeds
 by a dated line, never here by hand.
 
 Bare invocation is the self-check: a born pool passes the width row, the same pool after one real join
@@ -46,8 +46,10 @@ BORN_N = 256  # the joins-off pilot pool (amendment section 4: "born 256 pool")
 SEEDS = {
     0: "make_brain's nondeciding fixture default; no campaign seed before the freeze",
     9900: "first of growth_campaign.RED_SEEDS (9900-9999, constructed reds and fixtures, never "
-    "confirmatory), inside R1.9 C4's 9000-9999: the real arms (instruments/g9_arms) pose on the "
-    "canonical adapter, which refuses seeds outside G3's block",
+    "confirmatory): the real arms (instruments/g9_arms) pose on the canonical adapter, which "
+    "takes G3's block by default and G9's own (`growth_loop.G9_BLOCK`) by name",
+    672000: "tests only: first number of G9's block, not on its clean list, never claimed for a run. "
+    "It is no fixture seed to the arms, so their checks for a counted seed apply",
 }
 ROW_PREFIX = "G9 ERET "
 MODULE = "snn_data_lake.instruments.g9_recut_run"
@@ -78,10 +80,17 @@ def pool_width_row(pool):
     return row
 
 
+def _inputs(pool):
+    """crc32 of the pool's input rows, which `params_fingerprint` leaves out (reviewer C, 2026-12-28)."""
+    from snn_data_lake.reservoir.recurrent_pool import _crc_arrays
+
+    return None if pool.w_in is None else _crc_arrays({"w_in": pool.w_in})
+
+
 def pool_binding(brain):
-    """What E-RET's fresh process must match: the saved pool's size and params fingerprint."""
+    """What E-RET's fresh process must match: the saved pool's size, params fingerprint and inputs."""
     pool = brain.reservoir
-    return {"n": int(pool.n), "params": int(pool.params_fingerprint())}
+    return {"n": int(pool.n), "params": int(pool.params_fingerprint()), "inputs": _inputs(pool)}
 
 
 def eret_pool_void(saved, brain):
@@ -103,10 +112,10 @@ def _plain(obj):
 
 def learning_digest(brain):
     """sha256 of every posed reader's `state_mark` (its learner, solved stamp and return-port
-    weights), the chat learner's weights and the reservoir's size and params: what a teaching read
+    weights), the chat learner's weights and the reservoir's size, params and inputs: what a teaching read
     would move (a read's own counters, clock and port context are not in it)."""
     state = {
-        "reservoir": [int(brain.reservoir.n), int(brain.reservoir.params_fingerprint())],
+        "reservoir": list(pool_binding(brain).values()),
         "chat": brain.brain._ixn.weights(),
         "posed": {pid: a.reader.state_mark() for pid, a in sorted(brain._g9_actors.items())},
     }
@@ -386,7 +395,7 @@ def state_binding(brain):
     pools = {}
     for pid, actor in sorted(brain._g9_actors.items()):
         pool = actor.reader.drive._pool
-        pools[pid] = [int(pool.n), int(pool.n0), int(pool.params_fingerprint())]
+        pools[pid] = [int(pool.n), int(pool.n0), int(pool.params_fingerprint()), _inputs(pool)]
     return {"learning": learning_digest(brain), "actor_pools": pools}
 
 
@@ -410,6 +419,7 @@ def run_row(order, arm, *, seed=0, timeout=1200, twins=()):
     saved binding, the fresh process's VOID reason (or None) and its reads, first problem first.
     `twins`: read-only controls of A0 (A9, A0-shuf), read last from the same saved brain (`twin_reads`)."""
     from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.growth.growth_loop import G9_BLOCK
     from snn_data_lake.instruments.g9_arms import CONTROL_MODULES
     from snn_data_lake.instruments.growth_confirm import return_signals
     from snn_data_lake.substrate import home
@@ -427,6 +437,8 @@ def run_row(order, arm, *, seed=0, timeout=1200, twins=()):
         brain = make_brain(seed=seed, persist=True)
         try:
             widths = [pool_width_row(brain.reservoir)]
+            if seed >= G9_BLOCK[0]:  # its seeds hold a limited count of batches
+                arm.check_batches(brain, order)
             for pid in order:
                 arm.teach(brain, pid)
                 arm.sleep(brain)
@@ -492,7 +504,7 @@ def fresh_read(order, seed, saved, silence=None, control=None, twins=()):
     try:
         width = pool_width_row(brain.reservoir)
         void = None if brain._r2_fault is None else f"E_RET_VOID_R2: {brain._r2_fault}"
-        void = void or eret_pool_void({k: saved[k] for k in ("n", "params")}, brain)
+        void = void or eret_pool_void({k: saved[k] for k in ("n", "params", "inputs")}, brain)
         if void is None:
             booted = state_binding(brain)
             if booted != {k: saved[k] for k in booted}:

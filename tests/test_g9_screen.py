@@ -163,7 +163,7 @@ def test_an_a0_row_whose_silenced_read_was_refused_is_void(monkeypatch):
         reads = [{"right": 48, "n": 48}]
         return {"void": None, "return_signals": 0, "reads": reads, "silenced_reads": [off]}
 
-    monkeypatch.setattr(g9_recut_run, "learning_off", lambda digest, read: ["GOAL"])
+    monkeypatch.setattr(g9_recut_run, "learning_off", lambda digest, read: (["GOAL"], []))
     monkeypatch.setattr(g9_recut_run, "run_row", run_row)
     row = sc.run_arm(9900, "c1d", "A0", 1)
     assert row["void"].startswith("G9_SILENCED_READ_REFUSED") and row["solved"]
@@ -183,7 +183,7 @@ def test_the_first_answers_are_those_of_the_first_attempt(monkeypatch):
         arm.taught.append({"unit_ids": [7]})
         return {"void": "planted", "return_signals": 0}
 
-    monkeypatch.setattr(g9_recut_run, "learning_off", lambda digest, read: next(answers))
+    monkeypatch.setattr(g9_recut_run, "learning_off", lambda digest, read: (next(answers), []))
     monkeypatch.setattr(g9_recut_run, "run_row", run_row)
     assert sc.run_arm(9900, "c1d", "A0", 1)["first_answers"] == ["GOAL"]
 
@@ -206,7 +206,7 @@ def test_a_non_fixture_seeds_poses_pass_the_arms_own_checks():
     """9900 is a fixture seed, where those checks are off (reviewer D). Posed here, never taught."""
     from snn_data_lake.readout.taught_problems import resolve
 
-    seed = 9899  # constructed, outside every proposed block
+    seed = 672000  # G9's block, tests only: never claimed for a run
     pose = sc.pose_for("c1d", seed, 1)
     with home.throwaway_home():
         brain = make_brain(seed=seed, persist=True)
@@ -341,6 +341,23 @@ def test_a_seed_runs_every_arm_and_a5_takes_a0s_size(monkeypatch):
     assert rows[-1]["void"].startswith("G9_A5_UNSIZED")
 
 
+def test_the_drive_share_counts_the_winning_labels_lines():
+    """S2's condition 4: of the lines that spoke for the answer, how many carry 95% of its drive."""
+    from snn_data_lake.readout.event_code import EventCodeLearner
+
+    learner = EventCodeLearner(["A", "B"], 5, seed=0)
+    for neuron, w in zip(learner.neurons, ([9.0, 9.0, -1.0, 0.5, 90.0], [1.0] * 5), strict=True):
+        neuron.w[:] = w
+    with sc.drive_lines() as lines:
+        learner.respond([1.0, 1.0, 1.0, 1.0, 0.0])  # A wins; its heaviest line is silent
+        learner.respond([0.0, 0.0, 1.0, 1.0, 0.0])  # B wins on two equal lines
+    (a, b) = lines
+    assert (a["spoke"], a["lines95"]) == (4, 3) and (b["spoke"], b["lines95"]) == (2, 2)
+    assert a["effective"] == pytest.approx(19.5**2 / 163.25) and b["effective"] == pytest.approx(2)
+    learner.respond([1.0] * 5)
+    assert len(lines) == 2  # only while open
+
+
 def test_a_real_arm_keeps_its_first_answers_and_every_check():
     """One epoch an attempt: the pipeline only, not a score."""
     row = sc.run_arm(9900, "c1d", "A0", 1)
@@ -350,3 +367,5 @@ def test_a_real_arm_keeps_its_first_answers_and_every_check():
     # 12 held-out texts: asked once after the first attempt, in 4 passes at the end
     assert 4 * len(row["first_answers"]) == row["read"]["n"] == row["silenced"]["n"] == 48
     assert row["solved"] == (row["read"]["right"] == row["read"]["n"])
+    assert len(row["drive_lines"]) == 12  # one held-out text each, after the last attempt
+    assert all(0 < x["lines95"] <= x["spoke"] <= 256 for x in row["drive_lines"])

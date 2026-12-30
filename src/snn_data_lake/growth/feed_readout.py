@@ -1064,8 +1064,7 @@ RESERVOIR_READ_SITES = {
     ),
     "instruments/g9_recut_run.py::_Planted.__init__": "self-check stand-in: holds a pool; not live",
     "instruments/g9_recut_run.py::fresh_read": "G9 re-cut driver, fresh process: width row; not live",
-    "instruments/g9_recut_run.py::learning_digest": "G9 re-cut driver: size + params; not live",
-    "instruments/g9_recut_run.py::pool_binding": "G9 re-cut driver: size + params; not live",
+    "instruments/g9_recut_run.py::pool_binding": "G9 re-cut driver: size, params, inputs; not live",
     "instruments/g9_recut_run.py::run_row": "G9 re-cut driver on a throwaway home: width rows; not live",
     "growth/pairs_group.py::pairs_factory": (
         "feed law: draws each new unit's feed column from the pool's units; reads no line; no held items"
