@@ -204,6 +204,9 @@ LABEL_READS = {
         "ServedGrowthAdapter._fill": OPEN,
         "MemoryGrowthAdapter._taught_episodes": OPEN,
     },
+    "growth/grower.py": {
+        "_held_lessons_refusal": "the lessons as bound against the seed's own; judges no answer",
+    },
     "growth/set_steps.py": {"check_real": OPEN},
     "readout/posed_problem.py": {
         "PosedActor.newest_label": "the rule itself",

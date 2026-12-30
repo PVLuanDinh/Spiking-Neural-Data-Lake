@@ -1507,6 +1507,9 @@ LESSON_LIMIT = "lesson limit reached"
 TRIALS_DISCARDED = "trials discarded, too few failed exams on record"
 #: `attempt_first` while problems are held: its trial was discarded, so nothing was taught and nothing may grow
 FIRST_DISCARDED = "the first attempt's trial was discarded"
+#: ... and so often for a lost held item that the problem gets no further one (reviewers E and B)
+FIRST_REFUSED = "the first attempt lost a held item three times"
+FIRST_REFUSALS = 3
 
 
 def level_passed(rights, fifth=False):
@@ -2234,10 +2237,12 @@ class GrowthLoop:
             return self._run_presized(rec)
         if self.attempt_first and rec.attempts == 0 and not self.exam:
             _check_stop_rule(self.learner, self.stop_rule)
+            if self._first_refused():
+                return self._paused(FIRST_REFUSED)
             if self._attempt():
                 return self.ledger.ledger(self.problem_id)
             if self.ledger.ledger(self.problem_id).attempts == 0:  # the next run tries again
-                return self._paused(FIRST_DISCARDED)
+                return self._paused(FIRST_REFUSED if self._first_refused() else FIRST_DISCARDED)
             if self.stop:
                 return self._paused()
         idle = 0
@@ -2409,6 +2414,14 @@ class GrowthLoop:
         if self.band_reads:
             row["band_read"] = dict(self.band_reads[-1])
         return row
+
+    def _first_refused(self):
+        """Before any attempt row: were FIRST_REFUSALS first attempts refused for a lost held item?"""
+        from snn_data_lake.growth.grower import TRIAL_KIND
+
+        rows = (r for r in self.ledger.events() if r.get("kind") == TRIAL_KIND)
+        lost = [r for r in rows if r["problem_id"] == self.problem_id and r["lost"]]
+        return len(lost) >= FIRST_REFUSALS
 
     def _paused(self, reason=None):
         report, rec = self._report(), self.ledger.ledger(self.problem_id)
@@ -3282,21 +3295,29 @@ class CanonicalGrowthAdapter:
         )
 
     def held_items_many(self, held, full):
-        """`held_items_of` for `held` [(problem id, seed)] in one limited check. Left out, and then read
-        one by one in full: a problem made of others, and one whose actor's own seed is another. {}
-        where that check is off."""
+        """`held_items_of` for `held` [(problem id, seed)] in one limited check, the groups of two answers
+        in a second one (2026-12-29). Left out, and then read one by one in full: any other problem made of
+        others, and one whose actor's own seed is another. {} where that check is off."""
         binding, _ = self._require_engine()
         owner = binding["owner"]
         if owner._g9_saved is None:
             return {}
         actors = {**owner._g9_actors, **self._registry(owner)}
-        plain = [
-            p
-            for p, seed in held
-            if "composite" not in actors[p].factory and actors[p].factory["seed"] == seed
-        ]
-        read = owner._g9_saved_outputs(actors, plain, full=full) if plain else {}
-        return {p: right for p, (_, right) in read.items()}
+        same = [p for p, seed in held if actors[p].factory["seed"] == seed]
+        plain = [p for p in same if "composite" not in actors[p].factory]
+        # a brain of groups alone (web facts) has its full reads too: the empty check counts them
+        read = owner._g9_saved_outputs(actors, plain, full=full if plain else bool(full))
+        groups = [p for p in same if p not in plain]
+        # where the problems were read in full, so are the groups (rule (f))
+        every = bool(full and owner._g9_saved.last["full"])
+        heard = owner._g9_group_outputs(actors, groups, full=every, own=True)
+        return {p: right for p, (_, right) in read.items()} | {
+            p: tuple(
+                answer == actors[p].newest_label(ep)
+                for (answer, _), ep in zip(items, actors[p].first_round(), strict=True)
+            )
+            for p, items in heard.items()
+        }
 
     def saved_reads(self, committed):
         """The limited check's full reads: after a commit, else before the problem's end is written."""

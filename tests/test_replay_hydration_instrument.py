@@ -7,6 +7,7 @@ import json
 import math
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -544,6 +545,17 @@ def test_real_cursor_red_reaches_sleep_redo_with_a_valid_prefix_binding(tmp_path
     assert red["cursor_probe"]["saved_cursor"] != red["cursor_probe"]["mutated_cursor"]
     assert not rh.records_equal(red, arms["twin_K1"])
     assert not cause or cause.endswith("R2 sleep redo digest/progress mismatch"), cause
+
+
+@pytest.mark.parametrize("role", ["O_cursor", "O_sleepskip"])
+def test_a_home_with_taught_problems_is_refused_by_name(monkeypatch, role):
+    from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner as Learner
+
+    monkeypatch.setattr(Learner, "hydrate", Learner.hydrate)  # put back at the end
+    rh._patch_restore(role)
+    rows = iter([_ev("teach", 1), {**_ev("teach", 2), "kind": "posed_problem"}])
+    with pytest.raises(ValueError, match="REPLAY_POSED_ROW"):
+        Learner.hydrate(SimpleNamespace(_cursor=None), rows, receipt=b"{}")
 
 
 def test_cursor_prefix_binding_refusal_never_counts_as_a_successful_red():

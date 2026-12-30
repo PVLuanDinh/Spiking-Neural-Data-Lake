@@ -132,7 +132,7 @@ def test_live_edges_are_the_old_triples_on_born_joined_autapse_and_delayed_table
     pool = _born()
     _assert_edges_equal(pool)
     for i, sign in enumerate((1, 1, -1, 1)):
-        pool.join(sign, 500 + i, rp.w_in(rp.DEV_SEED, pool.n + 1)[pool.n])
+        pool.join(sign, 500 + i, rp.w_in(rp.DEV_SEED, pool.n + 1)[pool.n], coin=True)
         _assert_edges_equal(pool)
     from snn_data_lake.engine import brain as B
 

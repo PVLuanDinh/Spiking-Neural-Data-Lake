@@ -1402,7 +1402,9 @@ def _born(cls=None, form="carried", window=0, **host):
 def _join_to(pool, n, seed=JOIN_SEED):
     """Join units pool.n..n-1, each with its COL sign, seed + N and w_in's row N."""
     encoder = rp.w_in(rp.DEV_SEED, n)
-    records = [pool.join(_col_sign(j - rp.N), seed + j, encoder[j]) for j in range(pool.n, n)]
+    records = [
+        pool.join(_col_sign(j - rp.N), seed + j, encoder[j], coin=True) for j in range(pool.n, n)
+    ]
     return pool, records
 
 
@@ -1450,7 +1452,7 @@ def _new_unit_out_degree(cls, seeds):
     counts = []
     for seed in seeds:
         pool = copy.deepcopy(born)
-        pool.join(1, seed, rp.w_in(rp.DEV_SEED, rp.N + 1)[rp.N])
+        pool.join(1, seed, rp.w_in(rp.DEV_SEED, rp.N + 1)[rp.N], coin=True)
         counts.append(int(np.count_nonzero(pool.pre[: rp.N] == rp.N)))
     return statistics.fmean(counts)
 
@@ -1478,7 +1480,9 @@ def test_join_row_n_follows_the_declared_stream(n):
     signed (joined) unit, self included, takes s_pre * |U(-w, w)|. Old weights never move."""
     pool, _ = _join_to(_born(), n - 1)
     before = pool.w.copy()
-    record = pool.join(_col_sign(n - 1 - rp.N), JOIN_SEED + n - 1, rp.w_in(rp.DEV_SEED, n)[n - 1])
+    record = pool.join(
+        _col_sign(n - 1 - rp.N), JOIN_SEED + n - 1, rp.w_in(rp.DEV_SEED, n)[n - 1], coin=True
+    )
     stream = rp.join_stream(JOIN_SEED + n - 1, n - 1)
     pairs = [
         (stream.randrange(n), stream.uniform(-TUNED["w"], TUNED["w"])) for _ in range(TUNED["k"])
@@ -1525,7 +1529,7 @@ def test_join_carries_carriers_bytewise():
     v, s, acc = pool.v.copy(), pool.s.copy(), pool.acc.copy()
     arrays = {key: a.copy() for key, a in pool._kt.state.arrays.items()}
     tick, count = pool._kt.tick_index, pool.count
-    pool.join(-1, JOIN_SEED, rp.w_in(rp.DEV_SEED, rp.N + 1)[rp.N])
+    pool.join(-1, JOIN_SEED, rp.w_in(rp.DEV_SEED, rp.N + 1)[rp.N], coin=True)
     assert np.array_equal(pool.v[: rp.N], v) and pool.v[rp.N] == 0
     assert np.array_equal(pool.s[: rp.N], s) and not pool.s[rp.N]
     assert np.array_equal(pool.acc[: rp.N], acc) and pool.acc[rp.N] == 0
@@ -1542,7 +1546,7 @@ def test_join_carries_carriers_bytewise():
 def test_undeclared_write_still_reds_freeze_after_join():
     pool = _born()
     assert pool.frozen()
-    record = pool.join(1, JOIN_SEED, rp.w_in(rp.DEV_SEED, rp.N + 1)[rp.N])
+    record = pool.join(1, JOIN_SEED, rp.w_in(rp.DEV_SEED, rp.N + 1)[rp.N], coin=True)
     assert pool.frozen() and record["boundary"] == pool.boundary == pool.params_fingerprint()
     pool.w[0, 0] += 1.0  # an undeclared write, no join, no re-boundary
     assert pool.frozen() is False
@@ -1562,11 +1566,11 @@ def test_join_refuses_an_unsigned_unit_a_wrong_encoder_row_and_a_lesioned_pool()
     row = rp.w_in(rp.DEV_SEED, rp.N + 1)[rp.N]
     for sign in (0, 2):
         with pytest.raises(ValueError, match="REFUSED"):
-            _born().join(sign, JOIN_SEED, row)
+            _born().join(sign, JOIN_SEED, row, coin=True)
     with pytest.raises(ValueError, match="REFUSED"):
-        _born().join(1, JOIN_SEED, row[:-1])
+        _born().join(1, JOIN_SEED, row[:-1], coin=True)
     with pytest.raises(ValueError, match="REFUSED"):
-        _born(form="front_end").join(1, JOIN_SEED, row)  # window 0: lesioned at birth
+        _born(form="front_end").join(1, JOIN_SEED, row, coin=True)  # window 0: lesioned at birth
 
 
 class _UnseededJoin(rp.KernelLsmPool):
@@ -1659,7 +1663,7 @@ def test_r_exact_the_coins_expected_count_is_the_drawing_laws(n, _grown):
     def gap(cls, sign):
         pool = _grown[cls, n]
         m = _m_test(pool, sign)
-        record = pool.draw_join(sign, 7, rp.w_in(rp.DEV_SEED, n)[n - 1])
+        record = pool.draw_join(sign, 7, rp.w_in(rp.DEV_SEED, n)[n - 1], coin=True)
         return m, record, abs(m * record["coin_p"] - (n - 1) * k / n)
 
     for sign in (1, -1):
@@ -1683,7 +1687,9 @@ def test_r_sampled_the_coin_keeps_the_law_over_256_seeds(n, _grown):
     def mean_out(cls):
         pool = _grown[cls, n]
         row = rp.w_in(rp.DEV_SEED, n)[n - 1]
-        return statistics.fmean(len(pool.draw_join(1, s, row)["retargeted"]) for s in LAW_SEEDS)
+        return statistics.fmean(
+            len(pool.draw_join(1, s, row, coin=True)["retargeted"]) for s in LAW_SEEDS
+        )
 
     fresh = statistics.fmean(
         np.count_nonzero(rp._lsm_draw(s, n, k, TUNED["w"])[1][: n - 1] == n - 1) for s in LAW_SEEDS
@@ -1704,7 +1710,7 @@ def test_r_replay_a_row_with_another_matched_count_is_refused_and_rows_rebuild_b
     for r in records:
         rebuilt.apply_join(r)
     assert np.array_equal(rebuilt.pre, pool.pre) and np.array_equal(rebuilt.w, pool.w)
-    row = pool.draw_join(1, 3, rp.w_in(rp.DEV_SEED, pool.n + 1)[pool.n])
+    row = pool.draw_join(1, 3, rp.w_in(rp.DEV_SEED, pool.n + 1)[pool.n], coin=True)
     with pytest.raises(ValueError, match="matched count"):
         copy.deepcopy(pool).apply_join(dict(row, matched=row["matched"] + 1))
 
@@ -1716,14 +1722,14 @@ def test_a_zero_match_join_is_named_not_law_met_and_replays_bytewise():
     born = _born()
     born.w = np.abs(born.w)  # every entry +, so a - join matches none
     pool = copy.deepcopy(born)
-    row = pool.join(-1, 11, rp.w_in(rp.DEV_SEED, rp.N + 1)[rp.N])
+    row = pool.join(-1, 11, rp.w_in(rp.DEV_SEED, rp.N + 1)[rp.N], coin=True)
     assert row["matched"] == 0 and row["coin_p"] == 0.0 and row["retargeted"] == []
     assert row["law_met"] is False and row["coin_reason"] == "no_matched_entries"
     rebuilt = copy.deepcopy(born)
     rebuilt.apply_join(row)
     assert np.array_equal(rebuilt.pre, pool.pre) and np.array_equal(rebuilt.w, pool.w)
     assert rebuilt.params_fingerprint() == pool.params_fingerprint()
-    matched = _born().draw_join(1, 11, rp.w_in(rp.DEV_SEED, rp.N + 1)[rp.N])
+    matched = _born().draw_join(1, 11, rp.w_in(rp.DEV_SEED, rp.N + 1)[rp.N], coin=True)
     assert matched["law_met"] is True and "coin_reason" not in matched
 
 

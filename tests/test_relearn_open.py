@@ -179,7 +179,8 @@ def test_another_wrong_answer_than_on_record_refuses_it_once(monkeypatch, what):
             made.close()
 
 
-def test_units_that_joined_after_the_last_good_save_join_without_their_reader(monkeypatch):
+@pytest.mark.parametrize("moved", [False, True])
+def test_units_that_joined_after_the_last_good_save_join_without_their_reader(monkeypatch, moved):
     """The start used to stop altogether here (SHARED_ADMIT_REPLAY_OWNER_REFUSED)."""
     small._small(monkeypatch)
     _tuned(monkeypatch)
@@ -211,6 +212,36 @@ def test_units_that_joined_after_the_last_good_save_join_without_their_reader(mo
                 assert now["units"] == people["units"] and now["scopes"] == people["scopes"]
                 assert now["learned"]["rows"] == people["learned"]["rows"]
                 assert small._answers(made, ONE) == one
+                # reviewer F: an error before the row takes the new return weights out again
+                before = made._relearn_state()
+                assert now["learned"]["weights"] != people["learned"]["weights"]
+                real = Brain._g9_mark_append
+
+                def failing(self, value):
+                    if value["op"] == "relearn":
+                        assert self._relearn_state() != before
+                        raise OSError("the disk")
+                    return real(self, value)
+
+                with m.context() as at, pytest.raises(OSError, match="the disk"):
+                    at.setattr(Brain, "_g9_mark_append", failing)
+                    made.relearn_posed(TWO)
+                assert made._relearn_state() == before and list(made._g9_refused) == [TWO]
+                if moved:  # ONE answers otherwise beside the new return weights
+                    read, asked = Brain.held_output_record, []
+
+                    def other(self, pid, *a, **k):
+                        asked.append(pid)
+                        out = read(self, pid, *a, **k)
+                        return {**out, "digest": "another"} if len(asked) == 2 else out
+
+                    m.setattr(Brain, "held_output_record", other)
+                    with pytest.raises(pp.PosedRefused, match="RELEARN_FAILED"):
+                        made.relearn_posed(TWO)
+                    row = _rows(TWO)[-1]
+                    assert asked == [ONE, ONE] and row["groups"] == [ONE]
+                    assert row["why"] == "RELEARN_HEARD" and made._relearn_state() == before
+                    return
                 made.relearn_posed(TWO)
                 assert made._g9_population.state() == people
                 assert _state(made._g9_actors[TWO]) == was
@@ -227,7 +258,7 @@ def _back(made, kept, pid):
     _tamper_behaviour(pid)
 
 
-@pytest.mark.parametrize("then", ["nothing", "another lesson", "a recorded refusal"])
+@pytest.mark.parametrize("then", ["nothing", "more units", "another lesson", "a recorded refusal"])
 def test_an_old_save_from_before_the_units_and_the_solve(monkeypatch, then):
     """Reviewer B: the solved problem's own return weights are in no save, so they come from its
     lessons. Another problem that was taught beside those units still stops the whole start."""
@@ -238,7 +269,10 @@ def test_an_old_save_from_before_the_units_and_the_solve(monkeypatch, then):
         sh.mark(made.grower.ledger)
         try:
             with monkeypatch.context() as m:
-                _exams(m, {ONE: 9, TWO: 9, THREE: 9})
+                units = (
+                    27 if then == "more units" else 9
+                )  # D: later rows name the first batch again
+                _exams(m, {ONE: 9, TWO: units, THREE: 9})
                 sh.teach(made, ONE, SEED)
                 if then == "another lesson":
                     sh.pose(made, THREE, SEED)
@@ -266,7 +300,7 @@ def test_an_old_save_from_before_the_units_and_the_solve(monkeypatch, then):
 
                     m.setattr(Brain, "_g9_replay_event", recorded)
                 made = gc.make(SEED)
-                if then != "nothing":
+                if then in ("another lesson", "a recorded refusal"):
                     said = {
                         "another lesson": "SHARED_ADMIT_REPLAY_OWNER_REFUSED",
                         "a recorded refusal": "a shared admit row after the recorded refusal",
@@ -276,6 +310,7 @@ def test_an_old_save_from_before_the_units_and_the_solve(monkeypatch, then):
                 assert made._r2_fault is None and list(made._g9_refused) == [TWO]
                 m.setattr(pp, "relearn_check", lambda *_: (8, 0))  # its verdict was set by the test
                 row = made.relearn_posed(TWO)
+                assert _ops(TWO).count("admit") == units // 9
                 assert "open" not in row and row["same_as_solved"] and row["not_asked"] == []
                 assert made._g9_actors[TWO]._learner_mark() == was
                 assert made._g9_population.state() == people
@@ -347,6 +382,27 @@ def test_a_problem_solved_with_another_one_s_units_comes_back(brain, monkeypatch
         assert after._g9_actors[old]._learner_mark() == mark
     finally:
         after.close()
+
+
+def test_a_later_solve_row_resets_no_return_weight_that_was_frozen_before(brain):  # noqa: F811
+    """A solve row names every unit that fires on its texts, also units of the problem that is
+    learned again. Today's weights of those may lack its last lessons."""
+    first = sets.OLD[0]
+    own = set(sets._units(brain, first))
+    later = [v for p in sets.OLD[1:] for v in _rows(p) if v["op"] == "solved"]
+    assert any(own & set(v["frozen"]) for v in later)
+    today = brain._g9_population.state()
+    want = [
+        w
+        for r, w in zip(today["learned"]["rows"], today["learned"]["weights"], strict=True)
+        if r["target"] in own
+    ]
+    today["learned"]["weights"] = [w / 2 for w in today["learned"]["weights"]]
+    stand = brain._relearn_stand_in(brain._g9_birth_records())
+    stand._relearn_lessons(first, brain._relearn_rows(first), today)
+    back = stand._g9_population.learned
+    got = [w for r, w in zip(back.rows, back.weights, strict=True) if r["target"] in own]
+    assert got == want and want
 
 
 def test_a_kept_set_without_its_solve_row_comes_back_and_is_solved(brain, monkeypatch):  # noqa: F811

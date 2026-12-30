@@ -1,0 +1,36 @@
+stability tuned saturated: median 0.3125
+stability tuned silent: median 0.4980
+stability tuned wake_saturated: median 0.0078
+stability tuned block_drift: median 0.0028
+stability tuned wake_rate: median 0.1772
+stability tuned repeat_hamming: median 0.0003
+stability tuned: zero-input rate >= 1% at tick 200 on seeds []
+stability tuned: wake saturated > 0.10 on seeds []
+stability w1 saturated: median 0.3066
+stability w1 silent: median 0.4883
+stability w1 wake_saturated: median 0.0078
+stability w1 block_drift: median 0.0024
+stability w1 wake_rate: median 0.1954
+stability w1 repeat_hamming: median 0.0004
+stability w1: zero-input rate >= 1% at tick 200 on seeds []
+stability w1: wake saturated > 0.10 on seeds []
+stability w1: usable
+stability w15 saturated: median 0.2969  [report only]
+stability w15 silent: median 0.4844  [report only]
+stability w15 wake_saturated: median 0.0215  [report only]
+stability w15 block_drift: median 0.0026  [report only]
+stability w15 wake_rate: median 0.2308  [report only]
+stability w15 repeat_hamming: median 0.0007  [report only]
+stability w15: zero-input rate >= 1% at tick 200 on seeds [49081, 49083, 49084, 49085, 49086, 49087, 49088, 49089, 49091, 49092, 49093, 49094, 49095, 49096, 49097, 49098, 49099, 49100, 49101, 49102, 49103, 49104, 49106, 49107, 49108, 49109, 49110, 49111, 49112, 49113, 49114, 49115, 49116, 49118, 49119, 49120, 49121, 49122, 49123, 49124, 49125, 49127, 49128, 49129, 49130, 49131, 49132, 49133, 49134, 49135, 49136, 49137, 49138, 49139, 49141, 49142]  [report only]
+stability w15: wake saturated > 0.10 on seeds []  [report only]
+stability w15: UNUSABLE (runaway)  [report only]
+stability w20 saturated: median 0.2910  [report only]
+stability w20 silent: median 0.4805  [report only]
+stability w20 wake_saturated: median 0.0430  [report only]
+stability w20 block_drift: median 0.0025  [report only]
+stability w20 wake_rate: median 0.2621  [report only]
+stability w20 repeat_hamming: median 0.0011  [report only]
+stability w20: zero-input rate >= 1% at tick 200 on seeds [49081, 49083, 49084, 49085, 49086, 49087, 49088, 49089, 49090, 49091, 49092, 49093, 49094, 49095, 49096, 49097, 49098, 49099, 49100, 49101, 49102, 49103, 49104, 49105, 49106, 49107, 49108, 49109, 49110, 49111, 49112, 49113, 49114, 49115, 49116, 49117, 49118, 49119, 49120, 49121, 49122, 49123, 49124, 49125, 49126, 49127, 49128, 49129, 49130, 49131, 49132, 49133, 49134, 49135, 49136, 49137, 49138, 49139, 49140, 49141, 49142]  [report only]
+stability w20: wake saturated > 0.10 on seeds [49085, 49142]  [report only]
+stability w20: UNUSABLE (runaway)  [report only]
+VERDICT: W1 USABLE AT 256 ON THESE STREAMS (N 256, k 8, fixture multi + wake streams, constant threshold)

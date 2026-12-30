@@ -495,6 +495,8 @@ class NightlySkills:
         self._exemplars = {}  # name -> [<=150 signature vectors] (the router build set)
         self._router_order = []  # consolidation order (band alignment across reloads)
         self._pending = {}  # name -> raw npz dict, applied when the domain is built
+        self._left_out = set()  # names whose record stays as saved, not used in this process
+        self._unrouted = []  # names in the saved router order whose exemplars could not be read
         self.meta = SpikingCuriosityDrive(seed=self.seed)
         self._curio_log = []  # bounded chronological [(name, error)] -> drive replay
         self._last = {}  # name -> last cycle studied (staleness guard)
@@ -605,8 +607,8 @@ class NightlySkills:
         persisted readout state, and prepare the bounded open-world discovery pool."""
         if self._domains is not None:
             return self._domains
-        cmudict, _ = load_cmudict()
-        words, _ = load_text()
+        cmudict, no_dict = load_cmudict()
+        words, no_text = load_text()
         doms = {}
         doms["language"] = Domain(
             "language",
@@ -638,16 +640,20 @@ class NightlySkills:
             )
         except Exception as exc:  # KB dataset unavailable -> a 3-domain night, not a crash
             _say(f"[nightly-skills] world-kb domain unavailable ({exc!r}); 3-domain night")
+        self._domains = {}
         for name, d in doms.items():
-            z = self._pending.pop(name, None)
-            if z is not None:
-                try:
-                    self._restore_domain(name, d, z)
-                except Exception as exc:
-                    _say(f"[nightly-skills] restore of '{name}' skipped ({exc!r})")
-        self._domains = doms
+            small = no_dict or no_text if name == "language" else getattr(d, "offline", False)
+            if not self._restored(name, d, small):
+                if small or not isinstance(d, _NightKB):
+                    continue
+                # The real KB is here and the saved table is of another one (the built-in facts, say):
+                # this KB is learned beside it, under a name of its own.
+                d.name = name = f"{name}-{d.n_ent}"
+                if not self._restored(name, d, small):
+                    continue
+            self._domains[name] = d
         self._build_ow_pool()
-        return doms
+        return self._domains
 
     def _build_ow_pool(self):
         """A bounded, deterministic mixed unlabeled pool for the nightly discovery sub-step: slices
@@ -663,9 +669,10 @@ class NightlySkills:
         for name in ("language", "math", "physics"):
             if name in self._domains:
                 take(self._domains[name].train, name)
-        if "world-kb" in self._domains:
-            for c, nx in self._domains["world-kb"].test[:200]:
-                pool.append((c, nx, "world-kb"))
+        for d in self._domains.values():
+            if isinstance(d, _NightKB):
+                for c, nx in d.test[:200]:
+                    pool.append((c, nx, "world-kb"))
         from snn_data_lake.faculties.open_world_loop import dna_stream
 
         take(dna_stream(n=800, ctx=self.ctx, seed=self.seed), "dna")
@@ -673,9 +680,26 @@ class NightlySkills:
         self._ow_pool = pool
 
     # ------------------------------------------------------------------ persistence
-    def _restore_domain(self, name, d, z):
-        """Overwrite a freshly-built domain's readout with the persisted learned state (shape-guarded:
-        a drifted corpus/vocab means the persisted head no longer fits and is skipped, honestly)."""
+    def _restored(self, name, d, small=False):
+        """Whether this process may study `d` as skill `name` and save it: nothing is saved under that
+        name, or `d` now holds what was saved. On False the caller leaves the skill out, so save()
+        never writes over a learned skill that could not be read back; it loads again once it fits."""
+        try:
+            z = self._pending.pop(name, None) or _load_arrays(_skill_state(name))
+            if z is not None:
+                self._restore_domain(name, d, z, small)
+                if name not in self._exemplars:  # load() never named it: save() keeps these too
+                    self._exemplars[name] = z.get("exemplars", np.zeros(0)).tolist()
+            return True
+        except Exception as exc:
+            _say(f"[nightly-skills] '{name}' stays as saved, left out of this process ({exc!r})")
+            self._left_out.add(name)
+            return False
+
+    def _restore_domain(self, name, d, z, small=False):
+        """Overwrite a freshly-built domain's readout with the persisted learned state. Raises before
+        touching it when the state doesn't fit: another shape, or (`small`: this process has only the
+        built-in sample, whose tables have the same shape) learned from another stream."""
         if isinstance(d, _NightKB):
             if z["E"].shape != d.model.E.shape or z["R"].shape != d.model.R.shape:
                 raise ValueError(f"world-kb factor shape drift {z['E'].shape} vs {d.model.E.shape}")
@@ -688,6 +712,8 @@ class NightlySkills:
             s = d.slda
             if z["W"].shape != s.W.shape or z["ZZt"].shape != s.ZZt.shape or int(z["V"]) != d.V:
                 raise ValueError(f"'{name}' SLDA shape drift {z['W'].shape} vs {s.W.shape}")
+            if small and float(z["baseline"]) != d.baseline:
+                raise ValueError(f"'{name}' was learned from another text than the built-in sample")
             s.W = np.asarray(z["W"], dtype=np.float64)
             s.b = np.asarray(z["b"], dtype=np.float64)
             s.sum_c = np.asarray(z["sum_c"], dtype=np.float64)
@@ -696,7 +722,6 @@ class NightlySkills:
             d.pos = int(z["pos"])
         d.competence = float(z["competence"])
         d.visits = int(z["visits"])
-        d.baseline = float(z["baseline"])
         d.registered = bool(int(z["registered"]))
 
     def save(self):
@@ -776,7 +801,8 @@ class NightlySkills:
             "cycle": int(self._cycle),
             "last": {k: int(v) for k, v in self._last.items()},
             "curio_log": [[n, float(e)] for n, e in self._curio_log],
-            "router_order": list(self._router_order),
+            "router_order": self._router_order
+            + [n for n in self._unrouted if n not in self._router_order],
             "domains": doms,
             "autotelic": {
                 "labels": {f"{s},{g}": int(a) for (s, g), a in self._auto_labels.items()},
@@ -819,6 +845,19 @@ class NightlySkills:
         made structural instead: an already-open index is dropped first, so the rebuild below is
         appending into an empty file no matter who calls load(). The drop is a no-op on the boot
         path, where there is nothing to drop."""
+        # before the summary: without one, or with a damaged one, save() would write over this too
+        try:
+            z = _load_arrays(_skill_state("open_world"))
+            if z is not None and not len(z["dids"]) == len(z["cents"]) == len(z["counts"]):
+                raise ValueError("its lists are not of one length")
+            if z is not None:
+                int(z["pos"])
+            self._pending_ow = z
+        except Exception as exc:  # no discovery in this process, so save() can't write over it
+            _say(f"[nightly-skills] skills/open_world.npz stays as saved, not loaded: {exc!r}")
+            self._pending_ow = None
+            self._ow_batch = 0
+            self._left_out.add("open_world")
         st = load_state(_STATE_JSON)
         if st is None:
             return
@@ -842,7 +881,6 @@ class NightlySkills:
         self._skill_ids.update({k: int(v) for k, v in st.get("skill_ids", {}).items()})
         self._spawned_dids = set(int(x) for x in st.get("spawned_dids", []))
         self._pending = {}
-        self._pending_ow = _load_arrays(_skill_state("open_world"))
         # Names come from the summary's saved domains, not the fixed seed roster, so a discovered-N
         # skill's readout is found. The open-world dids are added too: a
         # crash after save()'s array writes but before its summary write leaves a spawned domain's
@@ -850,15 +888,13 @@ class NightlySkills:
         names = set(st.get("domains", {}))
         if self._pending_ow is not None:
             names |= {f"discovered-{int(did)}" for did in self._pending_ow["dids"].tolist()}
-        legacy = _legacy_skill_names() - names
-        for name in sorted(names | legacy):
+        for name in sorted(names | _legacy_skill_names()):
             try:
                 z = _load_arrays(_skill_state(name))
             except Exception as exc:
-                if name not in legacy:
-                    raise
-                # a stray legacy file (unreadable, or a name the lake refuses) skips itself only
-                _say(f"legacy skills/{name}.npz not imported: {exc!r}")
+                # an unreadable one skips itself only; `_restored` keeps it from being written over
+                _say(f"skills/{name}.npz not loaded: {exc!r}")
+                self._left_out.add(name)
                 continue
             if z is None:
                 continue
@@ -868,7 +904,9 @@ class NightlySkills:
                 # ndarray.tolist(), not a per-element float() loop over a (150, 64) array (P7).
                 # float64 -> python float is exact, so this is the identical nested list.
                 self._exemplars[name] = ex.tolist()
-        order = [n for n in st.get("router_order", []) if self._exemplars.get(n)]
+        saved = st.get("router_order", [])
+        order = [n for n in saved if self._exemplars.get(n)]
+        self._unrouted = [n for n in saved if not self._exemplars.get(n)]
         if order:
             self._router_order = order
             if self._lake is not None:  # re-entrant load(): drop the open index so the rebuild
@@ -929,13 +967,7 @@ class NightlySkills:
         labs = [x[2] for x in items]
         # majority hidden label -> a human-readable tag for the report (NEVER used to route)
         dom.discovered_as = max(set(labs), key=labs.count) if labs else "?"
-        z = self._pending.pop(dom.name, None)
-        if z is not None:  # a persisted readout for this skill exists -> restore, shape-guarded
-            try:
-                self._restore_domain(dom.name, dom, z)
-            except Exception as exc:
-                _say(f"[nightly-skills] restore of '{dom.name}' skipped ({exc!r})")
-        return dom
+        return dom if self._restored(dom.name, dom) else None
 
     def _ow_step(self):
         """One bounded open-world discovery sub-step: feed the next batch of the mixed unlabeled
@@ -1048,6 +1080,8 @@ class NightlySkills:
             self.save()
         except Exception as exc:
             errors.append(f"save: {exc!r}")
+        if self._left_out:
+            out["left_out"] = sorted(self._left_out)
         if errors:
             out["errors"] = errors
         return out

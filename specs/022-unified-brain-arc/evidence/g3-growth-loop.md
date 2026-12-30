@@ -2130,6 +2130,23 @@ not carry over.
 
 Signed, (p) 12: reviewer A and reviewer B, 2026-12-26, on 38d939b43, with their edits put in above (points 5 and 6).
 
+*Dated line, 2026-12-29 (ruled by reviewers A and B, 02:28Z; `word-sets-DESIGN-1229-r2-signed.md`, 44a08663793f, sections 4
+and 6):* a unit on three or more word places can fire before all its words are there once a text has six or more words,
+because the first words together are stronger than all are at the end. It concerns every source that builds this unit:
+`column.v1`, `column.v2`, their twins `column.random.v1`, `column.shuffled.v1`, `.v2` and `.v3`, G9's two control sources
+`column.random.v2` and `unit.random.v1`, and the static partner of the memory units.
+Sets with this fault:
+
+| Words in a text | One or two places | Three | Four | Five | Six | Seven | Eight |
+|---|---|---|---|---|---|---|---|
+| up to 5 | none | none | none | none | - | - | - |
+| 6 | none | 1 of 20 (places 0, 1, 5) | 1 of 15 | 1 of 6 | 0 of 1 | - | - |
+| 7 | none | 3 of 35 | 5 of 35 | 3 of 21 | 1 of 7 | 0 of 1 | - |
+| 8 | none | 7 of 56 | 12 of 70 | 9 of 56 | 7 of 28 | 1 of 8 | 0 of 1 |
+
+No five-word `gs.` result is touched, and nothing frozen changes. The first new problem with six to eight words prints how many
+of its units fire although a word is missing, and before its run A and B decide whether it uses a repaired source under a new name.
+
 **(p) 13, 2026-12-26: an attempt may end early, `quiet.v1`** (built, off by default). Found by reviewer D: the
 reader's rule (`label_margin_v1`) changes nothing once every taught text is answered right by its margin. For `gs.` problems.
 
@@ -2304,25 +2321,45 @@ Unparks amendment 2026-10-06 (f)'s memory hook for the posed path, as test arms 
 - **What a pass may say.** Practice showed that shuffled labels do not remove the gain. Any result carries: "grown units with
   memory solve it; nothing here shows that growth picked them."
 
-### DRAFT addition 2026-12-28: memory units while solved problems are held (NOT signed; awaits reviewers A and B)
+### Addition 2026-12-28: memory units while solved problems are held (throwaway homes only)
 
 - **Silence.** One text cannot say whether a memory unit fires. The grower's check and the door's step new cells through every
   epoch the solved problem was taught so far, a begun one whole (a problem with fillers draws new ones in each); one spike in any
-  turn refuses the unit. The lessons are rebuilt from the seed; no pose checks that its schedule is those lessons. The grower's row then has `text` null. Plain units are judged as before. Lessons in another order,
+  turn refuses the unit. The lessons are rebuilt from the seed, so a held problem that was bound with a schedule of its
+  own is refused by name (`HELD_SCHEDULE`). The grower's row then has `text` null. Plain units are judged as before. Lessons in another order,
   or with other fillers, are not judged: silence here means silence on what was taught.
+  Silence is asked on taught lessons only. So every result with held problems also gives each solved problem's never-taught answers
+  before and after, as a figure. They are never used to choose or refuse a unit. Such a result says "silent on the lessons taught".
+- **A limit.** In practice this means that a memory unit can grow only on words that the solved problems don't use in a way that wakes
+  it. One such unit refuses the batch and ends the problem as "refused". That is counted and shown apart from "not solved", and it
+  doesn't say that the brain couldn't solve it.
+- **Scope.** The small checks may use units without a scope. In any brain that goes on practising or living, a memory unit born beside
+  solved problems carries the scope of its own problem; the silence check then guards only units without one.
 - **Order.** The memory source reads lessons already taught, so its problem needs one attempt before it grows. A memory problem
   may therefore be posed with both `attempt_first` and `held=`. That attempt runs in a trial without units and is
   committed or refused by the same retention read, as an exam's attempts are. If the trial is discarded (a chat turn landed in it,
   or a held item was lost), the run pauses with that reason, writes no run row, and the next run tries the first attempt again. `G9_ATTEMPT_FIRST_HELD` stays for every other problem.
-- **A stop between the two attempts, for A and B to weigh.** The first attempt has written its run row, so the old retry rule holds:
+  If that attempt already solves the problem, it is solved without units, and no result counts it for memory growth. In a comparison
+  every arm gets this attempt, on the same held problems.
+  A first attempt refused for a lost held item will likely be refused every time: after three such refusals the problem gets
+  no further attempt, and its run ends with `FIRST_REFUSED`. A trial dropped for another cause between them is not counted.
+- **A stop between the two attempts, accepted for throwaway homes.** The first attempt has written its run row, so the old retry rule holds:
   the next run gives one attempt without units and freezes growth under that budget. The problem then never gets its units
   until `new_teaching`, and on a ledger marked by (q) there is none: the run starts again in a new home. The rule is the same without `held=`, but growth comes second here, so a stop there is likely.
+  A test home can start again; a result lists each such restart. Before any live use the rule of A and B of 2026-12-28, 17:56Z (as (p) 9)
+  replaces this one: the cut run goes on with growth, under the same budget.
   A stop after the bracket closes and before the attempt row teaches one epoch more without units; that is harmless.
-- **Plain units beside fillers, open.** `freeze_set` says that the first epoch holds every taught text. With fillers that is not
-  assured, and plain units are still judged on the first epoch only. To settle before a problem is held after a filler problem.
+- **Plain units beside fillers: refused.** `freeze_set` says that the first epoch holds every taught text. With fillers that is not
+  assured, and plain units are still judged on the first epoch only. Until they
+  are judged on whole lessons, no plain unit grows while a problem with fillers is held or solved on the ledger (`HELD_FILLERS`):
+  asked at the pose and again before every plain batch. A problem that is itself solved grows nothing, so its re-pose is not refused.
 - **Not in it.** A batch with one loud unit is refused whole and the run stops, as for plain units: the source does not leave
   loud candidates out. A second problem after one solved WITH units still stops at `BETA_UNSET`,
   except on a ledger marked by amendment (q) below, which gives it a flat first budget.
+- **Not covered.** No counted run with held problems: that needs its own plan with a sample size, signed by A and B.
+
+Signed: reviewer A and reviewer B, 2026-12-28 17:44Z to 17:56Z and 2026-12-29 08:04Z, joint, for throwaway homes, with their sentences and E's
+in.
 
 ## Amendment (q), 2026-12-29 (dated, PRE-DATA): a flat first budget for memory problems beside a solved one (for A and B to sign)
 

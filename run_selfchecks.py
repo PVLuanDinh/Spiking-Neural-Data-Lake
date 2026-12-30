@@ -172,6 +172,7 @@ CORE = [
     "growth.growth_program",  # T042: sealed view, shared-program counter, dilution, refusal reds
     "instruments.h01_distance_kernel",  # 022 T112 (G4) T3: the reading rows, the optimizer, a planted recovery, a degenerate flat width, the units guard -- synthetic, no H01 file
     "instruments.h01_partb_tangential",  # 022 T112 (G4) Part B: tangential frame, F/G/P arms, the pooling gate, the exposure gate -- synthetic, no H01 file
+    "instruments.h01_partb2_shared",  # 022 T112 (G4) Part B2: a planted shared-partner bonus is seen and its absence is not; the H01 read refuses -- synthetic, no H01 file
     "growth.wiring_prior",  # 022 T112 (G4) Part C: the attachment rule on synthetic label records -- population, the directed layer term, the cell id, the kernel, the beta term and both clip sides; no H01 file, no Brain, no lake
     "instruments.prior_drift_harness",  # 022 T063: both reds, the PLANTED positive control, the WRONG validity precondition and every nuisance refusal, on a 64-unit synthetic population
     "growth.placement",  # grown units ordered into cortical layers by measured H01 occupancy
@@ -262,6 +263,7 @@ CORE = [
     "readout.block_rank",  # readout widening R2.1 BlockRankLearner (opt-in subclass; dated dormancy EXEMPT row); NO __main__ -- import smoke only; tests/test_block_rank_widening.py pins k=0 identity and the widen neutrality red
     "readout.posed_problem",
     "readout.corrections",  # the owner's correction line: read, left as one file, shown
+    "readout.own_lessons",  # the owner's own problem: seven lines give all 864 answers of a rule, six of them don't
     "readout.posed_path",  # G9 path hooks: A1 reads units not the pool, a shuffled return sends each answer once and later, bad paths refuse
     "readout.problem_generator_pure",  # G10 generator pure half (PR 86; renamed 2026-12-15 from readout.problem_generator, a bare-name clash with instruments.problem_generator); NO __main__ -- import smoke only; instruments.problem_generator's self-check and tests/test_problem_generator.py pin it
     "sensorimotor.recognizer_bank",

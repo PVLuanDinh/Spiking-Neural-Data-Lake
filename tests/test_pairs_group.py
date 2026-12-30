@@ -285,6 +285,15 @@ def test_too_little_budget_is_refused(spent):
         refused(brain, "PAIRS_BUDGET: 35")
 
 
+def test_no_group_is_born_beside_a_solved_filler_problem(brain):
+    """Its neurons are plain ones, judged on that problem's first epoch only (reviewer D)."""
+    book, pid = ledger(), "i.S1C0.f16"
+    book.open_problem(pid, 4)
+    book.record_attempt(pid, True)
+    book.set_state(pid, "SOLVED")
+    refused(brain, "HELD_FILLERS")
+
+
 def test_a_second_call_is_refused(brain):
     grow(brain)
     refused(brain, "PAIRS_BOUND")
@@ -787,7 +796,7 @@ def test_a_trial_that_changes_a_marked_group_is_dropped_before_anything_is_writt
 def test_a_problem_that_disturbs_a_marked_group_ends_refused_and_grows_nothing(marked):
     brain, check = marked, marked._g9_composite_retire_check
     before, born = group_state(brain), births(brain)
-    brain._g9_composite_retire_check = lambda cid, copies: (
+    brain._g9_composite_retire_check = lambda cid, copies, probes: (
         (1, ("composite held items changed", {"composite": cid})) if copies else check(cid, copies)
     )
     try:
@@ -825,6 +834,24 @@ def web_marked(shared, monkeypatch):
     shared._g9_apply_source({"op": "solved", "problem_id": GROUP})
     shared.grower.ledger.set_state(GROUP, "SOLVED")
     return shared
+
+
+@pytest.mark.parametrize("limited", [False, True])
+def test_another_list_of_lessons_under_a_marked_web_group_stops_the_next_problem_before_a_row(
+    web_marked, monkeypatch, limited
+):
+    brain, lessons = web_marked, EXAM_PROBLEMS[GROUP].lessons
+    if limited:
+        brain.saved_reads_on()
+    rows = len(brain.grower.ledger.events())
+    with monkeypatch.context() as m:
+        m.setitem(EXAM_PROBLEMS, GROUP, Problem(GROUP, "stated", lessons=lessons[1:]))
+        with pytest.raises(
+            LedgerError, match=f"^SHARED_GROUP_BROKEN: .*WEB_LESSONS_CHANGED: {GROUP}"
+        ):
+            small.sh.teach(brain, AFTER, small.SEED, saved=limited)
+    assert len(brain.grower.ledger.events()) == rows and AFTER not in brain._g9_actors
+    assert brain._g9_marked_groups_moved([GROUP], {}) is None  # with its own list it stands
 
 
 def test_the_picker_beside_a_web_group_works_out_what_waits_and_the_brain_lives_after_each(

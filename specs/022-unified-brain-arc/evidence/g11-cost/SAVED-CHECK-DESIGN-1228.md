@@ -251,6 +251,21 @@ cannot change the rounding.
 
 ## 8. The version that looks only at what was added (r2, 2026-12-28; r1 answered by A and B)
 
+**CORRECTION, 2026-12-29: the seconds in this section are too high for a shared brain.** They were measured on an actor with a population of its own,
+which copies its whole return port at every read. A shared brain does not. Measured again there (WORD-INDEX-DESIGN-1229.md), 64 texts:
+everything read, before and now, 1.9 and 0.97 s at 2,401 units, 5.7 and 1.6 s at 9,403; limited check 0.38 and
+0.90 s. So the gain is about 2 and 3.5 times, not 5 and 7. The estimates of point 4 (20 minutes for everything at 25 problems, 6 and 40 hours) and
+of point 6 (20 minutes for the whole last read) rest on the high figures; by the new ones a read of all 3,200 texts on all units
+takes about 2 minutes. No rule and no answer depends on these seconds.
+The same fault is in the older lines above (A): the milliseconds by number of units (414 ms a text at 2,416 units; a shared brain takes about
+30), and with them the 50 and 20 minutes a full read and the 6, 40 and 66 hours at 25 problems.
+
+**To decide when the switch comes up for adoption, at the latest when it expires on 2027-02-28 (B).** By the new seconds, scaled to 25 problems
+(3,200 texts, 2,401 units; B's estimate): everything on all units 95 s, everything on own units 48 s, limited check 19 s; for 123
+checks 3.2, 1.7 and 0.6 hours. So most of the saving comes from own units alone, which keeps nothing and needs no marks. The
+three are then measured side by side in a shared brain, and the kept answers stay only if they save enough over plain reads on own units
+to be worth their code. Until then nothing changes.
+
 Built on batch 22, off by default, same switch. It is the version owed by section 3 and answers for the cost of
 rule (f). Kept answers, marks and refusals mean what they meant.
 

@@ -107,6 +107,7 @@ def grow_pairs(brain, start, seed):
     """Grow the group for `start`'s problem, which is open on the brain's ledger and not bound yet, and bind
     it. `seed` places the units (make_admission's, 9000 to 9999). Returns the bound actor."""
     from snn_data_lake.growth.batch_reconciler import reconcile_batches
+    from snn_data_lake.growth.grower import _held_fillers
     from snn_data_lake.growth.growth_loop import Ledger, composite_bind_check, make_admission
     from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
 
@@ -121,7 +122,7 @@ def grow_pairs(brain, start, seed):
         _need(not brain._g9_on_live_home(), "PAIRS_LIVE: no such group in the living brain")
         _need(brain._r2_fault is None, "PAIRS_STOPPED: the brain is stopped")
         busy = {
-            "a problem that could not be restored": brain._g9_refused,
+            "a problem that could not be restored": brain._g9_waiting(),
             "a bracket that was left open": brain._g9_unabandoned,
             "an open bracket": brain._g9_bracket,
             "an open trial": brain._g9_trial,
@@ -154,6 +155,8 @@ def grow_pairs(brain, start, seed):
             rec = ledger.ledger(problem)
             left = rec.budget - rec.spend_since_teach
             _need(rec.open and left >= PAIRS_UNITS, f"PAIRS_BUDGET: {left} left, {rec.state}")
+            why = _held_fillers(ledger, problem, None)  # these units are plain ones (reviewer D)
+            _need(why is None, why)
             held = [u.unit_id for actor in actors.values() for u in actor.units]
             first = max(ledger.next_unit_id(), *(uid + 1 for uid in held), 0)
         factory = pairs_factory(brain, start, first) | {"population_origin": "born"}

@@ -519,7 +519,8 @@ def leave_list(known, overdue, recipes=None):
     def records(question):
         for sha, record in known.of(question).items():
             said = ", ".join(f"{s['source']}: {s['raw'] or s['says']}" for s in record["sources"])
-            yield {"sha256": sha, "answer": record["answer"], "said": said}
+            older = record["reader"] != READER  # answers nothing (`_fact`): the list says why
+            yield {"sha256": sha, "answer": record["answer"], "said": said, "older": older}
 
     questions = [
         {"name": question[0], "line": question[1], **fact, "records": list(records(question))}
@@ -568,7 +569,8 @@ def _show(question):
         fact += f", look {question['look']}"
     _print(f"{question['name']} | {question['line']} | {fact}")
     for record in question["records"]:
-        _print(f"    {record['sha256'][:12]} {record['answer']} ({record['said']})")
+        note = ", by an older page reader: it counts no more" if record.get("older") else ""
+        _print(f"    {record['sha256'][:12]} {record['answer']} ({record['said']}){note}")
 
 
 def read_guesses(path=None):

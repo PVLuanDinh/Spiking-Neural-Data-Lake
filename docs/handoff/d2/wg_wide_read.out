@@ -1,0 +1,54 @@
+stability tuned saturated: median 0.3145
+stability tuned silent: median 0.4844
+stability tuned wake_saturated: median 0.0073
+stability tuned block_drift: median 0.0029
+stability tuned wake_rate: median 0.1798
+stability tuned repeat_hamming: median 0.0003
+stability tuned: zero-input rate >= 1% at tick 200 on seeds []
+stability tuned: wake saturated > 0.10 on seeds []
+stability w1 saturated: median 0.3105
+stability w1 silent: median 0.4829
+stability w1 wake_saturated: median 0.0093
+stability w1 block_drift: median 0.0029
+stability w1 wake_rate: median 0.1950
+stability w1 repeat_hamming: median 0.0005
+stability w1: zero-input rate >= 1% at tick 200 on seeds []
+stability w1: wake saturated > 0.10 on seeds []
+stability w1: usable
+stability w2 saturated: median 0.3027
+stability w2 silent: median 0.4775
+stability w2 wake_saturated: median 0.0200
+stability w2 block_drift: median 0.0028
+stability w2 wake_rate: median 0.2344
+stability w2 repeat_hamming: median 0.0008
+stability w2: zero-input rate >= 1% at tick 200 on seeds [49395, 49396, 49397, 49398, 49399, 49400, 49401, 49402, 49403, 49404, 49405, 49406, 49407, 49408, 49409, 49410, 49411, 49412, 49413, 49414, 49415, 49416, 49417, 49418, 49419, 49420, 49421, 49422, 49423, 49424, 49425, 49426, 49427, 49428, 49429, 49430, 49431, 49432, 49433, 49434, 49435, 49436, 49437, 49438, 49439, 49440, 49441, 49442, 49443, 49444, 49445, 49446, 49447, 49448, 49449, 49450, 49451, 49452, 49453, 49454, 49455, 49456, 49457, 49458, 49459, 49460, 49461, 49462, 49463, 49464, 49465, 49466, 49467, 49468, 49469, 49470, 49471, 49472, 49473, 49474, 49475, 49476, 49477, 49478, 49479, 49480, 49481, 49482, 49483, 49484, 49485, 49486, 49487, 49488, 49489, 49490, 49491, 49492, 49493, 49494, 49495, 49496, 49497, 49498, 49499, 49500, 49501]
+stability w2: wake saturated > 0.10 on seeds []
+stability w2: UNUSABLE (runaway)
+== rank1 w 0.8125: in-order prefix 107
+look 1 n 27 bound 7.257 C1 mean +1.4855 t 115.923
+look 1 n 27 bound 7.257 C2 mean +1.4420 t 119.139
+look 1 RATE UNMATCHED 0/27 (C2 read)
+  C1: mean +1.4855 naive one-sided LB +1.4511 UB +1.5199
+  C2: mean +1.4420 naive one-sided LB +1.4095 UB +1.4745
+rank1 w 0.8125 OUTCOME: CLAIM (N 2048, n_in 64, k_in 64, k 8)
+== rank1 w 1.5: in-order prefix 107
+look 1 n 27 bound 7.257 C1 mean +2.2583 t 167.198
+look 1 n 27 bound 7.257 C2 mean +2.0664 t 105.577
+look 1 RATE UNMATCHED 0/27 (C2 read)
+  C1: mean +2.2583 naive one-sided LB +2.2221 UB +2.2946
+  C2: mean +2.0664 naive one-sided LB +2.0139 UB +2.1189
+rank1 w 1.5 OUTCOME: MORE MEMORY, NOT A USABLE POOL (stability line) (N 2048, n_in 64, k_in 64, k 8)
+== multi w 0.8125: in-order prefix 107
+look 1 n 27 bound 7.257 C1 mean +1.3470 t 51.111
+look 1 n 27 bound 7.257 C2 mean +1.3445 t 47.099
+look 1 RATE UNMATCHED 0/27 (C2 read)
+  C1: mean +1.3470 naive one-sided LB +1.2763 UB +1.4178
+  C2: mean +1.3445 naive one-sided LB +1.2679 UB +1.4212
+multi w 0.8125 OUTCOME: CLAIM (N 2048, n_in 64, k_in 64, k 8; multi read on a pool with ~0.32 of units saturated and ~0.47 silent at TUNED)
+== multi w 1.5: in-order prefix 107
+look 1 n 27 bound 7.257 C1 mean +2.6491 t 57.402
+look 1 n 27 bound 7.257 C2 mean +2.6735 t 63.672
+look 1 RATE UNMATCHED 0/27 (C2 read)
+  C1: mean +2.6491 naive one-sided LB +2.5252 UB +2.7729
+  C2: mean +2.6735 naive one-sided LB +2.5609 UB +2.7862
+multi w 1.5 OUTCOME: MORE MEMORY, NOT A USABLE POOL (stability line) (N 2048, n_in 64, k_in 64, k 8; multi read on a pool with ~0.32 of units saturated and ~0.47 silent at TUNED)

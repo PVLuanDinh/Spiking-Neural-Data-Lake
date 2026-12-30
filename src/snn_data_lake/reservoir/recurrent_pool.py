@@ -1802,11 +1802,11 @@ class KernelLsmPool(LsmPool):
         n, k = self.n, self.pre.shape[1]
         return n * k / ((n + 1) * matched)
 
-    def join(self, sign, join_seed, encoder_row=None):
+    def join(self, sign, join_seed, encoder_row=None, *, coin):
         """Draw the join that makes unit N = self.n and apply it; returns the applied journal row."""
-        return self.apply_join(self.draw_join(sign, join_seed, encoder_row))
+        return self.apply_join(self.draw_join(sign, join_seed, encoder_row, coin=coin))
 
-    def draw_join(self, sign, join_seed, encoder_row=None, *, coin=True):
+    def draw_join(self, sign, join_seed, encoder_row=None, *, coin):
         """The join row that makes unit N = self.n, drawn from the declared join stream and never
         applied (apply_join's input; a caller journals it first). Row N first (B1): k pairs
         (randrange(N+1), uniform(-w, w)), an entry whose pre is a signed unit (self included)
@@ -1816,7 +1816,8 @@ class KernelLsmPool(LsmPool):
         No cap: N is any size; the pace is the caller's (GrowthLoop's admission, P4d budget).
         `coin=False` (C+D 2026-12-11, the live caller's rule): the coin is not tossed, so no old
         entry moves and no existing unit's entry points at unit N (it still takes its own k drawn
-        inputs, row N); row N is drawn exactly as with the coin (it comes first from the stream)."""
+        inputs, row N); row N is drawn exactly as with the coin (it comes first from the stream).
+        `coin` has no default (2026-12-29): the coin is a dev arm, so whoever tosses it says so."""
         sign = _dale(sign)
         bound = self.config.get("w")
         if bound is None:

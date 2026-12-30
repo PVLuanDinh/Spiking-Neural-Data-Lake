@@ -300,6 +300,7 @@ def test_admit_family_admits_a_solved_generated_actor(opened, monkeypatch):
 
     stub.held_output_record = held_output_record
     stub._g9_trial, stub._g9_judged, stub._practice_rest = None, {}, None  # nothing kept
+    stub._g9_group_outputs = lambda *_, **__: {}  # the limited check is off
     with pytest.raises(_Stop):
         Brain._g9_shared_admit_judge(stub, {"problem_id": pid}, ())
     monkeypatch.delitem(tp.C16G_PASSED, "cap4d")

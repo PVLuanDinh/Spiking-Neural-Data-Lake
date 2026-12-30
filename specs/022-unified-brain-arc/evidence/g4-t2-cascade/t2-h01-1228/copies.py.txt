@@ -1,0 +1,53 @@
+"""How many units of a grown brain hear the same words and are pure for one label (A + B's ruling, 2026-12-28).
+Nothing is grown or taught. The units are drawn again by growth's own column_batch from (problem, seed), the way
+G10's reserve.grown_units does; for its ten brains `same_as_drawn` records that they equal the saved ones.
+A unit answers a text when that text holds all the words it hears. Pure: all such texts, of all 864, have one label.
+usage: copies.py OUT.jsonl   (PYTHONPATH = the src of 376af03f45bb)"""
+import collections, glob, json, multiprocessing, sys
+from snn_data_lake.growth.growth_loop import column_batch
+from snn_data_lake.instruments import growth_confirm as gc
+from snn_data_lake.readout import inseparable_problem as ip, taught_problems as tp
+
+P = "/mnt/project-files/"
+brains = []
+for f in sorted(glob.glob(P + "g10/grown-set-practice-1224/stage1/ten/out/*.json")):
+    r = json.load(open(f))
+    if r["set"]:
+        assert r["set"]["same_as_drawn"]
+        brains.append((f"ten/{r['seed']}", r["seed"], r["set"]["problem"], r["set"]["units"]))
+for f in sorted(glob.glob(P + "architecture-1226/practice-running/*/grow.json")):
+    name = f.split("/")[-2]
+    for p in json.load(open(f))["problems"]:  # its name and size only: no result of that practice is read
+        brains.append((f"practice/{name}", int(name[2:]), p["problem"], p["units_in_use"]))
+
+line = {ip._bucket(w): w for ws in tp.GS_WORDS.values() for w in ws}
+assert len(line) == sum(map(len, tp.GS_WORDS.values()))
+
+
+def count(one):
+    brain, seed, pid, n = one
+    problem = tp.GS_PROBLEMS[pid]
+    (epoch,) = problem.teach_epochs(seed, 1)
+    taught = {turns[-1].text: turns[-1].label for turns in epoch}
+    units = []
+    for at in range(0, n, gc.BATCH):
+        units += column_batch(tuple(taught), tuple(taught.values()), seed, pid, at, gc.BATCH, "column.v2", 0, first_id=at)[0]
+    texts = [(set(tp.combo_text(problem.family, i).split()), problem.label(seed, i)) for i in tp.combo_items(tp.GS_COMBOS)]
+    heard = collections.Counter(frozenset(line[i] for i, v in enumerate(u.w_in) if v) for u in units[:n])
+    pure = {}
+    for words, k in heard.items():
+        labels = {label for t, label in texts if words <= t}
+        if len(labels) == 1:
+            pure[" ".join(sorted(words))] = k
+    row = {"brain": brain, "problem": pid, "units": n, "batches": n // gc.BATCH, "words_heard": sorted({len(w) for w in heard}),
+           "different": len(heard), "pure_different": len(pure), "pure_units": sum(pure.values()), "copies": sorted(pure.values()), "of": pure,
+           "copies_first_batches": {b: sorted(collections.Counter(frozenset(line[i] for i, v in enumerate(u.w_in) if v) for u in units[:9 * b]).values()) for b in (1, 5, 11)}}
+    return row
+
+
+if __name__ == "__main__":
+    with open(sys.argv[1], "w") as out, multiprocessing.Pool(4) as pool:
+        for row in pool.imap(count, brains, 1):
+            out.write(json.dumps(row) + "\n")
+            out.flush()
+            print(row["brain"], row["problem"], row["units"], "pure units", row["pure_units"], "combos", row["pure_different"], "of", row["different"], "copies", row["copies"], flush=True)
