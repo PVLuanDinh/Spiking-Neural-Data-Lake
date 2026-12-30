@@ -2,7 +2,7 @@
   "about": "Where each engine plan row stands (PLAN-FINAL rows G0-G11, tasks in specs/022-unified-brain-arc/tasks.md). 'tasks_checked' mirrors the task checkboxes in tasks.md (tests/test_engine_status.py checks it); it is not 'finished': a checked row can still carry owed follow-up work in 'state'. 'state' and 'blocker' are short and dated; whoever changes a row's state updates its line in the same commit. Evidence paths are repo-relative and must exist.",
   "plan": "specs/022-unified-brain-arc/PLAN-FINAL-2026-09-02.md",
   "tasks": "specs/022-unified-brain-arc/tasks.md",
-  "as_of": "2026-12-28 (landing batches 1-11 on main; batches 12-15 waiting for the PC)",
+  "as_of": "2026-12-30 (landing batches 1-29 on main, fde4c0360)",
   "rows": [
     {
       "row": "G0",
@@ -22,7 +22,7 @@
       "name": "reservoir selection",
       "tasks": ["T109"],
       "tasks_checked": true,
-      "state": "on main; step 3 re-cut (T129) paused until reservoir widening (as of 2026-12-17)",
+      "state": "on main; the counted read did not show that carried state helps (G-R1 RED, worded stream-null): the pool is kept and only G9 can credit it; step 3 re-cut (T129) paused until reservoir widening (as of 2026-12-17)",
       "blocker": "",
       "evidence": [
         "specs/022-unified-brain-arc/evidence/g1b-pool-selection.md",
@@ -48,12 +48,14 @@
       "name": "growth",
       "tasks": ["T111", "T111a"],
       "tasks_checked": false,
-      "state": "on main: the growth loop, growth only after a failed exam, growth with a restart (batches 1-11). Growing only when needed PASSED on 80 fresh seeds (2026-12-25). Growth confirmation, 84 fresh seeds: admission passed 2026-12-26, first half done and still blind (2026-12-28, PR 198). Several problems in one shared brain: in landing batches 13 and 14",
-      "blocker": "the confirmation's second half and verdict; a guard across problems and the first-live-use guards before any live growth; T111a (one Grower) waits for the open batches and the confirmation's end",
+      "state": "on main, off on the live brain: the growth loop, growth only after a failed exam, growth with a restart, several problems in one shared brain. Growing only when needed PASSED on 80 fresh seeds (2026-12-25). Growth confirmation, 84 fresh seeds: admission passed 2026-12-26, first half done and still blind (PR 198). Overlap guard: its row is MET on exposed seeds, at commit b0147223c (2026-12-29, PR 232, no change was expected by construction, it covers units with private lists only, and it opens no live growth). Grown units with memory (alif, autapse, dendritic) solve the one problem tried, which needs memory, 28 of 28 seeds each; nothing shows that growth picked them (2026-12-29, PR 264, off)",
+      "blocker": "the confirmation's second half (about 41 hours on the PC) and its verdict; the first-live-use guards before any live growth; T111a (one Grower)",
       "evidence": [
         "specs/022-unified-brain-arc/evidence/g3-growth-loop.md",
         "specs/022-unified-brain-arc/evidence/g3-t0-baseline.md",
-        "specs/022-unified-brain-arc/evidence/g3-grow-on-failure-ROW-1223.md"
+        "specs/022-unified-brain-arc/evidence/g3-grow-on-failure-ROW-1223.md",
+        "specs/022-unified-brain-arc/evidence/overlap-guard-PLAN-1228.md",
+        "docs/handoff/g3-memory-units-1228/RESULT-1229.md"
       ]
     },
     {
@@ -61,12 +63,14 @@
       "name": "wiring prior",
       "tasks": ["T112"],
       "tasks_checked": true,
-      "state": "fit on main; T2 positive control redesign on draft PR 81 (2026-12-14); T4 wiring half DONE: counted read on H01's kernel credits RULE and distance, layer term not claimed (2026-12-22, PR 162, A+B confirmed); Part B2 (shared partners) read once on H01: untested, beta stays 0 (2026-12-29, PR 245, A+B confirmed); open: T2, Part D, T4's task half in G9",
+      "state": "fit on main; T4 wiring half DONE: counted read on H01's kernel credits RULE and distance, layer term not claimed (2026-12-22, PR 162, A+B confirmed); T2's positive control separates with a planted wiring, 7 of 8 against 0 of 8 seeds, and says nothing about H01's wiring (2026-12-28, PR 231); T2 on H01 PARKED until 2027-02-28, refused as insensitive on today's placement (2026-12-28, PR 307); Part B2 (shared partners) read once on H01: untested, beta stays 0 (2026-12-29, PR 245, A+B confirmed); open: T2, Part D, T4's task half in G9",
       "blocker": "",
       "evidence": [
         "specs/022-unified-brain-arc/evidence/g4-wiring-prior.md",
         "specs/022-unified-brain-arc/evidence/g4-part-e/COUNTED-READ-10090-1222.md",
-        "specs/022-unified-brain-arc/evidence/g4-partb2/RESULT-b2-h01-1229.md"
+        "specs/022-unified-brain-arc/evidence/g4-partb2/RESULT-b2-h01-1229.md",
+        "specs/022-unified-brain-arc/evidence/g4-t2-cascade/o2-c1dw-1228/RUN-10410.md",
+        "specs/022-unified-brain-arc/evidence/g4-t2-cascade/t2-h01-1228/T2-DESIGN-r3.md"
       ]
     },
     {
@@ -74,13 +78,15 @@
       "name": "readout",
       "tasks": ["T113"],
       "tasks_checked": false,
-      "state": "D1 confirmatory read NOT MET (2026-12-15, ruling 9b, PR 25 f49a8dfc); D2-CQ counted MET 8/8 with ticks4 (2026-12-15), and with vrls160: first run NOT READ (its shuffled-label control failed), the one repeat MET 8/8 (2026-12-29, PR 273); slower leak on the live-size pool MET (2026-12-24, 16 fresh seeds), kept off; the repaired ridge reader vrls160 passed its fresh test (2026-12-27, 96 seeds, PR 207 in batch 14); the slower leak read again with vrls160 MET (2026-12-28, 16 fresh seeds, PR 251), still off",
-      "blocker": "the correction rule is built for one saved answer only (PR 236, off), not yet for a learned rule; the relational readouts (by layer, by coupled answers) are built and off in PR 261, which does not land while their entry gates are shut (closes 2027-02-28); row B needs the G2 cells",
+      "state": "D1 confirmatory read NOT MET (2026-12-15, ruling 9b, PR 25 f49a8dfc); D2-CQ counted MET 8/8 with ticks4 (2026-12-15), and with vrls160: first run NOT READ (its shuffled-label control failed), the one repeat MET 8/8 (2026-12-29, PR 273); slower leak on the live-size pool MET (2026-12-24, 16 fresh seeds), kept off; the repaired ridge reader vrls160 passed its fresh test (2026-12-27, 96 seeds, PR 207); the slower leak read again with vrls160 MET (2026-12-28, 16 fresh seeds, PR 251), still off; correcting one saved answer MET in both cells, 20 of 20 fresh seeds each (2026-12-28, PR 236), off; about 4 in 10 corrections also changed an answer that was never taught, 2 to 3 of 12 after eight",
+      "blocker": "correcting a learned rule is built and off, not proven (PR 257); the relational readouts (by layer, by coupled answers) are built and off in PR 261, which does not land while their entry gates are shut (closes 2027-02-28); row B needs the G2 cells",
       "evidence": [
         "specs/022-unified-brain-arc/evidence/g5-readout-variants.md",
         "docs/handoff/G5-LEAK-MASK-OWED-1224.md",
         "docs/handoff/readout-encoding/VRLS160-FRESH-RESULT-1227.md",
-        "docs/handoff/g5-leak-vrls160-1228/BLOCK-RESULT-1228.md"
+        "docs/handoff/g5-leak-vrls160-1228/BLOCK-RESULT-1228.md",
+        "docs/handoff/g5-correction-1228/ROW-RESULT-1228.md",
+        "docs/handoff/rule-correction-1228/DESIGN-1228-r2.md"
       ]
     },
     {
@@ -88,8 +94,8 @@
       "name": "sleep",
       "tasks": ["T114"],
       "tasks_checked": false,
-      "state": "part (a) counted read done (2026-12-26, seeds 12011-12018): the grower's sleep pruner INCONCLUSIVE; the lifelong learner's pruning did harm on the instrument's set and Luan had it switched off (PR 200, batch 14)",
-      "blocker": "one pruner (P-EY) is still unread after an instrument fault, its practice run is next on the PC; part (b), sleep on a solved problem, needs a solved posed population from G3",
+      "state": "part (a) counted read done (2026-12-26, seeds 12011-12018): the grower's sleep pruner INCONCLUSIVE; the lifelong learner's pruning did harm on the instrument's set and Luan had it switched off (PR 200, on main); the third pruner, P-EY, closed INCONCLUSIVE after its practice run in the cloud, harm not measured (2026-12-28)",
+      "blocker": "P-EY's owed row (another measure, due 2027-02-28, G6-BATTERY-OWED.md); part (b), sleep on a solved problem, needs a solved posed population from G3",
       "evidence": [
         "specs/022-unified-brain-arc/evidence/g6-sleep-durable-memory.md",
         "docs/handoff/G6-AMENDMENTS-1205.md"
@@ -123,12 +129,13 @@
       "name": "engine end to end",
       "tasks": ["T117", "T117a"],
       "tasks_checked": false,
-      "state": "arms A0, A5, A7, A10 and the screen's driver on main, locked (2026-12-24, batch 7); the first counted run's text is signed (r9, 2026-12-23)",
-      "blocker": "the screen waits for G3's growth confirmation; the other control arms (feed, reservoir, return, wiring) are in draft; the live join (T117a) waits for its own conditions",
+      "state": "arms A0, A5, A7, A10 and the screen's driver on main, locked (2026-12-24, batch 7); the control arms for feed, reservoir, return and wiring on main, off (2026-12-29, PRs 226, 229, 235, 246), of which A4 can't be read on the first problem, the transport arms (A0c, A3c, A0a, A3a, A3a-rand) refuse on a new brain, and A8 is not tested; the first counted run's text is signed (r9, 2026-12-23); no counted run has started",
+      "blocker": "the screen waits for G3's growth confirmation; the live join (T117a) waits for its own conditions",
       "evidence": [
         "specs/022-unified-brain-arc/evidence/g9-campaign-prereg-DRAFT.md",
         "specs/022-unified-brain-arc/evidence/LIFTING-AMENDMENT-1214.md",
-        "specs/022-unified-brain-arc/evidence/g9-first-counted-run-SIGNOFF-DRAFT-1223.md"
+        "specs/022-unified-brain-arc/evidence/g9-first-counted-run-SIGNOFF-DRAFT-1223.md",
+        "specs/022-unified-brain-arc/evidence/g9-path-arms-AMENDMENT-DRAFT-1228.md"
       ]
     },
     {
@@ -136,8 +143,8 @@
       "name": "recursive self-improvement",
       "tasks": ["T141"],
       "tasks_checked": false,
-      "state": "growing one more group and picking an earlier one works in practice brains (2026-12-27, 29 of 30 covered problems, exposed seeds, HELD until batch 14 is on main); the exam's text is signed (PR 92); the campaign's pre-registration is not frozen",
-      "blocker": "one whole start on main for its cost, then fresh seeds; the campaign itself waits for a passed G9",
+      "state": "in practice brains, a new problem was solved with an earlier group's units on 29 of 30 covered problems, but those sets were given, not picked (2026-12-27, exposed seeds); the set grant and the ranking are built and off on main (PRs 267, 269); trial of the exam: the right set ranked first in 25 of 25 rankings on used seeds, with a ranking that looks for this family's own form, and a plain count over the taught texts does the same (2026-12-30, 34.6 core-hours; its record is not in the repository yet); the exam's text is signed (PR 92, not on main); the campaign's pre-registration is not frozen",
+      "blocker": "the exam (about 427 core-hours) waits for a passed growth confirmation and 101 fresh seeds; the campaign itself waits for a passed G9",
       "evidence": [
         "specs/022-unified-brain-arc/evidence/g10-prereg-DRAFT.md",
         "specs/022-unified-brain-arc/evidence/g10-INDEX-after-r22-2026-12-10.md",
@@ -150,13 +157,14 @@
       "name": "cost",
       "tasks": ["T142"],
       "tasks_checked": false,
-      "state": "million-neuron run PASSED on the PC (2026-12-16: 15 of 15 restarts identical, waking tick 4.0 s, join 16.5 s, restart 69 s); faster join, fingerprint and restart on main (2026-12-23, timed in the cloud only)",
-      "blocker": "the faster paths are not timed at a million neurons on the PC; the cost of checking every saved answer after a change is not measured",
+      "state": "million-neuron run PASSED on the PC (2026-12-16: 15 of 15 restarts identical, waking tick 4.0 s, join 16.5 s, restart 69 s); faster join, fingerprint and restart on main (2026-12-23, timed in the cloud only); a cheaper check of saved answers is on main, off, for practice homes only (2026-12-28, PR 258)",
+      "blocker": "the faster paths are not timed at a million neurons on the PC; the cheaper check still owes one whole growth held against full reads before a counted run",
       "evidence": [
         "specs/022-unified-brain-arc/evidence/g11-cost/PREREG-G11-DRAFT.md",
         "specs/022-unified-brain-arc/evidence/g11-cost/RESTART-CHECKPOINT-ROW-1214.md",
         "specs/022-unified-brain-arc/evidence/g11-cost/SCALE-RUN-PC-1216.md",
-        "specs/022-unified-brain-arc/evidence/g11-cost/FAST-RESTART-1221.md"
+        "specs/022-unified-brain-arc/evidence/g11-cost/FAST-RESTART-1221.md",
+        "specs/022-unified-brain-arc/evidence/g11-cost/SAVED-CHECK-DESIGN-1228.md"
       ]
     }
   ]
