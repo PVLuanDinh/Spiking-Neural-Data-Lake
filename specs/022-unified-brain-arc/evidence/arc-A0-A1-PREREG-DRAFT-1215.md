@@ -629,3 +629,13 @@ so is the `i.S0C0` episode hash. No file under `reservoir/` moved. The hold stan
 grid path's code. The A+B read owed in section 28 covers this too. Merged build (cloud): gate on seed 5, L0 103 of 103,
 L1 PASS at epoch 11 (`arc-a0a1-dev-1222/gate-seed5-main-29894fac9.jsonl`); the same four test groups as section 28
 pass (move gate 434). No A-read was made.
+
+## 36. Dated note 2026-12-30: gate-driver re-pin at main 6e7491058 (landing batch 27)
+
+`taught_problems.py` moved to a17cca6513c15b6a2bfcbc29dc24ec9171f75fda: problems whose rule the owner says.
+The other drivers and both grid pins are unchanged, and so is the `i.S0C0` episode hash. In
+`reservoir/recurrent_pool.py` only the join calls changed (their `coin` argument has no default now); the grid path
+joins no unit. The hold stands: this batch does not change how the engine reads grids. The A+B read owed in section 28
+covers this too. Merged build (cloud): gate on seed 5, L0 103 of 103, L1 PASS at epoch 11
+(`arc-a0a1-dev-1222/gate-seed5-main-6e7491058.jsonl`); the same four test groups as section 28 pass (move gate 436).
+No A-read was made.
