@@ -75,8 +75,9 @@ def look(monkeypatch, rule, held=(), listed=(), solved=(), missed=(), rows=(), r
     """The steps named for FULL, taught by `rule`, in a brain that holds `held` {problem: rule}."""
     brain = type("Brain", (), {})()
     brain.grower = type("Grower", (), {})()
-    states = dict.fromkeys(["percept", *held, *solved], "SOLVED")
-    brain.grower.ledger = Ledger(states | dict.fromkeys(missed, "UNSOLVED"))
+    # in the order they were opened
+    states = {"percept": "SOLVED"} | dict.fromkeys(missed, "UNSOLVED")
+    brain.grower.ledger = Ledger(states | dict.fromkeys([*held, *solved], "SOLVED"))
     items = {tp.combo_text(tp.GS, i): i for i in tp.GS_PROBLEMS[FULL].items(SEED, "teach")}
     monkeypatch.setattr(hs, "recipes", lambda brain: list(held))
     monkeypatch.setattr(
@@ -208,12 +209,16 @@ def test_a_stop_inside_a_step_goes_on_with_it(fresh, monkeypatch):
     assert fine(brain) and states(brain) == {ONE: "SOLVED"}
 
 
-def unlearned(brain, monkeypatch, step):
-    """The night stops in `step`, and the problem ends there. Not in the first problem of a home: no
-    other problem joins a brain that has no unit yet (F8)."""
+def stopped_in(brain, monkeypatch, step):
     with monkeypatch.context() as m, pytest.raises(small.Stop):
         small._stop(m, "before the exam", step)
         _night(brain)
+
+
+def unlearned(brain, monkeypatch, step):
+    """The night stops in `step`, and the problem ends there. Not in the first problem of a home: no
+    other problem joins a brain that has no unit yet (F8)."""
+    stopped_in(brain, monkeypatch, step)
     brain.grower.ledger.set_state(step, "UNSOLVED", reason=sh.CRASHED_TWICE)
 
 
@@ -273,6 +278,19 @@ def test_a_step_that_was_missed_before_is_named_so_wherever_it_is_used(monkeypat
     assert row["steps"] == [ONE, AGAIN] and row["second_try"] == [AGAIN]  # another problem's try
     row = look(monkeypatch, either, {TWO: q}, **more)
     assert row["steps"] == [ONE, TWO] and "second_try" not in row
+    # its first try, learned at once: a later miss for another problem changes nothing (reviewer F)
+    ledger = Ledger({TWO: "SOLVED", AGAIN: "UNSOLVED"})
+    ledger.rows = [named, named | {"problem_id": "gs.t2.q5.7", "steps": [AGAIN]}]
+    assert cs.late(ledger, [TWO]) == {}
+
+
+def test_a_missed_step_and_too_few_free_slots_name_nothing(monkeypatch):
+    """The problem is grown whole, as without the miss (reviewer F)."""
+    either = lambda i: hs.says(P, i) or hs.says(Q, i)  # noqa: E731
+    named = {"kind": cs.FOUND_KIND, "problem_id": "gs.t1.q5.7", "steps": [TWO]}
+    listed = [f"gs.t{n}.p4.1" for n in range(28)]  # one slot is free, and two are needed
+    row = look(monkeypatch, either, listed=listed, missed=[TWO], rows=[named], row=True)
+    assert row["steps"] == [] and "second_try" not in row
 
 
 def test_a_step_whose_slot_is_taken_meanwhile_leaves_the_problem_to_growth(fresh):
@@ -498,10 +516,16 @@ def test_the_second_try_takes_no_slot_that_the_list_needs(fresh, monkeypatch):
     brain = fresh(**early())
     cp.arrive(brain, NEW, SEED, items(6))
     _night(brain)
-    unlearned(brain, monkeypatch, TWO)
+    stopped_in(brain, monkeypatch, TWO)
+    assert hs.due(brain, [NEW]) is None  # it isn't missed yet
+    assert len(rows(brain, cs.FOUND_KIND)) == 1
+    brain.grower.ledger.set_state(TWO, "UNSOLVED", reason=sh.CRASHED_TWICE)
     assert hs.due(brain, [NEW, "gs.t27.p4.1"]) == "gs.t26.q5.7"  # B 2026-12-30
     assert hs.due(brain, [NEW, "gs.t27.p4.1"]) == "gs.t26.q5.7"  # the same, not a further one
     assert len(rows(brain, cs.FOUND_KIND)) == 2
+    # another problem names it too
+    hs.take_apart(brain, "gs.t5.q5.7", [ONE, "gs.t25.q5.7"], 6, [NEW])
+    assert rows(brain, cs.FOUND_KIND)[-1]["second_try"] == ["gs.t25.q5.7"]
 
 
 def taken_apart(held, lessons=6, **more):

@@ -111,10 +111,12 @@ def _look(brain, problem_id, seed, listed):
     pairs, steps = [] if known else find(lessons), []
     if pairs:
         steps = names(pairs[0], items, held, free_slots(ledger, problem_id, listed))
+    if None in steps:  # no free slot: nothing to teach
+        steps = []
     row = {
         "kind": FOUND_KIND,
         "problem_id": problem_id,
-        "steps": steps if None not in steps else [],  # no free slot: nothing to teach
+        "steps": steps,
         "lessons": len(lessons),
         "pairs": len(pairs),
         **late(ledger, steps),

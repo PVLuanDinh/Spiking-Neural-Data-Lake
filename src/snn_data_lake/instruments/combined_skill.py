@@ -174,11 +174,15 @@ def recipes(brain):
 def late(ledger, steps):
     """Which of `steps` are a second try: the same step was missed before in another slot, and both are asked the
     same exam texts. Said wherever such a step is used (reviewer B, 2026-12-30)."""
-    known = ledger.problem_ids()
+    opened = {p: n for n, p in enumerate(ledger.problem_ids())}
     named = {s for r in ledger.events() if r.get("kind") == FOUND_KIND for s in r["steps"]}
-    missed = [s for s in named if s in known and ledger.ledger(s).state != "SOLVED"]
+    missed = [p for p in opened if p in named and ledger.ledger(p).state != "SOLVED"]
     rule = lambda step: step.split(".")[2:]  # noqa: E731
-    out = [s for s in steps or () if any(m != s and rule(m) == rule(s) for m in missed)]
+    out = []
+    for step in steps or ():
+        before = opened.get(step, len(opened))  # one that was missed after it says nothing about it
+        if any(opened[m] < before and rule(m) == rule(step) for m in missed):
+            out.append(step)
     return {"second_try": out} if out else {}
 
 
