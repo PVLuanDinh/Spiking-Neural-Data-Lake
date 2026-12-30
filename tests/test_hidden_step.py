@@ -278,6 +278,11 @@ def test_a_step_that_was_missed_before_is_named_so_wherever_it_is_used(monkeypat
     assert row["steps"] == [ONE, AGAIN] and row["second_try"] == [AGAIN]  # another problem's try
     row = look(monkeypatch, either, {TWO: q}, **more)
     assert row["steps"] == [ONE, TWO] and "second_try" not in row
+    # a miss of the list's own problem of that rule, never named as a step, is one too (reviewer C)
+    assert cs.late(Ledger({TWO: "UNSOLVED"}), [AGAIN]) == {"second_try": [AGAIN]}
+    assert cs.late(Ledger({TWO: "OPEN"}), [AGAIN]) == {}  # not missed yet
+    owns = Ledger({"gs.t7.own": "UNSOLVED", "gs.t8.own": "SOLVED"})
+    assert cs.late(owns, ["gs.t8.own"]) == {}  # two rules of the owner have the same name
     # its first try, learned at once: a later miss for another problem changes nothing (reviewer F)
     ledger = Ledger({TWO: "SOLVED", AGAIN: "UNSOLVED"})
     ledger.rows = [named, named | {"problem_id": "gs.t2.q5.7", "steps": [AGAIN]}]
