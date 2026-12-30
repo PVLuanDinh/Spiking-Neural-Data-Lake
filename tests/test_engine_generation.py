@@ -179,33 +179,6 @@ def test_red_no_brain_setting_names_the_counter(root):
     assert held == []
 
 
-#: TEST-ONLY posed-door smoke (A+B decision 2026-12-05): save and fresh-process restore of a posed
-#: actor's grown segment through the driver. Already-exposed seed 9900 only; no number kept, no
-#: pilot, no registered seed, no claim. Listed test-only in the posed-door retirement's caller list.
-#: EXPIRES at one-grower T6 (the real binding), and in any case on POSED_SMOKE_EXPIRY.
-POSED_SMOKE_EXPIRY = "2026-12-31"
-
-
-def test_posed_door_smoke_save_and_fresh_process_restore_test_only(root):
-    import datetime
-
-    import test_g9_growth_adapter as g9
-
-    if datetime.date.today().isoformat() > POSED_SMOKE_EXPIRY:
-        pytest.fail("posed-door smoke expired: delete it (one-grower T6 is the real binding)")
-    assert g9.SEED == SEED  # the exposed G3 seed the posed-door tests already use
-    with _engine(root, "CARRIED") as e:
-        e.make_learner()
-        adapter = g9._bind(e.brain)
-        _, units, rows, ticket = g9._batch(e.brain, adapter)
-        adapter.admit(units, rows, ticket)
-        assert adapter.segment == units
-        rec = e.between(0, e.brain.brain._ixn, None) and e.receipts[0]
-        assert rec["posed"] == rec["child_posed"] == rec["reboot_posed"]
-        assert rec["posed"] != eg.posed_digest(type("B", (), {"_g9_actors": {}})())
-        assert e.brain._g9_actors["ii.xor"].state_dict()["units"]  # the admitted unit came back
-
-
 # ---- rule D (C+D, 2026-12-06): the driver is the reader of numbers compared across reboots ----
 def _admit_posed(e):
     import test_g9_growth_adapter as g9
@@ -454,7 +427,11 @@ def test_red_the_arm_home_must_be_unchanged_after_an_exam_sitting(root):
                 pass
         e.finish()
         with e.exam_copy(0) as copy:
-            assert eg.home_digest(copy) == eg.home_digest(e.home(0))
+            # G10 N39 B3: the copy holds the .exam_copy marker; apart from it, byte-equal to the arm
+            assert eg.home_digest(copy, exam_copy=True) == eg.home_digest(e.home(0))
+            assert eg.home_digest(copy) != eg.home_digest(e.home(0))
+        with pytest.raises(eg.EngineRefused, match="no .exam_copy marker"):
+            eg.home_digest(e.home(0), exam_copy=True)
         assert not copy.exists()
         with pytest.raises(eg.EngineRefused, match="changed during an exam"):
             with e.exam_copy(0):
@@ -731,8 +708,13 @@ def test_taught_binding_save_and_fresh_process_restore_with_admitted_units(root)
             if g == 0:
                 e.between(0, e.brain.brain._ixn, None)
     assert [r["generation"] for r in e.receipts] == [0, 1]
+    empty = eg.posed_digest(type("B", (), {"_g9_actors": {}})())
     for r in e.receipts:
         assert r["closed"] == r["child"] and r["posed"] == r["child_posed"]
+        assert r["posed"] != empty  # the admitted units are in what was read back
+    assert (
+        e.receipts[0]["reboot_posed"] == e.receipts[0]["posed"]
+    )  # the next generation booted on it
 
 
 def test_taught_re_pose_after_restart_takes_the_restored_factory(root):

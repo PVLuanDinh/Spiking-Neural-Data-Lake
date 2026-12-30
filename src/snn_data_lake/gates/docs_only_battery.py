@@ -644,6 +644,9 @@ def run(out_dir: Path) -> int:
     CERT_PATH.write_text(
         json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n"
     )
+    last = ["--record-verdict", "GREEN" if green else "RED", "--verdict-head", head]
+    if stage("record_verdict", [py, "-m", "snn_data_lake.gates.policy_manifest", *last]):
+        green = False  # the record refused it, so nothing here may land
     (out_dir / "verdict.txt").write_text(("GREEN" if green else "RED") + "\n", encoding="utf-8")
     print("VERDICT", "GREEN" if green else "RED")
     return 0 if green else 1

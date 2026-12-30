@@ -902,7 +902,7 @@ LL_G_SEEDS = tuple(range(12041, 12049))
 
 # ---- amendment I: the landing-head pin for G6's dev runs (2026-12-17, reviewers A and B) ----
 #: main after the held engine batch (PR 89) landed; every brain-side file of a dev-run tree equals it
-LANDING_PIN = "55c5cf4a6778e9bfeae929f4bb16ec649b83e2b3"
+LANDING_PIN = "28dfb9291d64636bb6fc270803023e4a69a9e74e"
 #: the G6 instrument allowlist: the ONLY files that may float from the pin; frozen by the freeze file
 PIN_EXEMPT = (
     "src/snn_data_lake/instruments/sleep_pruner_census.py",
@@ -913,15 +913,12 @@ PIN_EXEMPT = (
 )
 #: PR 116's disclosed behaviour-neutral brain-side edits (amendment I), pinned to their git blob at the
 #: reviewed PR 116 head: they differ from the pin, but only in exactly this content
+#: 2026-12-22, landing batch 1: refreshed on the merged tree, so the content also holds PR 108's grid_answer
+#: row (__init__) and main's PR 144 (dormancy_gate); G6 re-pins after the landing, before any pinned run
 PIN_BLOBS = {
-    "src/snn_data_lake/readout/interaction_learning.py": "cc8ddba9674aabf25e5286e3778fbffa3e799f6a",
-    "src/snn_data_lake/substrate/learner_events.py": "ce173017f04b96b63fc9cc8fc4091087f854a9dd",
-    "src/snn_data_lake/growth/grown_cascade.py": "6ee185021d4bf3d4f5d8f4c2dbfe36042b020612",
-    "src/snn_data_lake/gates/dormancy_gate.py": "631bbd29e29e1f1fc94db05e137884478d8683ce",
-    "src/snn_data_lake/__init__.py": "f9bfd2e69be4687e60a3c1c129d6f66e78b4eee5",
-    "src/snn_data_lake/gates/unit_label_gate.py": "bd60872a71012c6307a0823f4587521011723fed",
-    "src/snn_data_lake/growth/candidate_lifecycle.py": "60c59a49427f0f467b3d968dc2fcf5c3aa693442",
-    "src/snn_data_lake/instruments/growth_campaign.py": "d40797d492f8d24b737503332a0eaf5cd45ea871",
+    "src/snn_data_lake/__init__.py": "328d215776d309092cf624412834c59e8219ed53",
+    "src/snn_data_lake/engine/staged_sleep_bout.py": "52c435ac7bb9106cdf2b7bcf7ed1af771348b976",
+    "src/snn_data_lake/gates/dormancy_gate.py": "68424ff5c2bce83ec04419c1d5688e70ec88b199",
 }
 #: the pinned paths: the package, the determinism baseline a run refuses to boot without, and the
 #: native kernel's source and toolchain (the built extension is checked against its sidecar)

@@ -1,0 +1,11 @@
+import json, sys
+from snn_data_lake.instruments import g5_part_d2 as d2, hx_exam
+from snn_data_lake.readout import taught_problems as tp
+rule, seed = sys.argv[1], int(sys.argv[2])
+fn = hx_exam.RULES[rule]
+B = {tp.GOAL: True, tp.GREET: False}
+rec = d2._stamp(d2.compose_dev(seed, "hx.draw", planted=True,
+                              rule=(rule, lambda x, t: tp.GOAL if fn(B[x], B[t]) else tp.GREET)))
+with open(f"/tmp/b0/{rule}-{seed}.json", "x") as f:
+    json.dump(rec, f, default=str, sort_keys=True)
+print(rule, seed, rec.get("verdict"), rec.get("demo_stable"), rec.get("accuracy", {}).get("INTACT"), rec.get("refused") or rec.get("void") or "")

@@ -79,7 +79,18 @@ _REPLAY_CAP = 64  # sleep-replay ring size (T058): a memory bound, not a behavio
 def _state_attrs(obj):
     """Checkpoint fields, excluding only declared wiring and lake-derived caches."""
     excluded = set()
-    if type(obj).__name__ == "SpikingInteractionLearner":
+    # R2 live widening r1: the block form (readout/block_rank.py) is the same learner and the same
+    # fields, plus its `born` width, which IS state (the carrier's line set rebuilds it)
+    # T131: the posed E.S1 reader (readout.event_code) and the online ridge read (readout.online_ridge)
+    # carry the incumbent's fields and wiring
+    if type(obj).__name__ in (
+        "SpikingInteractionLearner",
+        "BlockRankLearner",
+        "EventCodeLearner",
+        "TickCodeLearner",
+        "Tick4CodeLearner",
+        "VrlsLearner",
+    ):
         excluded = {
             "_authority",
             "teach_sink",
@@ -527,8 +538,12 @@ class SpikingInteractionLearner:
             v += neuron.w[i] * self._psp(self.t_post - t)
         return v  # BYTE-IDENTICAL linear membrane read (default)
 
+    def _label_drives(self, code):
+        """The label neurons' own drives (the event-code reader overrides this seam, T131)."""
+        return [self._drive(n, code) for n in self.neurons]
+
     def _argmax_label(self, code):
-        drives = [self._drive(n, code) for n in self.neurons]
+        drives = self._label_drives(code)
         if self._g9_context is not None:
             from snn_data_lake.readout.posed_problem import chat_grown_drives
 
@@ -543,6 +558,10 @@ class SpikingInteractionLearner:
         capture = self.__dict__.get("_g9_capture")  # held_out.v1 digest seam (read-only copy)
         if capture is not None:
             capture.append(list(drives))
+        return self._pick(drives)
+
+    def _pick(self, drives):
+        """The answer's index (the online ridge read overrides this seam to pick among taught labels, T131)."""
         return max(
             range(len(drives)), key=lambda k: drives[k]
         )  # ties -> lowest index (deterministic)
@@ -575,7 +594,8 @@ class SpikingInteractionLearner:
         n.t_pre = [None] * self.n_in
         n.t_post = None
         for i, t in enumerate(code):  # deliver the input spike train
-            n.pre_spike(i, float(t))
+            if t is not None:  # a silent line (event-code reader, T131) delivers nothing
+                n.pre_spike(i, float(t))
         n.post_spike(self.t_post)  # post spike AFTER the inputs -> LTP eligibility
         if self.stack is not None:  # PRE: fast short-term dynamic gain modulates the deposit
             d = float(d) * self.stack.pre_gain(
@@ -599,7 +619,7 @@ class SpikingInteractionLearner:
                 n.w[i] += mod[i]
         if self.stack is not None:  # POST: homeostatic scaling + intrinsic plasticity STABILIZE
             activity = [
-                self._psp(self.t_post - t) for t in code
+                0.0 if t is None else self._psp(self.t_post - t) for t in code
             ]  # per-synapse PSP drive (>=0); y=sum(w*psp)=readout v
             n.w = self.stack.stabilize(
                 li, list(n.w), activity
@@ -1010,6 +1030,10 @@ class SpikingInteractionLearner:
                 # reads it from the same pass. Only the cursor moves, so the final-cursor check holds.
                 if not before_checkpoint:
                     self._cursor = order
+            elif kind == "proto_recruit":
+                # prototype journal: read by the Brain's prototype rebuild; same rule as percept.
+                if not before_checkpoint:
+                    self._cursor = order
             else:
                 raise ValueError(f"R2 unbound effect: {kind}")
             if kind != "posed_problem" and effect_actor is not None:
@@ -1077,9 +1101,19 @@ def widen_lines(learner, k):
     stimulus value below the 0.0 pad (rank_code would rank the pad above it and move old latencies).
     The pad value must be at or below every feature: a reader fed negative features is not widened.
     Dated line 2026-12-14 (review fold A6): design B9 says extend `_syn_delta` and an attached stack;
-    this build REFUSES them instead (safe, narrower). OWED: W-R2 (save, widen, load the old carrier)."""
+    this build REFUSES them instead (safe, narrower). OWED: W-R2 (save, widen, load the old carrier).
+    Dated line 2026-12-17 (R2-LIVE-WIDENING-DESIGN-DRAFT-1217.md r1, lenses A+B): WITHDRAWN FOR LIVE
+    USE. It keeps rank_code, so it is not neutral once the joined line fires (100 of 100 old drives
+    move; tests/test_r2_widen_neutrality.py, strict xfail). Live widening uses the block rule
+    (readout/block_rank.py, through the posed reader's widen_for_join). Folding the two into one
+    operation stays OWED to the GF-W owner."""
     if type(k) is not int or k < 1:
         raise ValueError(f"REFUSED: widen by a positive int, got {k!r}")
+    # T131 vrls r1: refused before the ring check (a membrane percept below 0.0 is normal for this reader)
+    if getattr(learner, "CODE_RULE", "") == "event.v3/vrls":
+        raise ValueError(
+            "REFUSED: widen_lines does not extend the online ridge read's P, W and running statistics"
+        )
     if any(v < 0.0 for x, _fb, _key in learner._replay for v in x):
         raise ValueError("REFUSED: a replay stimulus is below the 0.0 pad; widening would move it")
     if learner.stack is not None or learner.naca is not None:
@@ -1088,6 +1122,8 @@ def widen_lines(learner, k):
         raise ValueError("REFUSED: widen_lines does not extend the synapse-delta writer's baseline")
     if learner._g9_context is not None or learner._g9_carriers:
         raise ValueError("REFUSED: widen_lines widens a reader, never the chat learner")
+    if getattr(learner, "CODE_RULE", "").startswith("event.v2/"):
+        raise ValueError("REFUSED: appended lines would break the order code's per-tick layout")
     for n in learner.neurons:
         n.w.extend([0.0] * k)
         n.e.extend([0.0] * k)

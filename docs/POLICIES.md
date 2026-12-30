@@ -1345,6 +1345,12 @@ The counted landing output is in `docs/POLICIES_EVIDENCE.md`.
   matches, `gates/delta_battery.py` replaces that battery's pytest with the chain's RED ids and the tests the change can
   reach; every other stage runs in full. At most three deltas per selected battery. Its map is STATIC, which the owner
   passed over for the docs-only battery on 2026-10-02: `specs/022-unified-brain-arc/evidence/delta-battery.md`.
+  **AMENDED 2026-12-22 (reviewers A and B; not the owner's words): ONLY A GREEN BATTERY CERTIFIES.** At the start of a
+  battery, `--certify` writes the verdict PENDING and `certified: false`. The battery's last step, `--record-verdict`,
+  writes GREEN, RED or HALTED for the head it ran on. A record is not certified, and `--assert` refuses it, when its
+  battery's verdict is missing, not GREEN, or for another head. Two exceptions: while a battery runs, its own stages may
+  read its uncommitted PENDING record, which certifies nothing; and a record whose code did not yet write verdicts is
+  judged by the earlier rule.
 - **A `file.py:NNN` citation is a claim, and it is the least durable claim this project makes.** The
   docs-wide audit that measured it (thousands resolved; the worst misses in this file's own most
   safety-relevant paragraphs; a file whose line numbers moved *between two reads minutes apart*) is

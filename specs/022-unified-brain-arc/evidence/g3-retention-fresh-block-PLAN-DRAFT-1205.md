@@ -268,3 +268,10 @@ Cell P (posed-door learner, report only) is REMOVED from this plan. The posed pa
 g3-posed-retention-block-CRITERIA-DRAFT-1206.md, which runs beside this one on its own seeds, so there
 is one posed cell. No row of this block was read; the order of running becomes C0, C1, F, (a), then (b)
 and L.
+
+**Dated line 2026-12-23 (reviewers A and B; owner G3): WITHDRAWN, NEVER RUN.** The plan was blocked on G2's repaired
+stack, which was parked on 2026-12-22. The owner finds no row of its block read: read seeds 9440-9447 and reserve seeds
+9448-9455 (board line 80) are RELEASED unread, and the earlier claim 9600-9615 was already withdrawn unread.
+**The question stays OPEN, owner G3:** which candidate rule the check half uses, so that teaching a second problem through
+a shared readout does not lose the first one's held items (g3-growth-loop.md, amendment (l); g3-arm-port-DESIGN-1221.md
+point 8). No check-half read runs until a new, sized plan settles it.

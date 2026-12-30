@@ -169,16 +169,22 @@ def test_an_encoder_swap_row_is_refused_by_name_until_its_replay_is_built():
 # ---- lens A folds on the PR 79 record path (2026-12-15, H' merge of origin/main bd479a81a) ----
 
 
-def test_a_record_write_refuses_a_pool_with_a_leave_by_name():
-    """brain._recordable_joins: the record has no leave row, so a pool with a leave is refused at
-    the record write, with its whole join history (PR 79) and, since A-4 (2026-12-15), with a
-    partial one too (never written as a joinless record)."""
-    live, _ = _grown()
-    _leave(live, rp.N)
-    with pytest.raises(ValueError, match="REFUSED: a reservoir with a leave cannot carry"):
-        B.reservoir_carrier(live, SEED, 12)
+def test_a_record_write_carries_a_whole_leave_history_and_refuses_a_partial_one():
+    """brain._recordable_joins. Dated 2026-12-21 (R2 flip owed, lens A HIGH; this test replaces
+    test_a_record_write_refuses_a_pool_with_a_leave_by_name): a pool with a leave and its whole
+    join and leave history is recorded with its leave rows, and the record alone restores it; a
+    partial join history with a leave is still refused at the write (never a joinless record), and
+    a record carrying leaves beside journal structure rows is refused at restore (v4 owed)."""
+    live, rows = _grown()
+    rows.append(_leave(live, rp.N))
+    rec = json.loads(json.dumps(B.reservoir_carrier(live, SEED, 12)))
+    assert [r["unit"] for r in rec["leaves"]] == [rp.N]
+    pool, _ = B.restore_reservoir(rec, SEED)
+    assert pool.fingerprint() == live.fingerprint() and pool._left == {rp.N}
+    with pytest.raises(ValueError, match="REFUSED: a record carrying leave rows beside journal"):
+        B.restore_reservoir(rec, SEED, joins=rows, pool_tag=TAG)
     live.joins = live.joins[1:]  # a partial history (as a batched replay leaves it)
-    with pytest.raises(ValueError, match="REFUSED: a reservoir with a leave cannot carry"):
+    with pytest.raises(ValueError, match="REFUSED: a reservoir with a leave whose join or leave"):
         B.reservoir_carrier(live, SEED, 12)
 
 

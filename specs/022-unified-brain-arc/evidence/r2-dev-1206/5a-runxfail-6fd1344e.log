@@ -1,0 +1,38 @@
+PYTHONUTF8=1 PYTHONPATH=/home/claude/wt5a/src /home/claude/venv/bin/python -m pytest tests/test_restart_circadian.py::test_a_restored_brain_resumes_its_twins_clock --runxfail -p no:cacheprovider -p no:randomly -o addopts= -q
+# worktree 6fd1344e16a8b7e562218706eb005de532b3c07a, blob 1370e287c5376ad091853f74540da2944cbb3167, native/ identical to landing head (built .so copied in), 2026-12-06T08:06:49Z, cloud linux 4 cores
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________________ test_a_restored_brain_resumes_its_twins_clock _________________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-1/test_a_restored_brain_resumes_0')
+
+    @pytest.mark.xfail(
+        strict=True,
+        raises=AssertionError,
+        reason="finding (iii): a restart resets the clock; the circadian-p4b fix removes it",
+    )
+    def test_a_restored_brain_resumes_its_twins_clock(tmp_path):
+        twin = run_brain(
+            private_home(tmp_path, "twin"),
+            seed=SEED,
+            wake_ticks_into_day=WAKE_TICKS_INTO_DAY,
+            after=DAY_PERIOD,
+        )
+        home = private_home(tmp_path, "cut")
+        run_brain(home, seed=SEED, ticks=twin["cut"])
+        restored = run_brain(home, seed=SEED, after=DAY_PERIOD)
+        at_construction = {k: restored[k] for k in ("step", "phase", "rng")}
+>       assert at_construction == twin["at"], "restored clock is not the twin's at the cut"
+E       AssertionError: restored clock is not the twin's at the cut
+E       assert {'step': 0, '...ad5d912b1a6e'} == {'step': 6, '...949b3d833c88'}
+E         
+E         Differing items:
+E         {'step': 0} != {'step': 6}
+E         {'rng': '3f766e5b8a8ed7b7d9e3ab3f4580793a0070aa7e88f495cb96bead5d912b1a6e'} != {'rng': '53f74002d2c1bf93b15cfd4ad5ecf731053f8d3f40c3dd9dd794949b3d833c88'}
+E         {'phase': 0.8209147893106633} != {'phase': 0.1267145781587195}
+E         Use -v to get more diff
+
+tests/test_restart_circadian.py:128: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_restart_circadian.py::test_a_restored_brain_resumes_its_twins_clock
+1 failed in 33.82s

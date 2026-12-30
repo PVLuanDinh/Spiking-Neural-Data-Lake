@@ -234,6 +234,9 @@ _OFF_CALL_SITES = {
         "Thread",
     ): "compute; started inside the calling Brain method, inherits its scope",
     ("snn_data_lake/faculties/global_workspace.py", "main._slot_trial", "Thread"): "self-check",
+    ("snn_data_lake/gates/smoke_check.py", "main", "Thread"): (
+        "smoke check's pytest output reader: reads a pipe, runs no Brain"
+    ),
     ("snn_data_lake/growth/brian2_backend.py", "conjunct_p", "ThreadPoolExecutor"): "compute",
     ("snn_data_lake/growth/h01_ingest.py", "ingest", "ThreadPoolExecutor"): (
         "offline ingest driver, not a Brain"
@@ -249,6 +252,12 @@ _OFF_CALL_SITES = {
         "writes; a writer submitted here would bypass the scope"
     ),
     ("snn_data_lake/infra/region_wiring.py", "parallel_overhead_s.once", "Thread"): "calibration",
+    # dated 2026-12-21 (reviewer C1, PR 102): the G3 (m) served sitting's scorer feed
+    ("snn_data_lake/instruments/engine_generation.py", "ServedFeed.__init__", "Thread"): (
+        "examinee scorer worker: runs the scorer's take, charges the in-memory budget B and "
+        "relays turns to main over queues; never touches the brain (main reads and teaches, on "
+        "an exam copy), so no persist=False brain's write can leave through it"
+    ),
     ("snn_data_lake/instruments/h01_partb_tangential.py", "_fan", "ThreadPoolExecutor"): "compute",
     ("snn_data_lake/instruments/g11_scale_run.py", "spawn", "Thread"): (
         "drains a worker subprocess's stdout; the worker runs under its own scratch NORD_HOME with "
@@ -277,6 +286,10 @@ _OFF_CALL_SITES = {
     # the landing's phase-b kernel moved tick()'s pools into _tick_phases (compose 2026-12-14)
     ("snn_data_lake/reservoir/kernel_tick.py", "KernelTick._tick_phases", "ThreadPoolExecutor"): (
         "compute; pool created per call inside the calling Brain method"
+    ),
+    # G11 fast restart (2026-12-21): the table check's edge digests, hashed per slice on threads
+    ("snn_data_lake/reservoir/recurrent_pool.py", "_add_edges", "ThreadPoolExecutor"): (
+        "compute; hashes bytes it is handed, never reads or writes the home"
     ),
     ("snn_data_lake/substrate/binlog.py", "main", "Thread"): "self-check",
     ("snn_data_lake/substrate/home.py", "main", "Thread"): "self-check",

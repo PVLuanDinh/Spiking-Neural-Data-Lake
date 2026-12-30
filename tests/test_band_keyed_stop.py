@@ -283,8 +283,8 @@ def test_arm_learner_passes_the_band_keyword_through(monkeypatch):
 
 
 def test_the_stop_rule_p3_line_has_not_outlived_its_expiry():
-    """P3 (DESIGN section 5): owner G3, dated 2026-12-06, expiry 2026-12-31."""
-    assert gl.STOP_RULE_P3_EXPIRES == "2026-12-31"
-    assert datetime.date.today() <= datetime.date(2026, 12, 31), (
-        "the stop_rule P3 line is past 2026-12-31: adopt it as default or delete it"
+    """P3 (DESIGN section 5): owner G3, dated 2026-12-06, expiry 2027-02-28 (A+B 2026-12-23)."""
+    assert gl.STOP_RULE_P3_EXPIRES == "2027-02-28"
+    assert datetime.date.today() <= datetime.date(2027, 2, 28), (
+        "the stop_rule P3 line is past 2027-02-28: adopt it as default or delete it"
     )

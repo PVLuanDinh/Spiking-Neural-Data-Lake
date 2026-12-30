@@ -197,3 +197,23 @@ def test_the_last_generation_makes_no_decision(run):
     for arm in ("LOOP", "SHAM-SELECT", "SHAM-RANDOM", "TWO-LEVEL"):
         rows = run(arm, n=12)
         assert rows[-1]["id"] is None and rows[-1]["kept"] is None and rows[-2]["id"]
+
+
+def test_weight_spread_reads_the_selector_off_uniform(tmp_path, ranges):
+    """Section 5's spread w (N31 E6'(9), N32 item 6): a learned arm's rows carry the selector's
+    weights; the spread is max minus min per decision; it starts at 0 (uniform) and an arm with no
+    selector reads None."""
+
+    b = ga.FixtureBinder("readout.learning_rate", best=0.05, shifted=0.33, shift_at=8)
+    init = ga.FIXTURE_INITIAL
+    loop = ga.run_arm("LOOP", 14, b, str(tmp_path / "l.bin"), init, 2.0, 7)
+    frozen = ga.run_arm("FROZEN", 14, b, str(tmp_path / "f.bin"), init, 2.0, 7)
+    out = ga.weight_spread(loop, range(7, 13))
+    assert set(out["per_decision"]) == set(range(7, 13))
+    assert out["max"] == max(out["per_decision"].values()) > 0
+    assert ga.weight_spread(frozen, range(7, 13)) is None
+    flat = [dict(generation=g, weights=[0.5, 0.5, 0.5]) for g in range(3)]
+    assert ga.weight_spread(flat, range(3)) == {
+        "per_decision": {0: 0.0, 1: 0.0, 2: 0.0},
+        "max": 0.0,
+    }

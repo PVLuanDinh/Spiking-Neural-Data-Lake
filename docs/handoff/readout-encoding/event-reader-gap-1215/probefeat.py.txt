@@ -1,0 +1,13 @@
+import sys, collections
+from snn_data_lake.instruments import g5_part_d_cells as pd
+from snn_data_lake.readout import taught_problems as tp
+seed=int(sys.argv[1]); pid=sys.argv[2]
+problem = tp.PROBLEMS[pid]
+teach_eps = pd._teach_stream(problem, seed, 6)
+held = list(problem.episodes(seed, "future"))
+t_path, h_path = pd._path(seed, "carry", problem, teach_eps, held)
+xs=[tuple(turns[-1].x) for turns in h_path]; ys=[turns[-1].label for turns in h_path]
+print("n_in", len(xs[0]), "values", sorted(set(v for x in xs for v in x))[:6], "n held", len(xs), "distinct", len(set(xs)))
+print("active per x", [sum(1 for v in x if v) for x in xs][:16])
+print("turns per held ep", [len(t) for t in h_path][:5])
+import inspect; print(inspect.getsource(pd._path)[:2500])

@@ -1,0 +1,191 @@
+{
+ "code_commit": "6d9c7275bd5e46f2c160c6abb623752e2013d330",
+ "wall_s": 198.6,
+ "seeds": [
+  13200,
+  13201,
+  13202,
+  13203,
+  13204,
+  13205,
+  13206,
+  13207
+ ],
+ "fixture": true,
+ "substrate_seed": 10598,
+ "n": 2000,
+ "m": 8000,
+ "ir": {
+  "ir1_ok": true,
+  "ir1_nmi": [
+   0.9590005815032486,
+   0.9703659334407705,
+   0.9590456768106347,
+   0.9752461143827464,
+   0.958614281900829,
+   0.9635689668691287,
+   0.9642517351937304,
+   0.9614405671057346
+  ],
+  "ir2_ok": true
+ },
+ "dbar": 8.0,
+ "dbar_bound": null,
+ "dbar_record_label": null,
+ "sigma_um": 42.76,
+ "kernel_sd_um": 42.76,
+ "density_l26_per_mm2": 27000.0,
+ "side_um": 272.1655269759087,
+ "drawn_side_um": 272.1655269759087,
+ "tail": {
+  "measure": "radial kernel mass beyond the half-side for a unit at the sheet centre",
+  "value": 0.006319700738640614,
+  "bar": 0.011108996538242306,
+  "inputs": {
+   "a": 1.0,
+   "sigma_um": 42.76,
+   "c": 0.0,
+   "lambda_um": 104.27,
+   "half_side_um": 136.08276348795434
+  },
+  "n_for_bar": 1778
+ },
+ "substrate_claim": "on one substrate draw",
+ "beta": 0.0,
+ "beta_fallback": true,
+ "shared_partner": "untested (beta = 0 fallback)",
+ "half": {
+  "refused": [
+   "IMPOSED",
+   "IMPOSED-RANDOM"
+  ],
+  "q": {
+   "RULE": [
+    0.5386263046875001,
+    0.533054515625,
+    0.5371327109375,
+    0.5357466484375,
+    0.5287301015625,
+    0.5286409609375,
+    0.5284078671875,
+    0.5403277265625
+   ],
+   "DIST-ONLY": [
+    0.5386263046875001,
+    0.533054515625,
+    0.5371327109375,
+    0.5357466484375,
+    0.5287301015625,
+    0.5286409609375,
+    0.5284078671875,
+    0.5403277265625
+   ],
+   "FLAT-KERNEL": [
+    0.34156213281250003,
+    0.343109890625,
+    0.34333589062500003,
+    0.341298265625,
+    0.3421210234375,
+    0.3436775,
+    0.34444067968750003,
+    0.345080390625
+   ],
+   "NO-LAYER": [
+    0.5371679140625,
+    0.5306498125,
+    0.5351307890625,
+    0.53810871875,
+    0.5361476328125,
+    0.53392725,
+    0.530838109375,
+    0.5269830625
+   ],
+   "RANDOM": [
+    0.32614553906250005,
+    0.3262831640625,
+    0.323422953125,
+    0.32731865625,
+    0.32935580468750003,
+    0.3247914140625,
+    0.327091328125,
+    0.3275521953125
+   ],
+   "RANDOM-SEQ": [
+    0.3357220703125,
+    0.339378859375,
+    0.34354966406250004,
+    0.3412053125,
+    0.3371553359375,
+    0.3402014921875,
+    0.337982625,
+    0.3382937265625
+   ]
+  },
+  "rule_credited": true,
+  "verdicts": {
+   "RULE>RANDOM": {
+    "t": 107.07636093819197,
+    "met": true
+   },
+   "RULE>RANDOM-SEQ": {
+    "t": 105.49811387615102,
+    "met": true
+   },
+   "shared-partner": {
+    "t": 0.0,
+    "met": false
+   },
+   "distance": {
+    "t": 106.29714269907329,
+    "met": true
+   },
+   "layer": {
+    "t": 0.09509976865796058,
+    "met": false
+   }
+  }
+ },
+ "edge_length": {
+  "rule_mean_um": 50.07853394868963,
+  "kernel_mean_partner_um": 53.59171251161079,
+  "seed": 13200
+ },
+ "imposed_primary": {
+  "k": 8,
+  "share": 1.1428571428571428,
+  "state": "REFUSED",
+  "cause": "count limit: M = 8000 exceeds the 7000 within-column pairs",
+  "cause_kind": "count limit",
+  "label": "NOT RUN at the engine's column size 8 (count limit: M = 8000 exceeds the 7000 within-column pairs): G-R9 (vii) untested at k = 8, to be reported to the owner by name"
+ },
+ "imposed_secondary": {
+  "k": 20,
+  "share": 0.42105263157894735,
+  "state": "SCORED",
+  "q": {
+   "IMPOSED": [
+    0.98999140625,
+    0.9899918750000001,
+    0.989993125,
+    0.9899915,
+    0.9899929375000001,
+    0.98999096875,
+    0.98999409375,
+    0.98999278125
+   ],
+   "IMPOSED-RANDOM": [
+    0.98999140625,
+    0.9899918750000001,
+    0.989993125,
+    0.9899915,
+    0.9899929375000001,
+    0.98999096875,
+    0.98999409375,
+    0.98999278125
+   ]
+  },
+  "q_note": "report-only: set by the construction; never cite as 'imposed is more modular' or set against RULE's Q; the comparison that matters is G9's task half",
+  "label": "imposed columns of k* = 20, not the engine's column size; never decides"
+ },
+ "state": "SCORED"
+}

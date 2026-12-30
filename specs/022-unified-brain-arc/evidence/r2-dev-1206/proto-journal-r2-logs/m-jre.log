@@ -1,0 +1,18 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______________ test_j_vision_recruits_are_re_added_after_a_kill _______________
+
+session1 = PosixPath('/tmp/pytest-of-root/pytest-86/r2pj-s10')
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-86/test_j_vision_recruits_are_re_0')
+
+    @pytest.mark.slow
+    @pytest.mark.pool
+    def test_j_vision_recruits_are_re_added_after_a_kill(session1, tmp_path):
+        twin, restored = _kill_and_restore(session1, tmp_path, {"vis": 3})
+        assert twin["vis"]["n"] == 3
+>       assert restored["vis"] == twin["vis"]
+E       AssertionError: assert None == {'protos': [[1.0, 0.0, 0.0, 0.0, 0.0, 0.0, ...], [0.0, 1.0, 0.0, 0.0, 0.0, 0.0, ...], [0.0, 0.0, 1.0, 0.0, 0.0, 0.0, ...]], 'n': 3, 'digest': 'f98ba6bfee6159cffb46df3fdc571d7363d20927a0462865b3c4b70ca4532a2b'}
+
+tests/test_r2_proto_journal.py:357: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_r2_proto_journal.py::test_j_vision_recruits_are_re_added_after_a_kill

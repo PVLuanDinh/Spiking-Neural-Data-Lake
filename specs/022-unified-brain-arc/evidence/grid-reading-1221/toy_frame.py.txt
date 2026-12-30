@@ -1,0 +1,52 @@
+"""Lens fold H1 toy read (labelled toy, one pool seed; a report, chooses nothing): the toy read's
+protocol (grid-reading-DESIGN-1221.md section 4) on the folded code, every arm, plus the engine's
+credit: test grids the reservoir arm answers exactly and the frame arm does not, and the reverse."""
+import copy
+import random
+from collections import Counter
+
+import torch
+
+from snn_data_lake.engine.brain import make_reservoir
+from snn_data_lake.readout import grid_answer as ga
+
+torch.set_num_threads(1)
+RULES = {
+    "recolour": lambda g: [[(v + 3) % 10 for v in row] for row in g],
+    "left-neighbour": lambda g: [[row[c - 1] if c > 0 else row[c] for c in range(len(row))] for row in g],
+}
+
+
+def task(rule, t):
+    rnd = random.Random(t)
+    grid = lambda: [[rnd.randrange(10) for _ in range(3)] for _ in range(3)]  # noqa: E731
+    demos = [(g, rule(g)) for g in (grid() for _ in range(5))]
+    tests = [grid() for _ in range(20)]
+    return demos, tests, [rule(g) for g in tests]
+
+
+pool = make_reservoir(0)
+for rname, rule in RULES.items():
+    print(f"== {rname} (10 tasks x 20 test grids, 3x3, 5 demos)")
+    exact_by = {}
+    for arm in ("reservoir", "frame", "phi", "percept"):
+        cells = n = solved = passes = 0
+        stops, exacts = Counter(), []
+        for t in range(10):
+            demos, tests, truths = task(rule, t)
+            results, _ = ga.answer_grid_task(copy.deepcopy(pool), demos, tests, arm)
+            r0 = results[0]
+            solved += bool(r0["demo_solved"])
+            passes += r0["passes"]
+            stops[r0["stop"]] += 1
+            for r, truth in zip(results, truths, strict=True):
+                got = r["attempts"][0]
+                cells += sum(a == b for x, y in zip(got, truth, strict=True) for a, b in zip(x, y, strict=True))
+                n += 9
+                exacts.append(got == truth)
+        exact_by[arm] = exacts
+        print(f"  {arm:10s} cells {cells / n:.3f}  exact {sum(exacts):3d}/200  demos solved {solved:2d}/10  "
+              f"mean passes {passes / 10:5.1f}  stops {dict(sorted(stops.items()))}")
+    res, fr = exact_by["reservoir"], exact_by["frame"]
+    print(f"  credit: reservoir exact and frame not {sum(a and not b for a, b in zip(res, fr))}/200; "
+          f"frame exact and reservoir not {sum(b and not a for a, b in zip(res, fr))}/200")

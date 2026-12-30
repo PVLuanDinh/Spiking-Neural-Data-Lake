@@ -1,0 +1,25 @@
+"""Build tests/fixtures/f4_record_PLANTED_FIXTURE.json: score_h01_f4 on H01 POSITIONS with PLANTED edges
+(R2b gauss60 world), on the validated planted record. Board line 199 allows this use of 10350-10357."""
+import sys, json, numpy as np
+sys.path.insert(0, '/home/user/sndl-g4b/src')
+from snn_data_lake.instruments import h01_partb_tangential as pb
+from snn_data_lake.instruments import h01_distance_kernel as t3
+z = np.load('/mnt/project-files/h01_c3_graph.npz')  # positions, layer, sign, type only
+pb.f4_check_types(z['type'])
+pop = pb.make_pop_f4(t3.xyz_um(z['xyz_nm']), z['layer'], z['sign'])
+rec = json.load(open('/home/user/runs/f4/planted-f4.json'))
+row = next(r for r in pb.PLAN_F4 if r.name == 'R2b_gauss60')
+c = rec['rows'][row.name]['scale']; lc = pb.f4_split_cells(pop); amp = pb.cell_amplitude()
+seed = row.seeds[0]; rng = np.random.default_rng(seed)
+I, J = [], []
+for i, j in pb._f4_pairs(len(pop.xyz)):
+    cell = pop.cls[i] * pb.N_CLASS + pop.cls[j]
+    lat, rad = pb.f4_truth_geometry(pop, row.truth, i, j)
+    p = c * amp[cell] * pb.f4_truth_rad(row.truth, rad, cell, lc) * pb.f4_truth_lat(row.truth, lat)
+    hit = rng.random(len(p)) < p
+    I.append(i[hit]); J.append(j[hit])
+edges = (np.concatenate(I), np.concatenate(J))
+print('edges', len(edges[0]), flush=True)
+out = pb.score_h01_f4(pop, edges, rec, edges_source=f'planted: R2b_gauss60 world (sigma 60 um) on H01 positions, edge draw seed {seed}')
+print(out['reading'], flush=True)
+json.dump(out, open('/home/user/sndl-g4b/tests/fixtures/f4_record_PLANTED_FIXTURE.json', 'w'), indent=1, sort_keys=True, default=float)

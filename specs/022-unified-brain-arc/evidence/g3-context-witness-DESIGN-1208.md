@@ -74,3 +74,7 @@ what separates pairs in SHAM.
 ## 4. Order
 Feature measure done, r1 frozen -> build dormant -> dev gate on cold 50193 ->
 power sim -> counted run. First live use is Luan's.
+
+**Dated line 2026-12-23 (reviewers A and B): CLOSED.** This row was built dormant and stopped at its dev gate (cold seed
+50193, red on both clauses; g3-learnability-look-1208.md, "Context-witness dev gate"). Its counted run never ran and no
+seed was claimed for it. The filtered-births row followed it.

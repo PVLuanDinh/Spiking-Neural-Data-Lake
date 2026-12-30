@@ -34,6 +34,11 @@ Branch `claude/grown-cascade-design-1205`, stacked on PR 23 (`claude/project-thr
   an active reader of a silenced source is refused. Red in tests/test_g9_posed_actor.py.
 - Gates that keep every linked admission refused today: `MEASURED_PLACEMENT_SOURCES` is empty (G4 Part B adds its
   source); `SILENCING_SITES` has 3 of 4 rows not enforcing.
+  *(Corrected 2026-12-21, one-grower-t6c-unbuilt-DESIGN-1221.md r2: stale since PR 23 added two rows. The table now
+  holds 7 rows, 3 not enforcing (`candidate_lifecycle.py::silence_units`, `growth_campaign.py::MASKED`,
+  `joint_mask_search.py::_masked`); `grower.py::taught trial unit_retire` is True and the Brain's retire op is listed
+  as `engine/brain.py::retire_posed_unit`, True. That is this base; G6's branch, origin/claude/project-thread-jfwspi,
+  flips those three to True and adds two `g6_mask_binding.py` rows of its own.)*
 - "Kept" binding: `GrowthLoop(kept=...)` takes a reader from its caller; binding it to the sleep verdict that keeps a
   unit goes with PR 31 (join at first survival) and T6.
 - Silencing rule on other silencers (condition 7): `candidate_lifecycle.silence_units` (measurement copies),
@@ -72,6 +77,12 @@ Branch `claude/grown-cascade-design-1205`, stacked on PR 23 (`claude/project-thr
 - New silencing sites from PR 23 listed in `SILENCING_SITES`: percept `unit_retire` (True: percept units are never
   sources, red exists); T6c taught-trial `unit_retire` (False: retires an uncommitted trial batch; the T6c owner
   flips it with a red that no trial unit is ever kept or read from outside its trial).
+  - **DISCHARGED 2026-12-21** (branch b-t6c, one-grower-t6c-unbuilt-DESIGN-1221.md D4 and its r2 lens folds): the row
+    is True. Guard 2's rollback, a refused trial and an unfinished trial write no retire row while a retired unit is
+    still in the learner or a unit left there links to one (`grower._left_behind`; guard 2 also needs the restore to
+    give back the pre-batch segment); reds in `tests/test_one_grower_t6c_unbuilt.py`. The `kept` half rests on
+    `tests/test_grown_cascade.py::test_red2_unknown_or_later_source_is_refused_never_dropped`. A new row
+    `engine/brain.py::retire_posed_unit` (D5, True) lists the Brain's retire op, an unlisted site until then.
 - trace_train gained `masked=` / `negatives=` (defaults keep the old behaviour; `fit_linked` matches the default path
   and its equality red still passes). If a linked candidate is ever trained with masks or negatives, `fit_linked` owes
   the same two arguments.

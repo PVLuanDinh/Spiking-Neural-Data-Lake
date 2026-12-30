@@ -1,0 +1,5 @@
+import json, sys, time
+import snn_data_lake.instruments.g5_part_d2 as d
+t=time.monotonic()
+r=d.composite_dev(int(sys.argv[1]), epochs=int(sys.argv[2]), reader_code='event.v2/ticks4')
+print(json.dumps({k:r.get(k) for k in ('parts','part_release','part_answers_distinct','tshuf_effect','accuracy','gate','gate_failed','wall_s','refused','max_dw','max_out','composite_budget')}, default=str))

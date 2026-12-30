@@ -298,8 +298,9 @@ def test_an_open_actor_refuses_a_held_read_on_a_wider_copy():
         "NAMED HAZARD, not intended behaviour (ruled A+B 2026-12-06 00:40Z): chat teaching after"
         " a solve moves the solved, published actor's grown out weights through"
         " _g9_sync_context -> sync_actor_context, which has no solved gate. Owner: thread"
-        " 'engine steps 6-8'. Expiry: the solved gate on the chat-sync path (design row"
-        " SOLVED-SYNC-GATE in docs/handoff/BATTERY-OWED-f32.md) lands, or 2027-01-06, whichever"
+        " 'Finish the revised SNDL Engine in the cloud' (was 'engine steps 6-8'). Expiry: the"
+        " solved gate on the chat-sync path (design row SOLVED-SYNC-GATE in"
+        " docs/handoff/BATTERY-OWED-f32.md) lands, or 2027-01-31 (was 2027-01-06), whichever"
         " is first; then this marker is removed and the test must pass."
     ),
 )

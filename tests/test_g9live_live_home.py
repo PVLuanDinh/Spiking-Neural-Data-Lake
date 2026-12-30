@@ -171,6 +171,9 @@ LEDGER_PUBLIC_NAMES = set(
     # composed into H' at merge 62142fbb8 without this pin moving; pin dated 2026-12-15 on the
     # landing batch (hprime-local), the file owner's leave still owed
     "composite_groups composite open_composite "
+    # problem_batches (7f0728039), flat_first and mark_flat_first_gen (aa5d66666): PR 102 (G3), each
+    # with a caller outside Ledger; pin dated 2026-12-23 on landing batch 4
+    "problem_batches flat_first mark_flat_first_gen "
     "birth_records first_sign record_event record_sleep_save".split()
 )
 

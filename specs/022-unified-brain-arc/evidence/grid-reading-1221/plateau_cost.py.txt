@@ -1,0 +1,25 @@
+"""Diagnostic for the toy read (not a selector): count trajectories of the reservoir arm's plateau stops."""
+import copy
+import random
+import torch
+from snn_data_lake.engine.brain import make_reservoir
+from snn_data_lake.readout import grid_answer as ga
+
+torch.set_num_threads(1)
+pool = make_reservoir(0)
+rule = lambda g: [[(v + 3) % 10 for v in row] for row in g]  # noqa: E731
+for t in range(10):
+    rnd = random.Random(t)
+    grid = lambda: [[rnd.randrange(10) for _ in range(3)] for _ in range(3)]  # noqa: E731
+    demos = [(g, rule(g)) for g in (grid() for _ in range(5))]
+    (r,), _ = ga.answer_grid_task(copy.deepcopy(pool), demos, [grid()], "reservoir")
+    if r["stop"] != "solved":
+        rows = ga._demo_rows(copy.deepcopy(pool), [(ga.check_grid(i), ga.check_grid(o)) for i, o in demos], "reservoir", {})
+        reader, counts = ga.GridReader(ga._width(pool, "reservoir")), []
+        for _ in range(ga.MAX_PASSES):
+            for s, c in rows:
+                reader.learn(s, c)
+            counts.append(ga._reproduced(reader, rows))
+            if counts[-1] == len(rows):
+                break
+        print(f"task {t}: stop {r['stop']} at pass {r['passes']}; counts without the stop {counts} of {len(rows)}")

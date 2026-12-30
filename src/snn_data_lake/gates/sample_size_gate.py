@@ -83,8 +83,19 @@ status (`, section N`) narrows only the counted-run scan and the citation match 
 "sec N" or "§N" beside the file's name); a file whose other sections hold a sized row must carry the section
 instead, which R-STATUS-COUNTED forces.
 
-What it reds: R-NO-SECTION, R-FIELD, R-STALE-GRANDFATHER, R-DEFERRAL-EXPIRED, R-FROZEN-DEFERRED, R-LIST-CONFLICT,
-R-UNSIZED-FIELD, R-UNSIZED-CITED, R-DEV-FIELD, R-DEV-CITED, R-STATUS-COUNTED.
+THE MARGIN FIELD (2026-12-21, Dec 21 research item 1; g3-tost-retention-matrix-DESIGN-1221.md D3-D4, r1 folds
+F1-F7). A complete Sample size (P1) section whose text names an equivalence, TOST, non-inferiority or no-loss reading
+(TOST, equivalence, non-inferior, no loss, loses nothing, no worse; "unchanged" and "dormant" are vocabulary, not a
+reading) owes, in that text, a line starting `margin:` whose value is a number, bare or named (`margin: 0.03`,
+`margin: delta_NI = 0.03`; OWED, TBD or "see 2.3" is not a number): the margin declared before data. Else R-MARGIN.
+It is read only after R-NO-SECTION/R-FIELD pass and never for a grandfathered or statused file (a status's `sized`
+is unchanged); a deferred file defers it. MARGIN_EXEMPT names, closed and by name, the files it would red when it
+was built, each `executed` (exempt for good) or `draft` (exempt only until a line of the file matches FREEZE_RE: a
+draft owes its `margin:` line at freeze); a test pins that each entry still needs it (no stale check here: a
+temporary test tree holds none of them).
+
+What it reds: R-NO-SECTION, R-FIELD, R-MARGIN, R-STALE-GRANDFATHER, R-DEFERRAL-EXPIRED, R-FROZEN-DEFERRED,
+R-LIST-CONFLICT, R-UNSIZED-FIELD, R-UNSIZED-CITED, R-DEV-FIELD, R-DEV-CITED, R-STATUS-COUNTED.
 What it cannot do, and says so on every run: judge whether a number is right, a simulation was run, or a
 boundary is sound (the policy-enforcer and the panel do). It cannot see who moved a date in OWES_AT_FREEZE:
 review enforces that. It checks that each field is WRITTEN. render()'s LIMIT line states all of
@@ -172,6 +183,29 @@ COUNTED_WORDS_EXEMPT = {
     "specs/022-unified-brain-arc/evidence/g3-survival-draw-DESIGN-1208.md": "6758e458aeb25ad0dbf77c7a7c3ab114e7d9309746dfb6c6f446744ab2c6ff89",
 }
 NEG_RE = re.compile(r"\b(?:no|not|never|none|nothing)\b", re.I)
+#: the margin field (2026-12-21; r1 F2, F6): a section naming one of these readings owes a line starting `margin:`
+#: whose value is a number, bare or named (`margin: 0.03`, `margin: delta_NI = 0.03`); OWED, TBD, "see 2.3" are not.
+#: r3 (lens B B6): the number is above zero and not a date ("2026-12-31", "0", "-0.03" are not)
+EQUIVALENCE_RE = re.compile(
+    r"\bTOST\b|\bequivalence\b|\bnon[- ]?inferior|\bno loss|\bloses nothing\b|\bno worse\b", re.I
+)
+MARGIN_RE = re.compile(r"^\W*margin\s*:[\s*_`]*(?:[^\W\d]\w*\s*=\s*)?([-+]?[\d.][\d.\-/]*)", re.I)
+_MARGIN_VALUE = re.compile(r"\+?(?:\d+(?:\.\d*)?|\.\d+)")
+#: r3 (lenses A+B): what may not follow the value: an exponent, or a month word (a date in words)
+_MARGIN_TAIL = re.compile(
+    r"[eE]|\s*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b", re.I
+)
+
+
+def _margin_line(text) -> bool:
+    """A line starting `margin:` whose value (the token after it, a sentence's last '.' dropped) is a
+    positive number and not a date."""
+    m = MARGIN_RE.match(text)
+    token = m.group(1).rstrip(".") if m else ""
+    if m and _MARGIN_TAIL.match(text, m.end()):
+        return False
+    return bool(_MARGIN_VALUE.fullmatch(token)) and float(token) > 0
+
 
 _EV = "specs/022-unified-brain-arc/evidence/"
 
@@ -275,36 +309,43 @@ GRANDFATHERED: frozenset[str] = frozenset(
 # were red unseen because per-part unit 1 never ran S1; the ARC7 closing battery (runner a1057002cd6e) found them. Reason:
 # none of the four rows has frozen or run since, and each section needs measured numbers from a run that has not
 # happened, so writing it now would invent them. Renewed to 2026-12-31; previous dates kept in the comments.
+# RENEWAL 2026-12-23 (reviewers A and B, landing batch 6; previous date 2026-12-31 for every row): five rows re-dated
+# one by one, each with its reason below. Closed the same day: g9-item4 (already in NOT_PREREGISTRATIONS), p4b (its
+# `target` line is written), the posed-reader band (a retroactive section, NOT compliant), and the five files under
+# "closed 2026-12-23" in NOT_PREREGISTRATIONS.
 OWES_AT_FREEZE: Mapping[str, str] = {
-    _EV + "g3-growth-loop.md": "2026-12-31",  # was 2026-11-05
-    _EV + "g5-readout-variants.md": "2026-12-31",  # was 2026-11-05
-    # ARC 6 (integrator, 2026-11-01): two DRAFT pre-registrations stacked unfrozen; each HAS a Sample size (P1) section that
-    # lacks one required field (aii: measured SD; p4b: target), owed at freeze (panel lens B #7783 MINOR-1).
-    # 2026-11-15 = two weeks, one ARC 7 build window; renewal only by a dated integrator commit with the reason (D-74).
-    _EV + "aii-stack-repair-prereg-DRAFT.md": "2026-12-31",  # was 2026-11-15
-    _EV + "p4b-learner-persistence-DRAFT.md": "2026-12-31",  # was 2026-11-15
-    # G3 ONTO MAIN 2026-12-10 (lane-set; integrator to ratify): eight pre-data registrations carried by the G3 tip, red
-    # R-NO-SECTION there too (3426012c3), none run. Each says so of itself (quoted); a section now would invent the numbers
-    # its own power sim or freeze owes. The forcing date matches the four rows above.
-    # "Nothing is frozen and nothing has run" (line 3)
-    "docs/handoff/JOIN-CONTRAST-PREREG-DRAFT-1205.md": "2026-12-31",
-    # "PREREG TEXT ONLY, no data" (lines 3-4)
-    "docs/handoff/phase-b/D4-A22-DRAFT.md": "2026-12-31",
-    # "Draft only; nothing built, nothing run" (line 3)
-    _EV + "g10-posed-reader-band-DESIGN-1207.md": "2026-12-31",
-    # "DRAFT (NOT FROZEN)" (line 1); "Pre-data: no Part D or T2 number exists" (line 5)
-    _EV + "g4-part-d-amendment-DRAFT-1205.md": "2026-12-31",
-    # "PRE-DATA ... No seed is claimed, nothing has run" (lines 3-4)
-    _EV + "g3-retention-fresh-block-PLAN-DRAFT-1205.md": "2026-12-31",
-    # combined engine landing 2026-12-21 (PR 117's G9 arms): "Pre-data. No seed is claimed, read or spent" (line 3);
-    # its arm values are unruled (reviewers C and D), so a section now would invent the counted-run numbers
-    _EV + "g9-item4-values-DRAFT-1217.md": "2026-12-31",
-    # "Nothing built"; "power sim -> counted run" (lines 5, 76): the design text froze, its sample is owed to the sim
-    _EV + "g3-context-witness-DESIGN-1208.md": "2026-12-31",
-    # "Nothing built"; "Power: simulate before any seed claim" (lines 4, 103): as the row above
-    _EV + "g3-newborn-window-DESIGN-1208.md": "2026-12-31",
-    # "PRE-DATA ... Nothing here has been run; no data has been read for it" (lines 3-4)
-    _EV + "one-grower-d1-standing-renewal-1205.md": "2026-12-31",
+    # C16g is sized already, in the AMENDMENTS file; this file's own section, which cites that one, is owed
+    _EV + "g3-growth-loop.md": "2027-02-28",  # was 2026-11-05, 2026-12-31
+    # Part E is a draft and D1's confirmation has not run; after the live-pool look, which waits on batch 6
+    _EV + "g5-readout-variants.md": "2027-02-28",  # was 2026-11-05, 2026-12-31
+    # "PREREG TEXT ONLY, no data" (lines 3-4): its owner freezes it with a section or withdraws it
+    "docs/handoff/phase-b/D4-A22-DRAFT.md": "2027-02-15",
+    # "DRAFT (NOT FROZEN)" (line 1); "Pre-data: no Part D or T2 number exists" (line 5): T2's own row decides its use
+    _EV + "g4-part-d-amendment-DRAFT-1205.md": "2027-02-15",
+    # "Nothing built"; "Power: simulate before any seed claim" (lines 4, 103). G3 proposes closing it, once Luan, whose
+    # ask it came from, has heard why
+    _EV + "g3-newborn-window-DESIGN-1208.md": "2027-01-31",
+}
+# R-MARGIN's closed list (2026-12-21; r1 lens A F1, F3), by name -> how long: the files whose complete section named
+# such a reading with no `margin:` line when the field was built. Each comment says where its margin is, quoting the
+# file; none is this lane's to edit. `executed`: exempt for good (the file ran and is not edited again). `draft`:
+# exempt only until a line of the file matches FREEZE_RE (a draft owes its `margin:` line at freeze: R-MARGIN then).
+MARGIN_EXEMPT: Mapping[str, str] = {
+    # Executed: "Added 2026-12-17, AFTER blocks 2 and 3 ran" (line 229). Its margin 0.03 is in prose, in
+    # "**FIXED = outcome A or B**: one-sided 95% lower bound of mean(landing - main)" (lines 31-32,
+    # "> -0.03"; "non-inferior at 0.03 on fresh seeds") and in "Effect: the non-inferiority margin 0.03"
+    # (line 244, "(FIXED = one-sided 95% lower bound of mean d > -0.03)")
+    _EV + "ORACLE-FRESH-BLOCK-PREDATA-1214.md": "executed",
+    # A draft: "Status: DRAFT, NOT FROZEN, NOTHING RUN." (line 3). Its section reads
+    # "every non-inferiority bound of 4.3 item 2 holds" (line 374); m_L, m_M, m_A are
+    # "the A/A noise-floor margins of section 4.3 item 2 (OWED, item 5)" (line 146)
+    _EV + "a1-lake-annealing-prereg-DRAFT.md": "draft",
+    # A draft: "Status: DRAFT. Nothing in this file is frozen, and nothing has been run." (line 3).
+    # Its R1.11 (pre-data) fixed "**delta = 0.05** on the normalized held-out score" (line 680)
+    # "for EVERY leg: superiority, equivalence, non-inferiority and the damage check" (lines 680-681);
+    # only its P1 table row says "Claimed effect (delta) | **OWED before the pilot**" (line 245), and
+    # its section has no `margin:` line
+    _EV + "g9-campaign-prereg-DRAFT.md": "draft",
 }
 # Matched by R1 or R2, but say of themselves they are not a pre-registration. Reasons:
 NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
@@ -361,6 +402,19 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         # A+B 2026-12-10 (round 3): an AMENDMENT to CI0 v3 / CI1 v6 that changes no sample size (its correction 1
         # says so); the sizes stay the amended registrations'
         _EV + "ci1-prereg/AMENDMENT-CI0v3-CI1v6-control-no-prune-1210.md",
+        # PR 102 (reviewer C, 2026-12-21): four Dec 15 G3 records that CITE G10's or G3's pre-registration and
+        # register no measurement (each quotes its own "nothing measured" line). g3-generated-growth-AMENDMENTS-DRAFT
+        # is NOT here: it registers C16g and carries its own section (reviewer B's objection). Not listed anywhere, so noted here: the F5 v1 reach read
+        # (f5-v1-reach-read-PREREG-DRAFT-1215.md) carries a P1 section written AFTER its read (sec 9, 2026-12-21),
+        # not a pre-data sizing; it is UNSIZED (fixed n = 8, no power before the read).
+        # a design answering G10 N36 r2: "Nothing here is built; nothing is measured" (line 7)
+        _EV + "g10-t6b-in-sitting-growth-DESIGN-1215.md",
+        # a build design: "Nothing here is a measurement" (line 8)
+        _EV + "g3-n37-reader-rate-path-DESIGN-1215.md",
+        # a build design: "Nothing in this note is built yet" (line 4); it registers no read
+        _EV + "g3-n39-b3-served-port-DESIGN-1215.md",
+        # an A+B disposition record on the port flag: it decides a flag and registers no read (no seed, no rule)
+        _EV + "multi-problem-port-P3-RECOMMENDATION-1215.md",
         # PR 65's engine design review pack: byte-exact excerpt files ("Byte-exact excerpts/copies ... Nothing here is
         # new text"), copied from pre-registrations on other branches so reviewers can read them; they register no run.
         # Found R-NO-SECTION by the combined full battery on ce7fa6da5 (2026-12-13).
@@ -373,10 +427,20 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         # (which carries the section) and registers no run. Found R-NO-SECTION on draft PR 28 merged over main
         # (2026-12-14, G10 freeze-ready build).
         _EV + "g10-INDEX-after-r22-2026-12-10.md",
+        # Four G10 designs that cite a pre-registration. Each says of itself (line 3, added 2026-12-23): "Not a
+        # pre-registration ... this file is a design; it registers no run, seed or counted read", and names the file that does.
+        _EV + "g10-composite-answer-label-DESIGN-1215.md",
+        _EV + "g10-pilot-runner-DESIGN-1215.md",
+        _EV + "g10-red7-multipass-DESIGN-1221.md",
+        _EV + "g10-routing-record-E5-10-DESIGN-1221.md",
         # G9 lifting amendment: names the conditions that lift the re-cut's holds; it registers no run and points at
         # g9-campaign-prereg-DRAFT.md (R1.23), which carries the section. Found R-NO-SECTION on the cloud finish
         # thread's merged head (2026-12-14).
         _EV + "LIFTING-AMENDMENT-1214.md",
+        # G9 item-4 values draft: the values the campaign pre-registration's section 6 item 4 will register; it
+        # registers no run and points at g9-campaign-prereg-DRAFT.md section 4, which carries the section. Found
+        # R-NO-SECTION by the selected battery 1217c (2026-12-21).
+        _EV + "g9-item4-values-DRAFT-1217.md",
         # PR 81's grown cascade design note ("DESIGN ONLY, for the reviewer debate", line 1); it says
         # "pre-registration" only to say plasticity or recurrence would need their own. Registers no run. Found
         # R-NO-SECTION by the selected battery on PR 89 (landing-batch-r3-1216b/c, 2026-12-16).
@@ -384,6 +448,34 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         # Route R3's build record (PR 89): it registers no run; block 3 is "pre-registered in
         # ORACLE-FRESH-BLOCK-PREDATA-1214.md" (its section 5), which carries the section. Same battery finding.
         _EV + "ORACLE-ROUTE-R3-1216.md",
+        # PR 108's grid designs. Each is a design and registers no run, and says so of itself in a line added
+        # 2026-12-21 (the first line number in each comment below): "Not a pre-registration: this file is a design; it
+        # registers no run, seed or counted read. The A-level reads are pre-registered by the exam thread's prereg on
+        # PR 106." R2 matches them only because they cite that pre-registration or a frozen one. Found R-NO-SECTION
+        # by reviewer D on 3be1d7fc (2026-12-21).
+        # the engine route (line 14): "The ladder (PR 106) owns runs, seeds and pre-registration" (line 87)
+        _EV + "grid-engine-route-DESIGN-1215.md",
+        # the held readers' rebind (line 15): "no frozen prereg" (line 205), the A0/A1 prereg's pins (lines 451, 560)
+        _EV + "grid-held-rebind-DESIGN-1221.md",
+        # the held readers' vote (line 3): "the A0/A1 prereg's section 17 pin is the exam" thread's (line 384)
+        _EV + "grid-vote-DESIGN-1221.md",
+        # grid in/out (line 12): "NOT in scope: ... any frozen pre-registration" (lines 7-9), the scorer's --prereg (156)
+        _EV + "grid-io-DESIGN-1215.md",
+        # the reader's reading (line 13): its N-2 statement cites the A0/A1 prereg's sections 18 and 12 (lines 124, 145)
+        _EV + "grid-reading-DESIGN-1221.md",
+        # G3 challengers design note (CLONE / CLONE_PERM built dormant, unregistered); its status line says it
+        # "is not a pre-registration: it registers no run", and it says "pre-registration" only to name what a
+        # future one must do (D2.8). Found R-NO-SECTION by the r0 lenses (2026-12-21), the GROWN-CASCADE precedent.
+        _EV + "g3-growth-challengers-DESIGN-1221.md",
+        # closed 2026-12-23 (reviewers A and B): each says so in a dated line of its own; none may be run as it stands
+        _EV + "f5-feed-gain-v2-DESIGN-1215.md",  # withdrawn, never run
+        # stopped at its dev gate on 50193; its counted run never ran
+        _EV + "g3-context-witness-DESIGN-1208.md",
+        # withdrawn, never run; its question stays open (G3)
+        _EV + "g3-retention-fresh-block-PLAN-DRAFT-1205.md",
+        _EV + "one-grower-d1-standing-renewal-1205.md",  # its owed reads are on GAP4's list
+        # frozen in a separate file; the pilot ran and was refused; the deciding read never ran (C+D acknowledged)
+        "docs/handoff/JOIN-CONTRAST-PREREG-DRAFT-1205.md",
     }
 )
 
@@ -472,12 +564,17 @@ def _one_shot(body: str) -> str:
     return "ok" if ok else "bad"
 
 
-def _problem(lines) -> Red | None:
-    """None when the file carries a complete section; else the Red (without its path, set by the caller)."""
+def _body(lines) -> str:
+    """The text of all of the file's Sample size (P1) sections, read together."""
     heads = _structure(lines)[0]
-    body = "\n".join(
+    return "\n".join(
         ln.text for j, _ in heads if SECTION_RE.search(lines[j].text) for ln in _section(lines, j)
     )
+
+
+def _problem(lines) -> Red | None:
+    """None when the file carries a complete section; else the Red (without its path, set by the caller)."""
+    body = _body(lines)
     if not body:
         return Red("R-NO-SECTION", "", 'no heading "Sample size (P1)" outside a code fence')
     shot = _one_shot(body)
@@ -494,6 +591,22 @@ def _problem(lines) -> Red | None:
             "",
             f"the Sample size (P1) section does not write: {', '.join(missing)}{note}",
         )
+    return None
+
+
+def _margin(lines, froze=False) -> Red | None:
+    """R-MARGIN, or None: a section naming an equivalence, TOST, non-inferiority or no-loss reading owes a line
+    starting `margin:` whose value is a number (`froze`: a draft's MARGIN_EXEMPT entry ended at its freeze)."""
+    body = _body(lines)
+    if EQUIVALENCE_RE.search(body) and not any(_margin_line(t) for t in body.splitlines()):
+        msg = (
+            "the Sample size (P1) section names an equivalence, TOST, non-inferiority or no-loss reading and has "
+            "no `margin:` line whose value is a number above zero, not a date (accepted: a line starting `margin: 0.03` or "
+            "`margin: delta_NI = 0.03`)"
+        )
+        if froze:
+            msg += "; its MARGIN_EXEMPT entry (a draft) ended when a line said the file froze"
+        return Red("R-MARGIN", "", msg)
     return None
 
 
@@ -621,11 +734,13 @@ def check(
     owes_at_freeze: Mapping[str, str] | None = None,
     not_prereg: frozenset[str] | None = None,
     today: date | None = None,
+    margin_exempt: Mapping[str, str] | None = None,
 ) -> Report:
     grandfathered = GRANDFATHERED if grandfathered is None else grandfathered
     owes_at_freeze = OWES_AT_FREEZE if owes_at_freeze is None else owes_at_freeze
     not_prereg = NOT_PREREGISTRATIONS if not_prereg is None else not_prereg
     today = date.today() if today is None else today
+    margin_exempt = MARGIN_EXEMPT if margin_exempt is None else margin_exempt
     report = Report()
     paths, report.scan = _markdown(root)
     marked = _preregistrations(root, paths)
@@ -653,6 +768,11 @@ def check(
         if rel in grandfathered:
             continue
         problem = _problem(lines)
+        # a draft's exemption ends at its freeze (r1, lens A F1); an executed file's holds for good
+        exempt = margin_exempt.get(rel)
+        froze = exempt not in (None, "executed") and any(FREEZE_RE.search(ln.text) for ln in lines)
+        if problem is None and (exempt is None or froze):
+            problem = _margin(lines, froze)
         carry += problem is None
         if rel in owes_at_freeze:
             expiry = date.fromisoformat(owes_at_freeze[rel])
@@ -660,7 +780,10 @@ def check(
                 msg = "a line says this file froze: delete its OWES_AT_FREEZE entry and write the section"
                 code = "R-FROZEN-DEFERRED"
             elif expiry < today:
-                todo = "write the section" if problem else "delete the OWES_AT_FREEZE entry"
+                todo = "delete the OWES_AT_FREEZE entry"
+                if problem:  # r1 (lens B F7): the todo names the problem's code
+                    what = "its `margin:` line" if problem.code == "R-MARGIN" else "the section"
+                    todo = f"write {what} ({problem.code})"
                 msg = f"the deferral lapsed on {expiry}: {todo}, or the integrator re-dates it"
                 code = "R-DEFERRAL-EXPIRED"
             else:
@@ -692,8 +815,10 @@ def check(
 
 
 def census(root: Path = REPO) -> list[tuple[str, str]]:
-    """(path, code) of every pre-registration that would red with no list at all: the candidates for
-    GRANDFATHERED, OWES_AT_FREEZE and NOT_PREREGISTRATIONS. A human sorts them by their frozen date."""
+    """(path, code) of every pre-registration that would red with none of the section's three lists: the
+    candidates for GRANDFATHERED, OWES_AT_FREEZE and NOT_PREREGISTRATIONS. A human sorts them by their frozen
+    date. MARGIN_EXEMPT still applies (r1, lens B F7): the census sorts the section's candidates, not
+    R-MARGIN's, whose closed list a test pins."""
     report = check(root, frozenset(), {}, frozenset())
     return [(r.where, r.code) for r in report.reds]
 
@@ -710,7 +835,10 @@ def render(report: Report) -> str:
         "sections together); it cannot judge that a number is right, that a simulation ran, or that a boundary "
         "is sound, it cannot see who moved an OWES_AT_FREEZE date, and a grandfathered file is exempt whole. "
         "A no-claim status's counted-run and citation checks read WORDS (a run named in other words, or a "
-        "citation by another name than the file's, is not seen). Those stay review-enforced."
+        "citation by another name than the file's, is not seen). R-MARGIN reads words too: a negated mention "
+        "('we run no TOST') still owes a margin, a reading named only outside the Sample size (P1) section is "
+        "not seen, and only a line starting `margin:` whose value is a number above zero and not a date counts ('Margin (delta_NI): 0.03', "
+        "'**Margin**: 0.03' and a table row such as '| Margin | 0.03 |' do not). Those stay review-enforced."
     )
     out += [f"  RED {r.code} {r.where}: {r.message}" for r in report.reds]
     return "\n".join(out)
@@ -801,6 +929,33 @@ def _planted() -> dict[str, tuple[dict[str, str], dict]]:
         ),
         "R-UNSIZED-FIELD missing-sim": ({f"{_EVT}a.md": head + _UNSIZED}, {}),
         "R-STATUS-COUNTED sized": ({f"{_EVT}a.md": head + _UNSIZED + "\n" + _SECTION}, {}),
+        "R-MARGIN": ({f"{_EVT}a.md": head + _SECTION + "\nRead as non-inferiority.\n"}, {}),
+        "R-MARGIN no-number": (
+            {f"{_EVT}a.md": head + _SECTION + "\nEquivalence by TOST.\nmargin: owed\n"},
+            {},
+        ),
+        # r1 (lenses A+B F2, F1, F6): an owed value with a date or a pointer is not a number; a draft's exemption
+        # ends at its freeze; "no worse" names a reading
+        "R-MARGIN owed-dated": (
+            {
+                f"{_EVT}a.md": head
+                + _SECTION
+                + "\nTOST.\nmargin: OWED before the pilot (2026-12-31)\n"
+            },
+            {},
+        ),
+        "R-MARGIN see": (
+            {f"{_EVT}a.md": head + _SECTION + "\nNon-inferior.\nmargin: see 2.3\n"},
+            {},
+        ),
+        "R-MARGIN frozen-draft": (
+            {f"{_EVT}a.md": head + _SECTION + "\nRead as non-inferiority.\nStatus: FROZEN\n"},
+            {"margin_exempt": {f"{_EVT}a.md": "draft"}},
+        ),
+        "R-MARGIN no-worse": (
+            {f"{_EVT}a.md": head + _SECTION + "\nThe grown arm is no worse than the incumbent.\n"},
+            {},
+        ),
         "R-LIST-CONFLICT unlisted": (
             {
                 LIST_FILE: f"## 3. Listed\n| 1 | `{_EVT}other.md` |\n",
@@ -820,6 +975,9 @@ def self_check() -> int:
         f"{_EVT}x-power-sim-1.py": "#\n",
         f"{_EVT}d.md": "# d -- pre-registration\n\n" + _DEV,
         f"{_EVT}c.md": "# c\n\nu.md is closed; d.md section 2 is dev seeds only.\n",
+        f"{_EVT}m.md": "# m -- pre-registration\n\n"
+        + _SECTION
+        + "\nEquivalence by TOST.\nmargin: 0.03 accuracy, declared before data\n",
     }
     old = {f"{_EVT}a.md": "# t -- pre-registration\n\nseeds 8.\n"}
     failures = []
@@ -838,6 +996,7 @@ def self_check() -> int:
                 "grandfathered": frozenset(),
                 "owes_at_freeze": {},
                 "not_prereg": frozenset(),
+                "margin_exempt": {},
             }
             codes = check(root, **{**kw, **kwargs}).codes()
             if name in ("clean", "grandfathered") and codes:

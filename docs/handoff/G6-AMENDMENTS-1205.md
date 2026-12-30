@@ -62,6 +62,19 @@ overlay), so they are NOT in the staged arm below and add nothing to its cost.
 - Re-read this item when posed problems share the brain's pool (the one-reservoir change).
 - Losing position, recorded: keep the plain refusal (no real run of this arm at all).
 
+- **Re-read, dated 2026-12-23 (pre-data; proposed by the builder, for reviewers A+B):** the list's date moves
+  from 2026-12-31 to **2027-02-28**, because the arm cannot run before the re-pin, the pinned dev reads and G3's
+  solved population. All seven entries stay out; one reason changed:
+  - Brain.attractor: "at chance, blind" is OUT OF DATE. The store fix is on main, and the provisional dev read at
+    469c7678 had live recall at 1236-1260 of 1260 and the decoy control at 419-700 on all 8 seeds. It stays out
+    because that read was provisional (the pinned P-DP read is owed) and because no old task binds it.
+  - Brain.neuro._model: holds. No dev record of its `ey_sabotage` or `ey_neuter` arm exists, so no red is shown.
+  - The other five: hold. `legacy_tasks` still binds only the taught pairs and the lifelong tasks.
+  - NEW population: `Brain._grid_held` (PR 108) is neither judged nor listed. It has units only after a grid task
+    is answered with carry; such a brain is refused by name. It is deliberately not added here.
+  - The list is re-read again after the pinned P-DP dev read and before the counted read, whatever the date.
+  - Still owed before the counted read: the downstream trace named above. It was not done in this re-read.
+
 ## C. P-DP: the sensitive control, and the dev read that makes P-DP blind today
 
 - The control (`dp_floor`) now patches the LIVE write, `attractor.store` at wake (`Brain._wake_tick`),
@@ -319,6 +332,15 @@ G's condition (i) wait on. G6's instrument code lands with PR 116 (main 55c5cf4a
   SNDL_LIVE_HOME_GUARD=1 per run.
 - **Disclosed:** the provisional P-DP dev read of 2026-12-05 (scratch merge at 469c7678) carries over no number.
 
+
+- **Re-point, dated 2026-12-22 (the step this amendment named for after the combined landing):** the combined
+  engine landing carrying PR 116 at a83af1b46 landed; main = **28dfb9291d64636bb6fc270803023e4a69a9e74e**
+  (7dc5353b8 + its closing record). `LANDING_PIN` now names it. PIN_BLOBS was emptied of everything that landed
+  and now holds ONLY PR 116's edits after a83af1b46 that are not instrument-allowlisted, each at its blob on PR
+  116's merged head: `__init__.py` (REGIONS row g6_rem_v2_prereg), `engine/staged_sleep_bout.py` (rem_v2 stage,
+  opt-in and RETIRED for new plans; v1 plans byte-identical; LIFECYCLE; drive-stage labels) and
+  `gates/dormancy_gate.py` (the driver's retire row). All are behaviour-neutral on every v1 / live path
+  (reds on PR 116). A G6 freeze written before this line is void against the new pin; none was written.
 ## J. Which work count the mask-search verdict judges (DATED PRE-DATA AMENDMENT, 2026-12-17; r4 after reviewers A+B rounds 1-3)
 
 PR 89 added `GrownReturnPort.prune_pending`, which calls `grown_code._psp` per carried arrival per event to

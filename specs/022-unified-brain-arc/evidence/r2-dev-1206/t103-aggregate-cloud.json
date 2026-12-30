@@ -1,0 +1,77 @@
+{
+ "criteria": {
+  "FAILWRITE": {
+   "P1": "PASS"
+  },
+  "R2-c1": {
+   "P1": "PASS"
+  },
+  "R2-c2": {
+   "P1": "PASS"
+  },
+  "R2-c3": {
+   "P1": "PASS",
+   "P2": "PASS"
+  },
+  "R2-c4": {
+   "P1": "PASS"
+  },
+  "R2-c6": {
+   "P2": "PASS"
+  },
+  "R2-c7": {
+   "P3": "PASS"
+  },
+  "R2-c8": {
+   "P1": "PASS",
+   "P2": "PASS"
+  }
+ },
+ "tallies": {
+  "P1": {
+   "BOUTDIGEST": true,
+   "BOUTPROGRESS": true,
+   "CHRONO": true,
+   "CTXREAD": true,
+   "DUP": true,
+   "FW:RED-CKPT": true,
+   "FW:RED-COUNT": true,
+   "FW:RED-GATE": true,
+   "FW:RED-KIND-bout": true,
+   "FW:RED-KIND-teach": true,
+   "FW:RED-ORACLE": true,
+   "FW:RED-PARTIAL": true,
+   "FW:RED-POSED": true,
+   "FW:RED-RETRY": true,
+   "HELDOUT": true,
+   "MISSING": true,
+   "MOTOR": true,
+   "O_bout": true,
+   "O_hyd": true,
+   "O_rng": true,
+   "O_rw": true,
+   "O_stack": true,
+   "O_w": true,
+   "O_wm": true,
+   "REORDER": true,
+   "SLEEPDIGEST": true
+  },
+  "P2": {
+   "BOUTDIGEST": true,
+   "BOUTPROGRESS": true,
+   "CTXREAD": true,
+   "O_bout": true,
+   "O_cursor": true,
+   "O_sleepskip": true,
+   "SLEEPDIGEST": true
+  },
+  "P3": {
+   "BOUTDIGEST": "not run in this block",
+   "BOUTPROGRESS": "not run in this block",
+   "CTXREAD": "not run in this block",
+   "O_bout": "not run in this block",
+   "SLEEPDIGEST": "not run in this block"
+  }
+ },
+ "verdict": "T103 MET, cloud platform (P1-P3, 24 seeds), same platform"
+}

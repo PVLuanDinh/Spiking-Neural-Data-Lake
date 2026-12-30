@@ -1,0 +1,30 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_r3_a_kill_before_the_flush_rebuilds_the_twins_arm_exactly[1-None] ____
+
+session1 = PosixPath('/tmp/pytest-of-root/pytest-82/r2pj-s10')
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-82/test_r3_a_kill_before_the_flus0')
+k = 1, threads = None
+
+    @pytest.mark.parametrize("k,threads", [(1, None), (3, 1), (3, 4)])
+    @pytest.mark.slow
+    @pytest.mark.pool
+    def test_r3_a_kill_before_the_flush_rebuilds_the_twins_arm_exactly(session1, tmp_path, k, threads):
+        """A's condition 3: byte-equal at torch threads 1 and n (each run against its own twin)."""
+        twin, restored = _kill_and_restore(session1, tmp_path, {"arm": k}, threads)
+        assert twin["planted"]["arm"] == k and twin["arm"]["n"] >= twin["start_arm"] + k
+        assert restored["fault"] is None
+>       assert restored["arm"] == twin["arm"], "rebuilt prototypes, ids or digest differ from the twin"
+E       AssertionError: rebuilt prototypes, ids or digest differ from the twin
+E       assert {'protos': [[...b080b659237f'} == {'protos': [[...07c263848b17'}
+E         
+E         Differing items:
+E         {'n': 1} != {'n': 5}
+E         {'digest': '8661d58060f6930de0668ce78dc94818ec0fa0dbb866ac728346b080b659237f'} != {'digest': '9fe97a02cbf3339fe0375dc11f64d4ab39bfb45df3e7a3ab819507c263848b17'}
+E         {'protos': [[2.6602064159439866e-40, 1.1769109439216556e-34, 1.9154789519671207e-29, 1.1468765822256043e-24, 2.5261637809256925e-20, 2.0469717131642189e-16, ...]]} != {'protos': [[2.6602064159439866e-40, 1.1769109439216556e-34, 1.9154789519671213e-29, 1.1468765822256043e-24, 2.5261637...17487, 0.44124845129229767, 0.4412484512922977, 0.16232623367917487, 0.02196846681170371, 0....
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_r2_proto_journal.py:289: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_r2_proto_journal.py::test_r3_a_kill_before_the_flush_rebuilds_the_twins_arm_exactly[1-None]

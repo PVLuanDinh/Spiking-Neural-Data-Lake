@@ -302,8 +302,8 @@ SLEEP_MARK_KIND = "percept_sleep"
 # T4's sign draw (10bd17fc0: each percept unit's placement sign binds the readout) is DORMANT BY
 # DEFAULT. Off = the pre-T4 readout (no signs on the model, the unconstrained solve). Switching it on
 # is a dated step, only after the owed design row (b) (sign by function, or Dale at the population
-# level) passes. P3 DISPOSITION: dormant, owner = PR 23's owner, expires 2026-12-31 unless (b) lands
-# or both reviewers re-date it once with the reason recorded.
+# level) passes. P3 DISPOSITION: dormant, owner = PR 23's owner, expires 2027-02-28 unless (b) lands
+# (re-dated once from 2026-12-31 by A+B, 2026-12-23: (b) has no design yet).
 # PINS THAT MOVE AGAIN IF THIS IS SWITCHED ON (reviewer B, 2026-12-12): memory_diagnostic r1 pool-copy
 # leak_predictions (T4 on at cuts 24/32/38 reads [F, T, F], pinned [T, T, T] off; causality record
 # sec 9); rb6's grower unseen-order reading; the percept PINS (finding-t4-oracle-1212.md).
@@ -451,7 +451,15 @@ ENGINE_STATE = {
 
 
 def hydrate_transitions(
-    events, *, width, n_units, buffer_cap, current_session=None, after=None, scope=None
+    events,
+    *,
+    width,
+    n_units,
+    buffer_cap,
+    current_session=None,
+    after=None,
+    scope=None,
+    adopted=None,
 ):
     """PURE (2.10, 2.11 D2): the training pairs `(x_{t-1}, category_t)` the `percept` events
     describe.
@@ -607,6 +615,9 @@ def hydrate_transitions(
             proofs = [*proto, boots.get(session + 1), chat_flushes.get(session)]
             if current_session == session + 1:
                 proofs.append(n_units)
+            # prototype journal (c'): a crashed tail a lineage entry or this boot's exact rebuild
+            # proves (the Brain decides; the count it proves for that session)
+            proofs.append((adopted or {}).get(session))
             proofs = [v for v in proofs if v is not None]
             if not proofs or category >= max(proofs):
                 reason = "stale_proto"
@@ -655,7 +666,10 @@ def stream_transition_pairs(events, *, width, n_units, current_session=None):
     iterable): pass 1 keeps only per-session proof (witness counts, conflicts), pass 2 keeps only the
     previous percept. No decoded x is held beyond one row. The full-history refit's archive read
     (design r1.1; reviewer B's real-scale item). Pinned equal to `hydrate_transitions` by
-    tests/test_full_history_refit.py. Still O(events) in one term: the duplicate-id set."""
+    tests/test_full_history_refit.py. Still O(events) in one term: the duplicate-id set.
+    2026-12-21 (reviewer C, PR 55 x main merge): it takes no `adopted`, so that pin holds only
+    without a prototype-journal adoption proof. No src caller yet; wiring it into Brain must pass
+    the same `adopted` map (None under a class target) or it admits less than hydration does."""
     from snn_data_lake.substrate.learner_events import KIND_SPECS, _refusal
 
     slots = ("proto_boot", "proto_flushed")
@@ -918,11 +932,8 @@ class NeurogenesisSelfImprove:
         #: not len(buffer): the buffer is capped. Kept out of state(), so no telemetry key moves.
         #: restore_transitions sets it to C as read (GAP4 step 11: the last resync row's corrected
         #: count plus the pairs after its key). Read by the standing problem's slot (grower.py).
-        #: P3 DISPOSITION: EXEMPT (owner: decision row D-712; date 2026-11-29),
-        #: expires 2026-12-31 (decision row D-716; moved from 2026-12-13 by the owner, 2026-12-05), written on the live path at every append,
-        #: read by tests only (P3 shape 4), until r11 section 12 step 5 (the standing family's
-        #: opening rule in growth_loop.py) reads it. If that step does not read it, it is
-        #: deleted, not parked.
+        #: P3 DISPOSITION CLOSED, 2026-12-23 (A+B; was decision row D-712): written on the live path at every append,
+        #: read by grower.py's standing slot; that reader is not on the live home until GAP4 step 11.
         self.transitions_buffered = 0
         #: R2 P3 (2.10): the write-ahead percept-transition record. None = no record at all and a
         #: byte-identical engine; the persisting Brain attaches `(features, category) -> bool`.
@@ -931,11 +942,8 @@ class NeurogenesisSelfImprove:
         #: (n_added 0) and "post" after the fit and prune (the adopted new units). False refuses the
         #: refit: nothing grows, and a retained model is still measured. None = no slot, today's
         #: refit unchanged. Set after construction, like `transition_sink`.
-        #: P3 DISPOSITION: EXEMPT (owner: decision row D-702; date 2026-11-29),
-        #: expires 2026-12-31 (decision row D-716; moved from 2026-12-13 by the owner, 2026-12-05), test-reachable only until GAP4 O1O7 verdict
-        #: BUILD ORDER step 5 (= r11 section 12 step 6, the grower.py admission body) binds it
-        #: and plan step T2 binds a production setter; T2 retires it. If step 6 cannot
-        #: show both the UNSOLVED and SOLVED arms, the slot is deleted, not parked.
+        #: P3 DISPOSITION CLOSED, 2026-12-23 (A+B; was decision row D-702): set by grower.py's standing slot; not on
+        #: the live home until GAP4 step 11.
         #: n_added is pinned by test for the first fit only; the inherited-unit pin is owed
         #: before step 5 or 6 reads it.
         self.admission = None
@@ -1179,7 +1187,7 @@ class NeurogenesisSelfImprove:
         """CI0 4b: (scope, class, origin) of every buffered pair, oldest first (CI1's R-L2 ledger)."""
         return list(zip(self._buf_s, self._buf_y, self._buf_o, strict=True))
 
-    def restore_transitions(self, events, *, n_units=None, current_session=None):
+    def restore_transitions(self, events, *, n_units=None, current_session=None, adopted=None):
         """CONSTRUCTION ONLY (2.10): refill the transition buffer from the `percept` events of the
         ONE shared read pass. Touches `_buf_x`, `_buf_y`, `_categories`, `transitions_buffered`
         (set once here to C AS READ, GAP4 step 11: the last resync row's corrected count plus the
@@ -1205,6 +1213,7 @@ class NeurogenesisSelfImprove:
             current_session=current_session,
             after=None if resync is None else resync["key"],
             scope=self._scope,
+            adopted=adopted,
         )
         self._buf_x, self._buf_y = out["x"], out["y"]
         base, since = (0 if resync is None else int(resync["corrected"])), out["since"]

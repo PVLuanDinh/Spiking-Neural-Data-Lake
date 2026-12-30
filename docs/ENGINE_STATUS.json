@@ -58,10 +58,11 @@
       "name": "wiring prior",
       "tasks": ["T112"],
       "tasks_checked": true,
-      "state": "fit on main; T2 positive control redesign on draft PR 81 (2026-12-14)",
+      "state": "fit on main; T2 positive control redesign on draft PR 81 (2026-12-14); T4 wiring half DONE: counted read on H01's kernel credits RULE and distance, layer term not claimed (2026-12-22, PR 162, A+B confirmed); open: T2, Part D, Part B2 (shared partners), T4's task half in G9",
       "blocker": "",
       "evidence": [
-        "specs/022-unified-brain-arc/evidence/g4-wiring-prior.md"
+        "specs/022-unified-brain-arc/evidence/g4-wiring-prior.md",
+        "specs/022-unified-brain-arc/evidence/g4-part-e/COUNTED-READ-10090-1222.md"
       ]
     },
     {

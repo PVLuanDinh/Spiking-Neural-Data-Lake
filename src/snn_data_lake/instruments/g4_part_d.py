@@ -37,6 +37,8 @@ from snn_data_lake.growth.wiring_prior import (
     RecordRefused,
     _check,
     attach_probabilities,
+    check_lateral_density,
+    is_lateral,
     kernel_shape,
     pathway_cell,
     population,
@@ -111,6 +113,9 @@ def density(record):
 
 def sheet_size(record):
     """N = the smallest of SHEET_SIZES whose disc diameter at the record's density is >= 6 x sigma_um."""
+    # clearance (design 1217 section 34): 6 x sigma ignores 92 % of this kernel
+    if is_lateral(record):
+        raise RecordRefused("T2 has no sheet-size rule for a kernel with an exponential part")
     rho, sigma = density(record), float(_check(record)["sigma_um"])
     for n in SHEET_SIZES:
         if 2000.0 * math.sqrt(n / (rho * math.pi)) >= 6.0 * sigma:
@@ -232,6 +237,8 @@ def twin_weights(new, existing, record):
         for s in (1, -1)
     }
     ua, ud, ux, uy, _ = new["position"]
+    if is_lateral(rec):
+        check_lateral_density([*existing, new], rec)
     out = np.zeros(len(existing))
     for j, v in enumerate(existing):
         va, vd, vx, vy, _ = v["position"]

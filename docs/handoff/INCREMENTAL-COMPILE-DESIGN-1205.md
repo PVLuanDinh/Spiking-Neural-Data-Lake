@@ -167,3 +167,34 @@ Wiring (619ec98f, C+D confirmed): live joins and leaves patch; a restart replay 
 vs rows check and starts the maintained edge sums. A pool that has never been restarted carries no
 maintained edge sums (`_edge_sums` is None until a replay), so until then its joins and leaves are
 checked only by the params fingerprint.
+
+Dated note 2026-12-17 (G11 fast join, branch claude/g11-fast-join-1217; lens A+B reads): a live
+join's staged params fingerprint is now read from the ROWS (`_rows_fingerprint`: each row's (pre, q)
+pairs sorted in the row), not by a lexsort over the patched table's n k edges; same value, same
+journaled `params` (parity reds, tests/test_g11_fast_join.py). Pools with self-edges and every leave
+still read the staged table. So the join no longer reads the table: a wrong patch or a stray table
+write is caught by the reservoir record's `params_crc` (read from the table at save, checked at
+restore, engine/brain.py), by `table_check` after every restart replay, and by the diagnostic
+`frozen()` (its boundary is now the rows' value, so a table fault shows there; before, it was
+absorbed into the boundary). Lost: (a) naming the join at which a table fault entered; (b) a table
+fault made after the last save and before a crash is healed at restart (rebuilt from rows) rather
+than refused. For C+D to acknowledge; no plan or record amendment (journaled values unchanged).
+
+Dated note 2026-12-21 (G11 fast fingerprint, branch claude/g11-fast-fingerprint-1221; lens A+B
+reads): the live edges' term of params_fingerprint() and fingerprint() is computed by
+`_edges_crc`, the same value as `_crc_arrays(_live_edges())`. The sort is one np.sort of a packed
+int64 (post | pre | q - min q; lexsort when over 63 bits), and the edge bodies' crc32s are kept per
+table object (a weak map, a few ints per table) and folded in by zlib.crc32_combine. A kept entry is
+served only while the table's bundles dict holds the same keys and the identical bundle objects in
+the same order. INVARIANT this rests on: bundle arrays are read-only (item (i) above), so every
+table write rebinds a bundle or adds/drops a key and misses. A future rule that writes bundle arrays
+in place (the copy-on-write note in (i)) must also drop the table's `_EDGE_CRC` entry. The only
+writable bundle arrays today are the test plants' rebound copies.
+
+Dated note 2026-12-21 (G11 fast restart, branch claude/g11-fast-restart-1221; lens A+B reads): the
+restart check of r1 (c)/(d) runs ONCE per restore. A journal restore's replay ends in table_check;
+when no later rows follow, restore_reservoir no longer calls replay_structure([]) a second time on
+the same rows and table (the kernel capture restore between them writes carriers only). The sums
+are the same values, hashed per slice from one buffer on threads (evidence/g11-cost/
+FAST-RESTART-1221.md). A replay with no structure rows skips the batched route's snapshot and
+recompile, so on that route a table that disagrees with its rows is refused, not recompiled away.

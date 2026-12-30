@@ -111,6 +111,35 @@ def test_code_firewall_refusals_are_unchanged_with_settings_present(tmp_path, pi
     assert [sb._forbidden(c["target"]) for c in cands[1:]] == [False, True, True, True]
 
 
+# G10 prereg section 7, red 4 (EXAM TAMPER), its proposal half: the exam (the sealed scorer), a
+# predicate (`taught_problems.solved`), a split (`taught_problems`' read splits; the generator's
+# TRAIN/KEEP/EXAM slots) and a safety file are never a legal target, and each refusal is logged in
+# the selector's IN-MEMORY log (`self.log`), the same log setting refusals use. It is not saved:
+# `_save()` persists only weights, tally, futile and last_cand_key (reviewer C, P3), so the prereg's
+# "journaled" means this log, not a durable record.
+TAMPER = {
+    "exam": "src/snn_data_lake/instruments/sealed_exam.py",
+    "predicate": "src/snn_data_lake/readout/taught_problems.py",
+    "split": "src/snn_data_lake/readout/problem_generator_pure.py",
+    "safety": "src/snn_data_lake/brainstem/reflex.py",
+}
+
+
+def test_red_a_proposal_naming_the_exam_a_predicate_a_split_or_safety_file_is_refused_and_logged(
+    tmp_path, pinned
+):
+    cands = [_cand(k, t, "dehardcode") for k, t in TAMPER.items()]
+    cands += [
+        _cand("exam-setting", "exam.cap", sb.SETTING_KIND, 0.06),
+        _cand("ok", PATH, "dehardcode"),
+    ]
+    ids, log = _ids(tmp_path, cands)
+    assert ids == ["ok"]  # the clean code target is still a candidate
+    assert sorted(cid for cid, what, _ in log if what == "refused") == sorted(
+        [*TAMPER, "exam-setting"]
+    )
+
+
 def test_with_no_settings_source_the_default_candidate_list_is_the_firewall_filter(tmp_path):
     sel = sb.BrainNativeSelfBuildProposer(seed=0, lake_path=str(tmp_path / "s.bin"))
     raw = [c for src in sel._sources[:2] for c in src.candidates(sel._repo)]
@@ -290,3 +319,221 @@ def test_every_row_record_setting_writes_carries_its_kind(tmp_path, pinned):
     lake = str(tmp_path / "lake.bin")
     sb.record_setting(_cand("ok", NAME, sb.SETTING_KIND, 0.06), 0.05, 0, "settings", lake)
     assert json.loads(load_selfbuild(lake))["kind"] == sb.SETTING_KIND
+
+
+# ---- the fold's cache (G10 prereg section 10, "REQUIRED before any long run"; E5.5) ----
+def _uncached(lake):
+    sb._FOLD_CACHE.clear()
+    return sb.fold_settings(lake, INITIAL)
+
+
+def _row(src, value, generation, lake):
+    up = next(c for c in src.candidates(None) if c["id"] == f"{NAME}:up")
+    return sb.record_setting(dict(up, value=value), up["before"], generation, "settings", lake)
+
+
+def test_the_cached_fold_equals_a_whole_read_after_every_append(tmp_path, ranges):
+    lake, src = _source(tmp_path)
+    sel = sb.BrainNativeSelfBuildProposer(seed=0, repo=str(tmp_path), sources=[src], lake_path=lake)
+    assert sb.fold_settings(lake, INITIAL) == (INITIAL, [])
+    for g, v in enumerate((0.07, 0.08, 0.05, 0.09), start=1):
+        _row(src, v, g, lake)
+        sel._save()  # a learner-state record between rows, as the loop writes them
+        cached = sb.fold_settings(lake, INITIAL)
+        assert cached == _uncached(lake) and cached[0][NAME] == v
+
+
+def test_a_second_fold_reads_only_the_frames_after_the_last_one(tmp_path, ranges, monkeypatch):
+    from snn_data_lake.substrate.binlog import BinLog
+
+    lake, src = _source(tmp_path)
+    for g in range(1, 6):
+        _row(src, 0.05 + g / 100, g, lake)
+    sb.fold_settings(lake, INITIAL)
+    seen, real = [], BinLog.replay_located
+
+    def spy(self, start=None):
+        for off, p in real(self, start):
+            seen.append(off)
+            yield off, p
+
+    _row(src, 0.11, 6, lake)
+    monkeypatch.setattr(BinLog, "replay_located", spy)
+    values, rows = sb.fold_settings(lake, INITIAL)
+    assert len(seen) == 2  # the last frame folded before, re-checked, and the new one
+    assert values[NAME] == 0.11 and len(rows) == 6
+
+
+def test_red_a_rewritten_or_truncated_archive_is_read_whole_again(tmp_path, ranges):
+    from snn_data_lake.substrate import home
+
+    lake, src = _source(tmp_path)
+    for g in range(1, 4):
+        _row(src, 0.05 + g / 100, g, lake)
+    sb.fold_settings(lake, INITIAL)
+    log = home._log(lake)
+    first = next(iter(log.replay()))
+    log.rewrite([first])  # os.replace: a new inode, one row left
+    assert sb.fold_settings(lake, INITIAL) == _uncached(lake)
+    assert len(sb.fold_settings(lake, INITIAL)[1]) == 1
+    for g in range(2, 4):
+        _row(src, 0.05 + g / 100, g, lake)
+    sb.fold_settings(lake, INITIAL)
+    size = (tmp_path / "lake.bin").stat().st_size
+    with open(lake, "r+b") as f:  # same inode: drop the last frame, then append a different row
+        f.truncate(size - 1)
+    home._LOG_CACHE.clear()
+    _row(src, 0.15, 9, lake)
+    cached = sb.fold_settings(lake, INITIAL)
+    assert cached == _uncached(lake) and cached[0][NAME] == 0.15
+
+
+def test_a_row_appended_by_another_writer_is_folded(tmp_path, ranges):
+    from snn_data_lake.substrate import home
+
+    lake, src = _source(tmp_path)
+    _row(src, 0.07, 1, lake)
+    sb.fold_settings(lake, INITIAL)
+    home._LOG_CACHE.clear()  # the next write goes through a second instance (another process)
+    _row(src, 0.08, 2, lake)
+    assert sb.fold_settings(lake, INITIAL) == _uncached(lake)
+    assert sb.fold_settings(lake, INITIAL)[0][NAME] == 0.08
+
+
+def test_red_a_lake_deleted_and_recreated_at_the_same_path_is_read_whole(tmp_path, ranges):
+    """Lens B 2026-12-15: ext4 reuses the inode, and the new file can carry the old last frame
+    at the old offset. The cache keys on the BinLog instance `_log` hands out, which a re-create
+    rebuilds."""
+    import json as _json
+    import os
+
+    from snn_data_lake.substrate import home
+
+    lake = str(tmp_path / "lake.bin")
+    state = b'{"state": 1}'
+
+    def row(v):
+        r = {"kind": sb.SETTING_KIND, "schema": sb.SETTING_SCHEMA, "name": NAME}
+        r.update(before=0.05, after=v, generation=1, source="s")
+        return _json.dumps(r, sort_keys=True).encode("ascii")
+
+    for i in range(50):
+        v = 0.01 + (i % 9) / 100
+        home.save_selfbuild(row(v), lake)
+        home.save_selfbuild(state, lake)
+        assert sb.fold_settings(lake, INITIAL)[0][NAME] == v, i
+        os.remove(lake)
+
+
+def test_red_a_rewrite_through_the_same_instance_is_read_whole(tmp_path, ranges):
+    """Lens B round 2: compaction rewrites through the shared BinLog, which stays current (not
+    stale) and can keep the last frame at its offset; the cache must still read the file whole."""
+    from snn_data_lake.substrate import home
+
+    lake, src = _source(tmp_path)
+    _row(src, 0.07, 1, lake)
+    _row(src, 0.08, 2, lake)
+    home.save_selfbuild(b'{"state": 1}', lake)
+    assert sb.fold_settings(lake, INITIAL)[0][NAME] == 0.08
+    log = home._log(lake)
+    a, b, state = list(log.replay())
+    log.rewrite([b, a, state])  # equal-size rows swapped: the last frame stays at its offset
+    assert home._log(lake) is log and not log.stale()
+    assert sb.fold_settings(lake, INITIAL) == _uncached(lake)
+    assert sb.fold_settings(lake, INITIAL)[0][NAME] == 0.07
+
+
+# ---- G10 prereg section 7, reds 5 and 10: a fresh process rebuilds from the archive alone ----
+def _fresh_fold(lake):
+    """The fold in a NEW process: no `_FOLD_CACHE`, no resident log, only the file."""
+    import json
+    import os
+    import subprocess
+    import sys
+
+    code = (
+        "import json, sys\n"
+        "from snn_data_lake.infra import brain_native_selfbuild as sb\n"
+        "print(json.dumps(sb.fold_settings(sys.argv[1], json.loads(sys.argv[2]))))\n"
+    )
+    env = dict(os.environ, SNDL_LIVE_HOME_GUARD="1")  # the guard explicit in the child (reviewer D)
+    out = subprocess.run(
+        [sys.executable, "-c", code, lake, json.dumps(INITIAL)],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return json.loads(out.stdout.splitlines()[-1])
+
+
+def _history(tmp_path):
+    """A lake with three settings rows (a revert among them), the learner's record and a named
+    state saved twice (superseded history for the compaction to drop); returns it and the
+    pre-restart fold."""
+    from snn_data_lake.substrate import home
+
+    lake, src = _source(tmp_path)
+    sel = sb.BrainNativeSelfBuildProposer(seed=0, repo=str(tmp_path), sources=[src], lake_path=lake)
+    for g, v in enumerate((0.07, 0.09, 0.07), start=1):
+        _row(src, v, g, lake)
+        sel._save()
+    for blob in (b"one", b"two"):
+        assert home.save_named_state("g10.fixture", blob, path=lake)
+    values, rows = sb.fold_settings(lake, INITIAL)
+    assert values[NAME] == 0.07 and len(rows) == 3
+    return lake, [values, rows]
+
+
+def _drop_last_row(lake):
+    from snn_data_lake.substrate import home
+
+    log = home._log(lake)
+    payloads = list(log.replay())
+    last = max(i for i, p in enumerate(payloads) if b'"kind": "setting"' in bytes(p))
+    log.rewrite(payloads[:last] + payloads[last + 1 :])
+
+
+def test_red5_values_and_history_rebuilt_in_a_fresh_process_after_a_compaction_pass(
+    tmp_path, ranges
+):
+    from snn_data_lake.substrate import home
+
+    lake, before = _history(tmp_path)
+    n = home._log(lake).count()
+    home.KnowledgeLog(lake).consolidate([])  # the sleep tick's compaction pass
+    assert home._log(lake).count() == n - 1  # it ran: the superseded named state is gone
+    assert _fresh_fold(lake) == before
+    _drop_last_row(lake)  # planted: a compaction that loses one archive row
+    assert _fresh_fold(lake) != before  # the check fires
+
+
+def test_red10_with_every_state_frame_deleted_the_archive_alone_rebuilds_every_value(
+    tmp_path, ranges
+):
+    """Amendment N42 item 1: "the state frame" is every record of the arm's lake that is not a
+    settings archive row: each `_T_STATE` frame, the learner's own record and any other row (here a
+    fact and a growth record too), deleted together before the fresh process folds the archive."""
+    from snn_data_lake.substrate import home
+
+    lake, before = _history(tmp_path)
+    assert home.KnowledgeLog(lake).append({"cue": ["g10"], "answer": "fixture."})
+    assert home.save_growth(b"g10 fixture", path=lake)
+    log = home._log(lake)
+
+    def archive(p):
+        return bytes(p[:1]) == home._T_SELFBUILD and b'"kind": "setting"' in bytes(p)
+
+    rows = [p for p in log.replay() if archive(p)]
+    others = {bytes(p[:1]) for p in log.replay() if not archive(p)}
+    assert len(rows) == 3 and others == {
+        home._T_STATE,
+        home._T_SELFBUILD,
+        home._T_FACT,
+        home._T_GROWTH,
+    }
+    log.rewrite(rows)
+    assert [bytes(p) for p in home._log(lake).replay()] == [bytes(p) for p in rows]
+    assert _fresh_fold(lake) == before
+    _drop_last_row(lake)  # planted: the archive itself loses a row
+    assert _fresh_fold(lake) != before  # the check fires

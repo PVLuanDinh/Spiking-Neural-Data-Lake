@@ -28,7 +28,7 @@ def test_golden_stream_table_and_role_map():
 
 
 def test_the_stream_worlds_are_the_pilot_block():
-    assert cf.STREAM_WORLDS == {"cap4r": tuple(range(100, 124))}
+    assert cf.STREAM_WORLDS["cap4r"] == tuple(range(100, 124))
     assert NEED == 18
 
 

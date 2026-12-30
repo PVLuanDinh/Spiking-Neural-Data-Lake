@@ -1,0 +1,12 @@
+import sys, numpy as np
+sys.path.insert(0,'src')
+from snn_data_lake.growth.cortical_prior import LAYER_CIRCLES
+C=np.array([c for c,r in LAYER_CIRCLES['value']]); R=np.array([r for c,r in LAYER_CIRCLES['value']])
+z=np.load('/mnt/project-files/h01_c3_graph.npz'); xy=z['xyz_nm'][:,:2]/1000.0
+S=np.linalg.norm(xy[:,None,:]-C[None],axis=2)-R[None]
+for k in range(5):
+    bad=(S[:,k]<=0)&(S[:,k+1]>0)
+    print('boundary',k,'not nested in',k+1,': somata', bad.sum())
+# min gap between consecutive boundaries along normals at somata (band thickness proxy)
+f=np.load('/home/user/scratch/frame.npz'); u=f['u']
+print('u range', u.min(), u.max())

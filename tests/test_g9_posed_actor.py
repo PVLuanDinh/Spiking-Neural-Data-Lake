@@ -1761,6 +1761,12 @@ def test_every_persisting_brain_caller_is_listed_with_its_campaign_disposition()
         # arm, reopened per task; it reads its own restored model, no G9 campaign numbers.
         s + "instruments/ci1_driver.py": ("kw", NO_CAMPAIGN),
         s + "instruments/engine_generation.py": ("true", True),  # C+D 2026-12-06, rule D caller
+        # G5 D2 PD-P2 planted seeds: make_brain(persist=True) inside home.throwaway_home(), one
+        # private Brain per seed, no restart, no G9 campaign numbers read
+        s + "instruments/g5_part_d2.py": ("true", False),
+        # exam X1 B2/B3b compose examinee: make_brain(persist=True) inside the throwaway home of one
+        # sealed sitting (main()), no restart, no G9 campaign numbers read
+        s + "instruments/hx_examinee.py": ("true", False),
         s + "instruments/g5_readout_cells.py": ("env", False),
         # main's G9 re-cut run driver (merged 2026-12-15 from origin/main bd479a81a): run_row and
         # fresh_read, both make_brain(persist=True) on a throwaway home; the fresh process reads
@@ -1773,6 +1779,9 @@ def test_every_persisting_brain_caller_is_listed_with_its_campaign_disposition()
         # NORD_HOME, an unset SNDL_LIVE_HOME_GUARD, or a live home); reads only its own
         # reservoir record, no G9 campaign numbers.
         s + "instruments/g11_scale_run.py": ("true", NO_CAMPAIGN),
+        # G3 growth confirmation (2026-12-23): make() persists in throwaway homes; every arm boots a
+        # copy of one saved brain and reads its answers, so run_arm calls void_on_crossing
+        s + "instruments/growth_confirm.py": ("true", True),
         s + "instruments/replay_hydration.py": ("true", False),
         s + "instruments/sleep_plasticity_ab.py": ("env", False),
         s + "instruments/sleep_pressure.py": ("env", False),
@@ -2075,3 +2084,73 @@ def test_the_ci1_driver_listed_as_kw_persists():
     for arm in ca.ARMS:
         kw = ca.brain_kwargs(arm, 1, input_map=None, percept_source=None, l_peak=4)
         assert kw["persist"] is True, arm
+
+
+#: the main commit the per-unit decay build (2026-12-21) started from: its carriers are the ones a
+#: real home holds when this build first boots. Needs that commit in the clone: CI's pytest job
+#: checks out with fetch-depth 0; a shallow clone fails here at `git archive` (C, PR 150 L4)
+PRE_DECAY = "b4480db3f"
+
+
+def test_a_carrier_saved_before_the_per_unit_decay_build_is_kept_across_the_crossing(
+    tmp_path, monkeypatch
+):
+    """N2 receipts (reviewer B, 2026-12-21): the build edits recurrent_pool.py and replay_gate.py,
+    both in the posed source receipt. A carrier saved by the commit before it (its own src tree by
+    `git archive`, in a child, with this build's compiled `_native`) is kept on an opt-in boot
+    here: the files are named as changed and the behaviour probe reads equal (flag-off is the same
+    pool)."""
+    import glob
+    import io
+    import os
+    import shutil
+    import subprocess
+    import sys
+    import tarfile
+
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate import home
+
+    tar = subprocess.run(
+        ["git", "archive", PRE_DECAY, "src", "tools"], capture_output=True, check=True
+    )
+    tarfile.open(fileobj=io.BytesIO(tar.stdout)).extractall(tmp_path / "old", filter="data")
+    pkg = os.path.dirname(os.path.dirname(home.__file__))
+    for so in glob.glob(os.path.join(pkg, "_native*")):
+        shutil.copy(so, tmp_path / "old" / "src" / "snn_data_lake")
+    lake = tmp_path / "home"
+    lake.mkdir()
+    tests = os.path.dirname(os.path.abspath(__file__))
+    old_root = str((tmp_path / "old").resolve())
+    code = (
+        "import os, sys\n"
+        "from snn_data_lake.engine.brain import make_brain\n"
+        "import snn_data_lake\n"
+        f"assert os.path.realpath(snn_data_lake.__file__).startswith({old_root!r})\n"
+        "from test_g9_posed_actor import _bind, _teach\n"
+        "b = make_brain(seed=0, persist=True)\n"
+        "_, _, actor = _bind(b)\n"
+        "_teach(b, actor)\n"
+        "assert b._flush_interaction_learner()\n"
+        "b.close()\n"
+        "print('SAVED')\n"
+    )
+    env = dict(
+        os.environ,
+        NORD_HOME=str(lake),
+        SNDL_LIVE_HOME_GUARD="1",
+        PYTHONPATH=os.pathsep.join([str(tmp_path / "old" / "src"), tests]),
+    )
+    out = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, env=env, timeout=900
+    )
+    assert "SAVED" in out.stdout, out.stderr[-3000:]
+    monkeypatch.setenv("NORD_HOME", str(lake))
+    again = make_brain(seed=0, persist=True, posed_code_crossing=True)
+    try:
+        assert again._r2_fault is None and not again._g9_refused, again._g9_refused
+        reader = again._g9_actors["ii.xor"].reader
+        assert "snn_data_lake.reservoir.recurrent_pool" in reader.code_changed
+        assert reader.probe == "equal"
+    finally:
+        again.close()

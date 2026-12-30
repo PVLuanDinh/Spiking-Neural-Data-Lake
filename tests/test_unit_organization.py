@@ -164,19 +164,70 @@ def test_sampler_refuses_an_infeasible_density():
         )
 
 
-def test_cp3_9_imposed_refuses_a_deficient_arrival_instead_of_repairing_it():
-    # Codex cp3 #9: N = 16, M = 16, two columns of 8; an order whose second arrival is in the OTHER
-    # column gives it one required edge and no earlier column mate -> REFUSED, never redistributed
+def test_imposed_erratum_a_columns_first_arrival_is_given_no_edge_not_refused():
+    # 2026-12-21 erratum (C+D settled; replaces the cp3 #9 pin): N = 16, M = 16, two columns of
+    # 8, an order whose second arrival is in the OTHER column. The common allotment refused it;
+    # IMPOSED's allotment caps each arrival at its earlier column mates: exactly M in-column edges
     cols = [0] * 8 + [1] * 8
     seed = next(
         s
         for s in range(13230, 13300)
         if len({cols[i] for i in np.random.default_rng(s).permutation(16)[:2]}) == 2
     )
+    edges = U.sample_exact_m(
+        16, 16, xy=np.zeros((16, 2)), kernel=lambda d: 1.0, seed=seed, columns=cols
+    )
+    assert len(edges) == 16 and all(cols[i] == cols[j] for i, j in edges)
+
+
+def test_imposed_count_limit_boundary_and_named_causes():
+    # C (2): the refusal is by M: M = N(k - 1)/2 = 7N/2 feasible at k = 8, M + 1 refused by the
+    # count limit
+    n, cols = 32, [i // 8 for i in range(32)]
+    edges = U.sample_exact_m(
+        n, 7 * n // 2, xy=np.zeros((n, 2)), kernel=lambda d: 1.0, seed=13230, columns=cols
+    )
+    assert len(edges) == 112 and all(cols[i] == cols[j] for i, j in edges)
+    with pytest.raises(U.Infeasible, match="count limit"):
+        U.sample_exact_m(
+            n, 7 * n // 2 + 1, xy=np.zeros((n, 2)), kernel=lambda d: 1.0, seed=13230, columns=cols
+        )
+    # C (4): too few POSITIVE-WEIGHT column mates is a different, named cause (kernel underflow)
+    far = np.array([[1000.0 * (i % 2), 0.0] for i in range(n)])
     with pytest.raises(U.Infeasible, match="fewer positive-weight candidates"):
         U.sample_exact_m(
-            16, 16, xy=np.zeros((16, 2)), kernel=lambda d: 1.0, seed=seed, columns=cols
+            n,
+            7 * n // 2,
+            xy=far,
+            kernel=lambda d: (np.asarray(d) < 1.0).astype(float),
+            seed=13230,
+            columns=cols,
         )
+
+
+def test_imposed_erratum_leaves_every_unrestricted_arm_byte_identical():
+    # D's red: digests taken on main b4480db3 BEFORE the erratum (same fixture, seeds 13200-13203)
+    import hashlib
+
+    rng = np.random.default_rng(13201)
+    n, m = 120, 480
+    xy = rng.uniform(0, 300, (n, 2))
+    pops = rng.integers(0, 8, n)
+    k = lambda d: np.exp(-np.asarray(d) / 60.0)  # noqa: E731
+    arms = {
+        "RULE": (dict(kernel=k, pops=pops, beta=0.5), "1a4677e8be4d467f"),
+        "DIST-ONLY": (dict(kernel=k, pops=pops, beta=0.0), "3092ffa78415a456"),
+        "FLAT-KERNEL": (dict(kernel=lambda d: 1.0, pops=pops, beta=0.5), "053136569cefa5fa"),
+        "NO-LAYER": (dict(kernel=k, pops=None, beta=0.5), "abf24926d26db266"),
+    }
+
+    def digest(draws):
+        return hashlib.sha256(repr(draws).encode()).hexdigest()[:16]
+
+    for name, (kw, want) in arms.items():
+        got = digest([U.sample_exact_m(n, m, xy=xy, seed=s, **kw) for s in range(13200, 13204)])
+        assert got == want, name
+    assert digest([U.random_seq(n, m, seed=s) for s in range(13200, 13204)]) == "5f60eca7fd6dfc7f"
 
 
 def _triangles(edges, n):
@@ -352,24 +403,20 @@ def test_t4_half_is_refused_whole_when_the_density_is_infeasible():
 
 
 def test_t4_half_a_refused_imposed_arm_is_reported_not_decisive():
-    cols = [0] * 8 + [1] * 8  # cp3 #9: some seeds hand an arrival no earlier column mate
-    seed = next(
-        s
-        for s in range(13250, 13300)
-        if len({cols[i] for i in np.random.default_rng(s).permutation(16)[:2]}) == 2
-    )
+    # 2026-12-21: IMPOSED refuses by the count limit only (two columns of 8 hold 56 edges; M = 60)
+    cols = [0] * 8 + [1] * 8
     out = U.t4_wiring_half(
         16,
-        16,
+        60,
         xy=_flat_units(16, 13253),
         pops=None,
         kernel=lambda d: 1.0,
         beta=0.0,
         columns=cols,
-        seeds=(seed, *range(13270, 13277)),
+        seeds=tuple(range(13270, 13278)),
         louvain_seeds=(0,),
     )
-    assert out["refused"] == ["IMPOSED"] and out["rule_credited"] is not None
+    assert out["refused"] == ["IMPOSED", "IMPOSED-RANDOM"] and out["rule_credited"] is not None
 
 
 def test_random_graph_refuses_a_density_it_cannot_place_exactly():
@@ -463,7 +510,8 @@ def test_t4_half_hands_the_pathway_to_every_kernel_arm_but_the_flat_one(monkeypa
     assert [c for c in calls if c[0]] == [
         (True, True)
     ] * 32  # RULE, DIST-ONLY, NO-LAYER, IMPOSED x 8
-    assert [c for c in calls if not c[0]] == [(False, False)] * 16  # FLAT-KERNEL and RANDOM-SEQ x 8
+    # FLAT-KERNEL, IMPOSED-RANDOM (2026-12-21 report-only control) and RANDOM-SEQ x 8
+    assert [c for c in calls if not c[0]] == [(False, False)] * 24
 
 
 # ---- Codex D+E lens 1 folds (correctness + P8) ----
@@ -735,6 +783,9 @@ def test_t4_half_draws_rule_and_no_layer_from_the_same_seed_and_keeps_the_max_q_
         "IMPOSED": lambda s: U.sample_exact_m(
             n, m, xy=xy, seed=s, kernel=k1, pops=pops, beta=0.0, columns=[0] * n
         ),
+        "IMPOSED-RANDOM": lambda s: U.sample_exact_m(
+            n, m, xy=xy, seed=s, kernel=k1, pops=None, beta=0.0, columns=[0] * n
+        ),
         "RANDOM": lambda s: U.random_graph(n, m, seed=s),
         "RANDOM-SEQ": lambda s: U.random_seq(n, m, seed=s),
     }
@@ -789,3 +840,131 @@ def test_t4_half_credits_the_layer_term_only_when_real_pops_reach_the_rule_arm()
     assert layer.met is True and not layer.degenerate
     diffs = [r - c for r, c in zip(out["q"]["RULE"], out["q"]["NO-LAYER"], strict=True)]
     assert min(diffs) > 0.02, diffs  # seeded: 0.036..0.074 per seed
+
+
+# ---- the finishing step (G4's larger-N row, 2026-12-22): off by default, one switch -------------
+
+
+def _nx_graph(edges, n):
+    nx = pytest.importorskip("networkx")
+    g = nx.Graph()
+    g.add_nodes_from(range(n))
+    g.add_edges_from(edges)
+    return nx, g
+
+
+def _q_of(nx, g, labels):
+    groups = {}
+    for v, c in enumerate(labels):
+        groups.setdefault(c, set()).add(v)
+    return nx.community.modularity(g, groups.values())
+
+
+@pytest.mark.parametrize("make", ["random", "planted"])
+def test_finish_never_lowers_q_and_leaves_no_raising_move_into_a_neighbours_group(make):
+    n, m = 120, 480
+    edges = (
+        U.random_graph(n, m, seed=13260)
+        if make == "random"
+        else U.planted_blocks(n, m, blocks=6, between=0.4, seed=13260)
+    )
+    nx, g = _nx_graph(edges, n)
+    adj = [list(g[v]) for v in range(n)]
+    gained = 0
+    for s in U.LOUVAIN_SEEDS:
+        plain = U.best_partition(edges, n, (s,))
+        (q0, _), (q1, labels) = U.best_partitions(edges, n, (s,), True)
+        assert q0 == plain[0] and q1 >= q0
+        assert q1 == pytest.approx(_q_of(nx, g, labels), abs=1e-12)
+        gained += q1 > q0
+        for v in range(n):
+            for c in {labels[u] for u in adj[v]} - {labels[v]}:
+                trial = [c if u == v else x for u, x in enumerate(labels)]
+                assert _q_of(nx, g, trial) <= q1 + 1e-12, (s, v, c)
+        assert U.finish_moves(adj, labels, s) == labels  # a finished partition does not move
+    if make == "random":
+        assert gained  # the step is live: Louvain alone leaves raising moves on these graphs
+
+
+def test_finish_repairs_a_scrambled_planted_partition():
+    # the larger-N failure in small: the right groups with 12 % of the units in the wrong one
+    n, blocks = 400, 8
+    edges = U.planted_blocks(n, 3200, blocks=blocks, between=0.2, seed=13261)
+    _, g = _nx_graph(edges, n)
+    truth = [v * blocks // n for v in range(n)]
+    wrong = [(c + 1) % blocks if v % 8 == 0 else c for v, c in enumerate(truth)]
+    assert U.nmi(truth, wrong) < U.NMI_BAR
+    before = list(wrong)
+    assert U.nmi(truth, U.finish_moves([list(g[v]) for v in range(n)], wrong, 1)) > 0.97
+    assert wrong == before  # the caller's labels are not edited
+
+
+def test_finish_reports_the_plain_half_unchanged_and_off_adds_nothing():
+    n, m = 200, 900
+    xy = np.random.default_rng(13262).random((n, 2)) * 300.0
+    kw = dict(
+        xy=xy,
+        pops=np.zeros(n, dtype=int),
+        kernel=lambda d: np.exp(-d / 40.0),
+        beta=0.0,
+        columns=np.arange(n) // 20,
+        seeds=tuple(range(13262, 13270)),
+        louvain_seeds=_FAST,
+    )
+    off, on = U.t4_wiring_half(n, m, **kw), U.t4_wiring_half(n, m, finish=True, **kw)
+    assert set(off) == {"refused", "why", "q", "verdicts", "rule_credited"}
+    assert set(on) - set(off) == {"plain", "search_dependent", "layer_claimed"}
+    assert on["plain"] == {k: off[k] for k in ("q", "verdicts", "rule_credited")}
+    assert all(b >= a for arm in off["q"] for a, b in zip(off["q"][arm], on["q"][arm], strict=True))
+    assert on["q"] != off["q"]
+    assert "plain" not in U.ir1(300, 1500, blocks=10, louvain_seeds=_FAST)
+    ir1 = U.ir1(300, 1500, blocks=10, louvain_seeds=_FAST, finish=True)
+    assert (
+        ir1["ok"] and ir1["plain"]["nmi"] == U.ir1(300, 1500, blocks=10, louvain_seeds=_FAST)["nmi"]
+    )
+
+
+@pytest.mark.parametrize("plain_met, done_met", [(True, True), (True, False), (False, True)])
+def test_a_verdict_that_moves_with_the_step_is_named_and_the_layer_term_needs_both(
+    monkeypatch, plain_met, done_met
+):
+    # planted Qs: only NO-LAYER sits differently against RULE in the two searches
+    jitter = [0.001 * k for k in range(8)]
+    sets = []
+    for met in (plain_met, done_met):
+        q = {
+            a: [0.3 + j for j in jitter]
+            for a in ("DIST-ONLY", "FLAT-KERNEL", "RANDOM", "RANDOM-SEQ")
+        }
+        q["RULE"] = [0.5 + 2 * j for j in jitter]
+        q["NO-LAYER"] = [
+            x + (-0.1 if met else 0.1) - j for x, j in zip(q["RULE"], jitter, strict=True)
+        ]
+        sets.append(q)
+    order = iter(
+        [(sets[0][a][i], sets[1][a][i]) for a in _ARM_ORDER for i in range(8)],
+    )
+    monkeypatch.setattr(U, "modularities", lambda *a: next(order))
+    monkeypatch.setattr(
+        U,
+        "sample_exact_m",
+        lambda *a, columns=None, **k: (_ for _ in ()).throw(U.Infeasible("x")) if columns else [],
+    )
+    out = U.t4_wiring_half(
+        40,
+        100,
+        xy=np.zeros((40, 2)),
+        pops=None,
+        kernel=None,
+        beta=0.0,
+        columns=[0],
+        seeds=range(13262, 13270),
+        louvain_seeds=(0,),
+        finish=True,
+    )
+    assert out["layer_claimed"] is (plain_met and done_met)
+    assert out["search_dependent"] == ([] if plain_met == done_met else ["layer"])
+    assert out["verdicts"]["layer"].met is done_met
+
+
+_ARM_ORDER = ("RULE", "DIST-ONLY", "FLAT-KERNEL", "NO-LAYER", "RANDOM", "RANDOM-SEQ")

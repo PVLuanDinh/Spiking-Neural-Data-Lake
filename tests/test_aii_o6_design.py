@@ -70,10 +70,10 @@ def test_red_original_always_solves_voids_at_l1():
 
 def test_red_measured_point_rates():
     """At the measured point rates (original 0/12 -> rate 0, bare 4/4 -> rate 1) no validity red can fire (P(VOID) = 0)
-    and P(MET) at p1 is the DRAFT's 0.8199."""
+    and P(MET) at p1 is 0.8405 (re-pinned 2026-12-04, P1 item 2 futility filter)."""
     j = M.joint(D, D["p1"], 0.0, 1.0)
     assert j["void"] == 0.0
-    _close(j["met"], 0.8199, 5e-5)
+    _close(j["met"], 0.8405, 5e-5)
 
 
 # ---- the DRAFT's printed numbers (section 4, section 3.3) ------------------------------------------------------------
@@ -97,7 +97,10 @@ def test_looks_spending_and_efficacy_boundaries():
 
 
 def test_futility_bounds():
-    assert D["fut"] == [1, 3]
+    # (re-pinned 2026-12-04, P1 item 2 futility filter): every interim mde exceeds p1, so no interim futility stop
+    assert D["fut"] == [-1, -1] and D["fut_uncapped"] == [1, 3] and D["fut_cap"] == 6
+    for got, want in zip(D["mde"], (0.6968, 0.5415, 0.4573), strict=True):
+        _close(got, want, 5e-4)
     _close(M.cp_upper(1, 8, 0.95), 0.471, 5e-4)
     _close(M.cp_upper(3, 15, 0.95), 0.440, 5e-4)
 
@@ -105,7 +108,7 @@ def test_futility_bounds():
 def test_cap_power_and_inflation():
     assert D["cap"] == 23 and D["inflation"] == 1.00
     _close(D["power_cap_ignored"], 0.8405, 5e-5)
-    _close(D["power_cap_obeyed"], 0.8199, 5e-5)
+    _close(D["power_cap_obeyed"], 0.8405, 5e-5)  # (re-pinned 2026-12-04, P1 item 2 futility filter)
     d24 = M.derive(alpha=0.05, looks=[8, 16, 24])
     assert d24["eff"][-1] == 10 or d24["eff"] == [7, 8, 10]
     _close(d24["power_cap_ignored"], 0.785, 5e-4)
@@ -121,30 +124,30 @@ def test_validity_tolerances():
 def test_operating_characteristics_guard_idle():
     want = {
         0.0: 0.000,
-        0.2209: 0.047,
-        0.35: 0.398,
-        0.4729: 0.820,
-        0.6: 0.980,
-        0.8: 0.9999,
+        0.2209: 0.050,  # (re-pinned 2026-12-04, P1 item 2 futility filter)
+        0.35: 0.416,
+        0.4729: 0.8405,
+        0.6: 0.987,
+        0.8: 1.000,
         0.9: 1.000,
         1.0: 1.000,
     }
     for p, w in want.items():
         pc = D["p0"] if p == 0.2209 else D["p1"] if p == 0.4729 else p
         _close(M.joint(D, pc, 0.0, 1.0)["met"], w, 5e-4)
-    _close(M.joint(D, D["p0"], 0.0, 1.0)["en"], 14.8, 0.05)
-    _close(M.joint(D, D["p1"], 0.0, 1.0)["en"], 18.7, 0.05)
+    _close(M.joint(D, D["p0"], 0.0, 1.0)["en"], 22.9, 0.05)
+    _close(M.joint(D, D["p1"], 0.0, 1.0)["en"], 19.5, 0.05)
     _close(M.joint(D, 0.9, 0.0, 1.0)["en"], 9.3, 0.05)
     _close(M.joint(D, 1.0, 0.0, 1.0)["en"], 8.0, 0.05)
 
 
 def test_joint_worst_case_met_and_void():
-    """Worst case the measured counts allow: original at p0 AND bare at p1 (guard included)."""
+    """Worst case the measured counts allow: original at p0 AND bare at p1 (guard included) (re-pinned 2026-12-04, P1 item 2 futility filter)."""
     want = {
-        "p0": (0.0450, 0.0114),
-        0.35: (0.3853, 0.0138),
-        "p1": (0.8032, 0.0133),
-        0.6: (0.9683, 0.0112),
+        "p0": (0.0479, 0.0163),
+        0.35: (0.4030, 0.0157),
+        "p1": (0.8230, 0.0138),
+        0.6: (0.9750, 0.0113),
         0.9: (0.9916, 0.0084),
     }
     for key, (wm, wv) in want.items():
@@ -191,21 +194,25 @@ def test_registered_alpha1_design():
         _close(got, want, 5e-6)
     for got, want in zip(D1["alpha_real"], (0.00017, 0.00563, 0.02214), strict=True):
         _close(got, want, 5e-6)
-    assert D1["fut"] == [1, 5] and D1["fut_cap"] == 9
+    assert (
+        D1["fut"] == [-1, -1] and D1["fut_uncapped"] == [1, 5] and D1["fut_cap"] == 9
+    )  # (re-pinned 2026-12-04, P1 item 2 futility filter)
+    for got, want in zip(D1["mde"], (0.6732, 0.5191, 0.4601), strict=True):
+        _close(got, want, 5e-4)
     assert D1["rd4"] == [7, 10, 14] and D1["rd5"] == [1, 4, 8]
     _close(D1["void4_err"], 0.0077, 5e-5)
     _close(D1["void5_err"], 0.0088, 5e-5)
     _close(D1["power_cap_ignored"], 0.8400, 5e-5)
-    _close(D1["power_cap_obeyed"], 0.8320, 5e-5)
-    _close(D1["power_joint_worst"], 0.8198, 5e-5)
+    _close(D1["power_cap_obeyed"], 0.8400, 5e-5)
+    _close(D1["power_joint_worst"], 0.8277, 5e-5)
 
 
 def test_registered_alpha1_joint_rows():
-    want = {
-        "p0": (0.0210, 0.0097),
-        0.35: (0.3377, 0.0135),
-        "p1": (0.8198, 0.0128),
-        0.6: (0.9801, 0.0100),
+    want = {  # (re-pinned 2026-12-04, P1 item 2 futility filter)
+        "p0": (0.0216, 0.0164),
+        0.35: (0.3447, 0.0156),
+        "p1": (0.8277, 0.0132),
+        0.6: (0.9817, 0.0101),
         0.9: (0.9962, 0.0038),
     }
     for key, (wm, wv) in want.items():
@@ -213,16 +220,16 @@ def test_registered_alpha1_joint_rows():
         j = M.joint(D1, pc, D1["p0"], D1["p1"])
         _close(j["met"], wm, 5e-5)
         _close(j["void"], wv, 5e-5)
-    _close(M.joint(D1, D1["p1"], 0.0, 1.0)["met"], 0.8320, 5e-5)
+    _close(M.joint(D1, D1["p1"], 0.0, 1.0)["met"], 0.8400, 5e-5)
     assert M.joint(D1, D1["p1"], 0.0, 1.0)["void"] == 0.0
 
 
 def test_registered_alpha1_drift_row():
     want = {
-        "p0": (0.0212, 0.0053),
-        0.25: (0.0500, 0.0139),
-        0.30: (0.1431, 0.0542),
-        0.35: (0.2668, 0.1483),
+        "p0": (0.0218, 0.0077),  # (re-pinned 2026-12-04, P1 item 2 futility filter)
+        0.25: (0.0513, 0.0192),
+        0.30: (0.1465, 0.0677),
+        0.35: (0.2717, 0.1699),
     }
     for key, (wm, wv) in want.items():
         q = D1["p0"] if key == "p0" else key
@@ -235,7 +242,9 @@ def test_registered_alpha1_planted_mutations_are_caught():
     """The pins above must fire on a planted cap 31 / efficacy [8,10,13] / lax boundary (the reviewer's plants)."""
     assert M.derive(alpha=A1, looks=[11, 21, 31])["cap"] != D1["cap"]
     off = dict(D1, eff=[8, 10, 13])
-    assert abs(M.joint(off, D1["p1"], D1["p0"], D1["p1"])["met"] - 0.8198) > 5e-5
+    assert (
+        abs(M.joint(off, D1["p1"], D1["p0"], D1["p1"])["met"] - 0.8277) > 5e-5
+    )  # (re-pinned 2026-12-04, P1 item 2 futility filter)
     lax = dict(D1, eff=[1, 1, 1])
     assert (
         M.cum_alpha(lax["looks"], lax["eff"], D1["p0"])[-1] > A1
@@ -259,9 +268,26 @@ def test_cap_is_the_smallest_reaching_joint_power():
     assert _joint_power_at_cap(D1["cap"] - 1) < 0.80
     assert (
         D1["cap"] > D1["n_fixed"]
-    )  # deleting the power condition would stop at the fixed-sample target 27 (.7869)
-    for cap, want in ((27, 0.7869), (28, 0.7365), (29, 0.7822), (31, 0.8384), (32, 0.7980)):
+    )  # deleting the power condition would stop at the fixed-sample target 27 (.7963) (re-pinned 2026-12-04, P1 item 2 futility filter)
+    for cap, want in ((27, 0.7963), (28, 0.7393), (29, 0.7864), (31, 0.8610), (32, 0.8163)):
         _close(_joint_power_at_cap(cap), want, 5e-5)
+
+
+def test_p1_item2_keeps_futility_only_where_mde_reaches_p1():
+    """P1 amendment item 2: an interim look whose mde <= p1 KEEPS its futility count; one whose mde > p1 gets -1.
+    A filter that always (or never) disables futility fails one of the two looks."""
+    fut, mde = M._p1_amendment_fut([10, 120], [5, 20], D1["p0"], D1["p1"], A1, 0.8)
+    assert mde[0] > D1["p1"] >= mde[1]
+    assert fut == [-1, 20]
+
+
+def test_underpowered_cap_has_no_futility():
+    """Fifth review: the cap is filtered too. A design whose cap mde exceeds p1 must not read x <= fut_cap as
+    'NOT MET, powered' (fut_cap -1: every non-crossing at the cap is INCONCLUSIVE); the registered cap keeps 9."""
+    d = M._design([4, 8, 12], A1, D1["p0"], D1["p1"], D1["conf"], D1["void_err"])
+    assert d["mde"][-1] > D1["p1"] and d["fut_cap"] == -1
+    assert M.joint(d, D1["p0"], 0.0, 1.0)["notmet"] == 0.0
+    assert D1["mde"][-1] <= D1["p1"] and D1["fut_cap"] == 9
 
 
 def test_no_cap_reaching_power_raises():

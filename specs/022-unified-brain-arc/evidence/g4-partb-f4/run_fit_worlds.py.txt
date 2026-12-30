@@ -1,0 +1,29 @@
+"""Section 31's worlds, one JSON per unit, resumable. argv: worker n_workers out_dir [rehearse]."""
+import json, os, subprocess, sys, time
+SRC = os.environ.get("SNDL_SRC", "/home/user/sndl-g4b")  # a pinned worktree for the counted run
+sys.path.insert(0, SRC + "/src")
+import numpy as np
+from snn_data_lake.instruments import h01_distance_kernel as t3
+from snn_data_lake.instruments import h01_partb_tangential as pb
+W, NW, OUT = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
+os.makedirs(OUT, exist_ok=True)
+git = lambda *a: subprocess.check_output(["git", "-C", SRC, *a], text=True).strip()
+HEAD, DIRTY = git("rev-parse", "HEAD"), bool(git("status", "--porcelain"))
+if sys.argv[4:] == ["rehearse"]:  # exposed planted seeds only, never counted
+    plan = (pb.PlanRow("W1", pb.F4_FIT_TWO, (56032, 56033), None), pb.PlanRow("W2", pb.F4_FIT_EXP, (56032, 56034), None))
+else:
+    assert not DIRTY, "a counted world needs a clean tree"
+    plan = pb.f4_fit_plan()
+z = np.load("/mnt/project-files/h01_c3_graph.npz")  # positions, layer and sign only
+pop = pb.make_pop_f4(t3.xyz_um(z["xyz_nm"]), z["layer"], z["sign"])
+for n, (row, seed) in enumerate((r, s) for r in plan for s in r.seeds):
+    f = f"{OUT}/{row.name}_{seed}.json"
+    if n % NW != W or os.path.exists(f):
+        continue
+    t, c = time.time(), pb.f4_planted_scale(pop, row.truth, t3.N_EDGES, None)
+    u = pb.f4_unit(pop, seed, row.truth, c, None)
+    u |= {"scale": c, "secs": time.time() - t, "git_head": HEAD, "git_dirty": DIRTY}
+    json.dump(u, open(f + ".tmp", "w"))
+    os.replace(f + ".tmp", f)
+    print(row.name, seed, round(u["secs"]), flush=True)
+print("DONE", flush=True)

@@ -1,0 +1,23 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________ test_c_a_crash_before_the_first_flush_re_proves_the_tail ___________
+
+session1 = PosixPath('/tmp/pytest-of-root/pytest-95/r2pj-s10')
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-95/test_c_a_crash_before_the_firs0')
+
+    @pytest.mark.slow
+    @pytest.mark.pool
+    def test_c_a_crash_before_the_first_flush_re_proves_the_tail(session1, tmp_path):
+        """(c'): the adopting boot dies before any flush, so no r2_adopted landed; the next boot
+        rebuilds the same tail from the old cursor and proves it again on its own rebuild."""
+        h = shutil.copytree(session1, tmp_path / "h")
+        k2 = _run(h, {"mode": "s2", "arm": 3})
+        tail = k2["session"]
+        b3 = _run(h, {"mode": "s2", "arm": 1, "tail_session": tail})  # killed at its first flush
+>       assert int(tail) in b3["adopted"] and not b3["rec_adopted"]
+E       AssertionError: assert (2 in [])
+E        +  where 2 = int('2')
+
+tests/test_r2_proto_journal.py:409: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_r2_proto_journal.py::test_c_a_crash_before_the_first_flush_re_proves_the_tail

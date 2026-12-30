@@ -13,6 +13,7 @@ import pytest
 from snn_data_lake.instruments import replay_hydration as rh
 from snn_data_lake.substrate import home
 from snn_data_lake.substrate.learner_events import KIND_SPECS, scan_learner_events
+from tests.synthetic_perception import synthetic_assets
 
 REDS = (
     "O_wm",
@@ -122,9 +123,13 @@ def _walk():
     return {"class": "L", "fields": {"w": [[0.5, 0.25], [0.125, 0.0625]], "n": 3}}
 
 
+PER = {"tier": "stdlib", "real": False, "audio": False, "assets": dict.fromkeys(("a", "b"))}
+
+
 def _record(**over):
     rec = {
         "role": "x",
+        "perception": PER,
         "stack_present": True,
         "seed": 15000,
         "fault": None,
@@ -165,7 +170,7 @@ def _arms():
     }
     for role, _ in rh.R2_ROLES:
         if role.startswith("pre_"):
-            arms[role] = {"role": role}  # a pre process writes only its construction facts
+            arms[role] = {"role": role, "perception": PER}  # only its construction facts
     off = copy.deepcopy(base)
     off["rows"][-1]["weights"][0][0] += 1.0  # structural-off moves the observable
     arms["twin_off"] = off
@@ -237,6 +242,7 @@ def test_chrono_clean_flags_a_tick_or_a_motor_call():
 
 def _per_seed(**over):
     c = {
+        "perception": PER,
         "c1": {"K1": True},
         "c6": {"K3": True},
         "chrono": {"r": True},
@@ -341,6 +347,30 @@ def _sleep_ev(seq, tick):
     return e
 
 
+def _percept_ev(seq):
+    import base64
+    import struct
+
+    return {
+        "kind": "percept",
+        "event_id": f"1-{seq}",
+        "stream": "arm",
+        "session": "1",
+        "seq": str(seq),
+        "schema": "r2.v1",
+        "valid": "1",
+        "split": "train",
+        "x": base64.b64encode(struct.pack("<64d", *([0.25] * 64))).decode("ascii"),
+        "category": "0",
+        "n_protos": "1",
+        "proto_boot": "1",
+        "proto_flushed": "1",
+        "pseq": "1",
+        "provenance": "live",
+        "encoder": "arm.percept gained width=64",
+    }
+
+
 def _scan():
     return scan_learner_events(tuple(KIND_SPECS), strict=True, return_receipt=True)
 
@@ -383,6 +413,8 @@ def lake(monkeypatch):
 def test_planted_reader_faults_are_refused_and_the_neutered_guard_admits(lake, kind):
     _, clean, _, _ = _scan()
     assert not clean or True
+    if kind == "REORDER":  # R2 F1: the plant needs a percept to re-identify as the later tail row
+        assert home.save_episode(_percept_ev(7))
     planted = rh._plant(kind)
     events, refusals, _, receipt = _scan()
     assert refusals.get(rh.PLANTED[kind], 0) >= 1, (kind, refusals)
@@ -435,7 +467,13 @@ def test_ctxread_plant_follows_the_shared_sequence_including_p3_percepts(lake):
 
 
 @pytest.mark.pool
-def test_real_k4_restart_equals_its_twin_at_the_precheckpoint_boundary(tmp_path):
+@pytest.mark.parametrize("tier", ["stdlib", "eprop-snn"])
+def test_real_k4_restart_equals_its_twin_at_the_precheckpoint_boundary(tmp_path, monkeypatch, tier):
+    """On both perception tiers: a real vision or audio recruit takes a lake identity of its own
+    (`proto_recruit`), so the wake tick after the cut may append more than its percept row."""
+    env = synthetic_assets(tmp_path)
+    for var in env:
+        monkeypatch.setenv(var, env[var] if tier == "eprop-snn" else "")
     arms = rh.run_seed(
         15000,
         tmp_path,
@@ -449,7 +487,9 @@ def test_real_k4_restart_equals_its_twin_at_the_precheckpoint_boundary(tmp_path)
     twin = arms["twin_K4"]
     assert twin["k4_checkpoint_ok"] is True, "the never-killed twin delegates the real flush"
     assert twin["before"]["cursor"] == [1, 25]
-    assert twin["post_boundary_cursor"] == [1, 26], "the extra percept is after K4's cut"
+    assert {a["perception"]["tier"] for a in arms.values()} == {tier}
+    session, seq = twin["post_boundary_cursor"]
+    assert session == 1 and (seq == 26 if tier == "stdlib" else seq > 26), "after K4's cut"
     assert not rh.records_equal(arms["res_K4"], arms["twin_K1"])
     wrong = copy.deepcopy(twin)
     wrong["before"]["cursor"][1] += 1

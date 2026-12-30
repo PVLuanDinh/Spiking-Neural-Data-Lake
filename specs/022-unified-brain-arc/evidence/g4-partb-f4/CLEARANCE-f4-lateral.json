@@ -1,0 +1,41 @@
+{
+ "clears": "the Part B-L kernel record, to be read by growth/wiring_prior.py (design 1217 section 34)",
+ "confirmed": {
+  "A": "CONFIRMED at 4997d7c1ed462c93a1ce84a98aa46e29ac8dafb6, 2026-12-22",
+  "B": "CONFIRMED at 4997d7c1ed462c93a1ce84a98aa46e29ac8dafb6, 2026-12-22"
+ },
+ "record_file": "RECORD-f4-h01.json",
+ "files_sha256": {
+  "RECORD-f4-h01.json": "54ddb657fd5b2da7e5ded2bb7b938803da13d67df3291e8a06cd6925762180df",
+  "planted-f4.json": "076434f5c2ed5f90a7d2a5005bc2ee35dd80a2f9cf4a3896a62d8bc727927e59",
+  "planted-f4-h01fit.json": "0593ba20b73784335463316ff1a72584f16014d0ebcf355d4021110a09495a65",
+  "h01-unlit-share.json": "5707a8cf9f4a7ea25d0facbac9c1f4e12da04dc4950adf9fec7afa6cdb96198d"
+ },
+ "may_say": [
+  "in this tissue sample, connection probability falls with lateral distance, within 200 um of depth",
+  "in this tissue sample, one pooled exponential, with edges treated as independent, does not describe this kernel",
+  "on planted data the instrument recovers a kernel of this size and form without average error above 10 %; the exported curve is within about 3 % in every single fit at 20, 50, 100 and 200 um; single fits spread (SD) by 2.7 % for sigma, 0.7 % for lambda and 6.8 % for rho"
+ ],
+ "may_not_say": [
+  "that the kernel has two biological parts",
+  "that it holds beyond this one tissue sample"
+ ],
+ "limits": {
+  "sample": "one tissue sample, a re-analysis of exposed data",
+  "dbar": "a LOWER BOUND (slab cut and reconstruction completeness)",
+  "timing": "nearly every link has delay 0 at the assumed 600 um/step, so T2 on this kernel tests wiring, not timing",
+  "depth": "EXTRAPOLATED IN DEPTH. The kernel was measured within 200 um of depth; placed units carry depth as a share of neurons from pia to white matter, not a length, so the 200 um limit cannot be checked and is not applied",
+  "radial_factor": "LEFT OUT. Connection falls to 0.27 of its nearest-depth value by 175-200 um in H01, but it needs a depth in um, which placed units do not have. Pairs far apart in depth are therefore wired as if only their layers mattered, which overstates them against pairs close in depth",
+  "density": "used only on units placed within 15 % of this record's density for the same layers (Layers 2-6: 48,020 per mm^2). The check does not look at the mix of layers, and it counts old and new units together"
+ },
+ "t2": {
+  "may_run": false,
+  "until": "T2's own row has a sheet-size rule that counts the exponential part (the sigma rule picks 1,000 units, with 58 % of the kernel outside the sheet), its positive control passes at this kernel and density, and its prereg with a sample-size section is confirmed",
+  "record_must_state": {
+   "a": 1.0,
+   "c": 2.8320442652458593,
+   "kernel_scale": 0.26095731958770607,
+   "and": "every entry of limits"
+  }
+ }
+}

@@ -55,3 +55,13 @@ decision as recommended"), and reported after.
   reset_context (grown_code.py:911-916), so context() and state_dict grow by about one entry per row per event.
 - **Note:** test_g9_posed_actor's "real learning positive" (~:1006) reaches max(weights) > 0 only through a
   constructed 1e-17 threshold, on the same anticausal term. This is consistent with the ruling and changes nothing.
+
+## Dated line 2026-12-15 (T131 reader_code, lens C fold on PR 93)
+This ruling's premise "the packet lands at start + t_post (256), after the units' first crossings" and its
+ceiling formula hold for the incumbent rank reader only. A posed actor bound with `reader_code`
+event.v1/raw (readout.event_code, t_post 1) emits its packet at start + 1 + delay. In-event the packet's pre
+is still set after the event's posts, so causal pairing stays impossible; anticausal LTD needs a crossing
+before the arrival, i.e. t < 1 + delay. The marker is therefore refused unless every return row has delay 0,
+and on such an actor rewarded teaches move no return weight at all (red
+tests/test_posed_event_reader.py::test_r_plain_inert_holds_exactly_on_a_marked_actor). (d2) NOT APPLICABLE
+carries to marked plain actors on that red; it lapses if the delay-0 refusal is lifted.
