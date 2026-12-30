@@ -1061,6 +1061,8 @@ The number claimed is fixed from the practice's rate per try, before the exam's 
 ### 5.5 What may be said
 `column.v2` searches exactly the form this family is built from. A win here is no evidence about discovery in general, or about sets grown by another rule. The uncovered problem is a kind the brain has no set for; it is never called "cannot be solved with existing neurons".
 
+**Added 2026-12-30 (A), beside every later claim about picking:** "A plain count over the taught texts, told which two places each set hears, picks as well. The exam shows that the engine picks by its own readers, not that picking is hard here." On the trial's 25 problems that count also puts the right set first every time, with 128 texts right against at most 80 for the next set.
+
 ### 5.6 Before it can be signed as ready, in this order (A, B)
 **a. Can a set solve a problem of another kind?** `cross.py`, on the four exposed brains' own 99 units. Each is asked the five kinds it was not grown for, on the unused split: 20 problems. Judged as in 5.2. Printed: the fewest wrong of 128.
 
@@ -1168,6 +1170,14 @@ The number claimed is fixed from the practice's rate per try, before the exam's 
 - **Times:** 34.6 core-hours in all. A ranking takes 495 to 764 s, a start 1.45 to 3.11 core-hours. A try that never passes did not come, so its time is still not measured.
 - **The 600 checked again:** about 427 core-hours at the mean, about 555 if every part cost as much as the dearest one seen. Seeds without five sets and tries that never pass are not in it. The check after 20 starts stays.
 - Program a2f4bf107377 (the sixth version, GO trial True), tree 5db2dd819. All of it: `g10/trial-1229/RESULT-1230.md` in the shared folder.
+
+**Dated line, 2026-12-30 08:58Z: A and B, joint, on the trial (A 08:50Z, B 08:48Z).**
+- **The line is met and the ranking goes into the exam unchanged. 600 stands, with the check after 20 starts.** That check matters: from the spread of five starts the mean may be about 85 core-hours too low (A), and tries that never pass may add 50 to 70 (B). Two tries went the whole way to 135 units and passed only there, at 0.37 and 0.38 core-hours, about twice a usual second problem (B).
+- **Corrected (A's sentence of 17:56Z, "What is given up"):** the bar of 79 of 84 belongs to part 2, not to solving. Solving is part 3, 63 of 84. It is reached 90 times in 100 at a rate of .80, 56 at .75 and 25 at .71. In the trial 25 of 29 tries gave a set with every held-out text right (.86, lower limit .71). Those are earlier problems on used seeds: a hint, no rate. Part 2's covered bar, 75 of 84, is reached 93 times in 100 at .93, 67 at .90 and 26 at .86, and the trial says nothing about that rate. No bar changes.
+- **"On main" is dropped for the seed block (A, B; D confirmed 08:50Z):** the exam runs on tree 5db2dd819, whose block is the same as PR 306's. What the exam shows, it shows for that tree.
+- **If the growth confirmation isn't a pass, the exam doesn't start and comes back to A and B.**
+- D confirmed the exam's program b68753a206f4 = a2f4bf107377 with GO exam True (08:50Z). The yes is to the code, not to the start.
+- **The machine (asked by A; A and B to confirm this line):** the cloud machine the trial ran on, Intel Xeon 2.10 GHz, family 6, model 207, three workers. Homes and folder are on its own disk, which has kept its files over restarts since 2026-12-14; the folder goes to the shared one every 20 minutes. After a restart the start script compares the processor type, and the program the weights of a freshly taught reader; if either differs, the exam stops. If the machine is lost with its homes, the exam goes on with one worker and A and B are told the same day. All of it: `g10/exam-go-1230/README.md`.
 
 ### 5.8 Two cuts that change no verdict (A's proposal, B's conditions, 2026-12-27 01:23Z; replaces the same points of 4.3, 4.4 and 5.2)
 **1. A step ends at its second failure.** Passing takes 3 of 4, so nothing after two failures can pass it.

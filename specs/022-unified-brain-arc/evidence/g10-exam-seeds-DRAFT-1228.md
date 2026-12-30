@@ -23,6 +23,7 @@ Ten of ten first tries were good on the ten practice seeds, a result that is sti
 
 ## 4. Before the claim
 1. The keeper's search closes with nothing found, and PR 266 is on main. It lands only after the growth confirmation's last seed. The exam waits for the set grant and the owner's budget anyway.
+   **Dated line, 2026-12-30:** "on main" is dropped for the exam (A, B). It runs on tree 5db2dd819, whose block D confirmed as the same as PR 306's. The search is closed with nothing found.
 2. G3's thread has agreed (11:22Z): the exam takes the last 101 clean seeds, 872640 to 879936, listed in `g3/growth-seed-block-1228/g10-last-101.txt` (a5607646d1b3). Its text names this exam as a user (PR 266, 300fdd5cd). Neither side takes from the other's share without a dated line there.
 3. **The exam's program is shown to accept such a seed,** from the pose to a restart, on the block's own test seed 832000 (B). `teach` takes the block by name (draft PR 268), and a restart must name the same one.
 4. The owner's yes to the exam's size and cost.
