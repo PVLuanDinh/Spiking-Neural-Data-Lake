@@ -1613,8 +1613,9 @@ def check_growth_fix(fix, problem):
 
 
 def column_unit(on, ranks, unit_id, sign, n_out):
-    """The unit the column source makes for the input lines `on` of one text (its `ranks`): it fires only
-    when all their words are present."""
+    """The unit the column source makes for the input lines `on` of one text (its `ranks`): it fires when
+    all their words are present. With three or more words in a text of six or more it can also fire
+    although one is missing (amendment (p) 12, dated line 2026-12-29)."""
     from snn_data_lake.growth.grown_code import GrownUnit, _psp
     from snn_data_lake.readout.inseparable_problem import N_IN
 
@@ -1633,8 +1634,9 @@ def column_unit(on, ranks, unit_id, sign, n_out):
 def column_batch(texts, labels, seed, problem_id, ordinal, count, kind, n_out, first_id=0):
     """G3 growth fix 2: one batch of `count` units that share their word positions. A candidate batch
     draws a random non-empty set of positions; its units are the word combinations met there in the
-    taught `texts` (random order, repeated to `count`), each firing only when all its words are
-    present. Of 20 candidates the one whose units' firing has the largest summed Eq. 6 contribution
+    taught `texts` (random order, repeated to `count`), each firing when all its words are
+    present (`column_unit` names the exception). Of 20 candidates the one whose units'
+    firing has the largest summed Eq. 6 contribution
     to the centred taught labels is kept (the first on a tie); "column.random.v1" draws one and reads
     no label; "column.shuffled.v1" scores against the labels shuffled once per seed. "column.v2" and
     "column.shuffled.v2" (amendment (p) 12) draw no positions: their candidates are every non-empty set
