@@ -67,6 +67,9 @@ class Ledger:
     def ledger(self, problem_id):
         return SimpleNamespace(state=self.states[problem_id])
 
+    def _problem_rows(self, problem_id):
+        return [{"op": "state", "state": self.states[problem_id]}]
+
     def record_event(self, row):
         self.rows.append(row)
 
@@ -531,6 +534,8 @@ def test_the_second_try_takes_no_slot_that_the_list_needs(fresh, monkeypatch):
     # another problem names it too
     hs.take_apart(brain, "gs.t5.q5.7", [ONE, "gs.t25.q5.7"], 6, [NEW])
     assert rows(brain, cs.FOUND_KIND)[-1]["second_try"] == ["gs.t25.q5.7"]
+    brain.grower.ledger.set_state(TWO, "OPEN")  # as a fresh budget does: it was missed all the same
+    assert cs.late(brain.grower.ledger, ["gs.t25.q5.7"]) == {"second_try": ["gs.t25.q5.7"]}
 
 
 def taken_apart(held, lessons=6, **more):
