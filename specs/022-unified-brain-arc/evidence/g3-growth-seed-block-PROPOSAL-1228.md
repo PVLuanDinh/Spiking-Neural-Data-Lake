@@ -1,6 +1,6 @@
 # A new seed block for growth tests: proposal, 2026-12-28
 
-**Reviewers A and B said yes at 10:16Z, pending the keeper's search (section 6). Nothing is claimed and nothing is run.** The code is a draft pull request on top of G9's PR 221.
+**Reviewers A and B said yes at 10:16Z, once the keeper's search of the PC finds no seed. It found none (section 4, 16:30Z). Nothing is claimed and nothing is run.** The code is a draft pull request on top of G9's PR 221.
 
 ## 1. Why
 
@@ -14,7 +14,7 @@ Growth tests are test brains only, **never a living brain**: the stop at batch 6
 
 **Each plan lists its seeds from the clean list. Before its claim it shows, from the budget the ledger really opens and by the count it uses, that no brain can need 64 batches.** Today it is 15 per problem. It also says how a void problem is counted (it is neither solved nor unsolved), whether later problems of that brain still count, and it lists each void one by name (reviewers E and F).
 
-This is the rule you signed for G9's block on 2026-12-24 (`g9-seed-block-PROPOSAL-1224.md`), with another range. SEEDS.md line 281 (2026-12-28) reserves the range. **The keeper's search of the remaining PC folders is still open,** and no seed is claimed before it ends.
+This is the rule you signed for G9's block on 2026-12-24 (`g9-seed-block-PROPOSAL-1224.md`), with another range. SEEDS.md line 281 (2026-12-28) reserves the range. The keeper's search of the PC found no seed in it (section 4). No seed is claimed yet.
 
 ## 3. One admission seed for many brain seeds: no
 
@@ -29,7 +29,8 @@ The refusal of G10's block as an admission seed stays as it is.
 ## 4. How it stays clear of used seeds
 
 - **Direct use.** I read every text file on all 907 branch and pull request heads. 39 numbers lie in the range. The ones in texts and code are byte counts, timings, word counts and line numbers. The ones found only in data files were judged by the file they are in. None is a seed. No written range covers it.
-- **Not searched by me:** the files on the PC, and part of the project's shared folder.
+- **The PC.** The keeper searched the text, data and code files of `lanes`, `sndl-d14` and `sndl-gitattr` for every 64th number of the range: 1,439 lines. I judged each by what stands around the number: H01 cell coordinates, memory sizes, token counts and parts of hashes or ids. None is a seed. The list is `g3-mult64-round2-1228.txt` (795de2ca0b40) in the shared folder.
+- **Not searched:** on the PC, 167 paths that gave an error (the 12 looked at are locked temporary folders in `lanes\sndl-r1build-1015`), files over 20 MB, `.git` and `graphify-out` folders, and other file types, such as `.npz`. Also part of the project's shared folder. The second search also covers only the 64 step; a first one read all numbers in the range but missed some written without a space between them.
 - **Indirect use.** With G9's method: the whole numbers that the code makes from a seed, compared with those of every other seed from 0 to 999,999. Between two seeds of the block nothing is shared. 102 of the 750 share a number with another seed's reader start weights, and are left out: that gives the 648. The script is `g3-growth-seed-block-check-1228.py.txt`. It covers the draws G9's check listed, not every draw in the repository.
 
 ## 5. The code
