@@ -1162,6 +1162,13 @@ The number claimed is fixed from the practice's rate per try, before the exam's 
 - The trial also measures the time of a ranking, of a restart and, if one comes, of a failed try. Then the 600 is checked once more.
 - Nothing from the trial is added to the exam, and it changes no rate. A change made afterwards to get a better rate is a new design.
 
+**Dated line, 2026-12-30 08:50Z: the trial is run, by the author's reading its line is met; A and B judge it.**
+- **The right set was ranked first in 25 of 25 rankings** (line: among the first two in 15 of 25). Five starts on seeds seen before (9015, 9030, 9048, 9063, 9078), five rankings to a brain, so the 25 aren't independent. The ranking rule searches exactly the form this family is built from.
+- 53 of 53 parts, no fault, no spare seed. The ten double readings are equal, no audit failed, no earlier answer changed, a brain opened again kept its gift. Four of 29 tries passed with a wrong held-out answer and the harness left them out.
+- **Times:** 34.6 core-hours in all. A ranking takes 495 to 764 s, a start 1.45 to 3.11 core-hours. A try that never passes did not come, so its time is still not measured.
+- **The 600 checked again:** about 427 core-hours at the mean, about 555 if every part cost as much as the dearest one seen. Seeds without five sets and tries that never pass are not in it. The check after 20 starts stays.
+- Program a2f4bf107377 (the sixth version, GO trial True), tree 5db2dd819. All of it: `g10/trial-1229/RESULT-1230.md` in the shared folder.
+
 ### 5.8 Two cuts that change no verdict (A's proposal, B's conditions, 2026-12-27 01:23Z; replaces the same points of 4.3, 4.4 and 5.2)
 **1. A step ends at its second failure.** Passing takes 3 of 4, so nothing after two failures can pass it.
 - Only steps 1 to 5. Step 0 and growth's own levels run all four, because growth's loop runs them.
