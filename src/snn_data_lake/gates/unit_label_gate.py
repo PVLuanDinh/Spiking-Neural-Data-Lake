@@ -474,8 +474,10 @@ KNOWN_PROVISIONAL = {
     "snn_data_lake/growth/grower.py::migrate_legacy_percept": (
         "one-grower T2",
         "the one-time migration of pre-ledger percept growth (owner's go + lake backup first); "
-        "removed once the operator's lake has migrated (re-dated 2026-12-23, A+B: it needs the first live restart)",
-        "2027-01-31",
+        "removed once the operator's lake has migrated. Second and last move of the date (A+B 2026-12-31): the go "
+        "waits for a repaired growth stop. A lapse deletes nothing, it asks the owner: keep the way open, or "
+        "start growth fresh without the old neurons",
+        "2027-03-31",
     ),
 }
 
