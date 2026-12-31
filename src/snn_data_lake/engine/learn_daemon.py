@@ -95,7 +95,7 @@ _shutdown_done = False
 def _head():
     try:
         return subprocess.run(
-            ["git", "rev-parse", "HEAD"], capture_output=True, text=True, timeout=15
+            ["git", "rev-parse", "--verify", "HEAD"], capture_output=True, text=True, timeout=15
         ).stdout.strip()
     except Exception:
         return ""
