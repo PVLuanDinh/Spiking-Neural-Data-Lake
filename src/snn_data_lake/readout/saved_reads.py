@@ -37,7 +37,7 @@ NOT_IN_MARK = {
     "snn_data_lake.growth.grown_code.SparseRows": {"n"},  # the population's row count
     "snn_data_lake.readout.posed_problem.GrownPopulation": {  # the first four per unit, the rest is for learning only
         *("units", "feed", "scopes", "equal_pulse"),
-        *("learned", "frozen", "frozen_by", "mid_episode_binds", "retired_over", "_out_band"),
+        *("learned", "frozen", "frozen_by", "mid_episode_binds", "retired_over"),
         *("_units", "holders", "judged"),  # PR 252: `units` again, and the guard on changing them
     },
 }

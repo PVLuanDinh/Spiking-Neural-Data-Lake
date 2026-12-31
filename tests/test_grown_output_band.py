@@ -1,7 +1,8 @@
 """Grown output band (DESIGN grown-output-band-DESIGN-1206.md r1 under specs/022 evidence,
-A+B settled at 0bb839c2): the ratchet clip on grown units' label outputs, the per-population
-`out_band` switch, and G3's report-only `band_margin`. Fixtures only (seed 9900, C16's control
-seed); nothing here builds a live Brain on a lake or turns the bound on anywhere live."""
+A+B settled at 0bb839c2): the ratchet clip on grown units' label outputs, `label_band`, the list of
+every place that writes a grown output, and G3's report-only `band_margin`. The per-population
+`out_band` switch was retired 2026-12-31 (tests/test_out_band_retired.py). Fixtures only (seed 9900,
+C16's control seed); nothing here builds a live Brain on a lake."""
 
 import itertools
 
@@ -69,282 +70,16 @@ def test_r_band_no_band_without_a_stack_or_consolidation():
     assert label_band(learner) is None
 
 
-def _deposit_run(band, *, stack_off=False):
-    """Five rounds of real teaching on C16's control arm with a planted grown context: unit 0 at
-    3.9 (inside the band), unit 1 at 72.0 (over it, written before the bound existed). The deposit
-    goes through the REAL route: interact -> _deposit -> chat_grown_deposit."""
-    from snn_data_lake.growth.grown_code import GrownUnit
-    from snn_data_lake.readout.posed_problem import unit_rows
-
-    arm = _arm()
-    learner = arm.learner
-    if stack_off:
-        learner.stack = None
-    units = (
-        GrownUnit(0, (0.1,) * 52, 0.5, 12, 1, (3.9,) * 9),
-        GrownUnit(1, (0.1,) * 52, 0.5, 12, 1, (72.0,) * 9),
-    )
-    ctx = {
-        "problem_id": "c1d",
-        "units": unit_rows(units),
-        "afferents": [[0, []], [1, []]],
-        "t_post_g": 15.0,
-        "out_eligible": [[True] * 9, [True] * 9],
-    }
-    if band:
-        ctx["out_band"] = True
-    learner._g9_context = ctx
-    seen = []
-    for _ in range(5):
-        for text, label in zip(arm.texts, arm.labels, strict=True):
-            learner.interact(text_features(text, learner.n_in), label)
-            seen.append([list(u["out"]) for u in learner._g9_context["units"]])
-    return seen
-
-
-def test_r_band_ratchet_on_the_real_deposit_path():
-    """ON: unit 0 never leaves [0, 4.0]; unit 1 (72.0) never grows. Control: OFF, the same fixture
-    takes unit 0 above 4.0 and unit 1 above 72.0, so the fixture exercises the bound."""
-    on, off = _deposit_run(True), _deposit_run(False)
-    assert all(0.0 <= w <= 4.0 for step in on for w in step[0])
-    assert all(0.0 <= w <= 72.0 for step in on for w in step[1])
-    assert max(w for step in off for w in step[0]) > 4.0
-    assert max(w for step in off for w in step[1]) > 72.0
-    for before, after in zip(on, on[1:], strict=False):  # the ratchet: a synapse's cap never rises
-        assert all(abs(b) <= max(4.0, abs(a)) for a, b in zip(before[1], after[1], strict=True))
-
-
-def test_r_band_no_band_stack_off_on_behaves_as_off():
-    """R-BAND-NO-BAND (deposit half): with no stack (no band), ON equals OFF byte for byte."""
-    assert _deposit_run(True, stack_off=True) == _deposit_run(False, stack_off=True)
-
-
-def test_r_band_off_context_key_exists_only_when_on_and_is_typed():
-    from snn_data_lake.growth.grown_code import GrownUnit
-    from snn_data_lake.readout.posed_problem import PosedRefused, chat_grown_drives, unit_rows
-
-    learner = _arm().learner
-
-    ctx = {
-        "problem_id": "c1d",
-        "units": unit_rows((GrownUnit(0, (0.1,) * 52, 0.5, 12, 1, (0.0,) * 9),)),
-        "afferents": [[0, []]],
-        "t_post_g": 15.0,
-        "out_eligible": [[True] * 9],
-        "out_band": False,  # OFF is the ABSENT key, never a False value
-    }
-    learner._g9_context = ctx
-    with pytest.raises(PosedRefused, match="typed Brain chat52"):
-        chat_grown_drives(learner, learner.encode(text_features("hello", 52)))
-
-
-def _banded(brain, monkeypatch):
-    """Binds on this Brain carry `out_band: True` in the factory (the bound ON for that actor)."""
-    real = brain.bind_part_d_reader
-    monkeypatch.setattr(brain, "bind_part_d_reader", lambda f: real({**f, "out_band": True}))
-
-
-def _older_build(sha="d07ff07b"):
-    """The posed module as it stood BEFORE the band (PR 23 d07ff07b): a real older-build reader."""
-    import importlib.util
-    import subprocess
-    import sys
-    from pathlib import Path
-
-    root = Path(__file__).resolve().parents[1]
-    src = subprocess.run(
-        ["git", "show", f"{sha}:src/snn_data_lake/readout/posed_problem.py"],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
-    spec = importlib.util.spec_from_loader("_posed_before_band", loader=None)
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = mod
-    exec(compile(src, "posed_problem@" + sha, "exec"), mod.__dict__)
-    return mod
-
-
-def test_r_band_door_an_older_build_refuses_bound_on_carriers_and_reads_bound_off_ones(
-    monkeypatch,
-):
-    """R-BAND-DOOR (B HIGH 2): today's code before the band refuses a bound-ON factory (bind row,
-    actor carrier) and a bound-ON population carrier; bound-OFF carriers it still reads."""
-    from test_g9_posed_actor import _bind
-    from test_r2_replay_hydration import _private_brain
-
-    old = _older_build()
-    with _private_brain() as (brain, _):
-        _banded(brain, monkeypatch)
-        _, factory, actor = _bind(brain)
-        assert actor.population.out_band is True and actor.factory["out_band"] is True
-        on_pop = actor.population.state()
-        assert on_pop["schema"] == "g9.posed.population.v2" and on_pop["out_band"] is True
-        # DATED (2026-12-06, eligibility row r1): the trace marker is stripped so this red pins the
-        # band door alone (the trace door has its own red, R-TRACE-DOOR)
-        bare = {k: v for k, v in actor.factory.items() if k != "trace"}
-        with pytest.raises(old.PosedRefused, match="factory fields"):
-            old.posed_source({"op": "bind", "problem_id": "ii.xor", "factory": bare})
-        with pytest.raises(old.PosedRefused, match="complete population carrier"):
-            old.GrownPopulation.from_state(on_pop)
-    with _private_brain() as (brain, _):
-        _, factory, actor = _bind(brain)
-        assert "out_band" not in actor.factory and actor.population.out_band is False
-        off_pop = actor.population.state()
-        assert off_pop["schema"] == "g9.posed.population.v1" and "out_band" not in off_pop
-        bare = {k: v for k, v in actor.factory.items() if k != "trace"}
-        old.posed_source({"op": "bind", "problem_id": "ii.xor", "factory": bare})
-        assert old.GrownPopulation.from_state(off_pop).state() == off_pop
-
-
-def test_r_band_door_out_band_is_fixed_once_the_population_holds_units(monkeypatch):
-    """Immutability: no route changes `out_band` after bind (bind precedes the first deposit);
-    a restore-in-place onto the other value is refused too. A False value in a factory or a
-    population carrier is refused (OFF is the absent key)."""
-    from test_g9_posed_actor import _bind
-    from test_r2_replay_hydration import _private_brain
-
-    from snn_data_lake.readout.posed_problem import GrownPopulation, PosedRefused, posed_source
-
-    with _private_brain() as (brain, _):
-        _banded(brain, monkeypatch)
-        _, _, actor = _bind(brain)
-        pop = actor.population
-        with pytest.raises(PosedRefused, match="out_band is fixed"):
-            pop.out_band = False
-        pop.out_band = True  # the same value is not a change
-        off = pop.state()
-        off.pop("out_band")
-        off["schema"] = "g9.posed.population.v1"
-        with pytest.raises(PosedRefused, match="out_band is fixed per population"):
-            pop.restore_in_place(off)
-        bad = {**actor.factory, "out_band": False}
-        with pytest.raises(PosedRefused, match="out_band: present only as True"):
-            posed_source({"op": "bind", "problem_id": "ii.xor", "factory": bad})
-        planted = {**pop.state(), "out_band": False}
-        with pytest.raises(PosedRefused, match="complete population carrier"):
-            GrownPopulation.from_state(planted)
-
-
-def test_r_band_no_retro_over_band_outputs_restore_byte_equal_and_read_unchanged(monkeypatch):
-    """R-BAND-NO-RETRO: a bound-ON actor whose units hold outputs at 72.0 restores byte-equal (no
-    band check on restore), and its chat drives are unchanged until a deposit lands."""
-    import copy
-
-    from test_g9_posed_actor import _bind
-    from test_r2_replay_hydration import _private_brain
-
-    from snn_data_lake.growth.grown_code import GrownUnit
-    from snn_data_lake.readout import inseparable_problem as ip
-    from snn_data_lake.readout.posed_problem import (
-        GrownPopulation,
-        PosedActor,
-        actor_context,
-        chat_grown_drives,
-    )
-
-    population = tuple(
-        GrownUnit(i, (0.1,) * 52, 0.5, 12, -1 if i == 1 else 1, (72.0 * (-1 if i == 1 else 1),) * 9)
-        for i in range(2)
-    )
-    with _private_brain() as (brain, _):
-        _banded(brain, monkeypatch)
-        _, _, actor = _bind(brain, population=population)
-        saved = actor.state_dict()
-        restored = PosedActor.restore(
-            copy.deepcopy(saved), brain._g9_birth_records(), brain._reservoir_of
-        )
-        assert restored.state_dict() == saved
-        assert restored.population.out_band is True
-        pop = GrownPopulation.from_state(copy.deepcopy(actor.population.state()))
-        assert pop.state() == actor.population.state()
-        assert [abs(w) for u in restored.units for w in u.out] == [72.0] * 18
-        ixn = brain.brain._ixn
-        code = ip.ranks("hello there")
-        ixn._g9_context = actor_context(actor)
-        before = chat_grown_drives(ixn, code)
-        ixn._g9_context = actor_context(restored)
-        assert ixn._g9_context["out_band"] is True
-        assert chat_grown_drives(ixn, code) == before
-
-
-@pytest.mark.parametrize("first_on", [True, False])
-def test_r_band_population_a_join_between_mismatched_values_is_refused_before_any_write(
-    monkeypatch, first_on
-):
-    """R-BAND-POPULATION (B HIGH 1), both directions: the second bind's out_band differs from the
-    population's, so the join is refused and the population carrier is byte-unchanged."""
-    import json
-
-    from test_g9_posed_actor import _bind, _teach
-    from test_multi_problem_port_2b import _port_brain
-    from test_multi_problem_port_2di import _bind_b
-
-    with _port_brain() as (brain, _):
-        real = brain.bind_part_d_reader
-        if first_on:
-            _banded(brain, monkeypatch)
-        _, _, a = _bind(brain, n=3)
-        _teach(brain, a)
-        brain._g9_apply_source({"op": "solved", "problem_id": "ii.xor"})
-        monkeypatch.setattr(
-            brain,
-            "bind_part_d_reader",
-            real if first_on else (lambda f: real({**f, "out_band": True})),
-        )
-        before = json.dumps(a.population.state(), sort_keys=True, default=repr)
-        with pytest.raises(Exception, match="one out_band per population"):
-            _bind_b(brain)
-        assert json.dumps(a.population.state(), sort_keys=True, default=repr) == before
-        assert sorted(brain._g9_actors) == ["ii.xor"]
-
-
-def test_r_band_population_a_shared_bound_on_population_bounds_every_actors_deposit(monkeypatch):
-    """Both actors bound ON: one population, schema v2 carrier, every actor's context carries the
-    switch, and deposits through the firing actor's (unmasked) context stay inside the ratchet.
-    (On the port the published chat mask is all off, so no chat deposit lands today; this pins the
-    bound for when one does. Dated line, B 2026-12-06: the first chat-mask-on use of a shared
-    population re-runs this red on the real port.)"""
-    import copy
-
-    from test_multi_problem_port_2b import _port_brain
-    from test_multi_problem_port_2di import _two
-
-    from snn_data_lake.readout import inseparable_problem as ip
-    from snn_data_lake.readout.posed_problem import actor_context, chat_grown_deposit
-
-    with _port_brain() as (brain, _):
-        _banded(brain, monkeypatch)
-        _, a, b = _two(brain)
-        assert a.population is b.population and a.population.out_band is True
-        assert brain._g9_population.state()["schema"] == "g9.posed.population.v2"
-        ixn = brain.brain._ixn
-        code = ip.ranks("hello there")
-        assert actor_context(b)["out_band"] is True  # b's units are silent here (join rule)
-        ctx = actor_context(a)
-        assert ctx["out_band"] is True
-        ixn._g9_context = copy.deepcopy(ctx)
-        for _ in range(200):
-            for li in range(len(ixn.responses)):
-                chat_grown_deposit(ixn, li, code, 1.0)
-        assert all(abs(w) <= 4.0 for u in ixn._g9_context["units"] for w in u["out"])
-        ixn._g9_context = copy.deepcopy(ctx)  # control: OFF, the same deposits leave the band
-        del ixn._g9_context["out_band"]
-        for _ in range(200):
-            for li in range(len(ixn.responses)):
-                chat_grown_deposit(ixn, li, code, 1.0)
-        assert max(abs(w) for u in ixn._g9_context["units"] for w in u["out"]) > 4.0
-        ixn._g9_context = None
-
-
 #: R-BAND-SITES (DESIGN section 5, B MEDIUM 3 / A C3): every source site that constructs a grown
 #: unit's `out=` or replaces it, keyed "module:innermost function", is BOUNDED or EXEMPT with its
 #: reason. A site in neither list reds.
 BAND_BOUNDED = {
     # 2026-12-06 (unit-to-answer path piece 2): the deposit BODY moved from chat_grown_deposit into
     # grown_out_deposit, which the chat deposit and an out_v1 actor's posed deposit both call
-    "readout.posed_problem:grown_out_deposit": "the only post-admission deposit (ratchet clip)",
+    "readout.posed_problem:grown_out_deposit": (
+        "the only post-admission deposit: with a limit (ratchet clip) for out_v1 answers, WITHOUT one "
+        "for the chat deposit; the switch for it was retired 2026-12-31"
+    ),
 }
 BAND_EXEMPT = {
     "growth.grown_code:apply_unit_row": "journal op 'out' replays RECORDED values (2.4)",
@@ -474,8 +209,8 @@ def test_r_band_sites_a_planted_new_write_site_reds():
 
 
 def test_r_band_one_constant_no_band_literal_on_the_deposit_path():
-    """R-BAND-ONE-CONSTANT (second half): the deposit reads the band only through label_band; no
-    number literal other than today's 0/0.0 sits in chat_grown_deposit or the ratchet."""
+    """R-BAND-ONE-CONSTANT (second half): no number literal other than today's 0/0.0 sits in
+    chat_grown_deposit or the ratchet, and the chat deposit reads no band."""
     import ast
     import inspect
 
@@ -489,18 +224,7 @@ def test_r_band_one_constant_no_band_literal_on_the_deposit_path():
             if isinstance(n, ast.Constant) and type(n.value) in (int, float)
         }
         assert consts <= {0}, (fn.__name__, consts)
-    assert "label_band(ixn)" in inspect.getsource(posed_problem.chat_grown_deposit)
-
-
-def test_the_band_p3_line_has_not_outlived_its_expiry():
-    """P3 dormancy exemption (DESIGN 2.3): reason "awaiting Luan's yes for a live learning path",
-    owner G3, dated 2026-12-06, expiry 2027-01-31 (A+B 2026-12-23): wired (Luan's own yes) or
-    retired by then."""
-    import datetime
-
-    assert datetime.date.today() <= datetime.date(2027, 1, 31), (
-        "the out_band P3 line is past 2027-01-31: wire it (Luan's yes) or retire it"
-    )
+    assert "label_band" not in inspect.getsource(posed_problem.chat_grown_deposit)
 
 
 # ---- row (b): band_margin (DESIGN section 3) ----

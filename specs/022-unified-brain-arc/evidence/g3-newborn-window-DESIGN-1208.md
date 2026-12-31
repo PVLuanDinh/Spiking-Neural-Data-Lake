@@ -129,3 +129,11 @@ close. Outside judge: A, B and the permuted-`L` control.
   unstaged per-epoch rollback (A r1) and per-move exact checks (B r1).
 - **D3 kappa:** measured reader-step / D1 ratio, labelled chosen (B); A conceded. Losing option: plainly chosen
   (A r1).
+
+**Dated line 2026-12-31 (reviewers A and B): WITHDRAWN, NEVER RUN, NOT NEEDED NOW.** Nothing was built, no seed was claimed
+and no number exists. Section 5 asks for a problem on which growth without the window fails, "else there is nothing to
+rescue": the problems grown brains pass today do not need it, because new neurons are born with inputs that fit (column source
+and feed law v3, 2026-12-23/24). This does not say that the idea, which was Luan's, is wrong. It opens again only as a new
+plan with its own sample-size section, for a problem that fails its exam at the full allowance while a count shows that none
+of the inputs neurons are born with fits it. New problems with six to eight words come after the repaired source A and B
+still have to rule on.
