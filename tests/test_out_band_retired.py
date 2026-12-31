@@ -85,24 +85,42 @@ def test_a_bind_that_asks_for_the_limit_is_refused_and_writes_nothing():
         assert actor.state_dict() == before and sorted(brain._g9_actors) == ["ii.xor"]
 
 
-def test_a_chat_context_that_carries_the_switch_is_refused():
+def _arm(out):
+    """C16's control arm (seed 9900) with one planted grown unit in its chat context."""
     from snn_data_lake.instruments import growth_campaign as gc
     from snn_data_lake.readout import taught_problems as tp
-    from snn_data_lake.readout.interaction_learning import text_features
 
-    learner = gc.ArmLearner(tp.canonical_incumbent(9900), tp.PROBLEMS["c1d"], 9900).learner
-    learner._g9_context = {
+    arm = gc.ArmLearner(tp.canonical_incumbent(9900), tp.PROBLEMS["c1d"], 9900)
+    arm.learner._g9_context = {
         "problem_id": "c1d",
-        "units": pp.unit_rows((GrownUnit(0, (0.1,) * 52, 0.5, 12, 1, (0.0,) * 9),)),
+        "units": pp.unit_rows((GrownUnit(0, (0.1,) * 52, 0.5, 12, 1, (out,) * 9),)),
         "afferents": [[0, []]],
         "t_post_g": 15.0,
         "out_eligible": [[True] * 9],
     }
-    code = learner.encode(text_features("hello", 52))
-    pp.chat_grown_drives(learner, code)  # without it: read
+    return arm
+
+
+def test_a_chat_taught_output_has_no_upper_limit():
+    """What is true without the switch (B): the chat deposit moves an output past the label band."""
+    from snn_data_lake.growth.grown_code import label_band
+    from snn_data_lake.readout.interaction_learning import text_features
+
+    arm = _arm(3.9)
+    for _ in range(5):
+        for text, label in zip(arm.texts, arm.labels, strict=True):
+            arm.learner.interact(text_features(text, 52), label)
+    out = arm.learner._g9_context["units"][0]["out"]
+    assert min(out) >= 0.0 and max(out) > label_band(arm.learner) == 4.0
+
+
+def test_a_chat_deposit_under_the_switch_is_refused_and_writes_nothing():
+    learner = _arm(3.9).learner
     learner._g9_context["out_band"] = True
-    with pytest.raises(pp.PosedRefused, match="typed Brain chat52"):
-        pp.chat_grown_drives(learner, code)
+    before = copy.deepcopy(learner._g9_context)
+    with pytest.raises(pp.PosedRefused, match="out_band is retired"):
+        pp.chat_grown_deposit(learner, 0, None, 1.0)
+    assert learner._g9_context == before
 
 
 def test_the_loop_has_one_stop_and_no_adapter_takes_the_band_keyword():
@@ -115,8 +133,20 @@ def test_the_loop_has_one_stop_and_no_adapter_takes_the_band_keyword():
 
 @pytest.mark.parametrize("module", [gl, pp])
 def test_the_names_are_gone_from_the_loop_and_the_posed_path(module):
+    """But for one function whose text the capacity table pins, and the refusal beside it."""
     text = Path(module.__file__).read_text(encoding="utf-8")
-    for name in ("out_band", "STOP_RULE", "stop_rule", "band_margin", "BAND_UNREAD", "population.v2"):
+    if module is pp:
+        for keeps in (pp._chat_context, pp.chat_grown_deposit):
+            text = text.replace(inspect.getsource(keeps), "")
+        text = text.replace("the retired `out_band` key stays named", "")
+    for name in (
+        "out_band",
+        "STOP_RULE",
+        "stop_rule",
+        "band_margin",
+        "BAND_UNREAD",
+        "population.v2",
+    ):
         assert name not in text, name
 
 

@@ -128,3 +128,6 @@ the full battery, any band-stop run on a real learner (rung C's own plan).
 
 - 2026-12-06 (A+B 20:07Z), correction to section 4: the labels-held re-solve is deleted (`margin_labels_held`,
   row (ii) 4c23eca5), so a box contact costs ONE more LP (the 10x re-solve), not two.
+
+- 2026-12-31 (A+B): RETIRED with the `out_band` switch it was paired with (each refused to run without the other). No run used it
+  but G10 S1. `GrowthLoop` has no `stop_rule` argument any more. Code that still has it: main 1124af875.

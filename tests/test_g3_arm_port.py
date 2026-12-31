@@ -70,7 +70,7 @@ class _Planted(gc.ArmLearner):
         super().__init__(*args, **kw)
         self.solve_at = solve_at
 
-    def diagnose(self, band_margin=False):
+    def diagnose(self):
         self.readings.append({"kind": "CAPACITY", "size": len(self.segment), "log": {}})
         return "CAPACITY"
 

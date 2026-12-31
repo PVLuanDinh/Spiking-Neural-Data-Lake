@@ -322,9 +322,6 @@ OWES_AT_FREEZE: Mapping[str, str] = {
     "docs/handoff/phase-b/D4-A22-DRAFT.md": "2027-02-15",
     # "DRAFT (NOT FROZEN)" (line 1); "Pre-data: no Part D or T2 number exists" (line 5): T2's own row decides its use
     _EV + "g4-part-d-amendment-DRAFT-1205.md": "2027-02-15",
-    # "Nothing built"; "Power: simulate before any seed claim" (lines 4, 103). G3 proposes closing it, once Luan, whose
-    # ask it came from, has heard why
-    _EV + "g3-newborn-window-DESIGN-1208.md": "2027-01-31",
 }
 # R-MARGIN's closed list (2026-12-21; r1 lens A F1, F3), by name -> how long: the files whose complete section named
 # such a reading with no `margin:` line when the field was built. Each comment says where its margin is, quoting the
@@ -476,6 +473,8 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         _EV + "g3-growth-challengers-DESIGN-1221.md",
         # closed 2026-12-23 (reviewers A and B): each says so in a dated line of its own; none may be run as it stands
         _EV + "f5-feed-gain-v2-DESIGN-1215.md",  # withdrawn, never run
+        # closed 2026-12-31: withdrawn, never run, not needed now
+        _EV + "g3-newborn-window-DESIGN-1208.md",
         # stopped at its dev gate on 50193; its counted run never ran
         _EV + "g3-context-witness-DESIGN-1208.md",
         # withdrawn, never run; its question stays open (G3)
