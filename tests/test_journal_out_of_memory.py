@@ -316,6 +316,44 @@ def test_shared_log_catches_up_and_drops_the_state_index(tmp_path):
         assert home.load_named_state("k") == b"v2"  # and the derived index was rebuilt
 
 
+def test_a_goal_row_keeps_the_state_index_and_a_saved_state_does_not(tmp_path, monkeypatch):
+    """With growth on, one goal row a night came in through another instance, and the next save
+    read the whole lake again (brain-copy trial, step C, 2026-12-30)."""
+    walks = []
+    real = BinLog.replay
+    monkeypatch.setattr(BinLog, "replay", lambda s, upto=None: walks.append(1) or real(s, upto))
+    with home.throwaway_home():
+        home.save_named_state("k", b"v1")
+        log, p = home._log(), home.knowledge_path()
+        BinLog(p, dedup=False).append(home._T_GROWTH + b"goal row")  # GoalStore's instance
+        walks.clear()
+        assert home.save_named_state("k", b"v2") and home.load_named_state("k") == b"v2"
+        assert home._log() is log and not walks
+        state = home._T_STATE + bytes([1]) + b"k" + struct.pack("<I", 2) + b"v3"
+        BinLog(p, dedup=False).extend([home._T_GROWTH + b"row 2", state, home._T_GROWTH + b"row 3"])
+        assert home.load_named_state("k") == b"v3" and len(walks) == 1
+        assert not home.save_named_state("k", b"v3") and home.save_named_state("k", b"v4")
+        assert BinLog(p).count() == 7  # no save was lost or written twice
+
+
+def test_a_state_that_lands_during_the_index_walk_is_not_missed(monkeypatch):
+    real = BinLog.replay
+    late = home._T_STATE + bytes([1]) + b"k" + struct.pack("<I", 1) + b"v2"
+
+    def replay(self, upto=None):
+        yield from real(self, upto)
+        monkeypatch.setattr(BinLog, "replay", real)
+        BinLog(self.path, dedup=False).append(late)  # another writer, after this walk
+        assert home._log() is self
+
+    with home.throwaway_home():
+        home.save_named_state("k", b"v1")
+        home._log().__dict__.pop("_snn_state_index")
+        monkeypatch.setattr(BinLog, "replay", replay)
+        home.load_named_state("k")
+        assert home.load_named_state("k") == b"v2"
+
+
 # ---- M1: streamed compaction with tail carry-over ---------------------------------------------
 
 

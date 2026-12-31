@@ -898,8 +898,12 @@ def _log(path=None, dedup=True):
         # C4 (piece 2): a file that only GREW by whole frames (a GoalStore row through the dedup=False
         # instance, another process's append) is caught up in place; anything else rebuilds.
         if log is not None and log.stale():
+            states = log.tag_count(_T_STATE[0])
             if log.catch_up():
-                log.__dict__.pop("_snn_state_index", None)  # derived from the old extent: rebuild
+                # The saved-state index comes from the old extent: rebuild it (a walk of the whole lake)
+                # if a saved state came in. A nightly goal row brings none, and the index still holds.
+                if log.tag_count(_T_STATE[0]) != states:
+                    log.__dict__.pop("_snn_state_index", None)
             else:
                 log = None
         if log is None:
@@ -1282,14 +1286,15 @@ def _state_index(log):
     Paying that pass per call would be a third of a second on the tick path."""
     idx = getattr(log, "_snn_state_index", None)
     if idx is None:
-        idx = {}
+        idx, states = {}, log.tag_count(_T_STATE[0])
         for payload in log.replay():
             if payload[:1] != _T_STATE:
                 continue
             got = _unpack_state(payload)  # ONE parser, shared with the prune -- see _unpack_state
             if got is not None:
                 idx[got[0].decode("ascii", "replace")] = (got[1], got[2])
-        log._snn_state_index = idx
+        if log.tag_count(_T_STATE[0]) == states:  # else one came in during the walk: don't keep it
+            log._snn_state_index = idx
     return idx
 
 
