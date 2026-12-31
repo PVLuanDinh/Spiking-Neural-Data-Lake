@@ -7,6 +7,7 @@ carry-over, M2 bounded `load_episodes(limit)`. Each check names the failure it w
 import os
 import random
 import struct
+import threading
 
 import pytest
 
@@ -352,6 +353,62 @@ def test_a_state_that_lands_during_the_index_walk_is_not_missed(monkeypatch):
         monkeypatch.setattr(BinLog, "replay", replay)
         home.load_named_state("k")
         assert home.load_named_state("k") == b"v2"
+
+
+def _held_save(monkeypatch, between):
+    """Thread A saves k = v2 and is held, the index in its hand, while `between` runs."""
+    real, there, go = home._state_index, threading.Event(), threading.Event()
+
+    def index(log):
+        got = real(log)
+        if threading.current_thread().name == "A":
+            there.set()
+            assert go.wait(20)
+        return got
+
+    monkeypatch.setattr(home, "_state_index", index)
+    a = threading.Thread(target=lambda: home.save_named_state("k", b"v2"), name="A")
+    a.start()
+    assert there.wait(20)
+    between()
+    go.set()
+    a.join(20)
+    BinLog(home.knowledge_path(), dedup=False).append(home._T_GROWTH + b"goal row")
+    assert home.load_named_state("k") == b"v2"
+    assert home.save_named_state("k", b"v1")  # not skipped as unchanged
+
+
+def test_a_save_that_meets_a_rebuilt_index_is_in_it(monkeypatch):
+    """Reviewer D, case 1: another writer's state drops the index that the save took."""
+    with home.throwaway_home():
+        home.save_named_state("k", b"v1")
+
+        def between():
+            other = home._T_STATE + bytes([1]) + b"o" + struct.pack("<I", 0) + b"x"
+            BinLog(home.knowledge_path(), dedup=False).append(other)
+            assert home.load_named_state("o") == b"x"
+
+        _held_save(monkeypatch, between)
+
+
+def test_a_save_beside_another_first_reader_is_in_the_kept_index(monkeypatch):
+    """Reviewer D, case 2: after a consolidation both walk, and the reader's index is kept last."""
+    real, walked, go = BinLog.replay, threading.Event(), threading.Event()
+
+    def replay(self, upto=None):
+        yield from real(self, upto)
+        if threading.current_thread().name == "B":
+            walked.set()
+            assert go.wait(20)
+
+    with home.throwaway_home():
+        home.save_named_state("k", b"v1")
+        home._log().__dict__.pop("_snn_state_index")
+        monkeypatch.setattr(BinLog, "replay", replay)
+        b = threading.Thread(target=lambda: home.load_named_state("k"), name="B")
+        b.start()
+        assert walked.wait(20)
+        _held_save(monkeypatch, lambda: (go.set(), b.join(20)))
 
 
 # ---- M1: streamed compaction with tail carry-over ---------------------------------------------
