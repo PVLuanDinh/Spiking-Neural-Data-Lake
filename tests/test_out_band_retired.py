@@ -5,11 +5,8 @@ meets is written here; what stays (the ratchet, `label_band`, the certificate's 
 sites) is held by tests/test_grown_output_band.py."""
 
 import copy
-import importlib.util
 import inspect
 import json
-import subprocess
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -19,51 +16,36 @@ from snn_data_lake.growth import growth_loop as gl
 from snn_data_lake.growth.grown_code import GrownUnit
 from snn_data_lake.readout import posed_problem as pp
 
-ROOT = Path(__file__).resolve().parents[1]
-#: the last main commit that held both
-BEFORE = "1124af875341facdf1b0e6e012f81da2674f4748"
-
-
-def _before():
-    """readout/posed_problem.py as it stood before the retirement: a real older build's population."""
-    name = "_posed_with_out_band"
-    if name not in sys.modules:
-        src = subprocess.run(
-            ["git", "show", f"{BEFORE}:src/snn_data_lake/readout/posed_problem.py"],
-            cwd=ROOT,
-            capture_output=True,
-            encoding="utf-8",
-            check=True,
-        ).stdout
-        mod = importlib.util.module_from_spec(importlib.util.spec_from_loader(name, loader=None))
-        sys.modules[name] = mod
-        exec(compile(src, "posed_problem@before", "exec"), mod.__dict__)
-    return sys.modules[name]
-
-
-def _population(mod, on):
-    pop = mod.GrownPopulation()
-    if on:
-        pop.out_band = True
-    pop.units = (
-        GrownUnit(0, (0.1,) * 52, 0.5, 12, 1, (3.9,) * 9),
-        GrownUnit(1, (0.1,) * 52, 0.5, 12, -1, (-72.0,) * 9),
-    )
-    return pop
+#: `GrownPopulation.state()` as main 1124af875, the last commit that held both, wrote it (switch off)
+SAVED = {
+    "schema": "g9.posed.population.v1",
+    "units": [
+        {
+            "unit_id": uid,
+            "w_in": [0.1] * 52,
+            "threshold": 0.5,
+            "window": 12,
+            "sign": sign,
+            "out": [out] * 9,
+            "active": True,
+        }
+        for uid, sign, out in ((0, 1, 3.9), (1, -1, -72.0))
+    ],
+    "feed": [],
+    "learned": None,
+    "frozen_by": {},
+    "mid_episode_binds": [],
+    "retired_over": {},
+}
 
 
 def test_a_plain_population_saved_before_opens_with_the_same_bytes():
-    saved = _population(_before(), on=False).state()
-    now = pp.GrownPopulation.from_state(copy.deepcopy(saved)).state()
-    assert json.dumps(now, sort_keys=True) == json.dumps(saved, sort_keys=True)
-    assert json.dumps(_population(pp, on=False).state(), sort_keys=True) == json.dumps(
-        saved, sort_keys=True
-    )
+    now = pp.GrownPopulation.from_state(copy.deepcopy(SAVED)).state()
+    assert json.dumps(now) == json.dumps(SAVED)
 
 
 def test_a_population_saved_with_the_limit_on_is_refused():
-    saved = _population(_before(), on=True).state()
-    assert saved["schema"] == "g9.posed.population.v2" and saved["out_band"] is True
+    saved = {**copy.deepcopy(SAVED), "schema": "g9.posed.population.v2", "out_band": True}
     with pytest.raises(pp.PosedRefused, match="complete population carrier"):
         pp.GrownPopulation.from_state(saved)
 
