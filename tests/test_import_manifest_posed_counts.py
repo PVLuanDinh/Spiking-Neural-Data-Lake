@@ -3,6 +3,8 @@ engine -> instruments.g5_* rows are gone and stay gone; the instruments use the 
 
 import ast
 import inspect
+import subprocess
+import sys
 
 import pytest
 
@@ -52,6 +54,17 @@ def test_the_instruments_use_the_same_objects():
 
 def test_the_new_module_is_in_the_save_receipt():
     assert part_d.__name__ in posed_problem._source_receipt()
+
+
+def test_a_save_receipt_loads_no_instrument():
+    """The receipt imports each file it names, which no import scan sees. An instrument named there
+    is loaded by the engine's first save, and an edit to it refuses every saved reader."""
+    code = (
+        "import sys; from snn_data_lake.readout import posed_problem as p; r = p._source_receipt();"
+        "print([m for m in (*r, *sys.modules) if m.startswith('snn_data_lake.instruments.')])"
+    )
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300)
+    assert run.returncode == 0 and run.stdout.split("\n")[-2] == "[]", run.stdout + run.stderr
 
 
 def test_a_saved_producer_keeps_the_class_name_older_saves_carry():
