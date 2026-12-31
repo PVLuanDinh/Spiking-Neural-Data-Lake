@@ -564,9 +564,7 @@ def _need(ok, reason):
 
 def _source_receipt():
     names = (
-        "snn_data_lake.instruments.g5_part_d_cells",
-        "snn_data_lake.instruments.g5_readout_cells",
-        "snn_data_lake.readout.part_d",  # commit 8: the parts of the two above that this file uses
+        "snn_data_lake.readout.part_d",  # commit 8: in place of the two g5_* instruments
         "snn_data_lake.readout.interaction_learning",
         "snn_data_lake.readout.event_code",  # T131 reader_code (lens C/D fold 2026-12-15)
         "snn_data_lake.readout.online_ridge",  # T131 vrls r1 (lens D H5, lens C H3)
