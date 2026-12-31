@@ -164,8 +164,9 @@ def test_allowlist_is_exact_and_pins_the_design_inventory():
     # 2026-12-22 (landing batch 4: PR 93's and PR 102's lines both in): measured on the merged tree.
     # 2026-12-23 (landing batch 6): _pd_reader_learner folded into _reader_learner, 16 -> 15.
     # COMMIT 8, 2026-12-31 (the Part D reader parts moved to readout/part_d; engine.brain,
-    # growth.feed_readout and readout.posed_problem re-pointed) retired its four pairs (1 + 2 + 4 + 4
-    # = 11 statements): now 4 statements in 3 files across 3 pairs reaching 2 instruments modules.
+    # growth.feed_readout and readout.posed_problem re-pointed) retired its four pairs (1 + 2 + 4
+    # + 4 = 11 statements): now 4 statements in 3 files across 3 pairs reaching 2 instruments
+    # modules.
     assert sum(allow.values()) == 4
     assert len({k[0] for k in allow}) == 3
     assert len({k[1] for k in allow}) == 2

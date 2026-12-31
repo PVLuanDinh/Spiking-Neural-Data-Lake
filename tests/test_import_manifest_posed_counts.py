@@ -1,5 +1,5 @@
-"""Commit 8 (2026-12-31): the Part D reader parts the engine uses live in readout/part_d, so the four
-engine -> instruments.g5_* allow-list rows are gone and stay gone, and the instruments use the same objects."""
+"""Commit 8 (2026-12-31): the Part D reader parts the engine uses live in readout/part_d. The four
+engine -> instruments.g5_* rows are gone and stay gone; the instruments use the same objects."""
 
 import ast
 import inspect
@@ -9,7 +9,7 @@ import pytest
 from snn_data_lake.gates import import_manifest as im
 from snn_data_lake.instruments import carried_state_campaign, g5_part_d_cells, g5_readout_cells
 from snn_data_lake.instruments import inseparable_mapping as mapping
-from snn_data_lake.readout import part_d, posed_problem
+from snn_data_lake.readout import interaction_learning, part_d, posed_problem
 
 COMMIT_8_ROWS = [
     ("engine.brain", "instruments.g5_readout_cells"),
@@ -52,3 +52,12 @@ def test_the_instruments_use_the_same_objects():
 
 def test_the_new_module_is_in_the_save_receipt():
     assert part_d.__name__ in posed_problem._source_receipt()
+
+
+def test_a_saved_producer_keeps_the_class_name_older_saves_carry():
+    """A save names each object's class by module, and a restore refuses another name. The move must
+    not lose the saves written before it, nor write saves that an older build cannot read."""
+    old = "snn_data_lake.instruments.g5_readout_cells.BrainProducer"
+    saved = interaction_learning._encode_state(part_d.BrainProducer(0))
+    assert saved["__cls__"] == old
+    interaction_learning._merge_state(part_d.BrainProducer(0), saved)
