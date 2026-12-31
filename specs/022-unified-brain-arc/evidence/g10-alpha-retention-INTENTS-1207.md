@@ -77,8 +77,8 @@ Open for A+B (r1):
 - Q2. F2: P's growth through the door admit op with the constructed candidate shape (recommended), or
   hold (a) until T6 gives a Brain loop with growth?
 - Q3. i.S0C0 is a SEPARABLE cell on the delayed-cue family, so 0 admissions is likely ("T1 not
-  exercised"). Add P' = i.S0C1 (needs capacity) as a second, beside arm so the population actually
-  grows? Recommended yes, beside only.
+  exercised"). Add P' = i.S0C1 (needs capacity; dated note 2026-12-21: word-level CAPACITY, posed
+  need unread) as a second, beside arm so the population actually grows? Recommended yes, beside only.
 
 ## 5. r1 fold (A+B 2026-12-07 04:50Z)
 
