@@ -29,6 +29,13 @@ import torch
 
 from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 from snn_data_lake.readout.online_readout import ClosingGate, OnlineReadout
+from snn_data_lake.readout.part_d import (  # the parts the engine uses too (commit 8)
+    PD_OUTCOME,
+    PD_POOL_CONFIG,
+    PD_POOL_MODES,
+    BrainProducer,
+    pool_features,
+)
 from snn_data_lake.substrate.home import _default_live_home, lake_snapshot, live_lake_untouched
 
 #: The live home the cells must never touch (record 2.6 PA9 / board PROTOCOL 4b); a test seam.
@@ -583,10 +590,6 @@ def pa10():
 PD_P1_SEEDS = range(
     11500, 11508
 )  # note (d): the fresh block proposed for a clean PD-P1; UNRUN, lead go only
-PD_OUTCOME = (
-    1.0,
-    -1.0,
-)  # (right, wrong): the teacher's d as +-1, the incumbent's own sign convention
 #: PD-P1's planted stream goes THROUGH the pool feature path (lead ruling 2026-10-08, note (g)): three class
 #: texts, each presented with one filler word, so the 256-unit T_in = 1 fired mask is the label neurons' input.
 PD_CLASS_TEXTS = (
@@ -596,45 +599,6 @@ PD_CLASS_TEXTS = (
 )
 PD_FILLERS = ("now", "today", "quickly", "kindly", "again", "soon", "right", "maybe")
 PD_PER_CLASS, PD_HELD = 4, 20
-
-
-class BrainProducer:
-    """The item-9 producer: the harness's own DopamineNuclei behind competence_executive.DopamineModulator
-    (the ONE RPE -> modulation step, P2). Input: the one-bit outcome r (+1 right, -1 wrong) and the stimulus key, never a label.
-    The modulator computes rpe = r - V(stim_key) and the nucleus's da_level; `to_signed` is the single
-    unit conversion (the modulator's output is an unsigned learning-rate multiplier; interact's scalar
-    branch needs a signed reward): the deviation from tonic_lr scaled by the modulator's OWN bound on
-    that side, so m is in [-1, +1], zero at zero RPE, and symmetric (note (g)). `neutered` delivers r to the nucleus and modulator but pins the
-    output to the tonic and never updates V (the path-breaking ablation, D.3(d))."""
-
-    def __init__(self, seed, neutered=False):
-        from snn_data_lake.faculties.competence_executive import DopamineModulator
-        from snn_data_lake.faculties.dopamine_nuclei import DopamineNuclei
-
-        self.nucleus = DopamineNuclei(seed=seed)
-        self.modulator = DopamineModulator(seed=seed, nucleus=self.nucleus)
-        self.neutered = bool(neutered)
-
-    @staticmethod
-    def to_signed(modulator, lr_gain):
-        t = modulator.tonic_lr
-        if lr_gain >= t:
-            return (lr_gain - t) / (modulator.LR_MAX - t)
-        return (lr_gain - t) / (t - modulator.LR_MIN)
-
-    @staticmethod
-    def agree(expected, r, rpe_n):
-        """The modulator's rpe (r - expected) and the nucleus's TD rpe are one number by construction."""
-        assert abs((r - expected) - rpe_n) < 1e-9, f"two RPEs: {r - expected} vs {rpe_n}"
-
-    def factor(self, stim_key, r):
-        expected = self.nucleus.v.get(stim_key, 0.0)
-        lr = self.modulator.modulate(float(r), expected_gain=expected)
-        if self.neutered:
-            return self.to_signed(self.modulator, self.modulator.tonic_lr)
-        trial = [("ITI", 0.0), (stim_key, 0.0), ("OUT", float(r))]
-        self.agree(expected, float(r), self.nucleus.present(trial, learn=True)["OUT"])
-        return self.to_signed(self.modulator, lr)
 
 
 def pd_p1_arm(seed, neutered, epochs=30):
@@ -678,27 +642,6 @@ def pd_p1(seeds=None):
     return reading("PD-P1 BRAIN - PRODNEUTER", diffs)
 
 
-#: Part D's pool: G1(b)'s tuned g1 LSM (carried_state_campaign.TUNED), one source; window 0 so the form
-#: applies from percept 1 (G1(c) 2.6). Modes: carry / reset are the pool; neuter_* zero the recurrent
-#: weights (a stateless LIF expansion under neuter_reset; under neuter_carry the membrane still carries
-#: v = v*lam + injected, so it is NOT stateless -- G2 #162, the S1 bound clause applies to neuter_reset only).
-PD_POOL_MODES = {
-    "carry": ("carried", False),
-    "reset": ("reset", False),
-    "neuter_carry": ("carried", True),
-    "neuter_reset": ("reset", True),
-}
-
-
-def _pd_pool_config():
-    from snn_data_lake.instruments.carried_state_campaign import TUNED
-
-    return dict(TUNED)
-
-
-PD_POOL_CONFIG = _pd_pool_config()
-
-
 def pd_pool(recording_seed, mode, neuron_models=None):
     """A KernelLsmPool for a Part D arm. Fixtures and registered reads alike go through here (one path).
     D4 Phase B A1.N1: `neuron_models` (a NeuronSpec; None = pure LIF) reaches BOTH constructions, so a
@@ -725,20 +668,6 @@ def pd_pool(recording_seed, mode, neuron_models=None):
         **host,
         **({} if neuron_models is None else {"recording_seed": recording_seed}),
     )
-
-
-def pool_features(pool, text, *, feed=None):
-    """One turn's 256-vector: the pool's mean activity over T_in ticks for the text's 52-code zero-padded
-    to the encoder's 64 inputs (the padding is fixed, not tuned). The caller owns episode-boundary resets."""
-    import numpy as np
-
-    from snn_data_lake.instruments import inseparable_mapping as im
-    from snn_data_lake.reservoir.recurrent_pool import N_IN
-
-    x = np.zeros(N_IN)
-    code = im.code(text)
-    x[: len(code)] = code
-    return pool.percept(x) if feed is None else pool.percept_fed(x, feed)
 
 
 # --------------------------------------------------------------------------------------------------

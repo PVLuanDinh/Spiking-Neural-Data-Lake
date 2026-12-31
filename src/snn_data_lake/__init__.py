@@ -690,6 +690,8 @@ REGIONS = {
         "block_rank",
         # specs/022 T113 (G5) Part D D1: the read-out-only DELTA / PC / SOM adaptors (D.2, D.4 PD-R3) -- adopted modules' own rules, never a second implementation; bare invocation is their self-check
         "g5_part_d_adaptors",
+        # GAP7 commit 8: the Part D reader parts the engine uses, moved here from instruments/g5_part_d_cells and g5_readout_cells
+        "part_d",
         # PROMOTED 2026-08-11 (#10 lane 4b): function-preserving Net2Net growth + freeze; the specs/007 T022 origin copy
         "growable_readout",
         # GAP7 commit 5: the inseparable mapping's problem vocabulary + encoder, moved here from instruments/inseparable_mapping so engine code never imports that instrument

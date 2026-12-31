@@ -76,6 +76,7 @@ import numpy as np
 from snn_data_lake.infra import paired_statistic as pc
 from snn_data_lake.instruments import memory_diagnostic as md
 from snn_data_lake.instruments import pool_selection as ps
+from snn_data_lake.readout.part_d import TUNED  # 2.2: g1 LSM as G1B 3.4 tuned it
 from snn_data_lake.reservoir import recurrent_pool as rp
 
 # distinct-from: instruments/pool_selection.py::module -- G1(b)'s selection campaign answers another question (which pool, on tuning seeds, in ten steps); this module only IMPORTS its power_s, SIGMA_PROXY, DELTA and seed constants to tie G1(c)'s frozen text to them, and adds the seed-set refusal, the contrast row and the oracle check that module has none of
@@ -107,7 +108,6 @@ EXPOSED_SEEDS = frozenset(
 )
 
 # ---- sections 2.2 and 2.3: the configuration, the bar, the design effect -------------------------
-TUNED = {"k": 8, "w": 0.25, "lambda": 0.9, "g": 4, "T_in": 1}  # 2.2: g1 LSM as G1B 3.4 tuned it
 T_CRIT = pc.T_BAR_S31  # 2.3: t_quantile(0.95, 30) = 1.6972609 rounded UP at the fourth place
 SKEW_BOUND = -1.0  # 2.3: a met contrast whose skewness is below this reads "met, skew-flagged"
 N_LIVE = len(LIVE_SEEDS)  # S = 31: the number of differences every contrast row takes (2.3)
