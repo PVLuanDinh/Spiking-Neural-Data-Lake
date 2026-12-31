@@ -252,6 +252,7 @@ CORE = [
     "faculties.prefrontal_executive",
     "engine.live_brain",
     "readout.inseparable_problem",  # GAP7 c5: the problem vocabulary + encoder moved out of instruments.inseparable_mapping; NO __main__ -- import smoke only; instruments.inseparable_mapping's self-check and tests/test_inseparable_mapping.py pin it
+    "readout.part_d",  # GAP7 c8: the Part D reader parts moved out of instruments.g5_part_d_cells and g5_readout_cells; NO __main__ -- import smoke only; those two modules' self-checks pin it
     "readout.event_code",  # T131 E.S1 posed reader (reader_code marker); self-check learns a fired-mask rule
     "readout.online_ridge",  # T131 vrls r1 posed reader (reader_code event.v3/vrls); self-check equals plain RLS
     "readout.interaction_learning",
