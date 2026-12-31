@@ -51,3 +51,6 @@ Platform key: Linux 6.18.44, py 3.14.6t, numpy 2.5.5/scipy 1.18.1 openblas 0.3.3
   silent, not item-selective.
 - **S2 WAITS (both reviewers):** the control solves 0/64. S2 needs G3's unit-source row, or a fixture first shown
   to have a non-floor control.
+
+- 2026-12-31: `instruments/g10_selection_s1.py` and its tests are deleted from main (this note is signed; that was their retire
+  condition). To rerun: 46094d50 (PR 44, not an ancestor of main) or main 1124af875.

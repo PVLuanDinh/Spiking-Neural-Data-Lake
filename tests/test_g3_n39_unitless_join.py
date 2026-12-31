@@ -117,10 +117,10 @@ def test_r3_a_stamped_reader_rate_differing_from_trains_joins_with_the_port_rate
         assert b.port.factory["rule"]["lr"] == port_lr != 0.0123
 
 
-def test_r3_a_mismatched_out_band_is_refused_before_any_write():
+def test_r3_a_bind_naming_the_retired_out_band_is_refused_before_any_write():
     with _port_brain() as (brain, _):
-        _bind(brain, n=2)  # bound OFF; the unit-less factory asks ON
-        _refused_before_any_write(brain, "one out_band per population", out_band=True)
+        _bind(brain, n=2)
+        _refused_before_any_write(brain, "factory fields", out_band=True)
 
 
 def test_r4_a_unitless_read_time_inside_a_shared_units_window_is_refused():

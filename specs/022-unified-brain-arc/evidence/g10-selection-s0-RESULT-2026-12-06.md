@@ -62,3 +62,6 @@ Platform key: Linux 6.18.44, py 3.14.6t, numpy 2.5.5/scipy 1.18.1 openblas 0.3.3
   the run meet it). Agrees with the latency-count reading above. Label for G3's unit-source row: "spread half
   measured (item table)".
 - B, C, D, E counts are unchanged from the first re-run (115/115; 17/42; 0 masks; 0/42).
+
+- 2026-12-31: `instruments/g10_selection_s0.py` and its tests are deleted from main (this note is signed; that was their retire
+  condition). To rerun: 46094d50 (PR 44, not an ancestor of main) or main 1124af875.

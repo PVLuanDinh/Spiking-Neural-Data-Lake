@@ -419,3 +419,6 @@ is now exposed to these fixtures (no family claims it). The dev smoke (D2.8 poin
 pre102-1221, native key 9928c813e5e4, CPython 3.15.3): empty and planted digests both 466bae71..., byte-identical to
 the linux/x86_64 pin. Added as a second PRE_BUILD_DIGEST row (the measured value, not a re-pin of an existing row).
 Record /mnt/project-files/g3-pin-measure-1221.txt.
+
+**Dated 2026-12-31 (A+B).** The door named in D1 (`GrowthLoop(stop_rule=...)`, `STOP_RULES`) is retired with the band stop. A
+later stop rule brings its own argument, still as the loop's one stop (P2).

@@ -628,9 +628,8 @@ class ArmLearner:
         units = units_from_rows(rows, len(self.learner.responses))
         return tuple(u for u in units if u.unit_id in self._own)
 
-    def diagnose(self, band_margin=False):
-        """2.4 on the CURRENT code (frozen + grown segment); no history form (probe-only reader).
-        `band_margin`: the band stop's read (band-keyed-stop DESIGN section 2), passed through."""
+    def diagnose(self):
+        """2.4 on the CURRENT code (frozen + grown segment); no history form (probe-only reader)."""
         units, afferents = (), None  # the reader's own queue, parsed by the reader's own check
         if self.learner._g9_context is not None:  # the WHOLE port: every unit drives every read
             _, units, afferents = _chat_context(self.learner)
@@ -641,7 +640,6 @@ class ArmLearner:
             units=tuple(units),
             afferents=afferents,
             taught=(self.texts, self.labels),  # the teach split the arm teaches (reader note 8)
-            **({"band_margin": True} if band_margin else {}),
         )
         self.readings.append(
             {

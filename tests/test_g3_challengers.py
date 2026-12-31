@@ -320,7 +320,7 @@ def test_a_registered_challenger_runs_only_on_its_registered_seed_block(tmp_path
 # ---- r1 fold 2: the P3 row's expiry is read against today -------------------------------------
 def test_the_challenger_p3_row_has_not_outlived_its_expiry():
     """P3 (D2.9): owner G3, dated 2026-12-21, expiry 2027-03-31: registered or deleted by then
-    (the form of the stop_rule and out_band P3 lines)."""
+    (the form of the retired stop_rule and out_band P3 lines)."""
     assert gc.CHALLENGER_P3_EXPIRES == "2027-03-31"
     assert datetime.date.today() <= datetime.date(2027, 3, 31) or all(
         gc.CHALLENGER_RECORDS.values()

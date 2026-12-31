@@ -310,7 +310,7 @@ def test_what_the_mark_leaves_out_moves_no_answer(kept):
             assert now == before, name
             answered.add(name)
         tried.add(name)
-    assert {"frozen_by", "_out_band", "probe", "birth_rows"} <= tried
+    assert {"frozen_by", "probe", "birth_rows"} <= tried
     assert tried - answered == REFUSED
 
 

@@ -491,7 +491,6 @@ LISTED = {
     "growth/grown_code.py": {"apply_unit_row"},
     # 13: restored copies and learners of their own
     "instruments/capacity_family.py": {"witness"},
-    "instruments/g10_selection_s0.py": {"Log.__init__"},
     "instruments/g10_shared_weights.py": {"witness_full", "install_pc", "pr2_clip"},
     "instruments/g11_cost.py": {"add_units"},  # a throwaway brain, for measuring
     "instruments/g4_t2_cascade.py": {

@@ -442,3 +442,9 @@ value and the hand LP values are written into 9.5 after the run.
 - Reading: consistent with those 2 solves resting on box contact (an over-band output). Too small to act on.
   Recorded as a measured cost of the band. No rule or value here changes.
 - Carried into the unit-source row's premise (G3), beside "spread half measured (item table)".
+
+- 2026-12-31 (A+B): the switch `out_band` of section 2.3 is RETIRED: off everywhere since it was built, dated 2027-01-31, and
+  nobody had a use for it. Its one read (G10 S1, 2026-12-07) solved 0 of 64 in each of three arms, its control among them, so it
+  sat at a floor and says nothing about why. Grown outputs taught through `chat_grown_deposit` have NO upper limit. The ratchet
+  (`clip_to_sign`), `label_band` and `band_margin` stay: out_v1 answers, the marked posed reader and `composition_family` use them.
+  Code that still has the switch: main 1124af875.
