@@ -75,6 +75,9 @@ which already needs the same deliberate HOME.
 - O-4 upgrade: reflex latch, then operator press, then clear ticks: holds.
 - O-5 ingest stop is not operator: `respond("please stop", human=False)` latches and self-clears.
 - O-6 human chat stop is operator: `respond("stop", human=True)` holds across self-clear ticks.
+  2026-12-31 (A + B): a typed line clears a held stop only when the whole line is "home" or "go home"; a word
+  in a sentence never does ("my home town" did). Only typed words count, never words from a recording, a
+  picture, a page or a file. Tests O-11 to O-13.
 - O-7 restart: operator stop in process A; process B constructs the arm: comes up stopped
   ("restored"), a non-deliberate HOME is refused, a deliberate HOME clears.
 - O-8 no refusal storm: 50 self-clear ticks under an operator latch leave `latch_refusals` unchanged.

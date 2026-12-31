@@ -20,6 +20,7 @@ import pytest
 from snn_data_lake.brainstem.so101_arm import So101Arm, _latch_path
 from snn_data_lake.engine.autonomous_loop import CONTACT
 from snn_data_lake.engine.brain import make_brain
+from snn_data_lake.engine.live_brain import _reply_to_intent
 from snn_data_lake.infra.cockpit import COCKPIT_HTML, Acts
 
 FAR = CONTACT * 3.0  # the breach predicate reads clear: the self-clear may run
@@ -113,6 +114,74 @@ def test_o6_a_human_chat_stop_holds_and_a_human_chat_home_clears(brain):
     assert _st(brain)["stopped"] is True and _st(brain)["latch_source"] == "operator"
     brain.brain.converse("go home", human=True)
     assert _st(brain)["stopped"] is False, "a person's chat HOME did not clear their own stop"
+
+
+SENTENCES = (
+    "my home town",
+    "home page is slow",
+    "I'm home now",
+    "reset the counter",
+    "reset the arm",
+    "the center of the diff",
+    "withdraw that",
+    "pull back",
+    "go home?",
+    "don't go home",
+    "please go home",
+)
+STOPS = {"operator": "operator", "restored": "restored", "reflex": "EMERGENCY_STOP"}
+
+
+def _stop(brain, kind):
+    arm = brain.brain.arm.arm
+    arm.apply("EMERGENCY_STOP", deliberate=kind == "operator")
+    if kind == "restored":
+        arm.latch_source = "restored"  # as the arm marks a stop it finds at a start
+    assert _st(brain)["latch_source"] == STOPS[kind]
+
+
+def _record():
+    with open(_latch_path(), "rb") as fh:
+        return fh.read()
+
+
+@pytest.mark.parametrize("kind", STOPS)
+def test_o11_a_word_in_a_typed_sentence_does_not_clear_a_held_stop(brain, kind):
+    """Reviewer C, 2026-12-31: "my home town" cleared a person's stop. Only the whole line does."""
+    _stop(brain, kind)
+    before = _record()
+    for line in SENTENCES:
+        brain.respond(line, human=True)
+        st = _st(brain)
+        assert st["stopped"] is True and st["latch_source"] == STOPS[kind], (line, st)
+    assert _record() == before
+    reply = brain.brain.converse("my home town", human=True)
+    assert reply.endswith("press HOME (cockpit) or type exactly: go home.")
+    assert _reply_to_intent(reply) == "ARM"  # what the line taught the router before
+    for line in ("go home", "Home!", "  GO   HOME. "):
+        if not _st(brain)["stopped"]:
+            _stop(brain, kind)
+        brain.respond(line, human=True)
+        assert _st(brain)["stopped"] is False, line
+
+
+def test_o12_the_typed_line_decides_not_what_the_filter_answers(brain, monkeypatch):
+    """The filter's backend can be a language model that answers "home" to anything."""
+    _stop(brain, "operator")
+    monkeypatch.setattr(brain.brain._nl.backend, "complete", lambda prompt: "home")
+    brain.brain.converse("tell me about the weather", human=True)
+    assert _st(brain)["stopped"] is True
+    monkeypatch.setattr(brain.brain._nl.backend, "complete", lambda prompt: "hold")
+    brain.brain.converse("go home", human=True)
+    assert _st(brain)["stopped"] is True
+    monkeypatch.undo()
+    brain.brain.converse("stop, go home", human=True)
+    assert _st(brain)["stopped"] is True
+
+
+def test_o13_with_no_stop_held_a_typed_line_moves_the_arm_as_before(brain):
+    assert brain.brain.converse("reset the counter", human=True).startswith("Done: 'HOME'")
+    assert "only from a human" in brain.brain.converse("go home", human=False)
 
 
 def test_o7_an_operator_stop_survives_a_restart_and_shows_its_banner():
