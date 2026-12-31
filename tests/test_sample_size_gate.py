@@ -326,8 +326,9 @@ def test_g2_is_grandfathered_g3_and_g5_are_deferred_by_name():
         ev + "g5-readout-variants.md",
         "docs/handoff/phase-b/D4-A22-DRAFT.md",
         ev + "g4-part-d-amendment-DRAFT-1205.md",
-        ev + "g3-newborn-window-DESIGN-1208.md",
     }
+    # 2026-12-31 (A+B): withdrawn, never run, not needed now
+    assert ev + "g3-newborn-window-DESIGN-1208.md" in sg.NOT_PREREGISTRATIONS
     assert not {ev + "g3-growth-loop.md", ev + "g5-readout-variants.md"} & sg.GRANDFATHERED
 
 
