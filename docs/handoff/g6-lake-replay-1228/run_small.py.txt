@@ -1,0 +1,173 @@
+"""The second lake replay text (G6-LAKE-REPLAY-PREREG-2-DRAFT-1228.md), steps 1 and 2. Run beside run_lake.py:
+  python run_small.py --reds                mechanics on seed 12031; no score printed
+  python run_small.py --practice OUT        12041-12048, every arm; needs reviewers A and B
+  python run_small.py --sizing OUT          12011-12018, once, after the practice
+  python run_small.py --means OUT           the table, and which candidates go on"""
+
+import collections
+import hashlib
+import json
+import pathlib
+import random
+import statistics as st
+import subprocess
+import sys
+
+import run_lake as r
+from snn_data_lake.instruments import g6_mask_binding as g
+from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.readout.interaction_learning import _utterance_key
+from snn_data_lake.substrate.home import throwaway_home
+
+PASSES, BOUTS, DRAW = 12, 7, 6
+SIZES = {"D": 6, "S": 2, "C": 6}
+PHASES = (("D", 0), ("S", 3), ("S", 2), ("C", 4))
+NOW = (("D", 0), ("S", 2), ("C", 4))
+FLAT = [("nrem", {"presentations": 320, "structural_candidates": None})]
+CANDIDATES = {"lake": ("ring", "none"), "lake_flat": ("ring_flat", "none")}
+PRACTICE, SIZING = tuple(range(12041, 12049)), tuple(range(12011, 12019))
+
+
+def by_task(events, seed):
+    return g.lake_night(events, seed, size=DRAW)
+
+
+def uniform(events, seed):
+    plan = g.lake_night(events, seed, size=len(events))
+    ids = sorted(plan["ids"])
+    return {**plan, "ids": random.Random(f"g6.lake_uniform:{seed}").sample(ids, DRAW)}
+
+
+def build(seed):
+    """check_small.py's fixture, draw for draw, with its lake rows; and the awake mixture's share."""
+    rng = random.Random(f"g6.lake_small:{seed}")
+    lines, seen = {}, set()
+    for name, n in SIZES.items():
+        lines[name] = []
+        while len(lines[name]) < n:
+            words = rng.sample(r.WORDS, 4)
+            if frozenset(words) not in seen:
+                seen.add(frozenset(words))
+                lines[name].append(" ".join(words))
+    u, events, learned = tp.canonical_incumbent(seed), [], []
+    for name, li in PHASES:
+        for _ in range(PASSES):
+            for x in rng.sample(lines[name], len(lines[name])):
+                u.learn_turn(x, None, feedback=u.responses[li])
+                events.append({"event_id": f"{len(events) + 1}-0", "kind": "teach", "split": "train",
+                               "source": _utterance_key(x), "target": u.responses[li]})
+        learned.append([name, li, r.right(u, lines[name], li), len(lines[name])])
+    w = tp.canonical_incumbent(seed)
+    mixed, ends = [(x, li) for name, li in NOW for x in lines[name]], []
+    for p in range(64):
+        for x, li in rng.sample(mixed, len(mixed)):
+            w.learn_turn(x, None, feedback=w.responses[li])
+        if p >= 59:
+            ends.append(sum(r.right(w, [x], li) for x, li in mixed) / len(mixed))
+    return u, events, lines, learned, st.fmean(ends)
+
+
+def reads(v, lines):
+    out = {name: r.right(v, lines[name], li) for name, li in NOW}
+    out["S_first"] = r.right(v, lines["S"], 3)
+    return {**out, "right_of_14": out["D"] + out["S"] + out["C"]}
+
+
+def record(seed):
+    with throwaway_home():
+        u, events, lines, learned, awake = build(seed)
+        ring = {key for *_, key in u._replay}
+        broken = [f"{n} {got}/{of}" for n, _, got, of in learned if got != of]
+        if ring & {_utterance_key(x) for x in lines["D"]}:
+            broken.append("D is still in the ring")
+        rec = {"seed": seed, "learned": learned, "awake_mixture": awake, "broken": broken}
+        if broken:
+            return rec
+        own = [seed * 100 + b for b in range(1, BOUTS + 1)]
+        arms = {"none": {**reads(u, lines), "presentations": 0, "plans": []}}
+        for name, seeds, ev, draw, stages in (
+            ("twin", [s + 50 for s in own], None, None, r.STAGES), ("ring", own, None, None, r.STAGES),
+            ("ring_flat", own, None, None, FLAT), ("lake", own, events, by_task, r.STAGES),
+            ("lake_flat", own, events, by_task, FLAT), ("lake_uniform", own, events, uniform, r.STAGES),
+        ):  # fmt: skip
+            v, shown, plans = r.night(u, seeds, ev, draw, stages)
+            arms[name] = {**reads(v, lines), "presentations": shown, "plans": plans}
+        if len({a["presentations"] for n, a in arms.items() if n != "none"}) != 1:
+            rec["broken"].append("the nights show different totals")
+        return {**rec, "arms": arms}
+
+
+def means(recs):
+    """The practice's rule: a candidate goes on only if both of its bars hold on average against both rivals."""
+    table = {a: {k: round(st.fmean(x["arms"][a][k] for x in recs), 3)
+                 for k in ("D", "S", "S_first", "C", "right_of_14")} for a in recs[0]["arms"]}
+    rows, on = {}, []
+    for cand, rivals in CANDIDATES.items():
+        ok = True
+        for rival in rivals:
+            gain = [x["arms"][cand]["D"] - x["arms"][rival]["D"] for x in recs]
+            loss = [x["arms"][rival]["C"] - x["arms"][cand]["C"] for x in recs]
+            rows[f"{cand} against {rival}"] = {"D gain": gain, "mean gain": st.fmean(gain), "gain sd": st.stdev(gain),
+                                               "C loss": loss, "mean loss": st.fmean(loss), "loss sd": st.stdev(loss)}
+            ok &= st.fmean(gain) >= 1.5 and st.fmean(loss) < 0.75
+        if ok:
+            on.append(cand)
+    return {"means": table, "rows": rows, "awake_mixture": {x["seed"]: round(x["awake_mixture"], 3) for x in recs},
+            "goes on": on}
+
+
+def reds():
+    rec, again = record(r.RED_SEED), record(r.RED_SEED)
+    with throwaway_home():
+        _, events, *_ = build(r.RED_SEED)
+    label = {e["event_id"]: e["target"] for e in events}
+    plans = rec["arms"]["lake"]["plans"]
+
+    def fake(**arms):
+        base = {"D": 0, "S": 2, "S_first": 0, "C": 6, "right_of_14": 8}
+        names = ("none", "ring", "ring_flat", "twin", "lake", "lake_flat", "lake_uniform")
+        return [{"seed": i, "awake_mixture": 1.0, "arms": {n: {**base, **arms.get(n, {})} for n in names}}
+                for i in range(8)]
+
+    return {
+        "the fixture holds": not rec["broken"],
+        "every arm repeats exactly": rec == again,
+        "a bout draws 6, two per label": all(
+            sorted(collections.Counter(label[i] for i in p["ids"]).values()) == [2, 2, 2] for p in plans),
+        "bouts draw differently": len({tuple(sorted(p["ids"])) for p in plans}) > 1,
+        "gain without loss goes on": means(fake(lake={"D": 2}))["goes on"] == ["lake"],
+        "gain with too much loss does not": means(fake(lake={"D": 6, "C": 5}))["goes on"] == [],
+        "one gains, the other keeps: parked": means(
+            fake(lake={"D": 6, "C": 5}, lake_flat={"D": 1}))["goes on"] == [],
+        "a gain over no night alone does not": means(
+            fake(lake={"D": 2}, ring={"D": 2}))["goes on"] == [],
+    }
+
+
+def main(argv):
+    if argv == ["--reds"]:
+        got = reds()
+        print(json.dumps(got, indent=1))
+        return 0 if all(got.values()) else 1
+    if len(argv) == 2 and argv[0] in ("--practice", "--sizing"):
+        if subprocess.run(["git", "status", "--porcelain", "src"], capture_output=True, text=True).stdout:
+            raise SystemExit("src has uncommitted edits")
+        head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        drivers = {pathlib.Path(f).name: hashlib.sha256(pathlib.Path(f).read_bytes()).hexdigest()
+                   for f in (__file__, r.__file__)}
+        out = pathlib.Path(argv[1])
+        out.mkdir(parents=True)
+        for seed in PRACTICE if argv[0] == "--practice" else SIZING:
+            rec = {"commit": head, "drivers": drivers, **record(seed)}
+            (out / f"{seed}.json").write_text(json.dumps(rec, indent=1) + "\n", encoding="utf-8")
+            print(seed, "written", rec["broken"] or "")
+        return 0
+    if len(argv) == 2 and argv[0] == "--means":
+        recs = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(pathlib.Path(argv[1]).glob("1*.json"))]
+        print(json.dumps(means(recs), indent=1))
+        return 0
+    raise SystemExit(__doc__)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

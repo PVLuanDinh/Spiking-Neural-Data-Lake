@@ -1,0 +1,23 @@
+{
+ "broken": {},
+ "rows": {
+  "D lake against ring": {
+   "sd": 3.777,
+   "seeds": 8
+  },
+  "D lake against none": {
+   "sd": 3.907,
+   "seeds": 8
+  },
+  "C lake against ring": {
+   "sd": 2.976,
+   "seeds": 16
+  },
+  "C lake against none": {
+   "sd": 2.976,
+   "seeds": 16
+  }
+ },
+ "n": 16,
+ "within_cap": true
+}

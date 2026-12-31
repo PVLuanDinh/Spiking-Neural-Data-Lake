@@ -1,0 +1,52 @@
+"""Does a 14-input fixture still ask the question (reviewer A's first term)? Waking teaching only, no night.
+D 6 and C 6 lines, S 2 lines corrected before C; 12 passes a phase, so C's 72 turns fill the 64-entry ring.
+Run beside run_lake.py: python check_small.py"""
+
+import random
+import statistics as st
+
+import run_lake as r
+from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.substrate.home import throwaway_home
+
+PASSES, SIZES = 12, {"D": 6, "S": 2, "C": 6}
+PHASES = (("D", 0), ("S", 3), ("S", 2), ("C", 4))
+NOW = (("D", 0), ("S", 2), ("C", 4))
+
+
+def lines_of(rng):
+    lines, seen = {}, set()
+    for name, n in SIZES.items():
+        lines[name] = []
+        while len(lines[name]) < n:
+            words = rng.sample(r.WORDS, 4)
+            if frozenset(words) not in seen:
+                seen.add(frozenset(words))
+                lines[name].append(" ".join(words))
+    return lines
+
+
+shares = []
+for seed in r.PRACTICE:
+    with throwaway_home():
+        rng = random.Random(f"g6.lake_small:{seed}")
+        lines, u = lines_of(rng), tp.canonical_incumbent(seed)
+        learned = []
+        for name, li in PHASES:
+            for _ in range(PASSES):
+                for x in rng.sample(lines[name], len(lines[name])):
+                    u.learn_turn(x, None, feedback=u.responses[li])
+            learned.append(f"{r.right(u, lines[name], li)}/{len(lines[name])}")
+        ring = {key for *_, key in u._replay}
+        after = {name: r.right(u, lines[name], li) for name, li in NOW}
+        w = tp.canonical_incumbent(seed)
+        mixed, ends = [(x, li) for name, li in NOW for x in lines[name]], []
+        for p in range(64):
+            for x, li in rng.sample(mixed, len(mixed)):
+                w.learn_turn(x, None, feedback=w.responses[li])
+            if p >= 59:
+                ends.append(sum(r.right(w, [x], li) for x, li in mixed) / len(mixed))
+        shares.append(st.fmean(ends))
+        print(seed, "learned", learned, "left", after, "D in ring", bool(ring & set(lines["D"])),
+              "awake mixture", round(shares[-1], 2))
+print("awake mixture: mean", round(st.fmean(shares), 3), "lowest", round(min(shares), 3))

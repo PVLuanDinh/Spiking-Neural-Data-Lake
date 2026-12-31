@@ -43,6 +43,9 @@ Reviewer A routed this never-forget finding to the sleep owner, which is this th
   - It waits on journal piece 2 (the journal-out-of-memory reader, PR 22) and an episode index.
   - The sampling rule gets its own prereg.
   - First live use goes on Luan's restart list.
+- BUILT 2026-12-28 (exploratory, in memory, wired to no brain): the sampler, `g6_mask_binding.lake_night` and
+  `lake_bout`, with the latest-answer red, the exact-redo red and (b)'s task-first rule. Its prereg draft is
+  docs/handoff/G6-LAKE-REPLAY-PREREG-DRAFT-1228.md. Not built: the on-disk index and the persistent payload.
 - (b) as (c)'s sampling rule: first pick a task, then pick an episode within it. Every taught task gets
   replay share regardless of age. A stratified ring is not built as a second store: at millions of labels it
   becomes a second store per learner.
@@ -70,6 +73,15 @@ Reviewer A routed this never-forget finding to the sleep owner, which is this th
 - Report B's overlap answer beside A. On v1, every A input conflicts with B on the same input, so "A returns"
   also means B's newer answer on those inputs is lost.
 - Uses its own claimed dev seeds.
+
+- DATED CHANGE 2026-12-28 (reviewer A; B's answer pending), before any night is read: for the lake replay read, "do
+  not fall by more than one code (1/16) on any seed" becomes "the one-sided 95% bound on the newest task's mean
+  loss is under 2 of 16", because one noisy seed should not decide. The number of seeds losing 2 or more is reported.
+
+- PARKED 2026-12-28 (reviewers A+B's rule), after practice only, no counted read. Lake replay brings old lessons back but
+  costs the newest one too much, at 56 inputs (four times what the learner holds) and at 14. Endings:
+  docs/handoff/G6-LAKE-REPLAY-PREREG-DRAFT-1228.md and docs/handoff/G6-LAKE-REPLAY-PREREG-2-DRAFT-1228.md. Owner: the G6
+  thread, 2027-02-28; the sampler is then deleted unless something uses it. There is no third text.
 
 ## When the bound bites
 

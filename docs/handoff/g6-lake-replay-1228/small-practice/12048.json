@@ -1,0 +1,419 @@
+{
+ "commit": "f5ee41097ae50475c5b7a3c28a952a1f6fc0f019",
+ "drivers": {
+  "run_small.py": "1dacc6f55155500d7b09645690f8e10a032c55b8abba70b73905393ac321cc59",
+  "run_lake.py": "666ee4f32d847a626dd1d0086b618198e75cb82d595786f04f9adf31bd08bb30"
+ },
+ "seed": 12048,
+ "learned": [
+  [
+   "D",
+   0,
+   6,
+   6
+  ],
+  [
+   "S",
+   3,
+   2,
+   2
+  ],
+  [
+   "S",
+   2,
+   2,
+   2
+  ],
+  [
+   "C",
+   4,
+   6,
+   6
+  ]
+ ],
+ "awake_mixture": 0.9714285714285715,
+ "broken": [],
+ "arms": {
+  "none": {
+   "D": 0,
+   "S": 0,
+   "C": 6,
+   "S_first": 0,
+   "right_of_14": 6,
+   "presentations": 0,
+   "plans": []
+  },
+  "twin": {
+   "D": 4,
+   "S": 1,
+   "C": 6,
+   "S_first": 0,
+   "right_of_14": 11,
+   "presentations": 2240,
+   "plans": []
+  },
+  "ring": {
+   "D": 4,
+   "S": 0,
+   "C": 6,
+   "S_first": 0,
+   "right_of_14": 10,
+   "presentations": 2240,
+   "plans": []
+  },
+  "ring_flat": {
+   "D": 5,
+   "S": 2,
+   "C": 6,
+   "S_first": 0,
+   "right_of_14": 13,
+   "presentations": 2240,
+   "plans": []
+  },
+  "lake": {
+   "D": 5,
+   "S": 2,
+   "C": 3,
+   "S_first": 0,
+   "right_of_14": 10,
+   "presentations": 2240,
+   "plans": [
+    {
+     "schema": "g6.lake_night.v1",
+     "seed": 1204801,
+     "cursor": "192-0",
+     "ids": [
+      "120-0",
+      "190-0",
+      "67-0",
+      "119-0",
+      "192-0",
+      "70-0"
+     ],
+     "inputs": 14,
+     "superseded": 178
+    },
+    {
+     "schema": "g6.lake_night.v1",
+     "seed": 1204802,
+     "cursor": "192-0",
+     "ids": [
+      "120-0",
+      "71-0",
+      "188-0",
+      "119-0",
+      "72-0",
+      "189-0"
+     ],
+     "inputs": 14,
+     "superseded": 178
+    },
+    {
+     "schema": "g6.lake_night.v1",
+     "seed": 1204803,
+     "cursor": "192-0",
+     "ids": [
+      "119-0",
+      "191-0",
+      "67-0",
+      "120-0",
+      "187-0",
+      "69-0"
+     ],
+     "inputs": 14,
+     "superseded": 178
+    },
+    {
+     "schema": "g6.lake_night.v1",
+     "seed": 1204804,
+     "cursor": "192-0",
+     "ids": [
+      "189-0",
+      "119-0",
+      "71-0",
+      "191-0",
+      "120-0",
+      "68-0"
+     ],
+     "inputs": 14,
+     "superseded": 178
+    },
+    {
+     "schema": "g6.lake_night.v1",
+     "seed": 1204805,
+     "cursor": "192-0",
+     "ids": [
+      "69-0",
+      "189-0",
+      "119-0",
+      "70-0",
+      "191-0",
+      "120-0"
+     ],
+     "inputs": 14,
+     "superseded": 178
+    },
+    {
+     "schema": "g6.lake_night.v1",
+     "seed": 1204806,
+     "cursor": "192-0",
+     "ids": [
+      "189-0",
+      "120-0",
+      "70-0",
+      "190-0",
+      "119-0",
+      "72-0"
+     ],
+     "inputs": 14,
+     "superseded": 178
+    },
+    {
+     "schema": "g6.lake_night.v1",
+     "seed": 1204807,
+     "cursor": "192-0",
+     "ids": [
+      "71-0",
+      "120-0",
+      "188-0",
+      "68-0",
+      "119-0",
+      "190-0"
+     ],
+     "inputs": 14,
+     "superseded": 178
+    }
+   ]
+  },
+  "lake_flat": {
+   "D": 5,
+   "S": 2,
+   "C": 3,
+   "S_first": 0,
+   "right_of_14": 10,
+   "presentations": 2240,
+   "plans": [
+    {
+     "schema": "g6.lake_night.v1",
+     "seed": 1204801,
+     "cursor": "192-0",
+     "ids": [
+      "120-0",
+      "190-0",
+      "67-0",
+      "119-0",
+      "192-0",
+      "70-0"
+     ],
+     "inputs": 14,
+     "superseded": 178
+    },
+    {
+     "schema": "g6.lake_night.v1",
+     "seed": 1204802,
+     "cursor": "192-0",
+     "ids": [
+      "120-0",
+      "71-0",
+      "188-0",
+      "119-0",
+      "72-0",
+      "189-0"
+     ],
+     "inputs": 14,
+     "superseded": 178
+    },
+    {
+     "schema": "g6.lake_night.v1",
+     "seed": 1204803,
+     "cursor": "192-0",
+     "ids": [
+      "119-0",
+      "191-0",
+      "67-0",
+      "120-0",
+      "187-0",
+      "69-0"
+     ],
+     "inputs": 14,
+     "superseded": 178
+    },
+    {
+     "schema": "g6.lake_night.v1",
+     "seed": 1204804,
+     "cursor": "192-0",
+     "ids": [
+      "189-0",
+      "119-0",
+      "71-0",
+      "191-0",
+      "120-0",
+      "68-0"
+     ],
+     "inputs": 14,
+     "superseded": 178
+    },
+    {
+     "schema": "g6.lake_night.v1",
+     "seed": 1204805,
+     "cursor": "192-0",
+     "ids": [
+      "69-0",
+      "189-0",
+      "119-0",
+      "70-0",
+      "191-0",
+      "120-0"
+     ],
+     "inputs": 14,
+     "superseded": 178
+    },
+    {
+     "schema": "g6.lake_night.v1",
+     "seed": 1204806,
+     "cursor": "192-0",
+     "ids": [
+      "189-0",
+      "120-0",
+      "70-0",
+      "190-0",
+      "119-0",
+      "72-0"
+     ],
+     "inputs": 14,
+     "superseded": 178
+    },
+    {
+     "schema": "g6.lake_night.v1",
+     "seed": 1204807,
+     "cursor": "192-0",
+     "ids": [
+      "71-0",
+      "120-0",
+      "188-0",
+      "68-0",
+      "119-0",
+      "190-0"
+     ],
+     "inputs": 14,
+     "superseded": 178
+    }
+   ]
+  },
+  "lake_uniform": {
+   "D": 6,
+   "S": 2,
+   "C": 5,
+   "S_first": 0,
+   "right_of_14": 13,
+   "presentations": 2240,
+   "plans": [
+    {
+     "schema": "g6.lake_night.v1",
+     "seed": 1204801,
+     "cursor": "192-0",
+     "ids": [
+      "72-0",
+      "119-0",
+      "70-0",
+      "71-0",
+      "190-0",
+      "191-0"
+     ],
+     "inputs": 14,
+     "superseded": 178
+    },
+    {
+     "schema": "g6.lake_night.v1",
+     "seed": 1204802,
+     "cursor": "192-0",
+     "ids": [
+      "67-0",
+      "190-0",
+      "187-0",
+      "192-0",
+      "68-0",
+      "71-0"
+     ],
+     "inputs": 14,
+     "superseded": 178
+    },
+    {
+     "schema": "g6.lake_night.v1",
+     "seed": 1204803,
+     "cursor": "192-0",
+     "ids": [
+      "71-0",
+      "192-0",
+      "191-0",
+      "190-0",
+      "120-0",
+      "68-0"
+     ],
+     "inputs": 14,
+     "superseded": 178
+    },
+    {
+     "schema": "g6.lake_night.v1",
+     "seed": 1204804,
+     "cursor": "192-0",
+     "ids": [
+      "192-0",
+      "119-0",
+      "190-0",
+      "187-0",
+      "71-0",
+      "120-0"
+     ],
+     "inputs": 14,
+     "superseded": 178
+    },
+    {
+     "schema": "g6.lake_night.v1",
+     "seed": 1204805,
+     "cursor": "192-0",
+     "ids": [
+      "192-0",
+      "68-0",
+      "191-0",
+      "119-0",
+      "69-0",
+      "120-0"
+     ],
+     "inputs": 14,
+     "superseded": 178
+    },
+    {
+     "schema": "g6.lake_night.v1",
+     "seed": 1204806,
+     "cursor": "192-0",
+     "ids": [
+      "70-0",
+      "68-0",
+      "190-0",
+      "67-0",
+      "187-0",
+      "72-0"
+     ],
+     "inputs": 14,
+     "superseded": 178
+    },
+    {
+     "schema": "g6.lake_night.v1",
+     "seed": 1204807,
+     "cursor": "192-0",
+     "ids": [
+      "68-0",
+      "69-0",
+      "188-0",
+      "187-0",
+      "120-0",
+      "192-0"
+     ],
+     "inputs": 14,
+     "superseded": 178
+    }
+   ]
+  }
+ }
+}

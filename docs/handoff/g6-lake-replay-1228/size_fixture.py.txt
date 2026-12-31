@@ -1,0 +1,25 @@
+"""Waking teaching only, no night: how many lines this learner holds when they are taught in one shuffled mixture."""
+import random, statistics as st
+import run_lake as r
+from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.readout.interaction_learning import text_features
+from snn_data_lake.substrate.home import throwaway_home
+for n in (2,4,6,8,16):
+    for passes in (32,128):
+        got=[]
+        for seed in r.PRACTICE:
+            with throwaway_home():
+                rng=random.Random(f"g6.lake_size:{seed}"); u=tp.canonical_incumbent(seed)
+                seen=set(); pairs=[]
+                for li,k in ((0,n),(1,n),(2,n//2),(4,n)):
+                    while k:
+                        w=rng.sample(r.WORDS,4)
+                        if frozenset(w) in seen: continue
+                        seen.add(frozenset(w)); pairs.append((" ".join(w),li)); k-=1
+                ends=[]
+                for p in range(passes):
+                    rng.shuffle(pairs)
+                    for x,li in pairs: u.learn_turn(x,None,feedback=u.responses[li])
+                    if p>=passes-5: ends.append(sum(u.respond(text_features(x,u.n_in))==u.responses[li] for x,li in pairs)/len(pairs))
+                got.append(st.fmean(ends))
+        print(f"n={n} lines={len(pairs)} passes={passes} share right: mean {st.fmean(got):.2f} min {min(got):.2f} max {max(got):.2f}", flush=True)
