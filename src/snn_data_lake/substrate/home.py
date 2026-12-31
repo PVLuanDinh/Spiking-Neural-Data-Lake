@@ -898,8 +898,12 @@ def _log(path=None, dedup=True):
         # C4 (piece 2): a file that only GREW by whole frames (a GoalStore row through the dedup=False
         # instance, another process's append) is caught up in place; anything else rebuilds.
         if log is not None and log.stale():
+            states = log.tag_count(_T_STATE[0])
             if log.catch_up():
-                log.__dict__.pop("_snn_state_index", None)  # derived from the old extent: rebuild
+                # The saved-state index comes from the old extent: rebuild it (a walk of the whole lake)
+                # if a saved state came in. A nightly goal row brings none, and the index still holds.
+                if log.tag_count(_T_STATE[0]) != states:
+                    log.__dict__.pop("_snn_state_index", None)
             else:
                 log = None
         if log is None:
@@ -914,6 +918,7 @@ class _AbsentLog:
 
     def __init__(self, path):
         self.path, self.skipped_writes = path, 0
+        self._lock = threading.RLock()  # save_named_state and _state_index take it
 
     def append(self, payload):
         self.skipped_writes += 1
@@ -1282,14 +1287,16 @@ def _state_index(log):
     Paying that pass per call would be a third of a second on the tick path."""
     idx = getattr(log, "_snn_state_index", None)
     if idx is None:
-        idx = {}
+        idx, states = {}, log.tag_count(_T_STATE[0])
         for payload in log.replay():
             if payload[:1] != _T_STATE:
                 continue
             got = _unpack_state(payload)  # ONE parser, shared with the prune -- see _unpack_state
             if got is not None:
                 idx[got[0].decode("ascii", "replace")] = (got[1], got[2])
-        log._snn_state_index = idx
+        with log._lock:  # a saved state that came in during the walk may be missing: don't keep it
+            if log.tag_count(_T_STATE[0]) == states:
+                log._snn_state_index = idx
     return idx
 
 
@@ -1320,11 +1327,12 @@ def save_named_state(name, blob, path=None):
         return False
     seq = 0 if prev is None else prev[0] + 1
     _payload = _T_STATE + bytes([len(key)]) + key + seq.to_bytes(4, "little") + blob
-    written = log.append(_payload)
+    with log._lock:  # the record and the index the log holds now (it may be a newer one than `idx`)
+        written = log.append(_payload)
+        if written:
+            getattr(log, "_snn_state_index", idx)[str(name)] = (seq, blob)
     if written:
         observe_append(_T_STATE, len(_payload))
-    if written:
-        idx[str(name)] = (seq, blob)
     return written
 
 
