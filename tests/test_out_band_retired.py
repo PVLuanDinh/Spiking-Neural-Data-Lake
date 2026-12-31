@@ -1,8 +1,8 @@
 """The output limit (`out_band`) and the growth stop tied to it (`GrowthLoop(stop_rule="band")`) are
-retired (2026-12-31, A + B): off everywhere, dated 2027-01-31 / 2027-02-28, and nobody had a use for them.
-Their one read (G10 S1, 2026-12-07) sat at a floor. What a save, a bind or a caller that still names them
-meets is written here; what stays (the ratchet, `label_band`, the certificate's `band_margin`, the write
-sites) is held by tests/test_grown_output_band.py."""
+retired (2026-12-31, A + B): off everywhere, dated 2027-01-31 / 2027-02-28, and nobody had a use
+for them. Their one read (G10 S1, 2026-12-07) sat at a floor. What a save, a bind or a caller that
+still names them meets is written here; what stays (the ratchet, `label_band`, the certificate's
+`band_margin`, the write sites) is held by tests/test_grown_output_band.py."""
 
 import copy
 import inspect
@@ -16,7 +16,7 @@ from snn_data_lake.growth import growth_loop as gl
 from snn_data_lake.growth.grown_code import GrownUnit
 from snn_data_lake.readout import posed_problem as pp
 
-#: `GrownPopulation.state()` as main 1124af875, the last commit that held both, wrote it (switch off)
+#: `GrownPopulation.state()` as main 1124af875, the last commit that held both, wrote it (off)
 SAVED = {
     "schema": "g9.posed.population.v1",
     "units": [

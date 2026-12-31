@@ -77,8 +77,8 @@ BAND_BOUNDED = {
     # 2026-12-06 (unit-to-answer path piece 2): the deposit BODY moved from chat_grown_deposit into
     # grown_out_deposit, which the chat deposit and an out_v1 actor's posed deposit both call
     "readout.posed_problem:grown_out_deposit": (
-        "the only post-admission deposit: with a limit (ratchet clip) for out_v1 answers, WITHOUT one "
-        "for the chat deposit; the switch for it was retired 2026-12-31"
+        "the only post-admission deposit: with a limit (ratchet clip) for out_v1 answers, WITHOUT "
+        "one for the chat deposit; the switch for it was retired 2026-12-31"
     ),
 }
 BAND_EXEMPT = {
