@@ -31,6 +31,10 @@ value is tagged "assumed, not measured". A new measurement design is not pursued
 fallback. Still the owner's own yes: anything that makes the live brain read the density, and any first live
 admission that writes positions into the real lake.
 
+**Dated line, 2026-12-31 (A+B).** The percept placement's date moves to 2027-02-28, a second and last time, past the "renewed once"
+above. New reason: the old trigger (a density source) was met on 2026-12-05, and what is left, the site and centre, has no measurement
+that could settle it. It is decided with G4 T2's parking row. Text: `PERCEPT-PLACEMENT-DATE-1231.md`.
+
 **Dated line, 2026-12-05 23:20Z (A+B, merge of PR 36 1c1a0ef5 into PR 23; plan (a)).** The one code reader of grown
 units' x/y by distance is `grown_cascade.link_distance_um` (its one caller `check_wiring`, delay =
 floor(distance / um_per_step)). That file lives on PR 45 (claude/grown-cascade-design-1205) ONLY: grown_cascade.py
