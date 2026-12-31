@@ -177,67 +177,17 @@ ENGINE_SIDE = ("engine", "growth", "readout", "reservoir", "substrate", "gates")
 # (2-10), and it is asserted empty green at commit 11 (section 3's reachability claim). No
 # floor, by design: the empty allow-list is the plan's REACHED target, not a collapse.
 ENGINE_INSTRUMENTS_ALLOWLIST = {
-    # engine/ -- clean since commit 6 (engine/brain.py was the last site) UNTIL the 2026-12-03 landing:
-    # D14 (origin/main, PR #11) added `from instruments.g5_readout_cells import PD_POOL_CONFIG` to
-    # engine/brain.py (make_reservoir) on a tree where this gate did not exist. The landing merge
-    # GROWS this list by that one pair, against "the list may only shrink": disclosed, not hidden.
-    # It retires with commit 8 (g5_readout_cells -> readout), like the posed_problem pairs below.
-    ("engine.brain", "instruments.g5_readout_cells"): 1,  # D14; commit 8: -> readout
+    # engine/, growth/feed_readout.py and readout/ -- clean since COMMIT 8 (2026-12-31): the Part D reader
+    # parts moved to readout/part_d, which retired four pairs, 11 statements (inventory 4/3/3/2).
     # growth/growth_loop.py -- 2 statements, all function-local
     ("growth.growth_loop", "instruments.joint_mask_search"): 2,  # commit 9: the retention cut
     # growth/grower.py -- 1 statement, function-local (one-grower T5, 2026-12-05, PR 23 e0478c56):
     # commit_percept journals its prune through G6's own transaction (prepare / write_prepared /
     # write_commit) instead of a second writer of those rows. The list GROWS by this pair, against
     # "the list may only shrink": disclosed 2026-12-05 (found by the stack owner on lineages carrying
-    # PR 23; precedent: the D14 row above). It retires with commit 9, when the mask transaction's
+    # PR 23). It retires with commit 9, when the mask transaction's
     # write half and joint_mask_search.mask_digest move governed-side together.
     ("growth.grower", "instruments.sleep_mask_apply"): 1,  # commit 9: with the retention cut
-    # growth/feed_readout.py -- 2 statements, both function-local, both `PD_POOL_CONFIG` (the pool
-    # config constant D14 reads in engine/brain.py above). The list GROWS by this pair, against "the
-    # list may only shrink": disclosed 2026-12-15, landing batch PR 89 (found by this gate on the
-    # landing head 30725d8af; precedent: the D14, grower and posed_problem rows). Added on the PR 31
-    # lineage, none on main: 147e2003f (pool_arm, rung 5a's BORN_LARGE arm) and 647ed3bb7
-    # (posed_read_conditions, the posed read's T_in). Not moved here: growth/ code is pinned on this
-    # head by an oracle measurement, so only this declaration changes. It retires with commit 8
-    # (g5_readout_cells -> readout), like the D14 and posed_problem pairs; a count drift either way
-    # reds (tests/test_import_manifest_posed_counts.py).
-    ("growth.feed_readout", "instruments.g5_readout_cells"): 2,  # commit 8: -> readout
-    # readout/posed_problem.py -- 8 statements (7 until 2026-12-17, +1, +1 and -1 below), all function-local.
-    # The list GROWS by 3 (then +1 on 2026-12-17), against
-    # "the list may only shrink": disclosed 2026-12-11 (found by `policy_manifest --certify` on PR 23
-    # c54243ddb; precedent: the D14 and grower rows above). Added on the PR 18/23 lineage, none on
-    # main: carrier binding item 2 (da17959f, _behaviour_digest: g5_part_d_cells + g5_readout_cells,
-    # the probe twin) and unit-to-answer piece 1 (7a951ce3, PosedActor._effect_read_teach:
-    # g5_readout_cells). All retire with commit 8 (g5_* -> readout). A+B confirmed 2026-12-11: counts
-    # exact (3, 4), a drift either way reds (tests/test_import_manifest_posed_counts.py). Dated
-    # fallback: if commit 8 has not landed by 2026-12-31, the owner below removes both entries (by
-    # moving the imports) or renews them by a dated line with A+B. Owner: PR 23's owner (thread
-    # "Build the G3 growth runners"). The date is this comment's, not enforced by code.
-    # 2026-12-15, PR 93 (T131 posed E.S1 reader, UNCERTIFIED; lenses C+D read 15c889d60, disclosed
-    # like the 3 above): +1, _reader_learner (the one learner factory for the incumbent and the event
-    # codes). It cannot take `cells` from its callers: the pinned counted drivers (order-code-k4-1215
-    # exp4) call it as (labels, seed, code). Retires with commit 8; the 2026-12-31 fallback above now
-    # covers 4 imports of this pair, not 3.
-    # 2026-12-17 (PR 102, G3 N37 reader-rate helpers reader_default_lr / bound_m_r): +1 statement,
-    # 3 -> 4, through the one helper _pd_reader_learner (both helpers share it). Same retire (commit
-    # 8) and the same 2026-12-31 fallback and owner as above. Lens A+B 2026-12-17: re-pin
-    # confirmed (minimal change; the other two sites stay, line 364 is the pinned behaviour probe).
-    # 2026-12-22 (landing batch 4, both lines above): 5 statements, measured on the merged tree.
-    # 2026-12-23 (landing batch 6): _pd_reader_learner folded into _reader_learner (code None): 4.
-    # RENEWED ONCE, 2026-12-23, to 2027-01-31 (reviewers A and B): the four rows that retire with commit 8
-    # (engine.brain 1, growth.feed_readout 2, the two readout.posed_problem rows below 4 and 4). This replaces
-    # the 2026-12-31 fallback above. Counts may only fall. No second renewal: after 2027-01-31
-    # tests/test_import_manifest_posed_counts.py reds while any of the four remains.
-    # Owner: the thread "Build the G3 growth runners". Closing step (commit 8): one PR of its own, on main after
-    # landing batch 6, and not while G6's counted read or the growth run is under way
-    # (if either is still running on 2027-01-24, the PR lands anyway: each reads its own pinned commit, never main).
-    # It moves only the parts these rows use (PD_H, LABEL_ARMS, PD_MODES, _learner, _Drive without the branch that
-    # imports presized_expansion, which stays in the g5 module, PD_OUTCOME, PD_POOL_MODES, PD_POOL_CONFIG,
-    # BrainProducer, pool_features) into one readout/ module that imports nothing from instruments/. The g5_*
-    # modules re-export the same objects, the new module joins posed_problem._source_receipt, and the
-    # behaviour digest is equal before and after.
-    ("readout.posed_problem", "instruments.g5_part_d_cells"): 4,  # commit 8: -> readout
-    ("readout.posed_problem", "instruments.g5_readout_cells"): 4,  # commit 8: -> readout
     # substrate/learner_events.py -- 1 statement, function-local, inside the module __getattr__:
     # Ruling 33 / D21 re-exports G6's ONE `check_applied_mask` (never copied) and resolves it on first
     # use so this stdlib-only module does not import sleep_mask_apply's torch chain. The list GROWS by

@@ -52,7 +52,12 @@ GRADIENT_CLAIM = {
 #: text scan cannot tell the words "the pool" in a docstring from a pool construction: a draft of this
 #: check failed on its own token list, which is the near-miss that argues for the parse. A pool import or
 #: a pool construction anywhere in this file turns it red.
-FORBIDDEN_MODULES = ("snn_data_lake.reservoir", "carried_state", "g5_readout_cells")
+FORBIDDEN_MODULES = (
+    "snn_data_lake.reservoir",
+    "carried_state",
+    "g5_readout_cells",
+    "readout.part_d",
+)
 FORBIDDEN_NAMES = ("make_pool", "KernelLsmPool", "pd_pool", "pool_features")
 
 # ---- the adopted modules' own hyper-parameters (module defaults, FROZEN as defaults, D.1) ------------

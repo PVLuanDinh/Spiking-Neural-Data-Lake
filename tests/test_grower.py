@@ -312,7 +312,15 @@ _DELETED_REACHABLE_BEFORE_1206 = {
 # replaced capture; the new capture already holds their effect (its census equals the live one,
 # 359 / 271 reachable / 88 exempt), so counting them again reds the census. They stay above as the
 # record; the active declarations start empty from the new capture.
-_RECLASSIFIED_REACHABLE_TO_EXEMPT: dict[str, str] = {}
+_RECLASSIFIED_REACHABLE_TO_EXEMPT: dict[str, str] = {
+    # commit 8 (2026-12-31, PR 331, A+B): the engine took its reader parts from two of these instruments,
+    # which reach the other three; the parts are in readout.part_d now and no live path reaches any of them
+    "g5_part_d_cells": "commit 8 (PR 331): reader parts moved to readout.part_d; EXEMPT row",
+    "g5_readout_cells": "commit 8 (PR 331): reader parts moved to readout.part_d; EXEMPT row",
+    "g5_part_d_adaptors": "commit 8 (PR 331): reader parts moved to readout.part_d; EXEMPT row",
+    "delayed_cue": "commit 8 (PR 331): reader parts moved to readout.part_d; EXEMPT row",
+    "taught_campaign": "commit 8 (PR 331): reader parts moved to readout.part_d; EXEMPT row",
+}
 _RECLASSIFIED_EXEMPT_TO_REACHABLE: dict[str, str] = {
     # combined engine landing 2026-12-21: PR 116's 5bc770d5e retired the EXEMPT row (the G6 sleep
     # bout now reaches it from a live path)

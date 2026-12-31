@@ -317,7 +317,7 @@ def test_a_read_leaves_the_columns_it_does_not_hear_alone_and_gets_the_same_feed
     """The feed of a read is the whole sum with the unheard columns at zero, bit for bit, without
     reading them: 25 problems' columns cost every read of every one of them otherwise."""
     from snn_data_lake.growth import grown_code
-    from snn_data_lake.instruments import g5_readout_cells as cells
+    from snn_data_lake.readout import part_d as cells
     from snn_data_lake.readout import posed_problem
     from snn_data_lake.readout.taught_problems import PROBLEMS
 

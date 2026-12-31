@@ -60,13 +60,18 @@ WHAT THIS RUNNER DOES NOT DO
     D1 dev-freeze amendment, and no number produced here is read against a registered set.
 """
 
-from snn_data_lake.instruments.g5_readout_cells import PD_POOL_MODES
+from snn_data_lake.readout.part_d import (  # the parts the engine uses too (commit 8)
+    LABEL_ARMS,
+    PD_H,
+    PD_MODES,
+    PD_POOL_MODES,
+    CellHalt,
+    Turn,  # noqa: F401  (not used here; re-exported)
+    _Drive,
+    _learner,
+)
 
 GRADIENT_CLAIM = {
-    "_learner": (
-        "NOT_A_RULE",
-        "Constructs the existing interaction learner; performs no learning.",
-    ),
     "_run_adaptor_arm": (
         "NOT_A_RULE",
         "Experiment runner delegates teaching and inference to existing DELTA/PC/SOM adaptors; "
@@ -74,7 +79,6 @@ GRADIENT_CLAIM = {
     ),
 }
 
-PD_H = 256  # section 6: the expansion control's H is set to the reservoir's unit count
 PD_EPOCHS = 30  # BUILD DEFAULT, not a frozen campaign value -- the D1 dev-freeze amendment sets it
 
 #: cell name -> G2's Problem (taught_problems.PROBLEMS; the (i) cells carry delay_turns = 1)
@@ -85,43 +89,6 @@ PD_CELLS = {
     "S1C1": "i.S1C1",
     "AII": "aii",
 }
-
-#: arm -> (feature source, family). 'expansion' is G2's frozen front-end; the rest are pd_pool modes.
-PD_MODES = {
-    "RSTDP_D": "carry",
-    "RSTDP_NOTUNE": "carry",
-    "RSTDP_BRAIN": "carry",
-    "RSTDP_BRAIN_PRODNEUTER": "carry",
-    "RSTDP_BYPASS": "carry",
-    "RSTDP_BRAIN_SHUF": "carry",
-    "RSTDP_D@reset": "reset",
-    "RSTDP_D@neuter_carry": "neuter_carry",
-    "RSTDP_D@neuter_reset": "neuter_reset",
-    "EXPANSION_H": "expansion",
-    "EXPANSION_H_TEXTS": "expansion_texts",
-    "DELTA": "carry",
-    "DELTA_CTRL": "carry",
-    "PC": "carry",
-    "PC_CTRL": "carry",
-    "SOM": "carry",
-    "SOM0": "carry",
-    "SOM_CTRL": "carry",
-}
-
-#: the label-neuron arms (SpikingInteractionLearner); everything else in PD_MODES is an adaptor arm
-LABEL_ARMS = (
-    "RSTDP_D",
-    "RSTDP_NOTUNE",
-    "RSTDP_BRAIN",
-    "RSTDP_BRAIN_PRODNEUTER",
-    "RSTDP_BYPASS",
-    "RSTDP_BRAIN_SHUF",
-    "RSTDP_D@reset",
-    "RSTDP_D@neuter_carry",
-    "RSTDP_D@neuter_reset",
-    "EXPANSION_H",
-    "EXPANSION_H_TEXTS",
-)
 
 #: adaptor arm -> (kind, neutered coupling, shuffled-teaching control)
 ADAPTOR_ARMS = {
@@ -136,10 +103,6 @@ ADAPTOR_ARMS = {
 SOM_CTRL_KEYS = ("SOM0", "SOM_CTRL")  # two names, one value (see the module docstring)
 #: the arms whose reads decide whether a PROVEN-STATELESS reader solved a plain S1 cell (note (e))
 STATELESS_ARMS = ("RSTDP_D@neuter_reset", "EXPANSION_H")
-
-
-class CellHalt(RuntimeError):
-    """The instrument, not the hypothesis, is broken: no record is produced for this cell."""
 
 
 def _arms_of(cell):
@@ -166,69 +129,25 @@ def _arms_of(cell):
 # --------------------------------------------------------------------------------------------------
 # The deterministic feature path, walked ONCE per (seed, cell, mode)
 # --------------------------------------------------------------------------------------------------
-class Turn:
-    """One driven turn: the stimulus vector, its text, and whether it is the episode's probe."""
+def _drive(seed, mode, problem):
+    """The walk of one feature source: a pd_pool mode, or G2's frozen front-end."""
+    if mode not in (*PD_POOL_MODES, "expansion", "expansion_texts"):
+        raise CellHalt(f"unknown feature source {mode!r}")
+    if mode in ("expansion", "expansion_texts"):
+        from snn_data_lake.instruments.taught_campaign import presized_expansion
 
-    __slots__ = ("text", "x", "probe", "label")
+        texts = None
+        if mode == "expansion_texts":
+            texts = [ep[-1].text for epoch in problem.teach_epochs(seed, 1) for ep in epoch]
+        return _Drive(mode, front=presized_expansion(problem, PD_H, seed, texts=texts).features)
+    from snn_data_lake.instruments.g5_readout_cells import pd_pool
 
-    def __init__(self, text, x, probe, label):
-        self.text, self.x, self.probe, self.label = text, x, probe, label
-
-
-class _Drive:
-    """The stateful pool walk for one (recording seed, mode). `stateless` is G2's frozen front-end, whose
-    features never depend on the history -- the S1 controls' other side."""
-
-    def __init__(self, seed, mode, problem):
-        self.mode = mode
-        if mode not in (*PD_POOL_MODES, "expansion", "expansion_texts"):
-            raise CellHalt(f"unknown feature source {mode!r}")
-        self._front = None
-        self._pool = None
-        if mode in ("expansion", "expansion_texts"):
-            from snn_data_lake.instruments.taught_campaign import presized_expansion
-
-            texts = None
-            if mode == "expansion_texts":
-                texts = [ep[-1].text for epoch in problem.teach_epochs(seed, 1) for ep in epoch]
-            self._front = presized_expansion(problem, PD_H, seed, texts=texts).features
-        else:
-            from snn_data_lake.instruments.g5_readout_cells import pd_pool
-
-            self._pool = pd_pool(seed, mode)
-
-    def walk(self, episode):
-        """Every turn of one episode in order; the pool resets at the boundary afterwards (D.1)."""
-        last_i = len(episode) - 1
-        if self._pool is None:
-            turns = [
-                Turn(t.text, [float(v) for v in self._front(t.text)], i == last_i, None)
-                for i, t in enumerate(episode)
-            ]
-        else:
-            from snn_data_lake.instruments.g5_readout_cells import pool_features
-
-            turns = [
-                Turn(
-                    t.text,
-                    [float(v) for v in pool_features(self._pool, t.text)],
-                    i == last_i,
-                    None,
-                )
-                for i, t in enumerate(episode)
-            ]
-            self._pool.reset_carriers()
-        if not turns or not turns[-1].probe:
-            raise CellHalt("an episode's last turn must be its probe")
-        turns[-1].label = episode[
-            -1
-        ].label  # the label rides on the probe only (record: taught_problems)
-        return turns
+    return _Drive(mode, pool=pd_pool(seed, mode))
 
 
 def _path(seed, mode, problem, teach, held):
     """The precomputed path: one walked list of Turn lists per stream, so no arm re-walks an episode."""
-    drive = _Drive(seed, mode, problem)
+    drive = _drive(seed, mode, problem)
     return [drive.walk(ep) for ep in teach], [drive.walk(ep) for ep in held]
 
 
@@ -258,12 +177,6 @@ def _same_rows(paths_by_mode, teach):
 # --------------------------------------------------------------------------------------------------
 # One arm over a precomputed path
 # --------------------------------------------------------------------------------------------------
-def _learner(labels, n_in, seed):
-    from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
-
-    return SpikingInteractionLearner(list(labels), n_in, seed=seed)
-
-
 def _run_label_arm(seed, arm, paths, labels, shifted):
     """One label-neuron arm: the incumbent's label channel, the producer's scalar channel, or none."""
     from snn_data_lake.instruments.g5_readout_cells import PD_OUTCOME, BrainProducer
