@@ -394,7 +394,8 @@ EXEMPT = {
         "permanent",
         "G5 / T113 Part D D1's cell runner (a governed benchmark instrument; record evidence/g5-readout-variants.md D.1-D.5). "
         "Until GAP7 commit 8 (2026-12-31) the engine reached it only by importing shared parts from the g5_* instruments; those parts are readout/part_d now. "
-        "Consumers: g5_part_d_reading's records, instruments/retention_fresh_block.py and tests/test_g5_part_d_cells.py; "
+        "Consumers: g5_part_d_reading's records, instruments/retention_fresh_block.py and tests/test_g5_part_d_cells.py. "
+        "D1's counted read was made on 2026-12-15, NOT MET, on PR 25 (its campaign file is not on main); "
         "never on a tick",
     ),
     "g5_readout_cells": (
@@ -408,8 +409,10 @@ EXEMPT = {
         "permanent",
         "G5 / T113 Part D D1's read-out-only comparator arms DELTA, PC and SOM (record evidence/g5-readout-variants.md D.2, D.4 PD-R3). "
         "Off the engine's import path since GAP7 commit 8, as g5_part_d_cells. "
-        "Consumers: g5_part_d_cells and tests/test_g5_part_d_adaptors.py; "
-        "never on a tick",
+        "Consumers: g5_part_d_cells and tests/test_g5_part_d_adaptors.py; never on a tick. "
+        "DELTA, PC and SOM read REVERT in D1 (2026-12-15, at the ceiling: the incumbent had 1.000 on every seed); "
+        "kept as comparators, never candidates for the live reader",
+        "T113",
     ),
     "delayed_cue": (
         "permanent",
@@ -422,7 +425,7 @@ EXEMPT = {
         "permanent",
         "G2 / T110's taught campaign (a governed benchmark instrument; record evidence/g2-taught-problems.md 2.4-2.13). "
         "Off the engine's import path since GAP7 commit 8, as g5_part_d_cells. "
-        "Consumers: its CLI, g5_part_d_cells, instruments/growth_campaign.py and tests/test_taught_campaign.py; "
+        "Consumers: its CLI, g5_part_d_cells, aii_confirm, aii_stage_a, g10_generator_dev, g10_shared_weights and tests/test_taught_campaign.py; "
         "never on a tick",
     ),
     "eligible_circuit_census": (
