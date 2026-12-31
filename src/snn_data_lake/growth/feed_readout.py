@@ -343,7 +343,7 @@ def posed_read_conditions():
     teach/read body is PosedActor._pose, which _effect calls around its cold-read restore)."""
     import inspect
 
-    from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
+    from snn_data_lake.readout.part_d import PD_POOL_CONFIG
     from snn_data_lake.readout.posed_problem import PosedActor
 
     effect = "".join(
@@ -1306,7 +1306,7 @@ def pool_arm(seed, arm, m=POOL_M, *, plant=None):
     default_rng([seed, 2, 0]) falls below f (nested doses), after the m joins; ("scale", x) scales
     every retargeted entry by x."""
     from snn_data_lake.engine.brain import make_reservoir, reservoir_recording_seed
-    from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
+    from snn_data_lake.readout.part_d import PD_POOL_CONFIG
     from snn_data_lake.reservoir import recurrent_pool as rp
 
     if arm not in POOL_ARMS + POOL_CONTROLS:

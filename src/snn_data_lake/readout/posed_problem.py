@@ -218,7 +218,7 @@ def compose_bind_check(factory):
 
 def _reader_learner(labels, seed, code):
     """The posed reader's label learner: the incumbent (code None), an E.S1 event reader or the online ridge read."""
-    from snn_data_lake.instruments import g5_part_d_cells as cells
+    from snn_data_lake.readout import part_d as cells
 
     if code is None:
         return cells._learner(labels, cells.PD_H, seed)
@@ -564,8 +564,7 @@ def _need(ok, reason):
 
 def _source_receipt():
     names = (
-        "snn_data_lake.instruments.g5_part_d_cells",
-        "snn_data_lake.instruments.g5_readout_cells",
+        "snn_data_lake.readout.part_d",  # commit 8: in place of the two g5_* instruments
         "snn_data_lake.readout.interaction_learning",
         "snn_data_lake.readout.event_code",  # T131 reader_code (lens C/D fold 2026-12-15)
         "snn_data_lake.readout.online_ridge",  # T131 vrls r1 (lens D H5, lens C H3)
@@ -609,9 +608,9 @@ def behaviour_digest(reader):
 
     Necessary, never sufficient. Of the receipt files it exercises interaction_learning (and the
     bound reader-code module, event_code or online_ridge, if any),
-    plasticity.r_stdp, g5_part_d_cells (the learner factory) and g5_readout_cells (the outcome
-    values; on a producer arm the producer's factor). It does NOT exercise recurrent_pool, replay_gate,
-    grown_code, grown_feed, or this file's own turn loop: a change there with these four
+    plasticity.r_stdp and part_d (the learner factory, the outcome values; on a producer arm the
+    producer's factor). It does NOT exercise recurrent_pool, replay_gate,
+    grown_code, grown_feed, or this file's own turn loop: a change there with these three
     unchanged reads "probe equal" (pinned by a test).
 
     Two limits, disclosed. The host list carries no numpy or libm version, so a library upgrade
@@ -620,8 +619,8 @@ def behaviour_digest(reader):
     and every restore raises G9_PROBE_RAISED until this probe is rebuilt (readout encoding row)."""
     import random
 
-    from snn_data_lake.instruments import g5_part_d_cells as cells
-    from snn_data_lake.instruments.g5_readout_cells import PD_OUTCOME
+    from snn_data_lake.readout import part_d as cells
+    from snn_data_lake.readout.part_d import PD_OUTCOME
 
     twin = _reader_learner(reader.labels, reader.seed, getattr(reader, "code", None))
     # PD_H for every one-tick reader (the draws are unchanged); PD_H x K for the order code
@@ -696,9 +695,9 @@ class OwnedPartDReader:
     """
 
     def __init__(self, problem, labels, seed, arm, reservoir_of, code=None):
-        from snn_data_lake.instruments import g5_part_d_cells as cells
-        from snn_data_lake.instruments.g5_readout_cells import PD_POOL_MODES, BrainProducer
+        from snn_data_lake.readout import part_d as cells
         from snn_data_lake.readout import taught_problems as tp
+        from snn_data_lake.readout.part_d import PD_POOL_MODES, BrainProducer
         from snn_data_lake.reservoir.recurrent_pool import KernelLsmPool, LsmPool
 
         _need(tp.is_growth_problem(problem), "unknown/custom Problem factory")
@@ -1636,8 +1635,8 @@ def posed_source(value):
         if "engine_binding" in f:
             check_engine_binding(f["engine_binding"])
         need(f["problem_id"] == value["problem_id"] and type(f["seed"]) is int, "factory identity")
-        from snn_data_lake.instruments.g5_part_d_cells import LABEL_ARMS, PD_H
         from snn_data_lake.readout import _IXN_INTENTS
+        from snn_data_lake.readout.part_d import LABEL_ARMS, PD_H
 
         need(
             type(f["labels"]) is list
@@ -4273,8 +4272,8 @@ class PosedActor:
         crossings)."""
         from snn_data_lake.growth.grown_code import _psp, kept_latencies
         from snn_data_lake.growth.neuron_zoo import MemoryCells
-        from snn_data_lake.instruments import g5_readout_cells as cells
         from snn_data_lake.readout import inseparable_problem as ip
+        from snn_data_lake.readout import part_d as cells
 
         _need(
             pool.unit_decay is None or len(turns) <= SLOW_QUARTER_TURNS,
@@ -5077,7 +5076,7 @@ class PosedActor:
     def _effect_read_teach(
         self, value, event_id, features, ranks, crossing, tau, afferents, delivered
     ):
-        from snn_data_lake.instruments import g5_readout_cells as cells
+        from snn_data_lake.readout import part_d as cells
 
         learner = self.reader.learner
         busy = self.port is not None and bool(self.port.pending)

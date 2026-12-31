@@ -193,7 +193,7 @@ def make_reservoir(seed, n=None, neuron_models=None, *, slow_units=None):
     {"frac", "decay"}: SLOW_RULE's units run at `decay` instead of lambda. Live use is a separate
     decision. The one src caller is a Brain made with `slow_quarter=True` (SLOW_QUARTER; red
     test_the_only_src_caller_of_slow_units_is_the_brains_switch), which holds the expiry."""
-    from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
+    from snn_data_lake.readout.part_d import PD_POOL_CONFIG
     from snn_data_lake.reservoir.recurrent_pool import N_IN, N, make_pool
 
     host = {} if neuron_models is None else {"neuron_models": neuron_models}

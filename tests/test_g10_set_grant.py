@@ -16,9 +16,9 @@ from test_r2_replay_hydration import _close_for_restart
 
 from snn_data_lake.growth.grower import TaughtRefused
 from snn_data_lake.growth.grown_cascade import Link
-from snn_data_lake.instruments import g5_readout_cells as cells
 from snn_data_lake.instruments import growth_confirm as gc
 from snn_data_lake.instruments import shared_home as sh
+from snn_data_lake.readout import part_d as cells
 from snn_data_lake.readout import posed_problem as pp
 from snn_data_lake.readout import taught_problems as tp
 from snn_data_lake.substrate import home

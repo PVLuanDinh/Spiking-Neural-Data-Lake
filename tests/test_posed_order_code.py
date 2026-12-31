@@ -46,7 +46,7 @@ def test_a_v2_actor_reads_two_ticks_and_leaves_the_fork_as_a_one_tick_read_does(
     tick 1 = the fork's own percept and tick 2 = the pool's `step` on a copy under the same drive;
     the fork after `_turn_features` equals the fork after the one-tick path (scratch never written
     back)."""
-    from snn_data_lake.instruments import g5_readout_cells as cells
+    from snn_data_lake.readout import part_d as cells
 
     with _private_brain() as (brain, _):
         _, _, actor = _bind_v2(brain, monkeypatch)
