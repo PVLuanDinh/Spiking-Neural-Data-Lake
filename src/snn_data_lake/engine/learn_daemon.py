@@ -95,10 +95,18 @@ _shutdown_done = False
 def _head():
     try:
         return subprocess.run(
-            ["git", "rev-parse", "HEAD"], capture_output=True, text=True, timeout=15
+            ["git", "rev-parse", "--verify", "HEAD"], capture_output=True, text=True, timeout=15
         ).stdout.strip()
     except Exception:
         return ""
+
+
+def _new_commit(start):
+    """(has a new commit landed since `start`, the commit to compare with next time). Git that fails or
+    takes over 15 s answers "": that is no new commit, and must not end a running brain."""
+    head = _head()
+    start = start or head
+    return bool(head) and head != start, start
 
 
 def _new_turns(path, start):
@@ -519,7 +527,8 @@ def main():
                     print(f"[learn-daemon] ingest err: {type(e).__name__}: {e}", flush=True)
             backlog[path] = pend
         # (3) AUTO-UPDATE: a NEW COMMIT (HEAD changed) -> persist + exit so the launcher loads the new build.
-        if _head() != start_head:
+        new, start_head = _new_commit(start_head)
+        if new:
             print(
                 "[learn-daemon] new commit detected -> persisting + restarting to load the new build.",
                 flush=True,

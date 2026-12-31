@@ -88,7 +88,7 @@ def test_two_independently_built_pools_agree_at_every_step():
 
 def test_the_label_neurons_in_is_256_and_the_runner_derives_it():
     """D.1: the pool's unit count is the label neurons' n_in. Derived from the path, never typed."""
-    drive = cells._Drive(FIX, "carry", tp.PROBLEMS["i.S0C1"])
+    drive = cells._drive(FIX, "carry", tp.PROBLEMS["i.S0C1"])
     turns = drive.walk(tp.PROBLEMS["i.S0C1"].episodes(FIX, "future")[0])
     assert len(turns[-1].x) == cells.PD_H
 

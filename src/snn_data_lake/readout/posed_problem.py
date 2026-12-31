@@ -72,7 +72,7 @@ GRADIENT_CLAIM = {
     ),
     "chat_grown_deposit": (
         "LOCAL",
-        "Calls canonical accumulate_causal and reward_deltas on each grown output with its own pre/post trace and scalar reward, preserving Dale sign; with the population's out_band ON, the ratchet clip caps each output at max(label band w_max, its prior magnitude).",
+        "Calls canonical accumulate_causal and reward_deltas on each grown output with its own pre/post trace and scalar reward, preserving Dale sign; the size of an output has no upper limit.",
     ),
 }
 
@@ -218,7 +218,7 @@ def compose_bind_check(factory):
 
 def _reader_learner(labels, seed, code):
     """The posed reader's label learner: the incumbent (code None), an E.S1 event reader or the online ridge read."""
-    from snn_data_lake.instruments import g5_part_d_cells as cells
+    from snn_data_lake.readout import part_d as cells
 
     if code is None:
         return cells._learner(labels, cells.PD_H, seed)
@@ -564,8 +564,7 @@ def _need(ok, reason):
 
 def _source_receipt():
     names = (
-        "snn_data_lake.instruments.g5_part_d_cells",
-        "snn_data_lake.instruments.g5_readout_cells",
+        "snn_data_lake.readout.part_d",  # commit 8: in place of the two g5_* instruments
         "snn_data_lake.readout.interaction_learning",
         "snn_data_lake.readout.event_code",  # T131 reader_code (lens C/D fold 2026-12-15)
         "snn_data_lake.readout.online_ridge",  # T131 vrls r1 (lens D H5, lens C H3)
@@ -609,9 +608,9 @@ def behaviour_digest(reader):
 
     Necessary, never sufficient. Of the receipt files it exercises interaction_learning (and the
     bound reader-code module, event_code or online_ridge, if any),
-    plasticity.r_stdp, g5_part_d_cells (the learner factory) and g5_readout_cells (the outcome
-    values; on a producer arm the producer's factor). It does NOT exercise recurrent_pool, replay_gate,
-    grown_code, grown_feed, or this file's own turn loop: a change there with these four
+    plasticity.r_stdp and part_d (the learner factory, the outcome values; on a producer arm the
+    producer's factor). It does NOT exercise recurrent_pool, replay_gate,
+    grown_code, grown_feed, or this file's own turn loop: a change there with these three
     unchanged reads "probe equal" (pinned by a test).
 
     Two limits, disclosed. The host list carries no numpy or libm version, so a library upgrade
@@ -620,8 +619,8 @@ def behaviour_digest(reader):
     and every restore raises G9_PROBE_RAISED until this probe is rebuilt (readout encoding row)."""
     import random
 
-    from snn_data_lake.instruments import g5_part_d_cells as cells
-    from snn_data_lake.instruments.g5_readout_cells import PD_OUTCOME
+    from snn_data_lake.readout import part_d as cells
+    from snn_data_lake.readout.part_d import PD_OUTCOME
 
     twin = _reader_learner(reader.labels, reader.seed, getattr(reader, "code", None))
     # PD_H for every one-tick reader (the draws are unchanged); PD_H x K for the order code
@@ -696,9 +695,9 @@ class OwnedPartDReader:
     """
 
     def __init__(self, problem, labels, seed, arm, reservoir_of, code=None):
-        from snn_data_lake.instruments import g5_part_d_cells as cells
-        from snn_data_lake.instruments.g5_readout_cells import PD_POOL_MODES, BrainProducer
+        from snn_data_lake.readout import part_d as cells
         from snn_data_lake.readout import taught_problems as tp
+        from snn_data_lake.readout.part_d import PD_POOL_MODES, BrainProducer
         from snn_data_lake.reservoir.recurrent_pool import KernelLsmPool, LsmPool
 
         _need(tp.is_growth_problem(problem), "unknown/custom Problem factory")
@@ -1451,7 +1450,7 @@ def posed_source(value):
         need(
             type(f) is dict
             and set(f)
-            - {"engine_binding", "out_band", "composite", "trace", "credit", "composite_port"}
+            - {"engine_binding", "composite", "trace", "credit", "composite_port"}
             - {"answer", "m_out", "out_rule", "out_w_max", "reader_teach", "m_r", "teach_cap"}
             - {
                 "reader_band",
@@ -1500,9 +1499,6 @@ def posed_source(value):
             and f.get("composite_port", COMPOSITE_PORT) == COMPOSITE_PORT,
             "composite_port: shared_v1 on a composite's port bind only",
         )
-        # grown output band (DESIGN grown-output-band-DESIGN-1206.md 2.3): present only when ON;
-        # a bound-OFF factory keeps today's exact field set
-        need(f.get("out_band", True) is True, "out_band: present only as True (bound ON)")
         need(
             "credit" not in f or (f["credit"] == COMPOSITE_CREDIT and "composite" in f),
             "credit: unit_error_v1 on a composite factory only (alpha row (b))",
@@ -1636,8 +1632,8 @@ def posed_source(value):
         if "engine_binding" in f:
             check_engine_binding(f["engine_binding"])
         need(f["problem_id"] == value["problem_id"] and type(f["seed"]) is int, "factory identity")
-        from snn_data_lake.instruments.g5_part_d_cells import LABEL_ARMS, PD_H
         from snn_data_lake.readout import _IXN_INTENTS
+        from snn_data_lake.readout.part_d import LABEL_ARMS, PD_H
 
         need(
             type(f["labels"]) is list
@@ -3221,8 +3217,6 @@ class GrownPopulation:
         #: {refused problem: [unit ids]} retires replayed while that problem's carrier was refused
         #: (step 2d-ii, B): its kept carrier predates them, so the port read names them
         self.retired_over = {}
-        #: grown output band (DESIGN 2.3): ONE value per population, set once before it holds units
-        self._out_band = False
         #: a2 (unit-source part 2): {unit_id: (reader ids)} from birth rows; a unit not named here
         #: is a1-era and drives every read. Empty = the build before a2, byte-identical carrier
         self.scopes = {}
@@ -3291,19 +3285,6 @@ class GrownPopulation:
         """Per unit in `units` order: its scope tuple or None (a1)."""
         return tuple(self.scopes.get(u.unit_id) for u in self.units)
 
-    @property
-    def out_band(self):
-        return self._out_band
-
-    @out_band.setter
-    def out_band(self, value):
-        _need(type(value) is bool, "out_band is a bool")
-        _need(
-            value == self._out_band or not self.units,
-            "out_band is fixed once the population holds units (immutable before any deposit)",
-        )
-        self._out_band = value
-
     def freeze(self, problem_id, ids):
         self.frozen_by[problem_id] = list(ids)
         self.frozen = frozenset(u for v in self.frozen_by.values() for u in v)
@@ -3326,8 +3307,6 @@ class GrownPopulation:
             "mid_episode_binds": copy.deepcopy(self.mid_episode_binds),
             "retired_over": copy.deepcopy(self.retired_over),
         }
-        if self.out_band:  # DESIGN 2.3: bound ON = schema v2, refused by older builds (fail-closed)
-            saved.update(schema="g9.posed.population.v2", out_band=True)
         if self.scopes:  # a2: an older build refuses the unknown field (fail-closed, 11.4)
             saved["scopes"] = {str(k): list(v) for k, v in sorted(self.scopes.items())}
         if self.equal_pulse:  # as scopes: an older build refuses the unknown field
@@ -3361,19 +3340,13 @@ class GrownPopulation:
             saved = {k: v for k, v in saved.items() if k != "equal_pulse"}
         _need(
             type(saved) is dict
-            and (
-                set(saved) == fields
-                and saved["schema"] == "g9.posed.population.v1"
-                or set(saved) == fields | {"out_band"}
-                and saved["schema"] == "g9.posed.population.v2"
-                and saved["out_band"] is True
-            )
+            and set(saved) == fields
+            and saved["schema"] == "g9.posed.population.v1"
             and type(saved["frozen_by"]) is dict
             and type(saved["mid_episode_binds"]) is list,
             "complete population carrier",
         )
         out = cls()
-        out.out_band = saved.get("out_band", False)
         out.units = units_from_rows(saved["units"], len(_IXN_INTENTS))
         out.feed = copy.deepcopy(saved["feed"])
         lr = saved["learned"]
@@ -3396,7 +3369,6 @@ class GrownPopulation:
         """Roll the population back to `saved` (a `state()`), keeping the learned half's identity
         (every actor's view holds it)."""
         other = type(self).from_state(saved)
-        _need(other.out_band == self.out_band, "out_band is fixed per population")
         self._units, self.feed, self.scopes = other.units, other.feed, other.scopes
         self.equal_pulse = other.equal_pulse
         if self.learned is not None and other.learned is not None:
@@ -3545,7 +3517,6 @@ class PosedActor:
         import numpy as np
 
         self.population = GrownPopulation()
-        self.population.out_band = factory.get("out_band", False)
         #: True once this actor's segment sits in a population another actor joined (step 2d-i):
         #: its carrier then holds its segment and episode view only (P1), its rollback leaves the
         #: population to the Brain's one snapshot (P3)
@@ -3909,10 +3880,6 @@ class PosedActor:
             else "a unit-less join needs a population with units (F8: no learned half to read yet)",
         )
         _need(own is not None or not own_units, "port actors hold units")
-        _need(
-            shared.out_band == self.population.out_band,
-            "one out_band per population: a join between bound-ON and bound-OFF is refused",
-        )
         sl, ol = shared.learned, None if own is None else own._learned
         of = own._learned.factory if own is not None else self.declared_return_spec()
         # G10 step 3 S1 (A+B 06:00Z): the population's vocabulary is the union of the plain labels
@@ -4273,8 +4240,8 @@ class PosedActor:
         crossings)."""
         from snn_data_lake.growth.grown_code import _psp, kept_latencies
         from snn_data_lake.growth.neuron_zoo import MemoryCells
-        from snn_data_lake.instruments import g5_readout_cells as cells
         from snn_data_lake.readout import inseparable_problem as ip
+        from snn_data_lake.readout import part_d as cells
 
         _need(
             pool.unit_decay is None or len(turns) <= SLOW_QUARTER_TURNS,
@@ -5077,7 +5044,7 @@ class PosedActor:
     def _effect_read_teach(
         self, value, event_id, features, ranks, crossing, tau, afferents, delivered
     ):
-        from snn_data_lake.instruments import g5_readout_cells as cells
+        from snn_data_lake.readout import part_d as cells
 
         learner = self.reader.learner
         busy = self.port is not None and bool(self.port.pending)
@@ -5984,8 +5951,6 @@ def actor_context(actor):
         "t_post_g": actor.factory["t_post_g"],
         "out_eligible": copy.deepcopy(actor.factory["out_eligible"]),
     }
-    if actor.population.out_band:  # DESIGN 2.3: the key exists only when the bound is ON
-        context["out_band"] = True
     return context
 
 
@@ -6022,6 +5987,8 @@ def sync_actor_context(ixn, actors):
         actor.port.validate_population(actor.units)
 
 
+# Its text is pinned by the capacity table (capacity_table.pin.json), so the retired `out_band` key stays named
+# in it until the table's next full build; no code writes the key, and `chat_grown_deposit` refuses it.
 def _chat_context(ixn):
     from snn_data_lake.readout import _IXN_INTENTS
 
@@ -6123,14 +6090,10 @@ def grown_out_deposit(units, li, ranks, tau, t_post_g, afferents, eligible, neur
 
 def chat_grown_deposit(ixn, li, code, reward):
     """The existing trial-local R-STDP deposit extended to actual G3 out synapses."""
-    from snn_data_lake.growth.grown_code import label_band
-
     if ixn._g9_context is None:
         return
     c, units, aff = _chat_context(ixn)
-    # grown output band (DESIGN 2.1-2.3): the ratchet clip when the population's bound is ON; NO
-    # BAND (no stack consolidation) behaves as OFF
-    band = label_band(ixn) if c.get("out_band") else None
+    _need("out_band" not in c, "out_band is retired: no deposit is made under it")
     updated = grown_out_deposit(
         units,
         li,
@@ -6141,7 +6104,7 @@ def chat_grown_deposit(ixn, li, code, reward):
         c["out_eligible"],
         ixn.neurons[li],
         reward,
-        band,
+        None,  # no upper limit here: only out_v1's own deposit passes a band
     )
     c["units"] = unit_rows(updated)
 

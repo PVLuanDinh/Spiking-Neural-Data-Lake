@@ -12,10 +12,10 @@ import pytest
 from snn_data_lake.growth import growth_loop as gl
 from snn_data_lake.growth.grower import TRIAL_KIND, AdmissionRefused
 from snn_data_lake.growth.growth_loop import LedgerError
-from snn_data_lake.instruments import g5_readout_cells as cells
 from snn_data_lake.instruments import grow_on_failure as gf
 from snn_data_lake.instruments import growth_confirm as gc
 from snn_data_lake.instruments import shared_home as sh
+from snn_data_lake.readout import part_d as cells
 from snn_data_lake.readout import posed_problem as pp
 from snn_data_lake.readout import taught_problems as tp
 from snn_data_lake.substrate import home

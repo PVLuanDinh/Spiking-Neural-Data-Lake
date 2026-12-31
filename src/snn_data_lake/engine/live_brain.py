@@ -35,6 +35,12 @@ _ROUTE_CUES = {
 }
 _AFFIRM = frozenset({"yes", "yeah", "yep", "sure", "correct"})
 _NEGATE = frozenset({"no", "nope"})
+_CLEAR_THE_STOP = "press HOME (cockpit) or type exactly: go home"
+
+
+def _asks_for_home(text):
+    """Is the whole typed line "home" or "go home" (case, spaces and a final . or ! aside)?"""
+    return " ".join(str(text).lower().split()).rstrip(" .!") in ("home", "go home")
 
 
 def _route_tokens(text):
@@ -526,7 +532,7 @@ class LiveBrain:
             if st.get("latch_source") == "operator":
                 return (
                     "EMERGENCY STOP engaged -- operator stop held: the arm will not move until "
-                    "you press HOME (cockpit) or type 'home'."
+                    f"you {_CLEAR_THE_STOP}."
                 )
             return (
                 "EMERGENCY STOP engaged -- the arm is latched and will not move. "
@@ -845,10 +851,16 @@ class LiveBrain:
                     f"'{intent['command']}' is an arm command; the arm takes those only from a "
                     "human at the cockpit, never from ingested text. No motion."
                 )
+            # A held stop is cleared by the typed line itself, never by a word in a sentence: the
+            # filter reads "my home town" as HOME, and a model behind it could read anything so.
+            state = self.arm.arm.state() or {}
+            asked = intent["command"] == "HOME" and _asks_for_home(text)
+            if state.get("stopped") and intent["command"] in ("HOME", "RETRACT_ALL") and not asked:
+                return f"The arm is frozen; the stop stays. To clear it, {_CLEAR_THE_STOP}."
             # T037/T037a: the ONE tapped passage (the first draft used the raw gate, invisible
             # to the efference copy and to the latch policy), and a human typing here IS the
             # deliberate reset a restored E-STOP requires.
-            was_restored = (self.arm.arm.state() or {}).get("latch_source") == "restored"
+            was_restored = state.get("latch_source") == "restored"
             st = self.arm.apply_observed(intent["command"], deliberate=True)
             if st.get("stopped"):
                 if st.get("latch_source") == "operator":

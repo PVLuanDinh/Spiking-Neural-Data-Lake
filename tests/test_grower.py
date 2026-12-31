@@ -117,7 +117,12 @@ _CHANGED_KEYS = {f"{view}{k}": v for k, v in _CHANGED.items() for view in _VIEWS
 _ADDED_KEYS = {f"{view}{k}": v for k, v in _ADDED.items() for view in _VIEWS}
 # Brain modules retired since T0's capture -> the census keys each counted in AT T0 (P2):
 # gates.native_ratchet (owner, 2026-12-02 "Retire the check"; e16e6fbe) was a dormancy-EXEMPT gate.
-_RETIRED = {"snn_data_lake.gates.native_ratchet": ("total", "exempt")}
+# instruments.g10_selection_s0/_s1 (A+B, 2026-12-31, with the output limit): dormancy-EXEMPT.
+_RETIRED = {
+    "snn_data_lake.gates.native_ratchet": ("total", "exempt"),
+    "snn_data_lake.instruments.g10_selection_s0": ("total", "exempt"),
+    "snn_data_lake.instruments.g10_selection_s1": ("total", "exempt"),
+}
 _KEY = "snap.derived.coverage_{}"
 
 
@@ -312,7 +317,16 @@ _DELETED_REACHABLE_BEFORE_1206 = {
 # replaced capture; the new capture already holds their effect (its census equals the live one,
 # 359 / 271 reachable / 88 exempt), so counting them again reds the census. They stay above as the
 # record; the active declarations start empty from the new capture.
-_RECLASSIFIED_REACHABLE_TO_EXEMPT: dict[str, str] = {}
+_RECLASSIFIED_REACHABLE_TO_EXEMPT: dict[str, str] = {
+    # commit 8 (2026-12-31, PR 331, A+B): the engine took its reader parts from two of these
+    # instruments, which reach the other three; the parts are in readout.part_d now and no live path
+    # reaches any of them
+    "g5_part_d_cells": "commit 8 (PR 331): reader parts moved to readout.part_d; EXEMPT row",
+    "g5_readout_cells": "commit 8 (PR 331): reader parts moved to readout.part_d; EXEMPT row",
+    "g5_part_d_adaptors": "commit 8 (PR 331): reader parts moved to readout.part_d; EXEMPT row",
+    "delayed_cue": "commit 8 (PR 331): reader parts moved to readout.part_d; EXEMPT row",
+    "taught_campaign": "commit 8 (PR 331): reader parts moved to readout.part_d; EXEMPT row",
+}
 _RECLASSIFIED_EXEMPT_TO_REACHABLE: dict[str, str] = {
     # combined engine landing 2026-12-21: PR 116's 5bc770d5e retired the EXEMPT row (the G6 sleep
     # bout now reaches it from a live path)

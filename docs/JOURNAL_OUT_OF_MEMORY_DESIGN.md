@@ -364,6 +364,8 @@ took it. 10. Memory and cost runs (owner box, heavy-run lock). One change per co
   not "no lake match".
 - **C4 and the named-state index:** a catch-up drops `_snn_state_index` (it was built from the old extent),
   so the next named-state read rebuilds it. Found by home's own cross-process self-check.
+  *(DATED 2026-12-31: only when the adopted frames hold a saved state (their tag count moved). The nightly
+  goal row brings none; dropping the index for it cost one walk of the whole lake every night with growth on.)*
 - **Walk end:** a walk stops at the size seen at its start (snapshot semantics, as the resident list gave).
 
 ## Owner-machine fold (2026-12-05, block A numbers on a copy of the real lake: 7,998,985 records, 3.46 GB)

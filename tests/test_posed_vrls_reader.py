@@ -700,7 +700,7 @@ def test_9_the_source_receipt_names_the_reader_module():
 def test_10_the_percept_is_the_forks_membrane_v_after_the_last_turn(monkeypatch):
     """G5 need 1: a posed teach's percept is the fork's float v after the last turn's read, not the
     spike features that read returned (a plant reading spikes fails this red)."""
-    from snn_data_lake.instruments import g5_readout_cells as cells
+    from snn_data_lake.readout import part_d as cells
 
     with _private_brain() as (brain, _):
         _, _, actor = _bind_vrls(brain, monkeypatch)

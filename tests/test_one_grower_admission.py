@@ -9,6 +9,7 @@ import hashlib
 import io
 import json
 import math
+from datetime import date, timedelta
 
 import numpy as np
 import pytest
@@ -597,10 +598,14 @@ def test_density_literal_red_and_the_real_tree(tmp_path):
 
 def test_provisional_debt_reds_past_its_date_and_when_stale():
     assert G.provisional_findings(today="2026-12-05") == []
-    late = G.provisional_findings(today="2027-02-01")
-    assert len(late) == len(G.KNOWN_PROVISIONAL) and all("expired" in f for f in late)
-    # both rows were re-dated to one day (placement: Part B REFUSED; legacy: A+B 2026-12-23)
-    assert G.provisional_findings(today="2027-01-31") == []
+    # each row by its own date: quiet on it, red the day after
+    for key, row in G.KNOWN_PROVISIONAL.items():
+        last = date.fromisoformat(row[2])
+        assert G.provisional_findings(today=str(last), table={key: row}) == []
+        late = G.provisional_findings(today=str(last + timedelta(days=1)), table={key: row})
+        assert late == [f"{key} [expired {last}]"]
+    migration = G.KNOWN_PROVISIONAL["snn_data_lake/growth/grower.py::migrate_legacy_percept"]
+    assert migration[2] == GR.PROVISIONAL_EXPIRES  # the marker row carries the same date
     stale = G.provisional_findings(
         today="2026-12-05", table={"snn_data_lake/growth/grower.py::gone": ("o", "w", "2026-12-31")}
     )
@@ -609,9 +614,10 @@ def test_provisional_debt_reds_past_its_date_and_when_stale():
 
 def test_the_battery_goes_red_after_the_provisional_expiry(monkeypatch, capsys):
     assert G.main(["--assert"]) == 0
-    monkeypatch.setattr(G, "_today", lambda: "2027-02-01")
+    first = min(row[2] for row in G.KNOWN_PROVISIONAL.values())
+    monkeypatch.setattr(G, "_today", lambda: str(date.fromisoformat(first) + timedelta(days=1)))
     assert G.main(["--assert"]) == 1
-    assert "expired 2027-01-31" in capsys.readouterr().out
+    assert f"expired {first}" in capsys.readouterr().out
 
 
 def test_lock3_a_new_reader_of_a_placement_label_reds(tmp_path):

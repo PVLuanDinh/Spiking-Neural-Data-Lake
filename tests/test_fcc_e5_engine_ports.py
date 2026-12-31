@@ -73,7 +73,7 @@ ENGINE_CONNECTIONS = (
     #    replace_encoder (reservoir/recurrent_pool.py:208-229, 421-428).
     ("transport", "brain", "carried_encoder_out", "recurrent_pool", "encoder_in"),
     # 4. Reservoir -> Readout neurons: the pool's mean activity (recurrent_pool.py:458-471)
-    #    shaped by pool_features (instruments/g5_readout_cells.py:725-736) into learner.respond
+    #    shaped by pool_features (readout/part_d.py) into learner.respond
     #    (readout/interaction_learning.py:621).
     ("reservoir", "recurrent_pool", "activity_out", "interaction_learning", "features_in"),
     # 5. Brain -> Readout neurons, tuned by a learning rule: the RPE third factor
@@ -215,7 +215,7 @@ def test_reward_in_names_the_wire_and_the_sign_stays_off_wire():
 
     da_out is the [0,1] phasic DA level (da_level rectifies and clips,
     faculties/dopamine_nuclei.py:126-129) and the -1.0 deposit factor is added beyond the
-    port (BrainProducer.to_signed, instruments/g5_readout_cells.py:619-623); check_types
+    port (BrainProducer.to_signed, readout/part_d.py); check_types
     allows only unit EQUALITY along an edge, so level01 is the only unit reward_in may
     carry while da_out keeps it, and inventing a signed unit is refused. This pin holds
     the disclosure's facts mechanically so the old silent mismatch cannot come back as

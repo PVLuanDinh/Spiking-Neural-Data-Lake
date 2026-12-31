@@ -390,6 +390,44 @@ EXEMPT = {
         "pure functions over per-seed accuracy records that print the registered reds PD-R0..PD-R3; consumers: Part D's cell runner "
         "(a later slice) and tests/test_g5_part_d_reading.py; never on a tick",
     ),
+    "g5_part_d_cells": (
+        "permanent",
+        "G5 / T113 Part D D1's cell runner (a governed benchmark instrument; record evidence/g5-readout-variants.md D.1-D.5). "
+        "Until GAP7 commit 8 (2026-12-31) the engine reached it only by importing shared parts from the g5_* instruments; those parts are readout/part_d now. "
+        "Consumers: g5_part_d_reading's records, instruments/retention_fresh_block.py and tests/test_g5_part_d_cells.py. "
+        "D1's counted read was made on 2026-12-15, NOT MET, on PR 25 (its campaign file is not on main); "
+        "never on a tick",
+    ),
+    "g5_readout_cells": (
+        "permanent",
+        "G5 / T113's readout-variant cells (a governed benchmark instrument; record evidence/g5-readout-variants.md, frozen at 500d3f58). "
+        "Off the engine's import path since GAP7 commit 8, as g5_part_d_cells. "
+        "Consumers: g5_part_d_cells, g5_part_d_reading, instruments/readout_staleness.py and tests/test_g5_readout_cells.py; "
+        "never on a tick",
+    ),
+    "g5_part_d_adaptors": (
+        "permanent",
+        "G5 / T113 Part D D1's read-out-only comparator arms DELTA, PC and SOM (record evidence/g5-readout-variants.md D.2, D.4 PD-R3). "
+        "Off the engine's import path since GAP7 commit 8, as g5_part_d_cells. "
+        "Consumers: g5_part_d_cells and tests/test_g5_part_d_adaptors.py; never on a tick. "
+        "DELTA, PC and SOM read REVERT in D1 (2026-12-15, at the ceiling: the incumbent had 1.000 on every seed); "
+        "kept as comparators, never candidates for the live reader",
+        "T113",
+    ),
+    "delayed_cue": (
+        "permanent",
+        "G2 / T110's problem construction checks (a governed instrument; record evidence/g2-taught-problems.md 2.2-2.8). "
+        "Off the engine's import path since GAP7 commit 8, as g5_part_d_cells. "
+        "Consumers: taught_campaign, instruments/problem_generator.py and tests/test_delayed_cue.py; "
+        "never on a tick",
+    ),
+    "taught_campaign": (
+        "permanent",
+        "G2 / T110's taught campaign (a governed benchmark instrument; record evidence/g2-taught-problems.md 2.4-2.13). "
+        "Off the engine's import path since GAP7 commit 8, as g5_part_d_cells. "
+        "Consumers: its CLI, g5_part_d_cells, aii_confirm, aii_stage_a, g10_generator_dev, g10_shared_weights and tests/test_taught_campaign.py; "
+        "never on a tick",
+    ),
     "eligible_circuit_census": (
         "permanent",
         "G6 / T114's all-eligible-circuit census under owner answer #1038 (a governed static instrument; record "
@@ -1510,18 +1548,6 @@ EXEMPT = {
         "r2): hands the arm-path run-end states to the carried certificate once; a governed measuring instrument, "
         "never on the live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the look's result "
         "note is signed",
-    ),
-    "g10_selection_s0": (
-        "permanent",
-        "G10 selection-learning row S0 (evidence g10-selection-learning-row-DRAFT-2026-12-06.md, r1): replays the 64 "
-        "spent N-B runs once on their own tree with recording wrappers; a governed measuring instrument, never on the "
-        "live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the S0 result note is signed",
-    ),
-    "g10_selection_s1": (
-        "permanent",
-        "G10 selection-learning row S1 (evidence g10-selection-learning-row-DRAFT-2026-12-06.md, A+B 21:49Z): a dev, "
-        "report-only read of arms 1-0, 1a, 1b with the band ON on the spent N-B ids; a governed measuring instrument, "
-        "never on the live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the S1 result note is signed",
     ),
     "composition_family": (
         "permanent",
