@@ -44,7 +44,7 @@ def _sent(actor, text):
     real, out = actor.population.feed, []
     feed = [[float(j == k) for k in range(len(actor.units))] for j in range(len(actor.units))]
     actor.population.feed = feed + [[0.0] * len(actor.units)] * (len(real) - len(feed))
-    from snn_data_lake.instruments import g5_readout_cells as cells
+    from snn_data_lake.readout import part_d as cells
 
     pool_features = cells.pool_features
     cells.pool_features = lambda p, t, feed: out.append(feed) or pool_features(p, t, feed=feed)

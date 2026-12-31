@@ -121,7 +121,7 @@ def _weights(actor):
 
 def _drive(actor, text):
     """The feed drive the posed read hands the pool on `text`, taken at the read's own call."""
-    from snn_data_lake.instruments import g5_readout_cells as cells
+    from snn_data_lake.readout import part_d as cells
 
     got, real = [], cells.pool_features
 
