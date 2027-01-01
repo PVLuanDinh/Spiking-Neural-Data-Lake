@@ -370,3 +370,56 @@ def test_a_marked_label_margin_bind_gates_its_steps_and_holds_the_band(monkeypat
         for _ in range(5):
             _teach(brain, actor)
         assert len(steps) == n_steps, "a right answer by the margin must deposit nothing"
+
+
+@pytest.mark.pool
+def test_the_gate10_key_read_refuses_a_marked_actor(monkeypatch):
+    """Lens D N3: posed_keys names the rank code only."""
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind_event(brain, monkeypatch)
+        with pytest.raises(posed_problem.PosedRefused, match="GATE10_REFUSED"):
+            actor.posed_keys([[["cat dog sun sky", "probe", None]]])
+
+
+@pytest.mark.pool
+def test_a_solved_marked_carrier_restores_and_a_stamp_with_another_field_is_refused(monkeypatch):
+    """The restore's field check takes exactly the five fields of a solved stamp."""
+    from test_r1_solved_line_set import _solve
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind_event(brain, monkeypatch)
+        _teach(brain, actor)
+        _solve(brain)
+        reader = actor.reader
+        saved, stamp = reader.state_dict(bind=True), dict(reader.solved)
+        assert saved["behaviour"] and set(stamp) == {"born", "joined", "t_post", "rule", "digest"}
+        reader.load_state_dict(saved)
+        assert reader.solved == stamp
+        more = {**{k: v for k, v in stamp.items() if k != "digest"}, "ticks": 2}
+        saved["solved"] = {**more, "digest": posed_problem._stamp_digest(more)}
+        with pytest.raises(posed_problem.PosedRefused, match="READOUT_LINE_MAP_MISMATCH"):
+            reader.load_state_dict(saved)
+
+
+@pytest.mark.pool
+def test_a_solved_marked_actor_retires_a_unit_and_keeps_its_stamp(monkeypatch):
+    """The same check runs in every restage (expanded, admitted_onto, retired, retired_onto)."""
+    from test_one_grower_t6b import PID, _owner, _pose_args
+    from test_r1_solved_line_set import _solve
+
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home(), _owner() as brain:
+        real, code = brain.bind_part_d_reader, posed_problem.READER_CODE_EVENT
+        monkeypatch.setattr(brain, "bind_part_d_reader", lambda f: real({**f, "reader_code": code}))
+        problem, kw = _pose_args(brain)
+        brain.grower.pose_taught(brain, problem, **kw)
+        brain.grower.run(PID)
+        _solve(brain, PID)
+        actor = brain._g9_actors[PID]
+        ids, stamp = [u.unit_id for u in actor.units], dict(actor.reader.solved)
+        assert stamp["rule"] == CODE_RULE and len(ids) >= 2
+        staged = actor.retired({"unit_id": ids[0]}, brain._g9_birth_records())
+        assert [u.unit_id for u in staged.units] == ids[1:]
+        assert staged.reader.solved == stamp
+        assert staged.reader.learner._snapshot() == actor.reader.learner._snapshot()
