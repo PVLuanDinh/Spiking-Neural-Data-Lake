@@ -781,6 +781,10 @@ GRADIENT_CLAIM = {
         "NOT_A_RULE",
         "Learning a refused problem again: the two journal rows at boot; it marks a problem refused and moves no weight.",
     ),
+    "Brain._g9_return_learns": (
+        "NOT_A_RULE",
+        "Learning a refused problem again: reads from a problem's factory whether its lessons can move a return weight; it moves none.",
+    ),
     "Brain._relearn_entry": (
         "NOT_A_RULE",
         "Learning a refused problem again: the refusals before it starts; it reads and writes no weight.",
@@ -8392,7 +8396,8 @@ class Brain:
                 actors.clear()
                 actors.update(restaged)
                 staged._g9_carriers = self._g9_carrier_map(actors)
-                self._g9_joined_untaught = pid
+            if value["op"] == "teach" and not value["return_neutered"]:
+                self._g9_lacks_lesson(pid, value["return_mask"])
         if pid in self._g9_refused:
             # never applied to a refused actor; the event stays in the lake for `relearn_posed`
             entry = self._g9_refused[pid]
@@ -8476,12 +8481,18 @@ class Brain:
                 actors[pid] = actor
         else:
             _need(pid in actors, "effect before actual posed owner binding")
-            _need(
-                self._g9_joined_untaught is None
-                or op not in ("teach", "correct", "correct_rule", "correct_rule_undo"),
-                f"SHARED_ADMIT_REPLAY_OWNER_REFUSED: {pid} was taught beside units of "
-                f"{self._g9_joined_untaught}, whose reader is refused and whose lessons are not repeated",
-            )
+            if op in ("teach", "correct", "correct_rule", "correct_rule_undo"):
+                scopes = {} if self._g9_population is None else self._g9_population.scopes
+                owners = [
+                    owner
+                    for owner, units in sorted(self._g9_unlearned.items())
+                    if any(scopes.get(u) is None or pid in scopes[u] for u in units)
+                ]
+                _need(
+                    not owners,
+                    f"SHARED_ADMIT_REPLAY_OWNER_REFUSED: {pid} was taught beside units of {owners}, "
+                    "whose reader is refused and whose lessons are not repeated",
+                )
             actor = actors[pid]
             with actor.population.judging():  # decided when the row was written
                 answer = actor.effect(value, event_id=event["event_id"])
@@ -8494,6 +8505,41 @@ class Brain:
             late.append(pid)
             return
         staged._g9_carriers = self._g9_carrier_map(actors)
+
+    @staticmethod
+    def _g9_return_learns(factory):
+        """Whether a lesson can move a return weight. Under a gated teaching rule the port gets no reward
+        (`PosedActor._effect_read_teach`), so only a group's unit credit moves one."""
+        from snn_data_lake.readout.posed_problem import COMPOSITE_ANSWER, READER_TEACH_GATED
+
+        return (
+            factory.get("reader_teach") not in READER_TEACH_GATED
+            or factory.get("answer") == COMPOSITE_ANSWER
+        )
+
+    def _g9_lacks_lesson(self, pid, mask=None):
+        """At this boot a lesson of the refused `pid` is skipped (`mask`: its return mask), or its `relearn` row
+        put new return weights in (None: any): the units whose return weights may lack it."""
+        from snn_data_lake.readout.posed_problem import open_mask
+
+        people = self._g9_population
+        if people is None or people.learned is None:
+            return
+        if mask is not None:
+            if pid not in self._g9_return_learners:
+                learns = self._g9_return_learns(self._g9_bound_factory(pid))
+                self._g9_return_learners[pid] = learns
+            if not self._g9_return_learners[pid]:
+                return
+        rows = people.learned.rows
+        open_rows = [True] * len(rows) if mask is None else open_mask(mask)
+        units = {
+            r["target"]
+            for m, r in zip(open_rows, rows, strict=True)
+            if m and (mask is None or r["target"] not in people.frozen)
+        }
+        if units:
+            self._g9_unlearned.setdefault(pid, set()).update(units)
 
     def _g9_admit_labels(self, actors, value, held):
         """An `admit` row at boot: the pure G7 label/provenance contract of its units beyond `held`, not a re-run
@@ -9561,7 +9607,7 @@ class Brain:
         stand._g9_answers, stand._g9_tripwired = {}, {}
         stand._g9_port_counts = copy.deepcopy(self._g9_port_counts)
         stand._g9_bracket_skip = set()  # its rows are left out already
-        stand._g9_joined_untaught = None
+        stand._g9_unlearned = {}
         stand._g9_carrier_map = lambda actors, bind=False: {}  # nothing is saved, so none is built
         stand._g9_birth_records = lambda: born
         stand._g9_mark_append = None  # not callable: a stand-in writes no row
@@ -9748,8 +9794,7 @@ class Brain:
                 self._g9_population is not None and self._aside_units() == value["population"],
                 f"ASIDE_POPULATION_MOVED: the shared units are not those on which {pid} was set aside",
             )
-            if self._g9_joined_untaught == pid:  # its missing lessons made no difference to them
-                self._g9_joined_untaught = None
+            self._g9_unlearned.pop(pid, None)  # its missing lessons made no difference to them
             if pid in self._g9_recovered:
                 self._g9_recovered.remove(pid)
             return
@@ -9759,7 +9804,7 @@ class Brain:
         entry["last"] = event["event_id"]
         self._g9_refused_logged.discard(pid)
         if "not_asked" in value:  # it put new return weights in, and this start doesn't have them
-            self._g9_joined_untaught = pid
+            self._g9_lacks_lesson(pid)
 
     @staticmethod
     def _g9_refused_live(actor, reason):
@@ -12874,8 +12919,9 @@ class Brain:
         self._g9_bracket_own = False
         self._g9_bracket_ids = []
         self._g9_bracket_skip = set()
-        # at this boot units joined, or lack new return weights, and their refused owner skips its lessons
-        self._g9_joined_untaught = None
+        # {refused problem: the units whose return weights may lack its lessons that this boot skipped}
+        self._g9_unlearned = {}
+        self._g9_return_learners = {}  # {refused problem: whether its lessons move return weights}
         self._g9_closed_commits = {}
         self._g9_trial_counts = {"bracket_ops_skipped": 0}
         # open brackets this boot could not abandon (no home write lock): every posed op is
@@ -13090,6 +13136,11 @@ class Brain:
                 self._report_ixn_refusal(
                     "R2 reconciliation refused; writer and checkpoints closed", exc
                 )
+            else:
+                if self._g9_unlearned:
+                    # what is taught from here on is taught beside these weights: saved now, so that
+                    # after a crash the next boot doesn't take it for a lesson beside the right ones
+                    self._flush_interaction_learner()
 
     def _r2_fresh_learner(self, live):
         """Use the actual live constructor profile, or refuse an unbound custom baseline."""
