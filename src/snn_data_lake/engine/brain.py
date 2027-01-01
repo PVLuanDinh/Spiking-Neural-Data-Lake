@@ -10301,8 +10301,10 @@ class Brain:
         """The check of saved answers reads only what a change can touch (readout/saved_reads.py; row G11
         decision 2, signed text SAVED-CHECK-DESIGN-1228.md). Session only; never on the live home, and
         refused on a home where it once missed a change, until A and B have seen that home's report.
-        (P3, dated 2026-12-28: off by default; owner = thread "Make saved-answer checks affordable at
-        scale"; expires 2027-02-28, by then on for practice or gone.)"""
+        (Dated 2026-12-28. Decided 2027-01 (A, B): in use for practice; a run says saved=True. Off
+        otherwise: the live home refuses it. Before live use it goes back to A and B, and a counted run
+        first pays the debt in section 8 of the signed text. Owner = thread "Make saved-answer checks
+        affordable at scale". It ends with night practice if that is given up.)"""
         from snn_data_lake.readout.posed_problem import _need
         from snn_data_lake.readout.saved_reads import SavedReads
 
