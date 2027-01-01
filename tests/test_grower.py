@@ -494,6 +494,7 @@ def test_brain_five_arm_matches_t0(tmp_path):
     assert v_old == v_new
 
 
+@pytest.mark.usefixtures("absolute_growth_stop")
 def test_reversed_admission_tie_break_changes_grower_fingerprint(monkeypatch):
     original = candidate_lifecycle.select_block
 

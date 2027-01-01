@@ -231,6 +231,8 @@ Signed by A and B at 9b71230a (23:07Z); only an a3'-fewer row fails the copy rea
   sqrt(1/15) = 0.258, under the 0.28 stop, so the first check always ends the fit.
 - **What changes.** `growth/ng_snn.py` `STOP_RULE = "a3"`; `NGSNN(stop_rule=None)` takes it. Every percept fit from the next one on uses a3',
   also in brains with fewer than 13 columns: on fits that are not balanced it blocks stops the old rule took, so they can grow more units.
+  Over a whole run it can also end with fewer: synthetic stream 9000 has 8 units at 200 ticks (was 11), 9002 has 11 at 600 (was 14)
+  (reviewer D, 2027-01-01). Within one fit it never stops earlier; the runs part because later fits start from other units.
   Nothing already grown is changed, nothing new is saved, and growth on the living brain stays closed until its own go.
 - **What stays.** `stop_rule="absolute"`, only for the tests that compare with numbers saved under it
   (fixture `absolute_growth_stop`). The copy read's tool is deleted: its retire condition is that the stop is decided. `_novelty_control` keeps the old stop, as section 10.5 says.
@@ -240,5 +242,7 @@ Signed by A and B at 9b71230a (23:07Z); only an a3'-fewer row fails the copy rea
 - **Not shown by these tests:** that a3' helps on a real stream. That is the copy read's question.
 - **Owed by 2027-05-31 (A and B, 2027-01-01):** at least one percept comparison with numbers recorded under a3' on the PC, so that the rule in use is
   guarded too. On that day `"absolute"` gets a user by name or goes. Owner: the G3 growth thread. It doesn't hold this version up.
+- `tests/decision_trace.py` is deleted. It was the cross-platform trace of 2026-12-06, no test or tool runs it, it no longer runs itself (its `batch` case
+  passes an argument that is gone), and it wraps the stop as it was. Its results stay in topk-tie-order-DESIGN-1206.md and g3-t0-baseline.md.
 - The two tests of the rule itself (a3' never stops where the old rule doesn't; the balanced two-class case) moved here from the copy read's tests, unchanged.
 - If the read fails, Luan says no, or no answer has come by 2027-02-05: version 2 lands instead (a3' removed, history kept here).

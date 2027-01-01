@@ -334,6 +334,7 @@ def test_online_readout_engines_are_byte_identical(seed, name):
     )
 
 
+@pytest.mark.usefixtures("absolute_growth_stop")
 def test_reversed_admission_tie_break_changes_the_fingerprint(monkeypatch):
     # C6's red: the equivalence check must be able to see a changed admission order
     original = candidate_lifecycle.select_block

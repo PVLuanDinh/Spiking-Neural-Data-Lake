@@ -186,6 +186,7 @@ def _sweep_red(out):
     return red
 
 
+@pytest.mark.usefixtures("absolute_growth_stop")
 @pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_r_no_archived_answer_changes_seed_sweep(monkeypatch):
     """Decision 2 as narrowed (A+B 2026-12-15): 0 correct archived answers changed, at refits and
@@ -211,6 +212,7 @@ def _mutant_mask(monkeypatch, mask):
     return _sweep_red({s: _sweep_one(s, monkeypatch) for s in range(1, 21)})
 
 
+@pytest.mark.usefixtures("absolute_growth_stop")
 @pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_planted_mutant_without_the_mask_fails_the_sweep(monkeypatch):
     """Every archived answer judged (the rule before the narrowing): growth stops, pins go red."""
@@ -218,6 +220,7 @@ def test_planted_mutant_without_the_mask_fails_the_sweep(monkeypatch):
     assert red, red
 
 
+@pytest.mark.usefixtures("absolute_growth_stop")
 @pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_planted_mutant_masking_the_wrong_answers_fails_the_sweep(monkeypatch):
     red = _mutant_mask(monkeypatch, lambda a, y: a != y)
@@ -232,12 +235,14 @@ def _first_flip(monkeypatch):
     return None
 
 
+@pytest.mark.usefixtures("absolute_growth_stop")
 @pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_planted_mutant_check_disabled_fails_the_sweep(monkeypatch):
     monkeypatch.setattr(NE, "_answer_flips", lambda self, *a, **k: False)
     assert _first_flip(monkeypatch) is not None
 
 
+@pytest.mark.usefixtures("absolute_growth_stop")
 @pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_planted_mutant_old_beta_judging_fails_the_sweep(monkeypatch):
     """The defect as found: the candidate judged under the OLD beta (prev's rows, new rows zero),
