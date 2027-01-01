@@ -137,6 +137,13 @@ RETENTION: dict[int, tuple[str, bool, str]] = {
         "15,242 B (labeled codec; remeasured 2026-10-06, reproduced 2026-10-07); tools/lake_append_baseline.json: a fixture measurement, not a brain's) -- "
         "re-measure at the first live per-tick writer",
     ),
+    0x0E: (
+        "IMMORTAL",
+        False,
+        "_T_WEB looked-up facts (sensorimotor/web_records.py): a later answer names the record it was "
+        "worked out from, so the record must stay. Append budget: unbaselined (reported, never trips) "
+        "until a live writer exists to measure",
+    ),
 }
 
 #: DELETED 2026-09-09 (T068 LOSS): 0x0C `_T_UNITBLOCK` and 0x0D `_T_BLOCKDELTA`, the block tier's
@@ -400,6 +407,13 @@ class AppendBudget:
         seeded = sum(1 for x in recent if float(x) in self._seed_vals.get(tag, ()))
         src = "its own recent rate" if seeded == 0 else f"a window {seeded}/{len(recent)} seeded"
         return self._p95_of(recent) * FLOOD_FACTOR, src
+
+    def drop_tick(self) -> dict[int, int]:
+        """Forget the bytes since the last `end_tick`, and return them by tag: work that is no tick's own
+        (night practice)."""
+        with self._lock:
+            taken, self._tick_bytes = self._tick_bytes, {}
+        return taken
 
     def end_tick(self) -> list[str]:
         """Close the tick; return violations (empty = green).

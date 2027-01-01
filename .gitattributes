@@ -36,3 +36,6 @@ src/snn_data_lake/brainstem/interpreter.py text eol=lf
 # CRLF checkout (core.autocrlf=true on Windows) refused the record ("rangefile.py sha256 e26f40f08027 != pinned
 # cb00d4cbe6c0") and tests/test_allen_drift.py failed on every fresh Windows checkout of main. `-text` keeps the bytes verbatim.
 tools/d0_allen/frozen-code/** -text
+
+# The web lookup test's files are named by sha256 in its signed text and in the counted run's own record, so a checkout keeps their bytes.
+specs/022-unified-brain-arc/evidence/web-lookup-test-1228/** -text

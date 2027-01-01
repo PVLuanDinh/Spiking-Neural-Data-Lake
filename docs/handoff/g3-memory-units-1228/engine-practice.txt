@@ -1,0 +1,11 @@
+i.S1C0.f64 memory.alif.v1 9900 lake MB 0.0 rss MB 900 held 32 32 cpu 123.5
+i.S1C0.f64 memory.autapse.v1 9900 lake MB 0.0 rss MB 894 held 32 32 cpu 124.4
+i.S1C0.f64 memory.dendritic.v1 9900 lake MB 0.0 rss MB 893 held 32 32 cpu 131.3
+i.S1C0.f64 memory.alif.v1 9901 lake MB 0.0 rss MB 893 held 32 32 cpu 128.3
+i.S1C0.f64 memory.autapse.v1 9901 lake MB 0.0 rss MB 893 held 32 32 cpu 132.3
+i.S1C0.f64 memory.dendritic.v1 9901 lake MB 0.0 rss MB 893 held 32 32 cpu 122.2
+i.S1C0.f256 memory.alif.v1 9900 lake MB 0.0 rss MB 1001 held 32 32 cpu 334.2
+i.S1C0.f256 memory.autapse.v1 9901 lake MB 0.0 rss MB 1002 held 32 32 cpu 324.7
+i.S1C0.f64 memory.lif.v1 9900 lake MB 0.0 rss MB 879 held 15 32 cpu 113.4
+i.S1C0.f64 memory.autapse.cut.v1 9900 lake MB 0.0 rss MB 880 held 15 32 cpu 114.1
+i.S1C0.f64 memory.dendritic.cut.v1 9900 lake MB 0.0 rss MB 879 held 21 32 cpu 113.3

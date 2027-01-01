@@ -172,6 +172,7 @@ CORE = [
     "growth.growth_program",  # T042: sealed view, shared-program counter, dilution, refusal reds
     "instruments.h01_distance_kernel",  # 022 T112 (G4) T3: the reading rows, the optimizer, a planted recovery, a degenerate flat width, the units guard -- synthetic, no H01 file
     "instruments.h01_partb_tangential",  # 022 T112 (G4) Part B: tangential frame, F/G/P arms, the pooling gate, the exposure gate -- synthetic, no H01 file
+    "instruments.h01_partb2_shared",  # 022 T112 (G4) Part B2: a planted shared-partner bonus is seen and its absence is not; the H01 read refuses -- synthetic, no H01 file
     "growth.wiring_prior",  # 022 T112 (G4) Part C: the attachment rule on synthetic label records -- population, the directed layer term, the cell id, the kernel, the beta term and both clip sides; no H01 file, no Brain, no lake
     "instruments.prior_drift_harness",  # 022 T063: both reds, the PLANTED positive control, the WRONG validity precondition and every nuisance refusal, on a 64-unit synthetic population
     "growth.placement",  # grown units ordered into cortical layers by measured H01 occupancy
@@ -184,6 +185,8 @@ CORE = [
     "growth.batch_reconciler",  # G3: real throwaway-lake restart refusal controls.
     "growth.goal_handle",  # G9LIVE: six kinds land once, problem/unit refused by name.
     "growth.feed_law",  # G3 F5 join law (PR 102); NO __main__ -- import smoke only; tests/test_g3_f5_feed_law.py pins it
+    "growth.pairs_group",  # NO __main__ -- import smoke only; tests/test_pairs_group.py pins it (it needs a brain)
+    "growth.set_steps",  # NO __main__ -- import smoke only; tests/test_g10_set_steps.py pins it (it needs a brain)
     "growth.feed_readout",  # G3: paired-U null/degenerate reds and fixture control.
     "growth.grown_feed",  # G3 P5: C17 sign/dtype reds, C15 random arm norm-matched + seeded + scale-safe, unseeded refused
     "instruments.memory_diagnostic",  # G1 causal contract synthetic reds
@@ -216,6 +219,7 @@ CORE = [
     "instruments.hx_examinee",  # G10 held-out exam X1 B2: the compose examinee adapter; bare = import smoke (a sitting builds a brain: tests/test_hx_exam_b2.py, slow)
     "instruments.hx_exam",  # G10 held-out exam X1: hx.draw's scorer side; C-1, C-2, C-4, C-5 on 4 dev seeds and the C-6 static red
     "instruments.sealed_exam",  # G10 design rule 5: three processes, sealed chained store; rote stable-solved, const censored at the cap, 5 reds (store in home, no home, repeat sitting, dropped tail, tampered row)
+    "readout.saved_reads",  # G11 decision 2: NO __main__ -- import smoke only; tests/test_saved_reads.py holds the planted changes
     "readout.taught_problems",  # G2 P2 (GAP7 c6: moved from instruments): the Problem contract's B9 (predicate), B11 (cost budget), B12 (learning OFF) and its 4 reds incl. the future_d refusal
     "instruments.delayed_cue",  # G2 P1: the problem generators' construction checks (B1, B2, B2-A, B10, B13, B14, witnesses) on dev seed 8000 and all 17 constructed reds; no learner taught
     "instruments.g5_readout_cells",  # T113 (G5): deterministic runner, frozen generator, the reading's NOT MET cases (Part A deleted at 2.7a)
@@ -255,6 +259,9 @@ CORE = [
     "readout.interaction_learning",
     "readout.block_rank",  # readout widening R2.1 BlockRankLearner (opt-in subclass; dated dormancy EXEMPT row); NO __main__ -- import smoke only; tests/test_block_rank_widening.py pins k=0 identity and the widen neutrality red
     "readout.posed_problem",
+    "readout.corrections",  # the owner's correction line: read, left as one file, shown
+    "readout.own_lessons",  # the owner's own problem: seven lines give all 864 answers of a rule, six of them don't
+    "readout.posed_path",  # G9 path hooks: A1 reads units not the pool, a shuffled return sends each answer once and later, bad paths refuse
     "readout.problem_generator_pure",  # G10 generator pure half (PR 86; renamed 2026-12-15 from readout.problem_generator, a bare-name clash with instruments.problem_generator); NO __main__ -- import smoke only; instruments.problem_generator's self-check and tests/test_problem_generator.py pin it
     "sensorimotor.recognizer_bank",
     "growth.neuron_zoo",
@@ -446,6 +453,7 @@ CORE = [
     "plasticity.homeostatic_plasticity_stack",
     "plasticity.plasticity_rule_stack",
     "instruments.sleep_plasticity_ab",  # R3 / T104 P1: rulings 9 / 9a, enumerated flips, K11 reach, K12, census, K14 decoy red
+    "instruments.sleep_length_arms",  # G6 T114 (e): night lengths at equal work, flat nights cut as staged ones, shuffled order
     "instruments.snn_mnist_stdp_genn",  # specs/012 GeNN port: codegen-integrity check every box; GPU train is GENN_RUN-gated
     # substrate â€” the spiking data-lake, telemetry, and infra (not a brain region)
     "infra._mathutils",
@@ -481,6 +489,11 @@ CORE = [
     "infra.demo",
     "infra.brain_bundle",
     "sensorimotor.web_ingest",
+    "sensorimotor.web_records",  # looked-up facts: two agreeing sources settle, a forged answer refused, never a fact; no network
+    "sensorimotor.web_lookup",  # the signed source table's readers on made-up pages; no network
+    "sensorimotor.web_inbox",  # the brain's side of a lookup: off by default, a forged answer refused; no network
+    "sensorimotor.web_fetch",  # one question fetched and answered on made-up pages, off by default; no network
+    "sensorimotor.web_think",  # two web facts give one marked answer, a stand-in for the neurons; no network
     "substrate.lake_working_memory",
     "substrate.chat_memory",
     "substrate.signal_calibrator",
@@ -559,12 +572,20 @@ CORE = [
     "instruments.g9_recut_run",  # G9 re-cut: planted join refuses G9_POOL_WIDTH_CHANGED, planted pool mismatch/restore note VOID, planted teaching read E_RET_TAUGHT
     "instruments.g9_arms",  # G9 arms: unbuilt arms refuse by name, A10 on a gate-ignoring brain refuses G9_A10_SLEPT, A0/A10T sleep
     "instruments.g9_pilot",  # G9 pilot: the planning limits equal the signed text's own figures; an unfilled lock refuses
+    "instruments.g9_path_arms",  # G9 path arms: a read shuffle moves every text at chance label share; one text alone and a brain with no percept unit refuse
+    "instruments.g9_wiring_freeze",  # G9 A11 + A8: a changed line reads as drift, a flat response, an over-full column wiring and an unregistered wiring refuse by name
+    "instruments.g9_feed_controls",  # G9 A2/A6/A9/A0-shuf: a twin taught, a reader never trained and a moved return row refuse by name; weights come back
+    "instruments.g9_shams",  # G9 O3 shams: a sham that changes a signal, a planted hook that changes none and a silent path refuse by name
     "instruments.g9_screen",  # G9 screen: a seed under the hold, a rehearsal on another problem and a missing row refuse by name
     "instruments.g11_cost",  # G11 cost instrument: planted dense path, size-refusing restore and O(N^2) cost flagged; clean twins not
     "instruments.g11_scale_run",  # G11 scale run: planted dropped/edited grown record REFUSED, extra tick CONTINUATION_DIFFERS, dense tick, MemoryError MACHINE, unguarded home refused; twins pass
     "instruments.growth_confirm",  # G3 growth confirmation: an unclaimed seed, learned units before the freeze and a missing row refuse by name
     "instruments.grow_on_failure",  # G3 grow on failure: a check that disagrees with the truth stays and counts as not passed
     "instruments.shared_home",  # G3 shared brain: two crashes end a problem, a kill ends it only without progress
+    "instruments.curiosity_pick",  # curiosity's picker: a problem waits until one idea fits all its lessons and it holds enough
+    "instruments.combined_skill",  # skills by night: one pair of old answers that explains every lesson is found, none is not
+    "instruments.hidden_step",  # hidden steps: two of them are found when one rule explains every lesson, none when no rule does
+    "instruments.problem_overlap",  # guard across problems: a lost right answer is told from one that was wrong, every fixture overlaps
     "instruments.training_core_check",  # training core judge: the engine's own step passes, one weight a rounding step off and an unexposed seed refuse
     "instruments.p9e_ab",  # P9e A/B reading: tail/mean/teeth/B-learned bars and reds R1/R3/R5/R6/R8/R10/R11 fire on planted cases, clean twins pass
     "instruments.ci1_store_audit",  # CI1 v6 s3.8 census: unlisted stores and missing known positives reported

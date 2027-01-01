@@ -78,14 +78,14 @@ def test_r2_the_joined_actors_read_is_driven_by_the_train_units(monkeypatch):
     with _port_brain() as (brain, _):
         _bind(brain, n=2)
         b = _unitless(brain)
-        seen, real = [], gcode.latencies
+        seen, real = [], gcode.kept_latencies
 
         def spy(units, *r, **k):
             out = real(units, *r, **k)
             seen.append(([u.unit_id for u in units], out))
             return out
 
-        monkeypatch.setattr(gcode, "latencies", spy)
+        monkeypatch.setattr(gcode, "kept_latencies", spy)
         _held(b, "ii.twin")
         assert seen and all(ids == TRAIN_IDS for ids, _ in seen)
         assert any(t is not None for _, out in seen for t in out)  # a TRAIN unit fires (phi > 0)

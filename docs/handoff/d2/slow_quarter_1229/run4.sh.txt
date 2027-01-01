@@ -1,0 +1,3 @@
+cd /home/claude/wtpin
+export PYTHONPATH=$PWD/src:/home/claude/line1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 SNDL_LIVE_HOME_GUARD=1 NORD_HOME=$(mktemp -d)
+exec /home/claude/Spiking-Neural-Data-Lake/.venv/bin/python /home/claude/wk/row4.py "$@"

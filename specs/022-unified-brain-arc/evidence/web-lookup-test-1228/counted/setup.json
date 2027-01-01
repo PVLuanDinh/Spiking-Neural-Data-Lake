@@ -1,0 +1,12 @@
+{
+ "seed": 9680,
+ "place": 9680,
+ "questions": "/home/user/web/test/questions.csv",
+ "lessons": "/home/user/web/test/lessons.csv",
+ "pages": "/home/user/web/test/saved",
+ "sha256": {
+  "questions": "b228a3aa9cfba608ad23982f4f986e02d8fa8391493a244f9ff187a2a1c02ed8",
+  "lessons": "129e3d554d628d0f9322201db4b3ed80df95ae0684e5d99ac1235afe1a0e9962",
+  "pages": "5498e78c87f4ca3db2008cd3b08a7ae5074993ea6d697cd52d279b63cf081c08"
+ }
+}

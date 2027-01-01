@@ -173,7 +173,8 @@ def _plant_out(brain, q, w_in=False):
         if w_in
         else replace(u, out=(0.5 * u.sign,) + tuple(u.out[1:]))
     )
-    pop.units = tuple(pop.units[:k]) + (moved,) + tuple(pop.units[k + 1 :])
+    with pop.judging():  # PLANTED past the out-of-trial guard, which refuses this write
+        pop.units = tuple(pop.units[:k]) + (moved,) + tuple(pop.units[k + 1 :])
     return uid, moved
 
 
@@ -237,10 +238,12 @@ def test_r_planted_out_change_on_a_solved_composite_is_refused_at_step_3(monkeyp
         def moved_out(self, value, birth_records, population):
             staged = staged_onto(self, value, birth_records, population)
             if move and self.factory["problem_id"] == q:
-                staged.units = tuple(
+                moved = tuple(
                     replace(u, out=tuple(v + 1e6 * u.sign * (i == 0) for i, v in enumerate(u.out)))
                     for u in staged.units
                 )
+                with staged.population.judging():  # past the out-of-trial guard, to reach step 3
+                    staged.units = moved
             return staged
 
         monkeypatch.setattr(pp.PosedActor, "admitted_onto", moved_out)
@@ -254,3 +257,107 @@ def test_r_planted_out_change_on_a_solved_composite_is_refused_at_step_3(monkeyp
             brain._g9_apply_source(value, ticket=ticket)
         assert not ticket.consumed
         assert {u.unit_id: u for u in brain._g9_actors[q].units} == live  # live carrier untouched
+
+
+def test_the_scope_check_is_kept_for_every_problem_and_a_leak_in_any_is_still_refused(monkeypatch):
+    """A lesson asks it for every problem, on the brain and on its staged copy: with five problems
+    nothing is worked out again, and a new feed is looked at whoever it is for."""
+    from types import SimpleNamespace as NS
+
+    from snn_data_lake.engine.brain import Brain
+    from snn_data_lake.readout import posed_problem
+
+    asked, real = [], posed_problem.scoped_feed
+
+    def counted(rows, scopes, pid):
+        asked.append(pid)
+        return real(rows, scopes, pid)
+
+    monkeypatch.setattr(posed_problem, "scoped_feed", counted)
+    pids = [f"p{k}" for k in range(5)]
+    units = tuple(NS(unit_id=k) for k in range(5))
+    laws = [(pid,) for pid in pids]
+    learned = NS(factory={"attachments": []})
+    pop = NS(units=units, learned=learned, scopes=dict(enumerate(laws)), unit_scopes=lambda: laws)
+    brains = [{p: NS(population=pop, feed=[[1.0] * 5]) for p in pids} for _ in range(2)]
+    own = NS(_g9_tripwired={})
+    for _ in range(3):
+        for registry in brains:
+            Brain._g9_scope_tripwire(own, registry)
+            for pid in pids:  # a lesson's own name is read from its row: equal, another object
+                Brain._g9_scope_tripwire(own, {"".join([*pid]): registry[pid]})
+    assert sorted(asked) == sorted(pids * 2)
+    for pid in pids:
+        brains[0][pid].feed = [[2.0] * 5]
+        Brain._g9_scope_tripwire(own, brains[0])
+    assert asked[10:] == pids
+
+    def look():
+        asked.clear()
+        Brain._g9_scope_tripwire(own, brains[0])
+        return asked
+
+    assert look() == []
+    for change in (  # each part of what was checked, put in anew or grown in place
+        lambda: setattr(pop, "units", tuple([*units])),
+        lambda: setattr(pop, "scopes", dict(pop.scopes)),
+        lambda: pop.scopes.update({5: ("p0",)}),
+        lambda: learned.factory.update(attachments=[]),
+        lambda: learned.factory["attachments"].append({"source": "yes", "target": 0}),
+    ):
+        change()
+        assert look() == pids and look() == []
+    monkeypatch.setattr(posed_problem, "scoped_feed", lambda rows, scopes, pid: rows)
+    for pid in pids:  # each one alone, beside no other
+        with pytest.raises(PosedRefused, match=f"G9_SCOPE_LEAK: {pid}"):
+            Brain._g9_scope_tripwire(own, {pid: brains[0][pid]})
+
+
+def test_a_read_leaves_the_columns_it_does_not_hear_alone_and_gets_the_same_feed(monkeypatch):
+    """The feed of a read is the whole sum with the unheard columns at zero, bit for bit, without
+    reading them: 25 problems' columns cost every read of every one of them otherwise."""
+    from snn_data_lake.growth import grown_code
+    from snn_data_lake.instruments import g5_readout_cells as cells
+    from snn_data_lake.readout import posed_problem
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    class Row(list):
+        def __getitem__(self, j):
+            read.add(j)
+            return super().__getitem__(j)
+
+    with _port_brain() as (brain, _):
+        _two(brain)
+        _live_true(monkeypatch)
+        value, ticket = _scoped_value(brain, "ii.twin", _unit(12, loud=True), COL)
+        brain._g9_apply_source(value, ticket=ticket)
+        text = next(iter(PROBLEMS["ii.xor"].teach_epochs(0, 1)))[0][0].text
+        read, feeds, real = set(), [], cells.pool_features
+
+        def kept(p, t, feed):
+            feeds.append(feed)
+            return real(p, t, feed=feed)
+
+        for pid, hears in (("ii.xor", False), ("ii.twin", True)):
+            actor = brain._g9_actors[pid]
+            pool, tau = copy.deepcopy(actor.reader.drive._pool), actor.reader.learner.tau
+            pool.reset_carriers()
+            read.clear()
+            feeds.clear()
+            with monkeypatch.context() as m:
+                m.setattr(actor, "feed", [Row(row) for row in actor.feed])
+                m.setattr(cells, "pool_features", kept)
+                crossing = actor._turn_features(pool, [[text, "probe", None]], tau, {})[2]
+            assert crossing[12] is not None  # it is loud: a reader that hears it reads its column
+            assert ([u.unit_id for u in actor.units].index(12) in read) == hears
+            t_post = actor.factory["t_post_g"]
+            phi = [
+                0.0 if t is None else grown_code._psp(t_post - t, tau)
+                for _, t in sorted(crossing.items())
+            ]
+            scopes = [actor.population.scopes.get(u.unit_id) for u in actor.units]
+            whole = [
+                sum((v * p for v, p in zip(row, phi, strict=True)), 0.0)
+                for row in posed_problem.scoped_feed(actor.feed, scopes, pid)
+            ]
+            assert feeds and feeds[0][: len(whole)] == whole and not any(feeds[0][len(whole) :])

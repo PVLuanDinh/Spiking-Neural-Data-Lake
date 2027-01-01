@@ -1,0 +1,17 @@
+{"half_mass_radius_um": 86.2, "plain_sigma_um": 73.2, "units_sharing_the_reach": 688, "plain690_sigma_um": 47.8, "units_inside_half_mass": 1121}
+{"part": 1, "kernel": "H01", "positions": "as placed", "share_on_the_useful_problem": 0.4985, "sd_between_brains": 0.0094}
+{"part": 1, "kernel": "H01", "positions": "shuffled", "share_on_the_useful_problem": 0.4987, "sd_between_brains": 0.0093}
+{"part": 1, "kernel": "plain", "positions": "as placed", "share_on_the_useful_problem": 0.4986, "sd_between_brains": 0.0094}
+{"part": 1, "kernel": "plain", "positions": "shuffled", "share_on_the_useful_problem": 0.4986, "sd_between_brains": 0.0094}
+{"part": 1, "kernel": "plain690", "positions": "as placed", "share_on_the_useful_problem": 0.4986, "sd_between_brains": 0.0094}
+{"part": 1, "kernel": "plain690", "positions": "shuffled", "share_on_the_useful_problem": 0.4986, "sd_between_brains": 0.0094}
+{"part": 2, "units": 198, "problems_of_99": 2, "m": 8, "no map": 0.0404, "H01": 0.0609, "plain": 0.0428, "plain690": 0.0462, "H01 / no map": 1.51}
+{"part": 2, "units": 198, "problems_of_99": 2, "m": 99, "no map": 0.5, "H01": 0.5904, "plain": 0.5153, "plain690": 0.5359, "H01 / no map": 1.18}
+{"part": 2, "units": 1000, "problems_of_99": 10, "m": 8, "no map": 0.008, "H01": 0.0229, "plain": 0.0107, "plain690": 0.0151, "H01 / no map": 2.86}
+{"part": 2, "units": 1000, "problems_of_99": 10, "m": 99, "no map": 0.099, "H01": 0.2216, "plain": 0.1288, "plain690": 0.1749, "H01 / no map": 2.24}
+{"part": 2, "units": 4000, "problems_of_99": 40, "m": 8, "no map": 0.002, "H01": 0.0133, "plain": 0.0054, "plain690": 0.0116, "H01 / no map": 6.65}
+{"part": 2, "units": 4000, "problems_of_99": 40, "m": 99, "no map": 0.0248, "H01": 0.1289, "plain": 0.0648, "plain690": 0.1344, "H01 / no map": 5.21}
+{"part": 2, "units": 16000, "problems_of_99": 162, "m": 8, "no map": 0.0005, "H01": 0.011, "plain": 0.0049, "plain690": 0.0116, "H01 / no map": 22.0}
+{"part": 2, "units": 16000, "problems_of_99": 162, "m": 99, "no map": 0.0062, "H01": 0.1064, "plain": 0.0594, "plain690": 0.134, "H01 / no map": 17.2}
+{"part": 2, "units": 64000, "problems_of_99": 646, "m": 8, "no map": 0.0001, "H01": 0.0108, "plain": 0.0049, "plain690": 0.0116, "H01 / no map": 86.4}
+{"part": 2, "units": 64000, "problems_of_99": 646, "m": 99, "no map": 0.0015, "H01": 0.1047, "plain": 0.0594, "plain690": 0.134, "H01 / no map": 67.68}

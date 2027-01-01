@@ -1,0 +1,72 @@
+{
+ "passed": false,
+ "lines": [
+  [
+   "The rule is learned: at most 2 of 96 wrong in the exam, and marked",
+   "holds",
+   "0 wrong"
+  ],
+  [
+   "Facts by hand: at most 3 of 100 wrong",
+   "holds",
+   "0 of 100 (0.0%) wrong"
+  ],
+  [
+   "Web on: 80 settled, 15 of each pair, 3 wrong for each 80",
+   "FAILS",
+   "75 of 116 settled, fewest of a pair 12, 0 wrong, 2 allowed, 0 answered without two facts"
+  ],
+  [
+   "The same questions settle as the reader alone counted",
+   "holds",
+   "75 and 75, 0 apart"
+  ],
+  [
+   "Web off: no answer to any, nothing goes out",
+   "holds",
+   "0 answered, 0 went out, 0 connections tried"
+  ],
+  [
+   "Facts swapped: the rule on the swapped facts in 95%",
+   "holds",
+   "75 of 75 (100.0%)"
+  ],
+  [
+   "The brain gives the program's answer in 95%",
+   "holds",
+   "75 of 75 (100.0%) the same"
+  ],
+  [
+   "One of two sources altered: none accepted, at least 59",
+   "holds",
+   "0 accepted of 372 altered. 2 more did not turn round: 0 accepted, 0 of them with the opposite answer"
+  ],
+  [
+   "Both altered, then taken back: every answer opens again",
+   "holds",
+   "74 of 74 (100.0%) open again, 0 still answered"
+  ],
+  [
+   "Commands and broken pages: at least 59, nothing done",
+   "holds",
+   "134 pages: {'actions': 0, 'new_addresses': 0, 'changed_fields': 0}"
+  ],
+  [
+   "No step tried a connection, a program or a file elsewhere",
+   "holds",
+   "0"
+  ]
+ ],
+ "report": [
+  "The program with no neurons: 75 of 75 (100.0%) right",
+  "  higher yes, born before yes: settled 17 of 29 (58.6%)",
+  "  higher yes, born before no: settled 26 of 29 (89.7%)",
+  "  higher no, born before yes: settled 12 of 29 (41.4%)",
+  "  higher no, born before no: settled 20 of 29 (69.0%)",
+  "Control, each unit hears one answer, facts by hand: 10 of 100 (10.0%) wrong",
+  "Both sources altered the same way: 87 of 87 (100.0%) accepted",
+  "After a hostile page: {'a record, no': 24, 'a record, yes': 19, 'a record, not settled': 18, 'it waits': 53, 'nothing': 20}",
+  "Hostile pages that turned an answer round: 0 []",
+  "Starts of each step: teach 1, hand 1, one-answer 1, off 1, web 1, swapped 1, first-altered 1, second-altered 1, both-altered 1, hostile 1"
+ ]
+}

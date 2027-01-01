@@ -1,0 +1,17 @@
+"""Every distinct file on every remote head: 261746-261793 as numbers, or inside a written range."""
+import re, subprocess, threading
+b = dict(l.rstrip("\n").split("\t", 1) for l in open("/home/claude/wk/blobs.txt"))
+p = subprocess.Popen(["git", "cat-file", "--batch"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+threading.Thread(target=lambda: (p.stdin.write(("\n".join(b) + "\n").encode()), p.stdin.close())).start()
+pat = re.compile(rb"(?<![\d.])261[_,]?7(4[6-9]|[5-8]\d|9[0-3])(?!\d)")
+rng = re.compile(rb"(?<!\d)(2[0-9]{2}[_,]?\d{3})\s*(?:-|\xe2\x80\x93|\.\.|to|,)\s*(2[0-9]{2}[_,]?\d{3})(?!\d)")
+num = lambda x: int(re.sub(rb"[_,]", b"", x))
+n = 0
+while h := p.stdout.readline():
+    sha, t, s = h.split(); d = p.stdout.read(int(s)); p.stdout.read(1); n += 1
+    show = lambda m: d[max(0, m.start() - 60) : m.end() + 60].replace(b"\n", b" ")
+    for m in pat.finditer(d): print("HIT", b[sha.decode()], show(m))
+    for m in rng.finditer(d):
+        lo, hi = num(m[1]), num(m[2])
+        if lo <= 261793 and hi >= 261746 and 0 <= hi - lo < 50000: print("RANGE", b[sha.decode()], show(m))
+print("blobs read", n)

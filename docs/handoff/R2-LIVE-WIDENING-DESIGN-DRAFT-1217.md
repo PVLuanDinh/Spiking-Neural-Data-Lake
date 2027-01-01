@@ -393,8 +393,37 @@ record carries leave rows"), so once a pool has had one leave it never takes the
 measured the row-by-row route at about 3.4 to 4.5 times slower. To close it, let the one pass cover records with
 leave rows (joins and leaves placed by `n`, the same refusals), or take the v4 journal route. No pool has a leave
 today: there is no live leave caller (T117a).
+Built 2026-12-28 (code review by C and D still owed): `rebuild_joins(rows, leaves)` places each leave row by `n` in the same pass, with
+apply_leave's checks, and the restored pool equals the row-by-row one (tests/test_reservoir_resize.py). Not covered: the
+params of a leave that another structure row follows, which only the audit route checks, as for the joins between.
 
 **Also owed before `R2_LIVE` is turned on (reviewers C and D on PR 158, 2026-12-22):** a widening rule or a named wait
 for an open posed reader with a `reader_code` (event.v1, event.v2). It has no block form and refuses `widen_for_join`
 in the dry run, before any write, so one such reader stops every join (growth) until it is solved. The refusal is
 `PosedRefused`, not the counted `JoinWaits`.
+Built 2026-12-28 behind the hold, for A and B to rule on: R2-CODED-READER-WIDENING-1228.md.
+
+## 14. Built 2026-12-28 (T117a, the owed roll-forward)
+
+Three owed items of section 13 are closed: the join and leave rows a kill left unsaved, the double join, and "no
+learning row between a structure row and its flush".
+
+- **Boot.** `Brain._roll_forward_reservoir`, before any posed actor restores or any lesson replays. The record's
+  join and leave history must be the start of the ledger's (`unsaved_structure_rows`); the ledger's later rows are
+  applied through `apply_join` / `apply_leave`, each checked against its journaled params. `state()["reservoir_restore"]`
+  names them. It writes nothing: the next checkpoint saves the pool first, and until then each boot repeats it.
+- **One step.** `Brain.change_reservoir(change)`: checkpoint, then the change, then the save. A row that was written
+  and not applied, or a save that fails, closes learning until a restart, whose boot applies the row.
+- **Chosen: roll forward, no abandon row.** An abandon row would have to be honoured by every reader of join rows, and
+  through the step a roll-forward is always exact. Where it would not be exact (a posed row between the checkpoint and
+  the structure row, which only a caller outside the step can write), the boot applies nothing and closes learning by
+  name. Limit: such a home stays closed at every boot, because nothing repairs it.
+- **No v4 record.** The v3 record is unchanged. The leave door of section 13 stays the only one-way door here.
+- `join_fed_unit` refuses a unit that is already in the pool. `RESERVOIR_CHANGE_LIVE` refuses the step on the live home
+  (census re-pin 19 -> 20, needs A+B).
+- **Tests replaced:** the strict xfail `test_a_kill_after_the_leave_restores_the_unkilled_twin` and
+  `test_a_kill_before_any_flush_restores_the_pool_and_reader_before_the_leave` became the "kill" case of
+  `test_a_leave_survives_the_real_writer_and_boot`. The helpers in that file now write the ledger row first, as the live
+  seam does; a pool with a join its ledger does not know now closes learning.
+- **Still owed:** T117a's caller, the pool structure check at admission (built 2026-12-28, 24f44424f), a widening rule for open coded readers, the
+  one-pass restart for records with leaves. The born feed a joined unit left is not rebuilt at boot.

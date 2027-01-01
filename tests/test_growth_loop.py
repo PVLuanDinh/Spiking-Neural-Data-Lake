@@ -1366,10 +1366,20 @@ def test_held_items_reads_each_taught_episode_through_the_given_pool_copy():
 
     problem, seed = tp.PROBLEMS["i.S0C0"], 9000
     (epoch,) = problem.teach_epochs(seed, 1)
-    seen = []
+    seen, snaps = [], []
 
     class Actor:
-        def read_held(self, turns, *, pool=None, return_neutered=False):
+        factory = {}  # an ordinary problem, not a group
+
+        def snapshot(self):
+            snaps.append(object())
+            return snaps[-1]
+
+        def newest_label(self, episode):  # 2026-12-28, G5: no correction, so the taught label
+            return episode[-1].label
+
+        def read_held(self, turns, *, pool=None, return_neutered=False, snap=None):
+            assert snap is snaps[-1]  # one copy of the actor serves every read of a call
             seen.append((tuple(map(tuple, turns)), pool))
             k = (len(seen) - 1) % len(epoch)
             return epoch[k][-1].label if k != 2 else "not the label"
@@ -1380,7 +1390,7 @@ def test_held_items_reads_each_taught_episode_through_the_given_pool_copy():
     pool = object()
     out = gl.held_items(Owner(), problem, seed, pool=pool)
     assert out == tuple(k != 2 for k in range(len(epoch))) and len(out) == len(epoch)
-    assert all(p is pool for _, p in seen)
+    assert all(p is pool for _, p in seen) and len(snaps) == 1
     assert seen[0][0] == tuple((t.text, t.role, None) for t in epoch[0])
     gl.held_items(Owner(), problem, seed)
     assert seen[-1][1] is None  # the live reservoir, forked by the actor
@@ -1388,13 +1398,39 @@ def test_held_items_reads_each_taught_episode_through_the_given_pool_copy():
     left = []
 
     class Later(Actor):  # the posed side once it takes the join wrapper's keyword (PR 31)
-        def read_held(self, turns, *, pool=None, left_units=()):
+        def read_held(self, turns, *, pool=None, left_units=(), snap=None):
             left.append(left_units)
             return None
 
     Owner._g9_actors = {problem.id: Later()}
     gl.held_items(Owner(), problem, seed, pool=pool, left_units=[7])
     assert left == [(7,)] * len(epoch)  # passed through; without it the keyword is not sent (above)
+
+    heard = []
+
+    class Part:
+        def read_held(self, turns, *, pool=None, left_units=()):
+            left.append(left_units)
+            return "yes"
+
+    class Group:  # it answers with its parts: they are read as if the same unit had left
+        factory = {"composite": {"form": "pairs.v1", "parts": ["one", "two"]}}
+
+        def newest_label(self, episode):
+            return episode[-1].label
+
+        def snapshot(self):
+            return "its own"
+
+        def read_held(self, turns, *, pool=None, left_units=(), parts=None, snap=None):
+            assert snap == "its own"  # the parts read without it: they are other actors
+            heard.append((left_units, parts))
+
+    left.clear()
+    Owner._g9_actors = {problem.id: Group(), "one": Part(), "two": Part()}
+    gl.held_items(Owner(), problem, seed, pool=pool, left_units=[7])
+    assert left == [(7,)] * 2 * len(epoch)
+    assert heard == [((7,), ["yes", "yes"])] * len(epoch)
 
 
 def test_no_growth_side_code_writes_a_posed_readers_line_set_at_an_admit():

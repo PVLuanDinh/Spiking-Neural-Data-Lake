@@ -24,7 +24,7 @@ def _join(pool, sign, join_seed):
     its params, journaled, then applied. Returns the journaled row, JSON round-tripped like a lake
     row."""
     encoder_row = rp.w_in(B.reservoir_recording_seed(SEED), pool.n + 1)[pool.n]
-    row = pool.draw_join(sign, join_seed, encoder_row)
+    row = pool.draw_join(sign, join_seed, encoder_row, coin=True)
     row = dict(row, unit_id=join_seed, pool=TAG, params=pool.apply_join(row, dry=True))
     pool.apply_join(row)
     return json.loads(json.dumps({"kind": "join", **row}))
@@ -275,7 +275,9 @@ def test_the_record_redraw_takes_each_rows_own_coin():
     pool, _ = B.restore_reservoir(rec, SEED)
     assert pool.fingerprint() == live.fingerprint()
     # control: the coin-on draw of the same seed does re-point, so the redraw tells them apart
-    assert B.make_reservoir(SEED).draw_join(1, 41, row["encoder_row"])["retargeted"] != []
+    assert (
+        B.make_reservoir(SEED).draw_join(1, 41, row["encoder_row"], coin=True)["retargeted"] != []
+    )
 
     stripped = json.loads(json.dumps(rec))
     stripped["joins"][0].pop("repoint")

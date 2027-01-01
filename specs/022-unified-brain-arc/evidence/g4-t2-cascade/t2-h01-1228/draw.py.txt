@@ -1,0 +1,47 @@
+"""Which earlier units would a new unit link to, by distance? No learner, nothing grown (A + B's ruling, 2026-12-28).
+Exact shares of the drawing weight, no sampling of links.
+1. TODAY: two solved problems of 99 units and one new batch of 9, each batch placed as `make_admission` places it
+   (disc at (0, 0), 1.1e5 per mm^2, one stream per batch). Share of a new unit's draws that land on the FIRST problem,
+   the one it could use; without any map it is 0.5.
+2. BEST CASE: no placement rule can beat this one. All units on one sheet at H01's density, the new unit in the middle, the m
+   units it could use the m nearest to it. m = 8, the copies counted in grown brains, and m = 99, a whole problem.
+Kernels: H01's published mixture, and two plain Gaussians that aren't from H01, since "the same reach" has two meanings:
+the same half-mass radius (plain), or the same number of units sharing the reach, sum w / w(0), the design's 690 (plain690)."""
+import json, math
+import numpy as np
+from snn_data_lake.growth import wiring_prior as wp
+from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2, place_labeled
+
+RHO = 48_020.0
+h01 = wp.mixture_shape(1.0, 2.8320442652458593, 21.2, 54.1)
+r = np.linspace(0, 1500, 1_500_001)
+mass = np.cumsum(h01(r) * r)
+half = float(r[np.searchsorted(mass, mass[-1] / 2)])
+sigma = half / math.sqrt(2 * math.log(2))
+share = 2 * math.pi * RHO / 1e6 * (h01(r) * r).sum() / h01(np.zeros(1))[0] * (r[1] - r[0])
+sigma2 = math.sqrt(share / (2 * math.pi * RHO / 1e6))
+KERNELS = {"H01": h01, "plain": lambda d: np.exp(-(d**2) / (2 * sigma**2)), "plain690": lambda d: np.exp(-(d**2) / (2 * sigma2**2))}
+print(json.dumps({"half_mass_radius_um": round(half, 1), "plain_sigma_um": round(sigma, 1), "units_sharing_the_reach": round(share), "plain690_sigma_um": round(sigma2, 1), "units_inside_half_mass": round(RHO * math.pi * (half / 1000) ** 2)}))
+
+conn = np.array(wp.CONN_PROB)
+def batch(seed, k):
+    u = place_labeled(9, unit_ids=range(9), region="cortex", site=(0.5 / 14, 1.5 / 4), problem_id="p", batch_id=k, seed=seed * 1000 + k,
+                      centre_um=(0.0, 0.0), density_per_mm2=DENSITY_ASSUMED_PER_MM2, roles=("E",) * 9)
+    return wp.xy(u), np.array([wp.population(v["layer"], v["sign"]) for v in u])
+rows = {(k, a): [] for k in KERNELS for a in ("as placed", "shuffled")}
+for seed in range(10500, 10532):
+    parts = [batch(seed, k) for k in range(23)]
+    old, lay = np.vstack([p for p, _ in parts[:22]]), np.concatenate([l for _, l in parts[:22]])
+    new, nl = parts[22]
+    perm = np.random.default_rng(seed).permutation(198)
+    for k, shape in KERNELS.items():
+        for a, pos in (("as placed", old), ("shuffled", old[perm])):
+            w = shape(np.hypot(*(new[:, None] - pos[None]).transpose(2, 0, 1))) * conn[nl][:, lay]
+            rows[k, a].append(float((w[:, :99].sum(1) / w.sum(1)).mean()))
+for (k, a), v in rows.items():
+    print(json.dumps({"part": 1, "kernel": k, "positions": a, "share_on_the_useful_problem": round(np.mean(v), 4), "sd_between_brains": round(np.std(v, ddof=1), 4)}))
+for n in (198, 1000, 4000, 16000, 64000):
+    d = np.sqrt((np.arange(n) + 0.5) / n) * math.sqrt(n / RHO / math.pi) * 1000  # equal-area rings, nearest first
+    for m in (8, 99):
+        s = {k: round(float(f(d[:m]).sum() / f(d).sum()), 4) for k, f in KERNELS.items()}
+        print(json.dumps({"part": 2, "units": n, "problems_of_99": round(n / 99), "m": m, "no map": round(m / n, 4), **s, "H01 / no map": round(s["H01"] * n / m, 2)}))

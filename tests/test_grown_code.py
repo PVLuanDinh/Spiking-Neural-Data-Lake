@@ -361,3 +361,196 @@ def test_column_latencies_do_not_depend_on_the_callers_unit_order_down_to_the_by
     base = json.dumps(column_latencies(units, ranks, TAU, 1 / 3))
     for perm in (units[::-1], units[2:] + units[:2], [units[1], units[3], units[0], units[2]]):
         assert json.dumps(column_latencies(perm, ranks, TAU, 1 / 3)) == base
+
+
+def test_kept_latencies_is_latencies_bit_for_bit():
+    """`kept_latencies` shares one PSP table between the units (2026-12-28); `latencies` stays the
+    rule (and the capacity table is pinned to it)."""
+    import random
+
+    from snn_data_lake.growth.grown_code import GrownUnit, kept_latencies, latencies
+
+    rng, fired = random.Random(5), 0
+    for _ in range(200):
+        n = rng.choice([1, 16, 52])
+        units = tuple(
+            GrownUnit(
+                i,
+                tuple(
+                    rng.choice([0.0, rng.gauss(0, 1)]) for _ in range(n + rng.choice([-1, 0, 2]))
+                ),
+                rng.uniform(-0.1, 3),
+                rng.choice([1, 3, 12]),
+                1,
+                (0.0,),
+                rng.random() > 0.1,
+            )
+            for i in rng.sample(range(60), 12)
+        )
+        ranks = [rng.randint(0, 14) for _ in range(n)]
+        arrivals = {i: [(rng.uniform(-9, 8), rng.gauss(0, 1)) for _ in range(3)] for i in range(30)}
+        for afferents in (None, {}, arrivals):
+            one_by_one = latencies(units, ranks, 10.0, afferents=afferents)
+            assert kept_latencies(units, ranks, 10.0, afferents=afferents) == one_by_one
+            fired += sum(t is not None for t in one_by_one)
+    assert fired > 500
+
+
+def _word_units(texts, sets, copies=1):
+    """The units growth makes (`column_unit`): one for each set of word places in each text."""
+    from dataclasses import replace
+
+    from snn_data_lake.growth.growth_loop import column_unit
+    from snn_data_lake.readout import inseparable_problem as ip
+
+    made = []
+    for text in texts:
+        ranks = ip.ranks(text)
+        lines = sorted(range(len(ranks)), key=ranks.__getitem__)[: len(text.split())]
+        made += [column_unit([lines[j] for j in s], ranks, 0, 1, 1) for s in sets]
+    return tuple(replace(u, unit_id=i) for i, u in enumerate(made * copies))
+
+
+def test_the_word_index_changes_no_latency_bit_for_bit(monkeypatch):
+    """Row G11: any weights, thresholds met to the last bit, equal ranks, arrivals, silence."""
+    import random
+    from dataclasses import replace
+
+    from snn_data_lake.growth import grown_code as gc
+
+    monkeypatch.setattr(gc, "WORD_INDEX", True)
+    rng, fired, left_out = random.Random(7), 0, 0
+    for turn in range(400):
+        n = rng.choice([1, 6, 20])
+        few = rng.random() < 0.7
+        ranks = rng.sample(range(n), n) if turn % 4 else [rng.randint(0, 14) for _ in range(n)]
+        units = []
+        for i in rng.sample(range(60), 12):
+            weight = rng.choice([lambda: 1.0, lambda: rng.gauss(0, 1), lambda: rng.random()])
+            on = set(rng.sample(range(n), min(n, rng.randint(1, 5) if few else n)))
+            w = tuple(weight() if k in on else 0.0 for k in range(n + rng.choice([-1, 0, 2])))
+            u = gc.GrownUnit(
+                i, w, rng.uniform(-0.1, 3), rng.choice([1, 3, 12]), 1, (0.0,), rng.random() > 0.1
+            )
+            if rng.random() < 0.5:  # its threshold is a drive it really gets, to the last bit
+                u = replace(u, threshold=gc._drive(u, ranks, 10.0, rng.randint(1, u.window)))
+            units.append(u)
+        units = tuple(units)
+        arrivals = {i: [(rng.uniform(-9, 8), rng.gauss(0, 1))] for i in range(0, 60, 7)}
+        for afferents in (None, {}, arrivals):
+            one_by_one = gc.latencies(units, ranks, 10.0, afferents=afferents)
+            assert gc.kept_latencies(units, ranks, 10.0, afferents=afferents) == one_by_one
+            fired += sum(t is not None for t in one_by_one)
+        _, *index = gc._word_index(units, 10.0)
+        left_out += 12 - len(gc._within_reach(*index, ranks, 12, None))
+    assert fired > 500 and left_out > 500
+
+
+@pytest.mark.parametrize("threshold", [0.0, -1.0, float("nan"), float("inf")])
+def test_a_unit_of_which_nothing_can_be_said_is_always_looked_at(threshold):
+    from snn_data_lake.growth import grown_code as gc
+
+    unit = gc.GrownUnit(4, (1.0, 0.0), threshold, 3, 1, (0.0,))
+    _, *index = gc._word_index((unit,), 10.0)
+    assert set(gc._within_reach(*index, [9, 8], 3, None)) == {0}
+
+
+def test_only_units_whose_words_are_all_present_are_worked_out(monkeypatch):
+    """Row G11: and units for other words cost a read nothing."""
+    import itertools
+
+    from snn_data_lake.growth import grown_code as gc
+    from snn_data_lake.readout import inseparable_problem as ip
+
+    texts = ["act ape arc", "act bed cup", "dog ape cup"]
+    sets = [c for k in (1, 2, 3) for c in itertools.combinations(range(3), k)]
+    units = _word_units(texts, sets)
+    ranks, tau = ip.ranks(texts[0]), 8.0
+    words = {k for k, r in enumerate(ranks) if r < 3}
+
+    def near(us):
+        _, *index = gc._word_index(us, tau)
+        return gc._within_reach(*index, ranks, 3, None)
+
+    want = {n for n, u in enumerate(units) if {k for k, w in enumerate(u.w_in) if w} <= words}
+    assert near(units) == want and len(want) < len(units)
+    others = _word_units(["fig gum hen", "ink jam kit"], sets, copies=40)
+    assert not words & {k for u in others for k, w in enumerate(u.w_in) if w}
+    assert near(units + tuple(gc.replace(u, unit_id=u.unit_id + 100) for u in others)) == want
+
+
+def test_the_word_index_is_off_and_every_unit_puts_it_aside(monkeypatch):
+    from snn_data_lake.growth import grown_code as gc
+
+    assert gc.WORD_INDEX is False
+    units, asked = (gc.GrownUnit(0, (1.0, 0.0), 0.4, 3, 1, (0.0,)),), []
+    real = gc._within_reach
+    monkeypatch.setattr(gc, "_within_reach", lambda *a: asked.append(1) or real(*a))
+    monkeypatch.setattr(gc, "_QUIET", [])
+    want = gc.kept_latencies(units, [0, 1], 8.0)
+    assert not asked
+    gc._QUIET.clear()
+    monkeypatch.setattr(gc, "WORD_INDEX", True)
+    assert gc.kept_latencies(units, [0, 1], 8.0) == want and len(asked) == 1
+    kept = list(gc._QUIET)
+    with gc.every_unit():
+        assert not gc._QUIET  # an answer kept from the index is not taken either
+        assert gc.kept_latencies(units, [0, 1], 8.0) == want
+    assert len(asked) == 1 and gc.WORD_INDEX is True and gc._QUIET == kept
+
+
+def test_kept_latencies_times_a_text_once_for_a_tuple_of_units_and_answers_as_before(monkeypatch):
+    """With no arrival on its way the answer depends on (units, ranks, tau) alone (2026-12-28)."""
+    from snn_data_lake.growth import grown_code as gc
+
+    asked, slow = [], gc._latencies
+    monkeypatch.setattr(gc, "_latencies", lambda *a: asked.append(1) or slow(*a))
+    monkeypatch.setattr(gc, "_QUIET", [])
+    monkeypatch.setattr(gc, "_QUIET_ENTRIES", 6)
+    units = tuple(gc.GrownUnit(i, (1.0, 0.5 * i), 0.4, 3, 1, (0.0,)) for i in range(3))
+    other, late = units[:2], gc.GrownUnit(0, (1.0, 0.0), 0.4, 3, 1, (0.0,), False)
+    arrives = {0: [(0.0, 5.0)]}
+
+    def ask(us, ranks, tau=8.0, **kw):
+        n, got = len(asked), gc.kept_latencies(us, ranks, tau, **kw)
+        assert got == gc.latencies(us, ranks, tau, **kw)
+        got.append("the caller's own list")
+        return len(asked) - n
+
+    assert [ask(units, [0, 1]), ask(units, (0, 1)), ask(units, [0, 1], afferents={0: []})] == [
+        1,
+        0,
+        0,
+    ]
+    assert ask(units, [0, 1], 9.0) == 1  # another tau
+    assert ask(units, [0, 1], afferents=arrives) == ask(units, [0, 1], afferents=arrives) == 1
+    assert ask((late, *units[1:]), [0, 1]) == ask(other, [0, 1]) == 1  # other units
+    assert ask([*units], [0, 1]) == ask([*units], [0, 1]) == 1  # a list can change: never kept
+    assert [ask(other, r) for r in ([0, 1], [1, 0], [1, 1], [0, 0], [0, 0])] == [0, 1, 1, 1, 0]
+    sizes = [len(texts) * len(key[0]) for key, texts in gc._QUIET]
+    assert len(sizes) == 2 and max(sizes) <= 6  # texts times units
+
+
+def test_a_return_port_checks_a_population_once_and_refuses_a_changed_one(monkeypatch):
+    from dataclasses import replace
+
+    from snn_data_lake.growth import grown_code as gc
+
+    units = tuple(gc.GrownUnit(i, (1.0, 0.5), 0.4, 3, 1, (0.0,)) for i in range(3))
+    born = [
+        (u.unit_id, {"w_in": [1.0, 0.5], "sign": 1, "threshold": 0.4, "window": 3}) for u in units
+    ]
+    port = object.__new__(gc.GrownReturnPort)
+    port._learned = type("Half", (), {"factory": {"targets": [0, 1, 2], "birth_rows": born}})()
+    checked, slow = [], gc._check_unit
+    monkeypatch.setattr(gc, "_check_unit", lambda *a: checked.append(1) or slow(*a))
+    monkeypatch.setattr(gc, "_CHECKED", [])
+    first = port.validate_population(units)
+    first.clear()  # the caller's own dict
+    assert port.validate_population(units) == {u.unit_id: u for u in units} and len(checked) == 3
+    for bad in (units[:2], (replace(units[0], threshold=0.5), *units[1:]), [*units[:2]]):
+        with pytest.raises(ValueError, match="target"):
+            port.validate_population(bad)
+    port.factory["targets"].append(3)  # the port was bound to one more unit
+    with pytest.raises(ValueError, match="target membership"):
+        port.validate_population(units)

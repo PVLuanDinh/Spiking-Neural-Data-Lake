@@ -1,0 +1,25 @@
+mixed             cue      lessons' words  400: 0.504 -> 0.504   1600: 0.502 -> 0.509  worst +0.016 ok (near guessing, not counted)
+mixed             cue      new words       400: 0.502 -> 0.492   1600: 0.499 -> 0.500  worst +0.008 ok (near guessing, not counted)
+mixed             combine  lessons' words  400: 0.503 -> 0.501   1600: 0.497 -> 0.501  worst +0.013 ok (near guessing, not counted)
+mixed             combine  new words       400: 0.501 -> 0.505   1600: 0.502 -> 0.505  worst +0.009 ok (near guessing, not counted)
+mixed             last     lessons' words  400: 0.139 -> 0.166   1600: 0.220 -> 0.239  worst +0.038 ok
+mixed             last     new words       400: 0.150 -> 0.169   1600: 0.210 -> 0.225  worst +0.032 ok
+one 8-32          cue                      400: 0.499 -> 0.501   1600: 0.499 -> 0.499  worst +0.006 ok (near guessing, not counted)
+one 8-32          combine                  400: 0.502 -> 0.502   1600: 0.501 -> 0.500  worst +0.004 ok (near guessing, not counted)
+one 8-32          last                     400: 0.138 -> 0.168   1600: 0.202 -> 0.219  worst +0.034 ok
+one 1-8           cue                      400: 0.436 -> 0.436   1600: 0.416 -> 0.410  worst +0.006 ok (near guessing, not counted)
+one 1-8           combine                  400: 0.479 -> 0.485   1600: 0.463 -> 0.462  worst +0.009 ok (near guessing, not counted)
+one 1-8           last                     400: 0.127 -> 0.137   1600: 0.204 -> 0.208  worst +0.016 ok
+two 4             first                    400: 0.404 -> 0.393   1600: 0.410 -> 0.390  worst -0.010 ok (near guessing, not counted)
+two 4             second                   400: 0.419 -> 0.411   1600: 0.417 -> 0.404  worst -0.002 ok (near guessing, not counted)
+two 4             combine                  400: 0.470 -> 0.461   1600: 0.475 -> 0.459  worst -0.009 ok (near guessing, not counted)
+mixed, all words  cue                      400: 0.501 -> 0.498   1600: 0.502 -> 0.501  worst +0.006 ok (near guessing, not counted)
+mixed, all words  combine                  400: 0.503 -> 0.503   1600: 0.501 -> 0.498  worst +0.001 ok (near guessing, not counted)
+mixed, all words  last                     400: 0.146 -> 0.161   1600: 0.209 -> 0.211  worst +0.019 ok
+order             xor                      400: 0.099 -> 0.099   1600: 0.151 -> 0.151  worst +0.000 same spikes
+order             twin                     400: 0.026 -> 0.026   1600: 0.036 -> 0.036  worst +0.000 same spikes
+single            p                        400: 0.000 -> 0.000   1600: 0.000 -> 0.000  worst +0.000 same spikes
+single            p xor q                  400: 0.000 -> 0.000   1600: 0.000 -> 0.000  worst +0.000 same spikes
+texts without a spike, all seeds: {'today, mixed': 0, 'quarter, mixed': 0, 'today, one 8-32': 0, 'quarter, one 8-32': 0, 'today, one 1-8': 0, 'quarter, one 1-8': 0, 'today, two 4': 0, 'quarter, two 4': 0, 'today, mixed, all words': 0, 'quarter, mixed, all words': 0, 'today, order': 0, 'today, single': 0}
+counted multi-sentence problems: 5
+NO HARM SEEN

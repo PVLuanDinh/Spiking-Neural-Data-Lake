@@ -672,6 +672,20 @@ def _draw_row(rng, n, k, bound, signs):
     return pre_row, w_row
 
 
+def _restored_entries(unit, pre, joined, left):
+    """The [row, slot, source] entries a leave of `unit` gives back (plan_leave and rebuild_joins)."""
+    restored = []
+    for (i, c), target in sorted(joined[unit].items()):
+        if int(pre[i, c]) != unit:
+            continue  # a later join holds the entry; its own leave restores it
+        # past units that left, as far as each took the entry by its own join; a left unit
+        # that holds the entry another way (drawn in a later unit's own row) ends the walk
+        while target in left and (i, c) in joined[target]:
+            target = joined[target][(i, c)]
+        restored.append([i, c, int(target)])
+    return restored
+
+
 def _coin_cells(rng, matched, chance):
     """The coin after row N: every sign-matched entry (`matched`, n x k), rows then slots in order,
     moves with probability `chance`, one rng.random() each. draw_join and rebuild_joins. Drawn as
@@ -1065,6 +1079,11 @@ ROOT_WRITERS = {
     ),
     "reservoir/recurrent_pool.py::check_window_zero": "a red on its own throwaway pools",
     "growth/feed_readout.py::pool_arm": "throwaway arm copies, never the brain's pool",
+    "instruments/g9_wiring_freeze.py::check_planted": (
+        "G9 arm A11's planted check on a throwaway home: scales one w_in row and puts it back in a "
+        "finally; the sums are not restarted, right only because nothing joins, saves or checks the "
+        "root in between"
+    ),
 }
 
 
@@ -1783,11 +1802,11 @@ class KernelLsmPool(LsmPool):
         n, k = self.n, self.pre.shape[1]
         return n * k / ((n + 1) * matched)
 
-    def join(self, sign, join_seed, encoder_row=None):
+    def join(self, sign, join_seed, encoder_row=None, *, coin):
         """Draw the join that makes unit N = self.n and apply it; returns the applied journal row."""
-        return self.apply_join(self.draw_join(sign, join_seed, encoder_row))
+        return self.apply_join(self.draw_join(sign, join_seed, encoder_row, coin=coin))
 
-    def draw_join(self, sign, join_seed, encoder_row=None, *, coin=True):
+    def draw_join(self, sign, join_seed, encoder_row=None, *, coin):
         """The join row that makes unit N = self.n, drawn from the declared join stream and never
         applied (apply_join's input; a caller journals it first). Row N first (B1): k pairs
         (randrange(N+1), uniform(-w, w)), an entry whose pre is a signed unit (self included)
@@ -1797,7 +1816,8 @@ class KernelLsmPool(LsmPool):
         No cap: N is any size; the pace is the caller's (GrowthLoop's admission, P4d budget).
         `coin=False` (C+D 2026-12-11, the live caller's rule): the coin is not tossed, so no old
         entry moves and no existing unit's entry points at unit N (it still takes its own k drawn
-        inputs, row N); row N is drawn exactly as with the coin (it comes first from the stream)."""
+        inputs, row N); row N is drawn exactly as with the coin (it comes first from the stream).
+        `coin` has no default (2026-12-29): the coin is a dev arm, so whoever tosses it says so."""
         sign = _dale(sign)
         bound = self.config.get("w")
         if bound is None:
@@ -2026,15 +2046,7 @@ class KernelLsmPool(LsmPool):
         a v2-joined unit of this pool, or one that already left."""
         if unit not in self._joined or unit in self._left:
             raise ValueError(f"REFUSED: unit {unit} is not a joined unit that can leave")
-        restored = []
-        for (i, c), target in sorted(self._joined[unit].items()):
-            if int(self.pre[i, c]) != unit:
-                continue  # a later join holds the entry; its own leave restores it
-            # past units that left, as far as each took the entry by its own join; a left unit
-            # that holds the entry another way (drawn in a later unit's own row) ends the walk
-            while target in self._left and (i, c) in self._joined[target]:
-                target = self._joined[target][(i, c)]
-            restored.append([i, c, int(target)])
+        restored = _restored_entries(unit, self.pre, self._joined, self._left)
         plan = {"schema": LEAVE_SCHEMA, "n": self.n, "unit": int(unit), "restored": restored}
         if self._self_w is not None:  # autapse pools only: a pool without keeps PR 31's row shape
             plan.update(self._leave_self_charge(unit))
@@ -2311,7 +2323,7 @@ class KernelLsmPool(LsmPool):
             )
         return rest, last
 
-    def rebuild_joins(self, rows):
+    def rebuild_joins(self, rows, leaves=()):
         """A restart's one-pass rebuild from a record's own join rows (G11
         RESTART-CHECKPOINT-ROW-1214 "design (c)", 2026-12-16): on this freshly born pool, every
         row is checked against its own join seed and written straight into arrays of the final
@@ -2336,7 +2348,13 @@ class KernelLsmPool(LsmPool):
         un-matched-scales pool with no autapse self-weights, every row a v2 LIF row (no other
         `model`); `eligible(rows)` says so, and brain._replay_record_joins replays the rest row by
         row. REFUSED by name, before any write: a pool or row that is not eligible, or any check
-        above. Returns the applied rows (what `self.joins` now holds)."""
+        above. Returns the applied rows (what `self.joins` now holds).
+
+        `leaves` (2026-12-28): the record's leave rows in order, each placed by its `n` after the join
+        that makes that size, checked as apply_leave checks it (the entries given back, and
+        `rows_touched` when journaled) and written to the same arrays. The last row's params check is
+        then the last structure row's, a leave's when one follows the last join; the leaves before
+        it keep their journaled `params` unchecked, as the joins between do."""
         reason = self.rebuild_ineligible(rows)
         if reason:
             raise ValueError(f"REFUSED: one-pass rebuild: {reason}")
@@ -2348,8 +2366,9 @@ class KernelLsmPool(LsmPool):
         enc = []
         count = {1: int(np.count_nonzero(self.w > 0)), -1: int(np.count_nonzero(self.w < 0))}
         joined, unit_ids, applied = {}, {}, []
+        pending, left = list(leaves), set()
         for j, row in enumerate(rows):
-            n = n0 + j
+            n, last = n0 + j, row
             if row["n"] != n or type(row["n"]) is not int:
                 raise ValueError(f"REFUSED: join row {j} makes unit {row['n']}, this pool's is {n}")
             sign = _dale(row["sign"])
@@ -2410,12 +2429,35 @@ class KernelLsmPool(LsmPool):
                 got = self.params_fingerprint(self._compile(first["pre"], first["w"]), first)
                 if row["params"] != got or type(row["params"]) is not int:
                     raise ValueError("REFUSED: the first join row makes other params than its own")
+            while pending and pending[0].get("n") == n + 1:
+                leave = last = pending.pop(0)
+                unit = leave["unit"]
+                if unit not in joined or unit in left:
+                    raise ValueError(f"REFUSED: unit {unit} is not a joined unit that can leave")
+                back = _restored_entries(unit, pre, joined, left)
+                if leave["restored"] != back:
+                    raise ValueError("REFUSED: the leave row is not the plan the pool's joins make")
+                touched = sorted({i for i, _c, _t in back} | {unit})
+                if "rows_touched" in leave and leave["rows_touched"] != touched:
+                    raise ValueError("REFUSED: the leave row's rows_touched are not its rows")
+                for i, c, target in back:
+                    pre[i, c] = target
+                count[1] -= int(np.count_nonzero(w[unit] > 0))
+                count[-1] -= int(np.count_nonzero(w[unit] < 0))
+                w[unit] = 0.0
+                if enc:
+                    enc[unit - n0] = np.zeros(N_IN)
+                left.add(unit)
+        if pending:
+            raise ValueError(
+                f"REFUSED: a leave row for N = {pending[0].get('n')!r} has no place among its join rows"
+            )
         syn = self._compile(pre, w)  # staged: a refusal writes nothing
         params = {"pre": pre, "w": w}
         if self._slow is not None:  # as apply_join stages it (PR 150)
             params["unit_decay"] = self._decay_vector(n_end)
         staged = self.params_fingerprint(syn, params)
-        if rows[-1]["params"] != staged or type(rows[-1]["params"]) is not int:
+        if last["params"] != staged or type(last["params"]) is not int:
             raise ValueError("REFUSED: the rebuilt pool makes other params than the last row's")
         lif = np.uint8(self._spec.registry_names.index("lif"))
         self.pre, self.w, self.n, self._signs = pre, w, n_end, signs
@@ -2424,6 +2466,8 @@ class KernelLsmPool(LsmPool):
             self.w_in = np.concatenate([self.w_in, np.array(enc).reshape(-1, N_IN)])
         self._joined.update(joined)
         self._unit_ids.update(unit_ids)
+        self._left = left
+        self._left_idx = np.array(sorted(left), dtype=np.int64)
         self._syn = syn
         self._start()
         self._restart_root()
@@ -2432,6 +2476,7 @@ class KernelLsmPool(LsmPool):
         for row in applied:  # the per-row replay writes boundary = its checked params
             row["boundary"] = None if self.boundary is None else row["params"]
         self.joins = copy.deepcopy(applied)
+        self.leaves = copy.deepcopy(list(leaves))
         return copy.deepcopy(applied)
 
     def rebuild_ineligible(self, rows):

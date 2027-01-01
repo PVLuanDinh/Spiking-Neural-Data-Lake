@@ -567,6 +567,34 @@ def test_a_trial_op_that_moves_the_chat_learner_is_void():
         assert brain._r2_fault is not None and brain._g9_trial is None
 
 
+@pytest.mark.pool
+def test_the_chat_digest_sees_every_small_change_and_makes_no_text_of_a_saved_problem(monkeypatch):
+    """A trial takes this digest twice for every lesson, so it must stay quick with many solved
+    problems; it must also still see one changed number, sign of zero or type in any of them."""
+    with _private_brain() as (brain, _):
+        _bind(brain)
+        carrier = brain.brain._ixn._g9_carriers["ii.xor"]
+        carrier["probe"] = {"w": [0.5, 0.0], "n": 1}
+        before = brain._g9_chat_digest()
+        assert brain._g9_chat_digest() == before
+        for place, value in ((0, 0.5 + 2.0**-53), (1, -0.0), (1, 0), (1, "0.0")):
+            old = carrier["probe"]["w"][place]
+            carrier["probe"]["w"][place] = value
+            assert brain._g9_chat_digest() != before
+            carrier["probe"]["w"][place] = old
+            assert brain._g9_chat_digest() == before
+        carrier["probe"]["n"] = (
+            object()
+        )  # marshal refuses it: the text of its repr is taken, as before
+        odd = brain._g9_chat_digest()
+        carrier["probe"]["n"] = 1
+        assert odd != before == brain._g9_chat_digest()
+        real, texts = json.dumps, []
+        monkeypatch.setattr(json, "dumps", lambda x, **kw: texts.append(x) or real(x, **kw))
+        brain._g9_chat_digest()
+        assert not any(isinstance(x, dict) and "probe" in x for x in texts)
+
+
 def _commit_after(ticks, plant=None):
     with _private_brain() as (brain, _):
         _, _, actor = _bind(brain)
@@ -851,7 +879,8 @@ def test_a_lockless_boot_refuses_every_posed_op_until_the_bracket_is_abandoned()
 def test_every_common_writer_caller_holds_the_r2_lock():
     """Fold 2026-12-06 (B, C): `_g9_bracket_own` is a plain instance flag, safe only while every
     caller of `_append_learner_event` holds `_r2_lock`. A static census: the callers are exactly
-    these, and each takes the lock itself except `_g9_mark_append`, whose callers hold it."""
+    these, and each takes the lock itself except `_g9_mark_append` and `_g9_core_bracket`, whose
+    callers hold it."""
     import ast
     from pathlib import Path
 
@@ -873,7 +902,9 @@ def test_every_common_writer_caller_holds_the_r2_lock():
             withs = [i for n in ast.walk(f) if isinstance(n, ast.With) for i in n.items]
             found[f.name] = any("lock" in ast.unparse(i.context_expr) for i in withs)
     assert found == {
+        "_g9_core_bracket": False,  # STEP-3: called by `_g9_trial_commit` alone, under the lock
         "_g9_door": True,
+        "_g9_live_core": True,  # STEP-2-r2: the rows of an attempt the training core taught
         "_g9_mark_append": False,
         "_journal_recruit": True,  # PR 55: the vision/audio write-ahead recruit row
         "_record_percept": True,

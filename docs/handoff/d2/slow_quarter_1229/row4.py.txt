@@ -1,0 +1,101 @@
+"""D2/G5 registered read: today's reservoir against the slow quarter, read from rest, on fresh seeds. Offline, no brain.
+row4.py check SEED | run SEED OUT.json | practice SEED OUT.json     (see PLAN-quarter-1229.md)"""
+import json, sys, time
+import numpy as np
+import look3 as K
+
+SEEDS = tuple(range(261746, 261794))  # the keeper's 48 fresh seeds, board line 300
+USED = K.SEEDS  # practice only
+L, e1 = K.L, K.e1
+STEPS, EVENTS = 4800, (20, 60, 80, 160)  # sound-like steps; cut into events of 20, 60, 80 or 160 steps, each read from rest
+
+
+def memory(X, ys, event=None):
+    """e1.capacity (delays 1 to 5, linear, trained on the first half) on the steps whose delayed input lies in the same event."""
+    half, F, total = len(ys) // 2, np.hstack([X.astype(float), np.ones((len(ys), 1))]), 0.0
+    t = np.arange(len(ys))
+    for d in range(1, e1.DELAYS + 1):
+        ok = t >= d if event is None else t % event >= d
+        tr, te = t[ok & (t < half)], t[ok & (t >= half + d)]
+        A = F[tr].T @ F[tr] + e1.RIDGE * np.eye(F.shape[1])
+        for j in range(ys.shape[1]):
+            guess = F[te] @ np.linalg.solve(A, F[tr].T @ ys[tr - d, j])
+            r = np.corrcoef(guess, ys[te - d, j])[0, 1] if guess.std() > 0 else 0.0
+            total += float(r * r) if np.isfinite(r) else 0.0
+    return total
+
+
+def events(p, x, event):
+    """The stream cut into events of `event` steps, each from rest, side by side -> (charge, spikes) at every step"""
+    q = 2.0**p.frac_bits
+    W = np.zeros((256, 256), np.float32)
+    np.add.at(W, (p.pre.ravel(), np.repeat(np.arange(256), p.pre.shape[1])), np.rint(p.w.ravel() * q))
+    ext = np.rint(float(p.g) * x * q).reshape(-1, event, 256)
+    lam = np.float32(p.config["lambda"]) if p.unit_decay is None else p.unit_decay
+    v, s = np.zeros((len(ext), 256), np.float32), np.zeros((len(ext), 256), np.float32)
+    V, F = np.zeros(ext.shape, np.float32), np.zeros(ext.shape, bool)
+    for k in range(event):
+        v = v * lam + ((ext[:, k] + s @ W) / q).astype(np.float32)
+        f = v >= np.float32(1.0)
+        v[f] = 0.0
+        s = f.astype(np.float32)
+        V[:, k], F[:, k] = v, f
+    return V.reshape(-1, 256), F.reshape(-1, 256)
+
+
+def sound(pools, S):
+    out = {w: {} for w in pools}
+    for kind in ("rank1", "multi"):
+        x, ys, _, _ = e1.stream(S, kind, STEPS)
+        x, ys = np.array(x), np.array(ys)
+        V, F, _ = K.play(list(pools.values()), x, range(STEPS), range(STEPS))
+        for j, (w, p) in enumerate(pools.items()):
+            out[w][kind] = {}
+            for event in EVENTS:
+                v, f = events(p, x, event)
+                out[w][kind].update({f"rest {event}, charge": memory(v, ys, event), f"rest {event}, spikes": memory(f, ys, event)})
+            out[w][kind] |= {"one stream, charge": memory(V[:, j], ys),
+                            "one stream, spikes": memory(F[:, j], ys), "one stream, spikes, 600": e1.capacity(F[:600, j], ys[:600])}
+    return out
+
+
+def check(S):
+    """No score is printed. The texts and the pools have look3's checks; here the events from rest equal the engine's own pool with its own reset, bit for bit."""
+    K.check(S)
+    x = np.array(e1.stream(S, "multi", 400)[0])
+    for w in ("today", "quarter"):
+        p = L.pool(S, w)
+        for event in EVENTS:
+            n = 400 // event * event
+            V, F = events(p, x[:n], event)
+            for t in range(n):
+                if t % event == 0:
+                    p.reset_carriers()
+                    p.count = 0
+                fired = p.step(x[t]) > 0
+                assert np.array_equal(fired, F[t]) and np.array_equal(np.array(p.carriers()["v"], float), V[t]), (w, event, t)
+    ys = np.random.default_rng(S).random((600, 2))
+    X = np.random.default_rng(S + 1).random((600, 256)) > 0.8
+    assert abs(memory(X, ys) - e1.capacity(X, ys)) < 1e-9, "the memory measure is the old one when nothing is cut"
+    print("CHECK row4 ok", S)
+
+
+def main():
+    what, S = sys.argv[1], int(sys.argv[2])
+    assert S in (SEEDS if what == "run" else USED), "a fresh seed is only ever run once, by the frozen program"
+    if what == "check":
+        return check(S)
+    t0 = time.process_time()
+    pools = {w: L.pool(S, w) for w in ("today", "quarter")}
+    row = {"seed": S, "sound": sound(pools, S), "rest": {w: {} for w in pools}}
+    for n, (text, ys) in K.from_rest(S).items():
+        for w, p in pools.items():
+            row["rest"][w][n] = L.wrong(L.charges(p, text, 0, S)[0], ys)
+    row["cpu"] = time.process_time() - t0
+    with open(sys.argv[3], "x") as f:
+        json.dump(row, f)
+    print("done", S, round(row["cpu"]))
+
+
+if __name__ == "__main__":
+    main()

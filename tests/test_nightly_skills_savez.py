@@ -31,7 +31,7 @@ def _built(monkeypatch, home):
     n._ensure_domains()
     rs = np.random.RandomState(7)
     for i, d in enumerate(n._domains.values()):
-        d.competence, d.visits, d.baseline, d.registered = 0.25 + i / 10, i + 1, 0.1, True
+        d.competence, d.visits, d.registered = 0.25 + i / 10, i + 1, True
         if isinstance(d, ns._NightKB):
             d.model.rng.rand(5)
             d.rng.rand(3)

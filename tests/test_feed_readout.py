@@ -355,7 +355,9 @@ def _joins(ledger):
 def test_joined_unit_leaves_external_feed(tmp_path):
     ledger, batch = _admitted(tmp_path)
     pool, w = _born_pool(), _feed(rp.N, batch)
-    grown, rest, record = join_fed_unit(pool, w, batch, 41, _row(pool), ledger, pool_tag="t")
+    grown, rest, record = join_fed_unit(
+        pool, w, batch, 41, _row(pool), ledger, pool_tag="t", coin=True
+    )
     assert [u.unit_id for u in rest] == [40, 42] and grown.shape == (rp.N + 1, 2)
     assert record["unit_id"] == 41 and record["retired_feed_crc"] == _column_crc(w[:, 1])
     assert record["sign"] == 1 and pool.signs[rp.N] == 1 and pool.n == rp.N + 1
@@ -368,8 +370,10 @@ def test_joined_unit_leaves_external_feed(tmp_path):
 def test_old_feed_columns_never_resampled_at_join(tmp_path):
     ledger, batch = _admitted(tmp_path)
     pool, w = _born_pool(), _feed(rp.N, batch)
-    grown, rest, _ = join_fed_unit(pool, w, batch, 41, _row(pool), ledger, pool_tag="t")
-    grown, rest, _ = join_fed_unit(pool, grown, rest, 42, _row(pool), ledger, pool_tag="t")
+    grown, rest, _ = join_fed_unit(pool, w, batch, 41, _row(pool), ledger, pool_tag="t", coin=True)
+    grown, rest, _ = join_fed_unit(
+        pool, grown, rest, 42, _row(pool), ledger, pool_tag="t", coin=True
+    )
     assert [u.unit_id for u in rest] == [40] and grown.shape == (rp.N + 2, 1)
     assert np.array_equal(grown[: rp.N, 0], w[:, 0])  # the kept column, bit for bit
     assert not np.any(grown[rp.N :])  # the joined units' rows are zero, never drawn
@@ -383,19 +387,23 @@ def test_a_join_follows_only_from_the_admission(tmp_path):
     pool, w = _born_pool(), _feed(rp.N, batch + (stranger,))
     before = pool.params_fingerprint()
     with pytest.raises(ValueError, match="REFUSED"):  # no birth row: never admitted
-        join_fed_unit(pool, w, batch + (stranger,), 99, _row(pool), ledger, pool_tag="t")
+        join_fed_unit(pool, w, batch + (stranger,), 99, _row(pool), ledger, pool_tag="t", coin=True)
     with pytest.raises(ValueError, match="REFUSED"):  # admitted, but not a fed unit here
-        join_fed_unit(pool, _feed(rp.N, batch[:2]), batch[:2], 42, _row(pool), ledger, pool_tag="t")
+        join_fed_unit(
+            pool, _feed(rp.N, batch[:2]), batch[:2], 42, _row(pool), ledger, pool_tag="t", coin=True
+        )
     with pytest.raises(ValueError, match="REFUSED"):  # a feed that does not name the pool's units
-        join_fed_unit(pool, _feed(rp.N - 1, batch), batch, 41, _row(pool), ledger, pool_tag="t")
+        join_fed_unit(
+            pool, _feed(rp.N - 1, batch), batch, 41, _row(pool), ledger, pool_tag="t", coin=True
+        )
     assert not _joins(ledger) and pool.n == rp.N and pool.params_fingerprint() == before
 
 
 def test_restart_rebuilds_grown_pool_from_join_rows(tmp_path):
     ledger, batch = _admitted(tmp_path)
     live, w = _born_pool(), _feed(rp.N, batch)
-    w, rest, _ = join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t")
-    w, rest, _ = join_fed_unit(live, w, rest, 42, _row(live), ledger, pool_tag="t")
+    w, rest, _ = join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t", coin=True)
+    w, rest, _ = join_fed_unit(live, w, rest, 42, _row(live), ledger, pool_tag="t", coin=True)
     restarted, _, _ = rebuild_joined_pool(
         _born_pool(), _feed(rp.N, batch), batch, ledger, pool_tag="t"
     )
@@ -417,8 +425,8 @@ def test_restart_rebuilds_the_feed_handover_from_join_rows(tmp_path):
     drives only as a pool unit, never also as a feed column."""
     ledger, batch = _admitted(tmp_path)
     live, w = _born_pool(), _feed(rp.N, batch)
-    w, rest, _ = join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t")
-    w, rest, _ = join_fed_unit(live, w, rest, 42, _row(live), ledger, pool_tag="t")
+    w, rest, _ = join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t", coin=True)
+    w, rest, _ = join_fed_unit(live, w, rest, 42, _row(live), ledger, pool_tag="t", coin=True)
     born = _feed(rp.N, batch)
     pool, feed, units = rebuild_joined_pool(_born_pool(), born, batch, ledger, pool_tag="t")
     assert pool.n == rp.N + 2 and feed.shape == w.shape == (rp.N + 2, 1)
@@ -441,9 +449,9 @@ def test_each_join_row_journals_the_params_the_join_makes(tmp_path):
     carries the params fingerprint the pool has right after that join, staged before the write."""
     ledger, batch = _admitted(tmp_path)
     live, w = _born_pool(), _feed(rp.N, batch)
-    w, rest, _ = join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t")
+    w, rest, _ = join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t", coin=True)
     after_first = live.params_fingerprint()
-    join_fed_unit(live, w, rest, 42, _row(live), ledger, pool_tag="t")
+    join_fed_unit(live, w, rest, 42, _row(live), ledger, pool_tag="t", coin=True)
     assert [r["params"] for r in _joins(ledger)] == [after_first, live.params_fingerprint()]
     assert live.boundary == live.params_fingerprint()  # the journaled value is the re-boundary
 
@@ -453,7 +461,7 @@ def test_a_diverging_rebuild_is_refused_by_the_journaled_params(tmp_path):
     fingerprint is P-independent, so a rebuild at another partition count still passes."""
     ledger, batch = _admitted(tmp_path)
     live = _born_pool()
-    join_fed_unit(live, _feed(rp.N, batch), batch, 40, _row(live), ledger, pool_tag="t")
+    join_fed_unit(live, _feed(rp.N, batch), batch, 40, _row(live), ledger, pool_tag="t", coin=True)
     # the control: another P rebuilds the same pool, so the check is not over-strict
     same, _, _ = rebuild_joined_pool(
         _born_twin(p_parts=live.p_parts + 1), _feed(rp.N, batch), batch, ledger, pool_tag="t"

@@ -1,0 +1,19 @@
+import sys; sys.path.insert(0,'/home/claude/wk')
+import json,numpy as np,read4 as r,row4,collections,copy
+r.selfcheck()
+rows=[json.load(open(f'/home/claude/wk/out4q/{s}.json')) for s in row4.USED]
+old=[json.load(open(f'/home/claude/wk/out4p/{s}.json')) for s in row4.USED]
+print("same as before:",all(a["rest"]==b["rest"] and a["sound"][w][k]["rest 20, charge"]==b["sound"][w][k]["rest, charge"] for a,b in zip(rows,old) for w in b["sound"] for k in ("rank1","multi")))
+for k in("rank1","multi"):
+  for m in rows[0]["sound"]["today"][k]:
+    a,b=(np.array([x["sound"][w][k][m] for x in rows]) for w in("today","quarter")); d=b-a
+    print(k,m,f"{a.mean():.3f} -> {b.mean():.3f} diff {d.mean():+.3f} sd {d.std(ddof=1):.3f} limit {-.1*a.mean():+.3f} less on {(d<0).sum()} of 96")
+rng=np.random.default_rng(1229)
+print(collections.Counter(r.verdict([rows[i] for i in rng.integers(0,96,48)])[0][:90] for _ in range(4000)))
+half=copy.deepcopy(rows)
+for x in half:
+  for st in r.STARTS:
+    q=x["rest"]["quarter"]["mixed"]["cue"][st]["1600"]; t=x["rest"]["today"]["mixed"]["cue"][st]["1600"]
+    x["rest"]["quarter"]["mixed"]["cue"][st]["1600"]=[(a+b)/2 for a,b in zip(q,t)]
+print("half gain",collections.Counter(r.verdict([half[i] for i in rng.integers(0,96,48)])[0][:90] for _ in range(1000)))
+print("core-s per seed",np.mean([x["cpu"] for x in rows]))

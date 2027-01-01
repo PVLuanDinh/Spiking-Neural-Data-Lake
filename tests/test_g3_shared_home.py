@@ -59,9 +59,9 @@ def _script(monkeypatch, loop, plan):
     left, exam = list(plan), type(loop.learner).exam
 
     def scripted(self):
-        size = exam(self)["exam"]
+        asked = exam(self)
         wrong = [] if left.pop(0) == "pass" else [["a text", "GREET", "GOAL"]]
-        return {"exam": size, "wrong": wrong}
+        return {**asked, "wrong": wrong}
 
     monkeypatch.setattr(loop.learner, "exam", scripted.__get__(loop.learner))
     return left
@@ -546,7 +546,7 @@ def test_a_start_killed_before_its_first_lesson_is_not_judged(brain, monkeypatch
     brain = _stopped(brain, monkeypatch, "mid lessons", 3)
     for _ in range(2):
         with monkeypatch.context() as m, pytest.raises(Stop):
-            m.setattr(sh, "pose", lambda *a: (_ for _ in ()).throw(Stop()))
+            m.setattr(sh, "pose", lambda *a, **k: (_ for _ in ()).throw(Stop()))
             sh.teach(brain, ONE, SEED)
         brain = _restarted(brain)
     try:
@@ -665,7 +665,7 @@ def test_a_refusal_after_the_solved_row_never_unsolves_it(brain, monkeypatch, wh
     brain = _restarted(brain)
     try:
         with monkeypatch.context() as m, pytest.raises(LedgerError, match="late"):
-            m.setattr(sh, "pose", lambda *a: (_ for _ in ()).throw(LedgerError("late")))
+            m.setattr(sh, "pose", lambda *a, **k: (_ for _ in ()).throw(LedgerError("late")))
             sh.teach(brain, ONE, SEED)
         assert brain.grower.ledger.ledger(ONE).state == "SOLVED"
         assert sh.teach(brain, ONE, SEED).state == "SOLVED"
@@ -689,6 +689,25 @@ def test_a_second_call_in_the_same_process_after_an_error_writes_nothing(
     assert brain.grower.ledger.ledger(ONE).state == state
 
 
+def test_beside_a_solved_filler_problem_the_next_one_is_refused_with_nothing_written(
+    brain, monkeypatch
+):
+    """Reviewer D: the pose would refuse too, but that ends the problem "brain lost"."""
+    _exams(monkeypatch, {ONE: 4, TWO: 0})
+    assert sh.teach(brain, ONE, SEED).state == "SOLVED"
+    ledger, pid = brain.grower.ledger, "i.S1C0.f16"
+    with monkeypatch.context() as m:  # a home without the mark, once BETA has a value
+        m.setattr(gl.Ledger, "flat_rule", lambda self: None)
+        m.setattr(gl.Ledger, "budget_for", lambda *a, **k: 135)
+        ledger.open_problem(pid, 4)
+        ledger.record_attempt(pid, True)
+        ledger.set_state(pid, "SOLVED")
+    rows = len(list(ledger.events()))
+    with pytest.raises(LedgerError, match="HELD_FILLERS"):
+        sh.teach(brain, TWO, SEED)
+    assert len(list(ledger.events())) == rows and TWO not in ledger.problem_ids()
+
+
 def test_an_unreadable_note_is_no_note(brain, monkeypatch):
     brain = _stopped(brain, monkeypatch, "mid lessons", 3)
     try:
@@ -701,7 +720,7 @@ def test_an_unreadable_note_is_no_note(brain, monkeypatch):
 
 
 def test_a_problem_refused_before_its_first_pose_still_has_a_result(brain, monkeypatch):
-    monkeypatch.setattr(sh, "pose", lambda *a: (_ for _ in ()).throw(LedgerError("no pose")))
+    monkeypatch.setattr(sh, "pose", lambda *a, **k: (_ for _ in ()).throw(LedgerError("no pose")))
     assert sh.teach(brain, ONE, SEED).state == "UNSOLVED"
     assert sh.outcome(brain, ONE)["result"] == "brain lost"
 
@@ -721,9 +740,10 @@ def test_a_problem_refused_before_its_first_pose_still_has_a_result(brain, monke
 )
 def test_which_errors_are_a_crash(brain, monkeypatch, error, cause):
     with monkeypatch.context() as m, pytest.raises(type(error)) as raised:
-        m.setattr(sh, "pose", lambda *a: (_ for _ in ()).throw(error))
+        m.setattr(sh, "pose", lambda *a, **k: (_ for _ in ()).throw(error))
         sh.teach(brain, ONE, SEED)
     assert raised.value is error
+    error.__traceback__ = None  # the error outlives the test: its frames would keep the brain
     brain = _restarted(brain)
     try:
         with monkeypatch.context() as m:
@@ -741,7 +761,7 @@ def test_a_crash_row_that_cannot_be_written_hides_no_error(brain, monkeypatch):
         real(self, row)
 
     monkeypatch.setattr(gl.Ledger, "record_event", no_row)
-    monkeypatch.setattr(sh, "pose", lambda *a: 1 / 0)
+    monkeypatch.setattr(sh, "pose", lambda *a, **k: 1 / 0)
     with pytest.raises(ZeroDivisionError):
         sh.teach(brain, ONE, SEED)
 
@@ -750,12 +770,34 @@ def test_a_refusal_ends_the_problem_by_name_at_once(brain, monkeypatch):
     brain = _stopped(brain, monkeypatch)
     try:
         with monkeypatch.context() as m:
-            m.setattr(sh, "pose", lambda *a: (_ for _ in ()).throw(LedgerError("half a batch")))
+            m.setattr(
+                sh, "pose", lambda *a, **k: (_ for _ in ()).throw(LedgerError("half a batch"))
+            )
             assert sh.teach(brain, ONE, SEED).state == "UNSOLVED"
         assert sh.outcome(brain, ONE)["result"] == "brain lost"
         taught = brain._g9_actors[ONE].teaches
         assert sh.teach(brain, ONE, SEED).state == "UNSOLVED"
         assert brain._g9_actors[ONE].teaches == taught
+    finally:
+        brain.close()
+
+
+def test_beside_a_solved_problem_refused_at_the_restart_a_new_one_is_refused_not_crashed(
+    brain, monkeypatch
+):
+    """Reviewer D: ONE has no reader then. `pose` says so by name; it was a KeyError, so a crash."""
+    from test_g9_posed_actor import _tamper_behaviour
+    from test_r2_replay_hydration import _close_for_restart
+
+    _solve_first(brain, monkeypatch)
+    _close_for_restart(brain)
+    _tamper_behaviour(ONE)
+    brain = gc.make(SEED)
+    try:
+        assert list(brain._g9_refused) == [ONE] and ONE not in brain._g9_actors
+        assert sh.teach(brain, TWO, SEED).state == "UNSOLVED"
+        got = sh.outcome(brain, TWO)
+        assert (got["result"], got["restarts"]) == ("brain lost", [])
     finally:
         brain.close()
 

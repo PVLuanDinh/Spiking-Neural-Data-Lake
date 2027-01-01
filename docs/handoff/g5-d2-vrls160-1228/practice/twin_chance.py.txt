@@ -1,0 +1,28 @@
+# Chance that the shuffled-label twins fail the pooled bar (<0.625 over 8 seeds x 2 parts) by luck alone.
+# ridge form of the reader: f = K (K + 160/N)^-1 ybar, N lessons per text, 4 texts; twin stops early once all 4 are right (up to A attempts)
+import glob,re,numpy as np,collections
+rng=np.random.default_rng(1);KS=[]
+for f in glob.glob("/home/claude/crx/d2b/e*.npz"):
+    d=np.load(f);b=[r.tobytes() for r in d['tx']];top=[k for k,_ in collections.Counter(b).most_common(4)]
+    X=np.array([d['tx'][b.index(k)] for k in top]);Y=[str(d['ty'][b.index(k)]) for k in top];sd=X.std(0);Z=(X-X.mean(0))/(sd+1e-9)*(sd>0)
+    y=np.array([1. if v=="GREET" else -1. for v in Y])
+    # twin truth: the additive split orthogonal to xor with the larger energy
+    c=[np.array(v,float) for v in ([1,1,-1,-1],[1,-1,1,-1],[1,-1,-1,1]) if abs(np.dot(v,y))<4]
+    t=max(c,key=lambda v:((v@Z)**2).sum()); KS.append((Z@Z.T,y,t))
+print(len(KS),"seeds")
+def run(ep,A,n=4000):
+    m=[]
+    for _ in range(n):
+        tot=0
+        for j in rng.choice(len(KS),8,replace=len(KS)<8):
+            K,y,t=KS[j]; s=np.zeros((A,4)); s=(2*rng.binomial(ep,.5,(A,4))-ep).cumsum(0)
+            for truth in (y,t):
+                a=0
+                for k in range(A):
+                    N=ep*(k+1); f=K@np.linalg.solve(K+160/N*np.eye(4),s[k]/N); a=(np.sign(f)==truth).mean()
+                    if a==1: break
+                tot+=a
+        m.append(tot/16)
+    m=np.array(m); return round(m.mean(),3),round((m>=.625).mean(),3)
+for ep in (8,128,2048):
+    print("lessons an attempt",4*ep,"| up to 5 attempts: mean, false fail",run(ep,5),"| one attempt",run(ep,1))

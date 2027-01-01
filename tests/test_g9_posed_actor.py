@@ -522,9 +522,9 @@ def test_a_restored_carrier_continues_like_its_uninterrupted_twin(monkeypatch):
     seen = []
     effect = PosedActor._effect
 
-    def spy(self, value, *, event_id):
+    def spy(self, value, **k):
         seen.append(copy.deepcopy(value))
-        return effect(self, value, event_id=event_id)
+        return effect(self, value, **k)
 
     monkeypatch.setattr(PosedActor, "_effect", spy)
     with _private_brain() as (brain, _):
@@ -1780,6 +1780,9 @@ def test_every_persisting_brain_caller_is_listed_with_its_campaign_disposition()
         # copy of one saved brain and reads its answers, so run_arm calls void_on_crossing
         s + "instruments/growth_confirm.py": ("true", True),
         s + "instruments/replay_hydration.py": ("true", False),
+        # G6 night-length arms (landing batch 19): run_process() on a scratch home of its own
+        # (require_scratch_home), a second process goes on with the night; no G9 campaign numbers
+        s + "instruments/sleep_length_arms.py": ("env", False),
         s + "instruments/sleep_plasticity_ab.py": ("env", False),
         s + "instruments/sleep_pressure.py": ("env", False),
         s + "instruments/sleep_pruner_census.py": ("env", False),
@@ -2023,7 +2026,16 @@ def _door_flags(tree, owner):
 #: were fixed under ruling X, 2026-12-06: its judged reads are read_v 2 literals, teach a literal.)
 _DOOR_FLAGS_KNOWN = {
     ("instruments/replay_hydration.py", "_g9_apply_source: argument is not a dict literal"): 1,
+    # `_trial_lesson` builds it: its op is always "teach", so no read can hide there
+    ("growth/growth_loop.py", "_g9_trial_apply: argument is not a dict literal"): 1,
 }
+
+
+#: Read literals without read_v 2, pinned by EXACT equality like `_DOOR_FLAGS_KNOWN`: only
+#: `PosedActor.read_pair` (say.back, PR 289).
+#: read_v 2 empties the port, and the second text of a pair must hear the first answer
+#: come back. It clears the port itself before the first text, and journals nothing.
+_READS_WITHOUT_V2_KNOWN = {"readout/posed_problem.py": 1}
 
 
 def test_census_every_in_tree_read_literal_carries_read_v_2():
@@ -2033,12 +2045,18 @@ def test_census_every_in_tree_read_literal_carries_read_v_2():
     import ast
     from pathlib import Path
 
-    src = Path(__file__).resolve().parents[1] / "src"
-    found = bad = 0
+    src = Path(__file__).resolve().parents[1] / "src" / "snn_data_lake"
+    found, bad = 0, {}
     for path in sorted(src.rglob("*.py")):
-        f, b = _reads_without_v2(ast.parse(path.read_text(encoding="utf-8")))
-        found, bad = found + f, bad + b
-    assert found >= 3 and bad == 0, (found, bad)
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        f, b = _reads_without_v2(tree)
+        found += f
+        if b:
+            bad[path.relative_to(src).as_posix()] = b
+        for node in ast.walk(tree):
+            if isinstance(node, ast.FunctionDef) and node.name == "read_pair":
+                assert _reads_without_v2(node) == (1, 1)  # it is that one
+    assert found >= 3 and bad == _READS_WITHOUT_V2_KNOWN, (found, bad)
     assert _reads_without_v2(ast.parse('x = {"op": "read", "problem_id": "p"}')) == (1, 1)
 
 

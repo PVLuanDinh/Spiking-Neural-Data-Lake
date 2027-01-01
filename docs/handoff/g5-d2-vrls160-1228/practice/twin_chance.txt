@@ -1,0 +1,4 @@
+34 seeds
+lessons an attempt 32 | up to 5 attempts: mean, false fail (0.568, 0.264) | one attempt (0.497, 0.046)
+lessons an attempt 512 | up to 5 attempts: mean, false fail (0.57, 0.281) | one attempt (0.501, 0.052)
+lessons an attempt 8192 | up to 5 attempts: mean, false fail (0.572, 0.287) | one attempt (0.498, 0.049)

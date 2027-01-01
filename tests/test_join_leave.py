@@ -78,7 +78,7 @@ def _restored_to_born(pool, born):
 def test_join_row_journals_prior_sources_and_a_version():
     pool = _born()
     before = pool.pre.copy()
-    record = pool.join(1, 9901, _row(pool))
+    record = pool.join(1, 9901, _row(pool), coin=True)
     assert record["schema"] == rp.JOIN_SCHEMA
     assert len(record["prior"]) == len(record["retargeted"]) > 0  # non-vacuous
     assert record["prior"] == [int(before[i, c]) for i, c in record["retargeted"]]
@@ -86,7 +86,7 @@ def test_join_row_journals_prior_sources_and_a_version():
 
 def test_join_then_leave_restores_the_earlier_pool():
     born, pool = _born(), _born()
-    pool.join(1, 9901, _row(pool))
+    pool.join(1, 9901, _row(pool), coin=True)
     assert np.any(pool.pre == rp.N)  # the join re-pointed something
     leave = pool.plan_leave(rp.N)
     pool.apply_leave(leave)
@@ -100,14 +100,14 @@ def test_leave_follows_the_chain_in_either_order():
     seed = next(
         s
         for s in range(9900, 10000)
-        if (lambda p: (p.join(1, 9901, _row(p)), p.join(1, s, _row(p)))[1])(_born())["prior"].count(
-            rp.N
-        )
+        if (lambda p: (p.join(1, 9901, _row(p), coin=True), p.join(1, s, _row(p), coin=True))[1])(
+            _born()
+        )["prior"].count(rp.N)
     )
     for order in ((rp.N, rp.N + 1), (rp.N + 1, rp.N)):
         born, pool = _born(), _born()
-        pool.join(1, 9901, _row(pool))
-        pool.join(1, seed, _row(pool))
+        pool.join(1, 9901, _row(pool), coin=True)
+        pool.join(1, seed, _row(pool), coin=True)
         for unit in order:
             pool.apply_leave(pool.plan_leave(unit))
         _restored_to_born(pool, born)
@@ -117,7 +117,7 @@ def test_leave_refusals_write_nothing():
     pool = _born()
     with pytest.raises(ValueError, match="REFUSED"):  # a born unit never joined
         pool.plan_leave(0)
-    pool.join(1, 9901, _row(pool))
+    pool.join(1, 9901, _row(pool), coin=True)
     leave = pool.plan_leave(rp.N)
     forged = dict(leave, restored=[[0, 0, 1]])
     before = copy.deepcopy(pool.params())
@@ -134,8 +134,8 @@ def test_leave_refusals_write_nothing():
 def test_leave_is_journaled_write_ahead_and_rebuilt_on_restart(tmp_path):
     ledger, batch = _admitted(tmp_path)
     live, w = _born(), _feed(rp.N, batch)
-    w, rest, _ = join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t")
-    w, rest, _ = join_fed_unit(live, w, rest, 42, _row(live), ledger, pool_tag="t")
+    w, rest, _ = join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t", coin=True)
+    w, rest, _ = join_fed_unit(live, w, rest, 42, _row(live), ledger, pool_tag="t", coin=True)
     leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=NO_SOLVED, readers=())
     kinds = [r["kind"] for r in ledger.events() if r["kind"] in ("join", "leave")]
     assert kinds == ["join", "join", "leave"]
@@ -152,7 +152,7 @@ def test_join_row_stores_a_digest_of_the_retired_feed_column(tmp_path):
     """D round 1 point 3: the immortal ledger keeps a crc32 of the column, not the column."""
     ledger, batch = _admitted(tmp_path)
     pool, w = _born(), _feed(rp.N, batch)
-    join_fed_unit(pool, w, batch, 41, _row(pool), ledger, pool_tag="t")
+    join_fed_unit(pool, w, batch, 41, _row(pool), ledger, pool_tag="t", coin=True)
     (row,) = [r for r in ledger.events() if r["kind"] == "join"]
     assert "retired_feed" not in row and type(row["retired_feed_crc"]) is int
 
@@ -161,14 +161,16 @@ def test_join_and_leave_rows_carry_a_pool_tag_and_rebuild_reads_only_theirs(tmp_
     """PR 34 review point 1: rows are immortal, so each names the pool it grew."""
     ledger, batch = _admitted(tmp_path)
     live, w = _born(), _feed(rp.N, batch)
-    w, rest, _ = join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="brain.reservoir")
+    w, rest, _ = join_fed_unit(
+        live, w, batch, 40, _row(live), ledger, pool_tag="brain.reservoir", coin=True
+    )
     leave_joined_unit(live, 40, ledger, pool_tag="brain.reservoir", read_held=NO_SOLVED, readers=())
     rows = [r for r in ledger.events() if r["kind"] in ("join", "leave")]
     assert [r["pool"] for r in rows] == ["brain.reservoir"] * 2
     other, _, _ = rebuild_joined_pool(_born(), _feed(rp.N, batch), batch, ledger, pool_tag="other")
     assert other.n == rp.N  # another pool's rows are not this pool's
     with pytest.raises(TypeError):  # no untagged row can be written
-        join_fed_unit(_born(), _feed(rp.N, batch), batch, 41, _row(live), ledger)
+        join_fed_unit(_born(), _feed(rp.N, batch), batch, 41, _row(live), ledger, coin=True)
 
 
 def test_join_row_digest_covers_the_unit_sign_and_encoder_row(tmp_path):
@@ -176,7 +178,7 @@ def test_join_row_digest_covers_the_unit_sign_and_encoder_row(tmp_path):
     the joined unit's sign and encoder row, and a rebuild refuses a row that breaks it."""
     ledger, batch = _admitted(tmp_path)
     live, w = _born(), _feed(rp.N, batch)
-    join_fed_unit(live, w, batch, 41, _row(live), ledger, pool_tag="t")
+    join_fed_unit(live, w, batch, 41, _row(live), ledger, pool_tag="t", coin=True)
     (row,) = [r for r in ledger.events() if r["kind"] == "join"]
     assert row["unit_crc"] == rp.unit_crc(row["sign"], row["encoder_row"])
     pool = _born()
@@ -200,10 +202,10 @@ def test_leave_walk_stops_at_a_left_unit_that_holds_the_entry_by_a_drawn_row():
     the walk ends at A. (Seeds found by a search over 9900-9929, pinned here.)"""
     pool = _small()
     a = pool.n
-    pool.join(1, 9900, ROW)
-    assert a in pool.join(1, 9903, ROW)["pre_row"]
+    pool.join(1, 9900, ROW, coin=True)
+    assert a in pool.join(1, 9903, ROW, coin=True)["pre_row"]
     pool.apply_leave(pool.plan_leave(a))
-    record = pool.join(1, 9901, ROW)
+    record = pool.join(1, 9901, ROW, coin=True)
     assert [a + 1, 0] in record["retargeted"]
     pool.apply_leave(pool.plan_leave(a + 2))
     assert pool.pre[a + 1, 0] == a  # back on its drawn source, which no longer fires
@@ -214,9 +216,9 @@ def test_leave_walk_stops_in_reviewer_cs_order():
     leaves -> V can leave (it used to raise KeyError)."""
     pool = _small()
     t = pool.n
-    pool.join(1, 9900, ROW)
-    assert t in pool.join(1, 9903, ROW)["pre_row"]
-    pool.join(1, 9900, ROW)
+    pool.join(1, 9900, ROW, coin=True)
+    assert t in pool.join(1, 9903, ROW, coin=True)["pre_row"]
+    pool.join(1, 9900, ROW, coin=True)
     pool.apply_leave(pool.plan_leave(t))
     pool.apply_leave(pool.plan_leave(t + 2))
     assert pool._left == {t, t + 2}
@@ -226,7 +228,7 @@ def test_a_left_unit_never_fires_even_when_fed_directly():
     """Reviewer D: the posed path drives the pool through percept_fed; a unit that left takes
     no external drive."""
     pool = _born()
-    pool.join(1, 9901, _row(pool))
+    pool.join(1, 9901, _row(pool), coin=True)
     pool.apply_leave(pool.plan_leave(rp.N))
     feed = np.zeros(pool.n)
     feed[rp.N] = 50.0  # far over threshold
@@ -238,7 +240,7 @@ def test_rebuild_refuses_an_untagged_row_by_name(tmp_path):
     """Reviewer C: an untagged join or leave row is REFUSED, never skipped."""
     ledger, batch = _admitted(tmp_path)
     live, w = _born(), _feed(rp.N, batch)
-    join_fed_unit(live, w, batch, 41, _row(live), ledger, pool_tag="t")
+    join_fed_unit(live, w, batch, 41, _row(live), ledger, pool_tag="t", coin=True)
     bare = Ledger(tmp_path / "bare.bin", VALUES)
     (row,) = [r for r in ledger.events() if r["kind"] == "join"]
     bare.record_event({k: v for k, v in row.items() if k != "pool"})
@@ -254,25 +256,58 @@ def test_unit_digest_reserves_the_model_key_without_moving_lif_rows():
     assert rp.unit_crc(1, row) == rp.crc_json({"sign": 1, "encoder_row": row})
 
 
-def test_inherited_encoder_row_is_the_units_own_weights_padded_and_norm_matched():
-    """Option (c), r4: the unit's 52 input weights zero-padded to 64 (pool_features' fixed law),
-    scaled to the born encoder rows' mean norm by a fixed rule; a unit with no input is REFUSED."""
+def test_inherited_encoder_row_fires_the_pool_unit_exactly_where_the_grown_unit_fires():
+    """JOIN-TEST-BRAIN-DESIGN-1228.md r2: the unit's 52 input weights zero-padded to 64 and scaled
+    so that the pool's threshold is the unit's; from rest, one tick, both fire alike."""
     from snn_data_lake.growth.feed_readout import inherited_encoder_row
+    from snn_data_lake.readout import inseparable_problem as ip
 
     pool = _born()
     weights = [0.0] * 52
-    weights[3], weights[51] = 2.0, -1.0
-    unit = GrownUnit(7, tuple(weights), 1.0, 12, 1, (0.0,))
+    weights[3], weights[7], weights[51] = 2.0, 1.5, -1.0
+    unit = GrownUnit(7, tuple(weights), 2.5, ip.T_POST, 1, (0.0,))  # judged when the code is read
     row = inherited_encoder_row(unit, pool)
     assert row.shape == (64,) and not np.any(row[52:])
-    assert np.isclose(np.linalg.norm(row), rp.mean_row_norm(pool.w_in))
-    assert row[3] > 0 > row[51] and np.isclose(row[3] / row[51], -2.0)
-    pool.join(1, 9902, _row(pool) * 5)  # a joined row does not move the born mean rows match
-    assert np.isclose(
-        np.linalg.norm(inherited_encoder_row(unit, pool)), rp.mean_row_norm(_born().w_in)
-    )
-    with pytest.raises(ValueError, match="REFUSED"):
-        inherited_encoder_row(GrownUnit(8, (0.0,) * 52, 1.0, 12, 1, (0.0,)), pool)
+    pool.join(1, 7, row, coin=True)
+    x = np.random.default_rng(4).uniform(0.0, 1.5, (60, 64))
+    want = [float(np.dot(weights, v[:52])) >= 2.5 for v in x]
+    assert 10 < sum(want) < 50
+    for v, fires in zip(x, want, strict=True):
+        fork = copy.deepcopy(pool)
+        fork.reset_carriers()
+        fork.t_in = 1
+        assert bool(fork.percept(v)[rp.N] > 0) == fires
+    for bad in (
+        GrownUnit(8, (0.0,) * 52, 1.0, 12, 1, (0.0,)),  # no input
+        GrownUnit(8, tuple(weights), 0.0, 12, 1, (0.0,)),  # fires on everything
+    ):
+        with pytest.raises(ValueError, match="REFUSED"):
+            inherited_encoder_row(bad, pool)
+
+
+def test_a_unit_whose_words_come_early_still_fires_in_the_pool():
+    """The code is read at T_POST; a unit is judged at its own window, one step after the last of
+    its words in rank order. For every pair of the five word places the two fire alike."""
+    import itertools
+
+    from snn_data_lake.growth.feed_readout import inherited_encoder_row
+    from snn_data_lake.growth.grown_code import latency
+    from snn_data_lake.growth.growth_loop import COLUMN_TAU, column_unit
+    from snn_data_lake.instruments.g5_readout_cells import pool_features
+    from snn_data_lake.readout import inseparable_problem as ip
+
+    texts = ["ace add axe bow den", "act ape arc bet dig"]
+    ranks = [ip.ranks(t) for t in texts]
+    for pair in itertools.combinations(texts[0].split(), 2):
+        unit = column_unit([ip._bucket(w) for w in pair], ranks[0], 7, 1, 1)
+        pool = _born()
+        pool.join(1, 7, inherited_encoder_row(unit, pool), coin=True)
+        fires = []
+        for t in texts:
+            pool.reset_carriers()
+            fires.append(bool(pool_features(pool, t)[rp.N] > 0))
+        grown = [latency(unit, r, COLUMN_TAU) is not None for r in ranks]
+        assert fires == grown == [True, False], pair
 
 
 def test_a_join_commits_only_if_no_held_item_is_lost(tmp_path):
@@ -352,7 +387,7 @@ def test_an_open_reader_makes_the_join_wait_and_unjudged_rows_are_named_pre_tran
             read_held=lambda c, left: {},
             readers=(_Reader("open", (), solved=False),),
         )
-    join_fed_unit(pool, w, batch, 40, _row(pool), ledger, pool_tag="t")
+    join_fed_unit(pool, w, batch, 40, _row(pool), ledger, pool_tag="t", coin=True)
     assert pre_transaction_joins(ledger, pool_tag="t") == [40]
 
 
@@ -420,8 +455,8 @@ class _Reader:
 def _joined_two(tmp_path):
     ledger, batch = _admitted(tmp_path)
     live, w = _born(), _feed(rp.N, batch)
-    w, rest, _ = join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t")
-    join_fed_unit(live, w, rest, 42, _row(live), ledger, pool_tag="t")
+    w, rest, _ = join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t", coin=True)
+    join_fed_unit(live, w, rest, 42, _row(live), ledger, pool_tag="t", coin=True)
     return ledger, live, batch
 
 
@@ -787,7 +822,7 @@ def test_the_live_join_re_points_nothing_and_says_so_in_its_row(tmp_path):
     )
     assert record["retargeted"] == [] and record["repoint"] == REPOINT_RULE
     assert np.array_equal(pool.pre[: rp.N], old_pre) and not np.any(pool.pre[: rp.N] == rp.N)
-    coin = _born().draw_join(1, 41, _row(pool))
+    coin = _born().draw_join(1, 41, _row(pool), coin=True)
     assert coin["retargeted"] and coin["pre_row"] == record["pre_row"]  # the red; row N is the same
     (row,) = [r for r in ledger.events() if r["kind"] == "join"]
     assert row["repoint"] == REPOINT_RULE
@@ -932,7 +967,7 @@ def test_the_live_join_refuses_the_coin_without_a_full_coverage_refit():
 
 def test_coin_true_is_reachable_only_from_the_guarded_live_join_and_named_dev_arms():
     """Static red (C+D 2026-12-11, round 2 Q1): under src/, a call of draw_join / join_fed_unit /
-    pool.join whose coin is not the literal False (absent = True) sits only in join_fed_unit (which
+    pool.join whose coin is not the literal False sits only in join_fed_unit (which
     forwards its own coin), join_in_transaction (guarded by COIN_LIVE_RULE) or a COIN_DEV_SITES
     function; and no src caller passes coin to join_in_transaction."""
     import ast
@@ -983,7 +1018,9 @@ def test_coin_true_is_reachable_only_from_the_guarded_live_join_and_named_dev_ar
                 callee = getattr(call.func, "attr", getattr(call.func, "id", None))
                 coin = next((k.value for k in call.keywords if k.arg == "coin"), None)
                 literal_false = isinstance(coin, ast.Constant) and coin.value is False
-                if callee in ("draw_join", "join_fed_unit") and not literal_false:
+                # a `join` that names a coin is the pool's: str.join and the like never do
+                pool_join = callee == "join" and coin is not None
+                if (callee in ("draw_join", "join_fed_unit") or pool_join) and not literal_false:
                     found.add(name)
                 if callee == "join_in_transaction" and coin is not None:
                     live_coin.append((path.name, name))
@@ -991,22 +1028,40 @@ def test_coin_true_is_reachable_only_from_the_guarded_live_join_and_named_dev_ar
     assert live_coin == [], live_coin
 
 
+def test_no_join_tosses_the_coin_unless_its_caller_says_so():
+    """Owed since 2026-12-14 (PLAN-FINAL, section 5 item 8): the three joins defaulted to the coin,
+    which the live path refuses. Each now has to be told; a call that isn't stops at once."""
+    import inspect
+
+    from snn_data_lake.growth import feed_readout as fr
+
+    for join in (rp.KernelLsmPool.draw_join, rp.KernelLsmPool.join, fr.join_fed_unit):
+        coin = inspect.signature(join).parameters["coin"]
+        assert coin.default is inspect.Parameter.empty, join.__qualname__
+        assert coin.kind is inspect.Parameter.KEYWORD_ONLY
+    pool = _born()
+    for call in (pool.draw_join, pool.join):
+        with pytest.raises(TypeError, match="coin"):
+            call(1, 41, _row(pool))
+    assert pool.n == rp.N
+
+
 def test_a_faulted_pool_takes_no_join_and_no_leave_and_journals_neither(tmp_path):
     """C+D on PR 157 (2026-12-22): fault first, then join. The rebuilt kernel dropped the fault
     flag, so the torn state passed the save guard. Both refuse, dry too, before any ledger row."""
     ledger, batch = _admitted(tmp_path)
     live, w = _born(), _feed(256, batch)
-    w, batch, _ = join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t")
+    w, batch, _ = join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t", coin=True)
     live._kt.faulted = True  # the plant: the latch a raising tick sets
     rows, n, kt = len(list(ledger.events())), live.n, live._kt
-    join = live.draw_join(1, 41, _row(live))
+    join = live.draw_join(1, 41, _row(live), coin=True)
     for dry in (True, False):
         with pytest.raises(ValueError, match="a join on a faulted pool"):
             live.apply_join(join, dry=dry)
         with pytest.raises(ValueError, match="a leave on a faulted pool"):
             live.apply_leave(live.plan_leave(256), dry=dry)
     with pytest.raises(ValueError, match="a join on a faulted pool"):
-        join_fed_unit(live, w, batch, 41, _row(live), ledger, pool_tag="t")
+        join_fed_unit(live, w, batch, 41, _row(live), ledger, pool_tag="t", coin=True)
     with pytest.raises(ValueError, match="a leave on a faulted pool"):
         leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=NO_SOLVED, readers=())
     assert len(list(ledger.events())) == rows
@@ -1018,9 +1073,9 @@ def test_a_leave_refuses_when_another_unit_sits_at_the_journaled_index(tmp_path)
     restart unit 41 joins at the same index. A leave of 40 must not remove 41."""
     ledger, batch = _admitted(tmp_path)
     lost, w = _born(), _feed(256, batch)
-    join_fed_unit(lost, w, batch, 40, _row(lost), ledger, pool_tag="t")
+    join_fed_unit(lost, w, batch, 40, _row(lost), ledger, pool_tag="t", coin=True)
     back = _born()  # the pool as last saved
-    join_fed_unit(back, w, batch, 41, _row(back), ledger, pool_tag="t")
+    join_fed_unit(back, w, batch, 41, _row(back), ledger, pool_tag="t", coin=True)
     rows = len(list(ledger.events()))
     with pytest.raises(ValueError, match="pool index 256 holds unit 41, not 40"):
         leave_joined_unit(back, 40, ledger, pool_tag="t", read_held=NO_SOLVED, readers=())

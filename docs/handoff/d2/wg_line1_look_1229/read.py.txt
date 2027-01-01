@@ -1,0 +1,10 @@
+import glob, json, sys
+import numpy as np
+for pid in ("i.S1C0.f16", "i.S1C0.f64"):
+    R = [json.load(open(f)) for f in sorted(glob.glob(f"{sys.argv[1]}/{pid}__*.json"))]
+    for n in ("200", "400", "1600"):
+        if not R: continue
+        a, b = (np.array([r[w][n] / r["held"] for r in R]) for w in ("0.25", "0.8125"))
+        d = b - a; h = 1.985 * d.std(ddof=1) / len(d) ** .5
+        s, t = a >= .95, b >= .95
+        print(f"{pid} seeds {len(R)} lessons {n}: solved {s.sum()} -> {t.sum()} (gained {(t & ~s).sum()}, lost {(s & ~t).sum()}); held score {a.mean():.4f} -> {b.mean():.4f}, diff {d.mean():+.4f} [{d.mean()-h:+.4f}, {d.mean()+h:+.4f}], sd {d.std(ddof=1):.3f}")
