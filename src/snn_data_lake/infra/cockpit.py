@@ -277,6 +277,12 @@ class Acts:
         return n
 
 
+def reads_as_stop(brain, text):
+    """Whether `LiveBrain.chat` would stop the arm at this text. It knows "estop", the arm's own reader does not."""
+    stop = brain.brain._nl.interpret(text).get("command") == "EMERGENCY_STOP"
+    return stop or "estop" in text.lower()
+
+
 class Turns:
     """Chat turns queued for the thread that owns the tick loop. The frontend never touches the brain.
 
@@ -333,7 +339,7 @@ class Turns:
             said = [text for kind, _, text, *_ in self._q.queue if kind == "say"]
         for text in said:
             with contextlib.suppress(Exception):
-                if brain.brain._nl.interpret(text).get("command") == "EMERGENCY_STOP":
+                if reads_as_stop(brain, text):
                     return True
         return False
 
@@ -354,7 +360,8 @@ class Turns:
 
         Single-threaded for the whole swap: every `apply_observed` caller (AutonomousArm.step,
         LiveBrain.chat, Acts.pump) runs on the daemon's tick thread, and this respond() holds that
-        thread, so nothing else can call the swapped method meanwhile. The cockpit's HTTP thread
+        thread. While a typed correction runs beside it, the daemon's `_stops_while` may call the
+        swapped method, but only for a stop, which passes straight through. The cockpit's HTTP thread
         never touches the arm (Acts and Turns exist for exactly that reason)."""
         arm = brain.brain.arm
         real = arm.apply_observed
