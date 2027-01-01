@@ -118,7 +118,7 @@ def test_the_first_of_two_problems_is_learned_on_the_units_of_its_time(two, monk
     """A 17:35Z point 1: its lesson rows name fewer return connections than there are today."""
     brain, was = two
     _plant(monkeypatch)
-    masks = [len(v["return_mask"]) for v in _rows(A) if v["op"] == "teach"]
+    masks = [len(pp.open_mask(v["return_mask"])) for v in _rows(A) if v["op"] == "teach"]
     assert min(masks) < len(brain._g9_population.learned.rows)
     before, other = _pop(brain), brain._g9_actors[B].state_dict()
     brain.relearn_posed(A)
