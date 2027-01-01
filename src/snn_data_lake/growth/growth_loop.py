@@ -2499,13 +2499,15 @@ def lift_void(brain, said):
     `said`: the owner's words that allow it; they stand in the row. Allowed once in a home's life, in a new
     process (the fault closed the old one's learning), and only if the brain, as its journal rebuilt it, still
     has every taught answer right that it had right when it solved each problem, and passes each one's exam again
-    (`_check_failed`). A rule that the owner corrected can change exam answers on purpose: then this refuses too. A
+    (`_check_failed`). A rule that the owner corrected can change exam answers on purpose: then this refuses too, as
+    VOID_CORRECTED. Owed before the training core may teach in a brain in use: judge by the corrected answer (B). A
     solved problem without a record of its solve is refused by name. A problem that had begun stays ended; one that
     ended void before its first start may be taught (`never_begun`). The training core stays off in this home from
     here on (`void_lifted`, A+B 2026-12-28). The home may practise again, but never counts
     for a measured claim (reviewer F, 2026-12-28): what the faulty core taught earlier can answer right from
     another state; the row says so. Caller: the owner's line `lift void: <why>`
     (`readout.corrections`), which the live home never takes; gone or in use by 2027-02-28. Returns the row."""
+    from snn_data_lake.readout.posed_problem import COMBINED_BUILD_KIND
     from snn_data_lake.readout.taught_problems import growth_problem
 
     if not isinstance(said, str) or not said.strip():
@@ -2531,9 +2533,21 @@ def lift_void(brain, said):
             ):
                 raise LedgerError(f"VOID_LOST: {pid!r} lost answers it had; this home stays void")
             if why := _check_failed(brain, pid):
+                factory = brain._g9_actors[pid].factory
+                heard = [pid, *factory.get("composite", {}).get("parts", ())]
+                actors = (brain._g9_actors[p] for p in heard if p in brain._g9_actors)
+                if any(a.factory.get("corrections") for a in actors):  # B 2027-01-01
+                    raise LedgerError(
+                        f"VOID_CORRECTED: {pid!r}: {why}. It was corrected, or a problem it asks was, and this "
+                        "check can't tell a corrected answer from a lost one. This home stays void until the "
+                        "corrected rule is taken back (`correct <problem>: undo`, the newest one only); then lift, "
+                        "and correct it again"
+                    )
                 raise LedgerError(f"VOID_LOST: {pid!r}: {why}; this home stays void")
             checked[pid] = sum(map(bool, now))
-        begun = {r["problem_id"] for r in ledger.events() if r.get("kind") == START_KIND}
+        # a group that a night began has no start row
+        starts = (START_KIND, COMBINED_BUILD_KIND)
+        begun = {r["problem_id"] for r in ledger.events() if r.get("kind") in starts}
         row = {
             "kind": VOID_LIFTED,
             "problem_id": voids[0]["problem_id"],

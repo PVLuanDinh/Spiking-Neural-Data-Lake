@@ -19,7 +19,7 @@ from snn_data_lake.instruments import shared_home as sh
 from snn_data_lake.instruments.curiosity_pick import Picker
 from snn_data_lake.readout import corrections
 from snn_data_lake.readout import posed_problem as pp
-from snn_data_lake.readout.taught_problems import GS_PROBLEMS
+from snn_data_lake.readout.taught_problems import GS_PROBLEMS, LABELS
 from snn_data_lake.substrate import home
 from snn_data_lake.training import many_brains as mb
 
@@ -348,14 +348,30 @@ def test_one_void_end_can_be_lifted_once_and_only_with_every_answer_kept(monkeyp
             _exam_wrong(monkeypatch, 1)
             with pytest.raises(sh.LedgerError, match="VOID_LOST: .* 1 of the 96 texts"):
                 sh.lift_void(brain, "yes")
+            group = {"seed": SEED, "composite": {"parts": ["a part"]}}
+            part = SimpleNamespace(factory={"corrections": [{"new": "GOAL"}]})
+            with monkeypatch.context() as m:  # a group one of whose parts was corrected
+                m.setitem(brain._g9_actors, ONE, SimpleNamespace(factory=group))
+                m.setitem(brain._g9_actors, "a part", part)
+                m.setattr("snn_data_lake.growth.growth_loop.held_items", lambda *a: had)
+                m.setattr("snn_data_lake.growth.growth_loop._check_failed", lambda *a: "moved")
+                with pytest.raises(sh.LedgerError, match="VOID_CORRECTED: .* moved"):
+                    sh.lift_void(brain, "yes")
             _exam_wrong(monkeypatch, 0)
             ledger.record_event({"kind": sh.START_KIND, "problem_id": third})
+            _void(brain, "gs.t5.p3.1")  # a group that a night began: it has no start row
+            built = {
+                "kind": pp.COMBINED_BUILD_KIND,
+                "problem_id": "gs.t5.p3.1",
+                "parts": [ONE, TWO],
+            }
+            ledger.record_event(built)
             night = sh.night_practice([third, TWO], SEED, combine=True, **OLD)
             with pytest.raises(RuntimeError, match=f"NIGHT_NOT_READY: {third} ended void"):
                 night(brain)
             row = sh.lift_void(brain, "Luan: go on")
             assert row["problem_id"] == third and row["still_right"][ONE] > 0
-            assert [pid for pid, _ in row["voids"]] == [third, "gs.t2.p3.0"]
+            assert [pid for pid, _ in row["voids"]] == [third, "gs.t2.p3.0", "gs.t5.p3.1"]
             assert row["never_begun"] == ["gs.t2.p3.0"] and row["counts_for_a_claim"] is False
             assert sh.void_row(ledger) is None
             asked = []
@@ -394,6 +410,50 @@ def test_a_problem_picked_with_fewer_lessons_is_checked_on_those(monkeypatch):
         try:
             row = sh.lift_void(brain, "Luan: go on")
             assert sum(map(bool, had)) <= row["still_right"][ONE] <= len(had)
+        finally:
+            brain.close()
+
+
+def test_a_corrected_rule_is_taken_back_before_the_lift(monkeypatch):
+    """Its exam answers moved because the owner said so; the refusal names the way out (A)."""
+    _exams(monkeypatch, PASSES)
+    for name, limit in {"RULE_SEEN": (0, 0), "RULE_TEXTS": 1, "RULE_REST": 1.0}.items():
+        monkeypatch.setattr(pp, name, limit)  # eight texts are too few for the real limits
+    who = {"teacher": corrections.TEACHERS[0], "time": "2027-01-01T20:00:00Z"}
+    with home.throwaway_home():
+        brain = _made(None, live=False)
+        try:
+            sh.mark(brain.grower.ledger)
+            sh.teach(brain, ONE, SEED, **OLD)
+
+            def exam():
+                return [answer for answer, _ in pp.relearn_reads(brain._g9_actors[ONE])]
+
+            solved = (
+                exam()
+            )  # a tiny problem passes no real exam: these answers stand for the right ones
+            monkeypatch.setattr(
+                pp,
+                "relearn_check",
+                lambda *a: (len(solved), sum(x != y for x, y in zip(solved, exam(), strict=True))),
+            )
+            actor = brain._g9_actors[ONE]
+            for turns in actor.saved_episodes():
+                old = actor.read_held(turns)
+                new = next(label for label in LABELS if label != old)
+                try:
+                    row = brain.correct_rule(ONE, turns[0][0].split(), new, **who)
+                except pp.PosedRefused:
+                    continue
+                if row["op"] == "correct_rule":
+                    break
+            assert row["op"] == "correct_rule" and exam() != solved
+            _void(brain, "gs.t0.p3.1")
+            with pytest.raises(sh.LedgerError, match="VOID_CORRECTED: .*: undo"):
+                sh.lift_void(brain, "yes")
+            brain.undo_rule(ONE, **who)
+            assert exam() == solved
+            assert sh.lift_void(brain, "Luan: go on")["never_begun"] == ["gs.t0.p3.1"]
         finally:
             brain.close()
 
