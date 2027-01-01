@@ -443,7 +443,26 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-29 (hidden steps by night): + instruments.hidden_step, by import: 431.
     # 2026-12-29 (the owner's own problems): + readout.own_lessons, by import: 432.
     # 2026-12-28 (G4 Part B2): + instruments.h01_partb2_shared, measured by import: 433 on batch 27.
-    assert len(S._MOVED) == 433 and "claustrum" not in S._MOVED
+    # 2026-12-22 (ARC exam thread, PR 106 merge of main 28dfb9291): + instruments.arc_task_gen,
+    # arc_alevel_run, arc_examinee = 398, measured by import on the merged tree.
+    # 2026-12-22 (PR 106 merge of main 84ad400c0): both of the above = 399, measured by import.
+    # 2026-12-23 (PR 106 merge of main 8480739d5, landing batch 2): 402, measured by import.
+    # 2026-12-23 (PR 106 merge of main 9af75ae4d, landing batch 3): 406, measured by import.
+    # 2026-12-24 (PR 106 merge of main d1dd48f23, landing batches 4 and 5): 408, measured by
+    # import.
+    # 2026-12-24 (PR 106 merge of main 19d081118, landing batch 6): 410, measured by import.
+    # 2026-12-24 (PR 106 merge of main f204597ee, landing batch 7): 411, measured by import.
+    # 2026-12-25 (PR 106 merge of main ff35cfead, landing batch 8): 412, measured by import.
+    # 2026-12-25 (PR 106 merge of main dbd4dd6bb, landing batch 9): 413, measured by import.
+    # 2026-12-25 (PR 106 merge of main 549f93111, landing batch 10): 414, measured by import.
+    # 2026-12-28 (PR 106 merge of main 0b5926467, landing batches 11 to 15): 416, measured by
+    # import.
+    # 2026-12-29 (PR 106 merge of main 2b8887865, landing batches 16 to 21): 426, measured by
+    # import.
+    # 2026-12-29 (PR 106 merge of main 29894fac9, landing batches 22 to 26): 434, measured by
+    # import.
+    # 2026-12-30 (PR 106 merge of main 6e7491058, landing batch 27): 436, measured by import.
+    assert len(S._MOVED) == 436 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2
