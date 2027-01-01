@@ -52,6 +52,8 @@ Checked once by hand, not a test: 50 ticks with a lesson, a real solve, two nigh
 byte for byte those of the base (frozen clock and ids; the base twice as control).
 
 ## 3. Part (e): longer sleep
+**REMOVED on 2027-01-01: see section 7. The text below describes the code as it was at 71996d0e5.**
+
 **Night in parts** (`engine/staged_sleep_bout.py`). `run_night(brain, stages, rng_seed=, stop=)` cuts the stage list before
 each `flat` stage and where another stage follows a REM stage. Each part is one ordinary saved bout (`run_bout`), with its own
 seed `rng_seed * 1000 + part`. No new record kind, no new payload profile, no change to the redo.
