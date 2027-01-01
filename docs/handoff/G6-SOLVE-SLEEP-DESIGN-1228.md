@@ -140,3 +140,14 @@ What follows is in section 6.
 - Length arms, how to report them: practice, 8 used seeds. A night that replays helps memory here. Stages and longer nights were
   not shown to help, with room for only 2.75 of 20. STAGED's margin is below FLAT's on 8 of 8 seeds at short and at medium, and
   slightly above at long (7 of 8); medium's margin is above short's on 8 of 8. The gain over NONE is never quoted as a result.
+
+## 7. What was removed, and why (A and B, 2027-01-01)
+- REMOVED: `run_night` with its helpers, `sleep_length_arms`, and their tests. They went because nothing uses them, not because
+  they failed: with room for 2.75 of 20, the length arms can't show that longer sleep doesn't help.
+- The owner's longer sleep (POLICIES P4d: sleep "lasts longer to rewire the entire brain") stays OPEN and UNBUILT in row G6, part
+  (e). Owner: the thread "Let solved problems ask for sleep".
+- To take the code back: commit 71996d0e5 (on main since batch 19). The scripts and commands in `g6-solve-sleep-1228/` run there.
+- KEPT to 2027-06-30: `Grower.solved_sink`, `SolveRequests` and the harness's solve arm. P4d's rule, that a solve asks the one
+  scheduler for sleep, stands unbuilt, and the sink is its only producer. Earlier end: if lake replay is given up, or another
+  carrier fails its test, all three go with the next removal; the rule stays in the policies as unbuilt.
+- (c) stays REFUSED, and 12211-12218 stay shut.
