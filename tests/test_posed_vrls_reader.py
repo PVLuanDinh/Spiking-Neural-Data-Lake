@@ -961,13 +961,12 @@ def _vrls_census(tree):
     return out
 
 
-def test_16_no_src_caller_binds_the_vrls_code_while_the_reader_is_dormant():
-    """Reviewer D item 1 (P3, PR 150's form): until the first src caller lands (VrlsLearner's dated
-    docstring line, expiry 2027-02-28), no module under src/ binds reader_code event.v3/vrls160, by
-    name or through an alias (lens C low, 2026-12-22: an assignment, loop or import chain, or a
-    module-level alias of the reader's own three files such as READER_CODES); no module outside
-    those three files names the code at all; and inside them every naming is pinned per def, so a
-    new one turns this red too. When the caller lands, this red and the dated line fall together.
+def test_16_only_the_pinned_src_caller_binds_the_vrls_code():
+    """Reviewer D item 1 (P3, PR 150's form): but for the first src caller, pinned at the end, no
+    module under src/ binds reader_code event.v3/vrls160, by name or through an alias (lens C low,
+    2026-12-22: an assignment, loop or import chain, or a module-level alias of the reader's own
+    three files such as READER_CODES); no module outside those three files names the code at all;
+    and inside them every naming is pinned per def, so a new one turns this red too.
     Not seen: a code built from strings or read from data, and getattr by a string."""
     root = Path(posed_problem.__file__).resolve().parents[1]
     exported = _exported()
@@ -981,8 +980,7 @@ def test_16_no_src_caller_binds_the_vrls_code_while_the_reader_is_dormant():
         if rel in _VRLS_FILES:
             census[rel] = _vrls_census(tree)
     # 2026-12-28, the first caller: G5's D2 instrument names the code once and binds it on scratch
-    # brains only. VrlsLearner's docstring still says "no src caller": its file is in every vrls
-    # home's code digest, so that line is corrected with the next real change there, not alone.
+    # brains only.
     # 2026-12-29: ticks4 is gone, so vrls160 is also that instrument's default: one name, one bind
     # (compose_dev), still on scratch brains only. A third place turns this red.
     sites = [f.split(":")[0] + " " + f.split()[-1] for f in found]

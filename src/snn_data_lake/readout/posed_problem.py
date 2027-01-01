@@ -126,14 +126,18 @@ QUIET_OPS = ("rest",)
 #: CORRECTION RULE, item step (plan row G5, dated 2026-12-11; docs/handoff/g5-correction-1228/DESIGN-1228.md): a
 #: teacher gives one saved text of a solved problem a new answer. `correct` is the supersede row (only the reader's
 #: own weights move, by its own lesson step); `correct_held` is a correction the trial refused, kept in the journal.
-#: P3 DISPOSITION (2026-12-28): no live caller (CORRECT_LIVE); expires 2027-02-28.
+#: P3 DISPOSITION (2026-12-28): one caller, readout/corrections.py (the owner's line in chat or at the PC); off on the
+#: live home (CORRECT_LIVE) until Luan's own yes. Expires 2027-05-31 (was 2027-02-28; A+B 2027-01-01: the last
+#: renewal; what is owed before live use is done by 2027-04-30; Luan is asked before it goes).
 CORRECT_OPS = ("correct", "correct_held")
 #: the rule step (docs/handoff/rule-correction-1228/DESIGN-1228-r2.md): the teacher names a case by words, and every
 #: saved text of it gets the new answer in one row. Same expiry, same lock.
 RULE_OPS = ("correct_rule", "correct_rule_held", "correct_rule_undo")
 #: LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1229-r7.md): a problem whose saved reader was refused at a restart was
 #: taught its journaled lessons again (`relearn`), or tried and failed its check (`relearn_failed`). Records, not
-#: recipes: boot never repeats the lessons. P3 DISPOSITION (2026-12-28): no live caller (RELEARN_LIVE); expires 2027-02-28.
+#: recipes: boot never repeats the lessons. P3 DISPOSITION (2027-01-01, A + B): no live caller (RELEARN_LIVE); expires
+#: 2027-05-31 (was 2027-02-28). The five items owed before live use (DESIGN-1229-r7 section 7 and its reviews) are done
+#: by 2027-03-31, or A and B decide then; if `night_practice` goes, A and B look at this part by itself.
 #: `aside` (docs/handoff/set-aside-1229/DESIGN-1229-r3.md): the owner said that a lost problem no longer holds up new
 #: ones (`Brain.set_aside`). No live caller either (ASIDE_LIVE); same expiry.
 RELEARN_OPS = ("relearn", "relearn_failed", "aside")
@@ -154,10 +158,11 @@ RANK_RULE = "rank_code v1"
 #: R2 live widening (docs/handoff/R2-LIVE-WIDENING-DESIGN-DRAFT-1217.md r1, lenses A+B 2026-12-17): an
 #: open reader widens by one line per join, ranked in the block form (born block, joined block). HELD
 #: (READOUT-WIDENING-LAW-DESIGN-1205.md R7): while False no reader widens, and join_in_transaction
-#: keeps raising JoinWaits. Back with the reviewers on 2026-12-23, as this line asked (no P9e stage-1 adoption line):
-#: A and B keep the hold, to 2027-02-28. It lifts only by its own ruling, after (1) a named reader is adopted, (2) the
-#: boot replays join and leave rows, with the kill test, (3) there is a rule for open readers with a `reader_code`,
-#: and (4) Luan's yes to the first live join. If the adopted reader does not rank, the block form is retired.
+#: keeps raising JoinWaits. A and B renewed the hold on 2026-12-23 and on 2027-01-01, to 2027-05-31 with a fixed ending
+#: (docs/handoff/JOIN-TEST-BRAIN-DESIGN-1228.md section 11). It lifts only by its own ruling, after (1) a named reader
+#: is adopted, (2) the boot replays join and leave rows, with the kill test: met by PR 223, (3) there is a rule for open
+#: readers with a `reader_code`: built (R2-CODED-READER-WIDENING-1228.md), B's count not run, and (4) Luan's yes to the
+#: first live join. If the adopted reader does not rank, the block form is retired.
 R2_LIVE = False
 #: the rank rule a learner holding a joined line is stamped with (one-way: a v5 carrier)
 BLOCK_RULE = "block_rank v1"
@@ -167,6 +172,10 @@ OWNER_SCHEMA_V5 = "g9.part_d.owner.v5"
 #: R0-1215.md): a bind factory carrying `reader_code` = this reads through readout.event_code's E.S1 learner;
 #: an actor without it keeps the incumbent rank reader. One-way (the bind row is the record); plain actors, and
 #: the pairs.v1 group below (event.v1/raw alone: it has no unit credit and no out vote, which read the rank code).
+#: P2, OPEN (A + B, 2027-01-01): three readers do one job here: the plain rank reader (no `reader_code`), event.v1/raw
+#: and event.v3/vrls160. A and B decide it by name at the first of: G9's and G10's counted reads are both closed;
+#: 2027-05-31. Then one stays, or more than one with a named job each. vrls160 doesn't cover raw today: it refuses the
+#: bind that growth uses, and new texts didn't follow a corrected rule on it (RULE_READER). Owner: the T131 thread.
 READER_CODE_EVENT = "event.v1/raw"
 #: the order-carrying code (POSED-ORDER-CODE-DESIGN-R0-1215.md r1): ticks per read by code
 READER_CODE_TICKS = "event.v2/ticks2"
