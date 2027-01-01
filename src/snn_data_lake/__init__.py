@@ -379,7 +379,6 @@ REGIONS = {
         # promoted 2026-12-10 from specs/022 evidence and docs/handoff (P4c, A+B compose ruling): evidence
         # drivers and readers run on a copy, a fixture or a log, never on the live tick; bare invocation is
         # each one's self-check
-        "growth_stop_copy_read",
         "g3_learnability_classify",
         "retention_fresh_block",
         "widening_runs",
