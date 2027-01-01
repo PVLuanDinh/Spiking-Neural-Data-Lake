@@ -8,6 +8,7 @@ otherwise.
 ## Start here
 
 - `AGENT_COLD_START.md`: the protocol for a session that has only this repository.
+- `PLAN_CURRENT.md`: what is left of the engine plan, in one page, and which parts of PLAN-FINAL are out of date.
 - `OVERVIEW.md`: architectural overview of the brain.
 - `ENGINE_STATUS.json`: where each engine plan row (G0-G11) stands, with its task, evidence and blocker.
 - `ROUTES.md`: canonical skill routing for this repository.

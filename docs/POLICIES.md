@@ -1338,6 +1338,10 @@ The counted landing output is in `docs/POLICIES_EVIDENCE.md`.
   record states its stack depth; a combined one quotes the owner's order verbatim with its time and reports reds per
   build. Review enforced until the runner's enqueue check (owner, due date and red in the evidence file):
   `specs/022-unified-brain-arc/evidence/one-build-per-landing.md`.
+  **AMENDED 2026-12-22, owner: UP TO SIX BUILDS PER BATTERY** (Luan: "Ok to do that, and lower effort", 2026-12-22,
+  answering the proposal of six related builds; confirmed on Luan's rules list, 2027-01-01). One selected battery may
+  carry up to six related unlanded builds. This replaces "at most two" above; more than six runs only when the owner
+  orders it by name. The record's stack depth and its reds per build are still reported.
   **AMENDED 2026-12-17, owner: A DELTA BATTERY MAY RE-RUN A SELECTED BATTERY'S HEAD** (Luan, 2026-12-17 01:57Z: "Use
   test-selection to speed up"; at 01:59Z, asked "Should repeat battery runs after test-only fixes rerun just the affected
   tests?", chose "Yes, build the quick re-run"). When every path from a selected battery's head to the new head is a

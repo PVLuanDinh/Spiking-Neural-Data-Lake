@@ -3,6 +3,9 @@
 The binding rule is in `docs/POLICIES.md`, cross-cutting invariants, "AMENDED 2026-12-17, owner: ONE BUILD PER
 LANDING". This file holds the why and how it is checked.
 
+**Dated note, 2027-01-01:** the cap is six related builds since 2026-12-22 (`docs/POLICIES.md`, "UP TO SIX BUILDS PER
+BATTERY"). Where this record says two, or that a third waits, read six and a seventh.
+
 ## Owner text
 - 2026-12-17 02:13Z: "Close all the gaps", answering the workflow research note (AI-DEV-WORKFLOWS-1217.md in the
   project files), whose gap 2 is "land smaller batches: one build per landing; never stack more than about two builds
