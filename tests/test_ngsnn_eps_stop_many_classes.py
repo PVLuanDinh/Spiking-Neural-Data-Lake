@@ -133,3 +133,54 @@ def test_a3_is_identical_to_today_on_exactly_balanced_five_classes():
 def test_an_unknown_stop_rule_is_refused():
     with pytest.raises(ValueError, match="stop_rule"):
         NGSNN(device="cpu", stop_rule="relative")
+
+
+def test_a3_prime_does_not_stop_the_balanced_two_class_case_the_old_a3_stopped():
+    """The finding (A+B 23:02Z): with m < 5 the un-amended a3 stopped where "absolute" did not (RMSE
+    0.32 on a balanced 2-class target, centred ratio 0.64 < 0.7). Under a3' neither rule stops."""
+    import torch
+
+    from snn_data_lake.growth.ng_snn import NGSNN
+
+    n = 100
+    y = torch.tensor([i % 2 for i in range(n)])
+    Y = torch.nn.functional.one_hot(y, 2).float()
+    E = torch.full((n, 2), 0.32)
+    yc = (Y - Y.mean(dim=0)).norm().item()
+    assert E.norm().item() / yc < 0.7  # the centred condition alone would pass
+    for rule in ("absolute", "a3"):
+        m = NGSNN(eps_tol=0.28, device="cpu", stop_rule=rule)
+        m.m = 2
+        assert m._stop_reached(E, yc) is False, rule
+
+
+def test_a3_prime_never_stops_where_absolute_does_not_for_m_2_to_20():
+    """Property red over planted fits: for every m in 2..20 and residuals spanning both bars,
+    a3' stopping implies "absolute" stopping."""
+    import torch
+
+    from snn_data_lake.growth.ng_snn import NGSNN
+
+    g = torch.Generator().manual_seed(0)
+    stops = only_absolute = 0
+    for m in range(2, 21):
+        y = torch.randint(0, m, (60,), generator=g)
+        y[:m] = torch.arange(m)
+        Y = torch.nn.functional.one_hot(y, m).float()
+        yc = (Y - Y.mean(dim=0)).norm().item()
+        rules = {}
+        for rule in ("absolute", "a3"):
+            rules[rule] = NGSNN(eps_tol=0.28, device="cpu", stop_rule=rule)
+            rules[rule].m = m
+        for k in range(200):
+            scale = 0.02 + 0.6 * k / 200
+            E = (Y - Y.mean(dim=0)) * scale + 0.01 * torch.randn(60, m, generator=g)
+            if rules["a3"]._stop_reached(E, yc):
+                stops += 1
+                assert rules["absolute"]._stop_reached(E, yc), (m, scale)
+            elif rules["absolute"]._stop_reached(E, yc):
+                only_absolute += 1
+        constant = Y - Y.mean(dim=0)  # the class-frequency predictor's residual (ratio 1)
+        assert not rules["a3"]._stop_reached(constant, yc)
+        only_absolute += rules["absolute"]._stop_reached(constant, yc)  # true from m = 13
+    assert stops and only_absolute  # both directions exercised: the red is not vacuous

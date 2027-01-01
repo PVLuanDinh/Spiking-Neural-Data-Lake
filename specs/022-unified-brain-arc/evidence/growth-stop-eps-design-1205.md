@@ -238,4 +238,7 @@ Signed by A and B at 9b71230a (23:07Z); only an a3'-fewer row fails the copy rea
   categories numbered 12 to 14 grows units that answer the next category right on at least 20 of 30 unseen rows (floor 10); under the old rule
   it grows none.
 - **Not shown by these tests:** that a3' helps on a real stream. That is the copy read's question.
+- **Owed by 2027-05-31 (A and B, 2027-01-01):** at least one percept comparison with numbers recorded under a3' on the PC, so that the rule in use is
+  guarded too. On that day `"absolute"` gets a user by name or goes. Owner: the G3 growth thread. It doesn't hold this version up.
+- The two tests of the rule itself (a3' never stops where the old rule doesn't; the balanced two-class case) moved here from the copy read's tests, unchanged.
 - If the read fails, Luan says no, or no answer has come by 2027-02-05: version 2 lands instead (a3' removed, history kept here).
