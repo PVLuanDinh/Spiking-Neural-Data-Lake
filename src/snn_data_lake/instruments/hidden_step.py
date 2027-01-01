@@ -22,7 +22,7 @@ that came by then. When a step or the group fails, it waits for all its lessons 
 only the other step is learned.
 
 Off by default, throwaway homes only: `shared_home.night_practice(..., combine=True, hidden=True)`.
-Expires 2027-02-28 (hidden-step-DESIGN-1229.md)."""
+Ends: dormancy_gate.py. Design: hidden-step-DESIGN-1229.md."""
 
 import itertools
 import math
@@ -146,8 +146,8 @@ def _second_try(ledger, row, missed, listed):
 
 
 def missed(ledger):
-    """What came of each second try and of its problem: the count that decides on 2027-02-28 whether growing
-    the whole stays the way out (reviewer A). A share of learned steps counts first tries only (B)."""
+    """What came of each second try and of its problem. Only tests call it: it goes in the first batch after 33, by
+    2027-03-31 (B); the rows stay on the ledger. A share of learned steps counts first tries only (B)."""
     known = ledger.problem_ids()
     built = {r["problem_id"] for r in ledger.events() if r.get("kind") == BUILD_KIND}
     state = {p: ledger.ledger(p).state for p in known}

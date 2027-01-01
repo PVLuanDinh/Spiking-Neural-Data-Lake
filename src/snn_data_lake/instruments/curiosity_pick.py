@@ -112,8 +112,9 @@ def arrive(brain, problem_id, seed, items):
 class Picker:
     """One brain's picker. `grown`, `combined`: `beyond_luck`. `apart`: from how many lessons on a problem that no
     idea fits may be taken apart into two new steps (`hidden_step`, dated 2026-12-29); its group needs as many.
-    None: only with all its lessons. `one_new`, with `apart`: so is one made of an old recipe and one new step, also
-    with all its lessons, and only the new step is learned (P3: off; gone by 2027-02-28 unless a list run uses it).
+    None: only with all its lessons (this way goes by 2027-03-31: A and B). `one_new`, with `apart`: so is one made
+    of an old recipe and one new step, also with all its lessons, and only the new step is learned (P3: off; ends
+    with this module, dormancy_gate.py).
     What it keeps saves reads and is rebuilt after a restart; what counts is on the ledger."""
 
     def __init__(self, grown=GROWN, combined=None, apart=None, one_new=False):

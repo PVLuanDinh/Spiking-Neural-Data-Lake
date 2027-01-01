@@ -19,7 +19,8 @@ Every line is one row on the ledger, and after a restart the answers are worked 
 night that finds a problem whole closes it (`tonight`); from then on it is taught like any other of the list.
 
 OFF: `shared_home.night_practice(..., own=True)`, throwaway homes only, and on the live home no line is taken. P3
-DISPOSITION: no live caller; owner: the architecture thread; expires 2027-02-28 unless a counted run keeps it.
+DISPOSITION: no live caller; owner: the architecture thread; asked about by 2027-05-15 and ends like
+`curiosity_pick` (dormancy_gate.py).
 Design: practice-list-from-luan-DESIGN-1229-r2-signed.md, own-words-DESIGN-1229-r2-signed.md (A + B 2026-12-29).
 """
 

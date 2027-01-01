@@ -13,7 +13,7 @@ of lessons once, at most 2 exam texts wrong (old-answers-PRACTICE-PLAN-1227-r2.m
 A build that was stopped is finished by the next night: the row written before the first birth holds what
 `grow_pairs` needs. One that `grow_pairs` refuses by name stops practice.
 
-Off by default, throwaway homes only: `shared_home.night_practice(..., combine=True)`. Expires 2027-02-28."""
+Off by default, throwaway homes only: `shared_home.night_practice(..., combine=True)`. Ends: dormancy_gate.py."""
 
 import copy
 import itertools

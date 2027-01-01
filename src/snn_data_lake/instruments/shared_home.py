@@ -1060,8 +1060,8 @@ def night_practice(
     Throwaway homes only: `mark` and the pose refuse the live one. `piece`: how many lessons or exam texts
     a tick of the night practises before the brain goes on living (`Pieces`); None = the whole problem.
     `picker`: a `curiosity_pick.Picker` names the next problem once no started one is open, or none; the list
-    is then one whose lessons arrive over time. None = the list's order (P3: owner the architecture thread, gone by
-    2027-02-28 unless a list run uses it). `relearn`: a night that finds refused problems teaches one of them its
+    is then one whose lessons arrive over time. None = the list's order (P3: owner the architecture thread, ends with
+    `curiosity_pick`, dormancy_gate.py). `relearn`: a night that finds refused problems teaches one of them its
     saved lessons again (`Brain.relearn_posed`) and does nothing else (P3: off; gone by 2027-02-28 with it).
     One that can't be, or fails its check, is no fault: `state()` names it, and the next night takes the next one.
     `combine`: a problem that two solved ones explain gets a group that hears their answers (`combined_skill`),
