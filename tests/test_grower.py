@@ -54,6 +54,7 @@ def _seen(eng, *, online=False):
     return (growth_fingerprint(eng), int(eng.grown_units), _traj(eng))
 
 
+@pytest.mark.usefixtures("absolute_growth_stop")
 @pytest.mark.parametrize("seed,ticks", sorted(STREAM))
 def test_percept_via_grower_is_byte_identical(seed, ticks):
     eng = _drive(seed, ticks).percept.engine
@@ -62,6 +63,7 @@ def test_percept_via_grower_is_byte_identical(seed, ticks):
     assert _traj(eng) == current("TRAJ", (seed, ticks))
 
 
+@pytest.mark.usefixtures("absolute_growth_stop")
 @pytest.mark.parametrize("seed,name", sorted(ONLINE))
 def test_online_engines_via_grower_are_byte_identical(seed, name):
     from snn_data_lake.readout.online_readout import (

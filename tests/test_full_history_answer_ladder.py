@@ -412,6 +412,7 @@ def flag_off_digest(eseed, signed, monkeypatch):
     return h.hexdigest()
 
 
+@pytest.mark.usefixtures("absolute_growth_stop")
 @pytest.mark.parametrize(("eseed", "signed"), FLAG_OFF_CASES)
 def test_flag_off_growth_state_and_trajectory_are_byte_identical(eseed, signed, monkeypatch):
     from trace_compare import keyed_pin

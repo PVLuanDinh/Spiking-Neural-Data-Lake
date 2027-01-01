@@ -3,28 +3,19 @@ train-RMSE stop is the RMS error over ALL output elements. With one-hot targets 
 the EMPTY predictor (no unit, output zero) already scores sqrt(1 / K), which is below the engine's
 default eps_tol 0.28 from K = 13 up, so the fit ends before one unit is grown.
 
-The xfail below is the red owed on the one-grower owner list: it turns green (and, being strict,
-fails the suite until this mark is removed) the day the stop is fixed. The fix is its own design:
-it changes live growth and fingerprints. Nothing here changes the engine.
+CLOSED by version 1 of growth-stop-eps-design-1205.md section 15: the standard stop is now a3'
+(`ng_snn.STOP_RULE`), which cannot end a fit on the empty predictor. The strict expected-fail and its
+date (2027-02-15) went with the fault; the test itself is unchanged. The old rule stays selectable, as the
+comparison arm of the copy read and for the tests that compare with numbers saved under it."""
 
-OWNER: the one-grower build thread (PR 23, claude/project-thread-sc86l2). EXPIRY: 2027-02-15
-(was 2026-12-31; re-dated ONCE, 2026-12-23, reviewers A and B: adopt the opt-in a3 stop under its
-own read, or say why not; the live category count is read again at the first live restart)
-(reviewer A: no permanent quiet red). By then the stop is fixed under its own reviewed design, or
-the date is renewed by a dated line with the reviewers' read; the last test goes red after it.
-Live category count when written: K = 5 on the lake copy taken 2026-12-05, whose source file was
-last written 2026-10-15 (the empty predictor scores 0.447, so the stop could not fire before growth
-as of that day); K reaches 13 once 13 prototype ids exist."""
-
-import datetime
 import math
 
 import pytest
 import torch
 
+from snn_data_lake.growth import ng_snn
 from snn_data_lake.growth.ng_snn import NGSNN
 
-EXPIRY = datetime.date(2027, 2, 15)
 ENGINE_EPS = 0.28  # neurogenesis_engine's default, passed to every NGSNN it builds
 
 
@@ -47,9 +38,6 @@ def test_twelve_classes_still_grow_at_the_engine_stop():
     assert model.W.shape[0] >= 1
 
 
-@pytest.mark.xfail(
-    strict=True, reason="engine finding 2026-12-05: the stop passes the empty predictor"
-)
 def test_thirteen_separable_classes_grow_at_least_one_unit():
     x, y = _separable(13)
     model = NGSNN(l_max=None, eps_tol=ENGINE_EPS, T=15, device="cpu", seed=1)
@@ -57,13 +45,34 @@ def test_thirteen_separable_classes_grow_at_least_one_unit():
     assert model.W.shape[0] >= 1, "the fit ended with no unit on a separable 13-class problem"
 
 
-def test_the_expected_fail_has_not_outlived_its_expiry():
-    assert datetime.date.today() <= EXPIRY, (
-        "the eps-stop red is past its expiry: fix it or renew it"
-    )
+def test_the_engine_grows_useful_units_at_fifteen_columns():
+    """The living brain's newest record has 15 category columns (RESULT-STEP-C-1230.md: 721 fits there, no
+    birth). Births alone prove nothing, so the units must also answer better than the commonest category."""
+    from snn_data_lake.growth.neurogenesis_engine import NeurogenesisSelfImprove
+
+    x, y = _separable(3)
+    y = y + 12  # three categories, in turn, that carry the three highest of fifteen numbers
+    grown = {}
+    for rule in ("absolute", "a3"):
+        with pytest.MonkeyPatch.context() as mp:
+            if rule == "absolute":
+                mp.setattr(ng_snn, "STOP_RULE", rule)
+            eng = NeurogenesisSelfImprove(seed=1, device="cpu")
+            for row, label in zip(x[:-30].tolist(), y[:-30].tolist(), strict=True):
+                eng.observe(row, label)
+                eng.tick()
+        grown[rule] = eng
+    assert grown["absolute"].grown_units == 0
+    assert grown["a3"].grown_units >= 1
+    # the engine predicts the NEXT category; the floor (always the commonest) is 1/3
+    right = 0
+    for row, label in zip(x[-30:].tolist(), y[-30:].tolist(), strict=True):
+        right += grown["a3"].predict_next() == label
+        grown["a3"].observe(row, label)
+    assert right >= 20
 
 
-# ---- opt-in (a3), growth-stop-eps-design-1205.md r3 (reviewers A and B): default unchanged ----
+# ---- a3 against the old rule, growth-stop-eps-design-1205.md r3 (reviewers A and B) ----
 
 
 def _counts(counts, width=64, seed=0):

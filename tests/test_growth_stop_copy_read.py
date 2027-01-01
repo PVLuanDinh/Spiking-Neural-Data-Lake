@@ -49,6 +49,7 @@ def _bytes(engine):
     )
 
 
+@pytest.mark.usefixtures("absolute_growth_stop")
 def test_the_twins_absolute_path_reproduces_a_fresh_engine_byte_for_byte():
     """Red 1: the twinned run equals the same loop with no twin, AND a fresh engine fed through its
     own `observe` + `tick` (W, b, beta, trajectory, unit count after every refit)."""
