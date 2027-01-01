@@ -41,6 +41,8 @@ in the cloud. No screen row is ever pooled with PC rows (B).
 - **A container proves itself first (B).** Before each claimed seed the driver runs seed 9900's four arms (c1d, 1 epoch) in a process of
   its own. Their rows, clocks and code record aside, must have the reference hash `g9_screen.FIXTURE`. If not, the seed is refused
   (`FIXTURE`) and goes to A and B. The reference is the same in two cloud runs of 2026-12-28 on one machine; it is taken again on the landed tree.
+  Taken again 2027-01-01 with main f9fccb6de merged in (two runs, equal): every value of 2026-12-28 is the same, and only the reads' new
+  `taught_*` fields (PR 229) were added, so the hash is new. It is still taken once more on the tree that runs the screen.
 - **The machine as first suspect (A).** If A0 solves so few of 8 that the chance is under 5% at its planned rate (3 or fewer at .75, 2 or
   fewer at .65; `machine_alarm`), the reading says `machine_suspect` and goes to A and B before any size is fixed.
 - **The setup follows the use (A, B).** The pilot and the campaign that take their size from here run on the same build, math settings and
