@@ -10001,8 +10001,11 @@ class Brain:
         Luan's own yes.
         P3 DISPOSITION, dated 2026-12-05 (reviewers C and D): no live caller issues a retire
         (this method and the retire op); trigger = the first loop or owner caller that issues
-        one, which also needs the owed fixed-probe chat read; expires 2027-01-31 (was 2026-12-31; A+B 2026-12-23). On lapse it is
-        removed, with history kept, never silently kept.
+        one, which also needs the owed fixed-probe chat read. Kept to 2027-05-31 (was 2026-12-31, then 2027-01-31; A+B
+        2027-01-01), owner the engine thread: it is the only checked way to take a grown unit out of a solved problem
+        without losing an answer, and growth on the living brain hasn't been opened. By then a signed plan for live
+        growth names it as its way back, or it is removed, with history kept: only the method goes, saved retire rows
+        stay readable, because a brain that holds one must still open.
         COMPOSITE FORM, dated 2026-12-21 (T131; lenses C+D on d0fc2e477): a SOLVED composite has no
         correctness read of its own (`read_held` needs its parts' answers). Wherever this
         transaction reads one (the owner's own retire; in a shared population, every solved
