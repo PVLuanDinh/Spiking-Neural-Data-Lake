@@ -51,6 +51,7 @@ _ARM_LINE_WORDS = frozenset(
         "please",
         "go",
         "move",
+        "turn",
         "to",
         "the",
         "your",
@@ -67,6 +68,8 @@ _ARM_LINE_WORDS = frozenset(
 def _only_asks_for(label, text):
     """Is the typed line nothing but a command for this one movement? "close the effector" is; "my shoulder
     hurts" (other words) and "close to home" (two movements) aren't. Two-word forms are read first."""
+    if re.search(r"[^\w\s'.,!-]", str(text)):  # "go home?", "~~go home~~"
+        return False
     left = " ".join(re.findall(r"[\w']+", str(text).lower()))
     asked = set()
     cues = [(cue, name) for keys, name in _CUES if name in ARM_LABELS for cue in keys]

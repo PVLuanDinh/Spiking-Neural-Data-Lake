@@ -196,6 +196,9 @@ def test_o13_with_no_stop_held_only_a_line_that_is_one_command_moves_the_arm(bra
         "close to home",
         "lift the wrist",
         "open 3",
+        "\u274c go home",
+        "\u2260 home",
+        "~~go home~~",
     ):
         reply = brain.brain.converse(line, human=True)
         assert "nothing moved" in reply and not sent, (line, reply, sent)
@@ -211,6 +214,7 @@ def test_o13_with_no_stop_held_only_a_line_that_is_one_command_moves_the_arm(bra
         ("retract all", "RETRACT_ALL"),
         ("shoulder lift", ARM_LABELS["shoulder_lift"]),
         ("raise the shoulder", ARM_LABELS["shoulder_lift"]),
+        ("turn the elbow", ARM_LABELS["elbow_flex"]),
         ("Wrist roll!", ARM_LABELS["wrist_roll"]),
         ("wait for the bus", "HOLD"),
     ):
@@ -221,6 +225,8 @@ def test_o13_with_no_stop_held_only_a_line_that_is_one_command_moves_the_arm(bra
     with monkeypatch.context() as m:
         m.setattr(brain.brain._nl.backend, "complete", lambda prompt: "open")
         assert "nothing moved" in brain.brain.converse("go home", human=True) and not sent
+        m.setattr(brain.brain._nl.backend, "complete", lambda prompt: "home")
+        assert "nothing moved" in brain.brain.converse("go home?", human=True) and not sent
     assert "only from a human" in brain.brain.converse("go home", human=False)
     brain.brain.converse("should I stop you", human=True)
     assert not sent and _st(brain)["stopped"] is True  # a stop goes its own way
