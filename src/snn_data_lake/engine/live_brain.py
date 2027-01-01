@@ -467,7 +467,9 @@ class LiveBrain:
         if not t:
             return "Say something -- try 'hello', 'what is your goal', 'what do you remember', or 'close the effector'."
         # A person's stop comes before every topic: "hey stop" got a greeting, "stop, forget the goal" the goal.
-        if human and {"stop", "halt", "freeze", "abort", "estop"} & set(re.findall("[a-z]+", t)):
+        # "emergency" counts too (A and B, 2027-01-01); "safety" alone keeps its report.
+        stops = {"stop", "halt", "freeze", "abort", "estop", "emergency"}
+        if human and stops & set(re.findall("[a-z]+", t)):
             return self._stop_reply(human)
         words = set(t.replace("?", " ").replace("!", " ").replace(".", " ").split())
         g = self.goal
