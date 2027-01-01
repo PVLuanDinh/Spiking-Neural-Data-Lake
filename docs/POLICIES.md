@@ -1331,17 +1331,13 @@ The counted landing output is in `docs/POLICIES_EVIDENCE.md`.
   research note's gap 2). A landing carries one finished build: one pull request's own work on top of `main`. At most
   two unlanded builds may be stacked under a head that goes to a battery; a third waits until the lower ones land. A
   combined landing of more builds runs only when the owner orders it by name. It narrows the 2026-12-13 rule above (and
-  D-434's push per part before it): what may ride one battery, not how the battery runs. Why: small batches fail small.
-  The held batch of about 25 stacked pull requests came back red with about 75 failures that took days to attribute;
-  composed before this rule, PR 89 is an owner-ordered combined landing: it lands on a fresh owner order naming its push (the 2026-12-13 order does not count), or
-  split into stacks of two or fewer. Every landing
-  record states its stack depth; a combined one quotes the owner's order verbatim with its time and reports reds per
-  build. Review enforced until the runner's enqueue check (owner, due date and red in the evidence file):
+  D-434's push per part before it): what may ride one battery, not how the battery runs. Why, and the held batch PR
+  89: the evidence file. Every landing record states its stack depth; a combined one quotes the owner's order verbatim
+  with its time and reports reds per build. Review enforced until the runner's enqueue check (owner, due date and red in the evidence file):
   `specs/022-unified-brain-arc/evidence/one-build-per-landing.md`.
-  **AMENDED 2026-12-22, owner: UP TO SIX BUILDS PER BATTERY** (Luan: "Ok to do that, and lower effort", 2026-12-22,
-  answering the proposal of six related builds; confirmed on Luan's rules list, 2027-01-01). One selected battery may
-  carry up to six related unlanded builds. This replaces "at most two" above; more than six runs only when the owner
-  orders it by name. The record's stack depth and its reds per build are still reported.
+  **AMENDED 2026-12-22, owner: UP TO SIX BUILDS PER BATTERY** (Luan: "Ok to do that, and lower effort", 2026-12-22, on
+  the proposal of six; confirmed 2027-01-01). For up to six related builds this replaces "one finished build", "at most
+  two" and "a third waits" above; more needs the owner's order by name.
   **AMENDED 2026-12-17, owner: A DELTA BATTERY MAY RE-RUN A SELECTED BATTERY'S HEAD** (Luan, 2026-12-17 01:57Z: "Use
   test-selection to speed up"; at 01:59Z, asked "Should repeat battery runs after test-only fixes rerun just the affected
   tests?", chose "Yes, build the quick re-run"). When every path from a selected battery's head to the new head is a
