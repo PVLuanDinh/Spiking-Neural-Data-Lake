@@ -196,6 +196,10 @@ def test_o13_with_no_stop_held_only_a_line_that_is_one_command_moves_the_arm(bra
         "close to home",
         "lift the wrist",
         "open 3",
+        "the wrist",
+        "your shoulder",
+        "the base",
+        "go to the base",
         "\u274c go home",
         "\u2260 home",
         "~~go home~~",
@@ -215,6 +219,7 @@ def test_o13_with_no_stop_held_only_a_line_that_is_one_command_moves_the_arm(bra
         ("shoulder lift", ARM_LABELS["shoulder_lift"]),
         ("raise the shoulder", ARM_LABELS["shoulder_lift"]),
         ("turn the elbow", ARM_LABELS["elbow_flex"]),
+        ("move your wrist", ARM_LABELS["wrist_flex"]),
         ("Wrist roll!", ARM_LABELS["wrist_roll"]),
         ("wait for the bus", "HOLD"),
     ):

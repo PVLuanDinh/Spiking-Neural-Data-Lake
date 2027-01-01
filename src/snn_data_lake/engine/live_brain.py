@@ -63,21 +63,25 @@ _ARM_LINE_WORDS = frozenset(
         "all",
     )
 )
+#: Alone these name a place, not a movement: they count beside "turn", "move" or a movement word.
+_JOINT_NAMES = frozenset(("shoulder", "elbow", "wrist", "base"))
 
 
 def _only_asks_for(label, text):
     """Is the typed line nothing but a command for this one movement? "close the effector" is; "my shoulder
-    hurts" (other words) and "close to home" (two movements) aren't. Two-word forms are read first."""
+    hurts" (other words), "close to home" (two movements) and "the wrist" (none) aren't. Two-word forms first."""
     if re.search(r"[^\w\s'.,!-]", str(text)):  # "go home?", "~~go home~~"
         return False
     left = " ".join(re.findall(r"[\w']+", str(text).lower()))
-    asked = set()
+    asked, moves = set(), False
     cues = [(cue, name) for keys, name in _CUES if name in ARM_LABELS for cue in keys]
     for cue, name in sorted(cues, key=lambda c: -len(c[0].split())):
         left, hits = _word_re(cue).subn("  ", left)
         if hits:
             asked.add(name)
-    return asked == {label} and _ARM_LINE_WORDS.issuperset(left.split())
+            moves = moves or cue not in _JOINT_NAMES
+    rest = set(left.split())
+    return asked == {label} and rest <= _ARM_LINE_WORDS and (moves or bool(rest & {"turn", "move"}))
 
 
 def _route_tokens(text):
