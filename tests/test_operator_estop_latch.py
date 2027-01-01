@@ -332,3 +332,29 @@ def test_o10_a_home_post_without_the_page_token_is_refused(brain):
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "hey stop",
+        "stop, forget the goal",
+        "emergency stop, goal",
+        "stop thinking and stop the arm",
+        "please stop; memory",
+        "are you real? e-stop",
+        "estop/goal",
+        "freeze, hi",
+    ],
+)
+def test_o14_no_topic_word_hides_a_typed_stop(brain, line):
+    """Reviewer F on PR 342: the chat answered the topic, and the arm ran on."""
+    brain.respond(line)  # ingested text gains no new way to hold the arm
+    assert not _st(brain)["stopped"]
+    brain.respond(line, human=True)
+    assert _st(brain)["latch_source"] == "operator"
+
+
+def test_o14b_a_word_that_only_contains_stop_is_no_stop(brain):
+    brain.respond("your goal is a nonstop one", human=True)
+    assert not _st(brain)["stopped"]

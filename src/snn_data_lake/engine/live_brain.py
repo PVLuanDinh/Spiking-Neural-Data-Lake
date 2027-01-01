@@ -478,6 +478,23 @@ class LiveBrain:
         """The deliberative planner's held goal hierarchy (base -> top), or [] if it has not planned yet."""
         return list(self._planner.goals) if self._planner is not None else []
 
+    def _stop_reply(self, human):
+        """Engage the E-STOP; returns what to say."""
+        # gated path; the latch is idempotent. A HUMAN's stop is the operator's (owner option
+        # B, 12-11): it holds until a human's HOME. Ingested text stays a reflex stop, which
+        # self-clears -- else any page containing "stop" could hold the arm unseen.
+        st = self.arm.arm.apply("EMERGENCY_STOP", deliberate=human)
+        if st.get("latch_source") == "operator":
+            return (
+                "EMERGENCY STOP engaged -- operator stop held: the arm will not move until "
+                f"you {_CLEAR_THE_STOP}."
+            )
+        return (
+            "EMERGENCY STOP engaged -- the arm is latched and will not move. "
+            f"(stopped={bool(st.get('stopped'))}) It re-arms itself once the proximity reading "
+            "is clear again; every self-clear is counted in `estop_self_clears`."
+        )
+
     def converse(self, text, *, human=False):
         """Answer a line of text, GROUNDED in the brain's real state. This is NOT a general chatbot or
         a language model: it recognises a few intents (greeting, goal, memory, attention, safety, and
@@ -488,6 +505,9 @@ class LiveBrain:
         t = (text or "").strip().lower()
         if not t:
             return "Say something -- try 'hello', 'what is your goal', 'what do you remember', or 'close the effector'."
+        # A person's stop comes before every topic: "hey stop" got a greeting, "stop, forget the goal" the goal.
+        if human and {"stop", "halt", "freeze", "abort", "estop"} & set(re.findall("[a-z]+", t)):
+            return self._stop_reply(human)
         words = set(t.replace("?", " ").replace("!", " ").replace(".", " ").split())
         g = self.goal
         goal_txt = ACTIONS[g] if g is not None else "none yet"
@@ -565,21 +585,9 @@ class LiveBrain:
         # AutonomousArm re-arms once the breach predicate reads clear. So this branch does NOT try to
         # tell a command from a question. A system that debates whether you really meant it is the
         # wrong system to put in front of an emergency stop.
+        # A person's stop was answered at the top already; this one is for ingested text.
         if words & {"stop", "halt", "freeze", "abort", "estop", "e-stop"}:
-            # gated path; the latch is idempotent. A HUMAN's stop is the operator's (owner option
-            # B, 12-11): it holds until a human's HOME. Ingested text stays a reflex stop, which
-            # self-clears -- else any page containing "stop" could hold the arm unseen.
-            st = self.arm.arm.apply("EMERGENCY_STOP", deliberate=human)
-            if st.get("latch_source") == "operator":
-                return (
-                    "EMERGENCY STOP engaged -- operator stop held: the arm will not move until "
-                    f"you {_CLEAR_THE_STOP}."
-                )
-            return (
-                "EMERGENCY STOP engaged -- the arm is latched and will not move. "
-                f"(stopped={bool(st.get('stopped'))}) It re-arms itself once the proximity reading "
-                "is clear again; every self-clear is counted in `estop_self_clears`."
-            )
+            return self._stop_reply(human)
         if words & {"safe", "safety", "danger", "dangerous", "hurt", "emergency"}:
             # The brain reports what the gate MEASURES (P4c/P8): the post-T037a poll showed this
             # template could not say whether a stop was restored from a previous process.

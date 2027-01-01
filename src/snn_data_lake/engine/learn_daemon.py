@@ -36,6 +36,7 @@ import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
+from functools import partial
 
 from snn_data_lake import require_free_threaded
 from snn_data_lake.engine.brain import make_brain
@@ -331,6 +332,7 @@ def _pump_cockpit(b, turns, acts):
     r1.2: `acts.observe` runs FIRST, right after `b.tick()`, so a stop the tick set is seen before
     the chat turn can clear it in the same tick (a human chat HOME); the arm pump then sees the
     clear and drops what was queued across the stop."""
+    b._beside = partial(_aside, b, turns, acts)  # a typed correction takes seconds: see `respond`
     acts.observe(b)
     if acts.has_estop():
         acts.pump(b, budget=1)
@@ -368,8 +370,8 @@ def _estop_before_respond(b, acts):
 
 
 def _aside(b, turns, acts, work):
-    """`work(b)` on a thread of its own, with stops still served. Returns or raises what it did. Not for a
-    correction typed in chat: `respond` tries it at once on the main thread, and a stop waits for that turn."""
+    """`work(b)` on a thread of its own, with stops still served. Returns or raises what it did. Also for
+    a correction typed in chat: `respond` calls it as `b._beside`."""
     with ThreadPoolExecutor(1) as pool:
         job = pool.submit(work, b)
         _stops_while(b, turns, acts, lambda seconds: bool(wait([job], seconds).not_done))
