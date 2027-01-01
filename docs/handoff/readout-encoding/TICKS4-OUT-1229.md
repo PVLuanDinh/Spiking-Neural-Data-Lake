@@ -70,6 +70,7 @@ time; at 2b8887865 the same, except for one check-up field (`preflight`) that is
 Every other builder of posed problems reads through `event.v1/raw` and never named ticks4: G3's growth confirmation, `pairs_group`, `many_brains`.
 `composite_dev` also passes a part at 12 of 16 right, for any reader. That is older than this change. No counted number may come from it; it goes with the next change of
 that function or is looked at by 2027-02-28.
+**2027-01-01: `composite_dev` is deleted, on G5's word, and ticks2 after it (`TICKS2-OUT-0101.md`).**
 
 ## What still names ticks4
 - **Code:** the refusal text in `readout/posed_problem.py`; one comment in `instruments/g5_part_d2.py`; the name `Tick4CodeLearner` in a list in
