@@ -17,12 +17,14 @@ trips the reflex E-STOP before any action, and every motor command flows through
   set PYTHONUTF8=1 & set PYTHONPATH=src & python -m snn_data_lake.engine.live_brain
 """
 
+import re
+
 from snn_data_lake.engine.autonomous_loop import ACTIONS, AutonomousArm
 from snn_data_lake.faculties.prefrontal_executive import PrefrontalExecutive
 from snn_data_lake.readout import _IXN_INTENTS
 from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner, text_features
 from snn_data_lake.readout.predictive_coding import PredictiveCodingNetwork
-from snn_data_lake.sensorimotor.nl_interface import NLInterface
+from snn_data_lake.sensorimotor.nl_interface import _CUES, ARM_LABELS, NLInterface, _word_re
 
 _ROUTE_CUES = {
     "GOAL": ("what is your goal", "goal"),
@@ -41,6 +43,38 @@ _CLEAR_THE_STOP = "press HOME (cockpit) or type exactly: go home"
 def _asks_for_home(text):
     """Is the whole typed line "home" or "go home" (case, spaces and a final . or ! aside)?"""
     return " ".join(str(text).lower().split()).rstrip(" .!") in ("home", "go home")
+
+
+#: The words that may stand beside a movement word in a typed arm command.
+_ARM_LINE_WORDS = frozenset(
+    (
+        "please",
+        "go",
+        "move",
+        "to",
+        "the",
+        "your",
+        "arm",
+        "gripper",
+        "effector",
+        "claw",
+        "hand",
+        "all",
+    )
+)
+
+
+def _only_asks_for(label, text):
+    """Is the typed line nothing but a command for this one movement? "close the effector" is; "my shoulder
+    hurts" (other words) and "close to home" (two movements) aren't. Two-word forms are read first."""
+    left = " ".join(re.findall(r"[\w']+", str(text).lower()))
+    asked = set()
+    cues = [(cue, name) for keys, name in _CUES if name in ARM_LABELS for cue in keys]
+    for cue, name in sorted(cues, key=lambda c: -len(c[0].split())):
+        left, hits = _word_re(cue).subn("  ", left)
+        if hits:
+            asked.add(name)
+    return asked == {label} and _ARM_LINE_WORDS.issuperset(left.split())
 
 
 def _route_tokens(text):
@@ -857,6 +891,16 @@ class LiveBrain:
             asked = intent["command"] == "HOME" and _asks_for_home(text)
             if state.get("stopped") and intent["command"] in ("HOME", "RETRACT_ALL") and not asked:
                 return f"The arm is frozen; the stop stays. To clear it, {_CLEAR_THE_STOP}."
+            # Nor does a word in a sentence move the arm: "my shoulder hurts" lifted it. Stop and hold move nothing.
+            if (
+                not state.get("stopped")
+                and intent["command"] not in ("EMERGENCY_STOP", "HOLD")
+                and not _only_asks_for(intent["label"], text)
+            ):
+                return (
+                    "That line holds other words or more than one movement, so nothing moved. To move me, type "
+                    "only the command, such as 'go home' or 'close the effector'."
+                )
             # T037/T037a: the ONE tapped passage (the first draft used the raw gate, invisible
             # to the efference copy and to the latch policy), and a human typing here IS the
             # deliberate reset a restored E-STOP requires.
