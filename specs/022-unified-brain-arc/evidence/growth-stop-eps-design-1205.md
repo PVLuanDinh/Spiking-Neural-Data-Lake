@@ -232,8 +232,8 @@ Signed by A and B at 9b71230a (23:07Z); only an a3'-fewer row fails the copy rea
 - **What changes.** `growth/ng_snn.py` `STOP_RULE = "a3"`; `NGSNN(stop_rule=None)` takes it. Every percept fit from the next one on uses a3',
   also in brains with fewer than 13 columns: on fits that are not balanced it blocks stops the old rule took, so they can grow more units.
   Nothing already grown is changed, nothing new is saved, and growth on the living brain stays closed until its own go.
-- **What stays.** `stop_rule="absolute"`, for the copy read (which now names it) and for the tests that compare with numbers saved under it
-  (fixture `absolute_growth_stop`). `_novelty_control` keeps the old stop, as section 10.5 says.
+- **What stays.** `stop_rule="absolute"`, only for the tests that compare with numbers saved under it
+  (fixture `absolute_growth_stop`). The copy read's tool is deleted: its retire condition is that the stop is decided. `_novelty_control` keeps the old stop, as section 10.5 says.
 - **Tests.** The strict expected-fail of 13 classes passes as written; its mark and its date (2027-02-15) are gone. New: an engine fed three
   categories numbered 12 to 14 grows units that answer the next category right on at least 20 of 30 unseen rows (floor 10); under the old rule
   it grows none.

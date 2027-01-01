@@ -5,8 +5,8 @@ default eps_tol 0.28 from K = 13 up, so the fit ends before one unit is grown.
 
 CLOSED by version 1 of growth-stop-eps-design-1205.md section 15: the standard stop is now a3'
 (`ng_snn.STOP_RULE`), which cannot end a fit on the empty predictor. The strict expected-fail and its
-date (2027-02-15) went with the fault; the test itself is unchanged. The old rule stays selectable, as the
-comparison arm of the copy read and for the tests that compare with numbers saved under it."""
+date (2027-02-15) went with the fault; the test itself is unchanged. The old rule stays selectable, for
+the tests that compare with numbers saved under it."""
 
 import math
 

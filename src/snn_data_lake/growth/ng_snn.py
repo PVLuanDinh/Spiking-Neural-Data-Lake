@@ -371,7 +371,7 @@ def check_signed_rows(beta, signs):
 
 
 #: The standard growth stop: a3' (growth-stop-eps-design-1205.md sections 14 and 15). The old rule, "absolute", ends
-#: a fit before its first unit from 13 category columns on; it stays for the copy read and for saved comparisons.
+#: a fit before its first unit from 13 category columns on; it stays only for comparison with numbers saved under it.
 STOP_RULE = "a3"
 
 
