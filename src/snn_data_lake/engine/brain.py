@@ -1219,7 +1219,11 @@ class Brain:
         # carrier. A static test pins every call site that passes True.
         self._g9_accept_code_change = posed_code_crossing is True
         #: D4 Phase B (A22.3): THE reservoir's NeuronSpec; None = pure LIF (the K pool, byte-identical)
-        #: P3: no live caller. Owner: the engine thread. By 2027-02-28 a new plan names it, or it goes
+        #: P3: no live caller. Owner: the engine thread. Kept to 2027-04-30, last move (A+B 2027-01-01): the memory
+        #: units' next run decides by then whether cells with memory are of use. If a signed plan for a reservoir of
+        #: mixed cells follows from it, that plan names this option; else it goes. Plain records stay readable. If a
+        #: saved brain holds a mixed record, the switch stays until A and B have ruled on that brain. If none does,
+        #: the switch goes.
         if neuron_models is not None and max(neuron_models.autapse_delays) > 1:
             # a delay-2/3 bundle is in flight nearly every tick and the Brain's v3 writer cannot
             # carry it, so the reservoir would silently never save (reservoir_carrier refuses;
