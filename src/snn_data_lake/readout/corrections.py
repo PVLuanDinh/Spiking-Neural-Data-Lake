@@ -44,7 +44,9 @@ LINE = re.compile(r"[Cc]orrect (\S+): (?:(every )?(.+) = (\S+)|undo)")
 VOID = re.compile(r"[Ll]ift void: (.+)")
 ASIDE = re.compile(r"[Ss]et aside ([^\s:]+)(?:: (.*))?")
 #: meant as one of these lines, but not in its form: no talk either, for its words could move the arm
-MEANT = re.compile(r"(?i)(?:correct|lesson) \S+(?:\s*:.*)?|(?:lift void|set aside [^:]+:).*")
+MEANT = re.compile(
+    r"(?i)(?:correct|lesson) \S+(?:\s*:.*)?|(?:correct|lesson)\b.* = .*|(?:lift void|set aside [^:]+:).*"
+)
 HOW = (
     'a correction is "correct <problem>: <text> = <answer>", "every <words> = <answer>" or "undo"; '
     'after a void end also "lift void: <why>"; a lesson is "lesson gs.t7.own: every <words> = <answer>"'
@@ -394,6 +396,7 @@ def _void_chat(brain, message):
 
 def chat(brain, message):
     """The chat's answer to a person's correction line, or None if it is none."""
+    from snn_data_lake.infra.cockpit import reads_as_stop
     from snn_data_lake.readout.own_lessons import correction, spoken
     from snn_data_lake.readout.posed_problem import PosedRefused
 
@@ -408,7 +411,7 @@ def chat(brain, message):
             return _aside_cost(aside[1], brain)
         if MEANT.fullmatch(line) is None:  # talk
             return None
-        if brain.brain._nl.interpret(line).get("command") == "EMERGENCY_STOP":
+        if reads_as_stop(brain, line):
             return None  # a stop is always obeyed
         return f"not changed: I could not read this line, so I did nothing. Say it again: {HOW}"
     if "why" in said:

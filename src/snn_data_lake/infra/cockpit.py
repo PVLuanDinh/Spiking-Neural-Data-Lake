@@ -277,6 +277,12 @@ class Acts:
         return n
 
 
+def reads_as_stop(brain, text):
+    """Whether `LiveBrain.chat` would stop the arm at this text. It knows "estop", the arm's own reader does not."""
+    stop = brain.brain._nl.interpret(text).get("command") == "EMERGENCY_STOP"
+    return stop or "estop" in text.lower()
+
+
 class Turns:
     """Chat turns queued for the thread that owns the tick loop. The frontend never touches the brain.
 
@@ -333,7 +339,7 @@ class Turns:
             said = [text for kind, _, text, *_ in self._q.queue if kind == "say"]
         for text in said:
             with contextlib.suppress(Exception):
-                if brain.brain._nl.interpret(text).get("command") == "EMERGENCY_STOP":
+                if reads_as_stop(brain, text):
                     return True
         return False
 

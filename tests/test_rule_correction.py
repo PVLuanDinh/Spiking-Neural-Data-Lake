@@ -451,14 +451,18 @@ def test_a_line_that_misses_the_form_never_moves_the_arm(awake):
         "correct c1d : go home = HOME",
         "lift void open gripper",
         "set aside c9 now: go home",
+        "correct c1d every go home = HOME",
+        "lesson gs.t7.own every go home = HOME",
+        "correct: c1d go home = HOME",
     ):
         out = awake.respond(line, human=True)
         assert out["route"] == "correction" and "did nothing" in out["reply"], line
     assert arm.state()["theta_deg"] == before and not list(corrections.folder().glob("*.json"))
     for line in ("correct, go home", "the lesson is over"):  # talk
         assert corrections.chat(awake, line) is None
-    try:
-        awake.respond("correct c1d: emergency stop", human=True)
-        assert arm.stopped
-    finally:
-        arm.apply("HOME", deliberate=True)
+    for line in ("correct c1d: emergency stop", "correct c1d: estop now", "lesson estop"):
+        try:
+            awake.respond(line, human=True)
+            assert arm.stopped, line
+        finally:
+            arm.apply("HOME", deliberate=True)

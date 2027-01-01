@@ -163,6 +163,9 @@ def test_a_line_that_cannot_be_read_hides_no_later_stop():
     assert not turns.has_stop(brain)
     turns.submit("stop")
     assert turns.has_stop(brain) and turns.pending() == 2
+    turns = Turns()
+    turns.submit("Estop now")  # a word that only the chat knows
+    assert turns.has_stop(brain)
 
 
 def test_the_next_tick_and_closing_wait_for_the_piece():
