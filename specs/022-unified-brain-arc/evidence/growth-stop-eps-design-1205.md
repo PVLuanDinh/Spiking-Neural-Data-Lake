@@ -231,3 +231,5 @@ Signed by A and B at 9b71230a (23:07Z); only an a3'-fewer row fails the copy rea
   The living brain's newest growth record has 15 columns, so its percept grower can't grow while this stands.
 - The constant-unit fault of 10.3 stays too, pinned by a plain test.
 - No third date. Opening growth on the living brain would need a new repair first, with its own design.
+- `tests/decision_trace.py` is deleted. It was the cross-platform trace of 2026-12-06, no test or tool runs it, and it wraps `_stop_reached`, which goes here.
+  Its results stay in topk-tie-order-DESIGN-1206.md and g3-t0-baseline.md.
