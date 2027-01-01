@@ -132,3 +132,5 @@ A22.7 was built and is on main since 2026-12-22 (PR 33), switched off: every bra
 passes `neuron_models`. This is no verdict on mixed neuron models: whether a mixed reservoir answers better than a pure one
 stays OPEN. It may be asked again only by a new plan with its own sample-size section, written for the readers posed
 problems use by then; A22.2 may not be run as it stands.
+P3: `neuron_models` has no live caller. Owner: the engine thread. By 2027-02-28 a new plan names it, or the option goes;
+saved records with a `models` field stay readable.
