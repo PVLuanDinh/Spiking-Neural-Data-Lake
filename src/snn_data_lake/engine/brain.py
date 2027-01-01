@@ -1134,8 +1134,9 @@ class Brain:
         # G5 slow quarter: SLOW_QUARTER for this brain's reservoir, or None (today's pool). Only for a home
         # made new with it, read only by event.v3/vrls160, over at most 80 turns from rest (readout/
         # posed_problem.py refuses the rest); the limits are those of the signed read, PR 311. P3 DISPOSITION, dated
-        # 2026-12-29: no live caller; owner = the G5 thread; expires 2027-02-28. Adopted = Luan's own yes
-        # for new brains; declined or lapsed = this argument and its refusals are removed.
+        # 2026-12-29: no live caller; owner = the G5 thread; expires 2027-04-30 (was 2027-02-28; A+B 2027-01-01: the
+        # last renewal, for the comparison with memory units; gone on 2027-02-28 if neither G3's plan nor the memory
+        # plan names it). Adopted = Luan's own yes for new brains; else this argument and its refusals are removed.
         self._slow_units = SLOW_QUARTER if slow_quarter else None
         # Called with this brain at the end of each night's first tick; None = no practice. The caller hands
         # it in (instruments/shared_home.py::night_practice), so the engine imports no instrument. P3

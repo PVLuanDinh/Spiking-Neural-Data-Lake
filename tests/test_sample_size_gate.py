@@ -316,20 +316,21 @@ def test_docstring_does_not_claim_r1_is_a_subset_of_r2():
     assert "subset" not in (sg.__doc__ or "")
 
 
-def test_g2_is_grandfathered_g3_and_g5_are_deferred_by_name():
+def test_g2_and_g5_are_grandfathered_g3_is_deferred_by_name():
     ev = "specs/022-unified-brain-arc/evidence/"
     assert ev + "g2-taught-problems.md" in sg.GRANDFATHERED
     # The pin stays an EXACT set: a new deferral must edit this line (seen in review).
     # 2026-12-23 (A+B): eight of the thirteen rows closed, five re-dated one by one.
     assert set(sg.OWES_AT_FREEZE) == {
         ev + "g3-growth-loop.md",
-        ev + "g5-readout-variants.md",
         "docs/handoff/phase-b/D4-A22-DRAFT.md",
         ev + "g4-part-d-amendment-DRAFT-1205.md",
     }
     # 2026-12-31 (A+B): withdrawn, never run, not needed now
     assert ev + "g3-newborn-window-DESIGN-1208.md" in sg.NOT_PREREGISTRATIONS
-    assert not {ev + "g3-growth-loop.md", ev + "g5-readout-variants.md"} & sg.GRANDFATHERED
+    # 2027-01-01: Part E, its one draft, is withdrawn
+    assert ev + "g5-readout-variants.md" in sg.GRANDFATHERED
+    assert ev + "g3-growth-loop.md" not in sg.GRANDFATHERED
 
 
 # --- MINOR-1: the one-shot waiver needs a stated, un-negated reason ---
@@ -408,7 +409,7 @@ def test_the_live_gate_and_the_live_list_file_agree_on_what_is_still_owing():
     text = (sg.REPO / sg.LIST_FILE).read_text(encoding="utf-8")
     owed = sg._owed_by_list(text)
     ev = "specs/022-unified-brain-arc/evidence/"
-    assert ev + "g3-growth-loop.md" in owed and ev + "g5-readout-variants.md" in owed
+    assert owed == {ev + "g3-growth-loop.md"}
     assert not owed & sg.GRANDFATHERED
 
 
