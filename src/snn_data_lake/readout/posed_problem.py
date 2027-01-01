@@ -139,7 +139,7 @@ RULE_OPS = ("correct_rule", "correct_rule_held", "correct_rule_undo")
 #: 2027-05-31 (was 2027-02-28). The five items owed before live use (DESIGN-1229-r7 section 7 and its reviews) are done
 #: by 2027-03-31, or A and B decide then; if `night_practice` goes, A and B look at this part by itself.
 #: `aside` (docs/handoff/set-aside-1229/DESIGN-1229-r3.md): the owner said that a lost problem no longer holds up new
-#: ones (`Brain.set_aside`). No live caller either (ASIDE_LIVE); same expiry.
+#: ones (`Brain.set_aside`). No live caller either (ASIDE_LIVE); expires 2027-05-31 with `Brain.set_aside`.
 RELEARN_OPS = ("relearn", "relearn_failed", "aside")
 #: k of the plan row: a rule change rests on at least this many saved texts with the same old and new answer
 RULE_TEXTS = 3
