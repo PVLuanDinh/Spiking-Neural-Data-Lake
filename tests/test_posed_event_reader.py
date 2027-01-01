@@ -7,7 +7,7 @@ import json
 import random
 
 import pytest
-from test_g9_posed_actor import _bind, _teach
+from test_g9_posed_actor import _admit, _bind, _teach
 from test_r2_replay_hydration import _close_for_restart, _private_brain, _restart, _semantic
 
 from snn_data_lake.readout import posed_problem
@@ -187,6 +187,38 @@ def test_a_return_row_with_a_delay_is_refused_on_a_marked_bind(monkeypatch):
         monkeypatch.setattr(brain, "bind_part_d_reader", delayed)
         with pytest.raises(Exception, match="reader_code"):
             _bind_event(brain, monkeypatch)
+
+
+@pytest.mark.pool
+@pytest.mark.parametrize("delay", [0, 2])
+def test_an_admitted_unit_with_a_delayed_return_row_is_refused_on_a_marked_actor(
+    monkeypatch, delay
+):
+    """The gap noted on 2026-12-15: the bind checks delay 0, and a unit admitted later brings its
+    own return rows. The admitted factory passes the bind's check again, before any journal row."""
+    with _private_brain() as (brain, _):
+        ledger, _, actor = _bind_event(brain, monkeypatch)
+        ids, event = [u.unit_id for u in actor.units], actor.last_event_id
+        rows, apply = [], brain._g9_apply_source
+
+        def delayed(value, **kw):
+            new = value["units"][-1]["unit_id"]
+            for r in value["attachments"]:
+                if r["target"] == new:
+                    r["delay"] = delay
+                    rows.append(r)
+            return apply(value, **kw)
+
+        monkeypatch.setattr(brain, "_g9_apply_source", delayed)
+        if delay == 0:  # control: the same admission goes through
+            assert len(_admit(brain, ledger, actor).units) == len(ids) + 1
+        else:
+            with pytest.raises(Exception, match="return rows at delay 0"):
+                _admit(brain, ledger, actor)
+            kept = brain._g9_actors["ii.xor"]
+            assert [u.unit_id for u in kept.units] == ids and kept.last_event_id == event
+            assert brain._r2_fault is None
+        assert rows
 
 
 @pytest.mark.pool
