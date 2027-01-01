@@ -270,6 +270,25 @@ and every read cut out the columns of all fired units. With both repaired the se
 A first look with it and the word index in (WORD-INDEX-DESIGN-1229.md; one problem that hears 103 units, 64 texts at 2,401 units): all units 0.92 s, own units 0.60 s,
 limited check 0.24 s. The comparison itself is still owed, in a brain with many learned problems.
 
+**THE COMPARISON, 2027-01-01** (practice only, seed 9968: a throwaway copy of the finished brain with 25 rules of one form, 2,520 units, opened with the code
+that taught it, 39c65be6b, which holds this check and PR 304; one cloud run; /mnt/project-files/saved-check-1228/decide-drive.py and decide-off.jsonl).
+Core-seconds to check all 3,200 kept answers once:
+
+| way | one check | the 64 checks of one more rule |
+|---|---|---|
+| everything on all units | 94 (from 800 texts, median of 3) | about 6,000 (64 times one check) |
+| everything on own units, nothing kept | 43 (the same way) | about 2,700 (64 times one check) |
+| limited check | 0.9 when only the 8 alarm texts are read, 40 to 47 when all are | 181 (measured: 61 limited, 3 in full) |
+
+Learning the 26th rule took 1,200 core-seconds with the limited check, this 181 included. With plain reads on own units it would take about 3,700, on all units about 7,000
+(added up, not run). Every answer of the three ways was equal on the 800 texts, and nothing was missed. So the kept answers are worth their code: learning in a full
+brain would take about three times as long without them. One brain, rules of one form, 8 attempts.
+To keep the time of 25 side-by-side full readings out (the machine was another one), the run began after one full check; a real run on changed code still pays for them, about 18 minutes.
+
+**Proposed to A and B: the check stays, in use for practice.** The 25-rule brain was taught with it from the first rule to the last, no check missed a change,
+and a new process found all 2,400 kept questions answered as before. The setting stays one that a run names (`saved=True`), since the live home refuses it.
+Nothing else changes: not for the live home, and a counted run still owes what section 8 says.
+
 Built on batch 22, off by default, same switch. It is the version owed by section 3 and answers for the cost of
 rule (f). Kept answers, marks and refusals mean what they meant.
 
