@@ -459,6 +459,7 @@ def test_every_view_key_added_since_t0_is_declared():
 
 @pytest.mark.slow
 @_needs_t0
+@pytest.mark.usefixtures("absolute_growth_stop")
 def test_brain_five_arm_matches_t0(tmp_path):
     """Re-run T0's driver on the wrapped tree; every arm equals the committed capture, with only
     T0's own wall-clock key (snap.t) and wall_s excluded. The red arms must still MOVE the same
