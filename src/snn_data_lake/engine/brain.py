@@ -1216,6 +1216,7 @@ class Brain:
         # carrier. A static test pins every call site that passes True.
         self._g9_accept_code_change = posed_code_crossing is True
         #: D4 Phase B (A22.3): THE reservoir's NeuronSpec; None = pure LIF (the K pool, byte-identical)
+        #: P3: no live caller. Owner: the engine thread. By 2027-02-28 a new plan names it, or it goes
         if neuron_models is not None and max(neuron_models.autapse_delays) > 1:
             # a delay-2/3 bundle is in flight nearly every tick and the Brain's v3 writer cannot
             # carry it, so the reservoir would silently never save (reservoir_carrier refuses;
