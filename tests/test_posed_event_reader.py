@@ -7,7 +7,7 @@ import json
 import random
 
 import pytest
-from test_g9_posed_actor import _bind, _teach
+from test_g9_posed_actor import _admit, _bind, _teach
 from test_r2_replay_hydration import _close_for_restart, _private_brain, _restart, _semantic
 
 from snn_data_lake.readout import posed_problem
@@ -190,6 +190,38 @@ def test_a_return_row_with_a_delay_is_refused_on_a_marked_bind(monkeypatch):
 
 
 @pytest.mark.pool
+@pytest.mark.parametrize("delay", [0, 2])
+def test_an_admitted_unit_with_a_delayed_return_row_is_refused_on_a_marked_actor(
+    monkeypatch, delay
+):
+    """The gap noted on 2026-12-15: the bind checks delay 0, and a unit admitted later brings its
+    own return rows. The admitted factory passes the bind's check again, before any journal row."""
+    with _private_brain() as (brain, _):
+        ledger, _, actor = _bind_event(brain, monkeypatch)
+        ids, event = [u.unit_id for u in actor.units], actor.last_event_id
+        rows, apply = [], brain._g9_apply_source
+
+        def delayed(value, **kw):
+            new = value["units"][-1]["unit_id"]
+            for r in value["attachments"]:
+                if r["target"] == new:
+                    r["delay"] = delay
+                    rows.append(r)
+            return apply(value, **kw)
+
+        monkeypatch.setattr(brain, "_g9_apply_source", delayed)
+        if delay == 0:  # control: the same admission goes through
+            assert len(_admit(brain, ledger, actor).units) == len(ids) + 1
+        else:
+            with pytest.raises(Exception, match="return rows at delay 0"):
+                _admit(brain, ledger, actor)
+            kept = brain._g9_actors["ii.xor"]
+            assert [u.unit_id for u in kept.units] == ids and kept.last_event_id == event
+            assert brain._r2_fault is None
+        assert rows
+
+
+@pytest.mark.pool
 def test_r_plain_inert_holds_exactly_on_a_marked_actor(monkeypatch):
     """R-PLAIN-INERT (event reader): the packet's pre is set after the event's crossings and no
     arrival precedes them at delay 0, so rewarded teaches move no return weight at all."""
@@ -338,3 +370,92 @@ def test_a_marked_label_margin_bind_gates_its_steps_and_holds_the_band(monkeypat
         for _ in range(5):
             _teach(brain, actor)
         assert len(steps) == n_steps, "a right answer by the margin must deposit nothing"
+
+
+@pytest.mark.pool
+def test_the_gate10_key_read_refuses_a_marked_actor(monkeypatch):
+    """Lens D N3: posed_keys names the rank code only."""
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind_event(brain, monkeypatch)
+        with pytest.raises(posed_problem.PosedRefused, match="GATE10_REFUSED"):
+            actor.posed_keys([[["cat dog sun sky", "probe", None]]])
+
+
+@pytest.mark.pool
+def test_a_solved_marked_carrier_restores_and_a_stamp_with_another_field_is_refused(monkeypatch):
+    """The restore's field check takes exactly the five fields of a solved stamp."""
+    from test_r1_solved_line_set import _solve
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind_event(brain, monkeypatch)
+        _teach(brain, actor)
+        _solve(brain)
+        reader = actor.reader
+        saved, stamp = reader.state_dict(bind=True), dict(reader.solved)
+        assert saved["behaviour"] and set(stamp) == {"born", "joined", "t_post", "rule", "digest"}
+        reader.load_state_dict(saved)
+        assert reader.solved == stamp
+        more = {**{k: v for k, v in stamp.items() if k != "digest"}, "ticks": 2}
+        saved["solved"] = {**more, "digest": posed_problem._stamp_digest(more)}
+        with pytest.raises(posed_problem.PosedRefused, match="READOUT_LINE_MAP_MISMATCH"):
+            reader.load_state_dict(saved)
+
+
+@pytest.mark.pool
+def test_a_solved_marked_actor_retires_a_unit_and_keeps_its_stamp(monkeypatch):
+    """The same check runs in every restage (expanded, admitted_onto, retired, retired_onto)."""
+    from test_one_grower_t6b import PID, _owner, _pose_args
+    from test_r1_solved_line_set import _solve
+
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home(), _owner() as brain:
+        real, code = brain.bind_part_d_reader, posed_problem.READER_CODE_EVENT
+        monkeypatch.setattr(brain, "bind_part_d_reader", lambda f: real({**f, "reader_code": code}))
+        problem, kw = _pose_args(brain)
+        brain.grower.pose_taught(brain, problem, **kw)
+        brain.grower.run(PID)
+        _solve(brain, PID)
+        actor = brain._g9_actors[PID]
+        ids, stamp = [u.unit_id for u in actor.units], dict(actor.reader.solved)
+        assert stamp["rule"] == CODE_RULE and len(ids) >= 2
+        staged = actor.retired({"unit_id": ids[0]}, brain._g9_birth_records())
+        assert [u.unit_id for u in staged.units] == ids[1:]
+        assert staged.reader.solved == stamp
+        assert staged.reader.learner._snapshot() == actor.reader.learner._snapshot()
+
+
+@pytest.mark.pool
+def test_after_a_join_an_open_marked_reader_is_refused_and_a_solved_one_reads_its_lines(
+    monkeypatch,
+):
+    """As test_5 of test_posed_vrls_reader.py: on a pool a join made wider, `lines` refuses an open
+    reader by name and cuts a solved one's read to the 256 lines it was solved at."""
+    from test_r1_solved_line_set import _join_one, _read, _reset, _solve
+
+    for solved in (False, True):
+        with _private_brain() as (brain, _), monkeypatch.context() as m:
+            _, _, actor = _bind_event(brain, m)
+            _teach(brain, actor)
+            if solved:
+                _solve(brain)
+            stamp = actor.reader.solved and dict(actor.reader.solved)
+            _join_one(brain)
+            _reset(brain)
+            assert brain.reservoir.n == 257
+            actor = brain._g9_actors["ii.xor"]
+            if not solved:
+                for op in (_teach, _read):
+                    with pytest.raises(posed_problem.PosedRefused, match="G9_POOL_WIDTH_CHANGED"):
+                        op(brain, actor)
+                continue
+            widths, encode = [], EventCodeLearner.encode
+            m.setattr(
+                EventCodeLearner,
+                "encode",
+                lambda self, f, widths=widths, encode=encode: (
+                    widths.append(len(f)) or encode(self, f)
+                ),
+            )
+            assert _read(brain, actor) in actor.reader.labels
+            assert widths and set(widths) == {256} and actor.reader.solved == stamp
