@@ -175,8 +175,8 @@ def _lift(brain, held):
     off = " Practice was stopped in this run, so it begins again after my next start."
     return (
         f"done: this home may learn again. I checked {len(right)} solved problems, and each still has every answer "
-        f"it had. What ended void stays ended, and nothing here counts for a measured claim any more."
-        + (off if brain._practice_fault else "")
+        f"it had and passes its exam again. A problem that had begun stays ended, and nothing here counts for a "
+        "measured claim any more." + (off if brain._practice_fault else "")
     )
 
 

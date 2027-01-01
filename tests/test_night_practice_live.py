@@ -18,6 +18,7 @@ from snn_data_lake.instruments import combined_skill
 from snn_data_lake.instruments import shared_home as sh
 from snn_data_lake.instruments.curiosity_pick import Picker
 from snn_data_lake.readout import corrections
+from snn_data_lake.readout import posed_problem as pp
 from snn_data_lake.readout.taught_problems import GS_PROBLEMS
 from snn_data_lake.substrate import home
 from snn_data_lake.training import many_brains as mb
@@ -26,6 +27,11 @@ from snn_data_lake.training import many_brains as mb
 @pytest.fixture(autouse=True)
 def small(monkeypatch):
     _small(monkeypatch)
+
+
+def _exam_wrong(monkeypatch, wrong):
+    """What `lift_void` finds when it reads an exam again: tiny problems pass no real one."""
+    monkeypatch.setattr(pp, "relearn_check", lambda *a: (96, wrong))
 
 
 def _made(practice, live=True):
@@ -293,8 +299,14 @@ def test_a_real_fault_of_the_core_is_lifted_only_after_a_restart(monkeypatch):
         _close_for_restart(brain)
         brain = _made(None, live=False)
         try:
-            ((pid, why),) = sh.lift_void(brain, "Luan: go on")["voids"]
+            row = sh.lift_void(brain, "Luan: go on")
+            ((pid, why),) = row["voids"]
             assert pid == ONE and "IndexError" in why
+            assert row["never_begun"] == [] and brain.grower.ledger.run_ended(ONE)
+            before = len(brain.grower.ledger.rows())
+            with pytest.raises(sh.LedgerError, match="VOID_CORE_OFF"):
+                sh.teach(brain, TWO, SEED, core="many_brains.v2", **settings)
+            assert len(brain.grower.ledger.rows()) == before
         finally:
             brain.close()
 
@@ -333,20 +345,27 @@ def test_one_void_end_can_be_lifted_once_and_only_with_every_answer_kept(monkeyp
                 with pytest.raises(sh.LedgerError, match="VOID_LOST"):
                     sh.lift_void(brain, "yes")
             assert sh.void_row(ledger)["problem_id"] == third
+            _exam_wrong(monkeypatch, 1)
+            with pytest.raises(sh.LedgerError, match="VOID_LOST: .* 1 of the 96 texts"):
+                sh.lift_void(brain, "yes")
+            _exam_wrong(monkeypatch, 0)
+            ledger.record_event({"kind": sh.START_KIND, "problem_id": third})
             night = sh.night_practice([third, TWO], SEED, combine=True, **OLD)
             with pytest.raises(RuntimeError, match=f"NIGHT_NOT_READY: {third} ended void"):
                 night(brain)
             row = sh.lift_void(brain, "Luan: go on")
             assert row["problem_id"] == third and row["still_right"][ONE] > 0
             assert [pid for pid, _ in row["voids"]] == [third, "gs.t2.p3.0"]
-            assert row["counts_for_a_claim"] is False
+            assert row["never_begun"] == ["gs.t2.p3.0"] and row["counts_for_a_claim"] is False
             assert sh.void_row(ledger) is None
             asked = []
             monkeypatch.setattr(combined_skill, "combine", lambda b, pid, s: asked.append(pid))
             night(brain)  # it practises again, and the void one stays ended
             assert ledger.ledger(TWO).state == "SOLVED" and asked == [TWO]
             assert ledger.ledger(third).state == "UNSOLVED"
-            _void(brain, "gs.t1.q3.0")
+            assert ledger.run_ended(third) and not ledger.run_ended("gs.t2.p3.0")
+            _void(brain, "gs.t2.p3.0")  # a new void end counts again
+            assert ledger.run_ended("gs.t2.p3.0")
             with pytest.raises(sh.LedgerError, match="VOID_TWICE"):
                 sh.lift_void(brain, "yes")
         finally:
@@ -371,9 +390,37 @@ def test_a_problem_picked_with_fewer_lessons_is_checked_on_those(monkeypatch):
         _void(brain, "gs.t0.p3.1")
         _close_for_restart(brain)
         brain = _made(None, live=False)
+        _exam_wrong(monkeypatch, 0)
         try:
             row = sh.lift_void(brain, "Luan: go on")
             assert sum(map(bool, had)) <= row["still_right"][ONE] <= len(had)
+        finally:
+            brain.close()
+
+
+def test_a_problem_ended_void_before_its_first_lesson_is_taught_after_the_lift(monkeypatch):
+    """The home was void, so `teach` ended it untouched; the exam is read for real on the way."""
+    _exams(monkeypatch, PASSES)
+    read, real = [], pp.relearn_check
+
+    def check(*a):
+        read.append(real(*a))
+        return read[-1][0], 0
+
+    monkeypatch.setattr(pp, "relearn_check", check)
+    with home.throwaway_home():
+        brain = _made(None, live=False)
+        try:
+            ledger = brain.grower.ledger
+            sh.mark(ledger)
+            sh.teach(brain, ONE, SEED, **OLD)
+            _void(brain, "gs.t0.p3.1")
+            assert sh.teach(brain, TWO, SEED, **OLD).reason == sh.CORE_VOID
+            assert sh.teach(brain, TWO, SEED, **OLD).attempts == 0
+            assert TWO in sh.lift_void(brain, "Luan: go on")["never_begun"]
+            assert len(read) == 1 and read[0][0] > 0
+            assert sh.teach(brain, TWO, SEED, **OLD).state == "SOLVED"
+            assert sh.outcome(brain, TWO)["result"] == "passed"
         finally:
             brain.close()
 

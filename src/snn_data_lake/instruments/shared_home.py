@@ -36,8 +36,10 @@ from snn_data_lake.growth.growth_loop import (
     MACHINE_ERRNO,
     LedgerError,
     practice_rest,
+    void_lifted,
     void_row,
 )
+from snn_data_lake.growth.growth_loop import START_KIND as START_KIND
 from snn_data_lake.growth.growth_loop import VOID_LIFTED as VOID_LIFTED
 from snn_data_lake.growth.growth_loop import lift_void as lift_void
 from snn_data_lake.instruments import growth_confirm as gc
@@ -46,7 +48,6 @@ from snn_data_lake.readout.posed_problem import PICK_EVERY_SET, PICK_SETS
 from snn_data_lake.substrate.home import load_state, save_state
 
 #: amendment (p) 9: one row for each start of a problem's teaching, and the two ends it adds
-START_KIND = "shared_start"
 FAULT_KIND = "shared_fault"  # an error the program raised, written before it ends
 PAUSE_KIND = "shared_pause"  # the brain was closed between two pieces of night practice
 CRASH, MACHINE_FAULT = "crash", "machine fault"
@@ -823,6 +824,8 @@ def teach(
     # A+B 2026-12-27: a void end voids its home, with or without the core, until it is lifted
     if (void := void_row(ledger)) is not None:
         return ended(CORE_VOID, refusal=void["refusal"])
+    if core is not None and void_lifted(ledger):
+        raise LedgerError("VOID_CORE_OFF: a void end was lifted here, so only the engine teaches")
     # the pose would refuse, and that ends the problem "brain lost" though the brain is whole (reviewer D)
     if (why := _held_fillers(ledger, problem_id, None)) is not None:
         raise LedgerError(why)
