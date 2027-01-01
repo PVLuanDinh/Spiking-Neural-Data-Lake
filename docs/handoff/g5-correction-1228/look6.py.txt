@@ -1,0 +1,64 @@
+"""Look 6 (used seeds): all 32 saved texts corrected one after the other, without going back.
+
+One json line. Per step: op, saved answers moved, never-taught answers changed, lessons on the text, other passes.
+ORDER is `fwd` (the epoch's order) or `rev`. usage: python -P look6.py.txt CELL SEED ORDER"""
+
+import json
+import runpy
+import sys
+
+row = runpy.run_path("docs/handoff/g5-correction-1228/row/row.py.txt")
+cell, seed, order = sys.argv[1], int(sys.argv[2]), {"fwd": 1, "rev": -1}[sys.argv[3]]
+if seed not in row["DEV"][cell]:
+    raise SystemExit("REFUSED: used seeds only")
+
+from snn_data_lake.engine import brain as eb  # noqa: E402
+from snn_data_lake.readout import posed_problem as pp  # noqa: E402
+from snn_data_lake.substrate import home  # noqa: E402
+
+plain, calls = pp.PosedActor._correct_lessons, []
+
+
+def counted(self, turns, new, event_id):
+    """The built lessons, with those on the corrected text counted: used = own + 31 x passes."""
+    learner, text = self.reader.learner, turns[-1][0]
+    raw, own = self._reader_label_1a, [0]
+    interact = learner.interact
+
+    def label(value, *args):
+        own[0] += value["turns"] == turns
+        return raw(value, *args)
+
+    def lesson(x, y, *, _key, _event_id):
+        own[0] += self.reader.code == pp.READER_CODE_VRLS and _key == text
+        return interact(x, y, _key=_key, _event_id=_event_id)
+
+    self._reader_label_1a, learner.interact = label, lesson
+    try:
+        used = plain(self, turns, new, event_id)
+    finally:
+        del self._reader_label_1a, learner.interact
+    calls.append((own[0], (used - own[0]) / 31))
+    return used
+
+
+pp.PosedActor._correct_lessons = counted
+with home.throwaway_home():
+    home.require_isolated_home()
+    brain, facts = row["taught"](eb, seed) if cell == "vrls160" else row["grown"](seed)
+    actor = brain._g9_actors["c1d"]
+    saved, unseen, steps = actor.saved_episodes(), actor.never_taught(), []
+    want, first = [actor.read_held(ep) for ep in saved], [actor.read_held(ep) for ep in unseen]
+    for k in range(len(saved))[::order]:
+        calls.clear()
+        new = row["FLIP"][want[k]]
+        got = brain.correct_posed("c1d", saved[k], new, **row["WHO"])
+        if got["op"] == "correct":
+            want[k] = new
+        if len(set(calls)) != 1:
+            raise SystemExit(f"the trial and the original differ: {calls}")
+        moved = sum(actor.read_held(ep) != w for ep, w in zip(saved, want, strict=True))
+        spread = sum(actor.read_held(ep) != a for ep, a in zip(unseen, first, strict=True))
+        steps.append([got["op"], moved, spread, *calls[0]])
+    brain.close()
+print(json.dumps({"cell": cell, "seed": seed, "order": sys.argv[3], **facts, "steps": steps}))

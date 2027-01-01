@@ -1,0 +1,40 @@
+"""r7 power from the learner's own solve units (reviewer A), on both arms, with the wiring-draw figure beside it.
+Usage: power_runs.py FOLDER (the practice rows of `wide_campaign`). 20,000 resamples of the 8 pairs, with replacement,
+read by the frozen contrast and the MIN_LIVE and PORT rules."""
+
+import json
+import pathlib
+import sys
+
+import numpy as np
+
+from snn_data_lake.infra.paired_statistic import contrast
+from snn_data_lake.instruments import g4_t2_cascade as x
+
+got = {}
+for f in pathlib.Path(sys.argv[1]).glob("*.json"):
+    r = json.loads(f.read_text())
+    got[r["seed"], r["cell"]] = r
+seeds = sorted({s for s, _ in got})
+
+
+def u_draw(r):
+    """The unit that first DRAWS a witness (the wiring alone), else budget + 1. Only defined up to the last unit run."""
+    return r["reach_any_drawn"] or x.BUDGET + 1
+
+
+solve = np.array([[got[s, c]["u"] for c in ("CORRECT", "POS-SHUFFLED")] for s in seeds])
+draw = np.array([[u_draw(got[s, c]) for c in ("CORRECT", "POS-SHUFFLED")] for s in seeds])
+port = np.array([got[s, "PORT"]["state"] == "SOLVED" and got[s, "PORT"]["future_solved"] for s in seeds])
+rng, memo, out = np.random.default_rng(1229), {}, {}
+idx = rng.integers(0, len(seeds), (20_000, 8))
+for name, p in (("learner", solve), ("wiring", draw)):
+    n = 0
+    for i in idx:
+        q = p[i]
+        d = tuple(sorted((q[:, 1] - q[:, 0]).tolist()))
+        if d not in memo:
+            memo[d] = bool(contrast("d", [float(v) for v in d]).met)
+        n += memo[d] and (q[:, 0] <= x.BUDGET).sum() >= x.MIN_LIVE and port[i].sum() >= x.PORT_BAR
+    out[name] = {"pairs": p.tolist(), "p_separates": n / len(idx)}
+print(json.dumps({"seeds": seeds, **out}))

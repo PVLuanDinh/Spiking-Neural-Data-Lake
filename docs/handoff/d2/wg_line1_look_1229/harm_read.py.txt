@@ -1,0 +1,48 @@
+"""The one read of WG-LINE1-HARM-PREDATA-1229.md. usage: harm_read.py.txt ROWS_DIR FIRST_SEED   (24 seeds from FIRST_SEED on)"""
+import json, sys
+from pathlib import Path
+
+N, T, NEED, SOLVED = 24, 1.714, 20, 0.95  # seeds, one-sided 95% t at 23 df, w 0.25's solved seeds, "solved"
+
+
+def word(rows):
+    """rows: one dict a seed, or None where the file is missing -> (word, lines to print)"""
+    if len(rows) != N or any(r is None or r["problem"] != "i.S1C0.f16" or r["held"] != 32 for r in rows):
+        return "VOID", [f"{sum(r is not None for r in rows)} rows of {N}"]
+    base = sum(r["0.25"]["1600"] / 32 >= SOLVED for r in rows)
+    lines, harm = [f"w 0.25 solves {base} of {N} after 1,600 lessons"], []
+    if base < NEED:
+        return "VOID", lines
+    for n in ("200", "400", "1600"):
+        d = [(r["0.8125"][n] - r["0.25"][n]) / 32 for r in rows]
+        mean = sum(d) / N
+        upper = mean + T * (sum((x - mean) ** 2 for x in d) / (N - 1) / N) ** 0.5
+        if n != "400":  # 400 is printed only
+            harm.append(upper < 0)
+        s, t = (sum(r[w][n] / 32 >= SOLVED for r in rows) for w in ("0.25", "0.8125"))
+        better, worse = sum(x > 0 for x in d), sum(x < 0 for x in d)
+        lines.append(f"{n} lessons: solved {s} -> {t}; mean {mean:+.4f}, upper bound {upper:+.4f}; worse {worse}, better {better}, equal {N - worse - better}")
+    return ("HARM" if all(harm) else "NOT SHOWN"), lines
+
+
+def selfcheck():
+    def r(a, b, late):
+        return {"problem": "i.S1C0.f16", "held": 32, "0.25": {"200": a, "400": a, "1600": 32}, "0.8125": {"200": b, "400": b, "1600": late}}
+    bad = [r(30, 25 + i % 3, 30 + i % 2) for i in range(N)]
+    assert word(bad)[0] == "HARM"
+    assert word([r(30, 25 + i % 3, 32) for i in range(N)])[0] == "NOT SHOWN", "harm at 200 only is not HARM"
+    assert word([r(30, 29 + 2 * (i % 2), 30 + i % 2) for i in range(N)])[0] == "NOT SHOWN", "harm at 1,600 only is not HARM"
+    assert word(bad[:-1])[0] == word([*bad[:-1], None])[0] == "VOID"
+    weak = json.loads(json.dumps(bad))
+    for x in weak[:5]:
+        x["0.25"]["1600"] = 30
+    assert word(weak)[0] == "VOID" and word([*bad[:4], *weak[4:]])[0] in ("HARM", "NOT SHOWN")
+
+
+if __name__ == "__main__":
+    selfcheck()
+    files = [Path(sys.argv[1]) / f"i.S1C0.f16__{int(sys.argv[2]) + i}.json" for i in range(N)]
+    rows = [json.loads(f.read_text()) if f.exists() else None for f in files]
+    assert all(r is None or f.stem.endswith(f"__{r['seed']}") for f, r in zip(files, rows)), "a row under another seed's name"
+    verdict, lines = word(rows)
+    print(*lines, verdict, sep="\n")

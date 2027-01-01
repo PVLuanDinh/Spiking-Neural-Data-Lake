@@ -142,12 +142,12 @@ import zlib
 import numpy as np
 
 from snn_data_lake.faculties.vsa_reasoning import (
-    _HV_CACHE,
     D,
     bind,
     bundle,
     cleanup,
     coincidence_many,
+    draw,
     hv,
     sim,
 )
@@ -449,31 +449,45 @@ class EpisodicRecall:
         in_mood = [{"affect": m} for m in moods]
         both = [{**p, **m} for p in at_place for m in in_mood]
         cues = both + [{"who": "self", **c} for c in [{}, *at_place, *in_mood, *both]]
-        cue_traces = np.empty((len(cues), D), dtype=np.float32)
-        for i, cue in enumerate(cues):
-            cue_traces[i] = self._trace(cue, register=False)
+        roles, bound = {}, {}  # (slot, filler) -> 1 where that binding spikes up, as in `_trace`
+
+        def trace_of(ep):
+            """`_trace` of one episode in whole arrays: the same code, for a scan of a long life."""
+            ups, n = 0, 0
+            for slot, value in ep.items():
+                if value is not None:
+                    named = slot, self._valstr(value)
+                    if named not in bound:
+                        if slot not in roles:
+                            roles[slot] = draw(f"ROLE|{slot}")
+                        code = draw(f"FILLER|{slot}|{named[1]}")
+                        bound[named] = (roles[slot] == code).astype(np.int16)
+                    ups, n = ups + bound[named], n + 1
+            return 2 * ups >= n if n else None
+
+        def codes(ups):
+            return np.where(np.array(ups), np.float32(1), np.float32(-1))
+
+        cue_traces = codes([trace_of(cue) for cue in cues])
         best, winner = np.full(len(cues), -np.inf), [None] * len(cues)
         newest, valued = collections.deque(maxlen=last), set(valued)
-        known = set(_HV_CACHE)
         rows, unread = [], 0  # rows: (position, episode, trace)
 
         def judge():
             if rows:
-                score = cue_traces @ np.array([row[2] for row in rows], dtype=np.float32).T
+                score = cue_traces @ codes([row[2] for row in rows]).T
                 top = np.argmax(score, axis=1)  # the first of equals, as `_retrieve` ranks them
                 for i in np.flatnonzero(score[np.arange(len(cues)), top] > best):
                     best[i], winner[i] = score[i, top[i]], rows[top[i]][:2]
                 rows.clear()
-            for label in list(_HV_CACHE):  # every episode has fillers of its own: do not keep them
-                if label not in known:
-                    _HV_CACHE.pop(label, None)
+            bound.clear()  # every episode has fillers of its own: do not keep them
 
         for at, ep in enumerate(episodes()):
             try:
                 for slot in ep:
                     self._ensure_slot(slot)
                 valued.discard(self._episode_key(ep))
-                trace = self._trace(ep, register=False)
+                trace = trace_of(ep)
             except Exception:
                 trace = None
             if trace is None:  # `encode` refuses it too

@@ -58,7 +58,9 @@ def test_table_and_row_sums_match_the_reference_on_a_grown_pool(monkeypatch, spl
     monkeypatch.setattr(rp, "_SLICE", split)
     pool = B.make_reservoir(SEED)
     for j, sign in enumerate((1, -1, 1)):
-        pool.join(sign, 70 + j, rp.w_in(B.reservoir_recording_seed(SEED), pool.n + 1)[pool.n])
+        pool.join(
+            sign, 70 + j, rp.w_in(B.reservoir_recording_seed(SEED), pool.n + 1)[pool.n], coin=True
+        )
     assert rp.table_edge_sums(pool._syn) == _old_table_edge_sums(pool._syn)
     q = rp._quantise(pool._all_edges()[2], pool.frac_bits)
     pre, post, _w, delay = pool._all_edges()
@@ -80,7 +82,7 @@ def test_a_replay_with_no_structure_rows_takes_no_snapshot_and_still_checks():
 
 def _join_row(pool, sign, join_seed):
     row = pool.draw_join(
-        sign, join_seed, rp.w_in(B.reservoir_recording_seed(SEED), pool.n + 1)[pool.n]
+        sign, join_seed, rp.w_in(B.reservoir_recording_seed(SEED), pool.n + 1)[pool.n], coin=True
     )
     return dict(row, unit_id=join_seed, pool=TAG, params=pool.apply_join(row, dry=True))
 

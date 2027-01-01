@@ -21,7 +21,7 @@ AUT = NeuronSpec(("lif", "autapse"), "mixed_r")
 
 def _join(pool, sign, join_seed, model=None):
     encoder_row = rp.w_in(B.reservoir_recording_seed(SEED), pool.n + 1)[pool.n]
-    row = pool.draw_join(sign, join_seed, encoder_row)
+    row = pool.draw_join(sign, join_seed, encoder_row, coin=True)
     if model is not None:
         row = dict(row, model=model, unit_crc=rp.unit_crc(row["sign"], row["encoder_row"], model))
     row = dict(row, unit_id=join_seed, pool=TAG, params=pool.apply_join(row, dry=True))
@@ -104,7 +104,7 @@ def _chain():
     for seed in range(2, 200):
         probe = copy.deepcopy(live)
         row = probe.draw_join(
-            +1, seed, rp.w_in(B.reservoir_recording_seed(SEED), probe.n + 1)[probe.n]
+            +1, seed, rp.w_in(B.reservoir_recording_seed(SEED), probe.n + 1)[probe.n], coin=True
         )
         if any(int(i) == first for i, _c in np.asarray(row["retargeted"]).reshape(-1, 2)):
             rows.append(_join(live, +1, seed))

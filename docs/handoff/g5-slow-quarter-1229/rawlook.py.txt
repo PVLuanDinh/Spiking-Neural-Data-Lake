@@ -1,0 +1,98 @@
+"""G5 look: does the slow quarter harm event.v1/raw, the reader that growth uses? Offline, spent seeds, no brain.
+rawlook.py check SEED | run SEED OUT.json     (see PLAN-rawlook-1229.md)"""
+import json, sys, time
+import numpy as np
+import look3 as K
+from snn_data_lake.instruments.g5_readout_cells import pool_features
+from snn_data_lake.readout import _IXN_INTENTS
+from snn_data_lake.readout import posed_problem as pp
+from snn_data_lake.readout import taught_problems as tp
+
+L, N, Q = K.L, K.N, K.Q
+SEEDS = K.SEEDS[:48]  # spent: look 3's first 48
+READS = (400, 1600)
+POOLS = ("today", "quarter")
+
+
+def fired(p, text):
+    """L.charges, but the spikes of the last sentence: every text from rest, side by side -> bool (texts, 256)"""
+    q = 2.0**p.frac_bits
+    W = np.zeros((256, 256), np.float32)
+    np.add.at(W, (p.pre.ravel(), np.repeat(np.arange(256), p.pre.shape[1])), np.rint(p.w.ravel() * q))
+    words = {t: i for i, t in enumerate(dict.fromkeys(t for e in text for t in e))}
+    drive = np.array([np.rint(float(p.g) * L.code(p, t) * q) for t in words])
+    turn = np.array([[words[t] for t in e] for e in text])
+    v, s = np.zeros((len(text), 256), np.float32), np.zeros((len(text), 256), np.float32)
+    lam = np.float32(p.config["lambda"]) if p.unit_decay is None else p.unit_decay
+    for k in range(turn.shape[1]):
+        v = v * lam + ((drive[turn[:, k]] + s @ W) / q).astype(np.float32)
+        f = v >= np.float32(1.0)
+        v[f] = 0.0
+        s = f.astype(np.float32)
+    return f
+
+
+def wrong(F, y, seed):
+    """The engine's own reader and lesson step, as growth binds it (label_margin_v1, band on, nine labels) ->
+    {lessons: [wrong with the lessons' words, wrong with new words]}, texts on which no neuron fired"""
+    r = pp._reader_learner(list(_IXN_INTENTS), seed, pp.READER_CODE_EVENT)
+    teacher, out, silent = pp.MarginTeacher(r, 10**9, band=True), {}, 0
+    X = [x.tolist() for x in F.astype(float)]
+    loud = F.any(1)
+    for t in range(1, N + 1):
+        if loud[t - 1]:
+            teacher.teach_one(X[t - 1], tp.LABELS[y[t - 1]])
+        if t in READS:
+            bad = [not loud[i] or r.respond(X[i]) != tp.LABELS[y[i]] for i in range(N, N + 2 * Q)]
+            out[t] = [sum(bad[:Q]), sum(bad[Q:])]
+    return out, int((~loud).sum())
+
+
+def problems(S):
+    out = K.from_rest(S)
+    P = K.problems(S)
+    return {**out, "order": P["order"], "single": P["single"]}
+
+
+def check(S):
+    """No score is printed. The spikes are the engine's own, bit for bit; one sentence from rest is the same in both pools."""
+    P = problems(S)
+    pools = {w: L.pool(S, w) for w in POOLS}
+    for n in ("mixed", "one 1-8", "two 4", "order"):
+        text = P[n][0]
+        for w, p in pools.items():
+            F = fired(p, text)
+            for e in (0, 1, N - 1, N, N + 2 * Q - 1):
+                p.reset_carriers()
+                p.count = 0
+                for t in (t for t in text[e] if t is not None):
+                    x = pool_features(p, t)
+                assert np.array_equal(np.asarray(x) == 1.0, F[e]) and set(np.unique(x)) <= {0.0, 1.0}, (n, w, e)
+    for n in ("order", "single"):
+        assert np.array_equal(*(fired(p, P[n][0]) for p in pools.values())), n
+    print("CHECK ok", S)
+
+
+def main():
+    what, S = sys.argv[1], int(sys.argv[2])
+    assert S in SEEDS
+    if what == "check":
+        return check(S)
+    t0, row = time.process_time(), {"seed": S, "silent": {}, **{w: {} for w in POOLS}}
+    for n, (text, ys) in problems(S).items():
+        for w in POOLS:
+            if n in ("order", "single") and w == "quarter":
+                row[w][n] = row["today"][n]  # the same spikes (check)
+                continue
+            F = fired(L.pool(S, w), text)
+            got = {r: wrong(F, y, S) for r, y in ys.items()}
+            row[w][n] = {r: g[0] for r, g in got.items()}
+            row["silent"][f"{w}, {n}"] = next(iter(got.values()))[1]
+    row["cpu"] = time.process_time() - t0
+    with open(sys.argv[3], "x") as f:
+        json.dump(row, f)
+    print("done", S, round(row["cpu"]))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,26 @@
+same as before: True
+rank1 rest 20, charge 0.890 -> 1.039 diff +0.149 sd 0.037 limit -0.089 less on 0 of 96
+rank1 rest 20, spikes 0.548 -> 0.531 diff -0.017 sd 0.019 limit -0.055 less on 78 of 96
+rank1 rest 60, charge 0.910 -> 0.880 diff -0.030 sd 0.050 limit -0.091 less on 71 of 96
+rank1 rest 60, spikes 0.571 -> 0.548 diff -0.023 sd 0.022 limit -0.057 less on 87 of 96
+rank1 rest 80, charge 0.914 -> 0.858 diff -0.057 sd 0.053 limit -0.091 less on 83 of 96
+rank1 rest 80, spikes 0.576 -> 0.554 diff -0.022 sd 0.024 limit -0.058 less on 78 of 96
+rank1 rest 160, charge 0.947 -> 0.825 diff -0.122 sd 0.061 limit -0.095 less on 94 of 96
+rank1 rest 160, spikes 0.584 -> 0.561 diff -0.023 sd 0.024 limit -0.058 less on 78 of 96
+rank1 one stream, charge 1.090 -> 0.895 diff -0.195 sd 0.065 limit -0.109 less on 96 of 96
+rank1 one stream, spikes 0.594 -> 0.568 diff -0.026 sd 0.022 limit -0.059 less on 84 of 96
+rank1 one stream, spikes, 600 0.294 -> 0.280 diff -0.014 sd 0.066 limit -0.029 less on 60 of 96
+multi rest 20, charge 2.598 -> 3.027 diff +0.428 sd 0.111 limit -0.260 less on 1 of 96
+multi rest 20, spikes 0.866 -> 0.857 diff -0.009 sd 0.016 limit -0.087 less on 73 of 96
+multi rest 60, charge 2.342 -> 2.362 diff +0.019 sd 0.121 limit -0.234 less on 41 of 96
+multi rest 60, spikes 0.843 -> 0.825 diff -0.018 sd 0.019 limit -0.084 less on 80 of 96
+multi rest 80, charge 2.314 -> 2.232 diff -0.082 sd 0.122 limit -0.231 less on 68 of 96
+multi rest 80, spikes 0.839 -> 0.818 diff -0.020 sd 0.020 limit -0.084 less on 87 of 96
+multi rest 160, charge 2.297 -> 2.052 diff -0.245 sd 0.175 limit -0.230 less on 92 of 96
+multi rest 160, spikes 0.834 -> 0.811 diff -0.023 sd 0.022 limit -0.083 less on 87 of 96
+multi one stream, charge 2.340 -> 1.943 diff -0.397 sd 0.175 limit -0.234 less on 96 of 96
+multi one stream, spikes 0.834 -> 0.807 diff -0.026 sd 0.024 limit -0.083 less on 86 of 96
+multi one stream, spikes, 600 0.421 -> 0.408 diff -0.013 sd 0.039 limit -0.042 less on 56 of 96
+Counter({'MET, only for new brains, for reads from rest, and for events of up to about 80 steps': 3992, "NOT MET: harm not ruled out on ['memory rank1, rest 80, charge']": 8})
+half gain Counter({'MET, only for new brains, for reads from rest, and for events of up to about 80 steps': 998, "NOT MET: harm not ruled out on ['memory rank1, rest 80, charge']": 2})
+core-s per seed 10.975844484249999

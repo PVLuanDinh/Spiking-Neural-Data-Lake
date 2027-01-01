@@ -1,0 +1,6 @@
+i.S1C0.f16 seeds 96 lessons 200: solved 46 -> 0 (gained 0, lost 46); held score 0.9404 -> 0.7816, diff -0.1589 [-0.1770, -0.1407], sd 0.089
+i.S1C0.f16 seeds 96 lessons 400: solved 79 -> 14 (gained 3, lost 68); held score 0.9805 -> 0.8639, diff -0.1165 [-0.1315, -0.1016], sd 0.074
+i.S1C0.f16 seeds 96 lessons 1600: solved 96 -> 74 (gained 0, lost 22); held score 0.9990 -> 0.9694, diff -0.0296 [-0.0374, -0.0218], sd 0.039
+i.S1C0.f64 seeds 96 lessons 200: solved 1 -> 0 (gained 0, lost 1); held score 0.5850 -> 0.5055, diff -0.0794 [-0.1128, -0.0460], sd 0.165
+i.S1C0.f64 seeds 96 lessons 400: solved 5 -> 0 (gained 0, lost 5); held score 0.6048 -> 0.5140, diff -0.0908 [-0.1240, -0.0576], sd 0.164
+i.S1C0.f64 seeds 96 lessons 1600: solved 8 -> 0 (gained 0, lost 8); held score 0.6240 -> 0.5182, diff -0.1058 [-0.1441, -0.0675], sd 0.189

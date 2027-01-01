@@ -1,0 +1,5 @@
+w 0.25 solves 24 of 24 after 1,600 lessons
+200 lessons: solved 16 -> 0; mean -0.1849, upper bound -0.1574; worse 23, better 0, equal 1
+400 lessons: solved 22 -> 2; mean -0.1315, upper bound -0.1065; worse 22, better 0, equal 2
+1600 lessons: solved 24 -> 15; mean -0.0365, upper bound -0.0250; worse 17, better 0, equal 7
+HARM

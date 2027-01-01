@@ -220,6 +220,14 @@ def test_two_brains_in_one_process_keep_their_own_setting(monkeypatch):
 #: finalizers; no `__del__` exists), with why it cannot leak a persist=False brain's writes into
 #: its home (A+B r1 build check 2). A new site turns this red until it is given a disposition.
 _OFF_CALL_SITES = {
+    # dated 2026-12-28 (landing batch 23, PR 280): a living brain's practice on a thread of its own
+    ("snn_data_lake/engine/brain.py", "Brain._practice_start", "Thread"): (
+        "started inside the brain's own tick, inherits its scope, works on that brain only; no "
+        "practice starts where nothing counts its writes (PRACTICE_LIVE_COUNT)"
+    ),
+    ("snn_data_lake/engine/learn_daemon.py", "_aside", "ThreadPoolExecutor"): (
+        "daemon only (persist=True): corrections, while the main thread looks for a stop"
+    ),
     ("snn_data_lake/engine/learn_daemon.py", "main", "register"): "daemon only (persist=True)",
     ("snn_data_lake/engine/live_brain.py", "LiveBrain._reasoning_reply", "register"): (
         "closes LakeChat's LakeMemory(path=None): a temp .spkl, never the home"
@@ -264,6 +272,11 @@ _OFF_CALL_SITES = {
         "it runs no Brain, and each child runs its own in a throwaway home"
     ),
     ("snn_data_lake/instruments/h01_partb_tangential.py", "_fan", "ThreadPoolExecutor"): "compute",
+    # dated 2026-12-28 (landing batch 20, PR 243): night practice in pieces
+    ("snn_data_lake/instruments/shared_home.py", "Pieces.__call__", "Thread"): (
+        "started inside the brain's own tick, inherits its scope, works on that brain only; "
+        "throwaway homes only (night_practice's pose refuses the live one)"
+    ),
     ("snn_data_lake/instruments/g11_scale_run.py", "spawn", "Thread"): (
         "drains a worker subprocess's stdout; the worker runs under its own scratch NORD_HOME with "
         "SNDL_LIVE_HOME_GUARD=1 (combined landing 2026-12-21)"

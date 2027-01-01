@@ -2462,8 +2462,15 @@ class NeurogenesisSelfImprove:
 
         # the instrument: the persisted batch beta when the blob carries it (L1c), else the only
         # beta there is (a legacy blob: the online beta becomes the instrument until the next
-        # open-gate solve -- disclosed in the record); restore_percept keeps it row-aligned
-        if z_bb is not None and tuple(z_bb.shape) == tuple(beta.shape):
+        # open-gate solve -- disclosed in the record); restore_percept keeps it row-aligned. It may be
+        # NARROWER: the online readout widens only the live beta on a new category (2026-12-30), and a zero
+        # column put here would win over negative scores for a class the last solve never saw
+        if (
+            z_bb is not None
+            and z_bb.ndim == 2
+            and len(z_bb) == len(beta)
+            and z_bb.shape[1] <= m_out
+        ):
             batch_beta = torch.tensor(z_bb, dtype=torch.float32, device=model.device)
         else:
             batch_beta = model.beta.detach().clone()

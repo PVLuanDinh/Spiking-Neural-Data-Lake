@@ -1,0 +1,19 @@
+[snn_data_lake] WARNING: GIL active; parallel paths run SERIAL.
+[import] snn_data_lake requires the FREE-THREADED CPython build (PEP 703, cp315t) with the GIL genuinely OFF.
+  running: 3.13.18 (main, Oct 26 2026, 14:08:19) [Clang 23.1.3 ]
+  Py_GIL_DISABLED=0 (1 = free-threaded build, 0/None = GIL build)
+  sys._is_gil_enabled()=True (False = genuinely off; PYTHON_GIL=1 or an extension without free-threading support re-enables it at runtime)
+  install:  uv python install 3.15+freethreaded
+            <that python> -m venv .venv-lake && .venv-lake/Scripts/pip install -e '.[dev]'
+  A GIL'd interpreter imports and passes every self-check with the parallelism silently
+  absent, which is why this refuses instead of warning. Set NORD_ALLOW_GIL=1 to downgrade
+  to a warning for unrelated work -- never for a timing measurement, and never for the
+  brain itself (the construction path is strict and ignores the escape; FR-006).
+10582 warm-> 81 epochs; earn share per window: {'00': 0.89, '01': 0.86, '10': 0.94, '11': 0.89, 'OR': 0.0} wrong label: {'00': 0.0, '01': 0.0, '10': 0.0, '11': 0.0}
+   decoys m>=64: 998 windows 79840 earn 0 rate 0.0 units ever 0
+     decoy 2 m 128 earn 0.0 fires per cell [0.66, 0.06, 0.98, 0.3]
+     decoy 3 m 128 earn 0.0 fires per cell [0.55, 0.06, 0.92, 0.47]
+     decoy 4 m 128 earn 0.0 fires per cell [0.48, 0.84, 0.09, 0.58]
+     decoy 5 m 128 earn 0.0 fires per cell [0.77, 0.11, 0.95, 0.17]
+   r(11,GREET): [0.34, 0.3, 0.34, 0.35, 0.38, 0.29, 0.42, 0.26, 0.39, 0.34, 0.34, 0.36, 0.34, 0.33, 0.31, 0.32, 0.37, 0.3, 0.31, 0.33]
+   miss by cell e1,e2,e10,e20: [{'(0, 0)': 0.56, '(0, 1)': 0.42, '(1, 0)': 0.61, '(1, 1)': 0.55}, {'(0, 0)': 0.55, '(0, 1)': 0.55, '(1, 0)': 0.58, '(1, 1)': 0.53}, {'(0, 0)': 0.58, '(0, 1)': 0.53, '(1, 0)': 0.5, '(1, 1)': 0.61}, {'(0, 0)': 0.5, '(0, 1)': 0.53, '(1, 0)': 0.55, '(1, 1)': 0.61}]

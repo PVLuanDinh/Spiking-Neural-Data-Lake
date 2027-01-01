@@ -21,7 +21,14 @@ from types import SimpleNamespace
 from unittest import mock
 
 import pytest
-from test_g3_growth_fix import FIX, _brain, _pose, _weights, brain  # noqa: F401
+from test_g3_growth_fix import (  # noqa: F401
+    FIX,
+    _brain,
+    _pose,
+    _weights,
+    brain,
+    release_brain_cycles,
+)
 
 from snn_data_lake.growth import growth_loop as gl
 from snn_data_lake.instruments import grow_on_failure as gof

@@ -303,6 +303,24 @@ def test_restart_is_exact_to_the_watermark_and_reconciles_after_it(ledger):
     SyntheticPerceptStream(seed=SEED + 5).drive(dst, 200)  # and it keeps growing cleanly
 
 
+def test_a_restart_that_rebuilds_the_rows_keeps_a_narrower_instrument(ledger):
+    """The online readout widened the live beta after the last solve; the rows born after the save
+    join the instrument at its own width (2026-12-30)."""
+    eng = _grown(ledger)
+    blob = eng.growth_state_bytes()
+    with np.load(io.BytesIO(blob)) as z:
+        beta, inst, ids = z["beta"], z["batch_beta"], z["unit_ids"].tolist()
+    wide = np.hstack([beta, np.zeros((len(beta), 1), beta.dtype)])
+    blob = _rewrite(blob, beta=wide, m_out=np.array(wide.shape[1]))
+    SyntheticPerceptStream(seed=SEED + 3).drive(eng, 300)  # refits after the save
+    dst = _engine(ledger)
+    assert dst.restore_growth_state(blob), dst.growth_refused
+    assert dst.last_restore["dropped"] + dst.last_restore["reinstalled"] > 0
+    assert dst._batch_beta.shape == (dst._model.beta.shape[0], inst.shape[1])
+    for row, uid in zip(dst._batch_beta.numpy(), dst._unit_ids, strict=True):
+        assert np.array_equal(row, inst[ids.index(uid)] if uid in ids else np.zeros_like(row))
+
+
 def test_restart_reds_a_dropped_save_and_a_retired_unit_in_the_save(ledger):
     eng = _grown(ledger)
     blob = eng.growth_state_bytes()

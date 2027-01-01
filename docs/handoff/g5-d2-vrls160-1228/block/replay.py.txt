@@ -1,0 +1,78 @@
+"""Exact replay of one seed's two shuffled twins (B's term 1, 2026-12-29). usage: replay.py SEED OUTFILE
+The percepts are recorded by reading each text with its label turn left out (A's term 1), in a brain that heard ONE constant label only, so no
+label can be in them. A new reader of the same class is then taught offline: those percepts, in the schedule's order, with the shuffled labels
+alone. The true labels are used for scoring only. "leak": the same with 1 lesson in 20 given its true label (A's term 2)."""
+import json
+import random
+import sys
+
+from snn_data_lake.engine.brain import make_brain
+from snn_data_lake.growth.growth_loop import LedgerError
+from snn_data_lake.instruments import g5_part_d2 as d2
+from snn_data_lake.readout import online_ridge as o
+from snn_data_lake.readout import posed_problem as pp
+from snn_data_lake.readout.taught_problems import PROBLEMS
+from snn_data_lake.substrate import home
+
+s, out = int(sys.argv[1]), sys.argv[2]
+interact, drives_of, shuffle = o.VrlsLearner.interact, o.VrlsLearner._label_drives, d2.shuffle_schedule_labels_t131
+REC = 16  # epochs recorded
+
+
+def constant(schedule, seed):
+    return tuple(tuple(tuple(ep[:-1]) + (type(ep[-1])(ep[-1][0], ep[-1][1], "GREET"),) for ep in epoch) for epoch in schedule)
+
+
+res = {"seed": s}
+for q in ("ii.xor", "ii.twin"):
+    taught, held = [], []
+
+    def rec_t(self, x, f, *a, **k):
+        taught.append((tuple(x), f))
+        return interact(self, x, f, *a, **k)
+
+    def rec_h(self, c):
+        held.append(tuple(c))
+        return drives_of(self, c)
+
+    with home.throwaway_home():
+        home.require_isolated_home()
+        b = make_brain(seed=s, persist=True)
+        o.VrlsLearner.interact, d2.shuffle_schedule_labels_t131 = rec_t, constant
+        try:
+            d2._pose_part(b, q, s, epochs=REC, shuffle_labels=True, reader_code=d2.VRLS_CODE, attempts=1)
+        except LedgerError as exc:
+            if "attempt would redraw" not in str(exc):
+                raise
+        labels = list(b.brain._ixn.responses)
+        truth, codes, percept = [], [], {}
+        for ep in PROBLEMS[q].episodes(s, "future"):  # one read each, as _part_held
+            o.VrlsLearner._label_drives = rec_h
+            held.clear()
+            b._g9_actors[q].read_held([(t.text, t.role, None) for t in ep])
+            o.VrlsLearner._label_drives = drives_of
+            assert len(set(held)) == 1
+            codes.append(held[0])
+            truth.append(ep[-1].label)
+            assert percept.setdefault(tuple(t.text for t in ep), held[0]) == held[0]
+        o.VrlsLearner.interact, d2.shuffle_schedule_labels_t131 = interact, shuffle
+        b.close()
+    real = tuple(tuple(tuple(e) for e in ep) for ep in PROBLEMS[q].teach_epochs(s, 2048))
+    heard = shuffle(real, s)
+    text = lambda ep: tuple(t[0] for t in ep)
+    flat = [ep for epoch in real for ep in epoch]
+    assert {f for _, f in taught} == {"GREET"} and len(taught) == 4 * REC
+    for ep, (x, _) in zip(flat, taught):
+        assert percept[text(ep)] == x  # the taught percept is the one read without a label
+    assert len(percept) == 4
+
+    def twin(p_true):
+        lr, rs = pp._reader_learner(labels, s, d2.VRLS_CODE), random.Random(f"leak:{q}:{s}")
+        for ep, true in zip((e for epoch in heard for e in epoch), flat, strict=True):
+            lr.interact(list(percept[text(ep)]), true[-1][2] if rs.random() < p_true else ep[-1][2])
+        ans = [lr.responses[lr._pick(lr._label_drives(list(c)))] for c in codes]
+        return sum(a == y for a, y in zip(ans, truth, strict=True)) / len(truth)
+
+    res[q] = {"lessons": len(flat), "replay": twin(0.0), "leak": twin(0.05)}
+json.dump(res, open(out, "w"))
+print(json.dumps(res))

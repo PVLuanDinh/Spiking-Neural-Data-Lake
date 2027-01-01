@@ -93,26 +93,23 @@ GRADIENT_CLAIM = {
 
 #: The plan's arms (sections 2.1-2.3) this module does not build, and what each lacks on the posed path.
 UNBUILT = {
-    "A0c": "no transport-form switch on the posed path (section 6 item 14a)",
-    "A0a": "no transport-form switch on the posed path (section 6 item 14a)",
-    "A1": "no switch removes the reservoir from the posed read (R-ONE-POOL ledger, item 15)",
-    "A2": "no norm-matched random feed source",
-    "A3c": "no encoder swap on THE reservoir (R1.15)",
-    "A3a": "no time-shuffled brain drive",
-    "A4": "the bound adapter's attempt fixes return_neutered=False; no time-shuffled return control",
-    "A6": "pose_taught fixes the adapter's grown_source; no budget-matched random source",
-    "A8-imp": "no imposed-column wiring arm",
-    "A8-rand": "no random-attachment wiring arm",
-    "A9": "no untrained twin at the engine's final topology",
-    "A0-shuf": "no weight-shuffled twin",
-    "A11": "no composed whole-engine freeze",
-    "A11-planted": "no planted-change twin (needs A11)",
-    "O3-sham": "per path (one per neuter arm and workspace row); no sham hooks",
+    "O3-sham": "the two workspaces' shams: neither workspace is on the posed path",
 }
 
 
 #: {arm id: the module whose `CONTROLS[arm id]` is its `Control`}
-CONTROL_MODULES = {}
+CONTROL_MODULES = {
+    arm_id: f"snn_data_lake.instruments.{module}"
+    for module, arm_ids in {
+        "g9_path_arms": ("A0a", "A0c", "A1", "A3a", "A3a-rand", "A3c", "A4", "A4-shuf"),
+        "g9_feed_controls": ("A2", "A6", "A9", "A0-shuf"),
+        "g9_wiring_freeze": ("A8-imp", "A8-rand", "A8-rule", "A11", "A11-planted"),
+        "g9_shams": [
+            f"{a}-{k}" for a in ("A1", "A2", "A3a", "A3c", "A4") for k in ("sham", "planted")
+        ],
+    }.items()
+    for arm_id in arm_ids
+}
 
 
 class G9ArmRefused(ValueError):
@@ -186,10 +183,17 @@ def _check_presized(ledger, pid, n):
         raise G9ArmRefused(f"G9_A5_SHORT: {pid}: {got} units admitted, presize {n}")
 
 
-def _check_return_rows(projections):
-    """One return row per unit, from the one label no problem teaches: the return path is off."""
+def _check_return_rows(projections, problem):
+    """One return row per unit, from the one label no problem teaches: the return path is off. A problem
+    whose second answer needs the first one (`BACK_PROBLEMS`) has exactly its own signed rows instead."""
+    from snn_data_lake.instruments.g9_screen import back_row
     from snn_data_lake.instruments.growth_confirm import RETURN_LABEL
 
+    if problem.kind == "back":
+        for ordinal, entry in projections.items():
+            if entry["return"] != [back_row(int(ordinal))]:
+                raise G9ArmRefused(f"G9_RETURN_ROWS: unit {ordinal}: {problem.id}'s own row")
+        return
     for ordinal, entry in projections.items():
         if [r["source"] for r in entry["return"]] != [RETURN_LABEL]:
             raise G9ArmRefused(f"G9_RETURN_ROWS: unit {ordinal}: one return row, {RETURN_LABEL}")
@@ -258,7 +262,7 @@ class G9Arm:
             fix = {k: v for k, v in (kw.get("growth_fix") or {}).items() if k != "restart"}
             if fix != {"source": SOURCE}:
                 raise G9ArmRefused(f"G9_GROWTH_FIX: S1 signs source {SOURCE} alone, not {fix}")
-            _check_return_rows(kw["projections"])
+            _check_return_rows(kw["projections"], problem)
         return kw if self.control is None else self._controlled(brain, problem, kw)
 
     def _controlled(self, brain, problem, base):
@@ -300,15 +304,15 @@ class G9Arm:
         self.taught[-1]["control"] = self.control.check(brain, pid, kw)
 
     def _teach(self, brain, pid):
-        from snn_data_lake.readout.taught_problems import PROBLEMS
+        from snn_data_lake.readout.taught_problems import resolve
 
         self._rows_for(brain)
-        grower = brain.grower
-        kw = self._pose(brain, PROBLEMS[pid])
+        grower, problem = brain.grower, resolve(pid)
+        kw = self._pose(brain, problem)
         if type(kw.get("epochs")) is not int or kw["epochs"] <= 0:
             raise G9ArmRefused("G9_EPOCHS_UNREGISTERED: the pose names its epochs per attempt")
         cpu0, wall0 = time.process_time(), time.perf_counter()  # C-COST: pose + every run
-        loop = grower.pose_taught(brain, PROBLEMS[pid], **kw)
+        loop = grower.pose_taught(brain, problem, **kw)
         if self.after_attempt is not None:
             if loop.after_attempt is not None:  # the grower's own commit on a held pose
                 raise G9ArmRefused(

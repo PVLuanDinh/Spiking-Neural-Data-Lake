@@ -12,6 +12,7 @@ from test_r1_solved_line_set import _read, _reset, _solve
 from test_r2_replay_hydration import _private_brain
 
 import snn_data_lake.readout.posed_problem as pp
+from snn_data_lake.engine.brain import RESERVOIR_POOL_TAG
 from snn_data_lake.growth import feed_readout as fr
 from snn_data_lake.readout.block_rank import BlockRankLearner, adopt_block_rank
 from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
@@ -23,8 +24,19 @@ def _join_unit(brain, unit_id):
         pool.draw_join(1, unit_id, pool.w_in[0].copy(), coin=False),
         unit_id=unit_id,
         repoint=fr.REPOINT_RULE,
+        pool=RESERVOIR_POOL_TAG,
     )
+    record["params"] = pool.apply_join(record, dry=True)
+    brain._g9_store.append_event({"kind": "join", **record})  # write-ahead, as join_fed_unit
     return pool.apply_join(record)
+
+
+def _leave_unit(brain, unit):
+    pool = brain.reservoir
+    record = dict(pool.plan_leave(unit), unit_id=pool._unit_ids[unit], pool=RESERVOIR_POOL_TAG)
+    record["params"] = pool.apply_leave(record, dry=True)
+    brain._g9_store.append_event({"kind": "leave", **record})  # write-ahead, as leave_joined_unit
+    return pool.apply_leave(record)
 
 
 def _births(brain, *joined):
@@ -66,7 +78,7 @@ def test_widen_site_reaches_only_the_block_form():
     """Lens A Q2 / lens B Q2: GF-W's incumbent-rank widen_lines is withdrawn for live use; the one
     live widening is the block form, reached through the reader's hook from the join site."""
     hook = inspect.getsource(pp.OwnedPartDReader.widen_for_join)
-    assert "adopt_block_rank" in hook and "widen_lines" not in hook
+    assert "widen_learner" in hook and "widen_lines" not in hook
     assert "widen_lines" not in inspect.getsource(fr) and "widen_lines" not in inspect.getsource(pp)
     assert "widen_for_join" in inspect.getsource(fr.join_in_transaction)
     assert fr.GUARDED_SITES["widen"] is None  # rides the join trial; no site of its own (held)
@@ -454,8 +466,7 @@ def test_a_leave_reaches_the_reader_through_a_fresh_boot(monkeypatch):
         _reset(brain)
         _solve(brain)
         assert brain._flush_interaction_learner()
-        pool = brain.reservoir
-        pool.apply_leave(pool.plan_leave(256))  # unit 901 leaves after the reader was saved
+        _leave_unit(brain, 256)  # unit 901 leaves after the reader was saved
         assert brain._flush_reservoir()
         _close_for_restart(brain)
         again = make_brain(seed=0, persist=True)
@@ -514,8 +525,7 @@ def _leave_and_boot(monkeypatch, point):
         _reset(brain)
         _solve(brain)
         assert brain._flush_interaction_learner()  # the join reaches the lake first (item 2)
-        pool = brain.reservoir
-        pool.apply_leave(pool.plan_leave(256))
+        _leave_unit(brain, 256)
         assert actor.reader.mark_left(901)
         if point == "carrier":
             assert brain._flush_interaction_learner()  # the reservoir's leave is written first
@@ -532,29 +542,13 @@ def _leave_and_boot(monkeypatch, point):
             again.close()
 
 
-@pytest.mark.parametrize("point", ["close", "carrier"])
+@pytest.mark.parametrize("point", ["close", "carrier", "kill"])
 def test_a_leave_survives_the_real_writer_and_boot(monkeypatch, point):
+    """ "kill" (2026-12-28, T117a): the leave's row is on the ledger and nothing was saved after it;
+    the boot applies it. It replaces the strict xfail that owed this, and the red that pinned the
+    pool and reader coming back from before the leave."""
     left, line, refused, failed = _leave_and_boot(monkeypatch, point)
     assert (left, line, refused, failed) == ([901], "left", {}, 0)
-
-
-def test_a_kill_before_any_flush_restores_the_pool_and_reader_before_the_leave(monkeypatch):
-    """Consistent, never ahead: neither the pool nor the reader holds the leave."""
-    left, line, refused, failed = _leave_and_boot(monkeypatch, "kill")
-    assert (left, line, refused, failed) == ([], "live", {}, 0)
-
-
-@pytest.mark.xfail(
-    strict=True,
-    reason="OWED (lens B item 1, journal route): a leave is durable at the next reservoir flush, "
-    "not at its write-ahead row; equal-to-the-unkilled-twin after a kill needs the v4 writer and "
-    "the boot replaying the reservoir's journaled join and leave rows (one-way door, A+B). This "
-    "test applies the leave with no journaled row: when the journal route lands it must go "
-    "through leave_joined_unit with THE reservoir's journal",
-)
-def test_a_kill_after_the_leave_restores_the_unkilled_twin(monkeypatch):
-    left, line, refused, _ = _leave_and_boot(monkeypatch, "kill")
-    assert (left, line, refused) == ([901], "left", {})
 
 
 def test_the_live_leave_marks_an_open_readers_joined_line(tmp_path):
@@ -578,7 +572,7 @@ def test_the_live_leave_marks_an_open_readers_joined_line(tmp_path):
 
     ledger, batch = _admitted(tmp_path)
     live, w = _born(), _feed(256, batch)
-    fr.join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t")
+    fr.join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t", coin=True)
     reader = Open()
     held = lambda _pool, _left: {"open": (True,)}  # noqa: E731 - nothing lost
     fr.leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=held, readers=(reader,))
@@ -662,7 +656,8 @@ def test_a_successful_reservoir_flush_anywhere_resets_the_deferrals(monkeypatch)
 def test_a_faulted_reservoir_with_an_unsaved_join_stops_learning_until_a_restart(joined, capsys):
     """Landing batch 2 (PR 108/152 x PR 137): a faulted kernel refuses its save, so a join the lake
     does not hold latches all learning, named in state() and on stderr; the restart restores the
-    pool as saved and learns again. With no unsaved join the fault alone latches nothing."""
+    pool as saved, applies the join from its ledger row (2026-12-28, T117a) and learns again.
+    With no unsaved join the fault alone latches nothing."""
     from snn_data_lake.engine.brain import make_brain
 
     with _private_brain() as (brain, _):
@@ -689,7 +684,7 @@ def test_a_faulted_reservoir_with_an_unsaved_join_stops_learning_until_a_restart
         try:
             st = again.state()
             assert st["r2_fault"] is None and st["reservoir_faulted"] is False
-            assert again.reservoir.n == n and st["reservoir_restore"] is None
+            assert again.reservoir.n == n + 1 and "join 901" in st["reservoir_restore"]
             assert again._flush_interaction_learner() is True
         finally:
             again.close()
@@ -709,7 +704,7 @@ def test_the_live_leave_checks_every_reader_before_journaling(tmp_path):
 
     ledger, batch = _admitted(tmp_path)
     live, w = _born(), _feed(256, batch)
-    fr.join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t")
+    fr.join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t", coin=True)
     held = lambda _pool, _left: {"bad": (True,)}  # noqa: E731 - nothing lost
     with pytest.raises(ValueError, match="planted"):
         fr.leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=held, readers=(Bad(),))
@@ -750,7 +745,7 @@ def test_the_live_leave_refuses_a_reader_without_the_check(tmp_path):
 
     ledger, batch = _admitted(tmp_path)
     live, w = _born(), _feed(256, batch)
-    fr.join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t")
+    fr.join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t", coin=True)
     held = lambda _pool, _left: {"old": (True,)}  # noqa: E731 - nothing lost
     with pytest.raises(ValueError, match="no check_mark_left"):
         fr.leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=held, readers=(Old(),))

@@ -100,11 +100,13 @@ _ADDED = {
     "sleep_faults": ("34e87b75", 0),
     "reservoir_faulted": ("a43f47bb1", False),
     "reservoir_flush_refused_faulted": ("a43f47bb1", 0),
+    "reservoir_last_refusal": ("7b3c24c85", None),
     "proto_recruit_refused": ("066ec9498", 0),
     "r2_proto_rebuild": ("066ec9498", None),
     "r2_fault": ("8f7ce0220", None),
     "reservoir_checkpoint_deferrals": ("dba469884", 0),
     "prototypes_flushes_held": ("23ebedfd7", 0),
+    "learner_saved_bytes": ("6ccba6b43", 0),
 }
 # View keys whose T0 value a dated decision changed -> (the commit, T0's value, the value now).
 # lifelong_units: owner, 2026-12-26 "Switch it off" (the lifelong learner's sleep prune,

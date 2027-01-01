@@ -8,7 +8,7 @@ from snn_data_lake.readout import inseparable_problem as ip
 from snn_data_lake.readout import taught_problems as tp
 
 SEEDS = range(9900, 9908)
-SLOTS = [f"t{k}" for k in range(10)]
+SLOTS = [f"t{k}" for k in range(30)]
 
 
 def _one(slot):
@@ -19,13 +19,15 @@ def _texts(problem, seed, split):
     return [tp.combo_text(problem.family, item) for item in problem.items(seed, split)]
 
 
-@pytest.mark.parametrize("seed", SEEDS)
+@pytest.mark.parametrize("seed", range(9900, 9920))
 def test_no_text_of_the_new_problem_is_used_by_an_earlier_one(seed):
     new = {t for split in ("teach", "validation", "future") for t in _texts(_one("q"), seed, split)}
     assert len(new) == 128 + 128 + 96
     for slot in SLOTS:
         for split in ("teach", "validation", "future"):
             assert not new & set(_texts(_one(slot), seed, split))
+        exam = tp.exam_items(_one(slot), seed, "exam.v2")  # with the spare ones
+        assert len(exam) == 288 and not new & {tp.combo_text(tp.GS, item) for item in exam}
 
 
 @pytest.mark.parametrize("seed", SEEDS)
@@ -55,7 +57,16 @@ def test_the_deal_is_fixed_by_the_seed_and_counts_its_redraws():
     assert tp.gs_deal(9900) == first and first[1] >= 0
     assert tp.gs_deal(9901)[0] != first[0]
     blocks = [first[0][slot]["teach"] for slot in SLOTS]
-    assert len({frozenset(b) for b in blocks}) == 10  # each try has a block of its own
+    assert len({frozenset(b) for b in blocks}) == 30  # each try has a block of its own
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_twenty_more_slots_leave_the_first_ten_and_the_new_problem_as_they_were(seed, monkeypatch):
+    now, redraws = tp.gs_deal(seed)
+    monkeypatch.setattr(tp, "GS_TRIES", 10)
+    ten, before = tp.gs_deal.__wrapped__(seed)
+    assert set(now) - set(ten) == {f"t{k}" for k in range(10, 30)}
+    assert redraws == before and all(now[slot] == ten[slot] for slot in ten)
 
 
 def test_no_future_d():
@@ -86,8 +97,8 @@ def test_the_labels_and_the_ten_even_splits():
 
 
 def test_the_ids_are_posable_but_never_registered():
-    assert len(tp.GS_PROBLEMS) == 10 * 60 + 90
-    assert "gs.t0.x3.0" not in tp.GS_PROBLEMS and "gs.t10.p3.0" not in tp.GS_PROBLEMS
+    assert len(tp.GS_PROBLEMS) == 30 * 60 + 90 + 30  # and one of the owner's own for each slot
+    assert "gs.t0.x3.0" not in tp.GS_PROBLEMS and "gs.t30.p3.0" not in tp.GS_PROBLEMS
     others = {*tp.PROBLEMS, *tp.DEV_PROBLEMS, *tp.GF_PROBLEMS}
     assert not set(tp.GS_PROBLEMS) & (others | {*gl.CANONICAL_PROBLEMS, *gl.CONFIRM_PROBLEMS})
     problem = _one("t3")
@@ -103,8 +114,8 @@ def test_a_shared_home_holds_no_other_family(other):
     assert "SOLO_HOME" in tp.solo_home(["gs.t0.p3.0"], other)
 
 
-def test_a_shared_home_takes_ten_tries_then_one_new_problem():
-    home = [f"gs.{slot}.p3.{k}" for k, slot in enumerate(SLOTS)]
+def test_a_shared_home_takes_thirty_problems_then_one_new_problem():
+    home = [f"gs.{slot}.p3.{k % 10}" for k, slot in enumerate(SLOTS)]
     for k, pid in enumerate(home):
         assert tp.solo_home(home[:k], pid) is None
     assert "SOLO_HOME" in tp.solo_home(home, "gs.t4.q5.1")  # a taught block is used once
@@ -112,3 +123,16 @@ def test_a_shared_home_takes_ten_tries_then_one_new_problem():
     full = [*home, "gs.q.x3.2"]
     assert "SOLO_HOME" in tp.solo_home(full, "gs.q.p4.1")
     assert tp.solo_home(full, home[0]) is None  # a restart
+
+
+def test_a_shared_home_learns_on_after_the_new_problem_only_as_a_marked_group():
+    home = ["gs.t0.p3.2", "gs.t1.p4.3", "gs.q.x3.2"]
+    today = tp.solo_home(home, "gs.t2.q3.0")
+    assert "SOLO_HOME" in today and "gs.q.x3.2" in today
+    for marked in ((), ["gs.t0.p3.2", "gs.t1.p4.3"]):  # another problem's mark opens nothing
+        assert tp.solo_home(home, "gs.t2.q3.0", marked) == today
+    marked = ["gs.q.x3.2"]
+    assert tp.solo_home(home, "gs.t2.q3.0", marked) is None
+    for used in ("gs.t1.q3.0", "gs.q.p4.1"):  # each block is used once, marked or not
+        assert tp.solo_home(home, used, marked) == tp.solo_home(home, used) is not None
+    assert "SOLO_HOME" in tp.solo_home([*home, "c1d"], "gs.t2.q3.0", marked)

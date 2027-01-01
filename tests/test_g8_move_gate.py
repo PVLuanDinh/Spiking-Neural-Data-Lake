@@ -418,7 +418,32 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-24 (G3 shared brain on batch 8): measured by import on the merged tree: 410.
     # 2026-12-24 (landing batch 10 on batch 9): measured by import on the merged tree: 411.
     # 2026-12-27 (training core judge): + instruments.training_core_check, measured by import: 412.
-    assert len(S._MOVED) == 412 and "claustrum" not in S._MOVED
+    # 2026-12-27 (web lookup, record type): + sensorimotor.web_records, measured by import: 412.
+    # 2026-12-28 (landing batch 15 on batch 14): measured by import on the merged tree: 413.
+    # 2026-12-28 (guard across problems on batch 15): instruments/problem_overlap.py makes 414.
+    # 2026-12-28 (G9 path arms): + readout.posed_path, instruments.g9_path_arms.
+    # 2026-12-28 (G9 feed controls on batch 15): + g9_feed_controls.
+    # 2026-12-28 (G9 wiring, freeze, shams): + g9_wiring_freeze, g9_shams.
+    # 2026-12-28 (landing batch 18): measured by import on the merged tree: 419.
+    # 2026-12-28 (landing batch 19): + sleep_length_arms, measured by import on it: 420.
+    # 2026-12-28 (rule correction): + corrections.
+    # 2026-12-28 (landing batch 20): measured by import on the merged tree: 421.
+    # 2026-12-28 (curiosity picker): + instruments.curiosity_pick, measured by import: 421.
+    # 2026-12-28 (landing batch 20, with the picker): measured by import on the merged tree: 422.
+    # 2026-12-28 (limited check of saved answers): + readout.saved_reads, measured by import: 423.
+    # 2026-12-27 (web lookup, readers): + sensorimotor.web_lookup, measured by import: 413.
+    # 2026-12-27 (web lookup, fetching): + sensorimotor.web_inbox, web_fetch, by import: 415.
+    # 2026-12-27 (web lookup, into a problem): + sensorimotor.web_think, by import: 416.
+    # 2026-12-27 (web lookup, the group is born): + growth.pairs_group, by import: 417.
+    # 2026-12-27 (local merge of batch 14 and the web lookup): measured by import: 418.
+    # 2026-12-28 (merged onto landing batch 15): measured by import on the merged tree: 418.
+    # 2026-12-28 (landing batch 22, web lookup and pairs): measured by import: 428.
+    # 2026-12-28 (combined skills by night): + instruments.combined_skill, by import: 429.
+    # 2026-12-28 (landing batch 24): + growth.set_steps, measured by import: 430.
+    # 2026-12-29 (hidden steps by night): + instruments.hidden_step, by import: 431.
+    # 2026-12-29 (the owner's own problems): + readout.own_lessons, by import: 432.
+    # 2026-12-28 (G4 Part B2): + instruments.h01_partb2_shared, measured by import: 433 on batch 27.
+    assert len(S._MOVED) == 433 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

@@ -1,0 +1,76 @@
+"""A practice set out of facts that are barred from the test: the 118 births and 118 heights of set 2, whose pages
+were saved on Dec 27. usage: practice_set.py UNPACKED_SET2_PAGES FOLDER
+Two things in it are made, not saved, and both only here: Wikidata's page for a mountain (set 2 took the place from
+pool.json), and an empty page where the German library was not asked."""
+
+import csv
+import hashlib
+import json
+import os
+import random
+import re
+import sys
+
+import pages
+
+from snn_data_lake.sensorimotor import web_lookup as W
+
+A = "/mnt/project-files/architecture-1226/"
+S = A + "code/web-sources-signed/"
+FORM = "is exactly one of these true? {} is higher than 4,000 m; {} was born before 1850"
+source, out = sys.argv[1:]
+os.makedirs(f"{out}/pages", exist_ok=True)
+held = {}
+
+
+def keep(address, data):
+    held[address] = data
+
+
+for row in csv.DictReader(open(S + "set2-pages.csv", encoding="utf-8")):
+    keep(row["address"], open(f"{source}/{row['file']}", "rb").read())
+rows = list(csv.DictReader(open(S + "set2-readings.csv", encoding="utf-8")))
+people = [r for r in rows if r["kind"] == "born"]
+mountains = [r for r in rows if r["kind"] == "height"]
+at = {m[0]: m[2] for m in json.load(open(S + "pool.json", encoding="utf-8"))["mountains"]}
+for r in mountains:
+    lon, lat = map(float, re.match(r"Point\(([-\d.e]+) ([-\d.e]+)\)", at[r["name"]]).groups())
+    place = {"latitude": lat, "longitude": lon, "globe": "http://www.wikidata.org/entity/Q2"}
+    claim = {"rank": "normal", "mainsnak": {"datavalue": {"value": place}}}
+    item = {"sitelinks": {"enwiki": {"title": r["name"]}}, "claims": {"P625": [claim]}}
+    keep(pages.api(pages.DATA, action="wbgetentities", titles=r["name"]), pages.dump({"entities": {"Q1": item}}))
+items = {}
+for address, data in list(held.items()):
+    if pages.DATA in address:
+        for item in json.loads(data)["entities"].values():
+            items[item.get("sitelinks", {}).get("enwiki", {}).get("title")] = item
+for r in people:
+    for prop, address in pages.LIBRARY.values():
+        number = W._best(items[r["name"]]["claims"], prop)
+        if re.fullmatch(r"[0-9A-Za-z-]+", number or ""):
+            where = address.format(number)
+            extra = A + "build-web-record/extra-german-pages/" + hashlib.sha256(where.encode()).hexdigest()[:24]
+            if where not in held:
+                keep(where, open(extra, "rb").read() if os.path.exists(extra) else b"")
+with open(f"{out}/pages.csv", "w", newline="", encoding="utf-8") as file:
+    for address, data in held.items():
+        name = hashlib.sha256(address.encode()).hexdigest()[:24]
+        open(f"{out}/pages/{name}", "wb").write(data)
+        csv.writer(file).writerow([name, hashlib.sha256(data).hexdigest(), "2026-12-27T08:19:00Z", address])
+R = random.Random("practice")
+R.shuffle(people), R.shuffle(mountains)
+side = lambda rows, key: [r for r in rows if r["key"] == key]
+q = []
+for a in ("True", "False"):
+    for b in ("True", "False"):
+        m = side(mountains, a)[29 * (b == "False") :][:29]
+        p = side(people, b)[29 * (a == "False") :][:29]
+        q += [(x["name"], x["wikidata"], a, y["name"], y["wikidata"], b) for x, y in zip(m, p, strict=True)]
+R.shuffle(q)
+say = {"True": "yes", "False": "no"}
+with open(f"{out}/questions.csv", "w", newline="", encoding="utf-8") as file:
+    write = csv.writer(file)
+    write.writerow("number,mountain,metres,higher,person,born,before_1850,exactly_one,sentence".split(","))
+    for k, (m, h, a, p, y, b) in enumerate(q, 1):
+        write.writerow([k, m, h, say[a], p, y, say[b], "yes" if a != b else "no", FORM.format(m, p)])
+print(len(q), "questions,", len(held), "pages")

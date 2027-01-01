@@ -53,11 +53,15 @@ SSRF firewall (the security boundary):
 """
 
 import argparse
+import contextlib
 import ipaddress
+import os
 import re
 import socket
+import time
 import urllib.error
 import urllib.request
+import uuid
 from urllib.parse import urlparse
 
 SAFE_SCHEMES = ("http", "https")
@@ -91,7 +95,11 @@ def _host_ips(host):
 
 
 def validate_url(url):
-    """Raise ValueError unless url is http/https AND its host resolves ONLY to public IPs (SSRF guard)."""
+    """Raise ValueError unless url is http/https AND its host resolves ONLY to public IPs (SSRF guard).
+    NORD_WEB=0 refuses every address before a name is looked up: every download of the brain asks here
+    first, so that one switch keeps it off the web."""
+    if os.environ.get("NORD_WEB") == "0":
+        raise ValueError("the web is switched off (NORD_WEB=0)")
     p = urlparse(url)
     if p.scheme not in SAFE_SCHEMES:
         raise ValueError(f"blocked scheme {p.scheme!r}: only http/https are allowed")
@@ -127,6 +135,10 @@ class _ValidatingRedirectHandler(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+class TooLong(ValueError):
+    """The download went over the caller's limit."""
+
+
 # P2 DEBT, NAMED AND DATED 2026-09-09 (specs/022 T062) -- the one real duplicate of the loop below
 #   is `reasoning/web_ingest_gate.py::WebIngestGate.fetch_binary`: it already streams a large binary
 #   through THIS module's firewall (it imports `validate_url` and `_ValidatingRedirectHandler`
@@ -154,6 +166,7 @@ def fetch_bytes(
     extra_check=None,
     chunk=1 << 20,
     sink=None,
+    user_agent=_UA,
 ):
     """THE ONE firewalled download (specs/022 T062, P2). Returns raw bytes, or a byte count.
 
@@ -175,12 +188,14 @@ def fetch_bytes(
     response is refused without being buffered whole; a caller pulling a large object passes the
     size it verified from a manifest, so the cap is still a number somebody committed to rather
     than an absent bound. The refusal message is unchanged.
+
+    `user_agent` is what the site is told: the web lookup gives a plain name, not this project's.
     """
     validate_url(url)
     if extra_check is not None:
         extra_check(url)
     opener = urllib.request.build_opener(_ValidatingRedirectHandler(extra_check))
-    req = urllib.request.Request(url, headers={"User-Agent": _UA})
+    req = urllib.request.Request(url, headers={"User-Agent": user_agent})
     buf = bytearray()
     total = 0
     with opener.open(req, timeout=timeout) as resp:
@@ -198,7 +213,9 @@ def fetch_bytes(
             else:
                 sink(piece)
     if total > max_bytes:
-        raise ValueError(f"download exceeds the {max_bytes}-byte cap")
+        raise TooLong(f"download exceeds the {max_bytes}-byte cap")
+    if resp.length:  # http.client gives a body that breaks off early without a word
+        raise OSError(f"the download broke off {resp.length} bytes before its end")
     return total if sink is not None else bytes(buf)
 
 
@@ -260,8 +277,23 @@ def fetch_corpus(
     if strip_html:
         text = html_to_text(text)
     rec = guard(text, license_id, url)  # raises LicenseRefused before anything is written
-    with open(out_path, "w", encoding="utf-8") as f:
-        f.write(rec["text"])
+    # Whole or not at all: every brain on the machine shares these files, and one that starts beside
+    # another must never read half of one, nor find it cut off by a stopped process.
+    part = f"{out_path}.{uuid.uuid4().hex}.part"
+    try:
+        with open(part, "w", encoding="utf-8") as f:
+            f.write(rec["text"])
+        for tries_left in range(500, -1, -1):  # 5 s, as in BinLog._replace
+            try:
+                os.replace(part, out_path)
+                break
+            except PermissionError:  # Windows, while another process reads the old one
+                if not tries_left:
+                    raise
+                time.sleep(0.01)
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(part)
     return out_path, len(rec["text"]), rec["injection_flags"]
 
 

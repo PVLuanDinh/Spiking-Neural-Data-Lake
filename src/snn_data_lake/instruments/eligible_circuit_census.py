@@ -817,6 +817,10 @@ EXCLUDED: tuple[Excluded, ...] = (
         "Cortisol is a neuromodulatory controller scalar, not a "
         "plastic population; neuromodulation admission fails closed.",
     ),
+    Excluded(
+        "Brain._practice_worker",
+        "The thread that runs one piece of live night practice; it holds no learned state.",
+    ),
     Excluded("AutonomousArm.cpg", "MatsuokaCPG is a fixed oscillator with no learned weights."),
     Excluded(
         "AutonomousArm._coalition_ring",
@@ -1110,6 +1114,16 @@ EXCLUDED: tuple[Excluded, ...] = (
         "GoalHandle: two append doors and one read over the owner-mode ledger view; "
         "writer plumbing, not a population.",
     ),
+    Excluded(
+        "Brain._g9_saved",
+        "SavedReads: the last outputs of solved problems and marks of what they used, for one process; "
+        "no learned state, and a new process reads everything again.",
+    ),
+    Excluded(
+        "Brain._g9_laid_aside",
+        "The problems that their owner set aside, with the owner's words, read from the journal at each start; "
+        "no learned state.",
+    ),
     Excluded("Brain._g9_unlock_error", "release_owner(): the OS unlock error text, a reading."),
     # GD held grid readers (PR 108; census folds 2026-12-21, reviewer D): the set itself,
     # Brain._grid_held, is a Record (REQUIRED_UNMAPPED, fold 2 on 3be1d7fc); these two companions
@@ -1283,6 +1297,50 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
     ("RECORD", "affective_memory", "", "brain.arm._affmem.*"),
     ("RECORD", "novelty", "", "_novelty._counts"),
     (
+        "RECORD",
+        "baselines",
+        "",
+        "_lc_base _lg_base _nov_base _margin_base _pc_surprise_ema _access_ema brain.arm._sal_ema "
+        "brain.arm._sal_base brain.arm._sal_n _metacog._conf_base _metacog._rel_q.* "
+        "_affect_int._mood_slow",
+    ),
+    ("RECORD", "curiosity", "", "brain.arm.curiosity.*"),
+    ("RECORD", "day_buffer", "", "buffer.buf buffer._i"),
+    ("RECORD", "crossmodal", "", "_xmodal.objects _xmodal._mem _xmodal_known"),
+    (
+        "PASSING",
+        "",
+        "fixed projections, drawn from the modality's name when first used",
+        "_xmodal._proj",
+    ),
+    ("RECORD", "links", "", "_reentrant._use _reentrant._assoc"),
+    (
+        "RECORD",
+        "interoception",
+        "",
+        "brain.insula._mean brain.insula._var brain.insula._seen _thal_relay._mean "
+        "_thal_relay._rise _thal_relay._seen",
+    ),
+    ("PASSING", "", "a last reading", "brain.insula._last_*"),
+    ("RECORD", "agency", "", "brain.arm._agency.*"),
+    ("RECORD", "surprise_progress", "", "_lp.*"),
+    ("RECORD", "criticality", "", "_critic.inhib_gain _critic.sigma_ema"),
+    ("PASSING", "", "readings the control loop writes and never reads", "_critic.* _criticality"),
+    ("RECORD", "climb", "", "brain.arm._climb"),
+    (
+        "PASSING",
+        "",
+        "a problem's state, fed before every decision, and a restored record until the next refit",
+        "_growth_stop._problems _growth_stop._saved",
+    ),
+    (
+        "RECORD",
+        "growth_stop",
+        "its refit rows come back from the grown units' saved trajectory",
+        "_growth_stop._lp_hist _growth_stop._decisions _growth_stop._tick _growth_stop._hist "
+        "_growth_stop._fed",
+    ),
+    (
         "REBUILT",
         "the lake's episodes",
         "the same episodes, stored once each: what the nights' replay added to the weights is not "
@@ -1314,7 +1372,7 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "PASSING",
         "",
         "caches read again from what they copy; a count of this process",
-        "_g9_fixed_digests _g9_birth_cache _g9_actors.reader.learner._g9_reader_clipped",
+        "_g9_fixed_digests _g9_birth_cache _g9_tripwired* _g9_actors.reader.learner._g9_reader_clipped",
     ),
     (
         "PASSING",
@@ -1450,56 +1508,7 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "",
         "_clock.* _circadian.* _circadian_* _baseline _step",
     ),
-    (
-        "DATED",
-        RESTART_DUE,
-        "interest in contexts already learned comes back for a while; keyed by the arm's unit ids",
-        "brain.arm.curiosity.*",
-    ),
-    (
-        "DATED",
-        RESTART_DUE,
-        "who was told what is learned again from the chat",
-        "_recursive_tom.* _tom_obj _false_beliefs",
-    ),
-    (
-        "DATED",
-        RESTART_DUE,
-        "sound-to-sight pairs are learned again",
-        "_xmodal.* _xmodal_known",
-    ),
-    (
-        "DATED",
-        RESTART_DUE,
-        "a gate starts from a cold average",
-        "_lc_base _lg_base _nov_base _margin_base _pc_surprise_ema _access_ema "
-        "brain.arm._sal_* _metacog._conf_base",
-    ),
-    (
-        "DATED",
-        RESTART_DUE,
-        "a cold average, one per faculty",
-        "_metacog._rel_q.* brain.insula.* _thal_relay._mean _thal_relay._rise _thal_relay._seen _affect_int._mood_slow "
-        "brain.arm._agency.* _lp.* _critic.* _criticality brain.arm._climb",
-    ),
-    (
-        "DATED",
-        RESTART_DUE,
-        "a restart by day loses the day's experience waiting for the night's replay",
-        "buffer.*",
-    ),
-    (
-        "DATED",
-        RESTART_DUE,
-        "learned links; they fade 5% a tick",
-        "_reentrant._use _reentrant._assoc",
-    ),
-    (
-        "DATED",
-        RESTART_DUE,
-        "the growth gate's history; the growth owner is asked first",
-        "_growth_stop.*",
-    ),
+    ("RECORD", "chat_beliefs", "", "_recursive_tom.* _tom_obj _false_beliefs"),
     (
         "SAVED",
         "time_cells.json and the coverage ledger",
@@ -1547,8 +1556,8 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "_emergent_emotion _emotion _evc_cost _evc_value _feeling_salience "
         "_grid_held_* _growth_feed_refusals _gsm_prev _help_drive _homeo_x _imagined_best "
         "_imagined_surprise _interval_timer _lake_kept _lake_night _lake_pruned "
-        "_lake_refus* _last_res _lp_mean _metacog_explore _metacog_hold _metacog_rel "
-        "_neuro_feed_refusals _nights _novelty_live _pc_surprise _perc_hits _perc_seen "
+        "_lake_refus* _last_res _learner_saved_bytes _lp_mean _metacog_explore _metacog_hold _metacog_rel "
+        "_neuro_feed_refusals _night_onset _nights _novelty_live _pc_surprise _perc_hits _perc_seen "
         "_perceived_digit _perceived_word _percept_conf _perception_acc "
         "_perception_unified _place_correction _place_fault* _place_from_spiking_bump "
         "_place_here _proto_recruit_refused _prototype_faults _real_novelty _real_percept "
