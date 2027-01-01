@@ -237,6 +237,16 @@ def test_o13_with_no_stop_held_only_a_line_that_is_one_command_moves_the_arm(bra
     assert not sent and _st(brain)["stopped"] is True  # a stop goes its own way
 
 
+def test_o16_a_line_that_is_no_arm_command_still_stops_the_arm(brain):
+    """PRs 349 and 352 joined (A, 2027-01-01): the check of arm commands comes after every stop."""
+    for line in ("stop? go home", "my wrist hurts, stop", "stop, go home", "~~stop~~", "hey stop"):
+        brain.brain.converse(line, human=True)
+        st = _st(brain)
+        assert st["stopped"] is True and st["latch_source"] == "operator", (line, st)
+        brain.brain.converse("go home", human=True)
+        assert _st(brain)["stopped"] is False, line
+
+
 def test_o7_an_operator_stop_survives_a_restart_and_shows_its_banner():
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(
