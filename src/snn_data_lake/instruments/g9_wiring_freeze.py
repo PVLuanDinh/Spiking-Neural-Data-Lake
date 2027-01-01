@@ -33,8 +33,10 @@ no drift, lower is drift.
     last step of its window, so on c1d (every window 4) no link can act inside another unit's window and
     every wiring gives the same answers. `G9_A8_INERT` refuses that row instead of reporting "no
     difference" (R1.24 of the prereg draft: NOT TESTED, held as R1.20 holds A7). `reachable` is the count
-    that reopens it. P3 DISPOSITION: dormant, `WIRING` is None; owner the G9 arms thread; review and, without
-    a use, deletion by 2027-02-28.
+    that reopens it. P3 DISPOSITION: dormant, `WIRING` is None; owner the G9 arms thread. A11 and A11-planted:
+    kept for G9's campaign, whose drift readings need the frozen floor (prereg 2.3); reviewed with g9_shams, at the
+    latest 2027-06-30. A8-imp, A8-rand, A8-rule: deleted if R1.24's two conditions aren't both planned by 2027-02-28;
+    removal in the first batch after 33, at the latest 2027-03-31.
 """
 
 import contextlib

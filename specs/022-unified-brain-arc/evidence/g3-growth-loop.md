@@ -1,5 +1,11 @@
 # G3 / T111 -- growth where G2's capacity cell licenses it (DRAFT pre-registration, wave 1; not frozen)
 
+> **CLOSED as a pre-registration, 2027-01-01 (reviewers A and B).** The campaign registered in section 2 was never run and won't be. Whether growth
+> helps is tested by g3-growth-confirm-PLAN-1223.md. With it the beta read on 9000-9015, the T1 power pilot (9040-9047) and the retention plan are
+> withdrawn. The blocks 9400-9415 and 9440-9455 were never read. They are used only by a new plan that names them, after a board line. This file
+> stays as the record of the growth loop's design and its signed amendments, which stay in force. It licenses no seed and no run: every counted run
+> needs its own plan with a sample-size section. Amendments to the loop's design may still be added here; a new registration may not.
+
 Plan row: PLAN-FINAL G workstream, G3 / T111 (the row, its dated notes: the encoding contract, the trigger, ONE grower,
 candidates follow the diagnosis, the curriculum, the arms, L2's disclosure, the loop and the budget pause (owner
 2026-09-25), the growth unit (G7's T1), the reusable column contract (Astra, owner-saved 2026-09-27), the feed
@@ -2381,6 +2387,9 @@ in.
 5. **End.** (q) covers the build of memory units beside solved problems (PR 264, part two) and its tests. It is no precedent for the live
    brain, and the counted run of the 28 seeds doesn't use it. It ends on 2027-02-28 with the memory units' own date. The rule for the live
    brain, with a limit for the whole brain, stays due on 2027-03-31 ((p) 6); that text also says whether BETA is still needed or goes.
+   *(2027-01-01, A+B, the memory units' own date: kept to 2027-04-30: the counted run of 2026-12-29 passed and the next one, in the engine with a
+   shuffled twin, needs them; by then in a signed run, or in a signed plan with a start date in it, or deleted. Goes earlier, in the next batch
+   after 2027-02-14, if that day's plan has no memory problem beside a solved one.)*
 
 Signed, (q): reviewer A and reviewer B, 2026-12-29, on 43fac7950faf (their file, word for word above).
 

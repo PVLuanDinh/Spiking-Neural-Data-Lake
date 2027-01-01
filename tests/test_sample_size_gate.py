@@ -316,14 +316,14 @@ def test_docstring_does_not_claim_r1_is_a_subset_of_r2():
     assert "subset" not in (sg.__doc__ or "")
 
 
-def test_g2_and_g5_are_grandfathered_g3_is_deferred_by_name():
+def test_g2_and_g5_are_grandfathered_and_nothing_is_deferred():
     ev = "specs/022-unified-brain-arc/evidence/"
     assert ev + "g2-taught-problems.md" in sg.GRANDFATHERED
     # The pin stays an EXACT set: a new deferral must edit this line (seen in review).
     # 2026-12-23 (A+B): eight of the thirteen rows closed, five re-dated one by one.
-    assert set(sg.OWES_AT_FREEZE) == {
-        ev + "g3-growth-loop.md",
-    }
+    assert set(sg.OWES_AT_FREEZE) == set()
+    # 2027-01-01 (A+B): closed as a pre-registration, never run
+    assert ev + "g3-growth-loop.md" in sg.NOT_PREREGISTRATIONS
     # 2027-01-01 (A+B): withdrawn as a registration, never run
     assert "docs/handoff/phase-b/D4-A22-DRAFT.md" in sg.NOT_PREREGISTRATIONS
     # 2026-12-31 (A+B): withdrawn, never run, not needed now

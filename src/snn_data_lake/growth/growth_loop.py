@@ -123,7 +123,10 @@ FLAT_FIRST_LABEL = "flat budget (n), not beta"
 FLAT_SHARED_RULE = "flat_shared_gs_v1"
 SHARED_PREFIX = "gs."
 # G3 amendment (q), 2026-12-29: the same marker for memory problems beside a solved one (FLAT_MEMORY_PROBLEMS),
-# one draw each. Written only by instruments/shared_home.py; no live caller, goes with the memory units (2027-02-28).
+# one draw each. Written only by instruments/shared_home.py; no live caller. Kept to 2027-04-30 (A+B, 2027-01-01): the
+# counted run of 2026-12-29 passed and the next one, in the engine with a shuffled twin, needs them; by then in a signed
+# run, or in a signed plan with a start date in it, or deleted. Goes earlier, in the next batch after 2027-02-14, if that
+# day's plan has no memory problem beside a solved one.
 FLAT_MEMORY_RULE = "flat_memory_v1"
 SHARED_BATCH = 9  # a shared problem's draw is used up when no further batch fits
 #: rule -> (the label its open rows carry, the one module that may write its marker)
@@ -1427,7 +1430,9 @@ MACHINE_ERRNO = (errno.ENOSPC, errno.EDQUOT, errno.ENOMEM)
 #: G3 memory units (docs/handoff/g3-memory-units-1228/DESIGN-1228.md, signed by A and B 2026-12-28): source name ->
 #: (the cell its units name, how the batch is chosen). "static" is today's stateless unit. "shuffled" scores
 #: against shuffled labels and "random" reads none; both are reported arms, never a null (its section 5).
-#: P3 DISPOSITION (2026-12-28): no live caller; expires 2027-02-28, then deleted unless a counted run keeps them.
+#: P3 DISPOSITION (2026-12-28): no live caller. Kept to 2027-04-30 (A+B, 2027-01-01): the counted run of 2026-12-29 passed and the next one,
+#: in the engine with a shuffled twin, needs them; by then in a signed run, or in a signed plan with a start date
+#: in it, or deleted.
 MEMORY_SOURCES = {
     f"memory.{cell}{how and '.' + how}.v1": (cell, how)
     for cell, hows in {
@@ -1462,7 +1467,8 @@ GROWTH_FIXES = {
     "quiet": ("quiet.v1",),  # amendment (p) 13: posed_problem.QUIET_RULE, `gs.` problems only
     "floor": ("floor99.v1",),  # amendment (p) 14: the first growth is FLOOR_UNITS, `gs.` only
     # WIRING-NOTE-r2 (A+B 2026-12-27) step 1: training/many_brains.py teaches the trials, `gs.` only
-    # P3 DISPOSITION (2026-12-27): no live caller; expires 2027-02-28 unless a counted run uses it
+    # P3 DISPOSITION (2027-01-01, A+B): no live caller; kept until 2027-05-31: v1, v2 for problem_overlap's reading
+    # before the first live growth (no other new run names v2), v3 for practice, ".checked" for a counted run
     # v2 = STEP-2-r2 (A+B 2026-12-27): the live attempts too, compared with the engine once a level
     # v3 = STEP-3 (A+B): exams and commits too; ".checked" = the engine repeats everything, as a
     # counted run needs
@@ -2463,7 +2469,8 @@ def lift_void(brain, said):
     record is refused by name. Problems already ended void stay ended. The home may practise again, but never counts
     for a measured claim (reviewer F, 2026-12-28): what the faulty core taught earlier can answer right from
     another state; the row says so. Caller: the owner's line `lift void: <why>`
-    (`readout.corrections`), which the live home never takes; gone or in use by 2027-02-28. Returns the row."""
+    (`readout.corrections`), which the live home never takes; gone or in use by 2027-05-31; stays as long as a
+    home may use the training core or stands void. Returns the row."""
     from snn_data_lake.readout.taught_problems import growth_problem
 
     if not isinstance(said, str) or not said.strip():

@@ -315,10 +315,8 @@ GRANDFATHERED: frozenset[str] = frozenset(
 # one by one, each with its reason below. Closed the same day: g9-item4 (already in NOT_PREREGISTRATIONS), p4b (its
 # `target` line is written), the posed-reader band (a retroactive section, NOT compliant), and the five files under
 # "closed 2026-12-23" in NOT_PREREGISTRATIONS.
-OWES_AT_FREEZE: Mapping[str, str] = {
-    # C16g is sized already, in the AMENDMENTS file; this file's own section, which cites that one, is owed
-    _EV + "g3-growth-loop.md": "2027-02-28",  # was 2026-11-05, 2026-12-31
-}
+# CLOSED 2027-01-01 (A+B): the last row, g3-growth-loop.md, went to NOT_PREREGISTRATIONS; nothing is deferred now.
+OWES_AT_FREEZE: Mapping[str, str] = {}
 # R-MARGIN's closed list (2026-12-21; r1 lens A F1, F3), by name -> how long: the files whose complete section named
 # such a reading with no `margin:` line when the field was built. Each comment says where its margin is, quoting the
 # file; none is this lane's to edit. `executed`: exempt for good (the file ran and is not edited again). `draft`:
@@ -473,6 +471,9 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         "docs/handoff/phase-b/D4-A22-DRAFT.md",
         # closed 2026-12-31: withdrawn, never run, not needed now
         _EV + "g3-newborn-window-DESIGN-1208.md",
+        # closed as a pre-registration 2027-01-01 (A+B), never run; its question is registered in
+        # g3-growth-confirm-PLAN-1223.md
+        _EV + "g3-growth-loop.md",
         # closed 2027-01-01: withdrawn, never frozen; its control was REFUSED and replaced (g4-t2-cascade), T2 is parked
         _EV + "g4-part-d-amendment-DRAFT-1205.md",
         # stopped at its dev gate on 50193; its counted run never ran

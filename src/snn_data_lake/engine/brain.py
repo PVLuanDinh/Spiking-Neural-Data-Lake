@@ -1140,14 +1140,14 @@ class Brain:
         self._slow_units = SLOW_QUARTER if slow_quarter else None
         # Called with this brain at the end of each night's first tick; None = no practice. The caller hands
         # it in (instruments/shared_home.py::night_practice), so the engine imports no instrument. P3
-        # DISPOSITION, dated 2026-12-27: no live caller; owner = thread "Connect all built engine parts";
-        # expires 2027-02-28. Adopted = Luan's yes to live taught growth, with a worker so the tick returns
+        # DISPOSITION, dated 2026-12-27, renewed 2027-01-01 (A + B): used by practice lists in throwaway homes, no
+        # live caller; owner = thread "Connect all built engine parts"; expires 2027-05-31. Adopted = Luan's yes to live taught growth, with a worker so the tick returns
         # fast; declined or lapsed = this argument and that function are removed.
         self._night_practice, self._practice_fault = night_practice, None
         # What the chat says to a person who asks a group of web facts: called with this brain, the problem and
         # the names. None = such a group isn't asked in chat. P3 DISPOSITION, dated 2026-12-29: no caller hands
         # it in (the web skill's `reply`), and on the live home the chat refuses before it; owner =
-        # the web lookup row; adopted = Luan's yes to the lookup, else removed with it by 2027-02-28.
+        # the web lookup row; adopted = Luan's yes to the lookup, a no removes it too (dormancy_gate.py, web_lookup).
         self._web_chat = web_chat
         self._relearn_moved, self._relearn_refused = {}, {}
         self._answers_unjudged = []  # solved problems last night's look found no solve record of
@@ -1159,7 +1159,9 @@ class Brain:
         self._practice_live = bool(practice_live)
         # `short_rows`: how this process WRITES posed lessons and reads (`posed_problem.short_row`). Both forms
         # replay in every process; an older build refuses the short one. P3 DISPOSITION, dated 2026-12-29: no
-        # caller yet; owner = thread "Make night practice safe for the live brain"; on by default or gone by 2027-02-28.
+        # caller yet; owner = thread "Make night practice safe for the live brain"; the short form becomes the only
+        # one written in the first batch after 33, by 2027-03-31; the long form stays readable for good: the file of a
+        # brain with 25 rules falls to 28% (2027-01-01 count, short-rows-0101).
         self._short_rows = bool(short_rows)
         self._practice_worker = None  # the thread of the piece that runs now
         self._practice_total = 0  # live: what practice wrote in this home's life
@@ -7328,8 +7330,8 @@ class Brain:
         When a row was written and not applied, or the save fails, learning closes until a restart,
         whose boot applies the row (_roll_forward_reservoir). RuntimeError, nothing written: learning
         already closed, an open posed trial, a checkpoint that does not save, or the live home (the
-        first live join is Luan's). No src caller: T117a's owner names one by 2027-02-28 or it goes to
-        A and B (JOIN-TEST-BRAIN-DESIGN-1228.md section 10)."""
+        first live join is Luan's). No src caller: by 2027-05-31 a signed plan joins neurons through
+        it, or Luan is asked about it (JOIN-TEST-BRAIN-DESIGN-1228.md section 11)."""
         from snn_data_lake.growth.growth_loop import Ledger
 
         with self._r2_lock:
@@ -7495,7 +7497,12 @@ class Brain:
         lists the callers allowed. Trigger for `carry`: the exam thread's carried (practised) A-level
         arm under its prereg (ruling Dec 15 22:14Z, clean first, practised beside); for `augment`: a
         scorer arm pre-registered there. Either caller arrives under its own design and adds itself to
-        the red. Expires 2027-02-28 (was 2026-12-31; A+B 2026-12-23): on lapse the unused keyword is removed, with history kept."""
+        the red. `carry` stays: it is the practised arm's only way in, and the only way this brain keeps
+        what it learned from a grid task. Reviewed within 30 days of the counted A1 read; backstop
+        2027-06-30, when A and B look for a start date of the grid-path fix and, without one, Luan is
+        asked once whether the arm is still wanted. It is never removed by a lapsed date. `augment` and
+        `vote` are removed in the first batch after 33, by 2027-03-31, because nothing uses them, not
+        because they failed (A+B 2027-01-01)."""
         from snn_data_lake.readout.grid_answer import (
             SCORED,
             GridRefused,
@@ -9798,8 +9805,9 @@ class Brain:
         solved problem that was lost at a restart and can't be learned again no longer holds up new problems. Its
         carrier, units and connections stay as they are. It counts as lost, and the home for no measured claim, for
         good; `relearn_posed`, called by name, may still bring it back. No night or picker calls this, only the owner's
-        line (readout/corrections.py). P3 disposition, dated 2026-12-29: never on the live home (ASIDE_LIVE); gone or
-        in use by 2027-02-28. Returns the `aside` row, with what changed (`broke`, which the row has only in words) for
+        line (readout/corrections.py). P3 disposition, dated 2026-12-29, renewed 2027-01-01 (A + B): never on the live
+        home (ASIDE_LIVE); planted run done 2027-01-01 (one seed, one kind of damage); decided on 2027-05-31 with
+        `night_practice`. Returns the `aside` row, with what changed (`broke`, which the row has only in words) for
         one that is still here: a group that broke by itself, or a problem that lost answers its solve had."""
         from snn_data_lake.readout.posed_problem import _need, note_aside
 
