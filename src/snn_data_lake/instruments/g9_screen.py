@@ -95,8 +95,9 @@ PERCEPTION = {
     "SNN_SHD_PACK": "295eef1755e2993ab5a77dcfb8f7f8cf3624181b50772d1fe4ca1bfc66e87c3a",
 }
 #: `fixture_digest` of the reference run (reviewer B, 2026-12-28): a container whose rehearsal rows
-#: differ from it runs no claimed seed
-FIXTURE = "bf06f7b03a7da9d8692c215235d4d678dd0b5b5a6ef0fa3b2ebe210dc0ff44c8"
+#: differ from it runs no claimed seed. Taken again 2027-01-01 on main f9fccb6de: every value of 2026-12-28 is
+#: the same, and the reads have the new `taught_*` fields
+FIXTURE = "a0d36056db3d98af2c4ecb3d0bbbcdbd17f38a7eeca0f572a32041750f13f8c9"
 
 
 class ScreenRefused(ValueError):
