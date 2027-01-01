@@ -354,7 +354,8 @@ class Turns:
 
         Single-threaded for the whole swap: every `apply_observed` caller (AutonomousArm.step,
         LiveBrain.chat, Acts.pump) runs on the daemon's tick thread, and this respond() holds that
-        thread, so nothing else can call the swapped method meanwhile. The cockpit's HTTP thread
+        thread. While a typed correction runs beside it, the daemon's `_stops_while` may call the
+        swapped method, but only for a stop, which passes straight through. The cockpit's HTTP thread
         never touches the arm (Acts and Turns exist for exactly that reason)."""
         arm = brain.brain.arm
         real = arm.apply_observed
