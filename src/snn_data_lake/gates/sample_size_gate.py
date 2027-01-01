@@ -318,8 +318,6 @@ OWES_AT_FREEZE: Mapping[str, str] = {
     _EV + "g3-growth-loop.md": "2027-02-28",  # was 2026-11-05, 2026-12-31
     # Part E is a draft and D1's confirmation has not run; after the live-pool look, which waits on batch 6
     _EV + "g5-readout-variants.md": "2027-02-28",  # was 2026-11-05, 2026-12-31
-    # "PREREG TEXT ONLY, no data" (lines 3-4): its owner freezes it with a section or withdraws it
-    "docs/handoff/phase-b/D4-A22-DRAFT.md": "2027-02-15",
     # "DRAFT (NOT FROZEN)" (line 1); "Pre-data: no Part D or T2 number exists" (line 5): T2's own row decides its use
     _EV + "g4-part-d-amendment-DRAFT-1205.md": "2027-02-15",
 }
@@ -473,6 +471,8 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         _EV + "g3-growth-challengers-DESIGN-1221.md",
         # closed 2026-12-23 (reviewers A and B): each says so in a dated line of its own; none may be run as it stands
         _EV + "f5-feed-gain-v2-DESIGN-1215.md",  # withdrawn, never run
+        # closed 2027-01-01: withdrawn as a registration, never run; its question stays open, its code is off
+        "docs/handoff/phase-b/D4-A22-DRAFT.md",
         # closed 2026-12-31: withdrawn, never run, not needed now
         _EV + "g3-newborn-window-DESIGN-1208.md",
         # stopped at its dev gate on 50193; its counted run never ran
