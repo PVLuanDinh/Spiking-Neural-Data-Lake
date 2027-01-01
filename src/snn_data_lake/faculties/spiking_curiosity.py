@@ -175,7 +175,7 @@ import math
 import random
 
 from snn_data_lake.growth.lif_neuron import LIFNeuron
-from snn_data_lake.infra._mathutils import mean
+from snn_data_lake.infra._mathutils import finite_nest, mean
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
 GRADIENT_CLAIM = {
@@ -259,6 +259,8 @@ class SpikingCuriosityDrive:
     returns the curiosity reward; curiosity_value(k) adds a bootstrapping novelty bonus for a
     curiosity-greedy explorer. Same public interface and constructor defaults as CuriosityDrive.
     Deterministic; per-instance random.Random(seed)."""
+
+    STATE_FORMAT = "spiking_curiosity.v1"
 
     def __init__(
         self,
@@ -377,6 +379,39 @@ class SpikingCuriosityDrive:
             # carries the adjudication: the copy resolves with the two-drive flag, not before.
             st["fast"] += self.alpha * (r - st["fast"])
             st["slow"] += self.alpha_slow * (r - st["slow"])
+
+    def state_dict(self):
+        """Each context's count, averages and pool, as rows: JSON makes an integer key a text. The
+        pool is saved whole because its jitter was drawn in the order the contexts were met."""
+        return {
+            "fmt": self.STATE_FORMAT,
+            "ctx": [
+                [
+                    *(k, s["n"], s["norm"], s["fast"], s["slow"]),
+                    [[p.decay, p.v_threshold, p.v] for p in s["pool"]],
+                ]
+                for k, s in self._ctx.items()
+            ],
+        }
+
+    def load_state_dict(self, d):
+        """Restore `state_dict()`; False (unchanged) on another format or a bad row."""
+        if not isinstance(d, dict) or d.get("fmt") != self.STATE_FORMAT:
+            return False
+        ctx = {}
+        for key, n, norm, fast, slow, rows in d["ctx"]:
+            if type(key) not in (int, str) or not (type(n) is int and n > 0) or key in ctx:
+                return False
+            if not (finite_nest([norm, fast, slow], 3) and norm > 0.0):
+                return False
+            if not finite_nest(rows, _POOL_N, 3):
+                return False
+            pool = [LIFNeuron() for _ in rows]
+            for nrn, (decay, threshold, v) in zip(pool, rows):
+                nrn.decay, nrn.v_threshold, nrn.v = decay, threshold, v
+            ctx[key] = {"n": n, "pool": pool, "norm": norm, "fast": fast, "slow": slow}
+        self._ctx = ctx
+        return True
 
     def novelty(self, context_key):
         """Novelty in [0,1]: 1.0 for a never-seen context, HABITUATES as novelty_decay**count with each

@@ -218,6 +218,32 @@ EXEMPT = {
         "grower's posed loop and sleep through Brain.tick, for g9_recut_run.run_row in scratch homes only. A governed "
         "measurement instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g9_arms.py and run_selfchecks.",
     ),
+    "g9_wiring_freeze": (
+        "permanent",
+        "G9 controls (g9-campaign-prereg-DRAFT.md 2.1, 2.3): A11 (whole-engine freeze), A11-planted, A8-imp, A8-rand and "
+        "the drawn reference A8-rule, run by g9_arms.G9Arm in scratch homes only; the three wiring arms are off (WIRING is "
+        "None). A governed measurement instrument, not a mechanism, never reached from a live root. Consumers: "
+        "tests/test_g9_wiring_freeze.py and run_selfchecks.",
+    ),
+    "g9_feed_controls": (
+        "permanent",
+        "G9's feed and source controls (g9-campaign-prereg-DRAFT.md 2.1, 2.2): A2 and A6 pose A0 on a matched random growth "
+        "source, A9 and A0-shuf re-read A0's saved brain with other reader weights, through g9_arms' Control hook in scratch "
+        "homes only. A governed measurement instrument, not a mechanism, never reached from a live root. Consumers: "
+        "tests/test_g9_feed_controls.py and run_selfchecks.",
+    ),
+    "g9_shams": (
+        "permanent",
+        "G9's O3 shams (g9-campaign-prereg-DRAFT.md 2.2, 3.4): the hooks of A1, A2, A3c, A3a and A4 passing the signal unchanged, and "
+        "a planted twin of each, through g9_arms' Control hook in scratch homes only. A governed measurement instrument, not "
+        "a mechanism, never reached from a live root. Consumers: tests/test_g9_shams.py and run_selfchecks.",
+    ),
+    "g9_path_arms": (
+        "permanent",
+        "G9's path arms (g9-campaign-prereg-DRAFT.md 2.1): A1, A4 and its shuffled control, A0c, A3c, A0a and A3a, each "
+        "A0's pose with one path of the posed read changed, for g9_arms in scratch homes only. A governed measurement "
+        "instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g9_path_arms.py and run_selfchecks.",
+    ),
     "g9_screen": (
         "permanent",
         "G9's screen driver (g9-first-counted-run-SIGNOFF-DRAFT-1223.md S5): four arms per seed through g9_recut_run.run_row "
@@ -236,17 +262,38 @@ EXEMPT = {
         "throwaway homes and counts right and wrong first growth decisions. A governed measurement instrument, not a "
         "mechanism, never reached from a live root. Consumers: tests/test_g3_grow_on_failure.py and run_selfchecks.",
     ),
-    "many_brains": (
-        "permanent",
-        "Training core (2026-12-27, Luan's order: a separate core, the engine stays as it is): the posed reader's lessons "
-        "for many small brains in one batch. Nothing calls it until reviewers A+B sign its wiring; no wiring by 2027-02-28 "
-        "retires it. Consumers: tests/test_many_brains.py and run_selfchecks.",
-    ),
     "shared_home": (
         "permanent",
         "G3's shared-brain driver (g3-five-word-shared-home-DESIGN-1223.md r3): marks a throwaway home's ledger under "
         "amendment (p). A governed measurement instrument, not a mechanism, never reached from a live root. "
         "Consumers: tests/test_g3_shared_budget.py and run_selfchecks.",
+    ),
+    "curiosity_pick": (
+        "wire",
+        "Curiosity's picker (curiosity-pick-DESIGN-1228-r3.md, signed by A and B 2026-12-28): which unsolved problem of a "
+        "list night practice teaches next, after the web questions that are due. Off by default, throwaway homes only; its one caller, shared_home.night_practice, "
+        "is itself never reached from a live root. Consumers: tests/test_curiosity_pick.py and run_selfchecks. Goes by "
+        "2027-02-28 unless a list run uses it.",
+    ),
+    "combined_skill": (
+        "wire",
+        "Combined skills by night: when the answers of exactly one pair of solved problems explain a new problem's lessons, "
+        "the brain gets the group that hears them (growth/pairs_group.py). Off by default, throwaway homes only; its one "
+        "caller, shared_home.night_practice, is itself never reached from a live root. Consumers: "
+        "tests/test_combined_skill.py and run_selfchecks. Goes by 2027-02-28 unless a list run uses it.",
+    ),
+    "hidden_step": (
+        "wire",
+        "Hidden steps by night (hidden-step-DESIGN-1229.md): when no old answer explains a new problem, but one rule made of "
+        "two simple steps does, night practice teaches these first and then combines them. A counting program finds them. Off "
+        "by default, throwaway homes only; its one caller, shared_home.night_practice, is itself never reached from a live "
+        "root. Consumers: tests/test_hidden_step.py and run_selfchecks. Goes by 2027-02-28 unless a list run uses it.",
+    ),
+    "problem_overlap": (
+        "permanent",
+        "The guard across problems (overlap-guard-PLAN-1228.md, row P5b): teaches one problem beside solved ones that share "
+        "its sentences, in throwaway homes only, and reads what changed. A governed measurement instrument, not a mechanism, "
+        "never reached from a live root. Consumers: tests/test_problem_overlap.py and run_selfchecks.",
     ),
     "training_core_check": (
         "permanent",
@@ -398,6 +445,14 @@ EXEMPT = {
         "instrument (instruments/unit_organization.py:40, used at :272), which is itself an "
         "EXEMPT wire row pending G3's/G4's campaign import -- DATED 2026-10-10 stack "
         "correction. Revisit this row when the campaign record lands.",
+    ),
+    "h01_partb2_shared": (
+        "permanent",
+        "specs/022 T112 (G4) Part B2, DATED 2026-12-28: the shared-partner instrument "
+        "(docs/handoff/g4-partb2-shared-partners-DESIGN-1228.md). A MEASUREMENT INSTRUMENT on positions and "
+        "the pinned artifact -- it builds no Brain, ticks nothing and never touches the lake (the "
+        "h01_partb_tangential shape). Reachable from run_selfchecks and its CLI, never from a tick. Its "
+        "consumer is a record: growth/wiring_prior.py's beta, through a later clearance step",
     ),
     # wiring_prior's "wire" row RETIRED 2026-12-22 (landing batch 5): PR 123's growth_loop reads the
     # wiring record through grown_cascade.wiring_um_per_step, which imports this module's _check. It is
@@ -1219,6 +1274,43 @@ EXEMPT = {
         "into a live path would be the dead consumer P3's own honesty guard forbids -- it OBSERVES "
         "the two curiosity chains and must not perturb them",
     ),
+    "web_lookup": (
+        "wire",
+        "the web lookup's readers, 2026-12-27, second slice of the row A and B signed "
+        "(evidence/web-lookup-ROW-1227.md, section 3; its record type and inbox have no entry since "
+        "2026-12-28: the brain's teach door asks web_records whether a web group may be taught). The signed "
+        "source table's rules, given pages by a caller. No live caller by design. Consumers "
+        "today: run_selfchecks and tests/test_web_lookup.py. OWNER: the web lookup row. RETIRE CONDITION: "
+        "the fetching process imports it, or the row is withdrawn and the module and its tests are "
+        "deleted. Decided by 2027-02-28.",
+    ),
+    "web_fetch": (
+        "wire",
+        "the web lookup's fetching process, 2026-12-27, third slice of the same row as web_lookup (which "
+        "see). A process of its own that no brain code may import, so this row can only end with the "
+        "lookup: nothing starts it before the row's test has passed and the owner says yes. Consumers "
+        "today: run_selfchecks and tests/test_web_fetch.py. OWNER: the web lookup row. RETIRE CONDITION: "
+        "a start script names it as a process entry point, or the row is withdrawn and the module and its "
+        "tests are deleted. Decided by 2027-02-28.",
+    ),
+    "pairs_group": (
+        "wire",
+        "the brain grows the group of neurons that web_think thinks with, 2026-12-27, same row as "
+        "web_lookup (which see; evidence/pairs-group-born-DESIGN-1227.md). No live caller by design: it "
+        "refuses the living brain. Consumer today: tests/test_pairs_group.py. OWNER: the web lookup row. "
+        "RETIRE CONDITION: grow_pairs is called by the run of the old-answers test or of the row's own "
+        "test, or the row is withdrawn and the module and its tests are deleted. Decided by 2027-02-28.",
+    ),
+    "web_think": (
+        "wire",
+        "two web facts through a rule that a group of neurons learned, 2026-12-27, fourth slice of the same "
+        "row as web_lookup (which see; evidence/two-answers-group-DESIGN-1227.md and "
+        "web-again-and-corrections-DESIGN-1227.md). Called by curiosity_pick, in scratch homes only. No live caller by "
+        "design: the living brain refuses such a group. Consumers today: run_selfchecks and "
+        "tests/test_web_think.py. OWNER: the web lookup row. RETIRE CONDITION: work_out and look_again are called from a "
+        "live path after the row's test and the owner's yes, or the row is withdrawn and the module and its "
+        "tests are deleted. Decided by 2027-02-28.",
+    ),
     "everyday_battery": (
         "wire",
         "specs/022 Phase 4 row C0, DATED 2026-09-17: the L12 audit's 20-item everyday battery as a "
@@ -1262,6 +1354,13 @@ EXEMPT = {
         "the gate answered from a plan). Retires at G6's P4: the pressure input lands in "
         "sleep/circadian_clock.py + Brain.tick after the deciding test (C13), or the input is deleted "
         "on its null and this harness with it",
+    ),
+    "sleep_length_arms": (
+        "retire",
+        "specs/022 G6 (T114) part (e), docs/handoff/G6-SOLVE-SLEEP-DESIGN-1228.md section 3, dated 2026-12-28: "
+        "the PRACTICE harness for longer sleep in stages (equal-work arms on R3's exposed seeds, each arm its own "
+        "scratch home and processes), run by hand, never on a tick. Owner = the thread 'Let solved problems ask "
+        "for sleep'; expires 2027-02-28: deleted then unless a registered read of (e) names it",
     ),
     "g5_part_d2": (
         "permanent",

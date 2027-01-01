@@ -1,0 +1,37 @@
+PRACTICE, never a verdict. faults: none
+NONE                   right [18, 18, 16, 17, 18, 18, 16, 17] of 20, margin 0.1623; forward 0, taught 0, writes 0, weight moved 0.00 (per process, summed), parts 1, no rem, wall 0.00 s, cpu 0.00 s
+STAGED-SHORT           right [18, 20, 20, 17, 18, 19, 19, 18] of 20, margin 0.3045; forward 80, taught 64, writes 65, weight moved 5.50 (per process, summed), parts 2, 1 rem of 32-32, wall 0.20 s, cpu 0.12 s
+FLAT-SHORT             right [18, 20, 20, 19, 19, 19, 18, 18] of 20, margin 0.3454; forward 80, taught 80, writes 82, weight moved 7.27 (per process, summed), parts 2, no rem, wall 0.20 s, cpu 0.12 s
+FLATN-SHORT            right [18, 20, 20, 19, 18, 19, 19, 18] of 20, margin 0.3201; forward 64, taught 64, writes 66, weight moved 6.06 (per process, summed), parts 2, no rem, wall 0.17 s, cpu 0.11 s
+SHUFFLED-SHORT         right [18, 18, 18, 18, 19, 19, 20, 18] of 20, margin 0.2846; forward 80, taught 64, writes 66, weight moved 4.53 (per process, summed), parts 1, 1 rem of 64-64, wall 0.13 s, cpu 0.08 s
+STAGED-MEDIUM          right [19, 19, 20, 19, 19, 20, 20, 18] of 20, margin 0.4691; forward 320, taught 256, writes 258, weight moved 17.21 (per process, summed), parts 5, 4 rem of 32-64, wall 0.67 s, cpu 0.40 s
+FLAT-MEDIUM            right [19, 20, 20, 20, 19, 19, 20, 17] of 20, margin 0.5201; forward 320, taught 320, writes 322, weight moved 22.61 (per process, summed), parts 5, no rem, wall 0.64 s, cpu 0.42 s
+FLATN-MEDIUM           right [19, 20, 20, 19, 19, 20, 20, 18] of 20, margin 0.5018; forward 256, taught 256, writes 258, weight moved 18.90 (per process, summed), parts 5, no rem, wall 0.55 s, cpu 0.39 s
+SHUFFLED-MEDIUM        right [19, 20, 20, 19, 20, 20, 20, 18] of 20, margin 0.4733; forward 320, taught 256, writes 258, weight moved 16.96 (per process, summed), parts 4, 4 rem of 32-96, wall 0.60 s, cpu 0.39 s
+STAGED-LONG            right [19, 18, 19, 19, 19, 18, 19, 18] of 20, margin 0.4362; forward 1280, taught 1024, writes 1028, weight moved 41.77 (per process, summed), parts 17, 16 rem of 32-64, wall 2.24 s, cpu 1.41 s
+FLAT-LONG              right [19, 18, 19, 19, 19, 19, 19, 19] of 20, margin 0.4251; forward 1280, taught 1280, writes 1284, weight moved 46.65 (per process, summed), parts 17, no rem, wall 3.06 s, cpu 1.46 s
+FLATN-LONG             right [19, 18, 18, 19, 19, 18, 19, 18] of 20, margin 0.4417; forward 1024, taught 1024, writes 1028, weight moved 43.78 (per process, summed), parts 17, no rem, wall 2.92 s, cpu 1.37 s
+SHUFFLED-LONG          right [19, 18, 19, 19, 19, 18, 18, 18] of 20, margin 0.4223; forward 1280, taught 1024, writes 1029, weight moved 40.87 (per process, summed), parts 11, 16 rem of 32-320, wall 2.42 s, cpu 1.17 s
+STAGED-SHORT-STOPPED   right [18, 20, 20, 17, 18, 19, 19, 18] of 20, margin 0.3045; forward 80, taught 64, writes 65, weight moved 6.02 (per process, summed), parts 2, 1 rem of 32-32, wall 0.34 s, cpu 0.16 s
+STAGED-SHORT-KILLED    right [18, 20, 20, 17, 18, 19, 19, 18] of 20, margin 0.3045; forward 80, taught 64, writes 65, weight moved 6.02 (per process, summed), parts 2, 1 rem of 32-32, wall 0.25 s, cpu 0.12 s
+STAGED-MEDIUM-STOPPED  right [19, 19, 20, 19, 19, 20, 20, 18] of 20, margin 0.4691; forward 320, taught 256, writes 258, weight moved 18.18 (per process, summed), parts 5, 4 rem of 32-64, wall 0.87 s, cpu 0.42 s
+STAGED-MEDIUM-KILLED   right [19, 19, 20, 19, 19, 20, 20, 18] of 20, margin 0.4691; forward 320, taught 256, writes 258, weight moved 18.18 (per process, summed), parts 5, 4 rem of 32-64, wall 0.83 s, cpu 0.42 s
+STAGED-LONG-STOPPED    right [19, 18, 19, 19, 19, 18, 19, 18] of 20, margin 0.4362; forward 1280, taught 1024, writes 1028, weight moved 43.47 (per process, summed), parts 17, 16 rem of 32-64, wall 2.88 s, cpu 1.38 s
+STAGED-LONG-KILLED     right [19, 18, 19, 19, 19, 18, 19, 18] of 20, margin 0.4362; forward 1280, taught 1024, writes 1028, weight moved 43.47 (per process, summed), parts 17, 16 rem of 32-64, wall 2.26 s, cpu 1.40 s
+STAGED-MEDIUM-ONEBOUT  right [20, 18, 19, 19, 20, 19, 20, 20] of 20, margin 0.4708; forward 320, taught 256, writes 258, weight moved 17.09 (per process, summed), parts 1, 4 rem of 32-224, wall 0.26 s, cpu 0.17 s
+FLAT-SHORT > NONE                mean +1.625 sd 1.188 of 20, met True
+STAGED-SHORT > NONE              mean +1.375 sd 1.506 of 20, met True
+FLAT-MEDIUM > NONE               mean +2.000 sd 1.512 of 20, met True
+STAGED-MEDIUM > NONE             mean +2.000 sd 1.309 of 20, met True
+FLAT-LONG > NONE                 mean +1.625 sd 1.061 of 20, met True
+STAGED-LONG > NONE               mean +1.375 sd 1.188 of 20, met True
+STAGED-SHORT > FLAT-SHORT        mean -0.250 sd 0.886 of 20, met False
+STAGED-SHORT > FLATN-SHORT       mean -0.250 sd 0.707 of 20, met False
+STAGED-SHORT > SHUFFLED-SHORT    mean +0.125 sd 1.246 of 20, met False
+STAGED-MEDIUM > FLAT-MEDIUM      mean +0.000 sd 0.756 of 20, met False
+STAGED-MEDIUM > FLATN-MEDIUM     mean -0.125 sd 0.354 of 20, met False
+STAGED-MEDIUM > SHUFFLED-MEDIUM  mean -0.250 sd 0.463 of 20, met False
+STAGED-LONG > FLAT-LONG          mean -0.250 sd 0.463 of 20, met False
+STAGED-LONG > FLATN-LONG         mean +0.125 sd 0.354 of 20, met False
+STAGED-LONG > SHUFFLED-LONG      mean +0.125 sd 0.354 of 20, met False
+carrier for (c): FLAT-SHORT

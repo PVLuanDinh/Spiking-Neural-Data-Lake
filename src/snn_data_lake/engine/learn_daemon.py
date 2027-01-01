@@ -35,12 +35,14 @@ import os
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor, wait
 
 from snn_data_lake import require_free_threaded
 from snn_data_lake.engine.brain import make_brain
 from snn_data_lake.infra.brain_telemetry import Recorder
 from snn_data_lake.infra.cockpit import Acts, Turns, serve
 from snn_data_lake.infra.self_mod_harness import _repo_root
+from snn_data_lake.readout import corrections
 from snn_data_lake.substrate.binlog import lock_one
 from snn_data_lake.substrate.chat_memory import DurableChatMemory
 
@@ -330,6 +332,24 @@ def _pump_cockpit(b, turns, acts):
         acts.pump(b, budget=1)
 
 
+def _stops_while(b, turns, acts, busy):
+    """While `busy(seconds)` says that slow teaching still runs on its own thread, this thread looks for a
+    stop every 20 ms: one from the arm queue, or one typed as chat. Nothing else of the brain is touched, so
+    other arm commands and every reply wait until the teaching is done; a typed stop then gets its reply.
+    An error in one look is printed once and never ends the looking: the caller would go on beside the teaching."""
+    told = False
+    while busy(0.02):
+        try:
+            _estop_before_respond(b, acts)  # first: reading typed text may be what fails
+            if not b.brain.arm.arm.stopped and turns.has_stop(b):
+                acts.submit("EMERGENCY_STOP")  # the queue's own rules then hold for it
+                acts.pump(b, budget=1)
+        except Exception as e:
+            if not told:
+                print(f"[learn-daemon] stop err: {type(e).__name__}: {e}", flush=True)
+            told = True
+
+
 def _estop_before_respond(b, acts):
     """P3: chat ingest calls this before each `respond()`, so a stop queued during ingest is
     applied first. Returns True when it pumped one."""
@@ -337,6 +357,15 @@ def _estop_before_respond(b, acts):
         acts.pump(b, budget=1)
         return True
     return False
+
+
+def _aside(b, turns, acts, work):
+    """`work(b)` on a thread of its own, with stops still served. Returns or raises what it did. Not for a
+    correction typed in chat: `respond` tries it at once on the main thread, and a stop waits for that turn."""
+    with ThreadPoolExecutor(1) as pool:
+        job = pool.submit(work, b)
+        _stops_while(b, turns, acts, lambda seconds: bool(wait([job], seconds).not_done))
+        return job.result()
 
 
 def main():
@@ -424,6 +453,7 @@ def main():
         for _ in range(TICKS_PER_CYCLE):
             try:
                 b.tick()
+                _stops_while(b, turns, acts, b.practice_busy)  # at once over without live practice
             except Exception as e:  # a bad tick must never kill the daemon
                 print(f"[learn-daemon] tick err: {type(e).__name__}: {e}", flush=True)
             # (1b) COCKPIT CHAT: drain queued turns HERE, on the thread that owns the tick loop.
@@ -453,6 +483,11 @@ def main():
                 _pump_cockpit(b, turns, acts)
             except Exception as e:  # a bad turn must never stop the loop
                 print(f"[learn-daemon] chat err: {type(e).__name__}: {e}", flush=True)
+        try:  # (1d) corrections the owner left with the command; takes nothing on the live home (CORRECT_LIVE)
+            for name, came in _aside(b, turns, acts, corrections.step).items():
+                print(f"[learn-daemon] correction {name}: {came}", flush=True)
+        except Exception as e:  # a bad correction must never stop the loop
+            print(f"[learn-daemon] correction err: {type(e).__name__}: {e}", flush=True)
         try:  # record one snapshot per cycle -- the replayable trace a renderer reads later
             rec.write(b)
         except Exception as e:  # telemetry must never take the brain down with it

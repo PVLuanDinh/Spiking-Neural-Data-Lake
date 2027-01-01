@@ -1,0 +1,3 @@
+start 1, 200 lessons: solved 23 -> 1; mean -0.2188, upper bound -0.1802
+start 1, 400 lessons: solved 24 -> 13; mean -0.0378, upper bound -0.0257
+start 1, 1600 lessons: solved 24 -> 24; mean -0.0013, upper bound +0.0009

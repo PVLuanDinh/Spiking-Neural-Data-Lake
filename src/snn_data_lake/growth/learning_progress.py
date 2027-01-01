@@ -90,6 +90,17 @@ class LearningProgress:
         self._n[region] = self._n.get(region, 0) + 1
         return self.lp(region)
 
+    def state_dict(self):
+        return {"drive": self._drive.state_dict()}
+
+    def load_state_dict(self, d):
+        """Restore `state_dict()`; False (unchanged) if the drive refuses it. A region's count is the
+        drive's own visit count."""
+        if not isinstance(d, dict) or not self._drive.load_state_dict(d["drive"]):
+            return False
+        self._n = {region: s["n"] for region, s in self._drive._ctx.items()}
+        return True
+
     def consume_surprise(self, surprise):
         """THE discharged T028 consumer: the brain's per-tick percept surprise (level01)
         feeds the cortex channel -- surprise IS the normalized prediction error of the one
@@ -364,6 +375,17 @@ class GoalStore:
                 self.catch_up()
                 return [dict(r) for r in self._events]
         return [dict(r) for r in self._events]
+
+    def events_after(self, seen):
+        """(the mark for the next call, whether `seen` still holds, the copies of the rows after it). A
+        fold from zero makes a new list, so its rows all come again; None: all rows."""
+        with self._lock:
+            if self._owner:
+                self.catch_up()
+            rows = self._events
+            goes_on = seen is not None and seen[0] is rows
+            start = seen[1] if goes_on else 0
+            return (rows, len(rows)), goes_on, [dict(r) for r in rows[start:]]
 
     # distinct-from: growth/growth_loop.py -- Ledger._refuse_path refuses a lake PATH; this refuses
     #   goal-row WRITES on an owner-mode store (a cursor-folded store must not also fold in memory).

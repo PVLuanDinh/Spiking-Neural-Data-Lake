@@ -8,7 +8,7 @@ from snn_data_lake.instruments import g10_arms as ga
 from snn_data_lake.instruments import g10_pilot as gp
 
 
-def _run(tmp_path, spec=None, make=None, seed=1, done=()):
+def _run(tmp_path, spec=None, make=None, seed=1, done=(), save=None):
     spec = spec or gp.fixture_spec()
     binders = {}
 
@@ -16,9 +16,8 @@ def _run(tmp_path, spec=None, make=None, seed=1, done=()):
         binders[arm] = gp.FixtureLoopBinder(gp.RATE, best=0.03, shifted=0.15, shift_at=2)
         return binders[arm]
 
-    out = gp.run_seed(
-        spec, seed, make or default, lambda arm: str(tmp_path / f"{arm}.bin"), done=done
-    )
+    lake = lambda arm: str(tmp_path / f"{arm}.bin")  # noqa: E731
+    out = gp.run_seed(spec, seed, make or default, lake, done=done, save=save)
     return out, binders
 
 
@@ -389,3 +388,76 @@ def test_red_cap4d_block_is_the_board_claim_and_avoids_the_other_blocks():
     assert spec["reserve"] == tuple(range(51216, 51224))
     taken = set(range(53000, 53024)) | set(range(54048, 54056))
     assert not taken & set(spec["block"] + spec["reserve"])
+
+
+def test_only_frozen_reads_live_before_each_next_generation(tmp_path):
+    out, binders = _run(tmp_path)
+    g_last = gp.fixture_spec()["G"] - 1
+    assert [r["generation"] for r in out["live_reads"]] == list(range(g_last))
+    calls = [c for c in binders["FROZEN"].calls if c[0] != "keep"]
+    want = [("begin", 0)]
+    for g in range(
+        g_last
+    ):  # on generation g's closed state, before g + 1 begins; never on the last
+        want += [("live", g), ("begin", g + 1)]
+    assert calls == want
+    for arm in gp.ARMS[1:]:
+        assert "live" not in {c[0] for c in binders[arm].calls}, arm
+    # the two ends of the range, read on the fixture's cost |rate - best| (best 0.03, 0.15 from g2)
+    assert out["live_reads"][0]["cost"] == {
+        "before": pytest.approx(0.01),
+        "after": pytest.approx(0.17),
+    }
+
+
+def test_the_rate_frozen_stream_runs_no_live_comparison(tmp_path):
+    spec = dict(gp.SPECS["cap4d"], block=gp.FIXTURE_BLOCK, reserve=tuple(range(17, 25)))
+    out, binders = _run(tmp_path, spec=spec)
+    assert out["live_reads"] == [] and "live" not in {c[0] for c in binders["FROZEN"].calls}
+
+
+def test_13c_is_priced_once_after_the_four_arms_and_a_failure_costs_no_seed(tmp_path):
+    """The arms are saved before the first price; a later seed takes only the missing price."""
+    asked = []
+
+    def save(out):
+        asked.append(("saved", list(out["arms"]), list(out["records"]), dict(out["prices_13c"])))
+
+    class Priced(gp.FixtureLoopBinder):
+        training = [{"problem": "p"}]
+
+        def silenced_price(self):
+            asked.append("silenced")
+            raise RuntimeError("planted")
+
+        def twin_price(self, frozen_train):
+            asked.append(("twin", frozen_train))
+            return {"status": "PRICED", "wall_s": 1.0, "cpu_s": 1.0}
+
+    names = []
+
+    def make(arm, world):
+        names.append(arm)
+        return Priced(gp.RATE, best=0.03, shifted=0.15, shift_at=2)
+
+    saved = ("saved", list(gp.ARMS), list(gp.ARMS), {})
+    with pytest.raises(gp.PilotRefused, match="save"):
+        _run(tmp_path, make=make)
+    names.clear()
+    out, _ = _run(tmp_path, make=make, save=save)
+    assert names == [*gp.ARMS, gp.TWIN] and list(out["arms"]) == list(gp.ARMS)
+    assert asked == [saved, ("twin", [{"problem": "p"}]), "silenced"] and out["void"] is None
+    assert out["prices_13c"]["silenced"] == {
+        "status": "NOT RECORDED",
+        "why": "RuntimeError: planted",
+    }
+    asked.clear()
+    (tmp_path / "b").mkdir()
+    again, _ = _run(tmp_path / "b", make=make, seed=2, done=[out], save=save)
+    assert asked == [saved, "silenced"] and names[-1] != gp.TWIN
+    assert list(again["prices_13c"]) == ["silenced"]
+    asked.clear()
+    (tmp_path / "c").mkdir()
+    both = {**out, "prices_13c": {k: {"status": "PRICED"} for k in ("twin", "silenced")}}
+    last, _ = _run(tmp_path / "c", make=make, seed=2, done=[both], save=save)
+    assert last["prices_13c"] == {} and asked == []

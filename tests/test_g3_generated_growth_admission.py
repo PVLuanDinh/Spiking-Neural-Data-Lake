@@ -126,7 +126,9 @@ def test_the_sites_read_the_resolver():
 
     assert not pp.is_compose(_served())
     brain = (root / "engine" / "brain.py").read_text(encoding="utf-8")
-    assert brain.count("PROBLEMS[") == 3  # composite probe + composite held parts stay registered
+    # composite held parts of a compose Q stay registered; the composite probe reads the resolver
+    # (its parts may be problems of the shared home, 2026-12-27)
+    assert brain.count("PROBLEMS[") == 1
     assert "lambda p: growth_refusal(p) is None" in brain
     eg = (root / "instruments" / "engine_generation.py").read_text(encoding="utf-8")
     assert "tp.PROBLEMS[" not in eg
@@ -166,18 +168,22 @@ def spy(monkeypatch):
     return seen
 
 
-def _actor(solved=None):
+def _actor(solved=None, pid=None):
     from types import SimpleNamespace
+
+    from snn_data_lake.readout.posed_problem import PosedActor
 
     # `pre=()`: a fixture field only (T6c DESIGN-1221 r2, lens A 5): the retire op now reads every
     # carrier unit's links strictly, as a real carrier's GrownUnits carry them; no assertion changed
-    return SimpleNamespace(
-        factory={"seed": 9000},
+    actor = SimpleNamespace(
+        factory={"seed": 9000, "problem_id": pid},
         population=SimpleNamespace(scopes=()),
         reader=SimpleNamespace(solved=solved),
         units=[SimpleNamespace(unit_id=1, out=(0.0,), pre=())],
         consolidate_check=lambda: None,
     )
+    actor.first_round = lambda: PosedActor.first_round(actor)  # the real one: it asks the resolver
+    return actor
 
 
 # L-R7b bind family: the bind's teach cap reads a generated id's own texts once admitted
@@ -200,7 +206,7 @@ def test_held_read_family_resolves_a_generated_id(opened, spy):
 
     pid = _served()
     with pytest.raises(_Stop):
-        Brain.held_output_record(object(), pid, actors={pid: _actor()})
+        Brain.held_output_record(object(), pid, actors={pid: _actor(pid=pid)})
     assert spy == [pid]
 
 
@@ -209,7 +215,7 @@ def test_held_read_family_refuses_an_unadmitted_id():
 
     pid = _served()
     with pytest.raises(KeyError):
-        Brain.held_output_record(object(), pid, actors={pid: _actor()})
+        Brain.held_output_record(object(), pid, actors={pid: _actor(pid=pid)})
 
 
 # L-R7d consolidate/retire family
@@ -226,6 +232,7 @@ def _brain_stub(actors):
         _g9_refused=set(),
         _g9_population=None,
         brain=SimpleNamespace(_ixn=SimpleNamespace(_g9_context=None)),
+        reservoir=SimpleNamespace(_unit_ids={}, left_unit_ids=lambda: []),  # nothing joined
     )
 
 
@@ -234,8 +241,31 @@ def test_consolidate_family_resolves_a_generated_id(opened, spy):
 
     pid = _served()
     with pytest.raises(_Stop):
-        Brain.consolidate_posed(_brain_stub({pid: _actor()}), pid, night=0)
+        Brain.consolidate_posed(_brain_stub({pid: _actor(pid=pid)}), pid, night=0)
     assert spy == [pid]
+
+
+def test_the_sleep_install_reads_the_lessons_the_problem_was_taught(monkeypatch):
+    """A problem that curiosity picked was taught fewer texts than this process's list holds."""
+    from types import SimpleNamespace
+
+    from snn_data_lake.engine.brain import Brain
+    from snn_data_lake.readout import posed_problem as pp
+
+    seen = []
+
+    def certificate(actor, episodes, labels):
+        seen.append((episodes, labels))
+        raise _Stop
+
+    monkeypatch.setattr(pp, "consolidate_certificate", certificate)
+    schedule = [[[["a", "probe", "+"]], [["b", "probe", "-"]]]]
+    factory = {"problem_id": "ii.xor", "seed": 0, "engine_binding": {"schedule": schedule}}
+    actor = SimpleNamespace(factory=factory, consolidate_check=lambda: None)
+    actor.first_round = lambda: pp.PosedActor.first_round(actor)
+    with pytest.raises(_Stop):
+        Brain.consolidate_posed(_brain_stub({"ii.xor": actor}), "ii.xor", night=0)
+    assert seen == [([[("a", "probe", None)], [("b", "probe", None)]], ["+", "-"])]
 
 
 def test_retire_family_resolves_and_refuses(opened, spy, monkeypatch):
@@ -247,10 +277,14 @@ def test_retire_family_resolves_and_refuses(opened, spy, monkeypatch):
     rows = []
     ledger = SimpleNamespace(record_event=rows.append)
     with pytest.raises(_Stop):
-        Brain.retire_posed_unit(_brain_stub({pid: _actor(solved=1)}), pid, 1, ledger=ledger)
+        Brain.retire_posed_unit(
+            _brain_stub({pid: _actor(solved=1, pid=pid)}), pid, 1, ledger=ledger
+        )
     assert spy == [pid] and rows == []
     monkeypatch.delitem(tp.C16G_PASSED, "cap4d")
-    got = Brain.retire_posed_unit(_brain_stub({pid: _actor(solved=1)}), pid, 1, ledger=ledger)
+    got = Brain.retire_posed_unit(
+        _brain_stub({pid: _actor(solved=1, pid=pid)}), pid, 1, ledger=ledger
+    )
     assert got["reason"] == "no registered held texts for a solved owner"
 
 
@@ -259,12 +293,14 @@ def test_admit_family_admits_a_solved_generated_actor(opened, monkeypatch):
     from snn_data_lake.engine.brain import Brain
 
     pid = _served()
-    stub = _brain_stub({pid: _actor(solved=1)})
+    stub = _brain_stub({pid: _actor(solved=1, pid=pid)})
 
-    def held_output_record(p):
+    def held_output_record(p, **_):
         raise _Stop(p)
 
     stub.held_output_record = held_output_record
+    stub._g9_trial, stub._g9_judged, stub._practice_rest = None, {}, None  # nothing kept
+    stub._g9_group_outputs = lambda *_, **__: {}  # the limited check is off
     with pytest.raises(_Stop):
         Brain._g9_shared_admit_judge(stub, {"problem_id": pid}, ())
     monkeypatch.delitem(tp.C16G_PASSED, "cap4d")

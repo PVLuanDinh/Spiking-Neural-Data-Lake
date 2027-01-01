@@ -1,4 +1,5 @@
-"""Training core: many small brains in one batch (training-core-1227/DESIGN.md r1). Nothing in the engine calls it.
+"""Training core: many small brains in one batch (training-core-1227/DESIGN.md r1). The engine calls it for
+trials alone, and only under the pose setting `core` (`Brain._g9_trial_core`, WIRING-NOTE-r2 step 1).
 
 Within one attempt only the reader's weights change, so a text's fired mask is a constant: `forward` gives one mask
 per text, `lessons` runs the ordered lessons over the masks. Tensors are float64 and brains are the first axis; the
@@ -84,6 +85,8 @@ class Trace:
     gap: torch.Tensor  # [B] the smallest distance of any choice to its tie
     redone: list  # brains redone with exact sums
     returns: torch.Tensor  # [B] lessons after which the reader said `silent`
+    clipped: torch.Tensor  # [B] weights the band capped, over all deposits
+    before: torch.Tensor  # [B,n] the last changed label's weights just before its last deposit
 
 
 # ---- forward ---------------------------------------------------------------------------------------------------
@@ -175,8 +178,10 @@ def lessons(b, mask):
         torch.arange(T, device=dev),
     )
     # `still`: the brains not done yet; everything above is cut to them as others finish
-    still, out, log, k, reach = row, (w, gap, returns), [], 0, float(w.abs().max())
-    w, gap, returns = w.clone(), gap.clone(), returns.clone()
+    clipped, before = torch.zeros_like(pos), torch.zeros_like(w[:, 0])
+    still, log, k, reach = row, [], 0, float(w.abs().max())
+    out = (w, gap, returns, clipped, before)
+    w, gap, returns, clipped, before = (x.clone() for x in out)
     while True:
         # which texts need a deposit now, and each text's distance to that choice's tie
         y = target[:, :, None]
@@ -200,8 +205,10 @@ def lessons(b, mask):
         for who, sign, act in ((tgt, 1.0, on), (answer, -1.0, on & (answer != tgt))):
             old = w[row, who]
             new = old + (sign * b.step) * (line * act[:, None])
+            before = torch.where(act[:, None], old, before)
             if reach > b.band:  # until then no weight can have met the band
                 cap = old.abs().clamp(min=b.band)
+                clipped += (new.abs() > cap).sum(1)
                 new = torch.minimum(torch.maximum(new, -cap), cap)
                 d[row, :, who] += b.kernel * torch.bmm(m, (new - old)[:, :, None]).squeeze(2)
             else:
@@ -215,17 +222,18 @@ def lessons(b, mask):
             done = pos >= S
             finished = int(done.sum())
             if finished * 4 >= len(still):
-                for whole, part in zip(out, (w, gap, returns), strict=True):
+                for whole, part in zip(out, (w, gap, returns, clipped, before), strict=True):
                     whole[still[done]] = part[done]
                 if finished == len(still):
                     break
                 go = (~done).nonzero().flatten()
                 w, gap, returns, d, m, gram = (x[go] for x in (w, gap, returns, d, m, gram))
+                clipped, before = clipped[go], before[go]
                 need, used, order, target = (x[go] for x in (need, used, order, target))
                 silent, pos, still = (x[go] for x in (silent, pos, still))
                 row = row[: len(go)]
             reach = float(w.abs().max())
-    w, gap, returns = out
+    w, gap, returns, clipped, before = out
     lesson = torch.full((B, k), -1, dtype=torch.int64, device=dev)
     answer = lesson.clone()
     for i, (who, at, said) in enumerate(log):
@@ -236,7 +244,7 @@ def lessons(b, mask):
     lesson, answer = lesson.gather(1, order_)[:, :most], answer.gather(1, order_)[:, :most]
     answer = torch.where(lesson < 0, -1, answer)
     redone = (gap <= tie).nonzero().flatten().tolist()
-    trace = Trace(count, lesson, answer, gap, redone, returns)
+    trace = Trace(count, lesson, answer, gap, redone, returns, clipped, before)
     for i in redone:
         _redo(b, mask, w, trace, i)
     return w, trace
@@ -246,15 +254,18 @@ def _redo(b, mask, w, trace, i):
     """Brain i again, one lesson at a time with the engine's exact sums."""
     lines = [[j for j, v in enumerate(r) if v] for r in mask[i].tolist()]
     weights, target = b.w[i].tolist(), b.target[i].tolist()
-    c, silent, changed, returns = b.kernel, int(b.silent[i]), [], 0
+    c, silent, changed, returns, clipped, before = b.kernel, int(b.silent[i]), [], 0, 0, None
 
     def read(on):
         return [math.fsum(r[j] * c for j in on) for r in weights]
 
     def add(label, on, by):
+        nonlocal clipped, before
         r = weights[label]
+        before = list(r)
         for j in on:
             cap, x = max(b.band, abs(r[j])), r[j] + by
+            clipped += abs(x) > cap
             r[j] = math.copysign(cap, x) if abs(x) > cap else x
 
     for s, t in enumerate(b.order[i].tolist()):
@@ -278,7 +289,9 @@ def _redo(b, mask, w, trace, i):
         new[:, : old.shape[1]] = old
         new[i] = new.new_tensor([x[k] for x in changed] + [-1] * (wide - len(changed)))
         setattr(trace, name, new)
-    trace.count[i], trace.returns[i] = len(changed), returns
+    trace.count[i], trace.returns[i], trace.clipped[i] = len(changed), returns, clipped
+    if before is not None:
+        trace.before[i] = w.new_tensor(before)
     w[i] = w.new_tensor(weights)
 
 
@@ -336,8 +349,8 @@ def from_actor(actor, lessons_, more=()):
     _need(reader.code == pp.READER_CODE_EVENT, f"READER: {reader.code!r}")
     _need(f.get("reader_teach") == pp.READER_TEACH_RULE, f"READER_TEACH: {f.get('reader_teach')!r}")
     _need(
-        not {"teach_key", "composite", "answer"} & set(f),
-        "FACTORY: a composite or cold-taught reader",
+        not {"teach_key", "composite", "answer", "path"} & set(f),
+        "FACTORY: a composite or cold-taught reader, or a changed path",
     )
     _need(reader.arm == "RSTDP_BRAIN", f"READER: arm {reader.arm!r}")
     _need(learner.naca is None and learner.stack is None, "LEARNER: naca or stack")
@@ -360,7 +373,8 @@ def from_actor(actor, lessons_, more=()):
     _need(set(ids) <= set(people.equal_pulse or ()), "PULSE: not the equal pulse")
     silent = -1
     if actor.port is not None:
-        heard = {r["source"] for r in actor.port.rows}
+        # a group's units hear its parts' answers, which this reader never gives: silent in its lessons
+        heard = {r["source"] for r in actor.port.rows} & set(learner.responses)
         _need(len(heard) == 1 and not actor.port.pending, "RETURN: a return spike is on its way")
         silent = learner.responses.index(heard.pop())
     neuron, tau = learner.neurons[0], learner.tau
@@ -417,6 +431,110 @@ def from_actor(actor, lessons_, more=()):
         margin=f["m_r"],
         band=learner._g9_reader_band,
     ), texts
+
+
+def attempt(actor, lessons_):
+    """The lessons [(text, label)] on one live `PosedActor`, computed only: nothing is changed. What `install` needs.
+    Refuses, beside `from_actor`, what a lesson of the engine would do that `install` doesn't."""
+    from snn_data_lake.readout import posed_problem as pp
+
+    learner, port = actor.reader.learner, actor.port
+    _need(learner.delta_sink is None, "SINK: the reader's weight changes are listened to")
+    _need("_g9_key_capture" not in learner.__dict__, "CAPTURE: the reader's keys are recorded")
+    _need(actor._g10_routing_capture is None, "CAPTURE: the routing is recorded")
+    _need(not actor._quiet(), "QUIET: an early end is not covered yet")
+    _need("installed" not in actor.factory, "SLEPT: a reader that sleep has written")
+    _need(port is None or actor.factory.get("trace") == pp.TRACE_PER_EVENT, "TRACE: a stale one")
+    b, texts = from_actor(actor, lessons_)
+    w, trace = lessons(b, forward(b))
+    _need(not int(trace.returns[0]), "RETURN: the units would hear this reader")
+    pool, heard = copy.deepcopy(actor.reader.drive._pool), {}
+    for text in texts:  # what the ring, the traces and the return rows keep of a text
+        heard[text] = _hear(actor, pool, text)
+    return w, trace, heard
+
+
+def answers(actor, texts):
+    """The reader's answers to `texts` with learning off, each from a reset state -> {text: label}. Nothing is
+    changed. Refuses, beside `from_actor`, what a held read of the engine would record or refuse."""
+    from snn_data_lake.readout.posed_problem import reservoir_fork
+
+    learner = actor.reader.learner
+    _need("_g9_key_capture" not in learner.__dict__, "CAPTURE: the reader's keys are recorded")
+    _need(actor._g10_routing_capture is None, "CAPTURE: the routing is recorded")
+    _need("installed" not in actor.factory, "SLEPT: a reader that sleep has written")
+    drive, taught_on = actor.reader.drive, actor.reader.drive._pool
+    try:  # as `read_held`: THE reservoir now, not the fork the lessons were heard on
+        drive._pool = reservoir_fork(actor.reader.reservoir_of())
+        b, order = from_actor(actor, (), [(text, learner.responses[0]) for text in texts])
+    finally:
+        drive._pool = taught_on
+    mask = forward(b)
+    _need(bool(mask.any(2).all()), "TEXT: one fires no line")
+    said = exam(b, b.w, mask)[0].tolist()
+    return {text: learner.responses[k] for text, k in zip(order, said, strict=True)}
+
+
+def _hear(actor, pool, text):
+    """The engine's own reading of one text with no return spike on its way -> (features, unit crossings)."""
+    pool.reset_carriers()
+    pool.count = 0
+    port, units = actor.port, actor.units
+    afferents = {} if port is None else port.context(units, actor.clock)
+    turns = [[text, "probe", None]]
+    features, _, crossing = actor._turn_features(pool, turns, actor.reader.learner.tau, afferents)
+    return features, crossing
+
+
+def install(actor, lessons_, ids, done):
+    """`attempt`'s answer put into the actor: every value the engine's own lessons, with these event ids, leave
+    (WIRING-NOTE-r2 section 3), by the engine's own functions where it has one."""
+    from snn_data_lake.readout.interaction_learning import _REPLAY_CAP
+
+    w, trace, heard = done
+    actor._new_fit()  # a later attempt's new learner, also when no lesson changes a weight
+    learner, port = actor.reader.learner, actor.port
+    at = [learner.responses.index(label) for _, label in lessons_]
+    n = int(trace.count[0])
+    changed = list(zip(trace.lesson[0, :n].tolist(), trace.answer[0, :n].tolist(), strict=True))
+    last = {}  # label -> its last deposit
+    for s, answer in changed:
+        for li, sign in {at[s]: 1.0, answer: 1.0 if answer == at[s] else -1.0}.items():
+            last[li] = (s, sign)
+        final = li
+    for neuron, row in zip(learner.neurons, w[0].tolist(), strict=True):
+        neuron.w = row
+    for li, (s, _) in last.items():
+        neuron = learner.neurons[li]
+        neuron.e, neuron.t_post = [0.0] * learner.n_in, None
+        neuron.t_pre = [None] * learner.n_in
+        for i, t in enumerate(learner.encode(heard[lessons_[s][0]][0])):
+            if t is not None:
+                neuron.pre_spike(i, float(t))
+        neuron.post_spike(learner.t_post)
+    if changed:
+        neuron, before = learner.neurons[final], trace.before[0].tolist()
+        moved = [x - p for x, p in zip(neuron.w, before, strict=True)]
+        learner._last = (final, list(neuron.e), moved, last[final][1])
+        learner._g9_reader_clipped += int(trace.clipped[0])
+        actor.busy = actor.teaches + changed[-1][0] + 1
+    for s, _ in changed[-_REPLAY_CAP:]:
+        text, label = lessons_[s]
+        learner._remember(heard[text][0], label, text, ids[s])
+    delay = max((r["delay"] for r in port.rows), default=0) if port else 0
+    lasts = max(float(learner.t_post) + delay, max((u.window for u in actor.units), default=0))
+    for text, _ in lessons_:
+        if port is not None:
+            for k, row in enumerate(port.rows):
+                if (t := heard[text][1][row["target"]]) is not None:
+                    port.post[k] = actor.clock + t
+        actor.clock = actor.clock + lasts + 1.0
+    if port is not None:
+        port.eligibility.clear()
+        port.clock, port.last_event_id = actor.clock, ids[-1]
+    _hear(actor, actor.reader.drive._pool, lessons_[-1][0])  # the pool as the last lesson leaves it
+    actor.teaches += len(lessons_)
+    actor.return_neutered, actor.last_event_id = False, ids[-1]
 
 
 def stack(ones):
@@ -479,6 +597,7 @@ def columns(texts, labels, seed, problem_id, ordinals, count, kind, n_out):
         sorted((i for i, v in enumerate(text_features(t, ip.N_IN)) if v), key=r.__getitem__)
         for t, r in zip(texts, ranks, strict=True)
     ]
+    _need(kind not in gl.MATCHED_SOURCES, f"COLUMN: {kind} is not built in the training core")
     m, every = len(lines[0]), kind in gl.FLOOR_SOURCES
     _need(all(len(x) == m for x in lines), "COLUMN: one word count per text")
     _need(not every or m <= gl.COLUMN_V2_WORDS, "COLUMN: too many words")

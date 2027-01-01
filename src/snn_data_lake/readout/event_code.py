@@ -25,6 +25,7 @@ Port differences from PR 46 (each so the incumbent's hooks keep working, none mo
 
 import math
 
+from snn_data_lake.readout.block_rank import append_zero_lines
 from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
 
 #: the code rule a posed line stamp records for this reader (the incumbent's is posed_problem.RANK_RULE)
@@ -63,6 +64,29 @@ class EventCodeLearner(SpikingInteractionLearner):
             raise ZeroSpikePercept("EVENT_CODE: no line fired and this reader has no bias line")
         return code
 
+    def widen(self, k):
+        """R2 for the event code (docs/handoff/R2-CODED-READER-WIDENING-1228.md): k zero lines at the end. A line
+        that is not ranked moves no other line's time, so no drive on any percept changes until a line is taught."""
+        self.born = getattr(self, "born", self.n_in)
+        append_zero_lines(self, k)
+
+    def respond(self, stimulus):
+        """A read. Refused, as for a percept with no active line, while every active line is a joined line
+        that no teach has moved: all its weights are 0, so the answer would be a fixed tie-break. A
+        teach on such a percept is allowed: it is how the new line learns."""
+        code = self.encode(stimulus)
+        born = getattr(self, "born", self.n_in)
+        if not any(
+            t is not None and (i < born or any(n.w[i] for n in self.neurons))
+            for i, t in enumerate(code)
+        ):
+            raise ZeroSpikePercept("EVENT_CODE: only joined lines fired and none of them is taught")
+        return self.teach_answer(stimulus)
+
+    def teach_answer(self, stimulus):
+        """The answer a teach starts from and leaves, on any percept a teach may take."""
+        return super().respond(stimulus)
+
     def _label_drives(self, code):
         """Every label neuron's drive for one encoded percept: the correctly rounded sum over its spikes."""
         active = [i for i, t in enumerate(code) if t is not None]
@@ -90,16 +114,6 @@ class TickCodeLearner(EventCodeLearner):
     spiked at tick t of the read). Built at TICKS x the born width; nothing else differs from E.S1."""
 
     CODE_RULE = CODE_RULE_TICKS
-
-
-#: K=4 (design ORDER-CODE-K4-DESIGN-R0-1215.md): the 1215 counted check failed one cell at K=2 (orders 1 bit apart)
-CODE_RULE_TICKS4 = "event.v2/ticks4"
-
-
-class Tick4CodeLearner(TickCodeLearner):
-    """E.T4: TickCodeLearner over four per-tick masks; only the width and the code name differ."""
-
-    CODE_RULE = CODE_RULE_TICKS4
 
 
 def main():

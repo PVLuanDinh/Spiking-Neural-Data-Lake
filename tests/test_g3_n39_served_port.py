@@ -215,14 +215,14 @@ def test_read_carry_every_served_grown_read_crosses_the_train_units_and_they_fir
     root, monkeypatch
 ):
     """READ-LEVEL carry probe (G10 N37.8 / P3 lapse rule): holding the TRAIN units in the population
-    is not enough; during the sitting every grown-segment read (gcode.latencies) includes the TRAIN
+    is not enough; during the sitting every grown-segment read (kept_latencies) includes the TRAIN
     units, and they produce spikes (a non-None latency) on the served items. Only the served actor
     reads in a sitting (the judge spies above), so these reads are the served actor's."""
     import snn_data_lake.growth.grown_code as gcode
 
     _opened(monkeypatch)
     script = _items_script(_gen_id(), SEED, epochs=3)
-    seen, real = [], gcode.latencies
+    seen, real = [], gcode.kept_latencies
 
     def spy(units, *r, **k):
         out = real(units, *r, **k)
@@ -235,7 +235,7 @@ def test_read_carry_every_served_grown_read_crosses_the_train_units_and_they_fir
         e.finish()
         with e.exam_copy(0) as copy:
             _no_items(monkeypatch)
-            monkeypatch.setattr(gcode, "latencies", spy)
+            monkeypatch.setattr(gcode, "kept_latencies", spy)
             _sitting(copy, script)
     assert seen and all(train <= set(ids) for ids, _ in seen)
     fired = [t for ids, out in seen for i, t in zip(ids, out, strict=True) if i in train]
@@ -432,7 +432,7 @@ def test_o4_served_pin_a_declared_served_id_sits_and_reads_the_scoped_train_unit
 
     _opened(monkeypatch)
     script = _items_script(_gen_id(), SEED, epochs=3)
-    seen, real = [], gcode.latencies
+    seen, real = [], gcode.kept_latencies
 
     def spy(units, *r, **k):
         out = real(units, *r, **k)
@@ -452,7 +452,7 @@ def test_o4_served_pin_a_declared_served_id_sits_and_reads_the_scoped_train_unit
         e.finish()
         with e.exam_copy(0) as copy:
             _no_items(monkeypatch)
-            monkeypatch.setattr(gcode, "latencies", spy)
+            monkeypatch.setattr(gcode, "kept_latencies", spy)
             monkeypatch.setattr(Brain, "close", close)
             receipt, out = _sitting(copy, script)
     assert len(out) == len(script) and receipt["units_admitted"] > 0
@@ -588,3 +588,50 @@ def test_d3_every_writer_of_the_exam_copy_marker_is_listed():
     assert namers == {"instruments/engine_generation.py", "engine/brain.py"}, sorted(namers)
     doc = eg.CarriedLakeEngine.exam_copy.__doc__ or ""
     assert "only writer" in doc and "_g9_exam_copy_home" in doc, doc
+
+
+@pytest.mark.parametrize("solved", [False, True])
+def test_13b_a_silenced_sitting_never_hears_the_carried_units(root, monkeypatch, solved):
+    """G10 N43.3 item 4: with `silenced` the carried units are in the population and give no
+    pulse in any read of the sitting; the receipt names the set; the arm's home is as it was.
+    `solved`: the out-of-trial guard refuses a switched-off unit of a solved problem, not these."""
+    import snn_data_lake.growth.grown_code as gcode
+
+    _opened(monkeypatch)
+    script = _items_script(_gen_id(), SEED, epochs=3)
+    seen, real = [], gcode.kept_latencies
+
+    def spy(units, *r, **k):
+        out = real(units, *r, **k)
+        seen.append(([u.unit_id for u in sorted(units, key=lambda u: u.unit_id)], out))
+        return out
+
+    with _engine(root) as e:
+        e.make_learner()
+        train = _train(e.brain)
+        if solved:
+            (pid,) = e.brain._g9_actors
+            e.brain._g9_apply_source({"op": "solved", "problem_id": pid})
+        e.finish()
+        with e.exam_copy(0) as copy:  # its exit refuses if the home changed
+            _no_items(monkeypatch)
+            monkeypatch.setattr(gcode, "kept_latencies", spy)
+            receipt, out = _sitting(copy, script, served={**_served(), "silenced": train})
+    assert receipt["silenced"] == train and len(out) == len(script)
+    assert seen
+    assert not [
+        t for ids, o in seen for i, t in zip(ids, o, strict=True) if i in train and t is not None
+    ]
+
+
+@pytest.mark.parametrize("ids", [[], (1,), ["1"], [10**6]])
+def test_13b_red_a_malformed_or_unknown_set_is_refused(ids):
+    from types import SimpleNamespace as NS
+
+    from snn_data_lake.growth.grown_code import GrownUnit
+
+    unit = GrownUnit(1, [0.1] * 256, 1.0, 12, 1, (0.0,) * 8)
+    brain = NS(_g9_population=NS(units=(unit,)))
+    with pytest.raises((eg.EngineRefused, KeyError)):
+        eg.silence_carried(brain, ids)
+    assert brain._g9_population.units == (unit,)

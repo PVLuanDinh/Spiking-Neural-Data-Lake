@@ -1,0 +1,62 @@
+"""Does r7's control cover H01's kernel? Learner-free and exact per wiring draw: for each planted world (exposed reach
+seeds 10500-10531) the probability that grown unit t draws a witness within K = 2 kernel draws, hence P(a witness by
+unit U). Uses the units' positions and layers as g4_t2_cascade places them; no H01 file is read (the kernel's four
+published numbers and densities are typed in). `m` = copies of each witness in the cluster at the site."""
+
+import json
+import math
+import zlib
+
+import numpy as np
+
+from snn_data_lake.growth import wiring_prior as wp
+from snn_data_lake.growth.placement import place_labeled
+from snn_data_lake.instruments import g4_part_d as d
+from snn_data_lake.instruments import g4_t2_cascade as x
+
+SEEDS, US = range(10500, 10532), (64, 128, 256)
+KERNELS = {  # a, c, sigma, lambda, density per mm^2
+    "r7 planted": (1.0, 0.0, 30.0, 100.0, 9_000.0),
+    "H01": (1.0, 2.8320442652458593, 21.2, 54.1, 48_020.0),
+}
+
+
+def disc(n, seed, rho):
+    u = place_labeled(
+        n, unit_ids=range(n), region="cortex", site=d.SITE, problem_id="c1d", batch_id=0, seed=seed,
+        centre_um=d.CENTRE_UM, density_per_mm2=rho, roles=("E",) * n,
+    )  # fmt: skip
+    return wp.xy(u), np.array([wp.population(v["layer"], v["sign"]) for v in u])
+
+
+def cover(kernel, n, m):
+    a, c, sigma, lam, rho = KERNELS[kernel]
+    shape, conn = wp.mixture_shape(a, c, sigma, lam), np.array(wp.CONN_PROB)
+    lw = wp.population(d.witness_layer(), 1)
+    out = {"CORRECT": [], "SHUFFLED": []}
+    for seed in SEEDS:
+        cl, _ = disc(2 * m, seed, rho)
+        sh, shl = disc(n - 2 * m, seed ^ zlib.crc32(b"g4d/sheet"), rho)
+        # run_cell places a budget's units in ONE disc of that many units, so each budget has its own disc
+        grown = [disc(b, seed ^ zlib.crc32(b"g4d/grown"), rho) for b in US]
+        pos, lay = np.vstack([cl, sh]), np.r_[np.full(2 * m, lw), shl]
+        perm = np.random.default_rng(seed).permutation(n)
+        for arm, p in (("CORRECT", pos), ("SHUFFLED", pos[perm])):
+            row = []
+            for g, gl in grown:
+                w = shape(np.hypot(*(g[:, None] - p[None]).transpose(2, 0, 1))) * conn[gl][:, lay]
+                hit = w[:, : 2 * m].sum(1) / w.sum(1)
+                row.append(1 - math.exp(x.K * np.log1p(-hit).sum()))  # with replacement: exact to O(1/N)
+            out[arm].append(row)
+    return {arm: dict(zip(US, np.round(np.mean(v, 0), 3).tolist())) for arm, v in out.items()}
+
+
+if __name__ == "__main__":
+    rows = []
+    for kernel, n, m in [("r7 planted", 1000, 1)] + [
+        ("H01", n, m) for m in (1, 4, 16) for n in (1000, 4000, 16000)
+    ]:
+        rho = KERNELS[kernel][4]
+        r = {"kernel": kernel, "n": n, "m": m, "radius_um": round(1000 * math.sqrt(n / rho / math.pi)), **cover(kernel, n, m)}
+        rows.append(r)
+        print(json.dumps(r), flush=True)

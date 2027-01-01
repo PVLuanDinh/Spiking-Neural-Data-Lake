@@ -1931,6 +1931,10 @@ as r22's starting point for finding the cause.
   and its row is the rerun's; a second miss refuses. This is free of selection only because a sitting is
   deterministic: a red shows the same (seed, world, problem) on a fresh home gives an identical row. No operator or
   wall-clock kill is allowed; a B (tick) stop is censored at the cap, never rerun. The rerun count is printed.
+  **Dated line, 2026-12-28, before any E8 seed exists (A and B, joint): full memory is such a miss.** Only a
+  `MemoryError` that Python raised. The sitting is rerun once, in a new process, alone on its machine, on a fresh home.
+  It shares the limit of two starts with a machine stop, and its count is printed by itself. An examinee that died and
+  every other error stay a fault.
 - **REFUSED.** A sitting that ends in a fault is not rerun. The check reads REFUSED with the fault named: not PASS,
   E6.3's stop applies, and it does NOT trigger the reserve (a broken instrument is not a lack of headroom). Every
   seed sits exactly k worlds and every world's full problem list, or the check reads REFUSED.

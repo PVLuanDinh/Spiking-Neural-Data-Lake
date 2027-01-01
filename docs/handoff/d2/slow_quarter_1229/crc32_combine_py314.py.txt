@@ -1,0 +1,26 @@
+import zlib
+if not hasattr(zlib,"crc32_combine"):
+    def _t(m,v):
+        s=0;i=0
+        while v:
+            if v&1: s^=m[i]
+            v>>=1;i+=1
+        return s
+    def _sq(m): return [_t(m,x) for x in m]
+    def crc32_combine(c1,c2,n):
+        if n<=0: return c1
+        o=[0xEDB88320]+[1<<i for i in range(31)]
+        e=_sq(o);o=_sq(e)
+        while True:
+            e=_sq(o)
+            if n&1:c1=_t(e,c1)
+            n>>=1
+            if not n:break
+            o=_sq(e)
+            if n&1:c1=_t(o,c1)
+            n>>=1
+            if not n:break
+        return c1^c2
+    a,b=b"reservoir"*7,b"links"*33
+    assert crc32_combine(zlib.crc32(a),zlib.crc32(b),len(b))==zlib.crc32(a+b)
+    zlib.crc32_combine=crc32_combine

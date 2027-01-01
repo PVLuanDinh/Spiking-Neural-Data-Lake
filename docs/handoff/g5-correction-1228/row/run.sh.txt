@@ -1,0 +1,31 @@
+#!/bin/bash
+# The counted correction row. usage: bash run.sh.txt OUT   (from the worktree root; OUT new and outside it). ROW-PLAN-1228.md
+set -u
+STATUS=$(git status --porcelain | wc -l)  # first, before anything is written
+if [ "$STATUS" != 0 ]; then echo "REFUSED: tree not clean ($STATUS status lines); no job run" >&2; exit 2; fi
+OUT=$1; D=docs/handoff/g5-correction-1228/row
+VRLS=$(seq 261417 261436); GROWN=$(seq 9473 9492)  # the block, single use
+if [ -z "$VRLS" ] || [ -z "$GROWN" ]; then echo "REFUSED: the block is not claimed" >&2; exit 2; fi
+if [ -e "$OUT" ]; then echo "REFUSED: $OUT exists" >&2; exit 2; fi
+case "$(realpath -m "$OUT")" in "$(git rev-parse --show-toplevel)"*) echo "REFUSED: OUT inside the worktree" >&2; exit 2;; esac
+PY=${PY:-$HOME/.sndl-precheck-venv315/bin/python}
+export PYTHONPATH=src OMP_NUM_THREADS=1 MUJOCO_GL=disable SNDL_LIVE_HOME_GUARD=1
+mkdir -p "$OUT/canary" "$OUT/rows" "$OUT/home"
+export NORD_HOME=$OUT/home  # scratch: every brain runs in its own throwaway home
+{
+  echo "HEAD $(git rev-parse HEAD)"
+  echo "STATUS_LINES $STATUS"
+  echo "SRC_TREE $(git rev-parse HEAD:src)"
+  $PY -c 'import numpy, platform; print("PYTHON", platform.python_version()); print("NUMPY", numpy.__version__)'
+  for f in $D/row.py.txt $D/run.sh.txt; do echo "BLOB $f $(git hash-object "$f")"; done
+} > "$OUT/ENV.txt"
+jobs() {  # DIR FLAG, "CELL SEED" lines on stdin
+  xargs -P "${PROCS:-4}" -L 1 sh -c "$PY -P $D/row.py.txt \"\$1\" \"\$2\" $2 > \"\$0/\$1_\$2.json\" 2> \"\$0/\$1_\$2.err\"; echo \$? > \"\$0/\$1_\$2.rc\"" "$1"
+}
+printf 'grown 9900\nvrls160 261300\n' | jobs "$OUT/canary" --dev
+for n in grown_9900 vrls160_261300; do
+  cmp -s "$OUT/canary/$n.json" "$D/canary/$n.json" || { echo "CANARY MISMATCH on $n: no block job runs" >&2; exit 3; }
+done
+echo "CANARY same" >> "$OUT/ENV.txt"
+{ for s in $GROWN; do echo "grown $s"; done; for s in $VRLS; do echo "vrls160 $s"; done; } | jobs "$OUT/rows" ""
+echo DONE > "$OUT/DONE"

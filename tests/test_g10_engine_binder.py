@@ -195,6 +195,69 @@ def test_red_refusals(root, monkeypatch):
             gb.EngineBinder(e, other / "scores", "t", None, None, None, 1, INITIAL)
 
 
+def test_each_generation_and_fork_carries_its_price(root):
+    """G10 E6.1 (design 7 B3): one price row per generation, fork and sitting CPU, peak memory."""
+    with _engine(root) as e:
+        b = _binder(e, root, lambda g: [IDS[g]], lambda g: [IDS[2 + g]])
+        b.begin(INITIAL, 0)
+        home = eg.home_digest(e.home(0))
+        live = b.live_read(dict(INITIAL, **{NAME: 0.02}), dict(INITIAL, **{NAME: 0.2}), 0)
+        assert eg.home_digest(e.home(0)) == home
+        b.begin(INITIAL, 1)
+    assert [r["generation"] for r in b.prices] == [0, 1]
+    for r in b.prices:
+        for k in (
+            "train_wall_s",
+            "train_cpu_s",
+            "exam_wall_s",
+            "copy_and_two_hashes_s",
+            "home_bytes",
+        ):
+            assert r[k] > 0, k
+        assert r["ticks"] == 6 and r["tick_cpu_s"] >= r["replay_cpu_s"] >= 0  # 3 wake + 3 sleep
+        assert r["peak_rss"] > 10**6 and r["replay_asked"] >= r["replay_steps"] >= 0
+    assert live["kind"] == "live" and set(live["cost"]) == {"before", "after"}
+    assert [f["kind"] for f in b.forks] == ["live", "live"] and all(f["cpu_s"] > 0 for f in b.forks)
+    assert all(s["examinee_peak_rss"] > 10**6 and s["wall_s"] > 0 for s in b.sittings)
+    assert b.verdicts() == {}  # a live comparison writes no verdict
+
+
+def test_an_e8_sitting_is_the_same_on_two_fresh_homes_and_one_per_binder(root):
+    """N35.7's red: the same (seed, world, problem) on a fresh home gives an identical row."""
+    rows = []
+    for name in ("one", "two"):
+        with _engine(root / name) as e:
+            b = _binder(e, root / name, lambda g: [], lambda g: [])
+            rows.append(b.fresh_home(IDS[1], INITIAL)())
+            assert b.training == [] and rows[-1]["role"] == "e8"
+            with pytest.raises(gb.BinderRefused, match="a home of its own"):
+                b.fresh_home(IDS[2], INITIAL)
+    keys = ("problem", "presentations", "solved", "taught", "ticks", "units_admitted")
+    assert {k: rows[0][k] for k in keys} == {k: rows[1][k] for k in keys}
+
+
+def test_red_a_dead_examinee_is_no_unsolved_e8_sitting(root, monkeypatch):
+    """Reviewer E, PR 277: a dead examinee's row is closed at the cap; it is a fault."""
+    with _engine(root) as e:
+        b = _binder(e, root, lambda g: [], lambda g: [])
+        sit = b.fresh_home(IDS[1], INITIAL)
+        dies = ["-c", "import sys; sys.stdin.readline(); sys.exit(7)"]
+        argv = e.examinee_argv
+        monkeypatch.setattr(e, "examinee_argv", lambda *a: [argv(*a)[0], *dies])
+        with pytest.raises(eg.EngineRefused, match="examinee crashed"):
+            sit()
+
+
+def test_red_a_dead_examinee_is_no_unsolved_exam_sitting(root, monkeypatch):
+    with _engine(root) as e:
+        b = _binder(e, root, lambda g: [], lambda g: [IDS[1]])
+        dies = ["-c", "import sys; sys.stdin.readline(); sys.exit(7)"]
+        argv = e.examinee_argv
+        monkeypatch.setattr(e, "examinee_argv", lambda *a: [argv(*a)[0], *dies])
+        with pytest.raises(eg.EngineRefused, match="examinee crashed"):
+            b.begin(INITIAL, 0)
+
+
 def test_run_arm_drives_generations_through_the_engine_binder(root):
     with _engine(root) as e:
         b = _binder(e, root, lambda g: [IDS[g]], lambda g: [IDS[2 + g]])
@@ -661,6 +724,29 @@ def test_red_a_served_sitting_that_crashed_or_voided_is_a_seed_void(monkeypatch)
         with pytest.raises(gb.BinderRefused, match="SEED VOID"):
             gb.EngineBinder._sit(me, "exam", 0, DENSE, "copy", dict(ON))
         assert me.sittings == []
+
+
+def test_red_a_crossing_in_the_arms_own_exam_is_a_durable_seed_void(monkeypatch):
+    """Reviewer C, 2026-12-29: as in `keep`. A plain crash stays the fault it was."""
+    from contextlib import nullcontext
+    from types import SimpleNamespace as NS
+
+    monkeypatch.setattr(gb, "recorded", lambda copy: {"x": 1})
+    for rc, error in ((eg.EXIT_VOID, gb.BinderRefused), (1, eg.EngineRefused)):
+
+        def sit(*a, raw, rc=rc, **k):
+            raw.update(returncode=rc, stderr=eg.VOID_PREFIX + "crossed")
+            return {}
+
+        me = NS(
+            _ids=lambda role, g: ["p"],
+            engine=NS(exam_copy=lambda g: nullcontext("copy")),
+            _sit=sit,
+            void=None,
+        )
+        with pytest.raises(error, match="SEED VOID: p: crossed" if rc == eg.EXIT_VOID else None):
+            gb.EngineBinder._sit_exam(me, 0, {"x": 1})
+        assert me.void == ("SEED VOID: p: crossed" if rc == eg.EXIT_VOID else None)
 
 
 def test_red_a_dense_sitting_without_a_served_pose_refuses_before_the_examinee(monkeypatch):

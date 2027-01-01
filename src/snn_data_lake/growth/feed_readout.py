@@ -202,18 +202,27 @@ def _column_crc(column):
 
 
 def inherited_encoder_row(unit, pool):
-    """Option (c) of JOIN-CALLER-DESIGN-1205.md (r3 point 5, r4): the encoder row a joined unit
-    inherits, its own 52 input weights zero-padded to the encoder's N_IN inputs (the fixed law of
-    instruments/g5_readout_cells.pool_features) and scaled to the born encoder rows' mean L2 norm (a
-    fixed rule, never tuned; rows of joined units are left out, so joins do not move the target).
-    Disclosed: it is a linear approximation of a unit that computed rank latencies, and on the wake
-    tick it weights percept dimensions unrelated to the text code. REFUSED: a unit with no input."""
-    from snn_data_lake.reservoir.recurrent_pool import N_IN, mean_row_norm, rescale_rows
+    """The encoder row a joined unit inherits (JOIN-TEST-BRAIN-DESIGN-1228.md r2, 2026-12-28; it
+    replaces the norm rule of JOIN-CALLER-DESIGN-1205.md r3 point 5): its own 52 input weights,
+    zero-padded to the encoder's N_IN inputs and scaled by the pool's threshold over the unit's, the
+    pool's input gain taken out, and the code's fade from the unit's window to T_POST, where the code
+    is read, made good (else a unit whose words rank early goes silent). From rest and for ONE tick
+    the pool unit then fires where the grown unit fires, if every word has its own place in the
+    sentence (the pool also hears words that rank after the window); carried state or a second tick is
+    not covered. REFUSED: a unit with no input, a threshold that is not above zero, or links to other
+    grown units."""
+    from snn_data_lake.growth.growth_loop import COLUMN_TAU
+    from snn_data_lake.readout.inseparable_problem import T_POST
+    from snn_data_lake.reservoir.recurrent_pool import N_IN
 
-    padded = np.zeros((1, N_IN))
-    padded[0, : len(unit.w_in)] = unit.w_in
-    born = [i for i in range(pool.n) if i not in pool._joined]
-    return rescale_rows(padded, mean_row_norm(pool.w_in[born]))[0]
+    if not any(unit.w_in) or not unit.threshold > 0.0 or unit.pre:
+        raise ValueError(
+            f"REFUSED: unit {unit.unit_id}: no input, no threshold above zero, or linked"
+        )
+    row = np.zeros(N_IN)
+    row[: len(unit.w_in)] = unit.w_in
+    fade = np.exp((T_POST - unit.window) / COLUMN_TAU)
+    return row * fade * float(pool.THR) / (float(unit.threshold) * float(pool.g))
 
 
 FEED_LAW_LABEL = (
@@ -253,8 +262,8 @@ def join_fed_unit(
     ledger,
     *,
     pool_tag,
+    coin,
     judged=None,
-    coin=True,
     order=None,
 ):
     """An admitted fed unit becomes pool unit N (RULING items 5-7). The join follows only from
@@ -270,12 +279,14 @@ def join_fed_unit(
     "held_read": item counts} goes into the row; a row without it is a PRE-TRANSACTION join
     (pre_transaction_joins lists them; a direct call writes one). Returns (w_feed, the fed units
     left, the applied row). `coin=False` (join_in_transaction, the live caller): no old entry is
-    re-pointed and the row carries REPOINT_RULE. `order` (join_sleep_batch): the row's place in its
-    sleep's join order."""
+    re-pointed and the row carries REPOINT_RULE; it has no default
+    (2026-12-29). `order` (join_sleep_batch): the row's place in its sleep's join order."""
     if type(pool) is not KernelLsmPool:
         raise ValueError("REFUSED: G1(c)'s hosted KernelLsmPool required")
     if not ledger.known_unit(unit_id):
         raise ValueError(f"REFUSED: unit {unit_id!r} has no birth row; a join follows admission")
+    if unit_id in pool._unit_ids.values():  # C+D 2026-12-22: one join row per unit
+        raise ValueError(f"REFUSED: unit {unit_id!r} is already in the pool")
     w, fed, j = _feed_column(pool, w_feed, units, unit_id)
     record = pool.draw_join(fed[j].sign, unit_id, encoder_row, coin=coin)
     params = pool.apply_join(record, dry=True)
@@ -697,7 +708,7 @@ def join_in_transaction(
     params = pool.apply_join(record, dry=True)
 
     def stage(trial):
-        trial.apply_join(record)
+        trial.apply_join(dict(record, unit_id=unit_id))  # named: the read can find its line
         return ()
 
     got = trial_on_copy(
@@ -936,6 +947,22 @@ RESERVOIR_READ_SITES = {
         "persistence: counts THE reservoir's join and leave rows so the posed carriers never reach "
         "the lake ahead of its record; no held items"
     ),
+    "engine/brain.py::Brain._roll_forward_reservoir": (
+        "restore: applies the ledger's unsaved join and leave rows before any posed reader restores; "
+        "no held items"
+    ),
+    "engine/brain.py::Brain.change_reservoir": (
+        "owner: the one step a join or leave goes through; the change it is handed judges the readers"
+    ),
+    "engine/brain.py::Brain.retire_posed_unit": (
+        "posed retire: refuses a unit whose pool line is live; reads unit ids, no line; no held items"
+    ),
+    "growth/growth_loop.py::CanonicalGrowthAdapter.admit": (
+        "fingerprint check of the feed law's pool at an admission; reads no line; no held items"
+    ),
+    "engine/brain.py::Brain._settle_structure": (
+        "persistence: compares THE reservoir's join and leave rows with the ledger's; no held items"
+    ),
     "engine/brain.py::Brain._reservoir_left_units": (
         "restore: reads the restored pool's left unit ids for the posed leave replay "
         "(posed_problem.mark_reader_leaves); no held items"
@@ -943,6 +970,9 @@ RESERVOIR_READ_SITES = {
     "engine/brain.py::Brain._g9_door": (
         "posed readers (the one posed check-and-effect body; _g9_apply_source delegates here): "
         "judged via posed_problem.pool_readers"
+    ),
+    "engine/brain.py::Brain._g9_grant_check": (
+        "posed readers (set grant): reads which unit is a live line, no line's value; no held items"
     ),
     "engine/brain.py::Brain._g9_port_join": (
         "posed readers (multi-problem port bind): hands the accessor to a staged PosedActor; judged "
@@ -955,6 +985,18 @@ RESERVOIR_READ_SITES = {
     "engine/brain.py::Brain._g9_copy_slice": (
         "posed readers (trial fork copies): hands the accessor to restored actor copies; judged via "
         "posed_problem.pool_readers"
+    ),
+    "engine/brain.py::Brain._relearn_stand_in": (
+        "posed readers (learning a refused problem again): its own fork of the pool for a throwaway view that "
+        "writes nothing; no held items"
+    ),
+    "engine/brain.py::Brain.relearn_posed": (
+        "posed readers (learning a refused problem again): hands the accessor to the restored actor it puts "
+        "in; judged via posed_problem.pool_readers"
+    ),
+    "engine/brain.py::Brain._g9_name_events": (
+        "posed readers (a rehearsed slice under the journal's event ids): hands the accessor to restored "
+        "actor copies; judged via posed_problem.pool_readers"
     ),
     "engine/brain.py::Brain._g9_pool_structure": (
         "fingerprint of a reset fork's structure (posed open/fault check); reads no line; no held items"
@@ -973,15 +1015,11 @@ RESERVOIR_READ_SITES = {
     # GD grid reading (PR 108): held grid readers are bound to _grid_binding (the reservoir's
     # binding + n); they are NOT in read_held, so a join or leave does not judge them: a step that
     # changes the reservoir must call Brain.rebind_grid_held(None) (owed: the live G3 join's call)
-    "engine/brain.py::Brain.answer_grid_task": (
-        "grid answer on a deep copy of the pool (live pool untouched); held readers bound to "
-        "_grid_binding, not in read_held: a join/leave owes rebind_grid_held(None)"
+    "engine/brain.py::Brain._grid_pool": (
+        "the grid readers' deep copy of the pool, for an answer or a re-fit (live pool untouched); held "
+        "readers bound to _grid_binding, not in read_held: a join/leave owes rebind_grid_held(None)"
     ),
     "engine/brain.py::Brain._grid_binding": "binding of held grid readers: pool binding + n; reads no line",
-    "engine/brain.py::Brain.rebind_grid_held": (
-        "re-fits held grid readers on a deep copy of the pool after a binding change; the call a "
-        "join/leave owes (not wired yet)"
-    ),
     "engine/brain.py::Brain._grid_held_pending": "counts owed grid rebinds; reads the pool's size only",
     # main's G9 re-cut run driver (merged 2026-12-15 from origin/main bd479a81a): every site reads
     # the pool's size/params on a throwaway home, or plants one in the self-check; no held items
@@ -994,6 +1032,10 @@ RESERVOIR_READ_SITES = {
     ),
     "instruments/g6_posed_binding.py::PosedReader._stage": (
         "G6 posed binding: a staged deepcopy reader forks that factory (never the live pool); not live"
+    ),
+    "instruments/combined_skill.py::_tried": (
+        "posed readers (a pairs group tried beside the brain): hands the accessor to a reader that is never "
+        "put in and writes nothing; no held items"
     ),
     "instruments/growth_confirm.py::pose": (
         "G3 growth confirmation. pose: size, weights and fingerprint, for the feed law; _lines: reset "
@@ -1010,18 +1052,31 @@ RESERVOIR_READ_SITES = {
         "G9 screen driver on a throwaway run home: reads the pool's size only, for the zero feed of "
         "N0 and N0R; no held items; not live"
     ),
+    "instruments/g9_path_arms.py::_check_weights": (
+        "G9 path arms on a throwaway home: compares the fork's input rows with THE reservoir's; not live"
+    ),
+    "instruments/g9_wiring_freeze.py::engine_digest": (
+        "G9 whole-engine freeze on a throwaway home: a hash of the input rows; not live"
+    ),
     "instruments/g9_recut_run.py::_Planted.__init__": "self-check stand-in: holds a pool; not live",
     "instruments/g9_recut_run.py::fresh_read": "G9 re-cut driver, fresh process: width row; not live",
     "instruments/g9_recut_run.py::pool_binding": "G9 re-cut driver: size, params, inputs; not live",
     "instruments/g9_recut_run.py::run_row": "G9 re-cut driver on a throwaway home: width rows; not live",
+    "growth/pairs_group.py::pairs_factory": (
+        "feed law: draws each new unit's feed column from the pool's units; reads no line; no held items"
+    ),
+    "growth/pairs_group.py::_try_join": (
+        "posed readers (a trial of the bind, dropped or rolled back whole): hands the accessor to a "
+        "staged PosedActor; no reader of it stays"
+    ),
     # 2026-12-17 PR 102 (F5 lift): bind's law check reads the pool's size + params fingerprint and
     # recomputes each ordinal's column from pool.w (read only); the live home refuses non-zero feed
     "growth/growth_loop.py::CanonicalGrowthAdapter.bind_engine": (
         "F5 bind check (check_feed_law): pool size, params fingerprint and weights read only; no "
         "held items; non-zero feed refused on the live home"
     ),
-    "growth/growth_loop.py::CanonicalGrowthAdapter.four_refits": (  # G3 growth fix 4, 2026-12-23
-        "the solved check's scratch actors: each reads reset forks of the pool, as the posed actor "
+    "growth/growth_loop.py::CanonicalGrowthAdapter._twin": (  # G3 growth fix 4, 2026-12-23
+        "the scratch actors of the solved check and of G10's set ranking: each reads reset forks of the pool, as the posed actor "
         "does, on taught texts only; writes nothing; not on the live home"
     ),
     # landing batch 4 (2026-12-23): PR 112's pose, the writer of the columns that check recomputes
@@ -1274,7 +1329,7 @@ def pool_arm(seed, arm, m=POOL_M, *, plant=None):
         return pool
     cells = []
     for sign, join_seed, row in _join_rows(seed, m):
-        record = pool.draw_join(sign, join_seed, row)
+        record = pool.draw_join(sign, join_seed, row, coin=True)
         if arm == "ISOLATED":
             record = {
                 **record,

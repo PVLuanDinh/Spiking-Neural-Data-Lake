@@ -31,7 +31,11 @@ distinct-from: faculties/astrocyte_modulation.py, gates/perf_baseline.py, growth
   matcher; none computes a grown unit's latency segment.
 """
 
+import contextlib
 import copy
+import functools
+import hashlib
+import json
 import math
 import struct
 import zlib
@@ -53,6 +57,15 @@ GRADIENT_CLAIM = {
 
 
 @dataclass(frozen=True)
+class MemoryCell:
+    """What a memory unit (G3, 2026-12-28) holds in `GrownUnit.pre` in place of links: it hears its own past
+    beside its words. Every one-turn reading of a unit already stops at a non-empty `pre`."""
+
+    cell: str
+    source = None  # no other unit
+
+
+@dataclass(frozen=True)
 class GrownUnit:
     unit_id: int  # minted at admission, never reused
     w_in: tuple  # one input weight per frozen-code synapse; frozen after admission
@@ -67,12 +80,43 @@ class GrownUnit:
         0  # stored at admission: 0 without links, else the earliest step its deepest chain can act
     )
 
+    @property
+    def cell(self):
+        """The neuron_zoo.MEMORY_KINDS name of a memory unit; "" for every other unit."""
+        return self.pre[0].cell if self.pre and type(self.pre[0]) is MemoryCell else ""
+
     def silenced(self):
         return replace(self, active=False)
 
 
 def _psp(dt, tau):
     return math.exp(-dt / tau) if dt > 0 else 0.0
+
+
+def once_for(memo, key, make):
+    """`make()`, computed once for each `key` and kept in the list `memo` for the last two keys (a brain and
+    its staged copy). A key holds the objects themselves, compared by identity (numbers by value), so it is
+    for objects that are replaced when they change, as a population's tuple of frozen units is. A scope
+    or a feed value edited in place is not seen: put in a new object (reviewer A, for G10's set grant)."""
+    for known, answer in list(memo):
+        if all(
+            a is b or type(a) in (int, float) and a == b for a, b in zip(known, key, strict=True)
+        ):
+            return answer
+    answer = make()
+    memo[:] = [*memo[-1:], (key, answer)]
+    return answer
+
+
+_QUIET = []  # `kept_latencies`: {ranks: the answer with no arrival}, of the last two unit tuples
+_CHECKED = []  # `validate_population`: {unit id: unit}, of the last two checked populations
+_QUIET_ENTRIES = 4_000_000  # texts times units kept for one unit tuple (8 bytes each)
+#: row G11: `_latencies` works out only the units whose words are present (`_word_index`). No answer changes.
+#: Off; `shared_home.teach(words=True)` sets it (P3: off by default; owner = thread "Make saved-answer checks
+#: affordable at scale"; expires 2027-02-28, by then on for practice or gone)
+WORD_INDEX = False
+_INDEX = []  # `_word_index` of the last two unit tuples
+_SLACK = 1e-9  # relative, far above rounding: a drive this close under a threshold may reach it
 
 
 def _drive(unit, ranks, tau, t, *, afferents=None):
@@ -167,6 +211,116 @@ def latencies(units, ranks, tau, *, afferents=None):
     ]
 
 
+def kept_latencies(units, ranks, tau, *, afferents=None):
+    """`latencies`, for the reads and lessons: they time every unit in the brain, heard or not. With no
+    arrival on its way the answer is a function of (units, ranks, tau) alone, so it is computed once per
+    text for a tuple of units."""
+    if type(units) is not tuple or any((afferents or {}).values()):
+        return _latencies(units, ranks, tau, afferents)
+    quiet, text = once_for(_QUIET, (units, tau), dict), tuple(ranks)
+    if text not in quiet:
+        if (len(quiet) + 1) * len(units) > _QUIET_ENTRIES:
+            quiet.clear()
+        quiet[text] = tuple(_latencies(units, ranks, tau, afferents))
+    return list(quiet[text])
+
+
+def _latencies(units, ranks, tau, afferents):
+    """`latencies`, bit for bit, on one table of the code's PSPs per step: the same terms in the same order."""
+    if any(u.pre for u in units):
+        from snn_data_lake.growth.grown_cascade import cascade_latencies
+
+        times = cascade_latencies(units, ranks, tau, afferents=afferents)
+        return [times[k] for k in sorted(times)]
+    steps = range(1, max((u.window for u in units), default=0) + 1)
+    psps = [[_psp(t - r, tau) for r in ranks] for t in steps]
+
+    def first(u):
+        code = [(k, w) for k, (w, _) in enumerate(zip(u.w_in, ranks)) if w != 0.0]
+        arrivals = () if afferents is None else afferents.get(u.unit_id, ())
+        for t, psp in zip(steps[: u.window], psps):
+            v = sum(w * psp[k] for k, w in code)
+            if arrivals:
+                v += sum(w * _psp(t - arrival, tau) for arrival, w in arrivals)
+            if v >= u.threshold:
+                return t
+        return None
+
+    if WORD_INDEX and type(units) is tuple:
+        order, *index = once_for(_INDEX, (units, tau), lambda: _word_index(units, tau))
+        times = [None] * len(order)
+        for n in _within_reach(*index, ranks, len(steps), afferents):
+            times[n] = first(order[n]) if order[n].active else None
+        return times
+    return [first(u) if u.active else None for u in sorted(units, key=lambda u: u.unit_id)]
+
+
+@contextlib.contextmanager
+def every_unit():
+    """Inside, every unit is worked out, and nothing that was kept before is taken."""
+    global WORD_INDEX
+    was, kept, WORD_INDEX = WORD_INDEX, list(_QUIET), False
+    _QUIET.clear()
+    try:
+        yield
+    finally:
+        WORD_INDEX, _QUIET[:] = was, kept
+
+
+@functools.lru_cache(maxsize=65536)
+def _lines_needed(w_in, threshold, tau):
+    """(needs, keys) of a unit without links, for texts whose ranks are whole numbers, no two the same: it never
+    reaches its threshold while any line of `needs` is silent, nor while all of `keys` are. None: nothing
+    can be said. At one step the arrivals of such a text have different ages of 1 or more, so the most that some lines
+    can drive is the largest weight at age 1, the next at age 2 and so on; a weight below 0 only takes away."""
+    bar = threshold - _SLACK * (abs(threshold) + sum(map(abs, w_in)))
+    if not (math.isfinite(bar) and bar > 0 and tau > 0):
+        return None
+    heard = {k: w for k, w in enumerate(w_in) if w > 0}
+
+    def silent(without):
+        left = sorted((w for k, w in heard.items() if k not in without), reverse=True)
+        return sum(w * _psp(age, tau) for age, w in enumerate(left, 1)) < bar
+
+    needs, keys = frozenset(k for k in heard if silent({k})), []
+    for k in sorted(heard, key=lambda k: (-heard[k], k)):
+        if silent(keys):
+            break
+        keys.append(k)
+    return needs, tuple(keys)
+
+
+def _word_index(units, tau):
+    """The active units by the input lines they can't do without: (all units in unit_id order, {unit id: place},
+    the places always looked at, {line: [(place, every line it needs)]}). A unit stands under one line it needs,
+    the one with the fewest units so far, or else under all its `keys`."""
+    order = sorted(units, key=lambda u: u.unit_id)
+    place, always, by_line = {u.unit_id: n for n, u in enumerate(order)}, [], {}
+    for n, u in enumerate(order):
+        found = _lines_needed(u.w_in, u.threshold, tau) if u.active else ((), ())
+        if found is None:
+            always.append(n)
+            continue
+        needs, keys = found
+        if needs:
+            keys = (min(needs, key=lambda k: (len(by_line.get(k, ())), k)),)
+        for k in keys:
+            by_line.setdefault(k, []).append((n, needs))
+    return order, place, always, by_line
+
+
+def _within_reach(place, always, by_line, ranks, steps, afferents):
+    """The places of the units that may fire on `ranks` within `steps`: every other active one can't. One with
+    an arrival on its way is always looked at."""
+    if any(type(r) is not int for r in ranks) or len(set(ranks)) != len(ranks):
+        return range(len(place))
+    sounding = {k for k, r in enumerate(ranks) if r < steps}
+    near = {n for k in sounding for n, needs in by_line.get(k, ()) if sounding.issuperset(needs)}
+    near.update(always)
+    near.update(place[uid] for uid, arrive in (afferents or {}).items() if arrive and uid in place)
+    return near
+
+
 def grown_version(units):
     """crc32 over every unit's parameters in unit_id order (little-endian doubles, the active flag included)."""
     crc = 0
@@ -175,7 +329,8 @@ def grown_version(units):
         blob += struct.pack(f"<{len(u.w_in)}d", *u.w_in) + struct.pack(f"<{len(u.out)}d", *u.out)
         if u.pre:  # packed only when non-empty: every unlinked segment's crc is unchanged
             blob += struct.pack("<qq", u.depth, u.chain)
-            for lk in u.pre:
+            blob += u.cell.encode("ascii")  # empty for a linked unit
+            for lk in () if u.cell else u.pre:
                 blob += struct.pack(
                     "<qbqdd", lk.source, lk.sign, lk.delay, lk.weight, lk.distance_um
                 )
@@ -265,6 +420,26 @@ def apply_unit_row(units, row):
     else:
         raise ValueError(f"unknown unit-row op {op!r}")
     return tuple(by_id[k] for k in sorted(by_id))
+
+
+def turns_digest(turns):
+    """sha256 over an episode's turns, text and role in order: what a memory unit's state is a function of."""
+    source = json.dumps([[t[0], t[1]] for t in turns], separators=(",", ":"))
+    return hashlib.sha256(source.encode()).hexdigest()
+
+
+def reconstruct_state(units, turns, digest):
+    """The state of every memory unit at the end of an episode, from its journaled row alone: the row's turns
+    and its `memory` digest. Refused as stale_state when the turns are not the ones that were stepped, also
+    where the state itself would come out the same (g3-growth-loop.md, amendments 2026-10-06 and 2026-12-28)."""
+    from snn_data_lake.growth.neuron_zoo import MemoryCells
+
+    if turns_digest(turns) != digest:
+        raise ValueError("stale_state: the turns are not the ones the memory units stepped")
+    cells = MemoryCells(units)
+    for text, role, *_ in turns:
+        cells.step(text, role)
+    return cells.state()
 
 
 def admit_rows(segment, units, label_rows, ticket):
@@ -516,14 +691,24 @@ class GrownReturnPort:
         self.reset_count = 0
 
     def validate_population(self, units):
+        """{unit id: unit}, once every unit is checked against its birth row. Both are fixed at birth: one
+        tuple of units is checked once against one factory (its two lists only grow or are replaced)."""
+        if type(units) is not tuple:
+            return self._validate_population(units)
+        targets, births = self.factory["targets"], self.factory["birth_rows"]
+        key = (units, targets, len(targets), births, len(births))
+        return dict(once_for(_CHECKED, key, lambda: self._validate_population(units)))
+
+    def _validate_population(self, units):
         by_id = {u.unit_id: u for u in units}
         _return_need(
             set(by_id) == set(self.factory["targets"]),
             "target membership changed without journaled port rebind",
         )
+        births = dict(self.factory["birth_rows"])
         for uid, u in by_id.items():
             _check_unit(u, u.out)
-            born = dict(self.factory["birth_rows"])[uid]
+            born = births[uid]
             _return_need(
                 tuple(born["w_in"]) == u.w_in
                 and born["sign"] == u.sign

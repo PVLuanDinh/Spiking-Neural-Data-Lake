@@ -223,9 +223,11 @@ def test_a_linked_unit_on_the_path_is_refused_by_name_and_never_silenced(planted
             source=src, sign=by[src].sign, weight=0.0, delay=1, distance_um=0.0, um_per_step=1.0
         )
         kept = twin.units
-        twin.units = tuple(
+        linked = tuple(
             dataclasses.replace(u, pre=(link,), depth=1) if u.unit_id == dst else u for u in kept
         )
+        with twin.population.judging():  # PLANTED past the out-of-trial guard
+            twin.units = linked
         silenced = []
         real = cl.silence_units
         try:
@@ -233,7 +235,8 @@ def test_a_linked_unit_on_the_path_is_refused_by_name_and_never_silenced(planted
                 mp.setattr(cl, "silence_units", lambda c, ids: silenced.append(ids) or real(c, ids))
                 row = twin.routing_record(cap, 0)
         finally:
-            twin.units = kept
+            with twin.population.judging():
+                twin.units = kept
         assert {src, dst} <= set(row["linked"]) and row["touch"] == [] and silenced == []
         got = gb.routing_used({"schema": "g10.routing.v1", "reads": [row]}, [0], carried=xor_ids)
         assert got["status"] == gb.ROUTING_NOT_MEASURABLE and "linked" in got["why"]

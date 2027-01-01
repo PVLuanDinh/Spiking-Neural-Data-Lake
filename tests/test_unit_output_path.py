@@ -37,16 +37,20 @@ def test_r_scope_replay_rebuilds_exactly():
 
 
 # ---- 2. R-SCOPE-TRIPWIRE / 3. R-SCOPE-FROZEN / 13. R-GRANT-RESERVED ------------------------------
-def test_r_grant_reserved_and_frozen():
-    """The grant row kind exists; every grant is refused until S2 builds it; a grant to a solved
-    reader is refused by name."""
-    from snn_data_lake.readout.posed_problem import GRANT_KIND, PosedRefused, refuse_grant
+def test_r_grant_replays_in_order_as_a_new_object():
+    """The grant op is built (G10, tests/test_g10_set_grant.py): a reader joins the list of each
+    named unit, once; the lists it started from stay as they were."""
+    from snn_data_lake.readout.posed_problem import PosedRefused, granted_scopes, replay_scopes
 
-    assert GRANT_KIND == "unit_scope_grant"
-    with pytest.raises(PosedRefused, match="S2"):
-        refuse_grant({"unit_id": 1, "reader": "Q"}, solved=False)
-    with pytest.raises(PosedRefused, match="SOLVED_SCOPE_FROZEN"):
-        refuse_grant({"unit_id": 1, "reader": "Q"}, solved=True)
+    births = [{"unit_id": 1, "scope": ["P"]}, {"unit_id": 2, "scope": ["Q"]}, {"unit_id": 3}]
+    gifts = [{"problem_id": "Q", "unit_ids": [1]}, {"problem_id": "A", "unit_ids": [1, 2]}]
+    lists = {1: ("A", "P", "Q"), 2: ("A", "Q"), 3: None}
+    assert replay_scopes(births, gifts) == lists
+    for again in ({"problem_id": "Q", "unit_ids": [2]}, {"problem_id": "Q", "unit_ids": [3]}):
+        with pytest.raises(PosedRefused, match="HEARD_TWICE"):
+            granted_scopes(lists, again)
+    before = {1: ("P",)}
+    assert granted_scopes(before, gifts[0]) == {1: ("P", "Q")} and before == {1: ("P",)}
 
 
 def test_r_scope_tripwire_kept():

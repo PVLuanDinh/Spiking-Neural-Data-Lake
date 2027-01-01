@@ -36,13 +36,15 @@ WHAT CARRIES. The learner's weights and caches carry through the brain's own R2 
 on the brain's learner is journaled) and are re-read in a fresh process at every `between`. The grown
 segment does NOT carry through G3's arm adapter: the brain refuses a learner event while `_g9_context` names a
 problem no posed actor owns (measured 2026-12-05: PosedRefused "live context lacks its real owner actor"), so
-`bind` has no default and must be injected. Unit keys go through `unit_key`, a stand-in until R-KEY-UNIQUE.
+`bind` has no default and must be injected. A grown candidate's stream key is `growth_loop.candidate_stream_key`.
 
 NOT ON PATH (recorded in every receipt, never faked): see NOT_ON_PATH.
 
-UNTIL THE BINDING (T6b's owner-binding line): a sitting teaches the bare learner and no unit is grown, so the
-units-admitted record reads zero and B inside a sitting is only a presentation cap (teach_ticks x presentations);
-the binding compute limit is G. `keep` forks one mini-generation per copy (wake, sittings, sleep under the same G
+WHAT GROWS. It depends on `bind`. A bare arm teaches the learner alone: no unit is grown, the units-admitted
+record reads zero and B is only a presentation cap (teach_ticks x presentations). `TaughtPose` grows under the
+grower's posed loop. `SharedPose` grows several five-word `gs.` problems in one brain (`shared_home.teach`), one
+after another, and `grow_stream` carries the brain with everything it grew from generation to generation.
+`keep` forks one mini-generation per copy (wake, sittings, sleep under the same G
 and B), equally for before and after; that compute is
 counted and owed equally to every selecting arm, shams included; each KEEP problem then sits on its own fresh
 copy of the forked state. Training and selection CPU and ticks are kept apart (`totals`). `exam_copy` hashes the whole home twice per copy,
@@ -79,7 +81,6 @@ GRADIENT_CLAIM = {
     ),
 }
 
-#: Engine stages a generation would use that are not built (or not landed) on this base.
 GRADIENT_CLAIM = {
     "CarriedLakeEngine.make_learner": (
         "NOT_A_RULE",
@@ -91,15 +92,16 @@ GRADIENT_CLAIM = {
     ),
 }
 
+#: What the design names and a generation run here does not use, with what is built of it (checked 2026-12-29
+#: on landing batch 25).
 NOT_ON_PATH = {
-    "grown_segment_carry": "G3 ArmLearner refused on the brain's learner; needs a posed actor or one-grower T6",
-    "reservoir_feed": "no grown unit drives Brain.reservoir (posed units feed the posed 256 pool)",
-    "time_cell_restore": "B8 (PR 32): restart restores time cells by default, not landed",
-    "grown_pool_restore": "PR 34: restore of a grown reservoir pool, not landed",
-    "t117a_join": "join_fed_unit live caller blocked (PR 31)",
-    "transport": "G9 transport stage unbuilt",
-    "readout_return_path": "G9 readout return path unbuilt",
-    "unit_key": "R-KEY-UNIQUE built on PR 18 (9416996a), not under this stack yet",
+    "grown_segment_carry": "G3 ArmLearner refused on the brain's learner; give a TaughtPose or a SharedPose",
+    "reservoir_feed": "no grown unit drives Brain.reservoir itself; a posed read drives a reset fork of it",
+    "time_cell_restore": "built, off: only NORD_TIME_CELLS_RESTORE=1 restores time cells (on by default = PR 32, open)",
+    "grown_pool_restore": "built (PR 34, engine.brain.restore_reservoir); no unit joins the pool here (t117a_join)",
+    "t117a_join": "built (growth.feed_readout.join_in_transaction), no live caller (T117a)",
+    "transport": "built as G9's path arms (readout.posed_path `weights`, `drive`); no bind here names a path",
+    "readout_return_path": "built (readout.posed_problem, `PosedActor._arrivals`); a bare arm has no posed reader",
 }
 
 WAKE, SLEEP = 0.25, 0.75  # clock phases (engine.brain._force's convention)
@@ -132,6 +134,11 @@ class EngineRefused(RuntimeError):
     """The driver refuses to go on (a refused boot, a missing hook, a fresh-process mismatch)."""
 
 
+class StreamEnded(EngineRefused):
+    """This brain's stream is over (`grow_stream`): it forgot, a fresh process read it otherwise, it was
+    lost or it is void. Never run on."""
+
+
 class TickBudget:
     """A fixed external budget in ticks. `charge` refuses BEFORE the spend that would pass the limit."""
 
@@ -152,21 +159,6 @@ class TickBudget:
             raise BudgetSpent(self.exhausted)
         self.spent += n
         self.by_kind[kind] = self.by_kind.get(kind, 0) + n
-
-
-def unit_key(seed, problem_id, ordinal):
-    """A grown candidate's stream key under R-KEY-UNIQUE (PR 18 9416996a): "g9:candidate:<seed>:<problem_id>:
-    <ordinal>", ordinal = the candidate's index among this problem's own candidates, continuing across passes
-    and restarts. The unit_id itself is a lake-unique int minted at draw time (max of the source's counter and
-    Ledger.next_unit_id(), from the lake's immortal birth rows), so on a carried home ids continue across
-    generations; a fresh (AMNESIC) home starts again. Limits carried from PR 18: paired arms draw the same
-    candidates only when the problem's prior births match between their lakes; the journaled draw counter for
-    refused batches is owed. This only formats until PR 18 is under this stack."""
-    if type(ordinal) is not int or ordinal < 0:
-        raise ValueError(f"an ordinal is a non-negative int, got {ordinal!r}")
-    if type(problem_id) is not str or not problem_id or ":" in problem_id:
-        raise ValueError(f"a problem id is a non-empty str without ':', got {problem_id!r}")
-    return f"g9:candidate:{int(seed)}:{problem_id}:{ordinal}"
 
 
 def _plain(x):
@@ -600,6 +592,29 @@ def scoped_units_field(actors, pid):
     return {"count": len(actors[pid].population.scopes), "declared_served": sorted(declared)}
 
 
+def silence_carried(brain, ids):
+    """G10 13b (N43.3 item 4): the carried units `ids` stop firing for the rest of this process, by the
+    grown segment's `active` flag (`silence_units`), and in each older actor's own rows, which an admission
+    compares with the population. The brain's out-of-trial guard is told which units they are: some serve a
+    solved problem. Only on a discarded exam copy (the caller's check)."""
+    from snn_data_lake.growth.candidate_lifecycle import silence_units
+
+    if type(ids) is not list or not ids or any(type(i) is not int for i in ids):
+        raise EngineRefused(f"13b: a list of unit ids is silenced, got {ids!r}")
+    population = brain._g9_population
+    if population is None and len(brain._g9_actors) == 1:  # one problem: its own population
+        (only,) = brain._g9_actors.values()
+        population = only.population
+    if population is None:
+        raise EngineRefused("13b: this home carries no shared population to silence")
+    population.units = silence_units(population.units, ids)
+    brain._g9_silenced_here = frozenset(ids)
+    for actor in brain._g9_actors.values():
+        for row in actor.factory["units"]:
+            if row["unit_id"] in ids:
+                row["active"] = False
+
+
 def _served_sitting(brain, seed, budget, teach_ticks, served, inp, out, take):
     """G3 (m): one served sitting on this copy. The scorer's turns come through `ServedFeed`; the pose
     values come from G10's `served["pose"]` ("module:function", called (brain, problem, seed,
@@ -613,7 +628,7 @@ def _served_sitting(brain, seed, budget, teach_ticks, served, inp, out, take):
     from snn_data_lake.readout import problem_generator_pure as pg
     from snn_data_lake.readout.posed_problem import SERVED_N_CODES
 
-    if set(served) != {"problem_id", "job", "pose", "admission_seed"}:
+    if set(served) - {"silenced"} != {"problem_id", "job", "pose", "admission_seed"}:
         raise EngineRefused(
             f"a served sitting names problem_id, job, pose and admission_seed, got {sorted(served)}"
         )
@@ -631,6 +646,9 @@ def _served_sitting(brain, seed, budget, teach_ticks, served, inp, out, take):
     if {"teach_schedule", "diagnosis", "epochs", "served"} & set(kw):
         raise EngineRefused("the served pose names no schedule, diagnosis, epochs or served")
     ledger = brain.grower.ledger
+    silenced = served.get("silenced")
+    if silenced is not None:  # G10 13b: before the pose, so no read of this sitting hears them
+        silence_carried(brain, silenced)
     feed = ServedFeed(take, inp, out, budget, teach_ticks)
     schedule = ScorerSchedule(job=job, n_codes=SERVED_N_CODES[pg.parse(pid)[0]], feed=feed)
     feed.start()
@@ -651,7 +669,13 @@ def _served_sitting(brain, seed, budget, teach_ticks, served, inp, out, take):
     if feed.error is not None:
         raise EngineRefused(f"the served scorer worker failed: {feed.error!r}") from feed.error
     units = sum(u["problem_id"] == pid for u in ledger.units())  # N9: all born this sitting
+    if silenced is not None:
+        actors = brain._g9_actors.values()
+        still = {u.unit_id for a in actors for u in a.population.units if not u.active}
+        if not set(silenced) <= still:
+            raise EngineRefused(f"13b: silenced units woke: {sorted(set(silenced) - still)}")
     return {
+        **({} if silenced is None else {"silenced": silenced}),
         "acked": feed.acked,
         "ticks": budget.spent,
         "growth_evals": ledger.ledger(pid).spend_evals,  # r2 point 5: reported, never charged here
@@ -731,6 +755,175 @@ class TaughtSitting:
         return tuple(self.loop.learner.segment)
 
 
+GENERATIONS_FILE = "shared_generations.jsonl"  # one row per closed generation of `grow_stream`
+
+
+class SharedPose:
+    """Generations that grow: each problem is a `gs.` problem taught by `shared_home.teach(brain, id, seed,
+    **setting)` on the carried home, which is marked on its first boot (amendment (p)). `teach` keeps its own
+    allowance, restarts and exam; nothing here chooses units, sets or limits. `setting` names every choice of
+    `teach` and is the same for the whole stream. Throwaway homes with the multi-problem port only."""
+
+    def __init__(self, **setting):
+        self.setting = setting
+
+    def attach(self, engine):
+        if engine.mode != "CARRIED" or not engine.port:
+            raise EngineRefused("a SharedPose needs a CARRIED engine with port=True")
+
+        def bind(ixn, problem, seed):
+            if engine.brain is None or ixn is not engine.brain.brain._ixn:
+                raise EngineRefused("a shared pose binds the generation's own brain")
+            if tp.GS_PROBLEMS.get(problem.id) is not problem:
+                raise EngineRefused(f"{problem.id!r} is no gs. problem")
+            return SharedSitting(problem, seed)
+
+        return bind
+
+
+class SharedSitting:
+    """One `gs.` problem of a growing generation; `CarriedLakeEngine.runner` teaches it."""
+
+    def __init__(self, problem, seed):
+        self.problem, self.problem_id, self.seed = problem, problem.id, seed
+
+
+def grown(brain):
+    """{gs. problem: {"solved": bool, "units": its reader's unit ids, "answers": what a solved one says to its
+    saved texts, by a held read that changes nothing}} of everything this brain has learned."""
+    out = {}
+    with brain._r2_lock:
+        for p, a in sorted(brain._g9_actors.items()):
+            if p in tp.GS_PROBLEMS:
+                solved = a.reader.solved is not None
+                items = a.held_output(a.saved_episodes()) if solved else []
+                out[p] = {
+                    "solved": solved,
+                    "units": sorted(a.segment_ids()),
+                    "answers": [answer for answer, _ in items],
+                }
+    return out
+
+
+def _stream_log(path):
+    """The rows of GENERATIONS_FILE. A line cut short by a stop is no row and is taken out."""
+    text = path.read_text(encoding="ascii") if path.exists() else ""
+    whole = text[: text.rfind("\n") + 1]
+    if whole != text:
+        mended = path.with_name(path.name + ".new")
+        with open(mended, "w", encoding="ascii", newline="\n") as f:
+            f.write(whole)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(mended, path)
+    return [json.loads(x) for x in whole.splitlines()]
+
+
+def grow_stream(engine, stream):
+    """Run `stream` (one list of `gs.` ids per generation, no id twice) on a `SharedPose` engine: boot, wake,
+    teach the generation's problems, sleep, close, start again from the saved home. One row per closed
+    generation: {"generation", "problems", "carried", "rows", "after", "starts", "reboot_same", "receipt"};
+    `carried` and `after` are `grown` at the boot and before the close.
+
+    The brain must keep what it learned. Every problem it ever solved is compared at each boot and before each
+    close: solved, on the same units, with the same answers to its saved texts. And a generation's first boot
+    must have the learner and the posed readers of the last close, digest for digest (`between`'s rule), as
+    must the fresh process that reads each closed home. Otherwise a row "ended" names what was lost and the
+    stream is over: that brain failed, it is not left out. (The row holds the fresh process's fault: look
+    at it before you count it, a full disk is the machine's and not the brain's.) Nor is one whose boot is refused, at every start
+    alike: that leaves a "start" row and no "ended" one. A stop between a failed comparison of a first boot and
+    its "ended" row loses that finding: the next start has "reboot_same" None. A problem solved in a start that
+    was then lost is in no row, so its answers are not compared at the next boot; `teach` tells a reader again
+    that it is solved (a stop may have come before that) and writes what its exam says then ("solved_exam").
+
+    GENERATIONS_FILE holds the stream, one row before every start and the rows. A run that was stopped goes on
+    with an engine built with `resume=True`: the open generation starts again, with one more wake, and after a
+    stop between its close and its row one more sleep; "starts" says how often, and "reboot_same" is None when
+    the digests could not be compared because the brain had moved on. `teach` leaves an ended problem alone and
+    goes on with the one that was cut. The CPU seconds of a lost start are in no row. `seen` may be raised
+    between two starts (`teach`'s hold after silent stops); every other choice stays."""
+    if not isinstance(engine._bind_arg, SharedPose):
+        raise EngineRefused("grow_stream runs a SharedPose engine")
+    stream = [list(ids) for ids in stream]
+    ids = [p for g in stream for p in g]
+    unknown = sorted(set(ids) - set(tp.GS_PROBLEMS))
+    if unknown or len(set(ids)) != len(ids) or not all(stream):
+        raise EngineRefused(f"a stream names each gs. problem once, no empty generation: {unknown}")
+    path = engine.root / GENERATIONS_FILE
+    setting = dict(engine._bind_arg.setting)
+    seen = setting.pop("seen", 0)
+    ticks = ("B", "G", "teach_ticks", "wake_ticks", "sleep_ticks")
+    setting.update({k: getattr(engine, k) for k in ticks})
+    head = {"what": "stream", "stream": stream, "seed": engine.seed, "setting": setting}
+    head = json.loads(
+        json.dumps(head)
+    )  # as read back: a tuple in the setting is a list in the file
+    log = _stream_log(path)
+    if not log and (engine.root / "carried").exists():
+        raise EngineRefused(f"{engine.root} holds a brain, but {path.name} names no stream")
+    if log and log[0] != head:
+        raise EngineRefused(f"{path.name} belongs to another stream: {log[0]}")
+    if log and log[-1]["what"] == "ended":
+        raise StreamEnded(f"this stream is over: {log[-1]}")
+    rows, ever = [x for x in log if x["what"] == "row"], {}
+
+    def held(now):
+        """The solved problems that `now` lacks or holds otherwise; the newly solved ones join them."""
+        gone = sorted(p for p, was in ever.items() if now.get(p) != was)
+        ever.update({p: x for p, x in now.items() if x["solved"] and p not in ever})
+        return gone
+
+    for row in rows:
+        held(row["after"])
+    with open(path, "a", encoding="ascii", newline="\n") as f:
+
+        def keep(what, **row):
+            row = json.loads(json.dumps({"what": what, **row}, sort_keys=True))  # as read back
+            f.write(json.dumps(row, sort_keys=True) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+            return row
+
+        if not log:
+            log.append(keep(**head))
+        for g in range(len(rows), len(stream)):
+            starts = 1 + sum(x["what"] == "start" and x["generation"] == g for x in log)
+            log.append(keep("start", generation=g, seen=seen))
+            try:
+                ixn, same = engine._boot(g), None
+                if rows and starts == 1:
+                    last = rows[-1]["receipt"]
+                    same = (engine.boot_digest, engine.boot_posed) == (
+                        last["closed"],
+                        last["posed"],
+                    )
+                    if not same:
+                        raise StreamEnded(f"generation {g}: the restart changed the learner")
+                carried = grown(engine.brain)
+                if gone := held(carried):
+                    raise StreamEnded(f"generation {g}: {gone} did not carry over the restart")
+                ledger = engine.make_ledger(g)
+                taught = [
+                    engine.runner(engine.bind(ixn, tp.GS_PROBLEMS[p], engine.seed), ledger)
+                    for p in stream[g]
+                ]
+                after = grown(engine.brain)
+                gone = held(after)  # and what the ledger calls solved, but no reader is
+                gone += [
+                    p for p in stream[g] if ledger.ledger(p).state == "SOLVED" and p not in ever
+                ]
+                if gone:
+                    raise StreamEnded(f"generation {g}: {gone} did not stay while it learned")
+                receipt = engine._close_generation(g)
+            except StreamEnded as exc:
+                keep("ended", generation=g, why=str(exc))
+                raise
+            row = {"generation": g, "problems": stream[g], "carried": carried, "rows": taught}
+            row.update(after=after, starts=starts, reboot_same=same)
+            rows.append(keep("row", **row, receipt=receipt))
+    return rows
+
+
 class CarriedLakeEngine:
     """The hooks `run_stream` takes, over a real brain in homes under `root` (a throwaway home's dir).
 
@@ -791,7 +984,8 @@ class CarriedLakeEngine:
         self._bind_arg = (
             bind  # as given: a fork is built with it, never with this engine's bound one
         )
-        if isinstance(bind, TaughtPose):
+        self._shared = isinstance(bind, SharedPose)
+        if isinstance(bind, (TaughtPose, SharedPose)):
             if sitting_sleep:
                 raise ValueError(
                     "the taught binding's loop owns its attempts: sitting_sleep must be 0"
@@ -810,6 +1004,8 @@ class CarriedLakeEngine:
         # reviewers A+B: training and selection compute read separately, every tick reported
         self.cpu = {"training": 0.0, "selection": 0.0}
         self.ticks = {"training": 0, "selection": 0}
+        # G10 E6.1 PRICE: brain ticks and the replay steps inside them, with their CPU (a tick's holds its replay's)
+        self.meter = {"ticks": 0, "tick_cpu_s": 0.0, "replay_steps": 0, "replay_cpu_s": 0.0}
         self.brain, self.generation, self.budget = None, 0, None
         self.calls = 0  # the driver's own count of brain.tick() calls, whatever the brain reports
         self._active, self.gen_base, self.gen_budget = None, None, None
@@ -822,7 +1018,8 @@ class CarriedLakeEngine:
             outputs = [p.name for p in self.root.glob("carried")] + [
                 p.name for p in self.root.glob("amnesic-*")
             ]
-            if resume and outputs:  # C+D: never restart the numbering at 0 under the same run
+            # C+D: never restart the numbering at 0 under the same run (`grow_stream` keeps its own rows)
+            if resume and outputs and not self._shared:
                 raise EngineRefused(
                     f"resume past generation 0 is not built: {self.root} holds {sorted(outputs)}"
                 )
@@ -890,6 +1087,13 @@ class CarriedLakeEngine:
             self.brain.close()
             self.brain = None
             raise
+        if self._shared:
+            try:
+                self._mark_shared(g)
+            except BaseException:  # the run stops here: close the brain, no generation row
+                self.brain.close()
+                self.brain = None
+                raise
         if self.budget_rule is not None:
             try:  # a refused or corrupt marker stops the run here: close the brain, no generation row
                 if self.brain.grower.ledger.flat_rule() != FLAT_FIRST_RULE:
@@ -924,6 +1128,19 @@ class CarriedLakeEngine:
         self._generation_step(WAKE, self.wake_ticks, "wake")
         return self.brain.brain._ixn
 
+    def _mark_shared(self, g):
+        """Amendment (p): a shared home's ledger is marked on its first boot, before any problem's row."""
+        from snn_data_lake.growth.growth_loop import BUDGET_RULE_KIND
+        from snn_data_lake.instruments import shared_home as sh
+        from snn_data_lake.substrate.home import require_isolated_home
+
+        require_isolated_home()
+        ledger = self.brain.grower.ledger
+        if not any(r.get("kind") == BUDGET_RULE_KIND for r in ledger.events()):
+            if g != 0:
+                raise EngineRefused(f"generation {g}'s ledger was never marked for shared problems")
+            sh.mark(ledger)
+
     def _meter_replay(self):
         """Charge every sleep replay step to the active budget BEFORE it runs: the episode consolidator's
         `replay(steps)` and the value buffer's `replay(batch)`, wrapped on this boot's instances. A replay the
@@ -953,7 +1170,12 @@ class CarriedLakeEngine:
                         {"site": site, "steps": n, "why": budget.exhausted}
                     )
                     return None
-                return real(*args, **kw)
+                cpu0 = time.process_time()
+                try:
+                    return real(*args, **kw)
+                finally:
+                    engine.meter["replay_steps"] += n
+                    engine.meter["replay_cpu_s"] += time.process_time() - cpu0
 
             return call
 
@@ -973,19 +1195,21 @@ class CarriedLakeEngine:
         budget = self.budget if budget is None else budget
         if budget is None:
             raise EngineRefused("step outside a sitting needs an explicit budget")
-        modes = []
+        modes, cpu0 = [], time.process_time()
         self._active = budget if replay_budget is None else replay_budget
         try:
             for _ in range(n):
                 budget.charge(1, kind)
                 self.brain.clock.phase = phase
                 self.calls += 1
+                self.meter["ticks"] += 1
                 modes.append(self.brain.tick())
                 self._check_meters()
                 if budget.exhausted:
                     raise BudgetSpent(budget.exhausted)
         finally:
             self._active = None
+            self.meter["tick_cpu_s"] += time.process_time() - cpu0
         return modes
 
     def _check_meters(self):
@@ -1016,7 +1240,7 @@ class CarriedLakeEngine:
             sitting.attempts.append({"epochs": epochs, "solved": solved})
             return solved
 
-        from snn_data_lake.growth.grower import REFUSAL_KIND, AdmissionRefused
+        from snn_data_lake.growth.grower import AdmissionRefused
 
         adapter.attempt, state, refused = charged, None, None
         try:
@@ -1027,15 +1251,7 @@ class CarriedLakeEngine:
             state, refused = "REFUSED", str(exc)
         finally:
             del adapter.attempt
-        # T6c (A+B): a taught_refusal row that was NOT rolled back voids this seed in every instrument
-        void = [
-            r
-            for r in ledger.events()
-            if r.get("kind") == REFUSAL_KIND and r.get("rolled_back") is False
-        ]
-        if void:
-            self.void = void[0]
-            raise EngineRefused(f"VOID seed {self.seed}: taught_refusal not rolled back: {void[0]}")
+        self._void_on_refusal(ledger, EngineRefused)
         solved = state == "SOLVED"
         out = {
             "solved": solved,
@@ -1054,6 +1270,64 @@ class CarriedLakeEngine:
         self.budget = None
         return out
 
+    def _void_on_refusal(self, ledger, error):
+        """T6c (A+B): a taught_refusal row that was NOT rolled back voids this seed in every instrument."""
+        from snn_data_lake.growth.grower import REFUSAL_KIND
+
+        for r in ledger.events():
+            if r.get("kind") == REFUSAL_KIND and r.get("rolled_back") is False:
+                self.void = r
+                raise error(f"VOID seed {self.seed}: taught_refusal not rolled back: {r}")
+
+    def _run_shared(self, sitting, ledger):
+        """One `gs.` problem to its end under `shared_home.teach`, which has its own allowance: B must cover
+        it whole, so B never cuts a lesson and says nothing. Both lesson counts are the problem's whole, over all
+        its starts: "taught" (and `ticks`) are the ones kept in the brain, "given" are those of every finished
+        attempt, also of a trial that was dropped. In both, `quiet.v1`'s rest counts as taught; the exam rows give
+        the epochs. What a stop made the brain learn again is in the outcome's "taught_again". A brain that is
+        lost or void ends its stream."""
+        from snn_data_lake.instruments import shared_home as sh
+
+        brain, pid, cpu0 = self.brain, sitting.problem_id, time.process_time()
+        if ledger is not brain.grower.ledger:
+            raise EngineRefused("the shared sitting must run on the grower's own ledger")
+        an_epoch = len(next(iter(sitting.problem.teach_epochs(sitting.seed, 1))))
+        whole = tp.GS_ATTEMPTS * tp.GS_FIT_EPOCHS * an_epoch * self.teach_ticks
+        if self.B < whole:
+            raise EngineRefused(
+                f"{pid}: B {self.B} does not cover its whole allowance of {whole} ticks"
+            )
+
+        rec = sh.teach(brain, pid, sitting.seed, **self._bind_arg.setting)
+        self._void_on_refusal(ledger, StreamEnded)
+        out = sh.outcome(brain, pid)
+        if out["result"] == sh.CORE_VOID:
+            self.void = f"{pid}: {sh.CORE_VOID}"
+            raise StreamEnded(f"VOID seed {self.seed}: {self.void}")
+        if out["result"] == sh.BRAIN_LOST:
+            raise StreamEnded(f"{pid}: {sh.BRAIN_LOST}")
+        actor = brain._g9_actors.get(pid)
+        taught = 0 if actor is None else actor.teaches
+        self.budget.charge(taught * self.teach_ticks, "teach")
+        row = {
+            "problem": pid,
+            "solved": rec.state == "SOLVED",
+            "censored": False,
+            "state": rec.state,
+            "attempts": rec.attempts,
+            "outcome": out,
+            "ticks": self.budget.spent,
+            "by_kind": dict(self.budget.by_kind),
+            "B": self.B,
+            "cpu_s": self._cpu("training", cpu0),
+            "admitted": sum(u["problem_id"] == pid for u in ledger.units()),
+            "taught": taught,
+            "given": rec.attempts * tp.GS_FIT_EPOCHS * an_epoch,
+        }
+        self.ticks["training"] += self.budget.spent
+        self.budget = None
+        return row
+
     def _gen_ticks(self):
         return {**self.gen_base.by_kind, **self.gen_budget.by_kind}
 
@@ -1067,8 +1341,8 @@ class CarriedLakeEngine:
         from snn_data_lake.substrate.home import knowledge_path
 
         if isinstance(
-            self._bind_arg, TaughtPose
-        ):  # the real binding: the grower's OWN ledger (T6b)
+            self._bind_arg, (TaughtPose, SharedPose)
+        ):  # the real bindings: the grower's OWN ledger (T6b)
             return self.brain.grower.ledger
         return Ledger(knowledge_path(), BudgetValues(first=tp.FIRST_BUDGET, beta=None))
 
@@ -1082,6 +1356,8 @@ class CarriedLakeEngine:
         self.budget = TickBudget(self.B)
         if isinstance(arm, TaughtSitting):
             return self._run_taught(arm, ledger)
+        if isinstance(arm, SharedSitting):
+            return self._run_shared(arm, ledger)
         per_epoch = len(arm.texts) * self.teach_ticks
         size0, cpu0 = len(arm.segment), time.process_time()
         solved = False
@@ -1186,6 +1462,10 @@ class CarriedLakeEngine:
         G and B as training (reviewers A+B on PR 40: a sitting alone only teaches, so settings that act
         through sleep, replay or growth would always read "no gain"). Returns its rows and receipt; the
         compute is counted there and must be given equally to every arm that selects, shams included."""
+        if self._shared:
+            raise EngineRefused(
+                "no fork of a shared generation: a gs. problem has no sealed sitting yet"
+            )
         cpu0 = time.process_time()
         fork = CarriedLakeEngine(
             self.root,
@@ -1332,8 +1612,11 @@ class CarriedLakeEngine:
             )
             receipt["child"], receipt["child_posed"] = child["learner"], child["posed"]
             if child["fault"] is not None or (child["learner"], child["posed"]) != (closed, posed):
-                raise EngineRefused(f"generation {g}: fresh process differs: {child}")
-        receipt["not_on_path"] = sorted(NOT_ON_PATH)
+                raise StreamEnded(f"generation {g}: fresh process differs: {child}")
+        used = {"grown_segment_carry"} if self._shared else set()
+        if isinstance(self._bind_arg, (TaughtPose, SharedPose)):
+            used.add("readout_return_path")
+        receipt["not_on_path"] = sorted(set(NOT_ON_PATH) - used)
         self.receipts.append(receipt)
         return receipt
 
@@ -1360,7 +1643,7 @@ class CarriedLakeEngine:
 
 def main():
     """Bare self-check (no Brain): B refuses before the passing spend, a refused replay marks the budget
-    exhausted, keys are formatted and refused, and the driver refuses without bind or teach_ticks."""
+    exhausted, and the driver refuses without bind or teach_ticks."""
     b = TickBudget(5)
     b.charge(5, "teach")
     try:
@@ -1369,20 +1652,13 @@ def main():
     except BudgetSpent:
         pass
     assert b.spent == 5 and b.exhausted.startswith("replay")
-    assert unit_key(9900, "ii.xor", 3) == "g9:candidate:9900:ii.xor:3"
-    for bad in (-1, 1.0):
-        try:
-            unit_key(9900, "ii.xor", bad)
-            raise AssertionError("red: a bad unit id was keyed")
-        except ValueError:
-            pass
     try:
         CarriedLakeEngine(".", 9900, "CARRIED", bind=None, B=1, G=1, teach_ticks=1)
         raise AssertionError("red: no bind ran")
     except EngineRefused:
         pass
     print(
-        f"engine_generation OK: B refused at {b.limit}, keys checked, no-bind refused; {len(NOT_ON_PATH)} stages not on path"
+        f"engine_generation OK: B refused at {b.limit}, no-bind refused; {len(NOT_ON_PATH)} stages not on path"
     )
     return 0
 

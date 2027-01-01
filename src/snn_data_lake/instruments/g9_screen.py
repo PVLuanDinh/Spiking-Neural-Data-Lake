@@ -76,10 +76,19 @@ def check_run(seed, problem_id, epochs):
     _need(code_identity()["clean"], "CODE: a claimed seed runs on committed code only")
 
 
+def back_row(ordinal):
+    """The one return row of `say.back`'s unit `ordinal` (A and B, 2026-12-28): GREET and GOAL in turn, at
+    the weight `pairs_group` already uses. The 0.2 of every other pose is too weak to change a spike."""
+    from snn_data_lake.readout.taught_problems import LABELS
+
+    return {"source": LABELS[ordinal % 2], "sign": 1, "weight": 1.0, "delay": 0}
+
+
 def pose_for(problem_id, seed, epochs):
     """`G9Arm`'s pose (S1, S4, Q5): the growth confirmation's `learned` arm on G9's schedule."""
     from snn_data_lake.growth.growth_loop import G9_BLOCK
     from snn_data_lake.instruments import growth_confirm as gc
+    from snn_data_lake.readout.taught_problems import BACK_PROBLEMS
 
     block = None if seed == REHEARSAL_SEED else G9_BLOCK
 
@@ -95,6 +104,10 @@ def pose_for(problem_id, seed, epochs):
             del kw["feed_law"]
             zero = [0.0] * brain.reservoir.n
             kw["projections"] = {k: {**e, "feed": zero} for k, e in kw["projections"].items()}
+        if problem_id in BACK_PROBLEMS:  # this problem alone sends the answers back
+            kw["projections"] = {
+                k: {**e, "return": [back_row(int(k))]} for k, e in kw["projections"].items()
+            }
         return kw
 
     return pose

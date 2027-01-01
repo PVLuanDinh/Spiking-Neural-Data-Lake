@@ -99,6 +99,7 @@ import random
 import zlib
 
 from snn_data_lake.growth.lif_neuron import LIFNeuron
+from snn_data_lake.infra._mathutils import finite_nest
 
 
 def _lstsq_slope(xs, ys):
@@ -340,6 +341,26 @@ class CriticalityRegulator:
         ]
 
     # ---- live spiking substrate -------------------------------------------------------------------
+    def state_dict(self):
+        """What the control loop has learned; the wiring follows from `n`, `k` and `seed`."""
+        return {
+            **{k: getattr(self, k) for k in ("n", "k", "seed")},
+            "inhib_gain": self.inhib_gain,
+            "sigma_ema": self.sigma_ema,
+        }
+
+    def load_state_dict(self, d):
+        """Restore `state_dict()`; False (unchanged) on other wiring or a bad value."""
+        if not isinstance(d, dict) or any(d.get(k) != getattr(self, k) for k in ("n", "k", "seed")):
+            return False
+        gain, ema = d["inhib_gain"], d["sigma_ema"]
+        if not (finite_nest(gain) and self.g_lo <= gain <= self.g_hi):
+            return False
+        if not (finite_nest(ema) and ema >= 0.0):
+            return False
+        self.inhib_gain, self.sigma_ema = gain, ema
+        return True
+
     def _seed_units(self, tag):
         """A deterministic distinct set of seed neurons for one cascade (crc32-derived, per instance)."""
         return random.Random(_child_seed(self.seed, tag)).sample(range(self.n), self.n_seed)
