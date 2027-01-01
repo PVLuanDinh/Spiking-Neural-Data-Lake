@@ -1332,8 +1332,8 @@ The counted landing output is in `docs/POLICIES_EVIDENCE.md`.
   two unlanded builds may be stacked under a head that goes to a battery; a third waits until the lower ones land. A
   combined landing of more builds runs only when the owner orders it by name. It narrows the 2026-12-13 rule above (and
   D-434's push per part before it): what may ride one battery, not how the battery runs. Why, and the held batch PR
-  89: the evidence file. Every landing record states its stack depth; a combined one quotes the owner's order verbatim
-  with its time and reports reds per build. Review enforced until the runner's enqueue check (owner, due date and red in the evidence file):
+  89: the evidence file. Every landing record states its stack depth and its reds per build; a combined one quotes the
+  owner's order verbatim with its time. Review enforced until the runner's enqueue check (owner, due date and red in the evidence file):
   `specs/022-unified-brain-arc/evidence/one-build-per-landing.md`.
   **AMENDED 2026-12-22, owner: UP TO SIX BUILDS PER BATTERY** (Luan: "Ok to do that, and lower effort", 2026-12-22, on
   the proposal of six; confirmed 2027-01-01). For up to six related builds this replaces "one finished build", "at most
