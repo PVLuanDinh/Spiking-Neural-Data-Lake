@@ -5,7 +5,7 @@ the group of neurons that hears those two answers (growth/pairs_group.py) and no
 Order: the pair is looked for, the group is tried beside the brain on hand-placed neurons, and only a try that
 passes the new problem's exam is born, taught the same lessons, examined again, marked and called solved. So a
 failed try leaves one row and no neuron, and the problem is grown as before. One that failed on part of the lessons
-(`Picker(apart=48)`) is made once more when the problem has all of them.
+(`hidden_step`) is made once more when the problem has all of them.
 
 A counting program finds the pair, not the neurons: say so in every claim. Practice rules used here: 25 rounds
 of lessons once, at most 2 exam texts wrong (old-answers-PRACTICE-PLAN-1227-r2.md, signed by A and B).
