@@ -124,6 +124,7 @@ class _Twin:
         def fit(model, X, y, **kw):
             if not twin.active or getattr(model, "_copy_read_twin", False):
                 return twin.orig(model, X, y, **kw)
+            model.stop_rule = "absolute"  # the read follows the old rule's own path
             other = twin.clone(model)
             fits = {}
             for name, m in (("a3", other), ("absolute", model)):

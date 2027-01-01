@@ -370,6 +370,11 @@ def check_signed_rows(beta, signs):
             raise ValueError(f"T4: readout row {j} violates Dale sign {int(v):+d}")
 
 
+#: The standard growth stop: a3' (growth-stop-eps-design-1205.md sections 14 and 15). The old rule, "absolute", ends
+#: a fit before its first unit from 13 category columns on; it stays for the copy read and for saved comparisons.
+STOP_RULE = "a3"
+
+
 class NGSNN:
     """NG-SNN spike classifier: contribution-grown LIF hidden layer + one-shot analytical readout.
 
@@ -399,7 +404,7 @@ class NGSNN:
         T=15,
         device="cuda",
         seed=0,
-        stop_rule="absolute",
+        stop_rule=None,
         gram_refit=False,
         admit_order="lex",
     ):
@@ -409,20 +414,13 @@ class NGSNN:
         # topk admission (pre bf9ca4581, O5 reopened); only the percept engine passes it, under
         # neurogenesis_engine.PERCEPT_MAIN_PARITY. Default "lex" = the tie-order fix.
         self.admit_order = admit_order
+        stop_rule = STOP_RULE if stop_rule is None else stop_rule
         if stop_rule not in ("absolute", "a3"):
             raise ValueError(f"stop_rule must be 'absolute' or 'a3', got {stop_rule!r}")
-        # OPT-IN (2026-12-05, growth-stop-eps-design-1205.md r3, reviewers A and B; AMENDED to a3' the
-        # same day, section 14): the option value "a3" runs a3': stop only when BOTH RMSE < eps_tol x
-        # min(1, sqrt(5 / m)) (never looser than "absolute"; identical at m <= 5, the share-of-energy
-        # bar above) AND the residual's share of the CENTRED target energy is under eps_tol x 2.5
-        # (0.700 at the engine's 0.28), so a constant (class-frequency) predictor can never stop
-        # growth and a3' never stops where "absolute" does not. Default = today's rule; no live path
-        # passes "a3" (adoption is the owner's own decision).
-        # P3 DISPOSITION, dated 2026-12-05 (reviewers A and B; reworded 21:53Z): stop_rule="a3" has
-        # no live caller. Trigger = a home holding journaled percept events (the section 10.2 copy read
-        # needs them). Expires 2027-02-15 or at Luan's answer, whichever comes first. RE-DATED ONCE
-        # from 2026-12-31 (A+B 2026-12-23): no home holds journaled percept events yet. A second lapse means
-        # removal with history kept. Declined means removed with history kept.
+        # growth-stop-eps-design-1205.md section 14 (a3'): stop only when BOTH RMSE < eps_tol x min(1, sqrt(5 / m))
+        # (never looser than "absolute"; identical at m <= 5, the share-of-energy bar above) AND the residual's
+        # share of the CENTRED target energy is under eps_tol x 2.5 (0.700 at the engine's 0.28), so a constant
+        # (class-frequency) predictor can never stop growth and a3' never stops where "absolute" does not.
         self.stop_rule = stop_rule
         # grower-gram-bvls-DESIGN-1211.md r1 (A+B 2026-12-11): the signed solve in Gram form; off = byte-identical.
         # OFF for the whole CI1 counted run (switching it on there needs its own dated amendment)
@@ -516,8 +514,8 @@ class NGSNN:
         return out
 
     def _stop_reached(self, E, yc_norm):
-        """The train-RMSE stop. "absolute": RMSE < eps_tol (today's rule, unchanged). "a3" runs a3'
-        (opt-in; section 14 of the design note, A+B 2026-12-05 23:02Z): RMSE < eps_tol x min(1,
+        """The train-RMSE stop. "absolute": RMSE < eps_tol (the rule until section 15). "a3" runs a3'
+        (the standard; section 14 of the design note, A+B 2026-12-05 23:02Z): RMSE < eps_tol x min(1,
         sqrt(5 / m)) AND ||E|| / ||Y - colmean(Y)|| < eps_tol x 2.5 (= that share's value on a balanced
         5-class fit). A's reading, the same rule: today's absolute rule AND the share-of-energy bar AND
         the centred ratio. It never stops earlier than "absolute" at any m; at m >= 13 the share bar

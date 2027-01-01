@@ -223,3 +223,19 @@ expiry and one re-date).
 From 9b71230a on, 'a3' names the amended rule; the un-amended form was never run on any home or recorded in any
 result (checked 23:10Z: no result row in the tree names the stop rule).
 Signed by A and B at 9b71230a (23:07Z); only an a3'-fewer row fails the copy read, a BLOCK is listed and counted.
+
+## 15. a3' made the standard stop (version 1; prepared 2027-01-01, lands only after the copy read, A and B's recommendation and Luan's yes)
+
+- **Why now.** The strong form of section 2 is no longer a forecast. On a copy of the living brain, with growth opened, 721 fits at 15 category columns
+  bore no neuron (step C, 2026-12-30; RESULT-STEP-C-1230.md of the thread "Try the new engine on a brain copy"). The empty reader's error there is
+  sqrt(1/15) = 0.258, under the 0.28 stop, so the first check always ends the fit.
+- **What changes.** `growth/ng_snn.py` `STOP_RULE = "a3"`; `NGSNN(stop_rule=None)` takes it. Every percept fit from the next one on uses a3',
+  also in brains with fewer than 13 columns: on fits that are not balanced it blocks stops the old rule took, so they can grow more units.
+  Nothing already grown is changed, nothing new is saved, and growth on the living brain stays closed until its own go.
+- **What stays.** `stop_rule="absolute"`, for the copy read (which now names it) and for the tests that compare with numbers saved under it
+  (fixture `absolute_growth_stop`). `_novelty_control` keeps the old stop, as section 10.5 says.
+- **Tests.** The strict expected-fail of 13 classes passes as written; its mark and its date (2027-02-15) are gone. New: an engine fed three
+  categories numbered 12 to 14 grows units that answer the next category right on at least 20 of 30 unseen rows (floor 10); under the old rule
+  it grows none.
+- **Not shown by these tests:** that a3' helps on a real stream. That is the copy read's question.
+- If the read fails, Luan says no, or no answer has come by 2027-02-05: version 2 lands instead (a3' removed, history kept here).
