@@ -265,6 +265,7 @@ def test_planted_mutant_old_beta_judging_fails_the_sweep(monkeypatch):
     assert "corrected count differs from the pin" in red, red
 
 
+@pytest.mark.usefixtures("absolute_growth_stop")
 @pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_a_pair_corrected_at_refit_k_stays_correct_at_k1_and_k2(monkeypatch):
     """Multi-refit persistence: once a refit answers an archived pair correctly, the next two refits
