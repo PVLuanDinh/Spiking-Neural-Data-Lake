@@ -223,3 +223,11 @@ expiry and one re-date).
 From 9b71230a on, 'a3' names the amended rule; the un-amended form was never run on any home or recorded in any
 result (checked 23:10Z: no result row in the tree names the stop rule).
 Signed by A and B at 9b71230a (23:07Z); only an a3'-fewer row fails the copy read, a BLOCK is listed and counted.
+
+## 16. a3' removed (version 2; prepared 2027-01-01, lands only if the copy read fails, Luan says no, or no answer has come by 2027-02-05)
+
+- The option `stop_rule` and its rule are gone from `growth/ng_snn.py`, and the copy read's tool is deleted. The history is this note and git.
+- The strict expected-fail and its date (2027-02-15) are replaced by a plain test of the limit: **from 13 category columns on, no fit grows a unit.**
+  The living brain's newest growth record has 15 columns, so its percept grower can't grow while this stands.
+- The constant-unit fault of 10.3 stays too, pinned by a plain test.
+- No third date. Opening growth on the living brain would need a new repair first, with its own design.
