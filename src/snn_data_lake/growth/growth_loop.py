@@ -1415,12 +1415,34 @@ G10_BOARD_CLAIM = {
 }
 
 
+#: DATED 2026-12-28 (g9-seed-block-PROPOSAL-1224.md, signed by reviewers A, B, C and D): G9's test seeds,
+#: every 64th number. Batch b's positions are drawn from seed + b, so 64 batches reach no other G9 seed.
+#: For test brains only: a live brain must be free to pass 64 batches. Accepted only where a caller names it.
+G9_BLOCK, G9_SPACING = (672000, 736000), 64
+G9_BOARD_CLAIM = {  # the block is reserved; each run claims its own listed seeds in it
+    "file": "memory/archive/sndl-board-live/SEEDS.md",
+    "line": 227,
+    "date": "2026-12-24",
+    "sha256": "31ecd126ee9f039c11d555783a4240b8454c4411bbc98f9700230c5094036e1e",  # 2026-12-27, 259 lines
+}
+
+
+class SeedBlockSpent(ValueError):
+    """A G9 brain asked for a batch past its seed's own 64 numbers. The run is void, not unsolved."""
+
+
 def seed_block(allowed_block=SEED_BLOCK):
-    """The [lo, hi) block a seed guard checks: G3's, or G10's run block, by name. Anything else is
-    refused (the join contrast's block 772000-772063 closed unspent, 2026-12-23)."""
-    if allowed_block not in (SEED_BLOCK, G10_RUN_BLOCK):
+    """The [lo, hi) block a seed guard checks: G3's, or G10's run block or G9's, by name. Anything else
+    is refused (the join contrast's block 772000-772063 closed unspent, 2026-12-23)."""
+    if allowed_block not in (SEED_BLOCK, G10_RUN_BLOCK, G9_BLOCK):
         raise ValueError(f"REFUSED: {allowed_block!r} is not a registered seed block")
     return allowed_block
+
+
+def check_spacing(seed, allowed_block):
+    """Refuse a seed of G9's block that is off its spacing; every other block uses each number."""
+    if allowed_block == G9_BLOCK and (seed - G9_BLOCK[0]) % G9_SPACING:
+        raise ValueError(f"REFUSED: seed {seed} is not on G9's spacing (every {G9_SPACING}th)")
 
 
 def candidate_stream_key(seed, problem_id, ordinal):
@@ -1753,17 +1775,21 @@ def make_admission(
     never leaves the block (a default 0 + batch 300 once reached a protected seed). With `per_problem_ledger`
     (G10 N39 B4) the offset is the problem's own batch ordinal on that ledger instead of the ledger-global
     batch id, so one admission seed gives one stream on any two ledgers (N37.2's common random numbers); the
-    default keeps the global offset."""
+    default keeps the global offset. In G9's block a number of 64 or more, whichever count it comes
+    from, would reach the next seed's positions: `SeedBlockSpent`, before any birth row."""
     if allowed_block == G10_RUN_BLOCK:  # N39 B2 (lens A): run seeds boot; admission seeds never
         raise ValueError("REFUSED: the admission seed stays in SEED_BLOCK, never the G10 run block")
     lo, hi = seed_block(allowed_block)
     if isinstance(seed, bool) or not isinstance(seed, int) or not lo <= seed < hi:
         raise ValueError(f"seed {seed!r} is outside the allowed block {lo}-{hi - 1}")
+    check_spacing(seed, allowed_block)
 
     def offset(problem_id, batch_id):
-        if per_problem_ledger is None:
-            return batch_id
-        return per_problem_ledger.problem_batches(problem_id)
+        if per_problem_ledger is not None:
+            batch_id = per_problem_ledger.problem_batches(problem_id)
+        if allowed_block == G9_BLOCK and batch_id >= G9_SPACING:
+            raise SeedBlockSpent(f"G9_BLOCK_BATCH: {batch_id} added to seed {seed} ({problem_id})")
+        return batch_id
 
     def admission(units, problem_id, batch_id, *, resolve_problem, known_unit):
         labels = place_labeled(
@@ -2744,6 +2770,7 @@ class CanonicalGrowthAdapter:
                 f"canonical seed must be an exact int in its seed block {lo}-{hi - 1} "
                 "(SEED_BLOCK unless a named block is passed)"
             )
+        check_spacing(seed, allowed_block)
 
         from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
         from snn_data_lake.readout import _IXN_INTENTS

@@ -6,7 +6,7 @@ Constructed arms on make_brain's nondeciding fixture seed 0; no campaign seed is
 import pytest
 import test_module_home_isolation
 from test_g9_posed_actor import _bind, _episode, _teach
-from test_r2_replay_hydration import _private_brain
+from test_r2_replay_hydration import _close_for_restart, _private_brain
 
 _post_test_homes = test_module_home_isolation.post_test_homes
 
@@ -70,6 +70,40 @@ def test_a_fresh_pool_never_passes_the_pool_check():
         # first boot of an empty lake: the pool was built from the seed, not restored
         assert brain._reservoir_restore_note is not None
         assert eret_pool_void(pool_binding(brain), brain).startswith("E_RET_VOID_POOL")
+
+
+@pytest.mark.pool  # restarts a real brain
+@pytest.mark.parametrize("change", ["one value", "two rows exchanged"])
+def test_an_input_row_changed_across_a_restart_voids_the_read(change):
+    """Reviewer C, 2026-12-28: `params_fingerprint` leaves the input rows out."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.instruments import g9_recut_run as g9
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        g9._save(brain)
+        saved, bound = g9.pool_binding(brain), g9.state_binding(brain)
+        _close_for_restart(brain)
+        again = make_brain(seed=0, persist=True)
+        try:
+            assert g9.eret_pool_void(saved, again) is None and g9.state_binding(again) == bound
+            pools = again.reservoir, *(a.reader.drive._pool for a in again._g9_actors.values())
+            for pool in pools:
+                before, rows = pool.w_in, pool.w_in.copy()
+                if change == "one value":
+                    rows[3, 0] += 1.0
+                else:
+                    rows[[3, 4]] = rows[[4, 3]]
+                assert (rows != before).any()
+                pool.w_in = rows
+                assert g9.state_binding(again) != bound
+                if pool is again.reservoir:
+                    assert g9.eret_pool_void(saved, again).startswith("E_RET_VOID_POOL")
+                pool.w_in = before
+            assert g9.state_binding(again) == bound
+        finally:
+            again.close()
 
 
 def test_unregistered_seed_and_bad_order_refuse_before_any_brain():
