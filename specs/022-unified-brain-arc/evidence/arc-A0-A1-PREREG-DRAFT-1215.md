@@ -639,3 +639,24 @@ joins no unit. The hold stands: this batch does not change how the engine reads 
 covers this too. Merged build (cloud): gate on seed 5, L0 103 of 103, L1 PASS at epoch 11
 (`arc-a0a1-dev-1222/gate-seed5-main-6e7491058.jsonl`); the same four test groups as section 28 pass (move gate 436).
 No A-read was made.
+
+## 37. Dated note 2027-01-01: grid method re-pin at main f9fccb6de (to landing batch 31)
+
+**Re-pin, a code change.** `Brain.answer_grid_task`'s source hash is now
+8f76ab2938a463ea56926aa9e43c6077a8721d2e09445646d088c7665d40cc09. The method now takes its reservoir copy from
+`Brain._grid_pool()`, which refuses a brain on the slow quarter and otherwise returns the same deep copy as before.
+The method hash does not cover `_grid_pool` itself. `grid_answer.py`, all five gate drivers and the `i.S0C0` episode
+hash are unchanged, and no file under `reservoir/` moved. Git reported no conflict on this merge, so the pin has to be
+checked after each landing, not only when a conflict is reported.
+
+**Checks** (merged build, cloud): gate on seed 5, L0 103 of 103, L1 PASS at epoch 11
+(`arc-a0a1-dev-1222/gate-seed5-main-f9fccb6de.jsonl`); the same four test groups as section 28 pass (move gate 436).
+Two A0 DEV reads on seed 5 (ledger rows appended): reservoir 6 of 8, phi 4 of 8, with attempts, confidence and passes
+equal to the section 25 reads on every task. One seed, A0 only. No A1 read was made.
+
+**The hold stands.** The helper adds a refusal; it does not change how the engine reads grids.
+
+**Review of sections 28 to 36.** One combined A+B read by a helper of this thread (2027-01-01, static checks only):
+confirmed, with one omission. Section 34 should also name `reservoir/criticality_regulator.py`, which gained
+`state_dict` and `load_state_dict`. The same read found the code change recorded here. Owed before a counted read: an
+A+B read of this section.
