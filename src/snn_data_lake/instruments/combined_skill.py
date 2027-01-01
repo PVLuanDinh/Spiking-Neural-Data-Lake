@@ -4,7 +4,8 @@ When the answers of exactly one pair of solved problems explain every lesson of 
 the group of neurons that hears those two answers (growth/pairs_group.py) and not new neurons that hear words.
 Order: the pair is looked for, the group is tried beside the brain on hand-placed neurons, and only a try that
 passes the new problem's exam is born, taught the same lessons, examined again, marked and called solved. So a
-failed try leaves one row and no neuron, and the problem is grown as before.
+failed try leaves one row and no neuron, and the problem is grown as before. One that failed on part of the lessons
+(`Picker(apart=48)`) is made once more when the problem has all of them.
 
 A counting program finds the pair, not the neurons: say so in every claim. Practice rules used here: 25 rounds
 of lessons once, at most 2 exam texts wrong (old-answers-PRACTICE-PLAN-1227-r2.md, signed by A and B).
@@ -32,14 +33,26 @@ FOUND_KIND = own_lessons.STEPS_KIND  # the steps to learn first (`hidden_step`),
 
 def pair_of(said, labels):
     """The one pair of `said` ({problem: its answers to the lessons}) that explains all `labels`, or None:
-    no case of two answers has two labels, no other pair is left, and all four cases were seen."""
-    left = []
-    for pair in itertools.combinations(sorted(said), 2):
-        table = {}
-        cases = zip(*(said[p] for p in pair), strict=True)
-        if all(table.setdefault(c, y) == y for c, y in zip(cases, labels, strict=True)):
-            left.append((pair, len(table)))
-    return left[0][0] if len(left) == 1 and left[0][1] == 4 else None
+    no case of two answers has two labels, no other pair is left, and all four cases were seen. Of old problems that
+    answer every lesson alike only the first counts. One that explains all labels alone goes with the first
+    other that shows all four cases: nothing is grown for what the brain knows (dated 2026-12-29)."""
+    old, left = {}, []
+    for p in sorted(said):
+        old.setdefault(tuple(said[p]), p)
+    for one, two in itertools.combinations(old, 2):
+        if cases := _explains(zip(one, two, strict=True), labels):
+            left.append(((old[one], old[two]), cases))
+    full = [pair for pair, cases in left if cases == 4]
+    if alone := [p for heard, p in old.items() if _explains(heard, labels) == len({*labels})]:
+        return next((pair for pair in full if alone[0] in pair), None)
+    return full[0] if len(left) == len(full) == 1 else None
+
+
+def _explains(cases, labels):
+    """How many cases there are, when none of them has two labels."""
+    table = {}
+    fits = all(table.setdefault(c, y) == y for c, y in zip(cases, labels, strict=True))
+    return fits and len(table)
 
 
 def _bare(text):
@@ -158,6 +171,27 @@ def recipes(brain):
     ]
 
 
+def late(ledger, steps):
+    """Which of `steps` are a second try: the same step was missed before in another slot, and both are asked the
+    same exam texts. Said wherever such a step is used (reviewer B, 2026-12-30)."""
+    opened = {p: n for n, p in enumerate(ledger.problem_ids())}
+    # ever, not now: a fresh budget sets a missed problem back to OPEN (reviewer D)
+    ended = lambda p: {r["state"] for r in ledger._problem_rows(p) if r["op"] == "state"}  # noqa: E731
+    missed = [
+        p
+        for p in opened
+        if ended(p) - {"SOLVED", "OPEN"}
+        and p not in own_lessons.OWN  # their names don't say the rule
+    ]
+    rule = lambda step: step.split(".")[2:]  # noqa: E731
+    out = []
+    for step in steps or ():
+        before = opened.get(step, len(opened))  # one that was missed after it says nothing about it
+        if any(opened[m] < before and rule(m) == rule(step) for m in missed):
+            out.append(step)
+    return {"second_try": out} if out else {}
+
+
 def _look(brain, problem_id, seed):
     """Try a group for `problem_id`. The row that says what was found: a BUILD_KIND one, with the group's start,
     when it is worth building."""
@@ -173,6 +207,7 @@ def _look(brain, problem_id, seed):
         "parts": parts and list(parts),
         "lessons": len(right),
         "wrong": wrong,
+        **late(brain.grower.ledger, parts),
     }
     if start and wrong <= WRONG:  # one row, so no stop can lose a passed try
         row |= {"kind": BUILD_KIND, "start": start}
@@ -236,6 +271,8 @@ def begun(ledger):
 
 def combine(brain, problem_id, seed):
     """Build the group for `problem_id`, or finish one. False: there is none to build, grow as before."""
+    from snn_data_lake.instruments.shared_home import old_whole
+
     ledger = brain.grower.ledger
     rows = [r for r in ledger.events() if r.get("problem_id") == problem_id]
     if problem_id in ledger.problem_ids() and (
@@ -244,13 +281,21 @@ def combine(brain, problem_id, seed):
         return False
     looks = [r for r in rows if r.get("kind") in (TRY_KIND, BUILD_KIND, FOUND_KIND)]
     look = looks[-1] if looks else None
-    if look is None or (
-        look["kind"] == FOUND_KIND
-        and look["steps"]
-        and all(p in brain._g9_actors and ledger.ledger(p).state == "SOLVED" for p in look["steps"])
+    if (
+        look is None
+        or (
+            look["kind"] == FOUND_KIND
+            and look["steps"]
+            and all(
+                p in brain._g9_actors and ledger.ledger(p).state == "SOLVED" for p in look["steps"]
+            )
+        )
+        # it failed on fewer lessons than the problem has now: once more before it is grown whole
+        or (look["kind"] == TRY_KIND and look["lessons"] < len(_first(problem_id, seed)))
     ):
         if brain.grower.solo_refusal(brain, problem_id):  # growth refuses it by name
             return False
+        old_whole(brain, recipes(brain))  # the look asks them, and its row is final (D 2026-12-29)
         look = _look(brain, problem_id, seed)
     if look["kind"] != BUILD_KIND:
         return False

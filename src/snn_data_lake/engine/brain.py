@@ -126,6 +126,8 @@ REFUSED_PREFIX = f"{PROTOTYPES_STATE.removesuffix('.json')}.refused."
 GROWER_KWARGS = frozenset({"l_max", "prune", "presize", "task_scope", "scoped_refit"})
 
 RESERVOIR_STATE = "reservoir_pool.json"
+#: G5: the mark a home made with the slow quarter carries from its birth (`_slow_quarter_home`)
+SLOW_QUARTER_STATE = "slow_quarter.json"
 #: CI-IN (T128): the input map's record (sensorimotor/eprop_shd.EncoderInput.record()), written
 #: only by a brain built with one; a default brain neither writes nor needs it.
 INPUT_MAP_STATE = "ci_in_input_map.json"
@@ -176,6 +178,10 @@ def reservoir_recording_seed(brain_seed):
     return RESERVOIR_SEED_BASE + brain_seed
 
 
+#: G5: the one mix read against today's pool (signed MET 2026-12-29, PR 311): a quarter of the units leak at 0.99
+SLOW_QUARTER = {"frac": 0.25, "decay": 0.99}
+
+
 def make_reservoir(seed, n=None, neuron_models=None, *, slow_units=None):
     """The brain's one liquid reservoir pool (P4d, D14): Part D's tuned g1 LSM through the one pool
     factory the posed-problem readers use, form "carried", window 0, recording seed
@@ -185,10 +191,8 @@ def make_reservoir(seed, n=None, neuron_models=None, *, slow_units=None):
     the K pool).
     `slow_units` (G5 leak-mix row, 2026-12-21): None (the live brain's, unchanged), or
     {"frac", "decay"}: SLOW_RULE's units run at `decay` instead of lambda. Live use is a separate
-    decision. P3 DISPOSITION (reviewer C, PR 150 F1, 2026-12-21): dormant, reached by tests only
-    (no src caller passes slow_units; red test_no_src_caller_passes_slow_units_while_the_path_is_
-    dormant); trigger = the G5 live-pool leak-mix row's instrument becomes the first src caller
-    (PR 25 sec 9.7); expires 2027-02-28 (was 2026-12-31; A+B 2026-12-23)."""
+    decision. The one src caller is a Brain made with `slow_quarter=True` (SLOW_QUARTER; red
+    test_the_only_src_caller_of_slow_units_is_the_brains_switch), which holds the expiry."""
     from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
     from snn_data_lake.reservoir.recurrent_pool import N_IN, N, make_pool
 
@@ -1122,9 +1126,17 @@ class Brain:
         class_vocab=None,
         night_practice=None,
         practice_live=False,
+        short_rows=False,
+        slow_quarter=False,
         web_chat=None,
     ):
         self._seed = int(seed)
+        # G5 slow quarter: SLOW_QUARTER for this brain's reservoir, or None (today's pool). Only for a home
+        # made new with it, read only by event.v3/vrls160, over at most 80 turns from rest (readout/
+        # posed_problem.py refuses the rest); the limits are those of the signed read, PR 311. P3 DISPOSITION, dated
+        # 2026-12-29: no live caller; owner = the G5 thread; expires 2027-02-28. Adopted = Luan's own yes
+        # for new brains; declined or lapsed = this argument and its refusals are removed.
+        self._slow_units = SLOW_QUARTER if slow_quarter else None
         # Called with this brain at the end of each night's first tick; None = no practice. The caller hands
         # it in (instruments/shared_home.py::night_practice), so the engine imports no instrument. P3
         # DISPOSITION, dated 2026-12-27: no live caller; owner = thread "Connect all built engine parts";
@@ -1144,6 +1156,10 @@ class Brain:
         # 2026-12-28: no live caller, and it opens nothing on the live home (every refusal there stands);
         # owner = thread "Make night practice safe for the live brain"; expires with `night_practice`.
         self._practice_live = bool(practice_live)
+        # `short_rows`: how this process WRITES posed lessons and reads (`posed_problem.short_row`). Both forms
+        # replay in every process; an older build refuses the short one. P3 DISPOSITION, dated 2026-12-29: no
+        # caller yet; owner = thread "Make night practice safe for the live brain"; on by default or gone by 2027-02-28.
+        self._short_rows = bool(short_rows)
         self._practice_worker = None  # the thread of the piece that runs now
         self._practice_total = 0  # live: what practice wrote in this home's life
         self._practice_waits = None  # live: why no piece starts now, though practice is not over
@@ -1277,6 +1293,7 @@ class Brain:
                 "MULTI_PROBLEM_PORT_LIVE: the multi-problem port is for scratch and instrument homes "
                 "only; live adoption is Luan's own yes"
             )
+        self._slow_quarter_home()
 
         # ---- the full live brain: PROVEN self-improve config ----
         # jepa=True is REQUIRED or the spiking curiosity yields no intrinsic reward.
@@ -1358,7 +1375,9 @@ class Brain:
                 # R2 flip owed (lens A, 2026-12-21): the lake's record is restored BEFORE the boot
                 # replay, so the posed actors restore (and their leaves replay) against THE
                 # reservoir as it was saved, joins and leaves included, not a fresh pool
-                self.reservoir = make_reservoir(self._seed, neuron_models=self._neuron_models)
+                self.reservoir = make_reservoir(
+                    self._seed, neuron_models=self._neuron_models, slow_units=self._slow_units
+                )
                 self._boot_reservoir()
                 self._r2_boot()
                 self._g9_refuse_live_feed_columns()
@@ -1662,7 +1681,9 @@ class Brain:
         # `_wake_tick` drives it with each wake percept; its output is NOT consumed yet (the
         # readout return is the next step).
         if not hasattr(self, "reservoir"):  # built and restored early when the R2 boot ran (F32)
-            self.reservoir = make_reservoir(self._seed, neuron_models=self._neuron_models)
+            self.reservoir = make_reservoir(
+                self._seed, neuron_models=self._neuron_models, slow_units=self._slow_units
+            )
             self._boot_reservoir()
         self._grid_held_note = self._restore_grid_held()  # GD: after the reservoir it is bound to
         # its encoder changes only through a journaled swap (growth/feed_readout.journal_swap)
@@ -7202,6 +7223,52 @@ class Brain:
             self._circadian_flush_failed += 1
             return False
 
+    def _slow_quarter_home(self):
+        """A home's reservoir has the slow quarter from its birth or never: a reader taught on one pool
+        answers wrongly on the other. Refused by name, before the boot writes anything. The home's own
+        mark says which it is, not the reservoir's record, which can be lost (reviewer D, PR 313); a
+        record that says slow refuses the plain boot too: the mark can be damaged (reviewers E, F)."""
+        if self._slow_units and self._g9_on_live_home():
+            raise RuntimeError(
+                "SLOW_QUARTER_LIVE: the slow quarter has no live caller yet; the first live use is Luan's"
+            )
+        if not self._persist:
+            return
+        from snn_data_lake.substrate.home import (
+            KnowledgeLog,
+            load_named_state,
+            load_state,
+            save_state,
+        )
+
+        if not self._slow_units:
+            for says_slow in (
+                lambda: load_named_state(SLOW_QUARTER_STATE) is not None,  # its bytes: never judged
+                lambda: "slow" in (load_state(RESERVOIR_STATE) or {}),
+            ):
+                try:
+                    slow = says_slow()
+                except Exception:
+                    continue  # one that can't be read: the other is asked, the restore steps name it
+                if slow:
+                    raise RuntimeError(
+                        "SLOW_QUARTER_HOME: this home was made with the slow quarter"
+                    )
+            return
+        if load_named_state(SLOW_QUARTER_STATE) is None:
+            if KnowledgeLog()._bin.count():
+                raise RuntimeError("SLOW_QUARTER_HOME: only a new, empty home can be made with it")
+            if not save_state(SLOW_QUARTER_STATE, SLOW_QUARTER):
+                raise RuntimeError("SLOW_QUARTER_HOME: the new home's mark did not save")
+
+    def _grid_pool(self):
+        """A copy of THE reservoir for the grid readers, which have no no-harm read on the slow quarter."""
+        from snn_data_lake.readout.grid_answer import GridRefused
+
+        if self._slow_units:
+            raise GridRefused("REFUSED: SLOW_QUARTER_READER: no grid reader on the slow quarter")
+        return copy.deepcopy(self.reservoir)
+
     def _boot_reservoir(self):
         """The reservoir's boot counters, then its lake record restored (`_restore_reservoir`)."""
         self._reservoir_ticks = 0  # wake percepts the pool took, carried across restarts
@@ -7270,6 +7337,10 @@ class Brain:
                 raise RuntimeError(
                     "RESERVOIR_CHANGE_LIVE: no reservoir join or leave on the live home yet"
                 )
+            if self._slow_units:
+                raise RuntimeError(
+                    "SLOW_QUARTER_JOIN: the slow quarter was read with no joined unit"
+                )
             if self._g9_trial is not None or not self._flush_interaction_learner():
                 raise RuntimeError("REFUSED: an open posed trial, or the checkpoint did not save")
             try:
@@ -7317,7 +7388,7 @@ class Brain:
             return "absent: fresh pool (the lake holds no reservoir record)"
         try:
             self.reservoir, self._reservoir_ticks = restore_reservoir(
-                rec, self._seed, neuron_models=self._neuron_models
+                rec, self._seed, neuron_models=self._neuron_models, slow_units=self._slow_units
             )
             # a replayed leave whose dropped-charge digest differs is logged, never refused
             # (AUTAPSE-DELAYS Decided (b)); it reaches state() here, not only the pool's memory
@@ -7423,8 +7494,6 @@ class Brain:
         arm under its prereg (ruling Dec 15 22:14Z, clean first, practised beside); for `augment`: a
         scorer arm pre-registered there. Either caller arrives under its own design and adds itself to
         the red. Expires 2027-02-28 (was 2026-12-31; A+B 2026-12-23): on lapse the unused keyword is removed, with history kept."""
-        import copy
-
         from snn_data_lake.readout.grid_answer import (
             SCORED,
             GridRefused,
@@ -7453,7 +7522,7 @@ class Brain:
             held = self._grid_held
             binding = self._grid_binding()
         results, frames = answer_grid_task(
-            copy.deepcopy(self.reservoir),
+            self._grid_pool(),
             demos,
             tests,
             arm,
@@ -7483,15 +7552,11 @@ class Brain:
         encoder swap) must call `rebind_grid_held(None)` itself, and `state()["grid_held_pending"]`
         counts what is still owed. Answering never calls it. Returns the report, kept at
         `state()["grid_held_rebind"]`; None when nothing is held."""
-        import copy
-
         from snn_data_lake.readout.grid_answer import rebind
 
         if self._grid_held is None:
             return None
-        report, frames = rebind(
-            self._grid_held, copy.deepcopy(self.reservoir), self._grid_binding(), limit
-        )
+        report, frames = rebind(self._grid_held, self._grid_pool(), self._grid_binding(), limit)
         self._grid_percepts += frames
         self._grid_held_rebind = report
         return report
@@ -7737,13 +7802,15 @@ class Brain:
         cache = getattr(self, "_g9_birth_cache", None)
         if cache is not None and cache[0] == key:
             return dict(cache[1])
-        records = {}
-        for row in store.events():
+        # a write that is no birth row (every lesson is one) adds its own rows only
+        mark, goes_on, rows = store.events_after(None if cache is None else cache[2])
+        records = dict(cache[1]) if goes_on else {}
+        for row in rows:
             if row.get("kind") == "unit" and row.get("origin") == "born":
                 uid = row.get("unit_id")
                 _need(type(uid) is int and uid not in records, "duplicate/malformed real birth")
                 records[uid] = row
-        self._g9_birth_cache = (key, records)
+        self._g9_birth_cache = (key, records, mark)
         return dict(records)
 
     @staticmethod
@@ -9730,8 +9797,8 @@ class Brain:
         carrier, units and connections stay as they are. It counts as lost, and the home for no measured claim, for
         good; `relearn_posed`, called by name, may still bring it back. No night or picker calls this, only the owner's
         line (readout/corrections.py). P3 disposition, dated 2026-12-29: never on the live home (ASIDE_LIVE); gone or
-        in use by 2027-02-28. Returns the `aside` row, for a group that broke by itself with what changed (`broke`,
-        which the row has only in words)."""
+        in use by 2027-02-28. Returns the `aside` row, with what changed (`broke`, which the row has only in words) for
+        one that is still here: a group that broke by itself, or a problem that lost answers its solve had."""
         from snn_data_lake.readout.posed_problem import _need, note_aside
 
         with self._r2_lock:
@@ -9751,12 +9818,15 @@ class Brain:
             )
             aside = self._aside_now()
             _need(problem_id not in aside, f"ASIDE_TWICE: {problem_id} is set aside already")
-            _need(
-                self._g9_population is not None,
-                "ASIDE_POPULATION: the shared units are missing, so no answer here can be checked",
-            )
             rows = self._posed_rows()
             solved = {v["problem_id"] for _, v in rows if v["op"] == "solved"}
+            _need(
+                self._g9_population is not None,
+                "ASIDE_POPULATION: the shared units are missing, so no answer here can be checked"
+                if solved - {problem_id}
+                else f"ASIDE_ALONE: {problem_id} is the only problem solved here, and no other shares its units "
+                "yet: bring back the home from its last good save, or start a new one",
+            )
             live = self._g9_actors.get(problem_id)
             broke = None
             if live is None:
@@ -9777,15 +9847,20 @@ class Brain:
             _need(not groups, f"ASIDE_GROUP: {groups} still hear {problem_id}; they come first")
             if live is None:
                 last = self._aside_tried(problem_id, rows)
-            else:  # a group whose reader is here: its part is not, or it broke
+            else:  # its reader is here: it lost answers, or it is a group that broke or whose part is not
                 comp = self._relearn_parts(problem_id, rows)[0] or {"parts": ()}
                 parts = [p for p in comp["parts"] if p in self._g9_refused]
-                if comp["parts"] and not parts and "web" not in comp:  # a web group is corrected
+                if not comp["parts"]:
+                    if gone := self._answers_gone(problem_id):
+                        broke = {"changed": gone, "shown": [], "parts": {}}
+                elif not parts and "web" not in comp:  # a web group is corrected
                     broke = self._aside_broken(problem_id)
                 _need(parts or broke, f"ASIDE_NOT_REFUSED: {problem_id} is not lost")
                 if parts:
                     tried = [self._aside_tried(p, rows) for p in parts]
                     last = f"PART_LOST: {parts}: {'; '.join(tried)}" if all(tried) else None
+                elif not comp["parts"]:
+                    last = f"ANSWERS_LOST: its saved texts {broke['changed']} are no longer right"
                 else:
                     held = {None: "has no record of its solve", (): "keeps its saved answers"}
                     last = (
@@ -9823,9 +9898,6 @@ class Brain:
         {part: the saved texts that its solve had right and that are lost, None without a record of it}}."""
         from itertools import islice
 
-        from snn_data_lake.growth.growth_loop import held_items
-        from snn_data_lake.readout.taught_problems import growth_problem
-
         group = self._g9_actors[problem_id]
         mark = (group.factory.get("composite_solved") or {}).get("probe")
         if mark is None:
@@ -9839,17 +9911,25 @@ class Brain:
             return None
         few, texts = changed[:3], group.first_round()
         said = list(islice(self._g9_parts_say(problem_id, self._g9_actors, len(was)), few[-1] + 1))
-        had = {} if self.grower is None else self.grower._solve_snapshots()
-        parts = {}
-        for p in group.factory["composite"]["parts"]:
-            if p not in had:
-                parts[p] = None
-                continue
-            own = held_items(self, growth_problem(p), self._g9_actors[p].factory["seed"])
-            both = enumerate(zip(had[p], own, strict=True))
-            parts[p] = tuple(k for k, (x, y) in both if x and not y)
+        parts = {p: self._answers_gone(p) for p in group.factory["composite"]["parts"]}
+        parts = {p: None if gone is None else tuple(gone) for p, gone in parts.items()}
         shown = [(" / ".join(t.text for t in texts[k]), said[k], was[k], now[k]) for k in few]
         return {"changed": changed, "shown": shown, "parts": parts}
+
+    def _answers_gone(self, problem_id):
+        """The saved texts of a live problem that its solve had right and that are wrong now; None without a record
+        of that solve."""
+        from snn_data_lake.growth.growth_loop import held_items
+        from snn_data_lake.readout.taught_problems import growth_problem
+
+        had = {} if self.grower is None else self.grower._solve_snapshots()
+        if problem_id not in had:
+            return None
+        now = held_items(
+            self, growth_problem(problem_id), self._g9_actors[problem_id].factory["seed"]
+        )
+        both = enumerate(zip(had[problem_id], now, strict=True))
+        return [k for k, (x, y) in both if x and not y]
 
     def _aside_tried(self, problem_id, rows):
         """Why the refused `problem_id` can't be learned again on today's units and code: its name before any
@@ -10139,13 +10219,13 @@ class Brain:
                 for p, episode in zip(factory["composite"]["parts"], episodes, strict=True)
             ]
 
-    def _g9_composite_retire_check(self, cid, copies, probes=None):
+    def _g9_composite_retire_check(self, cid, copies, probes=None, rest=False):
         """Ruling F (A+B fold 2026-12-06 21:46Z, R-PART-CHANGE), the one judge of a SOLVED composite
         inside a retire (T131 2026-12-21, lenses C+D): its probe with `copies` in place of the live
         actors, against the UNION of its solve baseline (the probe on its solve row) and its live
         probe. Returns (items, refusal): refusal None when nothing changed, else (reason, fields)
         for the retire's `retire_refused` row. `probes`: (live, with `copies`), already read by the
-        limited check."""
+        limited check. `rest`: as in `_g9_composite_probe`."""
         q = self._g9_actors[cid]
         missing = [p for p in q.factory["composite"]["parts"] if p not in self._g9_actors]
         if missing:  # a part refused at restore: no probe can be read (lens D on d0fc2e477)
@@ -10155,8 +10235,8 @@ class Brain:
             return 0, ("no solve baseline", {"composite": cid})
         # first of all: a web group on another list of lessons than its mark's refuses here by name
         if probes is None:
-            before = self._g9_composite_probe(cid, {})
-            after = self._g9_composite_probe(cid, copies) if copies else before
+            before = self._g9_composite_probe(cid, {}, rest)
+            after = self._g9_composite_probe(cid, copies, rest) if copies else before
         else:
             before, after = probes
         # a corrected rule is what this group is held to from then on, not what its mark recorded
@@ -10181,19 +10261,24 @@ class Brain:
             return len(base), ("composite held items changed", fields)
         return len(base), None
 
-    def _g9_composite_probe(self, problem_id, copies):
+    def _g9_composite_probe(self, problem_id, copies, rest=False):
         """R-PART-CHANGE's composite held check: the composite's cold held answers on a fixed probe set
         (each episode of its first teach epoch at its seed, with what its parts say there,
         `_g9_parts_say`), with `copies` (staged part actors) in place of the live ones. Answers,
-        not correctness: any change counts. No event, no journal row."""
+        not correctness: any change counts. No event, no journal row. `rest`: practice in pieces may
+        stop after each text. Only for a look before any trial."""
+        from snn_data_lake.growth.growth_loop import practice_rest
+
         actors = {**self._g9_actors, **copies}
         q = actors[problem_id]
         q_epoch = q.first_round()
         said = self._g9_parts_say(problem_id, actors, len(q_epoch))
-        return tuple(
-            q.read_held([[t.text, t.role, None] for t in ep], parts=parts)
-            for ep, parts in zip(q_epoch, said, strict=True)
-        )
+        answers = []
+        for ep, parts in zip(q_epoch, said, strict=True):
+            answers.append(q.read_held([[t.text, t.role, None] for t in ep], parts=parts))
+            if rest:
+                practice_rest(self)
+        return tuple(answers)
 
     def saved_reads_on(self):
         """The check of saved answers reads only what a change can touch (readout/saved_reads.py; row G11
@@ -10942,7 +11027,7 @@ class Brain:
             # T131 event reader (design r1 2026-12-15): dormant until its pre-data line passes
             _need(
                 not self._g9_on_live_home(),
-                "READER_CODE_LIVE: reader_code (event.v1/raw, event.v2/ticks2/ticks4, event.v3/vrls160) has no live caller "
+                "READER_CODE_LIVE: reader_code (event.v1/raw, event.v2/ticks2, event.v3/vrls160) has no live caller "
                 "yet (dormant landing; the pre-data line in design r1 comes first)",
             )
         if mode == "live":
@@ -10982,6 +11067,8 @@ class Brain:
                 "READER_RULE_DORMANT: label_margin_v1 has no live caller yet (dormant landing; the "
                 "first live use is Luan's)",
             )
+        if self._short_rows:
+            value = posed_problem.short_row(value)
         source = posed_source(value)  # pure primitive validation, no feature extraction/RNG
         pid, op = value["problem_id"], value["op"]
         if op == "bind":
@@ -11698,8 +11785,14 @@ class Brain:
         """WIRING-NOTE-r2 step 1 (A+B 2026-12-27): the training core teaches these lessons, the open
         trial's next ones, in place of the trial door. None, or why the engine must teach them; then
         nothing has changed. The commit teaches them again, a discard through `_g9_trial_recheck`.
-        Without `repeat` (v3, STEP-3) the commit is the core's too, unless the band was met with units."""
-        from snn_data_lake.readout.posed_problem import PosedRefused, _need, posed_source
+        Without `repeat` (v3, STEP-3) the commit is the core's too, unless the band was met and the
+        reader hears a unit (B 2026-12-30)."""
+        from snn_data_lake.readout.posed_problem import (
+            PosedRefused,
+            _need,
+            posed_source,
+            short_row,
+        )
         from snn_data_lake.training import many_brains
 
         with self._r2_lock:
@@ -11737,7 +11830,8 @@ class Brain:
                     _need(value["op"] == "teach" and value["problem_id"] == pid, "not its lesson")
                     _need(all(value["neuron_mask"]) and all(value["return_mask"]), "a partial mask")
                     _need(not value["return_neutered"], "a neutered return")
-                    sources[lessons[-1]], checked[lessons[-1]] = posed_source(value), value
+                    row = short_row(value) if self._short_rows else value
+                    sources[lessons[-1]], checked[lessons[-1]] = posed_source(row), value
                     actor.validate_effect(value)
                 done = many_brains.attempt(actor, lessons)
                 _need(state() == before, "the chat learner or the pool moved")
@@ -11756,7 +11850,8 @@ class Brain:
             finally:
                 self._g9_actors, self._g9_population = saved
             trial["core"] = (first, *start)
-            if not (repeat or actor.reader.learner._g9_reader_clipped and actor.units):
+            heard = any(s is None or pid in s for s in actor.population.unit_scopes())
+            if not (repeat or actor.reader.learner._g9_reader_clipped and heard):
                 trial["core_commits"] = (lessons, done)
             trial["ops"] += [(sources[x], None) for x in lessons]
             return None
@@ -11810,7 +11905,12 @@ class Brain:
         latch, and all but a full machine carry the name G9_CORE_LIVE."""
         from snn_data_lake.growth.growth_loop import MACHINE_ERRNO
         from snn_data_lake.readout.interaction_learning import _event_order
-        from snn_data_lake.readout.posed_problem import PosedRefused, _need, posed_source
+        from snn_data_lake.readout.posed_problem import (
+            PosedRefused,
+            _need,
+            posed_source,
+            short_row,
+        )
         from snn_data_lake.training import many_brains
 
         with self._r2_lock:
@@ -11848,7 +11948,8 @@ class Brain:
                     _need(value["op"] == "teach" and value["problem_id"] == pid, "not its lesson")
                     _need(all(value["neuron_mask"]) and all(value["return_mask"]), "a partial mask")
                     _need(not value["return_neutered"], "a neutered return")
-                    sources[lessons[-1]], checked[lessons[-1]] = posed_source(value), value
+                    row = short_row(value) if self._short_rows else value
+                    sources[lessons[-1]], checked[lessons[-1]] = posed_source(row), value
                     actor.validate_effect(value)
                 done = many_brains.attempt(actor, lessons)
             except (many_brains.CoreRefused, PosedRefused) as exc:
@@ -12025,9 +12126,12 @@ class Brain:
             moved = self._g9_marked_groups_moved(trial["slice"], trial["actors"])
             return moved and ("trial", moved)  # growth ends the problem "refused" with this name
 
-    def _g9_marked_groups_moved(self, pids, copies):
+    def _g9_marked_groups_moved(self, pids, copies, rest=False):
         """Alpha route line (b): None when each solved composite among `pids` answers as before with
-        `copies` in place of the live actors, else what moved."""
+        `copies` in place of the live actors, else what moved. `rest`: practice in pieces may stop after each
+        text and each group. Only for a look before any trial."""
+        from snn_data_lake.growth.growth_loop import practice_rest
+
         groups = [
             p
             for p in pids
@@ -12044,12 +12148,16 @@ class Brain:
             if full:
                 self._g9_saved_group_digests(there, staged)
         for p in groups:
+            if rest and p not in self._g9_actors:  # set aside by the owner while this look rested
+                continue
             probes = None
             if p in live and p in staged:
                 probes = [tuple(answer for answer, _ in out[p]) for out in (live, staged)]
-            _, refusal = self._g9_composite_retire_check(p, copies, probes)
+            _, refusal = self._g9_composite_retire_check(p, copies, probes, rest)
             if refusal is not None:
                 return f"SOLVED_GROUP_MOVED: composite {p}: {refusal[0]} {refusal[1]}"
+            if rest:
+                practice_rest(self, long=True)
         return None
 
     def _g9_trial_discard(self):
@@ -12863,6 +12971,13 @@ class Brain:
                 )
                 self._g9_laid_aside = brackets.asides_to(staged._cursor)
                 staged_actors = self._g9_stage_registry(staged, brackets.grants_to(staged._cursor))
+                if refusals.get("bad_posed_source"):
+                    # hydrate below refuses such a home without a name: say the row's own reason
+                    from snn_data_lake.readout.posed_problem import posed_source
+                    from snn_data_lake.substrate.home import iter_episodes
+
+                    for row in iter_episodes(kinds=("posed_problem",)):
+                        posed_source(json.loads(row["source"]))
                 if bracket_error:
                     raise bracket_error[0]
                 self._g9_bracket_skip, open_brackets, _ = brackets.result()

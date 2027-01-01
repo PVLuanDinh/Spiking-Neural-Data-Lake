@@ -1,0 +1,30 @@
+"""One half of one seed of the D2 repeat with vrls160. usage: run.py.txt SEED cq.and|cq.null EPOCHS OUTFILE (PLAN-1228.md)"""
+import errno
+import json
+import os
+import sys
+
+from snn_data_lake.instruments import g5_part_d2 as d2
+
+
+def outside(exc):
+    """Full memory or no space left (A, 2026-12-28: no other OSError), also inside an exception group or behind another error (reviewers E and F)."""
+    if exc is None:
+        return False
+    inner = exc.exceptions if isinstance(exc, BaseExceptionGroup) else ()
+    full = isinstance(exc, MemoryError) or (isinstance(exc, OSError) and exc.errno == errno.ENOSPC)
+    return full or any(map(outside, (*inner, exc.__cause__, exc.__context__)))
+
+
+seed, pid, epochs, out = int(sys.argv[1]), sys.argv[2], int(sys.argv[3]), sys.argv[4]
+try:
+    rec = d2.compose_dev(seed, pid, reader_code=d2.VRLS_CODE, epochs=epochs)
+except Exception as exc:  # as cq_counted_seed: an error is this half's record
+    if outside(exc):  # a stop from outside: no record, so the half can run again
+        raise
+    rec = {"seed": seed, "problem_id": pid, "error": f"{type(exc).__name__}: {exc}"}
+rec["module_path"] = os.path.abspath(d2.__file__)
+rec["code_sha256"] = d2._file_sha()
+with open(out + ".part", "w", encoding="utf-8") as f:
+    json.dump(rec, f, sort_keys=True)
+os.replace(out + ".part", out)

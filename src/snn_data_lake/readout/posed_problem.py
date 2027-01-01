@@ -10,6 +10,7 @@ import hashlib
 import importlib
 import itertools
 import json
+import marshal
 import math
 import re
 from contextlib import contextmanager
@@ -169,16 +170,25 @@ OWNER_SCHEMA_V5 = "g9.part_d.owner.v5"
 READER_CODE_EVENT = "event.v1/raw"
 #: the order-carrying code (POSED-ORDER-CODE-DESIGN-R0-1215.md r1): ticks per read by code
 READER_CODE_TICKS = "event.v2/ticks2"
-READER_CODE_TICKS4 = "event.v2/ticks4"
 #: the online ridge read (ONLINE-RIDGE-READ-R1-DESIGN-1221.md r1): the pool's membrane v after the last turn;
 #: started at P = I/160 (VRLS160-DESIGN-1226.md). The start before it was named event.v3/vrls and is refused
 READER_CODE_VRLS = "event.v3/vrls160"
+#: the longest event on which the slow quarter was read without harm (one turn is one step; PR 311)
+SLOW_QUARTER_TURNS = 80
 READER_CODES = {
     READER_CODE_EVENT: 1,
     READER_CODE_TICKS: 2,
-    READER_CODE_TICKS4: 4,
     READER_CODE_VRLS: 1,
 }
+
+
+def _known_codes(code):
+    """The refusal's list of reader codes, and the one it got. ticks4 was deleted on 2026-12-29
+    (docs/handoff/readout-encoding/TICKS4-OUT-1229.md); only the build that saved such a home gives its answers back."""
+    gone = (
+        " (deleted; open this home with the build that saved it: its lessons stay in its journal)"
+    )
+    return f"only {sorted(READER_CODES)}, got {code}{gone if code == 'event.v2/ticks4' else ''}"
 
 
 def is_compose(problem_id):
@@ -212,14 +222,13 @@ def _reader_learner(labels, seed, code):
 
     if code is None:
         return cells._learner(labels, cells.PD_H, seed)
-    _need(code in READER_CODES, f"reader_code: only {sorted(READER_CODES)} are known")
-    from snn_data_lake.readout.event_code import EventCodeLearner, Tick4CodeLearner, TickCodeLearner
+    _need(code in READER_CODES, f"reader_code: {_known_codes(code)}")
+    from snn_data_lake.readout.event_code import EventCodeLearner, TickCodeLearner
     from snn_data_lake.readout.online_ridge import VrlsLearner
 
     cls = {
         READER_CODE_EVENT: EventCodeLearner,
         READER_CODE_TICKS: TickCodeLearner,
-        READER_CODE_TICKS4: Tick4CodeLearner,
         READER_CODE_VRLS: VrlsLearner,
     }[code]
     return cls(list(labels), cells.PD_H * READER_CODES[code], seed=seed)
@@ -723,6 +732,11 @@ class OwnedPartDReader:
         # a zero-argument provider of the brain's CURRENT pool (`_restore_reservoir` swaps the
         # object), so each episode's fork is taken from the live reservoir, not a stale one
         self.reservoir_of = reservoir_of
+        _need(
+            self.drive._pool.unit_decay is None or code == READER_CODE_VRLS,
+            f"SLOW_QUARTER_READER: {code or 'the rank reader'} has no no-harm read on the slow quarter; "
+            f"only {READER_CODE_VRLS} has one",
+        )
         _need(
             isinstance(self.drive._pool, (KernelLsmPool, LsmPool))
             and isinstance(self.drive._pool, KernelLsmPool),
@@ -1338,6 +1352,44 @@ def correct_teacher(teacher):
     )
 
 
+_BOUND = {}  # `_bind_checked`: sha256 of each bind value that passed, the last 256
+
+
+def _bind_checked(value):
+    """`posed_source` for a bind value, once for equal contents. Every trial and every admission copies
+    every actor of the brain, and the bind check writes the whole factory out as text for each copy. The
+    contents are hashed at every call, so a factory edited in place is checked again. The check rests on
+    the contents and on tables fixed in a process, but for one: `teach_cap` is held against the
+    problem's lessons as they are now, and a picker that narrows them (`Picker._narrow`) lowers it. A
+    copy made after that is not refused for its old cap. The door reads every bind row in full, and a
+    new process starts with nothing kept (reviewer D, 2026-12-29)."""
+    try:
+        # version 2: no references, so equal contents give equal bytes (an int, a float and a bool differ)
+        seen = hashlib.sha256(marshal.dumps(value, 2)).digest()
+    except ValueError:  # not plain values
+        seen = None
+    if seen is None or seen not in _BOUND:
+        posed_source(value)
+        if seen is not None:
+            _BOUND[seen] = None
+            if len(_BOUND) > 256:
+                _BOUND.pop(next(iter(_BOUND)), None)
+
+
+def short_row(value):
+    """A teach or read row whose return rows are all open names their number in place of one `true` for each
+    (the brain's switch `short_rows`). In a brain with 25 rules those lists were 4.35 of its 6.01 GB (2026-12-29)."""
+    mask = value.get("return_mask")
+    if type(mask) is not list or not mask or not all(m is True for m in mask):
+        return value
+    return {**value, "return_mask": len(mask)}
+
+
+def open_mask(mask):
+    """The return mask of a row in either form, as a list."""
+    return [True] * mask if type(mask) is int else mask
+
+
 def posed_source(value):
     """Strict canonical source JSON; no construction, feature extraction or draw."""
 
@@ -1507,7 +1559,7 @@ def posed_source(value):
                 and f.get("reader_teach", READER_TEACH_RULE) == READER_TEACH_RULE
                 and all(type(r) is dict and r.get("delay") == 0 for r in f["attachments"])
             ),
-            f"reader_code: only {sorted(READER_CODES)}, on a plain actor taught by the arm's own teach "
+            f"reader_code: {_known_codes(f.get('reader_code'))}; on a plain actor taught by the arm's own teach "
             f"or reader_teach {READER_TEACH_RULE} (band allowed; no teach_key, composite or other "
             "reader_teach: their rules read the rank code or were never probed) and return rows at "
             "delay 0 (the inert-return ruling's dated line)",
@@ -1761,12 +1813,12 @@ def posed_source(value):
             value["shifted_label"] is None or op == "teach" and type(value["shifted_label"]) is str,
             "shuffle identity",
         )
+        masks = [value["neuron_mask"], value["return_mask"]]
+        if type(masks[1]) is int and masks[1] > 0:  # `short_row`: that many, all open
+            masks.pop()
         need(
             type(value["return_neutered"]) is bool
-            and all(
-                type(m) is list and all(type(b) is bool for b in m)
-                for m in (value["neuron_mask"], value["return_mask"])
-            ),
+            and all(type(m) is list and all(type(b) is bool for b in m) for m in masks),
             "actual circuit masks",
         )
     elif op == "admit":
@@ -3505,7 +3557,7 @@ class PosedActor:
         from snn_data_lake.readout import _IXN_INTENTS
         from snn_data_lake.readout import taught_problems as tp
 
-        posed_source(
+        _bind_checked(
             {
                 "op": "bind",
                 "problem_id": factory["problem_id"],
@@ -4009,7 +4061,8 @@ class PosedActor:
             },
             "no owner/common-writer admitted-effect binding",
         )
-        return self.effect(value, event_id=event_id)
+        # the door ran `validate_effect` on this value and this actor just before: read the text once
+        return self.effect(value, event_id=event_id, percept_checked=True)
 
     def _arrivals(self, neutered, delivered):
         """The return arrivals this event's units read with."""
@@ -4048,7 +4101,7 @@ class PosedActor:
         except ValueError as e:
             _need(False, f"READER_CODE_PERCEPT: {e}")
 
-    def validate_effect(self, value):
+    def validate_effect(self, value, *, percept_checked=False):
         # distinct-from: gates/selfcheck_cache.py -- that reads source-file inputs; this is the
         # pure width/vocabulary refusal of a posed teach/read source against this actor.
         # The owner runs it BEFORE the common writer appends (a deterministic input error must
@@ -4059,7 +4112,11 @@ class PosedActor:
                 ("memory" in value) == any(u.cell for u in self.units),
                 "MEMORY_ROW: a row names its turns' digest exactly when a memory unit is there",
             )
-        if self.reader.code is not None and value["op"] in ("teach", "read"):
+        if (
+            self.reader.code is not None
+            and value["op"] in ("teach", "read")
+            and not percept_checked  # only `apply` says so: the same value, the same actor
+        ):
             self._event_percept_check(value)
         if value["op"] == "solved":
             # idempotent on the same line set; a different one never replaces it
@@ -4141,14 +4198,18 @@ class PosedActor:
             self.reader.solved is not None or self.reader.open_width_ok(),
             "G9_POOL_WIDTH_CHANGED: an open learner on a pool of another width (R2 held)",
         )
-        _need(
+        mask = value["return_mask"]
+        _need(  # a number is compared as it stands: a damaged row's could be too large to write out
             len(value["neuron_mask"]) == len(self.reader.learner.neurons)
-            and len(value["return_mask"]) == (0 if self.port is None else len(self.port.rows)),
+            and (mask if type(mask) is int else len(mask))
+            == (0 if self.port is None else len(self.port.rows)),
             "complete actual readout and return circuit masks",
         )
         if value["op"] == "teach" and self.picks_sets():
             _need(
-                not any(m and not o for m, o in zip(value["return_mask"], self.open_rows())),
+                not any(
+                    m and not o for m, o in zip(open_mask(value["return_mask"]), self.open_rows())
+                ),
                 "GRANT_FOREIGN_ROW: this reader's lessons open return rows of its own units only",
             )
         _need(
@@ -4215,6 +4276,11 @@ class PosedActor:
         from snn_data_lake.instruments import g5_readout_cells as cells
         from snn_data_lake.readout import inseparable_problem as ip
 
+        _need(
+            pool.unit_decay is None or len(turns) <= SLOW_QUARTER_TURNS,
+            f"SLOW_QUARTER_EVENT: {len(turns)} turns; the slow quarter is read over at most "
+            f"{SLOW_QUARTER_TURNS} from rest",
+        )
         units = self.units if units is None else units
         memory = MemoryCells(units)  # new cells: their state starts with the episode
         plain = [u for u in units if not u.cell] if memory.units else units
@@ -4506,7 +4572,7 @@ class PosedActor:
         self.units = tuple(new.get(u.unit_id, u) if u.unit_id in mine else u for u in self.units)
         self.out_stats = {labels[li]: [float(v[0]), v[1]] for li, v in sorted(stats.items())}
 
-    def effect(self, value, *, event_id):
+    def effect(self, value, *, event_id, percept_checked=False):
         """The router (cold teach r1 sec 10.2): a `teach_v: 2` teach runs its cold and warm passes;
         every other event goes to `_effect` unchanged. The owner path and replay call this."""
         if type(value) is dict and value.get("op") == "teach" and "teach_v" in value:
@@ -4517,7 +4583,7 @@ class PosedActor:
             return self._correct(value, event_id=event_id)
         if type(value) is dict and value.get("op") in RULE_OPS:
             return self._correct_rule(value, event_id=event_id)
-        return self._effect(value, event_id=event_id)
+        return self._effect(value, event_id=event_id, percept_checked=percept_checked)
 
     def consolidate_check(self):
         """Sleep install sec 2 conditions 1-2, by name: unsolved, plain, not installed, at its cap."""
@@ -4888,7 +4954,7 @@ class PosedActor:
             and self.reader.arm != "RSTDP_NOTUNE"
         )
 
-    def _effect(self, value, *, event_id):
+    def _effect(self, value, *, event_id, percept_checked=False):
         """One effect implementation; live caller admits first, boot caller validates full receipt."""
         posed_source(value)
         _need(event_id != self.last_event_id, "duplicate actor event")
@@ -4929,7 +4995,7 @@ class PosedActor:
             value["op"] in {"teach", "read"}, "bind/admit belongs to owner atomic registry staging"
         )
         self.return_neutered = value["return_neutered"]
-        self.validate_effect(value)
+        self.validate_effect(value, percept_checked=percept_checked)
         cold = None
         if value["op"] == "read" and value.get("read_v") == 2 and self.port is not None:
             # H: taught episodes carry return arrivals by design; a judged read is cold. It runs on
@@ -5107,10 +5173,10 @@ class PosedActor:
                 learn=value["op"] == "teach" and self.reader.arm != "RSTDP_NOTUNE",
                 eligible=tuple(
                     m and r["target"] not in self.population.frozen
-                    for m, r in zip(value["return_mask"], self.port.rows, strict=True)
+                    for m, r in zip(open_mask(value["return_mask"]), self.port.rows, strict=True)
                 )
                 if self.population.frozen
-                else tuple(value["return_mask"]),
+                else tuple(open_mask(value["return_mask"])),
                 neutered=neutered,
                 delivered=delivered,
                 per_event=self.factory.get("trace") == TRACE_PER_EVENT,

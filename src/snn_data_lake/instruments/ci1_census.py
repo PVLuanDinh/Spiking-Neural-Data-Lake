@@ -28,6 +28,9 @@ EXPECTED = {
     ("Brain.__init__", "_episodic"): 3,
     ("Brain.__init__", "buffer"): 1,
     ("Brain._append_learner_event", "save_episode"): 1,
+    # 2026-12-29 (PR 314): a boot already refused for a bad posed source walks its rows once more, only to
+    # name the reason; the row's text goes into the refusal, nothing reaches a store or the grower
+    ("Brain._r2_boot", "iter_episodes"): 1,
     ("Brain._restore_episodes", "_episode_consolidator"): 3,
     ("Brain._restore_episodes", "_episode_window"): 1,
     ("Brain._restore_episodes", "load_episodes"): 1,

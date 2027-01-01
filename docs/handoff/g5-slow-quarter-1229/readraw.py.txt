@@ -1,0 +1,26 @@
+import json, sys
+import numpy as np
+from rawlook import SEEDS
+rows = [json.load(open(f"rows/{s}.json")) for s in SEEDS]
+T1, bad, unsure, multi = 1.678, [], [], 0
+def share(w, n, r, k, part=None):
+    x = np.array([q[w][n][r][k] for q in rows]) / 64
+    return x.mean(1) if part is None else x[:, part]
+for n in rows[0]["today"]:
+    for r in rows[0]["today"][n]:
+        parts = [("lessons' words", 0), ("new words", 1)] if n == "mixed" else [("", None)]
+        for label, part in parts:
+            a, b = (share(w, n, r, "1600", part) for w in ("today", "quarter"))
+            a4, b4 = (share(w, n, r, "400", part) for w in ("today", "quarter"))
+            d = b - a
+            top = d.mean() + T1 * d.std(ddof=1) / len(d) ** 0.5
+            counts = a.mean() <= 0.375
+            same = n in ("order", "single")
+            multi += counts and not same
+            word = "same spikes" if same else "ok" if top <= 0.05 else "HARM" if d.mean() > 0.05 else "NOT RULED OUT"
+            if counts and word == "HARM": bad.append((n, r, label))
+            if counts and word == "NOT RULED OUT": unsure.append((n, r, label))
+            print(f"{n:18}{r:9}{label:15} 400: {a4.mean():.3f} -> {b4.mean():.3f}   1600: {a.mean():.3f} -> {b.mean():.3f}  worst {top:+.3f} {word}{'' if counts else ' (near guessing, not counted)'}")
+print("texts without a spike, all seeds:", {k: sum(q["silent"][k] for q in rows) for k in rows[0]["silent"]})
+print("counted multi-sentence problems:", multi)
+print("TELLS NOTHING" if multi < 2 else f"HARM {bad}" if bad else f"NOT RULED OUT {unsure}" if unsure else "NO HARM SEEN")

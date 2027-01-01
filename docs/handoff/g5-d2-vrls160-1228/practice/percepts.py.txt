@@ -1,0 +1,20 @@
+import sys,json,numpy as np
+from snn_data_lake.instruments import g5_part_d2 as d2
+from snn_data_lake.substrate import home
+from snn_data_lake.engine.brain import make_brain
+from snn_data_lake.readout import online_ridge as o
+s=int(sys.argv[1]); T=[];H=[]
+oi=o.VrlsLearner.interact
+def it(self,x,f,*a,**k):
+    T.append((list(x),f)); return oi(self,x,f,*a,**k)
+o.VrlsLearner.interact=it
+with home.throwaway_home():
+    home.require_isolated_home(); b=make_brain(seed=s,persist=True)
+    d2._pose_part(b,"ii.xor",s,epochs=2,reader_code="event.v3/vrls160")
+    od=o.VrlsLearner._label_drives
+    def ld(self,c): H.append(list(c)); return od(self,c)
+    o.VrlsLearner._label_drives=ld
+    a,l,m=d2._part_held(b,s,"ii.xor"); b.close()
+np.savez(f"/home/claude/crx/d2b/e{s}.npz",tx=np.array([t[0] for t in T]),ty=np.array([t[1] for t in T]),hx=np.array(H),hy=np.array(l),m=np.array(m))
+tx=np.array([t[0] for t in T]); hx=np.array(H)
+print(s,tx.shape,"distinct teach",len({r.tobytes() for r in tx}),"held",hx.shape,len({r.tobytes() for r in hx}),"held in teach",len({r.tobytes() for r in hx}&{r.tobytes() for r in tx}),"med",np.median(m))

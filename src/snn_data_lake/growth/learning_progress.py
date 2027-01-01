@@ -376,6 +376,17 @@ class GoalStore:
                 return [dict(r) for r in self._events]
         return [dict(r) for r in self._events]
 
+    def events_after(self, seen):
+        """(the mark for the next call, whether `seen` still holds, the copies of the rows after it). A
+        fold from zero makes a new list, so its rows all come again; None: all rows."""
+        with self._lock:
+            if self._owner:
+                self.catch_up()
+            rows = self._events
+            goes_on = seen is not None and seen[0] is rows
+            start = seen[1] if goes_on else 0
+            return (rows, len(rows)), goes_on, [dict(r) for r in rows[start:]]
+
     # distinct-from: growth/growth_loop.py -- Ledger._refuse_path refuses a lake PATH; this refuses
     #   goal-row WRITES on an owner-mode store (a cursor-folded store must not also fold in memory).
     def _refuse_owner_goal_write(self):

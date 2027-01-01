@@ -114,7 +114,7 @@ def test_a_stop_is_served_while_a_piece_runs_and_all_else_waits():
                 acts.submit("EMERGENCY_STOP") if stop == "queue" else turns.submit(
                     "STOP! emergency"
                 )
-                while not arm.stopped:
+                while not (arm.stopped and arm.latch_source):  # the arm steps once between the two
                     assert time.monotonic() - asked < 2
                     time.sleep(0.001)
                 assert brain.practice_busy() and arm.latch_source == "operator"

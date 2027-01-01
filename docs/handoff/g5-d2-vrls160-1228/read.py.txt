@@ -1,0 +1,145 @@
+"""Reads the D2 repeat once: the instrument's own block read (`read_cq_counted`), unchanged, over OUT/SEED_PROBLEM.json.
+usage: read.py.txt OUT | OUT --faults (halves that ended in an error and aren't accepted) | OUT --count (only how many seeds are READ: the reserve rule) | --selftest. PLAN-1228.md"""
+import json
+import os
+import sys
+
+from snn_data_lake.instruments import g5_part_d2 as d2
+
+ORDER = (9537, 9538, 9540, 9541, 9542, 9543, 9116, 9117, 9118, 9120, 9121, 9122, 9123)  # 8, then the reserve in this order
+EPOCHS = 2048  # 4 lessons each: 8,192 lessons a part
+
+
+def load(out, order=ORDER, epochs=EPOCHS):
+    """-> the seeds' records in ORDER, no gap allowed. Refuses a half that is missing or ran with other settings."""
+    recs = []
+    for i, s in enumerate(order):
+        have = [os.path.exists(f"{out}/{s}_{p}.json") for p in ("cq.and", "cq.null")]
+        if not any(have):
+            if i < 8 or any(os.path.exists(f"{out}/{t}_cq.and.json") for t in order[i:]):
+                raise SystemExit(f"REFUSED: seed {s} is missing")
+            break
+        if not all(have):
+            raise SystemExit(f"REFUSED: seed {s} has one half only")
+        rec = {"seed": s}
+        for key, p in (("and", "cq.and"), ("null", "cq.null")):
+            with open(f"{out}/{s}_{p}.json", encoding="utf-8") as f:
+                h = json.load(f)
+            if h["seed"] != s or h["problem_id"] != p:
+                raise SystemExit(f"REFUSED: {s} {p}: the record names {h['seed']} {h['problem_id']}")
+            if "error" not in h and (h["part_reader_code"], h["part_epochs"]) != (d2.VRLS_CODE, epochs):
+                raise SystemExit(f"REFUSED: {s} {p}: other reader or lesson count")
+            rec[key] = h
+        shas = {rec["and"]["code_sha256"], rec["null"]["code_sha256"]}
+        if len(shas) != 1:
+            raise SystemExit(f"REFUSED: seed {s}: its halves ran on different code")
+        rec["code_sha256"] = shas.pop()
+        recs.append(rec)
+    return recs
+
+
+def faults(out):
+    """-> {"SEED PROBLEM": text} of every half in OUT that ended in an error, a refusal or a void."""
+    bad = {}
+    for s in ORDER:
+        for p in ("cq.and", "cq.null"):
+            if os.path.exists(f"{out}/{s}_{p}.json"):
+                with open(f"{out}/{s}_{p}.json", encoding="utf-8") as f:
+                    h = json.load(f)
+                bad.update({f"{s} {p}": f"{e}: {h[e]}" for e in ("error", "refused", "void") if e in h})
+    return bad
+
+
+def beside(records, verdict):
+    """What A and B want beside the verdict (2026-12-28): the brains whose parts were released, both forms of the lead,
+    the lessons each part used, and whether a MET counts towards deleting ticks4 (at most one seed not READ)."""
+    ands = {r["seed"]: r["and"] for r in records}
+    unread = [s for s, a in ands.items() if not d2.cq_seed_read({"and": a})]
+    leads = {
+        f"{s} {p}": {"lead": v["median_margin"], "signed_form": v["signed_form_lead"], "lessons": a["parts"][p]["lessons"]}
+        for s, a in ands.items()
+        for p, v in a.get("part_release", {}).items()
+    }
+    freed = [a for a in ands.values() if len(a.get("part_release", {})) == 2 and all(v["passed"] for v in a["part_release"].values())]
+    others = [a for s, a in ands.items() if s not in (9520, 9521)]  # used once before, by another network (PLAN, Seeds): information only
+    return {
+        "met_without_9520_and_9521": f"{sum(a.get('verdict') == 'MET' for a in others)} of {len(others)} seeds",
+        "released_in": f"{len(freed)} of {len(ands)} brains",
+        "seeds_not_read": unread,
+        "leads": leads,
+        "under_0.05_in_signed_form": f"{sum(v['signed_form'] < 0.05 for v in leads.values())} of {len(leads)} parts",
+        "more_than_one_attempt": [k for k, v in leads.items() if v["lessons"] != 4 * EPOCHS],
+        "counts_for_deleting_ticks4": verdict == "MET" and len(unread) <= 1,
+    }
+
+
+def selftest():
+    import tempfile
+
+    def half(s, p, **kw):
+        return {"seed": s, "problem_id": p, "part_reader_code": d2.VRLS_CODE, "part_epochs": EPOCHS, "code_sha256": "a", **kw}
+
+    def plant(seeds, change=None):
+        d = tempfile.mkdtemp()
+        for s in seeds:
+            for p in ("cq.and", "cq.null"):
+                h = half(s, p)
+                if change and (s, p) == change[0]:
+                    h.update(change[1])
+                with open(f"{d}/{s}_{p}.json", "w") as f:
+                    json.dump(h, f)
+        return d
+
+    def refused(d):
+        try:
+            load(d)
+        except SystemExit as exc:
+            return str(exc).startswith("REFUSED")
+        return False
+
+    assert [r["seed"] for r in load(plant(ORDER[:8]))] == list(ORDER[:8])
+    assert len(load(plant(ORDER[:10]))) == 10
+    assert refused(plant(ORDER[:7])) and refused(plant((*ORDER[:8], ORDER[9])))
+    for bad in ({"part_epochs": 8}, {"part_reader_code": "event.v2/ticks4"}, {"code_sha256": "b"}, {"seed": 1}):
+        assert refused(plant(ORDER[:8], ((9540, "cq.null"), bad))), bad
+    d = plant(ORDER[:8], ((9540, "cq.null"), {"error": "X: y"}))
+    assert faults(d) == {"9540 cq.null": "error: X: y"} and faults(plant(ORDER[:8])) == {}
+
+    def seed(s, verdict="MET", lead=0.06, lessons=4 * EPOCHS):
+        rel = {p: {"passed": lead >= 0.05, "median_margin": lead, "signed_form_lead": lead / 2} for p in d2.Q_PARTS}
+        return {"seed": s, "and": {"verdict": verdict, "part_release": rel, "parts": {p: {"lessons": lessons} for p in d2.Q_PARTS}}}
+
+    good = [seed(s) for s in ORDER[:8]]
+    b = beside(good, "MET")
+    assert b["counts_for_deleting_ticks4"] and b["released_in"] == "8 of 8 brains" and b["under_0.05_in_signed_form"] == "16 of 16 parts"
+    assert b["met_without_9520_and_9521"] == "8 of 8 seeds"
+    miss = [seed(s, "NOT READ", 0.04) for s in ORDER[8:10]]
+    assert beside(good + miss[:1], "MET")["counts_for_deleting_ticks4"]
+    b = beside(good + miss, "MET")
+    assert not b["counts_for_deleting_ticks4"] and b["seeds_not_read"] == [9118, 9120] and b["released_in"] == "8 of 10 brains"
+    assert not beside(good, "NOT MET")["counts_for_deleting_ticks4"]
+    assert len(beside([seed(9537, lessons=8 * EPOCHS)], "MET")["more_than_one_attempt"]) == 2
+    assert all(d2.cq_tshuf_screen(s) for s in ORDER)
+    print("SELFTEST PASSED")
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "--selftest":
+        selftest()
+    elif "--faults" in sys.argv:
+        ok = f"{sys.argv[1]}/ACCEPTED.txt"
+        accepted = open(ok, encoding="utf-8").read().splitlines() if os.path.exists(ok) else []
+        bad = {k: v for k, v in faults(sys.argv[1]).items() if k not in accepted}
+        print("\n".join(f"{k}: {v}" for k, v in bad.items()))
+        sys.exit(1 if bad else 0)
+    else:
+        if "--count" not in sys.argv and not os.path.exists(f"{sys.argv[1]}/DONE"):
+            raise SystemExit("REFUSED: the run is not DONE")
+        records = load(sys.argv[1])
+        if "--count" in sys.argv:
+            print(sum(map(d2.cq_seed_read, records)))
+        else:
+            res = d2.read_cq_counted(records, d2._file_sha())
+            res["beside"] = beside(records, res["PD-R4"])
+            res["errors"] = faults(sys.argv[1])
+            print(json.dumps(res, indent=1, sort_keys=True, default=str))

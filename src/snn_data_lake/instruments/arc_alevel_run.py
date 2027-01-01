@@ -43,7 +43,7 @@ LEDGER = "specs/022-unified-brain-arc/evidence/arc-reads-ledger.jsonl"
 # inspect.getsource(Brain.answer_grid_task) (on main since 84ad400c0).
 PINNED_BLOB = "5ca6e978198aac6d4673e61b5f16e2130129a61d"  # re-pin prereg sec 25 (main 84ad400c0)
 PINNED_METHOD = (
-    "e4d62fa81a4798c597552004e0d4bba5437ea80c94e3ef9c740ba6979453a18e"  # sec 28 (docstring only)
+    "8f76ab2938a463ea56926aa9e43c6077a8721d2e09445646d088c7665d40cc09"  # sec 37 (pool copy helper)
 )
 # Seeds a counted read may use: empty until a dated pin line cites the board claim. Seed 0 (pool and A1 scored)
 # is DEV-EXPOSED (prereg section 12) and can never enter it.

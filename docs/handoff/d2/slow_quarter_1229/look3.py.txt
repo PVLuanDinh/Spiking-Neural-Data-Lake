@@ -1,0 +1,171 @@
+"""D2 look 3: does a slower leak harm anything? One long stream without a reset, sound-like streams, old readers. Offline, spent seeds, no brain.
+look3.py check SEED | run SEED OUT.json     (see PLAN-look3-1229.md)"""
+import json, random, sys, time
+import numpy as np
+import cue_texts as ct
+import e1_run as e1
+import look2 as L
+from snn_data_lake.instruments.g5_readout_cells import pool_features
+from snn_data_lake.readout import inseparable_problem as ip
+from snn_data_lake.readout import taught_problems as tp
+
+SEEDS = (*range(50500, 50562), *range(52860, 52894))  # spent by D2's long wake read and D3's re-test
+N, Q, TEXTS = L.N, L.Q, L.N + 2 * L.Q
+e1._pool = lambda seed, adaptive: L.make_reservoir(seed)  # its adaptive arm was deleted with D3; the streams need only the encoder
+L.POOLS = {"today": (0.25, 0.9, None), "quarter": (0.25, 0.9, L.SLOW), "all95": (0.25, 0.95, None), "all98": (0.25, 0.98, None)}
+
+
+def one_sentence(S, name, items):
+    """TEXTS one-sentence texts, every part a run of whole shuffled sets of the items."""
+    out = []
+    for part, n in (("lessons", N), ("questions", Q), ("new", Q)):
+        for k in range(n // len(items)):
+            out += random.Random(f"look3:{S}:{name}:{part}:{k}").sample(items, len(items))
+    return out
+
+
+def problems(S):
+    """name -> (texts, labels): lessons, questions, questions with new words (one sentence: simply more questions)."""
+    order = one_sentence(S, "order", [(u, v) for u in (0, 1) for v in (0, 1)])
+    single = one_sentence(S, "single", [(p, q) for p in (0, 1) for q in (0, 1)])
+    out = {
+        "order": ([[ip.TEXTS[i]] for i in order], {"xor": [u ^ v for u, v in order], "twin": [u for u, _ in order]}),
+        "single": ([[tp.probe_text((0, *i))] for i in single], {"p": [p for p, _ in single], "p xor q": [p ^ q for p, q in single]}),
+    }
+    for name, cues, lengths in (("one 1-8", 1, (1, 8)), ("one 8-32", 1, (8, 32)), ("one 16-64", 1, (16, 64)), ("two 4", 2, (4, 4))):
+        text, ys = ct.texts(S, cues, lengths, N, Q)
+        out[name] = ([[t for t in e if t is not None] for e in text], ys)
+    return out
+
+
+def from_rest(S):
+    """The problems read from rest. "mixed, all words": 36 words are taught, so the questions hold no new one (A)."""
+    out = {n: ct.texts(S, c, k, N, Q) for n, c, k in (("mixed", 1, (16, 64)), ("one 8-32", 1, (8, 32)), ("one 1-8", 1, (1, 8)), ("two 4", 2, (4, 4)))}
+    old = ct.TAUGHT, ct.NEW
+    ct.TAUGHT, ct.NEW = sum(old), 0
+    out["mixed, all words"] = ct.texts(S, 1, (16, 64), N, Q)
+    ct.TAUGHT, ct.NEW = old
+    asked = {tp.probe_text((0, p, q)): p ^ q for p in (0, 1) for q in (0, 1)}
+    for name, (text, ys) in out.items():
+        if name != "two 4":
+            ys["last"] = [asked[t[-1]] for t in text]  # p XOR q: the answer stands in the last sentence (A)
+    return out
+
+
+def stream(S, P):
+    """One stream of all problems' texts without a reset: all lessons in one shuffled order, then all questions. -> sentences, {(problem, text): tick of its last sentence}"""
+    lessons = [(n, i) for n in P for i in range(N)]
+    asked = [(n, i) for n in P for i in range(N, TEXTS)]
+    r, said, end = random.Random(f"look3:{S}:stream"), [], {}
+    for part in (lessons, asked):
+        r.shuffle(part)
+        for n, i in part:
+            said += P[n][0][i]
+            end[n, i] = len(said) - 1
+    return said, end
+
+
+def play(pools, drive, turn, keep):
+    """All pools side by side through one stream from rest -> (charge at the ticks of keep, spikes as bytes, share of neurons that fire at the last tick of 200 silent ones)."""
+    p0, q = pools[0], 2.0 ** pools[0].frac_bits
+    assert all(np.array_equal(p.w, p0.w) and np.array_equal(p.pre, p0.pre) and p.frac_bits == p0.frac_bits for p in pools)
+    W = np.zeros((256, 256), np.float32)
+    np.add.at(W, (p0.pre.ravel(), np.repeat(np.arange(256), p0.pre.shape[1])), np.rint(p0.w.ravel() * q))
+    lam = np.array([np.full(256, np.float32(p.config["lambda"])) if p.unit_decay is None else p.unit_decay for p in pools], np.float32)
+    ext = np.rint(float(p0.g) * drive * q)
+    v, s = np.zeros((len(pools), 256), np.float32), np.zeros((len(pools), 256), np.float32)
+    keep = {t: i for i, t in enumerate(keep)}
+    out, spikes = np.zeros((len(keep), len(pools), 256), np.float32), np.zeros((len(turn), len(pools), 256), bool)
+    for t in range(len(turn) + 200):
+        inj = s @ W
+        if t < len(turn):
+            inj = ext[turn[t]] + inj
+        v = v * lam + (inj / q).astype(np.float32)
+        f = v >= np.float32(1.0)
+        v[f] = 0.0
+        s = f.astype(np.float32)
+        if t < len(turn):
+            spikes[t] = f
+            if t in keep:
+                out[keep[t]] = v
+    return out, spikes, s.mean(1)
+
+
+def said_drive(p, said):
+    words = {t: i for i, t in enumerate(dict.fromkeys(said))}
+    return np.array([L.code(p, t) for t in words]), [words[t] for t in said]
+
+
+def check(S):
+    """No score is printed. The stream equals the engine's own pool that is never reset, bit for bit; so do the sound-like streams; one sentence from rest is the same at every leak."""
+    P = problems(S)
+    for name, (text, ys) in P.items():
+        assert len(text) == TEXTS and all(sum(y[a:b]) * 2 == b - a for y in ys.values() for a, b in ((0, N), (N, N + Q), (N + Q, TEXTS))), name
+    rest = from_rest(S)
+    for name, (text, ys) in rest.items():
+        assert len(text) == TEXTS and all(sum(y[a:b]) * 2 == b - a for y in ys.values() for a, b in ((0, N), (N, N + Q), (N + Q, TEXTS))), name
+        assert name == "two 4" or all(y == (e[-1] in ("oak owl", "elm fox")) for y, e in zip(ys["last"], text)), name
+    text, _ = rest["mixed, all words"]
+    words = [{w for e in part for w in e if w} for part in (text[:N], text[N:])]
+    assert words[1] <= words[0] and set(ct.vocabulary()) <= words[0] and ct.TAUGHT + ct.NEW == 36
+    pools = [L.pool(S, w) for w in L.POOLS]
+    said, end = stream(S, P)
+    assert len(end) == len(P) * TEXTS and max(end.values()) == len(said) - 1 and all(said[t] == P[n][0][i][-1] for (n, i), t in end.items())
+    first = max(end[k] for k in list(end)[:300])
+    drive, turn = said_drive(pools[0], said)
+    ticks = [t for t in end.values() if t <= first]
+    V, _, _ = play(pools, drive, turn[: first + 1], ticks)
+    for j, (w, p) in enumerate(zip(L.POOLS, pools)):
+        p.reset_carriers()
+        p.count = 0
+        for t in range(first + 1):
+            pool_features(p, said[t])
+            if t in ticks[:: 25] or t == first:
+                assert np.array_equal(np.array(p.carriers()["v"], float), V[ticks.index(t), j]), (w, t)
+    for kind in ("rank1", "multi"):
+        x, _, _, _ = e1.stream(S, kind)
+        _, spikes, _ = play(pools, np.array(x), range(len(x)), ())
+        for j, w in enumerate(L.POOLS):
+            p = L.pool(S, w)
+            assert np.array_equal(np.array([p.step(u) > 0 for u in x]), spikes[:, j]), (w, kind)
+    for name in ("order", "single"):  # B: from rest the leak changes nothing on one sentence
+        rest = [L.charges(p, P[name][0][:8], 0, S)[0] for p in pools]
+        assert all(np.array_equal(r, rest[0]) for r in rest), name
+    print("CHECK ok", S)
+
+
+def main():
+    what, S = sys.argv[1], int(sys.argv[2])
+    assert S in SEEDS
+    if what == "check":
+        return check(S)
+    t0, row = time.process_time(), {"seed": S, "held": Q, **{w: {"stream": {}, "rest": {}, "old reader, rest": {}, "sound": {}} for w in L.POOLS}}
+    pools = {w: L.pool(S, w) for w in L.POOLS}
+    P = problems(S)
+    said, end = stream(S, P)
+    drive, turn = said_drive(pools["today"], said)
+    V, spikes, after = play(list(pools.values()), drive, turn, [end[n, i] for n in P for i in range(TEXTS)])
+    row["ticks"] = len(said)
+    for j, w in enumerate(L.POOLS):
+        row[w]["rate"], row[w]["after silence"] = float(spikes[:, j].mean()), float(after[j])
+        for k, (n, (_, ys)) in enumerate(P.items()):
+            row[w]["stream"][n] = L.wrong(V[k * TEXTS : (k + 1) * TEXTS, j].astype(float), ys)
+    for n, (text, ys) in from_rest(S).items():
+        today = L.charges(pools["today"], text, 0, S)[0]
+        for w, p in pools.items():
+            mine = today if w == "today" else L.charges(p, text, 0, S)[0]
+            row[w]["rest"][n] = L.wrong(mine, ys)
+            row[w]["old reader, rest"][n] = L.wrong(np.vstack([today[:N], mine[N:]]), ys)  # taught at 0.9, asked at this leak
+    for kind in ("rank1", "multi"):
+        x, ys, _, _ = e1.stream(S, kind)
+        _, spikes, _ = play(list(pools.values()), np.array(x), range(len(x)), ())
+        for j, w in enumerate(L.POOLS):
+            row[w]["sound"][kind] = {"memory": e1.capacity(spikes[:, j], ys), "rate": float(spikes[:, j].mean())}
+    row["cpu"] = time.process_time() - t0
+    with open(sys.argv[3], "w") as f:
+        json.dump(row, f)
+    print("done", S, round(row["cpu"]), "s", len(said), "ticks")
+
+
+if __name__ == "__main__":
+    main()
