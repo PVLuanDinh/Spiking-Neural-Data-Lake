@@ -1,6 +1,6 @@
 # The word index: a read works out only the units whose words are present (row G11, r1, 2026-12-29)
 
-**REMOVED, proposed 2027-01-01 (A and B to confirm): it saves nothing in the one large brain we have.** In the finished brain with 25 rules (2,520 units, practice, the
+**REMOVED, agreed by A and B 2027-01-01: at 2,520 units it saves nothing in the one large brain we have.** In the finished brain with 25 rules (2,520 units, practice, the
 run named in SAVED-CHECK-DESIGN-1228.md section 8), 800 kept questions on all units took 23.5 core-seconds without it and 22.1 with it, on own units 10.7 and 10.7, inside the scatter
 of the runs. It works there as built (210 of 2,520 units looked at). But `kept_latencies` already times each text once for a given set of units, and the 3,200
 kept questions are only 288 different texts. In the stack samples of a whole rule learned there, all timing of units was 4 % of the time: no index can save more.

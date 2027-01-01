@@ -281,11 +281,13 @@ Core-seconds to check all 3,200 kept answers once:
 | limited check | 0.9 when only the 8 alarm texts are read, 40 to 47 when all are | 181 (measured: 61 limited, 3 in full) |
 
 Learning the 26th rule took 1,200 core-seconds with the limited check, this 181 included. With plain reads on own units it would take about 3,700, on all units about 7,000
-(added up, not run). Every answer of the three ways was equal on the 800 texts, and nothing was missed. So the kept answers are worth their code: learning in a full
+(added up, not run). Every answer of the three ways was equal on the 800 texts. No old answer was touched in this run, so there was nothing to miss (A): what speaks for the check is that its full reads agreed
+and that the changes planted in the tests are caught. Afterwards 1 of the 2,496 kept questions of the 26 rules is wrong, the one of gs.t13.p5.3 that was wrong from the day it was learned: all 26
+lists of answers are equal to those of the two earlier runs of the same rule (brain25/p25/ab/old26, next-run/newm326). So the kept answers are worth their code: learning in a full
 brain would take about three times as long without them. One brain, rules of one form, 8 attempts.
 To keep the time of 25 side-by-side full readings out (the machine was another one), the run began after one full check; a real run on changed code still pays for them, about 18 minutes.
 
-**Proposed to A and B: the check stays, in use for practice.** The 25-rule brain was taught with it from the first rule to the last, no check missed a change,
+**Agreed by A and B, 2027-01-01: the check stays, in use for practice.** Owner: thread "Make saved-answer checks affordable at scale". It ends with night practice if that is given up. The 25-rule brain was taught with it from the first rule to the last, its full reads agreed,
 and a new process found all 2,400 kept questions answered as before. The setting stays one that a run names (`saved=True`), since the live home refuses it.
 Nothing else changes: before live use it goes back to A and B, and a counted run first pays the debt in this section.
 **One more debt of a counted run (B, 2027-01-01):** its last read of everything on all units (`full="whole"`) starts with the kept times emptied
