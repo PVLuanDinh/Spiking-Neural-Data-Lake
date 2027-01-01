@@ -370,3 +370,39 @@ def test_a_marked_label_margin_bind_gates_its_steps_and_holds_the_band(monkeypat
         for _ in range(5):
             _teach(brain, actor)
         assert len(steps) == n_steps, "a right answer by the margin must deposit nothing"
+
+
+@pytest.mark.pool
+def test_after_a_join_an_open_marked_reader_is_refused_and_a_solved_one_reads_its_lines(
+    monkeypatch,
+):
+    """As test_5 of test_posed_vrls_reader.py: on a pool a join made wider, `lines` refuses an open
+    reader by name and cuts a solved one's read to the 256 lines it was solved at."""
+    from test_r1_solved_line_set import _join_one, _read, _reset, _solve
+
+    for solved in (False, True):
+        with _private_brain() as (brain, _), monkeypatch.context() as m:
+            _, _, actor = _bind_event(brain, m)
+            _teach(brain, actor)
+            if solved:
+                _solve(brain)
+            stamp = actor.reader.solved and dict(actor.reader.solved)
+            _join_one(brain)
+            _reset(brain)
+            assert brain.reservoir.n == 257
+            actor = brain._g9_actors["ii.xor"]
+            if not solved:
+                for op in (_teach, _read):
+                    with pytest.raises(posed_problem.PosedRefused, match="G9_POOL_WIDTH_CHANGED"):
+                        op(brain, actor)
+                continue
+            widths, encode = [], EventCodeLearner.encode
+            m.setattr(
+                EventCodeLearner,
+                "encode",
+                lambda self, f, widths=widths, encode=encode: (
+                    widths.append(len(f)) or encode(self, f)
+                ),
+            )
+            assert _read(brain, actor) in actor.reader.labels
+            assert widths and set(widths) == {256} and actor.reader.solved == stamp
