@@ -125,3 +125,10 @@ owner stays"). Likewise A1.B4's "autapse -> RETIRED" means the zoo KIND (`_make_
   attached. Losing position recorded: asking about K now.
 - Conditions folded: write-once per-unit model list on the pool + copy check (A22.4); join-row digest covers `model`
   (A22.5); one v3 schema with PR 34's join watermark (A22.4); pilot seeds moved (A22.2).
+
+**Dated line 2027-01-01 (reviewers A and B): WITHDRAWN AS A REGISTRATION, NEVER RUN.** The pilot and the counted run of
+A22.2 never started, seeds 46_401-46_406 and 46_500-46_599 were never claimed, and no number exists. The code of A22.3 to
+A22.7 was built and is on main since 2026-12-22 (PR 33), switched off: every brain's reservoir is pure LIF unless a caller
+passes `neuron_models`. This is no verdict on mixed neuron models: whether a mixed reservoir answers better than a pure one
+stays OPEN. It may be asked again only by a new plan with its own sample-size section, written for the readers posed
+problems use by then; A22.2 may not be run as it stands.
