@@ -287,7 +287,10 @@ To keep the time of 25 side-by-side full readings out (the machine was another o
 
 **Proposed to A and B: the check stays, in use for practice.** The 25-rule brain was taught with it from the first rule to the last, no check missed a change,
 and a new process found all 2,400 kept questions answered as before. The setting stays one that a run names (`saved=True`), since the live home refuses it.
-Nothing else changes: not for the live home, and a counted run still owes what section 8 says.
+Nothing else changes: before live use it goes back to A and B, and a counted run first pays the debt in this section.
+**One more debt of a counted run (B, 2027-01-01):** its last read of everything on all units (`full="whole"`) starts with the kept times emptied
+(`grown_code._QUIET`), so that it takes nothing worked out before. The word index did that on the way; with it gone, the code is written with that run. For practice the kept times are
+fine: they are tested as equal to the last bit.
 
 Built on batch 22, off by default, same switch. It is the version owed by section 3 and answers for the cost of
 rule (f). Kept answers, marks and refusals mean what they meant.
