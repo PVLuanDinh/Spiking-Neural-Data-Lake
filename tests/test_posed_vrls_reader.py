@@ -403,7 +403,7 @@ def test_19_a_home_saved_under_the_old_code_name_is_refused_at_restart(monkeypat
         real = brain.bind_part_d_reader
         with monkeypatch.context() as m:  # the old build's name, for the save only
             m.setattr(posed_problem, "READER_CODE_VRLS", old)
-            m.setitem(posed_problem.READER_CODES, old, 1)
+            m.setattr(posed_problem, "READER_CODES", (*posed_problem.READER_CODES, old))
             m.setattr(VrlsLearner, "CODE_RULE", old)
             m.setattr(
                 brain,
@@ -1035,10 +1035,10 @@ def test_16_the_dormancy_red_sees_each_form(src, kind):
     "src",
     [
         "def f(fac, reader_code=None):\n    fac['reader_code'] = reader_code",
-        "bind({'reader_code': READER_CODE_TICKS})",
-        "def f(fac):\n    return fac.get('reader_code') == 'event.v2/ticks2'",
+        "bind({'reader_code': READER_CODE_EVENT})",
+        "def f(fac):\n    return fac.get('reader_code') == 'event.v1/raw'",
         "MSG = 'READER_CODE_LIVE: reader_code (event.v3/vrls160) has no live caller'",
-        "for code in (READER_CODE_EVENT, READER_CODE_TICKS):\n    bind(reader_code=code)",
+        "for code in (READER_CODE_EVENT, None):\n    bind(reader_code=code)",
         "from snn_data_lake.readout.event_code import CODE_RULE\nbind(reader_code=CODE_RULE)",
     ],
 )
