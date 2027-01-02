@@ -172,8 +172,8 @@ HEARD_TWICE, and their tests. A home made with `pool_lines` (practice homes only
 | Part | Used today by | Else |
 |---|---|---|
 | Restart repair (`Brain._roll_forward_reservoir`) | every boot | |
-| `Brain.change_reservoir`, with the solved readers taking up the changed pool | no src caller | T117a, 2027-02-28 |
-| The exact row (`inherited_encoder_row`) | no src caller | T117a, 2027-02-28 |
+| `Brain.change_reservoir`, with the solved readers taking up the changed pool | no src caller | T117a, 2027-05-31 (section 11) |
+| The exact row (`inherited_encoder_row`) | no src caller | T117a, 2027-05-31 (section 11) |
 | JOINED: a unit with a live pool line is not retired | every posed retire | |
 | The feed law's pool is checked at every admission; its columns are drawn on the born units | growth with a feed law | |
 | `growth_loop.column_unit` | `column_batch` | |
@@ -187,4 +187,17 @@ HEARD_TWICE, and their tests. A home made with `pool_lines` (practice homes only
 **What a live join would do for the brain that a given set doesn't (P2, open).** A given set speaks only while a posed problem is read. A joined unit
 would run on every waking tick, hear the other pool units and be heard by them. No test has shown a use for that, and nothing reads the
 pool on an ordinary tick today. If no use is named and tested by 2027-02-28, the two open rows go to A and B, and to
-Luan before anything of the owner's design is taken out (P4d).
+Luan before anything of the owner's design is taken out (P4d). *(2027-01-01: the date is now 2027-05-31, section 11.)*
+
+## 11. The two open rows and `R2_LIVE` stay until 2027-05-31 (A and B, 2027-01-01)
+
+They are the only way the reservoir can grow, and growing it is Luan's wish and a row of the plan (P4d). No use has been shown yet, and the
+plans that could show one are due in February, with their runs after that.
+
+**Ending.** By 2027-05-31 there is a plan signed by A and B, with a start date in it, in which neurons join the reservoir in the engine's own
+path, with direct feed and no links as rivals; or a result of such a plan that shows a use. Else Luan is asked on one card. What the card
+recommends is decided by A and B on that day. Without one of these there is no further date. The first live join stays Luan's own yes.
+
+**What `R2_LIVE` waits for:** (1) a named reader is adopted: open; (2) the boot replays join and leave rows: met by PR 223; (3) a rule for open
+readers with a `reader_code`: built behind the switch, and B's count of old answers that differ runs only once such a plan exists; (4) Luan's
+yes: not asked. The block form is decided when the last rank reader goes, by 2027-05-31 at the latest.
