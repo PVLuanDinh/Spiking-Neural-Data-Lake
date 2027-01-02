@@ -602,6 +602,18 @@ def test_in_process_carry_skips_carried_records_passes_never_fails(monkeypatch, 
     assert any("CARRY-RUN FAIL PROTOCOL" in line for line in lines), lines
 
 
+def test_a_passed_timing_check_keeps_its_readings_in_the_log(monkeypatch):
+    # s6-kernel-wire.md 3.10: without the numbers of a pass nobody sees a timing drift to its bar
+    monkeypatch.setattr(rs, "TIMING_DEFERRED", ["m.timed"])
+    monkeypatch.setattr(
+        rs, "run_one_in_process", lambda mod, home=None: (True, f"reading of {mod}")
+    )
+    lines = []
+    assert rs.run_all_in_process(emit=lines.append, modules=["m.timed", "m.plain"])
+    assert lines.count("reading of m.timed") == 1, lines
+    assert "reading of m.plain" not in lines, lines
+
+
 def test_battery_carry_refuses_a_store_in_the_live_home(monkeypatch, tmp_path):
     # reviewer B: the cache's own default lives in the live home; a battery store there is refused
     monkeypatch.setenv("HOME", str(tmp_path))
