@@ -221,8 +221,8 @@ class Ledger:
         return [r for r in self._store.events() if r.get("kind") == "unit"]
 
     def rows(self):
-        """Every row of this ledger's lake class in lake order (one-grower T2's restart fold reads the
-        ORDER of births against legacy rows)."""
+        """Every row of this ledger's lake class in lake order (one-grower T2's restart fold cuts it
+        at a watermark)."""
         return self._store.events()
 
     def _problem_rows(self, problem_id):

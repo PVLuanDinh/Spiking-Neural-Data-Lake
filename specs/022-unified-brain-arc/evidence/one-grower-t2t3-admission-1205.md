@@ -139,6 +139,12 @@ pinned to the operator's machine; they fail in the cloud container even on the u
     model, growth closed, named fault, lake untouched). The first restart on the live lake needs the owner's go-ahead
     and a backup of brain_lake.bin first. Nothing in this build passes that flag.
 
+**The migration is OUT (2027-01-02, A + B; replaces the legacy bullet above).** The living brain's one neuron without ids
+is, at its last save, no better than a guess (accuracy 0.4833, its majority floor), so it is not brought back. Its record
+stays in the lake. A growth record without unit ids is refused and closes growth, as before. A home with one starts
+growth fresh, with the owner's yes, by one appended record with no units (test_after_a_record_with_no_units_growth_is_a_new_brains).
+Rows of the migration exist on trial copies only and are refused; f9fccb6de still opens those.
+
 ## 8. As built (2026-12-05), with what changed from the text above (for reviewers A and B)
 
 - **Guard 2 at a restart is a SUBSET check, not equality (GUARD CHANGE, needs a reviewer read).** Brain saves the
