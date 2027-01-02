@@ -9937,10 +9937,8 @@ class Brain:
             value = {"op": "aside", "problem_id": problem_id, "said": said, "last": last}
             value |= {"population": self._aside_units(), "counts_for_a_claim": False}
             entry = None if live is None else self._g9_refused_live(live, last)
-            if (
-                live is None
-            ):  # refused at a start: nobody asked the kept save, and it may have the answers
-                self._hold_kept_save(problem_id)
+            if live is None and (day := self._hold_kept_save(problem_id)):  # refused at a start
+                value["last"] += f"; the save of {day} is kept and wasn't asked"
             self._g9_mark_append(value)
             try:
                 if entry is not None:
@@ -14205,12 +14203,14 @@ class Brain:
 
     @staticmethod
     def _hold_kept_save(problem_id):
-        """The save kept now stays in the file until `problem_id`, set aside, is learned again (`keep_answers`)."""
+        """The save kept now stays in the file until `problem_id`, set aside, is learned again (`keep_answers`).
+        Returns its day, or None without one."""
         from snn_data_lake.substrate.home import KEPT_SAVE, load_state, save_state
 
         if (kept := load_state(KEPT_SAVE)) is not None:
             held = {**kept.get("held", {}), problem_id: kept["seq"]}
             save_state(KEPT_SAVE, {**kept, "held": held})
+            return time.strftime("%Y-%m-%d", time.gmtime(kept["time"]))
 
     def _flush_interaction_learner(self):
         """A CLOSED learner never supersedes its last successful checkpoint."""

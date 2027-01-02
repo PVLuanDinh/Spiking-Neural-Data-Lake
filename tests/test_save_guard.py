@@ -386,8 +386,9 @@ def test_one_refused_at_a_start_and_set_aside_holds_the_kept_save(two, monkeypat
     brain, _ = two
     home.save_state(home.KEPT_SAVE, {"name": SAVE, "seq": 0, "time": 0.0})
     _tried(brain, A, monkeypatch)
-    brain.set_aside(A, f"{A}: I know it may stay lost")
+    row = brain.set_aside(A, f"{A}: I know it may stay lost")
     assert home.load_state(home.KEPT_SAVE)["held"] == {A: 0}
+    assert row["last"].endswith("; the save of 1970-01-01 is kept and wasn't asked")
 
 
 def test_a_kept_save_that_does_not_open_is_left_only_on_its_owner_s_word(nights):
