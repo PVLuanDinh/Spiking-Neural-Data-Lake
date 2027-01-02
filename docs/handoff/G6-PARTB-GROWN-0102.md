@@ -3,7 +3,7 @@
 **For reviewers A and B, before the rehearsal. Nothing counted is read here; seeds 12101-12138 stay unread, and `gc.m1`, `gc.u`, `gc.m1x6` aren't used.**
 It adds to `specs/022-unified-brain-arc/evidence/g6-sleep-durable-memory.md` (2.4, A3, A4, A13, A14) and `G6-AMENDMENTS-1205.md`. No registered rule changes.
 
-**r3:** B said yes to r2's two points (14:45Z), with two lines that are in. New: amendment (s), because (o) doesn't cover these brains (section 2).
+**r3:** B said yes to r2's two points (14:45Z), with two lines that are in. A said yes too (14:46Z) and found two gaps, both repaired in section 2: the counted seeds were refused, and (o) didn't cover these brains.
 **r2:** A and B said yes to r1 (14:28Z and 14:30Z), K in section 4; their lines are in, marked "(A)" and "(B)". Two things are new and need their yes: **the second problem is now `gc.easy` instead of ii.xor** (section 2),
 and a fourth stop, found by a short run of the driver, is repaired (section 1, last point).
 
@@ -34,7 +34,8 @@ What follows from it:
 - **Posed as the growth confirmation's `learned` arm:** its opening (one flat first budget for both), `column.v1`, `join_law_ordinal.v3`, `start_weights.v1`, batches of nine, `four_refits.v1`, each unit heard by its own problem.
   One difference: `gc.easy` is posed without the attempt that comes before growth. It would pass that attempt and have no units, and then the second arm would have no units of a second problem. The page says that its units weren't needed.
 - **What this choice costs.** `gc.easy` uses c1d's texts and split with another rule, so the two old-task sets of section 1 are other answers to the same sentences. It is an easy old problem. In the first arm that changes nothing, in the second it is the weaker witness of harm; the chat pairs are judged beside it.
-- **The opening needs a text of its own.** r2 said that amendment (o) covers it. That was wrong: (o) holds for the growth confirmation alone and ends with its verdict. **Amendment (s)** of `g3-growth-loop.md` asks for the same opening for these brains only, to 2027-04-30 at the latest. A and B sign it before the rehearsal.
+- **The opening needs a text of its own.** r2 said that amendment (o) covers it. That was wrong: (o) holds for the growth confirmation alone and ends with its verdict. Reviewer A wrote a dated line to (o) for these brains, until (b) and (d) are read and to 2027-05-31 at the latest: one first budget for each problem, no second draw. It stands in `g3-growth-loop.md` and holds once B has signed it too.
+- **The counted seeds were refused (A):** growth and admission accept G3's seeds 9000-9999 only. G6's own block 12000-12999 is now registered in `growth_loop.seed_block` and is handed over by name at both doors; every default stays. The driver takes 12111-12118 or 9900-9907 and nothing else.
 - **Can `gc.easy` show harm at all (B)?** For each seed its retention is read once with all nine of its own units off. If it stays right, the page says: "only the chat pairs could have shown harm to older knowledge here". If it breaks, the gate has shown that it can fail.
 - **The masked problem is c1d,** A4's primary problem. The old problem's validation split selects, its future split judges.
 - **Not `gc.m1`.** It is the verdict's own problem and may take 135 units, which makes the second arm ten times as large. What the verdict gives this test is the licence of the unit source, and that is the same here.
@@ -86,4 +87,4 @@ The census is consistent there. On a grown practice brain the seven listed popul
 `Brain._grid_held` is empty and stays unlisted: a brain that holds grid readers is refused by name. No population that learns has come since. A and B agree: all seven stay out. If the read comes after February 28, the list is read again first. The date stays February 28 and lapses on purpose, as signed; the new one goes in with part (b)'s pin.
 
 ## Build
-Draft PR 376, branch `claude/g6-partb-shared-0102` on batch 37's head: `g6_posed_binding.py` with six tests, `g6_mask_binding.py` (the prepared row) with one. All seven fail on the old code. Seeds 12111-12118 are claimed on the board before the read (B). No change to the brain, the search or its rules.
+Draft PR 376, branch `claude/g6-partb-shared-0102` on batch 37's head: `g6_posed_binding.py` with six tests, `g6_mask_binding.py` (the prepared row) with one, and the seed block in `growth_loop.py` and `growth_confirm.pose` with two. They fail on the old code. Seeds 12111-12118 are claimed on the board before the read (B). No change to the brain, the search or its rules.

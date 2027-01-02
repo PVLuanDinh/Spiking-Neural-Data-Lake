@@ -1953,6 +1953,10 @@ all-at-start arm takes the same 135 units inside its first draw (plan r4, sectio
 
 No seed is claimed before both have signed this text.
 
+**Dated line to (o), 2027-01-02, before data.** The opening of (o) may also be used by the driver of G6's part (b), for c1d and gc.easy only, in throwaway homes only, on the seeds 12111-12118 once they are claimed, and on the used seeds 9900-9907 for practice. For this use it ends when parts (b) and (d) of G6 have been read, and on 2027-05-31 at the latest, not with the growth run's verdict. Each problem gets one first budget of 52 and no second draw; a brain that doesn't solve both is refused. Nothing from it sets or checks BETA, and a pass says nothing of the engine's own budget rule. gc.easy is posed without the attempt before growth, for this instrument only.
+Signed: reviewer A, 2027-01-02 14:46Z. Reviewer B: open.
+Disclosed: sixteen practice brains on 9900-9907 were opened this way on 2027-01-02 before this line stood.
+
 ## Amendment (p), 2026-12-24 (dated, PRE-DATA): the same allowance for every problem of a shared brain (for A and B to sign)
 
 The rule is the text of `g3-one-budget-rule-PROPOSAL-1223.md` r2, sections 2, 3 and 6, as signed by A and B on
@@ -2470,16 +2474,3 @@ Signed, (r): reviewer A and reviewer B, 2027-01-02 11:18Z, joint, on r1 with the
 - **Fix owed.** Bound the queue or stop copying it at every event. The existing condition stays: every later latency
   and drive byte-equal, or a new dated rule that reviewers A and B sign.
 - **Closed when** a red that teaches 2,500 texts with return rows from every label shows the time per text level off.
-
-## Amendment (s), 2027-01-02 (dated, PRE-DATA): (o)'s flat first budget for G6 part (b)'s brains (for A and B to sign)
-
-Why: part (b) needs a brain with two solved problems. (o) is for the growth confirmation alone, and (r) knows no `gc.easy`. On the used seeds 9900-9907 c1d with ii.xor, as (r) allows it, was solved on three of eight; c1d with `gc.easy`, opened as in (o), on eight of eight.
-**(s) sets aside (h) 1's "second growing problems stay refused" and (h) 9's "no part-, run- or dated value" and "pre-opening is never counted", within its scope only.**
-
-1. **Scope.** Only the rehearsal and the counted read of G6 part (b) (`docs/handoff/G6-PARTB-GROWN-0102.md`), with (d)'s read of the same brains; only c1d and `gc.easy`; only the seeds 12111-12118 and, uncounted, 9900-9907; only throwaway homes. No precedent for the live brain or any other run.
-2. **Rule.** (o) 2, by its own writer `growth_confirm.open_first`: both problems are opened at the first budget, 52, with no baseline, before c1d's first unit or attempt. At most three draws each. The ledger's row keeps (o)'s words; the run's record names (s).
-   `gc.easy` is posed without the attempt before growth, so that it has units. They weren't needed, and the record says so.
-3. **What it doesn't say.** Nothing here sets or checks BETA. Nothing is a reading of growth: not that two problems fit one budget, and not that growth was needed. (h)'s runners refuse these ledgers by the row, as they refuse (o)'s.
-4. **End.** With part (b)'s and (d)'s verdicts, or when A and B close them, and not after 2027-04-30.
-
-**Already done before this text, and disclosed:** sixteen practice brains on 9900-9907 were opened this way on January 2 (eight with `gc.easy` posed each way). A's first reading of (o) covers uncounted runs of (o)'s own driver; these were another driver's. Nothing of them is a result.

@@ -1,13 +1,13 @@
 """G6 part (b): one rehearsal on a grown brain (docs/handoff/G6-PARTB-GROWN-0102.md, section 5). Practice, not a result.
 
-  rehearse.py grow SEED HOME            a throwaway brain with c1d, then ii.xor, both grown and solved
+  rehearse.py grow SEED HOME            a throwaway brain with c1d, then gc.easy, both grown and solved
   rehearse.py run SEED HOME OUT [short] controls, the wake period, both arms, and what stayed the same
 """
 import hashlib, itertools, json, os, shutil, statistics, sys, tempfile, time
 from pathlib import Path
 
 job, seed, home = sys.argv[1], int(sys.argv[2]), Path(sys.argv[3])
-assert 9900 <= seed <= 9907, "used practice seeds only"
+assert 9900 <= seed <= 9907 or 12111 <= seed <= 12118, "practice seeds, or part (b)'s own once they are claimed"
 tmp = None
 if job == "run":  # always on a copy: the grown home stays as it was saved
     tmp = Path(tempfile.mkdtemp(dir=home.parent))
@@ -17,6 +17,7 @@ os.environ.update(NORD_HOME=str(tmp / "h" if tmp else home), SNDL_LIVE_HOME_GUAR
 if job == "grow":
     home.mkdir(parents=True)
 
+from snn_data_lake.growth import growth_loop as gl
 from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
 from snn_data_lake.instruments import (
     g6_legacy_adapters as la, g6_mask_binding as g, g6_posed_binding as pb,
@@ -24,7 +25,8 @@ from snn_data_lake.instruments import (
 )
 
 cpu = time.process_time
-OLD = os.environ.get("OLD", "gc.easy")
+OLD = os.environ.get("OLD", "gc.easy")  # ii.xor was r1's choice: solved on three of eight
+BLOCK = {"allowed_block": gl.G6_BLOCK} if seed >= 12000 else {}
 say = lambda **row: print(json.dumps(row, default=str), flush=True)
 
 
@@ -48,7 +50,7 @@ def grow():
             sh.mark_mixed(L)
         for pid in ("c1d", OLD):
             t = cpu()
-            problem, kw = gc.pose(brain, pid, seed, "learned", gc.EPOCHS)
+            problem, kw = gc.pose(brain, pid, seed, "learned", gc.EPOCHS, **BLOCK)
             if pid.startswith("ii"):  # the four refits are for word combinations only
                 kw["growth_fix"].pop("check")
             if pid == OLD:  # no attempt without units first, so that it has units of its own
@@ -62,6 +64,8 @@ def grow():
                 units=len(brain._g9_actors[pid].segment_ids()), cpu=round(cpu() - t, 1))
             if rec.state != "SOLVED":
                 raise SystemExit(f"{pid} is not solved: this read is refused")
+            if L.ledger(pid).budgets_drawn != 1:
+                raise SystemExit(f"{pid} drew a second budget: outside the dated line to (o)")
         say(chat_rounds=taught(brain))
     finally:
         brain.close()

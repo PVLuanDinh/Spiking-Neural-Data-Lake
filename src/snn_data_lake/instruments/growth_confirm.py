@@ -186,8 +186,9 @@ def _planted_source(problem_id, ledger, n_out):
     return source
 
 
-def pose(brain, problem_id, seed, arm, epochs):
-    """(problem, `Grower.pose_taught` keywords) for one arm, or for `bare`: no units at all."""
+def pose(brain, problem_id, seed, arm, epochs, **block):
+    """(problem, `Grower.pose_taught` keywords) for one arm, or for `bare`: no units at all. `block` is
+    {} or {"allowed_block": a registered seed block}, for a brain that isn't on G3's seeds."""
     from snn_data_lake.growth import feed_readout as fr
     from snn_data_lake.growth import growth_loop as gl
     from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
@@ -265,7 +266,9 @@ def pose(brain, problem_id, seed, arm, epochs):
             centre_um=(0.0, 0.0),
             density_per_mm2=DENSITY_ASSUMED_PER_MM2,
             seed=seed,
+            **block,
         ),
+        **block,
         **kw,
     )
 
