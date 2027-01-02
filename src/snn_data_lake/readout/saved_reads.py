@@ -122,7 +122,8 @@ class _Units:
 
         us = population.units
         names = [f.name for f in fields(us[0]) if f.name not in ("w_in", "out")] if us else []
-        self.linked = any(u.pre for u in us)  # a unit that hears a unit: not limited, read in full
+        # a unit that hears a unit: not limited, read in full. A memory unit hears none
+        self.linked = any(u.pre and not u.cell for u in us)
         self.ids = [u.unit_id for u in us]
         self.lines, self.width = len(population.feed), len(us[0].w_in) if us else 0
         self.same = (
@@ -140,7 +141,7 @@ class _Units:
                 scope,
                 u.unit_id in population.equal_pulse,
             )
-            new = (u.w_in, column, rest, (u.threshold, u.window, scope))
+            new = (u.w_in, column, rest, (u.threshold, u.window, scope, u.cell))
             old = last.get(u.unit_id)
             if old is None or old != new:
                 last[u.unit_id] = old = new
@@ -174,23 +175,36 @@ class _Units:
     def still(self, old):
         return self.same and old.same and self.ids == old.ids and self.held == old.held
 
-    def may_fire(self, rows, problem_id, ranks, tau):
-        """Per row of `ranks` (one text each): may any of the units `rows` that `problem_id` hears cross its
-        threshold on it? The drive of `grown_code._drive` with no arrivals, never under it by more than
+    def may_fire(self, rows, problem_id, keys, tau):
+        """Per text of `keys`: may any of the units `rows` that `problem_id` hears cross its threshold on one
+        of its turns? The drive of `grown_code._drive` with no arrivals, never under it by more than
         rounding: SLACK is far above that, and a NaN counts as firing."""
         rows = [k for k in rows if self.hears(problem_id, k)]
-        return self.fire(rows, ranks, tau).any(axis=1)
+        return self.fire(rows, keys, tau).any(axis=1)
 
     def hears(self, problem_id, k):
         scope = self.held[k][3][2]
         return scope is None or problem_id in scope
 
-    def fire(self, rows, ranks, tau):
-        """`may_fire`'s answer for each of the units `rows` by itself, heard or not: (texts, units)."""
-        rows = [self.held[k] for k in rows]
+    def fire(self, rows, keys, tau):
+        """`may_fire`'s answer for each of the units `rows` by itself, heard or not: (texts, units). A memory
+        unit is asked about the whole text, in order: an earlier turn can make it fire on a later one."""
+        held, out = [self.held[k] for k in rows], np.zeros((len(keys), len(rows)), dtype=bool)
+        for j, r in enumerate(held):
+            if r[3][3]:
+                out[:, j] = _cell_fires(r[3][3], r[0], keys)
+        plain = [j for j, r in enumerate(held) if not r[3][3]]
+        if plain:
+            ranks, having = _ranks(keys)
+            for hit, items in zip(
+                self._cross([held[j] for j in plain], ranks, tau), having, strict=True
+            ):
+                out[np.ix_(items, np.array(plain)[hit])] = True
+        return out
+
+    def _cross(self, rows, ranks, tau):
+        """Per turn text of `ranks` and plain unit: may it cross? (turn texts, units)."""
         hit = np.zeros((len(ranks), len(rows)), dtype=bool)
-        if not rows:
-            return hit
         n = min(self.width, ranks.shape[1])
         w = np.array([r[0][:n] for r in rows], dtype=np.float64)
         bar = np.array([r[3][0] for r in rows], dtype=np.float64)
@@ -434,11 +448,9 @@ class SavedReads:
             return everything, "all units"
         touched = np.array([k not in old["items"] for k in keys], dtype=bool)
         if rows[0] or rows[1]:
-            ranks, item = _ranks(tuple(keys))
             tau = actor.reader.learner.tau
-            hit = units.may_fire(rows[0], pid, ranks, tau)
-            hit |= old["units"].may_fire(rows[1], pid, ranks, tau)
-            touched[item[hit]] = True
+            touched |= units.may_fire(rows[0], pid, tuple(keys), tau)
+            touched |= old["units"].may_fire(rows[1], pid, tuple(keys), tau)
         return touched, f"{len(set(rows[0]) | set(rows[1]))} units" if rows[0] or rows[1] else ""
 
     def _where_a_leak_shows(self, actor, keys, units):
@@ -446,13 +458,11 @@ class SavedReads:
         and that shows only where it fires (B 2026-12-28). So the text on which the most units that this
         problem does not hear fire, of those born or changed since the last full read; if none does, one
         on which any fires; else any. In turn where there is a choice."""
-        ranks, item = _ranks(tuple(keys))
         name, tau, texts = actor.factory["problem_id"], actor.reader.learner.tau, range(len(keys))
         deaf = [k for k in range(len(units.held)) if not units.hears(name, k)]
         new = [k for k in deaf if self.base.get(units.ids[k]) != units.held[k]]
         for rows in (new, deaf):
-            fire = units.fire(rows, ranks, tau)
-            count = [int(fire[item == k].any(axis=0).sum()) for k in texts]
+            count = units.fire(rows, tuple(keys), tau).sum(axis=1).tolist()
             if max(count):
                 most = max(count) if rows is new else 1
                 texts = [k for k in texts if count[k] >= most]
@@ -485,7 +495,11 @@ def on_own_units(actor):
     pop, pid = actor.population, actor.factory["problem_id"]
     scopes = [pop.scopes.get(u.unit_id) for u in pop.units]
     keep = [k for k, scope in enumerate(scopes) if scope is None or pid in scope]
-    if len(keep) == len(scopes) or "path" in actor.factory or any(u.pre for u in pop.units):
+    if (
+        len(keep) == len(scopes)
+        or "path" in actor.factory
+        or any(u.pre and not u.cell for u in pop.units)
+    ):
         return actor
     own, small, learned = copy.copy(actor), copy.copy(pop), pop.learned
     small.holders = WeakValueDictionary()
@@ -526,7 +540,10 @@ def _read(actor, episodes, todo, whole, rest):
                 rest()
         return out
 
-    memos = [(memo, list(memo)) for memo in (grown_code._QUIET, grown_code._CHECKED)]
+    memos = [
+        (memo, list(memo))
+        for memo in (grown_code._QUIET, grown_code._PLAIN, grown_code._SPIKES, grown_code._CHECKED)
+    ]
     got = items(own, todo)
     if own is not actor:  # they keep the last two populations': the brain's, not this copy's
         for memo, was in memos:
@@ -543,7 +560,7 @@ def _read_group(actor, episodes, said, texts):
 
     if not texts:
         return {}, True
-    kept = (grown_code._QUIET, grown_code._CHECKED)
+    kept = (grown_code._QUIET, grown_code._PLAIN, grown_code._SPIKES, grown_code._CHECKED)
     memos = [(memo, list(memo)) for memo in kept]
     items = actor.held_output([episodes[k] for k in texts], [list(said[k]) for k in texts])
     for memo, was in memos:  # as in `_read`: the brain's, not this copy's
@@ -613,8 +630,25 @@ def _actor_content(actor):
 
 @functools.lru_cache(maxsize=4096)
 def _ranks(keys):
-    """(one row of ranks per turn, the item each row belongs to): a function of the texts and the code."""
+    """(one row of ranks per turn text, the items that hold it): a function of the texts and the code."""
     from snn_data_lake.readout import inseparable_problem as ip
 
-    rows = [(ip.ranks(turn[0]), k) for k, key in enumerate(keys) for turn in json.loads(key)]
-    return np.array([r for r, _ in rows], dtype=np.float64), np.array([k for _, k in rows])
+    having = {}
+    for k, key in enumerate(keys):
+        for text in dict.fromkeys(turn[0] for turn in json.loads(key)):
+            having.setdefault(text, []).append(k)
+    return np.array([ip.ranks(t) for t in having], dtype=np.float64), list(having.values())
+
+
+@functools.lru_cache(maxsize=4096)
+def _cell_fires(cell, w_in, keys):
+    """Per text of `keys`: does a memory unit of this kind with these weights spike on any of its turns? By
+    the engine's own cells, new at each text."""
+    from snn_data_lake.growth.neuron_zoo import MemoryCells
+
+    unit = types.SimpleNamespace(unit_id=0, w_in=w_in, cell=cell, active=True)
+    out = []
+    for key in keys:
+        cells = MemoryCells((unit,))
+        out.append(any(cells.step(text, role)[0] for text, role, _ in json.loads(key)))
+    return np.array(out, dtype=bool)

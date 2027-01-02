@@ -2,9 +2,12 @@
 brain, each under its own terms. Exposed fixture seed 9900, throwaway homes; no measurement."""
 
 import copy
+import json
 from types import SimpleNamespace
 
 import pytest
+import test_g3_shared_home as base
+import test_saved_reads as reads
 from test_g3_growth_fix import SEED, _brain, release_brain_cycles  # noqa: F401
 from test_g3_memory_units import _ledger, _pose, _solved_with_units
 from test_posed_trial_grower import _args
@@ -16,8 +19,10 @@ from snn_data_lake.instruments import growth_campaign as campaign
 from snn_data_lake.instruments import shared_home as sh
 from snn_data_lake.readout import inseparable_problem as ip
 from snn_data_lake.readout import posed_problem as pp
+from snn_data_lake.readout import saved_reads as sr
 from snn_data_lake.readout import taught_problems as tp
 from snn_data_lake.substrate import home
+from snn_data_lake.training import many_brains as mb
 
 GS, F16 = "gs.t0.p3.0", "i.S1C0.f16"
 P, R = "flat budget (p), not beta", "flat budget (r), not beta"
@@ -340,6 +345,88 @@ def test_a_plain_unit_fires_by_its_turns_text_alone(solved_f16):
             assert fired([[text, {"context": "probe"}.get(role, "context"), None]]) == alone[text]
 
 
+def test_beside_a_memory_unit_each_text_is_timed_once_and_a_silent_turn_feeds_zeros(
+    solved_f16, monkeypatch
+):
+    """In a brain with memory units too a plain unit is timed once per text, not at every turn. What
+    the pool is fed is the sum over every unit the problem hears, and 0.0 where none fired."""
+    from snn_data_lake.growth import grown_code as gcode
+    from snn_data_lake.readout import part_d
+
+    b = solved_f16
+    assert _plain_beside(b, "box", scope=["ii.xor"])("ii.xor").state == "SOLVED"
+    actor = b._g9_actors[F16]
+    tau, memory = actor.reader.learner.tau, [u.unit_id for u in actor.units if u.cell]
+    lesson = [[t.text, t.role, None] for t in next(iter(tp.resolve(F16).teach_epochs(SEED, 1)))[0]]
+    timed, fed, real, pool_features = [], [], gcode._latencies, part_d.pool_features
+    monkeypatch.setattr(gcode, "_QUIET", [])
+    monkeypatch.setattr(
+        gcode, "_latencies", lambda units, ranks, *a: timed.append(ranks) or real(units, ranks, *a)
+    )
+    monkeypatch.setattr(
+        part_d,
+        "pool_features",
+        lambda pool, text, feed: fed.append(feed) or pool_features(pool, text, feed=feed),
+    )
+
+    def read(turns):
+        pool = pp.reservoir_fork(actor.reader.reservoir_of())
+        pool.reset_carriers()
+        pool.count = 0
+        return actor._turn_features(pool, turns, tau, {})
+
+    first = read(lesson)
+    assert len(timed) == len({t for t, _, _ in lesson}) < len(lesson)
+    assert read(lesson) == first and len(timed) == len({t for t, _, _ in lesson})
+    column = {u.unit_id: j for j, u in enumerate(actor.units)}
+    silent = 0
+    for k, feed in enumerate(fed[: len(lesson)]):
+        crossing = read(lesson[: k + 1])[2]
+        hot = [column[uid] for uid in memory if crossing[uid]]  # ii.xor's own units are not heard
+        silent += not hot
+        want = [sum((row[j] for j in hot), 0.0) for row in actor.feed]
+        assert feed[: len(want)] == want and not any(feed[len(want) :])
+    assert 0 < silent < len(lesson)
+
+
+def _edited_parts(*roots):
+    """The ids of every list, dict, set and array reachable from `roots`, without the bound plan: it
+    is never edited. Modules, classes and functions are not followed."""
+    import types
+
+    import numpy as np
+
+    seen, todo, found = set(), list(roots), set()
+    while todo:
+        x = todo.pop()
+        if id(x) in seen or isinstance(x, (type, types.ModuleType, types.FunctionType)):
+            continue
+        seen.add(id(x))
+        if isinstance(x, (list, dict, set, np.ndarray)):
+            found.add(id(x))
+        if isinstance(x, dict):
+            todo += [v for k, v in x.items() if k not in ("schedule", "projections")]
+        elif isinstance(x, (list, tuple, set, frozenset)):
+            todo += list(x)
+        elif type(x).__module__.startswith("snn_data_lake"):
+            todo += list(getattr(x, "__dict__", {}).values())
+    return found
+
+
+def test_a_trials_copies_share_nothing_that_is_edited_with_the_brains_actors(solved_f16):
+    """PLANTED below: the feed handed on as it is. The copy is built from what the codec writes."""
+    b = solved_f16
+    assert _plain_beside(b, "box", scope=["ii.xor"])("ii.xor").state == "SOLVED"
+    live = [vars(a) for a in b._g9_actors.values()] + [vars(b._g9_population)]
+    actors, population = b._g9_copy_slice(sorted(b._g9_actors))
+    copies = [vars(a) for a in actors.values()] + [vars(population)]
+    everyones = _edited_parts(b._reservoir_of(), b._g9_birth_records(), tp.PROBLEMS)
+    both = _edited_parts(*live) & _edited_parts(*copies)
+    assert len(_edited_parts(*copies)) > 1000 and not both - everyones
+    population.feed = b._g9_population.feed
+    assert _edited_parts(*live) & _edited_parts(*copies, vars(population)) - everyones
+
+
 def test_c1ds_check_runs_in_a_brain_with_memory_units(solved_f16):
     """Its scratch copies step the memory units too, so their rows name the turns' digest."""
     from snn_data_lake.instruments import growth_confirm
@@ -384,3 +471,106 @@ def test_no_problem_is_offered_another_ones_units(solved_f16):
     with pytest.raises(gr.AdmissionRefused, match="MIXED_SETS"):
         sh.pose(b, GS, SEED, exam="exam.v2", pick_sets="one_set.v1", rank={"rule": "refits"})
     assert len(list(b.grower.ledger.events())) == before and GS not in b._g9_actors
+
+
+# ---- the training core and the limited check beside a memory problem ----------------------------
+@pytest.mark.parametrize("saved", [False, True])
+def test_the_core_teaches_a_gs_problem_beside_a_memory_problem_as_the_engine_does(
+    solved_f16, monkeypatch, saved
+):
+    """`checked`: the engine repeats every attempt and exam, and another state latches."""
+    base._small(monkeypatch)
+    spare = tp.gs_spare
+    monkeypatch.setattr(tp, "gs_spare", lambda seed, slot: spare(seed, slot)[:2])
+    base._exams(monkeypatch, {GS: 9})
+    b, core = solved_f16, "many_brains.v3.checked"
+    texts = [[[t.text, t.role, None] for t in e] for e in _lessons()]
+    before = b._g9_actors[F16].held_output(texts)
+    rec = sh.teach(b, GS, SEED, exam="exam.v2", source="column.v2", core=core, saved=saved)
+    assert rec.state == "SOLVED" and b._r2_fault is None
+    rows = [r["check"] for r in b.grower.ledger._problem_rows(GS) if r["op"] == "attempt"]
+    by = f"{core}, cpu, repeated by the engine"
+    assert [(r["taught_by"], r["read_by"]) for r in rows] == [(by, by)] * 8
+    assert b._g9_actors[F16].held_output(texts) == before
+    if saved:  # it was limited: a full read for "all units" counts nothing down
+        assert b._g9_saved.beside < sr.SavedReads().beside
+
+
+@pytest.mark.parametrize("scope", [None, (F16, GS)])
+def test_the_core_refuses_a_memory_unit_that_the_problem_hears(solved_f16, scope):
+    b = solved_f16
+    sh.pose(b, GS, SEED, exam="exam.v2", source="column.v2")
+    actor, pop = b._g9_actors[GS], b._g9_actors[GS].population
+    epoch = actor.factory["engine_binding"]["schedule"][0]
+    lessons = [(e[-1][0], e[-1][2]) for e in epoch]
+    mb.attempt(actor, lessons)
+    uid = next(u.unit_id for u in pop.units if u.cell)
+    pop.scopes = {k: v for k, v in pop.scopes.items() if k != uid} | ({uid: scope} if scope else {})
+    with pytest.raises(mb.CoreRefused, match="UNITS: a memory unit is heard"):
+        mb.attempt(actor, lessons)
+    with pytest.raises(mb.CoreRefused, match="UNITS: a memory unit is heard"):
+        mb.answers(actor, [text for text, _ in lessons])
+
+
+def _lessons():
+    return [e for epoch in tp.resolve(F16).teach_epochs(SEED, 2) for e in epoch]
+
+
+@pytest.mark.parametrize("change", ["weights", "switched off", "gone", "feed", "scope", "none"])
+def test_the_limited_check_finds_a_change_in_a_memory_unit(solved_f16, change):
+    """PLANTED: the check returns what a full read returns, and names the units."""
+    actor = solved_f16._g9_actors[F16]
+    pop, texts = actor.population, [[[t.text, t.role, None] for t in e] for e in _lessons()]
+    saved = sr.SavedReads(always=0, beside=0)
+    fires = [sr._cell_fires(u.cell, u.w_in, tuple(map(json.dumps, texts))) for u in pop.units]
+    at = next(k for k, hit in enumerate(fires) if hit.any())
+    if change == "scope":  # another problem's unit: f16 did not hear it
+        pop.scopes = pop.scopes | {pop.units[at].unit_id: ["ii.xor"]}
+    before = saved.check({F16: actor}, {F16: texts})[F16]
+    keys = list(map(json.dumps, texts))
+    if change == "weights":  # nor of this one: the engine refuses it by itself
+        dead = copy.replace(pop.units[at], w_in=(0.0,) * len(pop.units[at].w_in))
+        pop._units = (*pop.units[:at], dead, *pop.units[at + 1 :])
+    elif change == "switched off":
+        reads._unit(pop, at, active=False)
+    elif change == "feed":
+        reads._feed(pop, at, lambda v: v - 5.0)
+    elif change == "scope":  # widened
+        pop.scopes = pop.scopes | {pop.units[at].unit_id: ["ii.xor", F16]}
+    elif change == "gone":  # no whole read of such a population: its return rows are checked
+        pop._units = tuple(u for j, u in enumerate(pop.units) if j != at)
+        pop.feed = [[v for j, v in enumerate(r) if j != at] for r in pop.feed]
+    marks = saved._marks({F16: actor})[F16]
+    touched, why = saved._touched(F16, actor, keys, saved.kept[F16], *marks)
+    if change == "none":
+        assert not touched.any() and why == ""
+        return
+    assert why == "1 units" and touched.tolist() == fires[at].tolist()
+    if change not in ("weights", "gone"):
+        now = actor.held_output(texts)
+        assert now != before and saved.check({F16: actor}, {F16: texts})[F16] == now
+
+
+def test_the_leak_rule_picks_a_text_on_which_an_unheard_memory_unit_spikes(solved_f16):
+    """A read on its own units can't see such a unit leak out of its scope. It shows only there."""
+    actor = solved_f16._g9_actors[F16]
+    pop, keys = (
+        actor.population,
+        [json.dumps([[t.text, t.role, None] for t in e]) for e in _lessons()],
+    )
+    fires = [sr._cell_fires(u.cell, u.w_in, tuple(keys)) for u in pop.units]
+    at = next(k for k, hit in enumerate(fires) if hit.any() and not hit.all())
+    pop.scopes = pop.scopes | {pop.units[at].unit_id: ["ii.xor"]}
+    saved = sr.SavedReads(always=0, beside=0)
+    units, picked = saved._marks({F16: actor})[F16][2], set()
+    for saved.turn in range(len(keys)):
+        picked.add(saved._where_a_leak_shows(actor, keys, units))
+    assert picked == {k for k, hit in enumerate(fires[at]) if hit}
+
+
+def test_a_memory_unit_is_asked_about_the_whole_text_in_order():
+    """It fires on the second turn because of the first, and on neither alone."""
+    w = tuple(0.6 if v else 0.0 for v in gl_features("box"))
+    cue, ask = ["box", "context", None], ["box", "probe", None]
+    keys = tuple(json.dumps(t) for t in ([cue], [ask], [cue, ask]))
+    assert sr._cell_fires("alif", w, keys).tolist() == [False, False, True]

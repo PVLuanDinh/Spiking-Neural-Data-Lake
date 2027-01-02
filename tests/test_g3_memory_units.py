@@ -153,14 +153,23 @@ def test_the_state_starts_with_the_episode_and_steps_once_per_turn(brain, monkey
     others = _asked(lessons[1])
     answers = [actor.read_held(t) for t in (turns, others, turns, others)]
     assert answers[:2] == answers[2:]
-    # the door checks a row's features before it takes them, so an event has two passes, each fresh
-    passes = len(made) // 4
-    assert len(made) == 4 * passes and passes in (1, 2)
-    for k, cells in enumerate(made):
-        asked = (turns, others)[k // passes % 2]
-        assert cells.steps == [(text, role) for text, role, _ in asked]
-        assert cells.state() == made[k // passes % 2 * passes].state()
+    # a lesson asked again needs no cells: who spiked is a function of its turns (`memory_spikes`)
+    assert [cells.steps for cells in made] == [[(t, r) for t, r, _ in x] for x in (turns, others)]
     assert made[0].state() != made[-1].state()
+
+
+def test_the_kept_spikes_are_bounded_by_their_turns(monkeypatch):
+    units = (_unit(words=("jar",)), _unit(uid=7, words=("pen",)))
+    episodes = [[["jar", "context", None], [word, "probe", None]] for word in ("elm", "pen", "ash")]
+    monkeypatch.setattr(gc, "_SPIKES", [])
+    monkeypatch.setattr(gc, "_SPIKE_TURNS", 4)
+    for turns, kept in zip(episodes, (2, 4, 2), strict=True):
+        cells = nz.MemoryCells(units)
+        steps = [cells.step(text, role) for text, role, _ in turns]
+        said = gc.memory_spikes(units, turns)
+        assert [{k: k in now for k in (0, 7)} for now in said] == steps
+        assert gc._SPIKES[0][1]["turns"] == kept
+    assert gc.memory_spikes(units, episodes[2]) is said
 
 
 @pytest.mark.parametrize("kind", nz.MEMORY_KINDS)
