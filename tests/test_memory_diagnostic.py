@@ -654,6 +654,7 @@ def test_readout_reproduces_the_frozen_design_probe_on_4242():
     assert PROBE_4242[True]["e1"] - PROBE_4242[True]["e1-0"] < md.RB6_BAR  # and its red twin
 
 
+@pytest.mark.usefixtures("absolute_growth_stop")
 def test_rb6_through_replay_reads_both_learners_as_the_design_probes_did():
     stream = rb6_stream(4242)
     runs = {arm: replay(stream, arm) for arm in ("e1", "e1-0")}

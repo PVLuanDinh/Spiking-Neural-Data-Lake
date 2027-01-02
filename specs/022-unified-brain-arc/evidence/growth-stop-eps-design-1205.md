@@ -223,3 +223,35 @@ expiry and one re-date).
 From 9b71230a on, 'a3' names the amended rule; the un-amended form was never run on any home or recorded in any
 result (checked 23:10Z: no result row in the tree names the stop rule).
 Signed by A and B at 9b71230a (23:07Z); only an a3'-fewer row fails the copy read, a BLOCK is listed and counted.
+
+## 15. a3' made the standard stop (version 1; prepared 2027-01-01, lands only after the copy read, A and B's recommendation and Luan's yes)
+
+- **Why now.** The strong form of section 2 is no longer a forecast. On a copy of the living brain, with growth opened, 721 fits at 15 category columns
+  bore no neuron (step C, 2026-12-30; RESULT-STEP-C-1230.md of the thread "Try the new engine on a brain copy"). The empty reader's error there is
+  sqrt(1/15) = 0.258, under the 0.28 stop, so the first check always ends the fit.
+- **What changes.** `growth/ng_snn.py` `STOP_RULE = "a3"`; `NGSNN(stop_rule=None)` takes it. Every percept fit from the next one on uses a3',
+  also in brains with fewer than 13 columns: on fits that are not balanced it blocks stops the old rule took, so they can grow more units.
+  Over a whole run it can also end with fewer: synthetic stream 9000 has 8 units at 200 ticks (was 11), 9002 has 11 at 600 (was 14)
+  (reviewer D, 2027-01-01). Within one fit it never stops earlier; the runs part because later fits start from other units.
+  Nothing already grown is changed, nothing new is saved, and growth on the living brain stays closed until its own go.
+- **What stays.** `stop_rule="absolute"`, only for the tests that compare with numbers saved under it
+  (fixture `absolute_growth_stop`). The copy read's tool is deleted: its retire condition is that the stop is decided. `_novelty_control` keeps the old stop, as section 10.5 says.
+- **Tests.** The strict expected-fail of 13 classes passes as written; its mark and its date (2027-02-15) are gone. New: an engine fed three
+  categories numbered 12 to 14 grows units that answer the next category right on at least 20 of 30 unseen rows (floor 10); under the old rule
+  it grows none.
+- **Not shown by these tests:** that a3' helps on a real stream. That is the copy read's question.
+- **Owed by 2027-05-31 (A and B, 2027-01-01):** at least one percept comparison with numbers recorded under a3' on the PC, so that the rule in use is
+  guarded too. On that day `"absolute"` gets a user by name or goes. Owner: the G3 growth thread. It doesn't hold this version up.
+- `tests/decision_trace.py` is deleted. It was the cross-platform trace of 2026-12-06, no test or tool runs it, it no longer runs (its
+  wrapper doesn't take the later `legacy` argument of `draw_and_score`), and it wraps the stop as it was. Its results stay in topk-tie-order-DESIGN-1206.md and g3-t0-baseline.md.
+- **The persistence-oracle test** (`test_real_percept_stream.py`) was a strict expected-fail that needed 5 of 8 seeds off its floor. Under a3' 3 are
+  (cloud, seeds 0-7: mean distance to the floor -0.009, was -0.034; units 58 in all, was 29; seed 2 alone
+  25 on one cloud machine and 4 on another, 3 under the old rule on both). It is a plain test now with
+  the same -0.1 guard and a check that each reader works (A and B, 2027-01-02). Its eight accuracies and unit counts from the PC's slow stage are kept.
+- **The block that test file asks for after a percept-path change: MET, 2027-01-02.** 96 fresh seeds (54248-54343, spent), a3' minus the old rule, terms signed
+  by A and B first. Oracle cells: mean +0.0225, one-sided 95% lower bound +0.0134 (needed above -0.03), 37 better, 11 worse, 48 the same, no dead
+  reader; units at the end 8.5 on average (was 5.5), median 4 (was 3), largest 71 (was 64). Real input, printed only: mean +0.0140, lower bound -0.0051,
+  9 seeds lose 0.1 or more; units 3.8 (was 3.0), largest 21 (was 6). One cloud machine. Terms, program and rows:
+  /mnt/project-files/g3/dated-items-0101/ORACLE-BLOCK-RESULT-0102.md.
+- The two tests of the rule itself (a3' never stops where the old rule doesn't; the balanced two-class case) moved here from the copy read's tests, unchanged.
+- If the read fails, Luan says no, or no answer has come by 2027-02-05: version 2 lands instead (a3' removed, history kept here).

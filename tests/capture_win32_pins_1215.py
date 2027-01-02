@@ -85,10 +85,13 @@ def multi_problem_port_2b():
 def full_history_flag_off():
     import test_full_history_answer_ladder as fh
 
+    from snn_data_lake.growth import ng_snn
+
     out = {}
     for eseed, signed in fh.FLAG_OFF_CASES:
         with pytest.MonkeyPatch.context() as m:
             _fresh_home()
+            m.setattr(ng_snn, "STOP_RULE", "absolute")  # the rule FLAG_OFF_PINS were saved under
             out[f"{eseed}-{signed}"] = fh.flag_off_digest(eseed, signed, m)
     return out
 

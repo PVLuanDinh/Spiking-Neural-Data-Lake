@@ -170,6 +170,9 @@ def capture(path=BASELINE):
 
     import torch
 
+    from snn_data_lake.growth import ng_snn
+
+    ng_snn.STOP_RULE = "absolute"  # the baseline's rule (growth-stop-eps-design-1205.md section 15)
     arms = []
     for seed in SEEDS:
         for arm in ARMS:
