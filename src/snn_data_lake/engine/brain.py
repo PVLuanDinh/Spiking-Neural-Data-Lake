@@ -1195,6 +1195,7 @@ class Brain:
         self._relearn_moved, self._relearn_refused = {}, {}
         self._answers_unjudged = []  # solved problems last night's look found no solve record of
         self._practice_bytes = 0  # what this night's practice wrote (`_practice_wrote`)
+        self._correct_bytes = 0  # what corrections wrote since the night began (`_correct_apply`)
         # `practice_live`: the three rules a living brain's practice needs (`_practice_start`): limits on what
         # it writes, pieces only, and a thread of its own, so the tick returns at once. P3 DISPOSITION, dated
         # 2026-12-28: no live caller, and it opens nothing on the live home (every refusal there stands);
@@ -5245,6 +5246,7 @@ class Brain:
         night_begins = asleep and not self._was_asleep
         if night_begins:
             self._night_onset = self._step
+            self._correct_bytes = 0
             self._enter_sleep()
         elif (not asleep) and self._was_asleep:
             self._enter_wake()
@@ -5761,6 +5763,8 @@ class Brain:
                     "night_bytes": self._practice_bytes,
                     "total_bytes": self._practice_total,
                 }
+        if self._correct_bytes:
+            out["corrections"] = {"night_bytes": self._correct_bytes, "waits": self.correct_full()}
         return out
 
     _BENEVOLENCE_CUES = (
@@ -8858,12 +8862,26 @@ class Brain:
 
         return actor, trial
 
+    #: what corrections may write from one night's begin to the next. Asked before each one, so the last may pass it.
+    #: Measured 2027-01-02 (used full-size brains): a corrected rule writes a 3 KB row, and its undo needs a copy of about
+    #: 175 KB. Four times what twenty rules in one night write; builder's figure for reviewers A and B.
+    CORRECT_NIGHT_BYTES = 16 * 2**20
+
+    def correct_full(self):
+        """Whether corrections wrote all they may until the next night begins: a line then waits. A restart begins
+        the count again, as practice's count of a night does."""
+        return self._correct_bytes >= self.CORRECT_NIGHT_BYTES
+
     def _correct_apply(self, value):
-        self._g9_correct_pass = value["problem_id"]
+        self._g9_correct_pass, lake = value["problem_id"], self._lake_bytes()
         try:
             self._g9_apply_source(value)
         finally:
             del self._g9_correct_pass
+            self._correct_bytes += max(0, self._lake_bytes() - lake)
+        if value["op"] == "correct_rule":  # the copy its undo needs: the next save writes it
+            undo = self._g9_actors[value["problem_id"]].factory["rule_undo"]
+            self._correct_bytes += len(undo["learner"])
         return value
 
     def rule_said(self, problem_id):
