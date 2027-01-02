@@ -125,7 +125,12 @@ def _sweep(monkeypatch):
 #: pin rule; an unknown key FAILS). Linux: measured 2027-01-02 on the unsigned readout with the
 #: 80-pair first chunk (20 engine seeds, 100 refits, 78 adopted). The earlier values, of the signed
 #: readout removed that day, are in this file's history; the win32 value is owed, from this test's
-#: own printed line on the PC, before the battery of the batch that carries this change.
+#: own printed line on the PC, before the battery of the batch that carries this change. Fixed
+#: before that run (A + B, 2027-01-02): correct answers changed must be 0 at refits and commits;
+#: refusals and corrected answers are recorded as measured; wrong_to_wrong or abstain_to_wrong
+#: above 0 goes back to A and B. If seed 3 has no refusal there (rung c below), or seed 5 no
+#: adopted second refit (test_full_history_refit.py), win32 takes the first seed from 1 upward that
+#: has it, by name here.
 SWEEP_PINS = {
     "linux|native:62bb43d42ca5|blas:scipy-openblas 0.3.34.237.2": {
         "REFUSED": {3: 5, 6: 2, 7: 1, 8: 5, 12: 4, 15: 1, 16: 2, 19: 2},
@@ -192,11 +197,17 @@ def test_planted_mutant_without_the_mask_fails_the_sweep(monkeypatch):
 
 @pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_planted_mutant_masking_the_wrong_answers_fails_the_sweep(monkeypatch):
-    # on the 20-pair stream (0 changed without the mutant, 2027-01-02): with 80, protecting the
-    # wrong answers refuses nearly every refit, so no correct one gets the chance to change
-    monkeypatch.setattr(NE, "_decision2_rows", staticmethod(lambda a, y: a != y))
-    red = _sweep_red({s: _sweep_one(s, monkeypatch, first=20) for s in range(1, 21)})
+    # on the 20-pair stream: with 80, protecting the wrong answers refuses nearly every refit, so no
+    # correct one gets the chance to change
+    with monkeypatch.context() as m:
+        m.setattr(NE, "_decision2_rows", staticmethod(lambda a, y: a != y))
+        out = {s: _sweep_one(s, m, first=20) for s in range(1, 21)}
+    red = _sweep_red(out)
     assert "a correct archived answer changed at a refit" in red, red
+    # control: the same stream on a seed the mutant turns red changes nothing without the mutant
+    bad = next(s for s, o in out.items() if o["changed"])
+    control = _sweep_one(bad, monkeypatch, first=20)
+    assert control["changed"] == control["commit_changed"] == 0 and control["compared"], bad
 
 
 def _first_flip(monkeypatch):
@@ -396,7 +407,8 @@ def test_rung_c_refuses_and_writes_nothing(tmp_path, monkeypatch):
     """Natural fixture (measured 2027-01-02 on the unsigned readout): engine seed 3 on the sweep's
     stream, its second refit (the 80-pair [2, 3] chunk). Every candidate (rung a pruned, rung b
     every inherited row kept) changes an archived answer the model in service gives correctly, so
-    the refit is refused. Not run on win32 yet (the old fixture had no rung c there)."""
+    the refit is refused. Not run on win32 yet: the rule for that run
+    stands at SWEEP_PINS."""
     from snn_data_lake.growth.growth_loop import Ledger
 
     rng, lake = random.Random(3), _Lake()
