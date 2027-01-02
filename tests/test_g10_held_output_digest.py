@@ -181,6 +181,29 @@ def test_many_held_reads_share_one_fork_and_notice_a_reader_that_moved(monkeypat
         assert a.state_dict() == before
 
 
+def test_many_held_reads_start_from_an_empty_return_port():
+    """An arrival still on its way is heard by no question, and is there again afterwards."""
+    from snn_data_lake.readout.taught_problems import growth_problem
+
+    with _port_brain() as (brain, _):
+        a, _b = _quiet_parts(brain)
+        (epoch,) = growth_problem("ii.xor").teach_epochs(a.factory["seed"], 1)
+        bare = [[[t.text, t.role, None] for t in ep] for ep in epoch]
+        alone = a.held_output(bare)
+        empty = a.last_held_afferents
+        a.port.pending.append((0, a.clock + 1.0))
+        a.port.pre[0] = a.clock
+        before = a.state_dict()
+        assert posed_problem.afferent_digest(a.port.context(a.units, a.clock)) != empty
+        assert a.state_dict() == before
+        with a.many_reads() as snap:
+            for e in bare:
+                a.read_held(e, snap=snap)
+                assert a.last_held_afferents == empty
+        assert a.held_output(bare) == alone and a.last_held_afferents == empty
+        assert a.state_dict() == before
+
+
 def test_record_shape_exact_bits_and_platform_key():
     with _port_brain() as (brain, _):
         _quiet_parts(brain)
