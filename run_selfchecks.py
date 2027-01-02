@@ -1328,8 +1328,9 @@ def run_all_in_process(emit=print, modules=None, store=None):
                 emit(f"{'PASS' if ok else 'FAIL'}  {m}")
                 if not ok:
                     failed.append(m)
+                if not ok or m in TIMING_DEFERRED:  # a passed timing keeps its readings (s6 3.10)
                     emit(out[-8000:])
-                elif cache is not None:  # back in the repo cwd, after the scratch is gone
+                if ok and cache is not None:  # back in the repo cwd, after the scratch is gone
                     import datetime
 
                     cache.record(m, datetime.datetime.now().isoformat(timespec="seconds"), w1 - w0)
