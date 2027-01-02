@@ -595,6 +595,9 @@ def _handler(get_snap, turns, get_view=None, acts=None, intents=()):
                                 }
                             ),
                         )
+                    if self.headers.get(_ACT_HEADER) not in (None, _ACT_TOKEN):
+                        # a page of an earlier daemon: its ticket never comes up here
+                        return self._send(200, json.dumps({"error": "the brain was restarted"}))
                     return self._send(200, json.dumps(acts.result(tid) or {"pending": True}))
                 if path == "/api/chat":
                     tid = dict(p.split("=", 1) for p in qs.split("&") if "=" in p).get("id", "")
@@ -1377,24 +1380,33 @@ stage.addEventListener('wheel',e=>{e.preventDefault();
    against the wire allow-list server-side and executed on the tick thread, never here.
    A latched arm accepts the ticket and does not move, and says so -- "ran" and "was
    swallowed" must not look the same. */
+let PRESS=0;
 document.querySelectorAll('#armCtl button').forEach(function(btn){
   btn.addEventListener('click',function(){
-    const cmd=btn.getAttribute('data-cmd'), msg=$('actMsg');
-    msg.textContent='...';
-    fetch('/api/act',{method:'POST',headers:{'Content-Type':'application/json','X-SNDL-Act':'__SNDL_ACT_TOKEN__'},
+    const cmd=btn.getAttribute('data-cmd'), msg=$('actMsg'), mine=++PRESS, stop=cmd==='EMERGENCY_STOP';
+    /* an older press never writes over what the newest one says */
+    const say=function(t){if(mine===PRESS) msg.textContent=t;};
+    say(stop?'sending STOP':'...');
+    fetch('/api/act',{method:'POST',signal:stop?AbortSignal.timeout(5000):undefined,headers:{'Content-Type':'application/json','X-SNDL-Act':'__SNDL_ACT_TOKEN__'},
       body:JSON.stringify({command:cmd})})
       .then(r=>r.json().then(j=>({ok:r.ok,j:j})))
       .then(function(res){
-        if(!res.ok){msg.textContent='refused: '+(res.j.error||'?'); return;}
-        const id=res.j.id;
-        setTimeout(function(){
-          fetch('/api/act?id='+id).then(r=>r.json()).then(function(rec){
-            if(rec.pending){msg.textContent='queued';}
-            else if(rec.stopped){msg.textContent='SWALLOWED (arm latched)';}
-            else{msg.textContent=cmd.split('(')[0].toLowerCase()+' ok';}
-          }).catch(()=>{msg.textContent='?';});
-        },400);
-      }).catch(function(){msg.textContent='send failed';});
+        if(!res.ok){say(stop?'STOP NOT SENT: '+(res.j.error||'?')+'. Reload this page and press again':'refused: '+(res.j.error||'?')); return;}
+        /* the tick thread takes it when its step ends, which can be a minute at the start of a night */
+        say(stop?'STOP received; takes hold when the brain ends its current step':'queued');
+        const look=function(){
+          if(mine!==PRESS) return;
+          fetch('/api/act?id='+res.j.id,{headers:{'X-SNDL-Act':'__SNDL_ACT_TOKEN__'},signal:AbortSignal.timeout(5000)}).then(r=>r.json()).then(function(rec){
+            if(rec.pending) setTimeout(look,400);
+            else if(rec.error) say('NOT CONFIRMED: '+rec.error+'. Reload this page and press again');
+            else if(stop&&rec.stopped) say('STOPPED');
+            else if(rec.stopped) say('SWALLOWED (arm latched)');
+            else if(!rec.applied) say(stop?'STOP NOT CONFIRMED: '+rec.reason+'. Press again':rec.reason||'not done');
+            else say(cmd.split('(')[0].toLowerCase()+' ok');
+          }).catch(()=>{say('no answer, asking again'); setTimeout(look,1000);});
+        };
+        setTimeout(look,400);
+      }).catch(function(){say(stop?'STOP NOT SENT, press again':'send failed');});
   });
 });
 

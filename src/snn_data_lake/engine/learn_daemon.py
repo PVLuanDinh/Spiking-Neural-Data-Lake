@@ -39,6 +39,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from functools import partial
 
 from snn_data_lake import require_free_threaded
+from snn_data_lake.brainstem import arm_config
 from snn_data_lake.engine.brain import make_brain
 from snn_data_lake.infra.brain_telemetry import Recorder
 from snn_data_lake.infra.cockpit import Acts, Turns, serve
@@ -428,6 +429,7 @@ def main():
     # construct a brain (Policy 4) -- it is a window onto the one above. Loopback-only by design; it is
     # observability for a local process, not a network service.
     tele_port = int(os.environ.get("NORD_TELEMETRY_PORT", "8137"))
+    _ = arm_config.JOINT_LIMITS  # read at first use, 0.1 to 0.2 s: now, not inside the first stop
     # OWNER-AUTHORISED ACTUATION (2026-08-03): the cockpit may queue an allow-listed arm command.
     # Drained on THIS thread beside the chat queue, for the reason Acts' docstring gives -- mj_forward
     # from an HTTP thread while this one runs mj_step on the same mjData is undefined behaviour.

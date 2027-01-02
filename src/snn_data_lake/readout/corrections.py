@@ -53,6 +53,8 @@ HOW = (
 )
 #: what the owner has to say with it, so that nobody sets a problem aside without having read `_aside_cost`
 KNOWN = "i know it may stay lost"
+#: and, where the save of an earlier night still has its answers (`Brain._ask_kept_save` says so)
+UNUSED = f"{KNOWN}, and the kept save stays unused"
 #: who said it and how: the row names both
 TEACHERS = ("person:owner by chat", "person:owner by command")
 #: refusals that pass by themselves: the line waits
@@ -77,7 +79,10 @@ def parse(line):
         return (found := own(line)) and {"problem": found[0], "lesson": found[1]}
     if void := VOID.fullmatch(line):
         return {"problem": None, "why": void[1]}
-    if (aside := ASIDE.fullmatch(line)) and (aside[2] or "").lower().rstrip(".") == KNOWN:
+    if (aside := ASIDE.fullmatch(line)) and (aside[2] or "").lower().rstrip(".") in (
+        KNOWN,
+        UNUSED,
+    ):
         return {"problem": aside[1], "aside": True}
     found = LINE.fullmatch(line)
     if found is None:
@@ -180,8 +185,8 @@ def _lift(brain, held):
     off = " Practice was stopped in this run, so it begins again after my next start."
     return (
         f"done: this home may learn again. I checked {len(right)} solved problems, and each still has every answer "
-        f"it had. What ended void stays ended, and nothing here counts for a measured claim any more."
-        + (off if brain._practice_fault else "")
+        f"it had and passes its exam again. A problem that had begun stays ended, and nothing here counts for a "
+        "measured claim any more." + (off if brain._practice_fault else "")
     )
 
 

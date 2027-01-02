@@ -45,18 +45,22 @@ def test_a_padded_object_path_reads_a_large_ceiling():
     assert detail["pad_calls"] > 0, "the padded stand-in was never called -- nothing was padded"
 
 
-def test_b_two_neutered_readings_on_the_same_harness_agree_within_the_band():
+def test_b_two_neutered_readings_on_the_same_harness_agree_within_the_band(capsys):
     """REPEATABILITY: the same measurement, twice, must not disagree with itself."""
     ok, msg, detail = amdahl_gate.red_repeatability()
+    with capsys.disabled():  # a passed reading stays in the log too (s6-kernel-wire.md 3.10)
+        print(f" {msg} ", end="")
     assert ok, f"the instrument disagrees with itself: {msg}"
     lo1, hi1 = detail["band_a"]
     lo2, hi2 = detail["band_b"]
     assert lo1 <= hi2 and lo2 <= hi1, f"the two bands do not overlap: {detail}"
 
 
-def test_c_the_sham_neuter_on_a_zero_share_path_reads_within_noise_of_zero():
+def test_c_the_sham_neuter_on_a_zero_share_path_reads_within_noise_of_zero(capsys):
     """THE CONTROL THAT IS NOT THE METHOD: install a stand-in that removes no work."""
     ok, msg, detail = amdahl_gate.red_sham_neuter()
+    with capsys.disabled():  # a passed reading stays in the log too (s6-kernel-wire.md 3.10)
+        print(f" {msg} ", end="")
     assert ok, f"a stand-in on a zero-share path read a ceiling: {msg}"
     # "within noise of zero" as pre-registered (2.2 iv / 2.5): the magnitude bar OR the sham's own
     # paired band containing zero -- AMENDED 2026-09-15 after two batteries redded this line on host
