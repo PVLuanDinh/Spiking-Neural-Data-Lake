@@ -1219,7 +1219,11 @@ class Brain:
         # carrier. A static test pins every call site that passes True.
         self._g9_accept_code_change = posed_code_crossing is True
         #: D4 Phase B (A22.3): THE reservoir's NeuronSpec; None = pure LIF (the K pool, byte-identical)
-        #: P3: no live caller. Owner: the engine thread. By 2027-02-28 a new plan names it, or it goes
+        #: P3: no live caller. Owner: the engine thread. Kept to 2027-04-30, last move (A+B 2027-01-01): the memory
+        #: units' next run decides by then whether cells with memory are of use. If a signed plan for a reservoir of
+        #: mixed cells follows from it, that plan names this option; else it goes. Plain records stay readable. If a
+        #: saved brain holds a mixed record, the switch stays until A and B have ruled on that brain. If none does,
+        #: the switch goes.
         if neuron_models is not None and max(neuron_models.autapse_delays) > 1:
             # a delay-2/3 bundle is in flight nearly every tick and the Brain's v3 writer cannot
             # carry it, so the reservoir would silently never save (reservoir_carrier refuses;
@@ -9997,8 +10001,11 @@ class Brain:
         Luan's own yes.
         P3 DISPOSITION, dated 2026-12-05 (reviewers C and D): no live caller issues a retire
         (this method and the retire op); trigger = the first loop or owner caller that issues
-        one, which also needs the owed fixed-probe chat read; expires 2027-01-31 (was 2026-12-31; A+B 2026-12-23). On lapse it is
-        removed, with history kept, never silently kept.
+        one, which also needs the owed fixed-probe chat read. Kept to 2027-05-31 (was 2026-12-31, then 2027-01-31; A+B
+        2027-01-01), owner the engine thread: it is the only checked way to take a grown unit out of a solved problem
+        without losing an answer, and growth on the living brain hasn't been opened. By then a signed plan for live
+        growth names it as its way back, or it is removed, with history kept: only the method goes, saved retire rows
+        stay readable, because a brain that holds one must still open.
         COMPOSITE FORM, dated 2026-12-21 (T131; lenses C+D on d0fc2e477): a SOLVED composite has no
         correctness read of its own (`read_held` needs its parts' answers). Wherever this
         transaction reads one (the owner's own retire; in a shared population, every solved
@@ -10294,8 +10301,10 @@ class Brain:
         """The check of saved answers reads only what a change can touch (readout/saved_reads.py; row G11
         decision 2, signed text SAVED-CHECK-DESIGN-1228.md). Session only; never on the live home, and
         refused on a home where it once missed a change, until A and B have seen that home's report.
-        (P3, dated 2026-12-28: off by default; owner = thread "Make saved-answer checks affordable at
-        scale"; expires 2027-02-28, by then on for practice or gone.)"""
+        (Dated 2026-12-28. Decided 2027-01 (A, B): in use for practice; a run says saved=True. Off
+        otherwise: the live home refuses it. Before live use it goes back to A and B, and a counted run
+        first pays the debt in section 8 of the signed text. Owner = thread "Make saved-answer checks
+        affordable at scale". It ends with night practice if that is given up.)"""
         from snn_data_lake.readout.posed_problem import _need
         from snn_data_lake.readout.saved_reads import SavedReads
 

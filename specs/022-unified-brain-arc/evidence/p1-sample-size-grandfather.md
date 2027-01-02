@@ -132,6 +132,8 @@ without the section reds. Row numbers are those of the original 76-file list.
 |---|---|---|---|
 | 11 | `specs/022-unified-brain-arc/evidence/g3-growth-loop.md` | R1 | L1 `# G3 / T111 -- growth where G2's capacity cell licenses it (DRAFT pre-registration, wave 1; not frozen)`; L60 `## 2. Pre-registration (DRAFT; frozen by the orchestrator; later changes are dated strengthenings before an...` |
 
+**Dated line 2027-01-01 (reviewers A and B):** row 11, g3-growth-loop.md, is closed as a pre-registration, never run. It owes nothing any more; the row stays as the record.
+
 ### 4b. Executed rows whose heading still says DRAFT (4; grandfathered)
 
 policy-enforcer #5319 m1: r1 and r3 were first moved to section 4 by the same DRAFT grep, but both say "DRAFT; becomes

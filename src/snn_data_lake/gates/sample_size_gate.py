@@ -212,7 +212,7 @@ _EV = "specs/022-unified-brain-arc/evidence/"
 # The pre-registrations frozen before the landing, shown by execution (a dated read in its own text), by name
 # (72 evidence files): a commit reference alone is not evidence of a freeze. The 76 of
 # p1-sample-size-grandfather.md at c9d0c097 less its three R1 reference files outside the evidence directories
-# (NOT_PREREGISTRATIONS) and less g3 (OWES_AT_FREEZE: never run). g2 is here: the
+# (NOT_PREREGISTRATIONS) and less g3 (never run, NOT_PREREGISTRATIONS since 2027-01-01). g2 is here: the
 # list calls it DRAFT, but it was executed before the landing (its section 5.1 is a confirmatory read dated
 # 2026-10-07; 6bc97430, 2026-10-03, is history, not a freeze); list section 4 no longer keeps it owing.
 # May shrink only by deleting an entry in the same commit as its file (R-STALE-GRANDFATHER). Regenerate the
@@ -302,8 +302,8 @@ GRANDFATHERED: frozenset[str] = frozenset(
 # commit: past it the file reds R-DEFERRAL-EXPIRED until it carries the section). A forcing date,
 # renewable only by a dated integrator commit giving the reason (each renewal an enforcer-reviewed build, D-74);
 # the gate cannot see who moved a date, review does. g3-growth-loop never ran (every
-# amendment is "PRE-DATA", its A4 says the campaign instrument is ABSENT) and the list file's section 4 keeps it
-# owing (integrator ruling, D-73): a commit subject saying "freeze" is not a freeze. g5-readout-variants was
+# amendment is "PRE-DATA", its A4 says the campaign instrument is ABSENT) and the list file's section 4 kept it
+# owing until 2027-01-01 (integrator ruling, D-73): a commit subject saying "freeze" is not a freeze. g5-readout-variants was
 # frozen before the landing, shown by execution (a dated read in its own text); Parts A-D ran
 # 2026-10-07, and its Part E (drift-surviving relational readout), a DRAFT of 2026-10-27, kept it here until 2027-01-01, when Part E was
 # withdrawn, never run; the file moved to GRANDFATHERED and to section 4b of the list file, as g2 did.
