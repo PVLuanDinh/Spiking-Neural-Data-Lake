@@ -22,7 +22,7 @@ An instrument, not a mechanism. Three pieces, each owed by the lifting amendment
     arms are `instruments/g9_arms.py` (prereg section 6 item 1, partly).
 
 Seeds: no seed is read before the campaign pre-registration carries it (the retention note). This
-driver accepts three nondeciding seeds (`SEEDS`): make_brain's default 0, 9900 from
+driver accepts three nondeciding seeds and the screen's eight (`SEEDS`): make_brain's default 0, 9900 from
 `growth_campaign.RED_SEEDS` and 672000, G9's own block's test seed; the freeze adds its seeds
 by a dated line, never here by hand.
 
@@ -34,11 +34,14 @@ half of `run_row` (scratch NORD_HOME, armed live-home guard; never the live lake
 
 import argparse
 import contextlib
+import errno
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
+import tempfile
 import time
 from unittest import mock
 
@@ -50,6 +53,10 @@ SEEDS = {
     "takes G3's block by default and G9's own (`growth_loop.G9_BLOCK`) by name",
     672000: "tests only: first number of G9's block, not on its clean list, never claimed for a run. "
     "It is no fixture seed to the arms, so their checks for a counted seed apply",
+    **dict.fromkeys(
+        (672064, 672192, 672256, 672320, 672448, 672512, 672576, 672640),
+        "G9's screen (sign-off text r9, S5 and S9): exposed once, uncounted, only through g9_screen",
+    ),
 }
 ROW_PREFIX = "G9 ERET "
 MODULE = "snn_data_lake.instruments.g9_recut_run"
@@ -67,6 +74,34 @@ GRADIENT_CLAIM = {
 
 class G9RunRefused(ValueError):
     """A G9 re-cut row refused by name (the message starts with the name)."""
+
+
+class G9StoppedOutside(RuntimeError):
+    """The machine stopped this row, so it says nothing about the seed (reviewer F, 2026-12-28)."""
+
+
+def _stopped_outside(code, stderr):
+    """What outside stop ended a child process, or None. A crash (signal 6 or 11) is its own failure."""
+    if code in (-1, -2, -9, -15):
+        return f"signal {-code}"
+    last = (stderr.strip().splitlines() or [""])[-1]
+    if re.match(r"[\w.]*MemoryError\b", last):
+        return "out of memory"
+    return "disk full" if last.startswith("OSError: [Errno 28]") else None
+
+
+def _disk_full(folder):
+    """True when 16 MiB more can't be written there: the brain's saves report a failure, not its cause."""
+    try:
+        with tempfile.TemporaryFile(dir=folder) as f:
+            f.write(bytes(16 << 20))
+            f.flush()
+            os.fsync(f.fileno())
+    except OSError as e:
+        if e.errno != errno.ENOSPC:
+            raise
+        return True
+    return False
 
 
 def pool_width_row(pool):
@@ -447,6 +482,10 @@ def run_row(order, arm, *, seed=0, timeout=1200, twins=()):
                 for actor in brain._g9_actors.values():
                     pool_width_row(actor.reader.drive._pool)
             saved = {**pool_binding(brain), **state_binding(brain)}
+        except Exception as e:
+            if _disk_full(private):
+                raise G9StoppedOutside(f"disk full: {type(e).__name__}: {e}") from e
+            raise
         finally:
             brain.close()
         env = dict(os.environ, NORD_HOME=str(private), NORD_PERSIST="1", SNDL_LIVE_HOME_GUARD="1")
@@ -465,7 +504,12 @@ def run_row(order, arm, *, seed=0, timeout=1200, twins=()):
                 child, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout
             )
         except subprocess.TimeoutExpired as e:
+            # the seed's own failure: a read takes seconds, and no one can say from here why it hung
             raise G9RunRefused(f"G9_FRESH_READ_FAILED: timeout after {timeout} s") from e
+        full = _disk_full(private)
+    why = "disk full" if full else _stopped_outside(done.returncode, done.stderr.decode())
+    if why is not None:
+        raise G9StoppedOutside(f"{why}: the fresh process ended with rc {done.returncode}")
     lines = [ln for ln in done.stdout.decode().splitlines() if ln.startswith(ROW_PREFIX)]
     if done.returncode != 0 or len(lines) != 1:
         raise G9RunRefused(
