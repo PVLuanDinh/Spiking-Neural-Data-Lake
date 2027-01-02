@@ -948,3 +948,27 @@ names it.
    the wiring between grown units named as not tested? Until Luan says yes, a campaign in which every tested leg crosses
    reads TESTED LEGS PASSED, which is not MET, and T117 stays open. If Luan says yes, it reads MET, and the sentence names
    both untested parts in plain words.
+
+### R1.27 L6 comes back, read on `say.back` alone, dated 2027-01-02 (pre-data; DRAFT, with reviewers A and B)
+
+R1.26 point 2 took L6 out until there is a problem where an earlier answer matters to a later judged one. `say.back` is that
+problem (`/mnt/project-files/g9/return-problem-1228/DESIGN-1228-r4.md`, signed by A and B). Practice on used seeds prompted
+this line; no counted seed has been read.
+
+1. **What practice showed** (2027-01-02, commit ca4953095, rows in `/mnt/project-files/g9/say-back-run-0102/`). A0 had 8 of 8
+   pairs right on all four used seeds (9528 to 9531), read in a fresh process; its rule asked for 7 or 8 on three of four. On
+   fixture seed 9900 A0 had 8, A4 4 and A4-shuf 4. The controls were not run on the four seeds. Practice, never evidence.
+2. **L6 is read on `say.back` alone, in a brain that holds no other problem.** It is two contrasts that must both pass:
+   A0 > A4-shuf, which decides, and A0 > A4 beside it. A4 and A4-shuf can get at most 4 of 8 by construction, so a control
+   above 4 voids the leg. Learned means 7 or 8 of 8. This A0 has its own return rows (GREET and GOAL in turn, weight 1.0,
+   delay 0), so it is never compared with the A0 of another leg, and no result here is said of the EXPLORE row.
+3. **Order and sizes.** The order is L1, L2, L3, L4, L6, L8, so K = 6 legs. L2 and L6 are two contrasts each, so p* is worked
+   out from eight: .8^(1/8) = .9725. The strictest leg (transport, at .0151982) then has the multiplier 16.68 where R1.26
+   had 15.66. n0, the seed cap, L6's own test and the section 4.4 simulation are worked out from these before the freeze.
+   L6 adds three brains per seed, about 0.24 core-hours.
+4. **If A0 isn't learned,** the row says "this problem was not learned", never "the return makes no difference".
+5. **The claim, if L6 crosses:** in this problem the grown units used the brain's own last answer. It names the limits: eight
+   pairs, all taught; words chosen so that growth can find them; each pair begins from a reset; taught with the taught answer
+   coming back and judged with the brain's own. It doesn't say that the return helps chat or other problems, nor that the
+   return weights learned (none moved in practice).
+6. **R1.26 point 6 then asks Luan about one part only,** the wiring between grown units. The return path is tested again.
