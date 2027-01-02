@@ -219,7 +219,7 @@ def part_turns(actor, turns):
     order: that text, or the part's own episode where the problem is of two kinds (`taught_problems.TWO_PROBLEMS`)."""
     from snn_data_lake.readout.taught_problems import TWO_PROBLEMS
 
-    two = TWO_PROBLEMS.get(actor.factory["problem_id"])
+    two = TWO_PROBLEMS.get(actor.factory.get("problem_id"))
     if two is None:
         return [turns] * len(actor.factory["composite"]["parts"])
     episodes = two.part_episodes(actor.factory["seed"], turns[-1][0])
