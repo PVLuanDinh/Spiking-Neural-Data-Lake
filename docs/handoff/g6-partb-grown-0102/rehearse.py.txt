@@ -7,7 +7,8 @@ import hashlib, itertools, json, os, shutil, statistics, sys, tempfile, time
 from pathlib import Path
 
 job, seed, home = sys.argv[1], int(sys.argv[2]), Path(sys.argv[3])
-assert 9900 <= seed <= 9907 or 12111 <= seed <= 12118, "practice seeds, or part (b)'s own once they are claimed"
+BOARD_LINE = None  # the seed board's line that claims 12111-12118: filled in by a commit, after the growth verdict
+assert 9900 <= seed <= 9907 or (BOARD_LINE and 12111 <= seed <= 12118), "practice seeds only, until part (b)'s own are claimed"
 tmp = None
 if job == "run":  # always on a copy: the grown home stays as it was saved
     tmp = Path(tempfile.mkdtemp(dir=home.parent))
