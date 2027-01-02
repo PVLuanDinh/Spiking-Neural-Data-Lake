@@ -35,8 +35,8 @@ no drift, lower is drift.
     difference" (R1.24 of the prereg draft: NOT TESTED, held as R1.20 holds A7). `reachable` is the count
     that reopens it. P3 DISPOSITION: dormant, `WIRING` is None; owner the G9 arms thread. A11 and A11-planted:
     kept for G9's campaign, whose drift readings need the frozen floor (prereg 2.3); reviewed with g9_shams, at the
-    latest 2027-06-30. A8-imp, A8-rand, A8-rule: deleted if R1.24's two conditions aren't both planned by 2027-02-28;
-    removal in the first batch after 33, at the latest 2027-03-31.
+    latest 2027-06-30. A8-imp, A8-rand, A8-rule: removal decided 2027-01-02 by A and B (R1.24), carried out with
+    the first batch after 33, at the latest 2027-03-31; nothing may start to use them.
 """
 
 import contextlib
