@@ -250,6 +250,15 @@ def test_every_check_of_the_group_asks_each_part_its_own_episode(marked, monkeyp
             assert heard == want
 
 
+def test_the_limited_check_of_saved_answers_leaves_such_a_group_to_the_full_read(marked):
+    """Reviewer E: it gives both parts the group's text, which would count as moved answers."""
+    with opened(marked[0]) as brain:
+        brain.saved_reads_on()
+        pids = sorted(brain._g9_actors)
+        assert brain._g9_group_outputs(None, pids) == {}
+        assert brain._g9_marked_groups_moved(pids, {}) is None
+
+
 def test_after_such_a_group_no_problem_is_posed(marked):
     with opened(marked[0]) as brain:
         before = whole(brain)

@@ -78,8 +78,8 @@ def pose_f64(brain):
     kw["growth_fix"] = {"source": "memory.alif.v1", "restart": "start_weights.v1"}
     kw["scope"] = {"train": [pid], "served": []}
     kw["epochs"], kw["attempt_first"] = EPOCHS, True
-    solved = sh._solved(brain.grower.ledger, pid)
-    kw["held"], kw["report"] = sh._held(brain, solved, SEED), lambda: {"held": len(solved)}
+    older = sh._solved(brain.grower.ledger, pid)
+    kw["held"], kw["report"] = sh._held(brain, older, SEED), lambda: {"held": len(older)}
     return brain.grower.pose_taught(brain, problem, **kw)
 
 
@@ -102,10 +102,14 @@ def answers(brain, pid):
     return out
 
 
+def solved(brain):
+    ledger = brain.grower.ledger
+    return [p for p in PARTS if p in brain._g9_actors and ledger.ledger(p).state == "SOLVED"]
+
+
 def compare(brain, when, kept):
     """Each solved old problem against its own record at the solve; the group against its exam, solved or not."""
-    for pid in (p for p in PARTS if p in brain._g9_actors):
-        assert brain.grower.ledger.ledger(pid).state == "SOLVED", pid
+    for pid in solved(brain):
         row_of(pid, when, answers(brain, pid), kept)
     if TWO in kept:
         row_of(TWO, when, {"exam": in_brain(brain)}, kept)
@@ -182,10 +186,9 @@ def wrong(problem, said):
 
 
 def two(brain, kept):
-    for pid in PARTS:
-        if brain.grower.ledger.ledger(pid).state != "SOLVED":
-            write({"what": "not tested", "problem": pid})
-            return
+    if away := [p for p in PARTS if p not in solved(brain)]:
+        write({"what": "not tested", "unsolved": away})
+        return
     clock = time.process_time()
     open_two(brain)
     grow_pairs(brain, start(brain, TWO), 9000 + (SEED - 9000 - brain.grower.ledger.next_batch_id()) % 1000)
@@ -337,6 +340,7 @@ def main():
         assert not brain._g9_refused and set(kept) <= set(brain._g9_actors), "a problem didn't come back"
         write({"what": "opened", "perception": brain.state()["perception_tier"], "code": gc.code_identity()})
         if ARMS:
+            assert len(solved(brain)) == 2, "not tested: no arm runs for this seed"
             {"groups": groups, "words": words}[STEP](brain, None)
         else:
             if new:
