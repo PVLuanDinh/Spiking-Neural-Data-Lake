@@ -59,6 +59,7 @@ All three met in both brains = passed. Anything else = not passed, and the page 
 Each later change to these terms is dated here.
 
 **Cost:** about 2.3 core-hours for both seeds (r1 said 1.5). Measured on a small planted brain: one lesson for the neurons from words takes 0.4 s, so their 8,000 lessons are 1.2 core-hours with the search. The rest by PR 372's own times: 1.1. Stop at 3 and ask; above 5 the coordinator is told first.
+**Dated change, January 2, 17:12Z, before any result of the new problem was read:** the run may go on to 5 core-hours and stops there whatever its state. Reason: this cloud machine is two to four times slower than the one PR 372's times came from, so the sum comes to about 4. Asked at 1 core-hour, allowed by the coordinator at 17:00Z. Nothing else changes.
 
 ## 5. The build (off, on PR 372)
 - `readout/taught_problems.py`: one closed list, `TWO_PROBLEMS` = `two.xor`, `two.and`, with the two episodes of each question. No live caller. Kept to 2027-04-30; by then in a signed plan with a start date, or deleted.
