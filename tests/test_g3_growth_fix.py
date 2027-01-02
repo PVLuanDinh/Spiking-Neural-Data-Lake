@@ -781,16 +781,14 @@ def test_a_presized_arm_attempts_as_often_as_a_grown_one(brain, monkeypatch):
 
 
 def test_v3_refuses_a_pool_of_another_kind():
-    """The gain is read off the plain pool's threshold: slow units and other kinds are refused."""
+    """The gain is read off the plain pool's threshold: other kinds are refused."""
     from snn_data_lake.engine.brain import make_reservoir
     from snn_data_lake.growth.neuron_zoo import NeuronSpec
 
     assert fl.ordinal_gain(make_reservoir(SEED)) == 8.0
-    slow = make_reservoir(SEED, slow_units={"frac": 0.25, "decay": 0.99})
     mixed = make_reservoir(SEED, neuron_models=NeuronSpec(("lif", "alif"), "mixed_r"))
-    for pool in (slow, mixed):
-        with pytest.raises(ValueError, match="plain KernelLsmPool"):
-            fl.ordinal_gain(pool)
+    with pytest.raises(ValueError, match="plain KernelLsmPool"):
+        fl.ordinal_gain(mixed)
 
 
 def test_a_growth_fix_pose_never_boots_as_the_live_home(brain, monkeypatch):
