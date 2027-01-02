@@ -1172,6 +1172,8 @@ class Brain:
         # Practice in pieces (`shared_home.Pieces`): called on its thread where teaching may stop for a
         # tick, each time with `_r2_lock` held and nothing half done. None = nothing stops anywhere.
         self._practice_rest = None
+        # the daemon's `_aside`: runs slow work on a thread of its own while the main thread serves stops. None = at once
+        self._beside = None
         self._practice_disturbed = None  # in pieces: why this night teaches no more (set_steps.py)
         # while a trial op works on the trial registry: the committed (actors, population) set aside,
         # and the chat learner's digest (None: not checked), see `_g9_rest_inside`
@@ -6075,7 +6077,11 @@ class Brain:
             # its words as an arm command, or learn from them as talk
             from snn_data_lake.readout import corrections
 
-            told = corrections.chat(self, message)
+            if self._beside is None or corrections.parse(message) is None:
+                # talk stays here: a stop served in the middle of a typed HOME would be cleared by that HOME
+                told = corrections.chat(self, message)
+            else:
+                told = self._beside(lambda b: corrections.chat(b, message))
             if told is not None:
                 return {
                     "reply": told,
