@@ -186,7 +186,7 @@ class Picker:
                 if not apart[pid] and not every:
                     continue
                 combined = min(APART, self.grown if combined is None else combined)
-            seen = (len(items), tuple(recipes), pid in apart)
+            seen = (len(items), tuple(recipes), pid in apart, hidden)
             if self._found.get(pid, (None,))[0] != seen:  # else nothing is new since the last look
                 held = {}
                 for recipe in recipes if len(items) >= fewest else ():

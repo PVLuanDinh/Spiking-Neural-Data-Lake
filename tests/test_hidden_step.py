@@ -601,8 +601,9 @@ def test_a_list_that_wants_a_step_s_slot_is_refused_before_anything_is_opened(fr
 
 
 def test_a_plain_picker_takes_apart_when_the_night_says_so(fresh):
+    picker = cp.Picker()  # the same one: what it kept of the first night is no answer to the second
     for hidden in (False, True):
-        brain = fresh(combine=True, hidden=hidden, picker=cp.Picker())
+        brain = fresh(combine=True, hidden=hidden, picker=picker)
         cp.arrive(brain, NEW, SEED, items(6))
         _night(brain)
         assert fine(brain) and states(brain) == ({ONE: "SOLVED"} if hidden else {})
