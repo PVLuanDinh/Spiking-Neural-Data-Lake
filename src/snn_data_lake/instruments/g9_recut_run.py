@@ -49,6 +49,9 @@ SEEDS = {
     "confirmatory), inside R1.9 C4's 9000-9999: the real arms (instruments/g9_arms) pose on the "
     "canonical adapter, which refuses seeds outside G3's block",
 }
+#: `say.back`'s practice seeds, for that problem alone (A and B 2027-01-02; used before by G3). Practice:
+#: no row on them is evidence
+BACK_SEEDS = (9528, 9529, 9530, 9531)
 ROW_PREFIX = "G9 ERET "
 MODULE = "snn_data_lake.instruments.g9_recut_run"
 
@@ -372,8 +375,8 @@ def _need_run(ok, msg):
         raise G9RunRefused(msg)
 
 
-def _check_seed(seed):
-    if seed not in SEEDS:
+def _check_seed(seed, order=()):
+    if seed not in SEEDS and not (seed in BACK_SEEDS and order == ("say.back",)):
         raise G9RunRefused(
             f"G9_SEED_UNREGISTERED: seed {seed!r}; no seed is read before the campaign "
             "pre-registration carries it"
@@ -414,12 +417,12 @@ def run_row(order, arm, *, seed=0, timeout=1200, twins=()):
     from snn_data_lake.instruments.growth_confirm import return_signals
     from snn_data_lake.substrate import home
 
-    _check_seed(seed)
+    order = tuple(order)
+    _check_seed(seed, order)
     _need_run(
         not twins or getattr(arm, "id", None) == "A0" and set(twins) <= set(CONTROL_MODULES),
         f"G9_TWIN_OF_A0: {twins!r} are read from A0's saved brain only, each a named control",
     )
-    order = tuple(order)
     if not order or len(set(order)) != len(order):
         raise G9RunRefused(f"G9_ORDER: a registered order of distinct problems, got {order!r}")
     with home.throwaway_home() as private, return_signals() as signals:
@@ -486,7 +489,7 @@ def fresh_read(order, seed, saved, silence=None, control=None, twins=()):
     from snn_data_lake.instruments.g9_arms import control_of
     from snn_data_lake.substrate import home
 
-    _check_seed(seed)
+    _check_seed(seed, tuple(order))
     home.require_isolated_home()
     brain = make_brain(seed=seed, persist=True)
     try:
