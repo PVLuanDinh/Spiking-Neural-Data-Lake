@@ -9,11 +9,13 @@ from test_g3_shared_home import ONE, SEED, TWO, _exams, _small
 from test_g5_correction import FLIP, OTHER, PID, WHO, _answers, _solved
 from test_night_practice import OLD, PASSES, _made, _night
 from test_r2_replay_hydration import _close_for_restart, _private_brain
+from test_r2_sleep_bout import STAGES
 from test_relearn_posed import A, _again, _plant, _rows, two  # noqa: F401
 from test_rule_correction import RULE, _new
 from test_set_aside import _tried
 
 from snn_data_lake.engine import brain as brain_module
+from snn_data_lake.engine.staged_sleep_bout import run_bout
 from snn_data_lake.instruments import shared_home as sh
 from snn_data_lake.readout import corrections
 from snn_data_lake.readout import posed_problem as pp
@@ -78,16 +80,41 @@ def _practice(*more):
     return sh.night_practice([ONE, TWO, *more], SEED, seals=True, **OLD)
 
 
-def test_a_sleep_after_a_put_back_is_redone_at_the_start_after_a_crash(one):
+@pytest.mark.parametrize(
+    "sleep",
+    [
+        "after the save",
+        "before it",
+        "in stages",
+        "after the damage is undone",
+        "after a second damage",
+    ],
+)
+def test_a_sleep_near_damage_is_redone_at_the_start_after_a_crash(one, sleep):
     """Another problem's lesson published the damaged learner; a sleep's digest mustn't read it."""
     actor = one._g9_actors[PID]
     good = _says(actor)
     assert one._flush_interaction_learner()
     _damage(actor)
+    if sleep == "after a second damage":
+        assert one._flush_interaction_learner()
+        _damage(actor)
     _solved(one, OTHER, actor.reader.code, first=10)
-    assert one._flush_interaction_learner() and one.state()["answers_put_back"]
-    one._r2_sleep_learning()
-    one._r2_close("killed", RuntimeError("killed"))
+    if sleep == "after the damage is undone":  # in the learner, not in what was published
+        _damage(actor)
+    if sleep == "after the save":
+        assert one._flush_interaction_learner()
+    if sleep == "after a second damage":  # learning closes before the sleep is in the journal
+        with pytest.raises(RuntimeError, match="ANSWERS_PUT_BACK.*can't be put back"):
+            one._r2_sleep_learning()
+        assert not one._flush_interaction_learner()
+    else:
+        if sleep == "in stages":  # before the save too
+            run_bout(one, STAGES, rng_seed=3)
+        else:
+            one._r2_sleep_learning()
+        one._r2_close("killed", RuntimeError("killed"))
+    assert one.state()["answers_put_back"]
     _close_for_restart(one)
     brain = _again(one)
     assert brain._r2_fault is None and _says(brain._g9_actors[PID]) == good
@@ -172,9 +199,10 @@ def _corrected(brain):
 
 
 def _keeps(brain, pid, boot):
-    """What an act made is saved as it is, and the next start has it."""
+    """What an act made is slept on and saved as it is, and the next start has it."""
     actor = brain._g9_actors[pid]
     mark = actor._learner_mark()
+    assert brain._r2_sleep_learning()
     assert brain._flush_interaction_learner() and actor._learner_mark() == mark
     _stop(brain)
     after = boot()
