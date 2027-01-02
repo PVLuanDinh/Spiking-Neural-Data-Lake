@@ -14,6 +14,10 @@ Not in the design text:
    without one closes learning by name, and no test file has such a case.
 4. `tests/test_old_answer_seals.py` moved a weight by 1e-12 to break a seal. The guard put it back, as it should; the test now says that an act did it.
 5. The kept save's record has its date, not a night's number: a brain counts its nights anew at each start.
+6. **`set_aside` saves first when the problem is still here.** Else a learner damaged since the last save would be set aside as it is, and its save would replace the good one.
+7. A put-back in a save while a problem is being taught lets that problem finish its night; the next one isn't begun (E). One in the save after the night's look ends the night
+   before anything new is begun. A kept save that an older build's clean-up dropped counts as none, and the row says so (E).
+8. `tests/test_damaged_old_problem.py` damaged learners to show other checks. Its helper now says that an act did it, so it stands for damage that the guard doesn't see.
 
 Limits beside the design's: a group that broke by itself is not asked in the kept save (its steps already start from the last good save); `relearn_posed` may bring a problem
 back too, where it can be learned again.

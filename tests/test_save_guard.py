@@ -72,8 +72,8 @@ def nights(monkeypatch):
         brain.close()
 
 
-def _practice():
-    return sh.night_practice([ONE, TWO], SEED, seals=True, **OLD)
+def _practice(*more):
+    return sh.night_practice([ONE, TWO, *more], SEED, seals=True, **OLD)
 
 
 def test_damage_before_a_stop_is_not_in_the_next_start(one):
@@ -261,6 +261,33 @@ def test_the_second_time_closes_learning_and_no_night_practises_after_the_first(
         after.close()
 
 
+def test_one_put_back_after_the_look_ends_the_night_before_anything_new(nights, monkeypatch):
+    brain = nights
+    real = brain.keep_answers
+
+    def keep():
+        _damage(brain._g9_actors[ONE])
+        real()
+
+    monkeypatch.setattr(brain, "keep_answers", keep)
+    begun = []
+    monkeypatch.setattr(sh, "teach", lambda *a, **k: begun.append(a[1]))
+    monkeypatch.setattr(brain, "_night_practice", _practice("gs.t2.p4.2"))
+    _night(brain)
+    assert "ANSWERS_PUT_BACK" in brain._practice_fault and not begun
+    assert home.load_state(home.KEPT_SAVE) is None
+
+
+def test_a_damaged_learner_is_put_back_and_not_set_aside(nights):
+    brain, actor = nights, nights._g9_actors[ONE]
+    good = _says(actor)
+    assert brain._flush_interaction_learner()
+    _damage(actor)
+    with pytest.raises(PosedRefused, match="ASIDE_NOT_REFUSED"):
+        brain.set_aside(ONE, f"{ONE}: I know it may stay lost")
+    assert _says(brain._g9_actors[ONE]) == good
+
+
 def _seqs():
     got = [home._unpack_state(p) for p in home._log().replay() if p[:1] == home._T_STATE]
     return [seq for name, seq, _ in got if name == SAVE.encode()]
@@ -339,10 +366,12 @@ def test_a_kept_save_that_does_not_open_is_left_only_on_its_owner_s_word(nights)
     assert home.load_state(home.KEPT_SAVE)["held"] == {pid: seq} and "unused" in row["last"]
 
 
-@pytest.mark.parametrize("none", [True, False])
+@pytest.mark.parametrize("none", [True, False, "gone"])
 def test_without_a_kept_save_that_has_it_the_row_says_so(nights, none):
     brain = nights
-    if not none:  # a save from before anything was solved
+    if none == "gone":  # dropped by an older build's clean-up
+        home.save_state(home.KEPT_SAVE, {"name": SAVE, "seq": 10**6, "time": 0.0})
+    elif not none:  # a save from before anything was solved
         assert brain._flush_interaction_learner()
         saved = home.load_state(SAVE)
         for pid in (ONE, TWO):
@@ -354,7 +383,12 @@ def test_without_a_kept_save_that_has_it_the_row_says_so(nights, none):
     _turned(brain)
     pid = _lost(brain)
     row = brain.set_aside(pid, f"{pid}: I know it may stay lost.")
-    assert ("no kept save" if none else "kept save is from before its solve") in row["last"]
+    why = {
+        True: "no kept save",
+        False: "kept save is from before its solve",
+        "gone": "is gone from",
+    }
+    assert why[none] in row["last"]
 
 
 def test_the_owner_may_leave_the_kept_save_unused_and_it_stays(nights):

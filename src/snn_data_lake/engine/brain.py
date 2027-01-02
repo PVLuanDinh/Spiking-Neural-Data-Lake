@@ -9878,6 +9878,8 @@ class Brain:
                 "yet: bring back the home from its last good save, or start a new one",
             )
             live = self._g9_actors.get(problem_id)
+            if live is not None:  # a damaged learner is put back by the save guard, not set aside
+                _need(self._flush_interaction_learner(), "ASIDE_SAVE: the brain doesn't save now")
             broke = None
             if live is None:
                 _need(
@@ -9912,7 +9914,7 @@ class Brain:
                 elif not comp["parts"]:
                     last = (
                         f"ANSWERS_LOST: its saved texts {broke['changed']} are no longer right; "
-                        + self._ask_kept_save(problem_id, said)
+                        + self._ask_kept_save(problem_id, said, rows)
                     )
                 else:
                     held = {None: "has no record of its solve", (): "keeps its saved answers"}
@@ -14100,17 +14102,22 @@ class Brain:
         from snn_data_lake.substrate.home import KEPT_SAVE, load_state, save_state, state_seq
 
         with self._r2_lock:
-            if not self._flush_interaction_learner() or self._practice_fault is not None:
+            saved = self._flush_interaction_learner()
+            if (
+                self._practice_fault is not None
+            ):  # this very save put one back: the night teaches nothing more
+                raise RuntimeError(self._practice_fault)
+            if not saved:
                 return
             aside, held = self._aside_now(), (load_state(KEPT_SAVE) or {}).get("held", {})
             kept = {"name": LEARNER_STATE, "seq": state_seq(LEARNER_STATE), "time": time.time()}
             save_state(KEPT_SAVE, {**kept, "held": {p: n for p, n in held.items() if p in aside}})
 
-    def _ask_kept_save(self, problem_id, said):
-        """Whether the kept save still has the answers that `problem_id` lost, as words for its `aside` row. Opened
-        beside the brain, on a pool built from its seed and the journal's joins. If it has them, or doesn't open, the
-        problem is set aside only when `said` also gives up that save, which then stays in the file. Reads every
-        saved text of it, so no tick calls this."""
+    def _ask_kept_save(self, problem_id, said, journal):
+        """Whether the kept save still has the answers that `problem_id` lost, as words for its `aside` row.
+        Opened beside the brain, on a pool built from its seed and the journaled joins; `journal`: `_posed_rows`. If it
+        has them, or doesn't open, the problem is set aside only when `said` also gives up that save, which then
+        stays in the file. Reads every saved text of it, so no tick calls this."""
         from snn_data_lake.engine.learner_records import unpack_plans
         from snn_data_lake.growth.growth_loop import held_items
         from snn_data_lake.readout import posed_problem as pp
@@ -14121,7 +14128,10 @@ class Brain:
         kept = load_state(KEPT_SAVE)
         if kept is None:
             return "there is no kept save"
-        carriers = load_state_at(kept["name"], kept["seq"])["tree"]["attrs"]["_g9_carriers"]
+        try:
+            carriers = load_state_at(kept["name"], kept["seq"])["tree"]["attrs"]["_g9_carriers"]
+        except KeyError as exc:  # an older build cleaned up
+            return f"the kept save is gone from the file: {exc}"
         unpack_plans(carriers)
         carriers = carriers["items"]
         saved = {p: carriers[p] for p in (problem_id, self._G9_POPULATION) if p in carriers}
@@ -14162,7 +14172,7 @@ class Brain:
             for p, c in carriers.items()
             if p not in (self._G9_POPULATION, self._G9_LEDGER) and c["items"]["event"]
         )
-        later = [v for e, v in self._posed_rows() if event_order(e["event_id"]) > saved_to]
+        later = [v for e, v in journal if event_order(e["event_id"]) > saved_to]
         fixed = [v["op"] for v in later if v["problem_id"] == problem_id]
         fixed = sum(op in ("correct", "correct_rule", "correct_rule_undo") for op in fixed)
         new = sorted({v["problem_id"] for v in later if v["op"] == "solved"})

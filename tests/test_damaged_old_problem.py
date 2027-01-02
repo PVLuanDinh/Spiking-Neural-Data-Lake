@@ -23,6 +23,7 @@ def _damage(brain, pid=ONE):
     """Turns its answer weights around; again: back."""
     for neuron in brain._g9_actors[pid].reader.learner.neurons:
         neuron.w[:] = neuron.w[::-1]
+    brain._answers_mark([pid])  # as after an act: damage that the save guard doesn't see
 
 
 def _again(held):
