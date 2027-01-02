@@ -122,7 +122,8 @@ def test_a_night_stops_by_name_and_goes_on_once_it_is_set_aside(damaged, monkeyp
     row = brain.set_aside(ONE, SAID)
     assert (
         row["last"]
-        == f"ANSWERS_LOST: its saved texts {row['broke']['changed']} are no longer right"
+        == f"ANSWERS_LOST: its saved texts {row['broke']['changed']} are no longer right; "
+        "there is no kept save"
     )
     assert row["broke"]["changed"] and list(brain._g9_refused) == [ONE]
     night(brain)

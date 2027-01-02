@@ -11,6 +11,7 @@ from test_night_practice import OLD, PASSES, _made, _night
 from test_r2_replay_hydration import _private_brain
 from test_relearn_posed import A, _again, _plant, _rows, two  # noqa: F401
 from test_rule_correction import RULE, _new
+from test_set_aside import _tried
 
 from snn_data_lake.instruments import shared_home as sh
 from snn_data_lake.readout import corrections
@@ -345,6 +346,33 @@ def test_one_that_a_damaged_pool_misleads_is_not_set_aside_while_the_kept_save_a
     home.save_state(home.KEPT_SAVE, {**kept, "seq": _seqs()[-1]})
     row = brain.set_aside(pid, said)
     assert "the kept save lost them too" in row["last"]
+
+
+def test_a_kept_save_of_other_code_is_not_called_lost(nights):
+    """Changed source files alone can change the probe's answers, with every weight whole (F)."""
+    brain = nights
+    _night(brain)
+    kept = home.load_state(home.KEPT_SAVE)
+    saved = home.load_state_at(SAVE, kept["seq"])
+    for pid in (ONE, TWO):
+        reader = saved["tree"]["attrs"]["_g9_carriers"]["items"][pid]["items"]["reader"]["items"]
+        files = reader["source_receipt"]["items"]
+        files[min(files)] = "0" * 64
+        reader["behaviour"]["items"]["digest"] = "0" * 64
+    home.save_state(SAVE, saved)
+    home.save_state(home.KEPT_SAVE, {**kept, "seq": _seqs()[-1]})
+    _turned(brain)
+    pid = _lost(brain)
+    with pytest.raises(PosedRefused, match="ASIDE_KEPT_SAVE: .*doesn't open"):
+        brain.set_aside(pid, f"{pid}: I know it may stay lost")
+
+
+def test_one_refused_at_a_start_and_set_aside_holds_the_kept_save(two, monkeypatch):  # noqa: F811
+    brain, _ = two
+    home.save_state(home.KEPT_SAVE, {"name": SAVE, "seq": 0, "time": 0.0})
+    _tried(brain, A, monkeypatch)
+    brain.set_aside(A, f"{A}: I know it may stay lost")
+    assert home.load_state(home.KEPT_SAVE)["held"] == {A: 0}
 
 
 def test_a_kept_save_that_does_not_open_is_left_only_on_its_owner_s_word(nights):

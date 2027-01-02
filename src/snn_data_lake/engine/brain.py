@@ -809,6 +809,10 @@ def _record_id(rec):
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
 GRADIENT_CLAIM = {
+    "learner_digest": (
+        "NOT_A_RULE",
+        "The save guard: a digest of a learner's snapshot; it reads every weight and writes none.",
+    ),
     "Brain.relearn_posed": (
         "NOT_A_RULE",
         "Learning a refused problem again: runs the journaled lessons on a stand-in, checks the result and swaps it in; the posed reader's own rule makes every weight update.",
@@ -9933,6 +9937,10 @@ class Brain:
             value = {"op": "aside", "problem_id": problem_id, "said": said, "last": last}
             value |= {"population": self._aside_units(), "counts_for_a_claim": False}
             entry = None if live is None else self._g9_refused_live(live, last)
+            if (
+                live is None
+            ):  # refused at a start: nobody asked the kept save, and it may have the answers
+                self._hold_kept_save(problem_id)
             self._g9_mark_append(value)
             try:
                 if entry is not None:
@@ -14123,7 +14131,7 @@ class Brain:
         from snn_data_lake.readout import posed_problem as pp
         from snn_data_lake.readout.interaction_learning import _merge_state, event_order
         from snn_data_lake.readout.taught_problems import growth_problem
-        from snn_data_lake.substrate.home import KEPT_SAVE, load_state, load_state_at, save_state
+        from snn_data_lake.substrate.home import KEPT_SAVE, load_state, load_state_at
 
         kept = load_state(KEPT_SAVE)
         if kept is None:
@@ -14138,6 +14146,7 @@ class Brain:
         actor = _merge_state(None, saved[problem_id]) if problem_id in saved else None
         if actor is None or actor["reader"]["solved"] is None:
             return "the kept save is from before its solve"
+        receipt = actor["reader"]["source_receipt"]
         day = time.strftime("%Y-%m-%d", time.gmtime(kept["time"]))
         try:
             pool = make_reservoir(
@@ -14159,7 +14168,10 @@ class Brain:
         except (MemoryError, OSError):
             raise
         except Exception as exc:
-            if str(exc).startswith("G9_BEHAVIOUR_CHANGED"):  # its own reader is damaged there
+            same = receipt == pp._source_receipt()  # else the code may be what changed
+            if same and str(exc).startswith(
+                "G9_BEHAVIOUR_CHANGED"
+            ):  # its own reader is damaged there
                 return f"the kept save lost them too: {exc}"
             whole = f"the save of {day} doesn't open here, so nobody knows if it has the answers of {problem_id} ({exc})"
         else:
@@ -14185,9 +14197,17 @@ class Brain:
             f'solved problems {new}. The session on the PC does it, from a copy. Or say: "set aside {problem_id}: I '
             'know it may stay lost, and the kept save stays unused"',
         )
-        held = {**kept.get("held", {}), problem_id: kept["seq"]}
-        save_state(KEPT_SAVE, {**kept, "held": held})
+        self._hold_kept_save(problem_id)
         return f"{whole}, and stays unused"
+
+    @staticmethod
+    def _hold_kept_save(problem_id):
+        """The save kept now stays in the file until `problem_id`, set aside, is learned again (`keep_answers`)."""
+        from snn_data_lake.substrate.home import KEPT_SAVE, load_state, save_state
+
+        if (kept := load_state(KEPT_SAVE)) is not None:
+            held = {**kept.get("held", {}), problem_id: kept["seq"]}
+            save_state(KEPT_SAVE, {**kept, "held": held})
 
     def _flush_interaction_learner(self):
         """A CLOSED learner never supersedes its last successful checkpoint."""
