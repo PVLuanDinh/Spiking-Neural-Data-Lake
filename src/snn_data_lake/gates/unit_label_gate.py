@@ -406,7 +406,7 @@ GROWN_SEGMENTS = {
         "snn_data_lake/growth/ng_snn.py",
         "NGSNN.W rows, adopted by NeurogenesisSelfImprove._refit through the one grower's admission",
         "G3/T111",
-        ("snn_data_lake/growth/grower.py::migrate_legacy_percept",),
+        (),
         # one-grower T3: the percept admission spends its ticket first, then journals and installs
         "snn_data_lake/growth/grower.py::admit_percept",
     ),
@@ -425,8 +425,7 @@ GROWN_SEGMENTS = {
 KNOWN_UNGATED_CREATION_SITES = {
     "snn_data_lake/growth/neurogenesis_engine.py::NeurogenesisSelfImprove._restore_growth_state": (
         "G3/T111",
-        "re-derives placement for a blob that predates placement (no ledger, or migrated legacy "
-        "units, whose birth placement is absent by rule); a ledger-bound restore of born units takes "
+        "re-derives placement for a blob that predates placement (no ledger); a ledger-bound restore of born units takes "
         "each placement from its birth row (one-grower T2)",
     ),
 }
@@ -457,16 +456,7 @@ CANDIDATE_COMPUTATION = {
 }
 
 #: Dated, shrink-only debt (record r2/r3): owner, what it is, the date past which the gate reds.
-KNOWN_PROVISIONAL = {
-    "snn_data_lake/growth/grower.py::migrate_legacy_percept": (
-        "one-grower T2",
-        "the one-time migration of pre-ledger percept growth (owner's go + lake backup first); "
-        "removed once the operator's lake has migrated. Second and last move of the date (A+B 2026-12-31): the go "
-        "waits for a repaired growth stop. A lapse deletes nothing, it asks the owner: keep the way open, or "
-        "start growth fresh without the old neurons",
-        "2027-03-31",
-    ),
-}
+KNOWN_PROVISIONAL = {}
 
 #: THE SCOPE RULE (lead ruling 23, 2026-10-04): P4d's "grown unit" is a unit grown on the ENGINE'S
 #: GROWTH PATH. Row growth elsewhere (readout layers, reasoning learners) is out of this gate's scope --
@@ -854,8 +844,7 @@ def model_writer_findings(src_root=None, writers=None):
     ids are written only by the named admission functions. Findings: (a) in the engine module, any
     write of `self._model` / `self._unit_ids` outside `__init__`; (b) anywhere in src, a write of
     `<obj>._model` / `<obj>._unit_ids` with obj not `self`, or of `<...>._model.W` / `.b` /
-    `<...>.grown_model.W` / `.b`, outside the writers; (c) a call of migrate_legacy_percept outside
-    restore_percept. BLIND SPOTS, disclosed: setattr(), aliasing the engine under a name and writing
+    `<...>.grown_model.W` / `.b`, outside the writers. BLIND SPOTS, disclosed: setattr(), aliasing the engine under a name and writing
     `self._model` on it inside another class, and in-place tensor writes (W[i] = ...)."""
     root = _root(src_root)
     writers = (_MODEL_WRITERS | set(REVIEWED_MODEL_WRITES)) if writers is None else writers
@@ -884,20 +873,12 @@ def model_writer_findings(src_root=None, writers=None):
                 elif t.attr in ("W", "b") and isinstance(base, ast.Attribute):
                     if base.attr in ("_model", "grown_model"):
                         hit = t
-            if isinstance(node, ast.Call):
-                fn = node.func
-                name = fn.id if isinstance(fn, ast.Name) else getattr(fn, "attr", None)
-                if name == "migrate_legacy_percept":
-                    hit = node
             if hit is None:
                 continue
             funcs = funcs if funcs is not None else _qualnames(tree)
             enc = _enclosing(funcs, node.lineno)
             key = f"{rel}::{enc[0] if enc else '<module>'}"
-            if isinstance(hit, ast.Call):
-                if key != "snn_data_lake/growth/grower.py::restore_percept":
-                    out.append(f"{key} [legacy migration called outside restore_percept]")
-            elif key in writers:
+            if key in writers:
                 continue
             elif rel == _ENGINE_FILE and key.endswith(".__init__") and hit.attr in _ENGINE_STATE:
                 continue

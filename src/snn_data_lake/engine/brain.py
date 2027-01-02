@@ -1166,7 +1166,6 @@ class Brain:
         device="cuda",
         self_history_path=None,
         persist=None,
-        migrate_legacy_growth=False,
         neuron_models=None,
         posed_code_crossing=False,
         multi_problem_port=False,
@@ -1258,12 +1257,6 @@ class Brain:
         self._g9_saved_started = (
             False  # this process has read everything once (`saved_reads_settle`)
         )
-        # one-grower T2 (record one-grower-t2t3-admission-1205.md r3, section 7): the owner's explicit
-        # go for the ONE-TIME migration of pre-ledger percept growth into the lake. HARD STOP: it writes
-        # permanent rows once; the first live-lake run needs the owner's go-ahead and a backup of
-        # brain_lake.bin first. Default False: a ledger-bound restart that finds pre-ledger growth
-        # fails safe (no grown model, growth closed, named in neuro state) and the lake is untouched.
-        self._migrate_legacy_growth = bool(migrate_legacy_growth)
         # Posed carrier binding: a saved posed actor whose receipt files changed is refused by
         # default. True keeps it on an equal behaviour probe and counts the crossing in its
         # carrier. A static test pins every call site that passes True.
@@ -2752,19 +2745,7 @@ class Brain:
                 try:
                     from snn_data_lake.substrate.home import load_growth
 
-                    blob, position = load_growth(with_position=True)
-                    start = None
-                    if self._migrate_legacy_growth:  # the legacy path's lake-order check only
-                        from snn_data_lake.growth.grower import is_percept_ledger_row
-                        from snn_data_lake.substrate.home import first_goal_row_position
-
-                        start = first_goal_row_position(is_percept_ledger_row)
-                    eng.restore_growth_state(
-                        blob,
-                        position=position,
-                        migrate_legacy=self._migrate_legacy_growth,
-                        ledger_start=start,
-                    )
+                    eng.restore_growth_state(load_growth())
                 except Exception:  # a broken or absent record must never block brain construction
                     # ...but a load fault must not leave growth open beside active ledger units
                     # (reviewer A, C1 leftover): the no-blob restore closes growth in that case
