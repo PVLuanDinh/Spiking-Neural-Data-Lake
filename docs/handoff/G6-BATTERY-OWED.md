@@ -168,4 +168,6 @@ taught-trial retire.
   which are on in every arm.
   What is owed: another measure with its own text, margin and seeds, and before it A's and B's rule for a twin that
   cannot match live's cuts, tried on exposed seeds outside 12001-12008. It counts toward nothing until then.
-  Text written 2027-01-02, not run: `G6-PEY-MEASURE-PREREG-DRAFT-0102.md` (signed by A and B on 2027-01-02; what it still needs is a build and the practice).
+  Practice run 2027-01-02 (`G6-PEY-MEASURE-PREREG-DRAFT-0102.md`): the signed gate did not open. The grown model answers
+  8.0 points worse than "same category again", and 976 seeds would be needed (cap 300). P-EY closes as "can't be measured
+  on this brain", harm not measured. What follows, if anything, is for A and B; the date above stands until they rule.

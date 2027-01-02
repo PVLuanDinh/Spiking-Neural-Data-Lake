@@ -1,6 +1,7 @@
 """G6-PEY-MEASURE-PREREG-DRAFT-0102.md: the copies at a cut, the wake score, the twin's shortfalls.
 Seed 12001 (spent dev seed): its first three refits that cut are at grower ticks 20, 40 and 60."""
 
+import json
 import os
 from dataclasses import asdict
 
@@ -158,6 +159,7 @@ def test_the_practice_opens_the_counted_read_only_when_every_gate_holds():
     good = read(_rows())
     assert good["R0_and_twin_rule_hold"] and good["off_beats_twin_at_the_cut"]
     assert not any("mean" in k or "minus" in k for k in good)
+    json.dumps(good)  # it is saved as it is
     assert read(_rows(short=[[40, 1, "gate shut"]]))["R0_and_twin_rule_hold"]
     for bad in (
         _rows(twin_right=12),  # the worst cut costs nothing
@@ -170,8 +172,6 @@ def test_the_practice_opens_the_counted_read_only_when_every_gate_holds():
 
 
 def test_the_driver_hands_the_twin_the_schedule_it_saved_from_live(monkeypatch, tmp_path):
-    import json
-
     drv, calls = _driver(), []
     monkeypatch.setattr(spc, "landing_pin", lambda **_: {k: 1 for k in spc.FREEZE_KEYS})
 

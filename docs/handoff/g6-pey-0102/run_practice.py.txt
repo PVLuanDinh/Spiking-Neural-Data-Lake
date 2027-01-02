@@ -91,7 +91,7 @@ def read(rows):
     sd2 = statistics.stdev(whole)
     need = [seeds_needed(sd1, df), seeds_needed(sd2, df)]
     gain = 100 * (wake[1] - max(wake[2:])) / wake[0]
-    control_seen = t_of(control) > t.ppf(0.95, df)
+    control_seen = bool(t_of(control) > t.ppf(0.95, df))
     # `control` is OFF minus TWIN, never live
     out = {
         "R0_and_twin_rule_hold": not faults,

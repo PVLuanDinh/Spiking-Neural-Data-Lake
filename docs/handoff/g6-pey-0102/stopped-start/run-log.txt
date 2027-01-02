@@ -1,0 +1,41 @@
+done live 12011
+done live 12013
+done live 12012
+done copies 12011
+done copies 12013
+done copies 12012
+done off 12011
+done off 12013
+done off 12012
+done live 12014
+done copies 12014
+done off 12014
+Traceback (most recent call last):
+  File "/home/user/wt-pey/docs/handoff/g6-pey-0102/run_practice.py.txt", line 160, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/wt-pey/docs/handoff/g6-pey-0102/run_practice.py.txt", line 146, in main
+    list(pool.map(seed_runs, SEEDS))  # a failed run raises here: no result is written
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/.local/share/uv/python/cpython-3.15.0b4+freethreaded-linux-x86_64-gnu/lib/python3.15t/concurrent/futures/_base.py", line 672, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/root/.local/share/uv/python/cpython-3.15.0b4+freethreaded-linux-x86_64-gnu/lib/python3.15t/concurrent/futures/_base.py", line 312, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/root/.local/share/uv/python/cpython-3.15.0b4+freethreaded-linux-x86_64-gnu/lib/python3.15t/concurrent/futures/_base.py", line 454, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/root/.local/share/uv/python/cpython-3.15.0b4+freethreaded-linux-x86_64-gnu/lib/python3.15t/concurrent/futures/_base.py", line 396, in __get_result
+    raise self._exception
+  File "/root/.local/share/uv/python/cpython-3.15.0b4+freethreaded-linux-x86_64-gnu/lib/python3.15t/concurrent/futures/thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "/root/.local/share/uv/python/cpython-3.15.0b4+freethreaded-linux-x86_64-gnu/lib/python3.15t/concurrent/futures/thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "/home/user/wt-pey/docs/handoff/g6-pey-0102/run_practice.py.txt", line 142, in seed_runs
+    subprocess.run(cmd, check=True, stdout=log, stderr=log)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/.local/share/uv/python/cpython-3.15.0b4+freethreaded-linux-x86_64-gnu/lib/python3.15t/subprocess.py", line 692, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['/root/.sndl-precheck-venv315/bin/python', '/home/user/wt-pey/docs/handoff/g6-pey-0102/run_practice.py.txt', '/home/user/pey-practice', '--one', '12011', 'twin']' returned non-zero exit status 1.

@@ -176,3 +176,24 @@ Cost, from the 24 runs of 2026-12-28 (under 27 minutes, so at most about 67 seco
 | counted, at the cap of 300 | 900 | about 17 hours | about 6 hours |
 
 The copies add a few refits per run (not measured; the practice prints it). No PC time. No risk to the living brain.
+
+## Result of the practice (2027-01-02): nothing is opened, P-EY closes as "can't be measured on this brain"
+
+64 runs at dd86d8d41 in one container, records in `g6-pey-0102/practice/`. The first start (7b2ebc430) stopped after 12
+runs on a fault in the driver and was thrown away unread; all 64 ran again. At the end the driver failed once more, only
+while saving its result (a number type that JSON refuses); that line was fixed and the same records were read.
+
+| gate | result | needed |
+|---|---|---|
+| R0 and the twin rule | hold; no fault | hold |
+| OFF beats TWIN at the cut | yes | yes |
+| live's gain over the better simple guess | **-8.0 points** | at least +1.67 |
+| seeds needed, reading 1 and reading 2 | **976 and 851** (SD 7.4 and 6.9 points) | at most 300 |
+
+- Two of the four gates fail. 12601-12900 stays unread and goes back to the board.
+- The gain is from live alone, 6,636 wake rows: the grown model is right on 87.0 of 100, "same category again" on 95.1, the
+  commonest category so far on 57.4. "Same again" is ahead on all 16 seeds. So by section 3 this score is worth too little
+  here to judge a cut by. It is this workload and this brain of 900 ticks, in the cloud; no claim beyond that.
+- The whole-run twin fell short on one seed (12011, 3 cuts at grower tick 100, too few units). At the cut it always matched.
+- No mean, sign or score of live minus OFF was printed or worked out.
+- It says "harm not measured". It does not say that the pruning is harmless, or that it should be switched off.
