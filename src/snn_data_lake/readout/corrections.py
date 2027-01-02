@@ -14,8 +14,8 @@ One line, the same in the cockpit's chat and at the PC's command line:
 A line that begins with "lesson" teaches a new problem of the owner's own: `readout/own_lessons.py`.
 
 " / " stands between two lines of a text, as in chat. Each line becomes one file in <home>/corrections. `step`
-is the brain's side: it takes the files, oldest first, one text at once, a rule only while the brain sleeps, and
-hands them to `Brain.correct_posed`, `Brain.correct_rule`, `Brain.undo_rule`, `Brain.set_aside` and `lift_void`, the only ways in. What came of each line is
+is the brain's side: it takes the files, oldest first, one text at once, a rule only while the brain sleeps and
+one a call, and hands them to `Brain.correct_posed`, `Brain.correct_rule`, `Brain.undo_rule`, `Brain.set_aside` and `lift_void`, the only ways in. What came of each line is
 one line in told.jsonl, for a person to read. The journal keeps what was changed.
 
 From the phone: the owner says the line in the project chat, and the session on the PC runs the command. The
@@ -351,8 +351,9 @@ def step(brain):
         if "words" in said:
             waiting.append(lines[-1])
     waits = set()  # problems with a line that waits: a later line about one waits too, so the newest counts last
+    ruled = False  # one rule a call: a full-size one takes over a minute, and the brain ticks in between
     for path, held, said in lines:
-        if said["problem"] in waits or ("words" in said and not brain._asleep):
+        if said["problem"] in waits or ("words" in said and (ruled or not brain._asleep)):
             waits.add(said["problem"])
             continue
         if "new" in said and brain.correct_full():  # the limit never stops an undo
@@ -381,6 +382,7 @@ def step(brain):
             came = (
                 f"an error, look at the journal before saying it again: {type(exc).__name__}: {exc}"
             )
+        ruled = ruled or "words" in said
         settle(path, held, came)
     return told
 

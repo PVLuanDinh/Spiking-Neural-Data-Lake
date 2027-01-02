@@ -503,3 +503,18 @@ def test_over_the_nights_write_limit_corrections_wait_and_an_undo_does_not(awake
     assert brain._correct_bytes == 0
     assert next(iter(corrections.step(brain).values())).startswith("done: ")
     brain.respond(f"correct {PID}: {text} = {before[0]}", human=True)
+
+
+def test_one_rule_a_call_so_that_the_brain_ticks_between_two(awake, monkeypatch):
+    brain, before = awake, _answers(awake, PID)
+    new = _new(brain)
+    monkeypatch.setattr(brain, "_asleep", True)
+    monkeypatch.setattr(brain, "_correct_bytes", 0)
+    first = corrections.say(f"correct {PID}: every {' '.join(RULE)} = {new}")
+    second = corrections.say(f"correct {PID}: every {' '.join(RULE)} = {new}")
+    unknown = corrections.say("correct c9x: every awl bun = GOAL")
+    assert set(corrections.step(brain)) == {first.name}
+    assert _answers(brain, PID) != before and second.exists() and unknown.exists()
+    told = corrections.step(brain)
+    assert set(told) == {second.name} and told[second.name].startswith("not changed: ")
+    assert "no such posed actor" in corrections.step(brain)[unknown.name]
