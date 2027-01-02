@@ -58,7 +58,7 @@ def multi_problem_port():
         mp._pre_h_read(m)
         out["GOLDEN_PRE_H"] = _digest(mp._trace())
     with pytest.MonkeyPatch.context() as m:
-        m.setattr(test_g9_posed_actor, "DENSITY_FIXTURE_PER_MM2", 2.7e4)
+        m.setattr(test_g9_posed_actor, "DENSITY_ASSUMED_PER_MM2", 2.7e4)
         _fresh_home()
         mp._pre_trace(m)
         out["GOLDEN_AT_FIXTURE_DENSITY"] = _digest(mp._trace())

@@ -8,7 +8,7 @@ of X (the guard refuses both).
 import contextlib
 import os
 
-from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
 
 GUARD_VARS = ("PYTEST_CURRENT_TEST", "SNDL_LIVE_HOME_GUARD")
 
@@ -88,7 +88,7 @@ def _journal_rows(tmp_path, *, spend):
     admission = make_admission(
         site=(0.5 / 14, 1.5 / 4),
         centre_um=(0.0, 0.0),
-        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        density_per_mm2=DENSITY_ASSUMED_PER_MM2,
         seed=9900,
     )
     labels, _ = admission(

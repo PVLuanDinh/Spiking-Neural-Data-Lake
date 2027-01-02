@@ -16,7 +16,6 @@ import numpy as np
 import pytest
 
 from snn_data_lake.growth import wiring_prior as wp
-from snn_data_lake.instruments import g4_part_d
 from snn_data_lake.reservoir.cortical_microcircuit import CONN_PROB
 
 REC = {
@@ -171,10 +170,6 @@ def test_attachment_with_the_lateral_kernel_checks_the_density(cleared):
     assert p.shape == (1, 400) and (p > 0.0).all()
     with pytest.raises(wp.RecordRefused, match="this kernel holds at"):
         wp.attach_probabilities(sheet[:1], _sheet(1.1e5), rec)
-    # Part D's twin wiring reads the same kernel under the same check
-    assert (g4_part_d.twin_weights(sheet[0], sheet, rec) > 0.0).all()
-    with pytest.raises(wp.RecordRefused, match="this kernel holds at"):
-        g4_part_d.twin_weights(sheet[0], _sheet(1.1e5), rec)
 
 
 def test_the_clearance_states_the_records_weights_and_its_limits():

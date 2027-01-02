@@ -17,7 +17,7 @@ from test_g3_served_sitting import (
 )
 
 from snn_data_lake.growth import growth_loop as gl
-from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
 
 G10_SEED = 880_123
 
@@ -50,7 +50,7 @@ def test_g3_default_callers_refuse_a_g10_seed():
         gl.make_admission(
             site=(0.5 / 14, 1.5 / 4),
             centre_um=(0.0, 0.0),
-            density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+            density_per_mm2=DENSITY_ASSUMED_PER_MM2,
             seed=G10_SEED,
         )
     with pytest.raises(ValueError, match="SEED_BLOCK"):
@@ -128,7 +128,7 @@ def test_make_admission_refuses_the_g10_run_block():
         gl.make_admission(
             site=(0.5 / 14, 1.5 / 4),
             centre_um=(0.0, 0.0),
-            density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+            density_per_mm2=DENSITY_ASSUMED_PER_MM2,
             seed=G10_SEED,
             allowed_block=gl.G10_RUN_BLOCK,
         )

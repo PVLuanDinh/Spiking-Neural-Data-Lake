@@ -11,7 +11,7 @@ import pytest
 from snn_data_lake.growth import column_batch, grower
 from snn_data_lake.growth import growth_loop as gl
 from snn_data_lake.growth.grower import AdmissionRefused, Grower
-from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
 from snn_data_lake.instruments import growth_campaign as gc
 from snn_data_lake.readout import taught_problems as tp
 
@@ -24,7 +24,7 @@ def _admission(seed):
     return gl.make_admission(
         site=(0.5 / 14, 1.5 / 4),
         centre_um=(0.0, 0.0),
-        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        density_per_mm2=DENSITY_ASSUMED_PER_MM2,
         seed=seed,
     )
 

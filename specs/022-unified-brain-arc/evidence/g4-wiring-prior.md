@@ -494,6 +494,10 @@ its pin is not reused (H-R1). Seeds 10400-10499.
 - **Dated line 2027-01-01 (reviewers A and B): the Part D amendment named above was never frozen.** Its draft
   (`g4-part-d-amendment-DRAFT-1205.md`) is withdrawn. Part D's four readings are not run and stay open. They need a new
   amendment with its own Sample size (P1) section. Owner: the G4 thread; looked at together with T2 by 2027-02-28.
+- **Dated line 2027-01-02 (reviewers A and B): T2 and Part D are CLOSED, not answerable on this engine:** no placement rule has
+  a use of its own. Never a red, never a pass: nothing may be said about a benefit of H01's wiring. Seeds 10400-10407 stay
+  untouched. To open them again: `g4-t2-cascade/t2-h01-1228/T2-DESIGN-r3.md` section 7. Part D would need its two
+  generators again (`g4_part_d.distance_shuffle`, `twin_weights`); f9fccb6de still holds them.
 
 ### 3.4 Part E -- T4's wiring half (split agreed with G7, D2)
 

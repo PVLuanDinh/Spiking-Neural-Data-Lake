@@ -592,7 +592,7 @@ def test_density_literal_red_and_the_real_tree(tmp_path):
     for i, lit in enumerate(["2.7e4", "27000.0", "2.7e+4", "27_000", "-(1.0)", "3 * 9000"]):
         root = _tree(tmp_path / f"t{i}", {"m.py": f"f(density_per_mm2={lit})\n"})
         assert G.density_literal_findings(src_root=root) == ["m.py:1"], lit
-    root = _tree(tmp_path / "ok", {"m.py": "f(density_per_mm2=DENSITY_FIXTURE_PER_MM2)\n"})
+    root = _tree(tmp_path / "ok", {"m.py": "f(density_per_mm2=DENSITY_ASSUMED_PER_MM2)\n"})
     assert G.density_literal_findings(src_root=root) == []
 
 

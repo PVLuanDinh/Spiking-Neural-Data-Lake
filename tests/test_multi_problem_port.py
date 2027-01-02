@@ -198,7 +198,7 @@ def test_the_golden_moved_only_by_the_density_adoption(monkeypatch):
     golden recorded before the adoption, byte for byte."""
     import test_g9_posed_actor
 
-    monkeypatch.setattr(test_g9_posed_actor, "DENSITY_FIXTURE_PER_MM2", 2.7e4)
+    monkeypatch.setattr(test_g9_posed_actor, "DENSITY_ASSUMED_PER_MM2", 2.7e4)
     _pre_trace(monkeypatch)  # recorded before the eligibility row
     assert hashlib.sha256(_trace().encode()).hexdigest() == _pin("GOLDEN_AT_FIXTURE_DENSITY")
     _pre_h_read(monkeypatch)  # and with the pre-H read too: the golden recorded before both
@@ -294,7 +294,7 @@ def test_every_moved_value_follows_the_density_law(monkeypatch):
     from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
 
     new = json.loads(_trace())
-    monkeypatch.setattr(test_g9_posed_actor, "DENSITY_FIXTURE_PER_MM2", 2.7e4)
+    monkeypatch.setattr(test_g9_posed_actor, "DENSITY_ASSUMED_PER_MM2", 2.7e4)
     old = json.loads(_trace())
     ratio, moved, other = math.sqrt(2.7e4 / DENSITY_ASSUMED_PER_MM2), [], []
 
