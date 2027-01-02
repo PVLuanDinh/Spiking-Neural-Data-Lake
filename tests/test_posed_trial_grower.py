@@ -823,3 +823,28 @@ def test_the_door_discard_message_and_the_grower_parser_agree():
         exc = posed_problem.PosedRefused(f"G9_TRIAL_DISCARDED ({outcome}): a reason")
         assert _door_discard(exc) == (outcome, "a reason")
     assert _door_discard(posed_problem.PosedRefused("G9_TRIAL_VOID: moved")) is None
+
+
+def test_a_slice_digest_writes_an_unchanged_part_once_and_keeps_its_value(planted, monkeypatch):
+    """The digest goes into a commit's open row, so its value must stay the sorted JSON's."""
+    import hashlib
+    import json
+
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home(), _owner() as brain:
+        _held_home(brain, held=False)
+        actors, population = dict(brain._g9_actors), brain._g9_population
+
+        def whole():
+            tree = {p: brain._g9_renamed_state(a, {}) for p, a in actors.items()}
+            tree["__population__"] = None if population is None else population.state()
+            text = json.dumps(tree, sort_keys=True, separators=(",", ":"), default=repr)
+            return hashlib.sha256(text.encode()).hexdigest()
+
+        assert brain._g9_slice_digest(actors, population) == whole()
+        kept = {p: [text for _, text in memo] for p, memo in brain._g9_slice_texts.items()}
+        actors[HELD].reader.learner._last_drawn = ["x:0"]
+        assert brain._g9_slice_digest(actors, population) == whole()
+        for p, memo in brain._g9_slice_texts.items():
+            assert memo[0][1] is kept[p][0] and len(memo) == (2 if p == HELD else 1)

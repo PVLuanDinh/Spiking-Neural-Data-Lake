@@ -6,9 +6,11 @@ Note (why-look, disclosed): today no other population unit reaches a PLAIN part'
 2 plants that channel (an extra drive tied to the population, own state untouched) to show the
 outputs form sees it where an own-state digest would not."""
 
+import gc
 import subprocess
 import sys
 import types
+import weakref
 from pathlib import Path
 
 import alpha_retention_port as drv
@@ -21,6 +23,7 @@ from test_r2_replay_hydration import _private_brain
 from snn_data_lake.readout import posed_problem
 from snn_data_lake.readout.posed_problem import (
     HELD_OUT_V,
+    PosedRefused,
     compare_held_out,
     held_out_check,
     held_out_digest,
@@ -109,6 +112,73 @@ def test_many_held_reads_take_one_copy_of_the_actor_and_leave_it_as_it_was(monke
         assert a.held_output(bare) == a.held_output(bare)
         assert len(taken) == 3
         assert a.state_dict() == before and a.reader.learner._snapshot() == ring
+
+
+def test_many_held_reads_share_one_fork_and_notice_a_reader_that_moved(monkeypatch):
+    from snn_data_lake.readout.taught_problems import growth_problem
+
+    with _port_brain() as (brain, _):
+        a, _b = _quiet_parts(brain)
+        (epoch,) = growth_problem("ii.xor").teach_epochs(a.factory["seed"], 1)
+        bare = [[[t.text, t.role, None] for t in ep] for ep in epoch]
+        alone = [a.read_held(e) for e in bare]
+        before, forks, real = a.state_dict(), [], posed_problem.reservoir_fork
+        monkeypatch.setattr(
+            posed_problem, "reservoir_fork", lambda pool: forks.append(1) or real(pool)
+        )
+        with a.many_reads() as snap:
+            assert [a.read_held(e, snap=snap) for e in bare] == alone and len(forks) == 1
+            other = real(brain.reservoir)
+            assert a.read_held(bare[0], snap=snap, pool=other) == alone[0] and len(forks) == 2
+        assert a.state_dict() == before
+
+        respond = type(a.reader.learner).respond
+
+        def learns(self, features):
+            self.neurons[0].w[0] += 1.0
+            return respond(self, features)
+
+        with monkeypatch.context() as m:
+            m.setattr(type(a.reader.learner), "respond", learns)
+            with pytest.raises(PosedRefused, match="READ_LEARNED"):
+                a.held_output(bare)
+        assert a.state_dict() == before and "_g9_capture" not in a.reader.learner.__dict__
+
+        for weights in ("w_in", "w"):  # a question leaves a changed weight in the shared fork
+
+            def grows(self, features, weights=weights):
+                pool = a.reader.drive._pool
+                setattr(pool, weights, getattr(pool, weights) + 1.0)
+                return respond(self, features)
+
+            with monkeypatch.context() as m:
+                m.setattr(type(a.reader.learner), "respond", grows)
+                with pytest.raises(PosedRefused, match="READ_LEARNED: a read moved its fork"):
+                    a.held_output(bare)
+            assert a.state_dict() == before
+
+            moved, kept = [], []
+
+            def first_grows(self, features, weights=weights, moved=moved):
+                if not moved:
+                    moved.append(grows(self, features, weights))
+                return respond(self, features)
+
+            with monkeypatch.context() as m:  # as G9's `weights` path: a new pool for each question
+                m.setattr(a.reader, "reservoir_of", lambda: real(brain.reservoir))
+                with a.many_reads() as snap:
+                    for e in bare:
+                        assert a.read_held(e, snap=snap) == alone[bare.index(e)]
+                        kept.append(weakref.ref(snap["held"]["fork"]))
+                gc.collect()
+                assert len(kept) > 2 and sum(r() is not None for r in kept) <= 1
+                m.setattr(type(a.reader.learner), "respond", first_grows)
+                with pytest.raises(PosedRefused, match="READ_LEARNED: a read moved its fork"):
+                    a.held_output(bare)
+            assert a.state_dict() == before
+        with pytest.raises(PosedRefused, match="its own copy"), a.many_reads() as snap:
+            a.read_held(bare[0], snap=snap, left_units=(1,))
+        assert a.state_dict() == before
 
 
 def test_record_shape_exact_bits_and_platform_key():

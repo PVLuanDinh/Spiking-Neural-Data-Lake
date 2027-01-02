@@ -49,6 +49,7 @@ import marshal
 import math
 import re
 import time
+import zlib
 
 from snn_data_lake.brainstem.arm_config import CONTACT
 from snn_data_lake.engine.live_brain import (
@@ -10746,9 +10747,9 @@ class Brain:
                     pop.scopes, [u.unit_id for u in pop.units], pop.learned.factory["attachments"]
                 )
             scopes = pop.unit_scopes()
-            rows = scoped_feed(actor.feed, scopes, pid)
-            for j, scope in enumerate(scopes):
-                if scope is not None and pid not in scope and any(r[j] for r in rows):
+            heard = map(any, zip(*scoped_feed(actor.feed, scopes, pid), strict=True))
+            for j, (scope, hears) in enumerate(zip(scopes, heard, strict=True)):
+                if hears and scope is not None and pid not in scope:
                     raise PosedRefused(
                         f"G9_SCOPE_LEAK: {pid} reads unit {pop.units[j].unit_id} outside {scope}"
                     )
@@ -11471,6 +11472,10 @@ class Brain:
 
         pop = self._g9_population
         population = None if pop is None else GrownPopulation.from_state(copy.deepcopy(pop.state()))
+        if pop is not None and population.units == pop.units:
+            population.units = (
+                pop.units
+            )  # frozen units in a tuple: what was timed on it still holds
         born = self._g9_birth_records()
         actors = {}
         for pid in pids:
@@ -11519,17 +11524,37 @@ class Brain:
             attrs["_last_drawn"] = [r(e) for e in attrs["_last_drawn"]]
         return st
 
-    @classmethod
-    def _g9_slice_digest(cls, actors, population, ids=None):
-        """sha256 of the slice. With `ids` (the ops' event ids, in order) they are renamed by op
-        ordinal (`_g9_renamed_state`)."""
+    def _g9_slice_digest(self, actors, population, ids=None):
+        """sha256 of the slice as sorted JSON. With `ids` (the ops' event ids, in order) they are renamed
+        by op ordinal (`_g9_renamed_state`). A trial asks five times and most of the slice stands still,
+        so each part's text is kept, packed, for its last two contents, known by `_g9_sha`. A plan edited
+        in place is not seen here: the chat learner's states hold the same plans, and a trial reads
+        those in full (`_g9_chat_edited`)."""
+        from functools import partial
+
+        from snn_data_lake.growth.grown_code import once_for
+
+        def packed(tree):
+            text = json.dumps(tree, sort_keys=True, separators=(",", ":"), default=repr)
+            return zlib.compress(text.encode(), 3)
+
         rename = {} if ids is None else {e: f"#{k}" for k, e in enumerate(ids)}
-        tree = {}
-        for pid, actor in sorted(actors.items()):
-            tree[pid] = cls._g9_renamed_state(actor, rename)
-        tree["__population__"] = None if population is None else population.state()
-        blob = json.dumps(tree, sort_keys=True, separators=(",", ":"), default=repr)
-        return hashlib.sha256(blob.encode()).hexdigest()
+        kept, now, digest = self.__dict__.setdefault("_g9_slice_texts", {}), {}, hashlib.sha256()
+        fixed = {}
+        for name in sorted([*actors, "__population__"]):
+            if name == "__population__":
+                tree = None if population is None else population.state()
+            else:
+                tree = self._g9_renamed_state(actors[name], rename)
+            now[name] = kept.get(name, [])
+            key = self._g9_sha(None if tree is None else self._g9_slim(tree, fixed))
+            text = once_for(now[name], (int(key, 16),), partial(packed, tree))
+            digest.update(f"{',' if len(now) > 1 else '{'}{json.dumps(name)}:".encode())
+            digest.update(zlib.decompress(text))
+        self._g9_slice_texts = now
+        self._g9_fixed_digests |= fixed
+        digest.update(b"}")
+        return digest.hexdigest()
 
     def _g9_pool_structure(self):
         """The post-reset fork fingerprint of THE reservoir (what a posed op reads through, as
@@ -11553,30 +11578,35 @@ class Brain:
             blob = json.dumps(tree, sort_keys=True, default=repr).encode()
         return hashlib.sha256(blob).hexdigest()
 
+    def _g9_slim(self, carrier, now):
+        """A posed carrier with its bound schedule and projections as digests, each taken once for each
+        object: nothing edits them after the bind (`PosedActor._factory_copy`). `now` takes the digests
+        used: {id: (the object, its digest)}."""
+        fixed = self.__dict__.setdefault("_g9_fixed_digests", {})
+        bound = (carrier.get("factory") or {}).get("engine_binding")
+        if type(bound) is not dict:
+            return carrier
+        slim = dict(bound)
+        for name in ("schedule", "projections"):
+            part = bound.get(name)
+            if type(part) not in (list, tuple, dict):
+                continue
+            # holds the object, so its id is not given out again
+            now[id(part)] = fixed.get(id(part)) or (part, self._g9_sha(part))
+            slim[name] = now[id(part)][1]
+        return {**carrier, "factory": {**carrier["factory"], "engine_binding": slim}}
+
     def _g9_chat_digest(self, states=True):
         """sha256 of the chat learner's whole snapshot, compared in memory only. A posed carrier is a
-        saved state already (plain JSON), so it goes in as its own digest, and its bound schedule and
-        projections as a digest taken once for each object: nothing edits them after the bind
-        (`PosedActor._factory_copy`). Without `states` the carriers stay out: a trial takes that one
+        saved state already (plain JSON), so it goes in as its own digest (`_g9_slim`). Without `states` the carriers stay out: a trial takes that one
         twice for every lesson, and `_g9_trial_check_states` answers for them."""
         ixn = copy.copy(self.brain._ixn)  # the live learner's attributes are never swapped
         if not states:
             ixn._g9_carriers = {}
             return self._g9_sha(ixn._snapshot())
-        fixed, now, carriers = self.__dict__.setdefault("_g9_fixed_digests", {}), {}, {}
+        now, carriers = {}, {}
         for pid, carrier in (ixn._g9_carriers or {}).items():
-            bound = (carrier.get("factory") or {}).get("engine_binding")
-            if type(bound) is dict:
-                slim = dict(bound)
-                for name in ("schedule", "projections"):
-                    part = bound.get(name)
-                    if type(part) not in (list, tuple, dict):
-                        continue
-                    # holds the object, so its id is not given out again
-                    now[id(part)] = fixed.get(id(part)) or (part, self._g9_sha(part))
-                    slim[name] = now[id(part)][1]
-                carrier = {**carrier, "factory": {**carrier["factory"], "engine_binding": slim}}
-            carriers[pid] = self._g9_sha(carrier)
+            carriers[pid] = self._g9_sha(self._g9_slim(carrier, now))
         self._g9_fixed_digests = now
         ixn._g9_carriers = carriers
         return self._g9_sha(ixn._snapshot())
@@ -11666,6 +11696,7 @@ class Brain:
             moved = self._g9_marked_groups_moved(pids, {})
             _need(moved is None, moved)  # broken before the trial: no try is spent on it
             actors, population = self._g9_copy_slice(pids)
+            self._g9_fixed_digests = {}  # a plan edited since the last trial is read again
             committed = {p: self._g9_actors[p] for p in pids}
             self._g9_trial = {
                 "problem_id": problem_id,
@@ -11962,11 +11993,12 @@ class Brain:
         with self._r2_lock:
             try:
                 said = many_brains.answers(actor, texts)
-                for text in again:
-                    _need(
-                        actor.read_held([[text, "probe", None]]) == said[text],
-                        f"the engine answers {text!r} otherwise than the core",
-                    )
+                with actor.many_reads() as snap:
+                    for text in again:
+                        _need(
+                            actor.read_held([[text, "probe", None]], snap=snap) == said[text],
+                            f"the engine answers {text!r} otherwise than the core",
+                        )
             except many_brains.CoreRefused as exc:
                 return None, str(exc)
             except BaseException as exc:

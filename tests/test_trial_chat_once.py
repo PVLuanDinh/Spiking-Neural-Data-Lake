@@ -287,3 +287,61 @@ def test_a_void_discard_still_settles_the_held_ticket(monkeypatch):
     with pytest.raises(PosedRefused, match="planted"):
         adapter.trial_discard()
     assert adapter._trial is None and settled == [1]
+
+
+@pytest.mark.parametrize("part", ["schedule", "projections"])
+def test_a_plan_edited_in_place_is_seen_though_the_slice_digest_hashes_it_once(ready, part):  # noqa: F811
+    """The chat learner holds the live actor's own plan, and a trial reads it there in full."""
+    brain = ready
+    brain._g9_trial_open(ONE)
+    plan = brain._g9_actors[ONE].factory["engine_binding"][part]
+    assert brain.brain._ixn._g9_carriers[ONE]["factory"]["engine_binding"][part] is plan
+    brain._g9_trial_check_states()
+    plan.append(copy.deepcopy(plan[-1])) if type(plan) is list else plan.update(probe=1)
+    with pytest.raises(PosedRefused, match="G9_TRIAL_VOID"):
+        brain._g9_trial_commit(_commit_body(ONE))
+
+
+def test_a_plan_edited_between_two_trials_is_in_the_next_trials_digest(ready):  # noqa: F811
+    """A plan's digest is forgotten when a trial opens: a commit's row never gives an older plan."""
+    import hashlib
+
+    brain = ready
+
+    def opened_digest():
+        brain._g9_trial_open(ONE)
+        pids = brain._g9_trial["slice"]
+        tree = {p: brain._g9_renamed_state(brain._g9_actors[p], {}) for p in pids}
+        tree["__population__"] = brain._g9_population and brain._g9_population.state()
+        text = json.dumps(tree, sort_keys=True, separators=(",", ":"), default=repr)
+        assert brain._g9_trial["open_digest"] == hashlib.sha256(text.encode()).hexdigest()
+        digest = brain._g9_trial["open_digest"]
+        brain._g9_trial = None
+        return digest
+
+    before = opened_digest()
+    plan = brain._g9_actors[ONE].factory["engine_binding"]["schedule"]
+    plan[0], plan[1] = plan[1], plan[0]
+    assert opened_digest() != before
+
+
+def test_after_a_reopening_reader_and_saved_state_hold_one_plan(ready):  # noqa: F811
+    """So the first trial of a new process sees an edit of it too."""
+    from test_r2_replay_hydration import _close_for_restart
+
+    from snn_data_lake.instruments import growth_confirm as gc
+
+    _close_for_restart(ready)
+    brain = gc.make(SEED)
+    try:
+        for part in ("schedule", "projections"):
+            live = brain._g9_actors[ONE].factory["engine_binding"][part]
+            assert brain.brain._ixn._g9_carriers[ONE]["factory"]["engine_binding"][part] is live
+        brain._g9_trial_open(ONE)
+        brain._g9_trial_check_states()
+        plan = brain._g9_actors[ONE].factory["engine_binding"]["schedule"]
+        plan.append(copy.deepcopy(plan[-1]))
+        with pytest.raises(PosedRefused, match="G9_TRIAL_VOID"):
+            brain._g9_trial_commit(_commit_body(ONE))
+    finally:
+        _close_for_restart(brain)
