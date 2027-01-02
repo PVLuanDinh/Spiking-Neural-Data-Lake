@@ -517,11 +517,11 @@ def test_the_second_try_takes_no_slot_that_the_list_needs(fresh, monkeypatch):
     assert cs.late(brain.grower.ledger, ["gs.t25.q5.7"]) == {"second_try": ["gs.t25.q5.7"]}
 
 
-def taken_apart(held, lessons=6):
+def taken_apart(held, lessons=6, **more):
     """NEW was taken apart with `lessons` of its lessons, and both steps are learned since."""
     row = {"kind": cs.FOUND_KIND, "problem_id": NEW, "steps": [small.ONE, small.TWO]}
     held[0].grower.ledger.record_event(row | {"lessons": lessons, "early": True})
-    brain = again(held, sh.night_practice([NEW], SEED, **early(), **OLD))
+    brain = again(held, sh.night_practice([NEW], SEED, **early(**more), **OLD))
     cp.arrive(brain, NEW, SEED, items(7)[1:])  # six, and every pair of answers is among them
     return brain
 
@@ -534,14 +534,22 @@ def test_the_group_is_taught_the_lessons_that_came_by_then(ready):
     assert len(actor.factory["composite"]["lessons"]) == 6 and actor.teaches == 25 * 6
 
 
-def test_a_failed_group_sends_the_problem_back_until_it_has_all_its_lessons(ready, monkeypatch):
+@pytest.mark.parametrize("hidden", [True, False])
+def test_a_failed_group_sends_the_problem_back_until_it_has_all_its_lessons(
+    ready, monkeypatch, hidden
+):
+    """Also in a later night that takes nothing apart itself (reviewer E, 2027-01-02)."""
+
+    def night():
+        return {"hidden": hidden, "picker": cp.Picker(grown=24 if hidden else 6)}
+
     monkeypatch.setattr(cs, "_tried", lambda *a: cs.WRONG + 1)
-    brain = taken_apart(ready)
+    brain = taken_apart(ready, **night())
     for _ in range(2):
         _night(brain)
         assert fine(brain) and NEW not in states(brain)
     assert [r["lessons"] for r in rows(brain, cs.TRY_KIND) if r["problem_id"] == NEW] == [6]
-    brain = again(ready, sh.night_practice([NEW], SEED, **early(), **OLD))
+    brain = again(ready, sh.night_practice([NEW], SEED, **early(**night()), **OLD))
     _night(brain)
     assert fine(brain) and NEW not in states(brain)
     cp.arrive(brain, NEW, SEED, items())

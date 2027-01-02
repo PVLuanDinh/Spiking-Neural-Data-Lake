@@ -1178,7 +1178,7 @@ def night_practice(
             if combine and fresh and (pid in started or pid in problems):  # not for a step
                 if combined_skill.combine(brain, pid, seed):
                     return
-                if hidden and hidden_step.waits(brain, pid, seed):
+                if hidden_step.waits(brain, pid, seed):
                     return
                 if hidden:
                     pid = hidden_step.next_step(brain, pid, seed, problems) or pid
