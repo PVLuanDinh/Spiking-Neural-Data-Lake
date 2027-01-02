@@ -250,9 +250,8 @@ class Acts:
                     # is the one thing that re-arms a latch restored from a previous process.
                     st = brain.brain.arm.apply_observed(cmd, deliberate=True)
                     if cmd == "EMERGENCY_STOP" and self._in_stop:
-                        with (
-                            self._lock
-                        ):  # pressed again: a "home" typed before this press is outdated
+                        # pressed again: a "home" typed before this press is outdated
+                        with self._lock:
                             self._epoch += 2
                     self.applied += 1
                     restored = st.get("latch_source") == "restored"
