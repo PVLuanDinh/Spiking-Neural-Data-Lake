@@ -357,7 +357,6 @@ ENGINE_STATE = {
     "_pending": ("fold", "birth rows (birth_sleep, birth_mark) minus committed verdicts"),
     "_sleep_n": ("fold", "percept_sleep markers, sleep_save rows, birth sleeps"),
     "_journal": ("fold", "percept birth/retire rows"),
-    "_legacy_ids": ("fold", "migrated legacy rows"),
     "_unit_labels": ("fold", "birth rows' label fields (RS7: equal modulo sequence type)"),
     "_next_uid": ("fold", "_next_unit_id scans the ledger"),
     "_buf_x": ("fold", _HYDRATE),
@@ -932,13 +931,12 @@ class NeurogenesisSelfImprove:
         #: ONE-GROWER T2 + T3 (growth/grower.py; record one-grower-t2t3-admission-1205.md r3): the
         #: grower's ledger (None = journal nothing; the persisting Brain binds a view over its owner
         #: store), each active row's unit id (aligned with W rows), the live journal {unit_id: row
-        #: digest} guard 2 checks against, migrated pre-ledger ids, and the last admission's report.
+        #: digest} guard 2 checks against, and the last admission's report.
         #: Only growth/grower.py writes _model / _unit_ids (static rule, unit_label_gate).
         self.unit_ledger = None
         self._unit_ids = []
         self._unit_labels = {}  # {unit_id: label record} for the admitted active units
         self._journal = {}
-        self._legacy_ids = set()
         self._next_batch = 0
         self._next_uid = 0
         self.last_admission = None
@@ -2249,7 +2247,7 @@ class NeurogenesisSelfImprove:
         )
         return buf.getvalue()
 
-    def restore_growth_state(self, blob, *, position=None, migrate_legacy=False, ledger_start=None):
+    def restore_growth_state(self, blob):
         """`_restore_growth_state`, failing CLOSED when the ledger holds active percept units.
 
         Reviewer A C1 on 729333e3: a missing, foreign or malformed blob (or any error in the rebuild)
@@ -2259,9 +2257,7 @@ class NeurogenesisSelfImprove:
         on an engine whose ledger holds any active percept unit, closes growth (growth_refused). An
         engine with no ledger, or a ledger with no active percept unit (a first boot), stays open."""
         try:
-            ok = self._restore_growth_state(
-                blob, position=position, migrate_legacy=migrate_legacy, ledger_start=ledger_start
-            )
+            ok = self._restore_growth_state(blob)
         except Exception as exc:  # any rebuild error is a refusal, never a silent half-state
             ok, why = False, f"restore error {type(exc).__name__}: {exc}"
         else:
@@ -2277,9 +2273,7 @@ class NeurogenesisSelfImprove:
                 _refuse(self, AdmissionRefused(f"guard 2: {why}; the ledger holds active units"))
         return ok
 
-    def _restore_growth_state(
-        self, blob, *, position=None, migrate_legacy=False, ledger_start=None
-    ):
+    def _restore_growth_state(self, blob):
         """Rebuild the retained substrate from `growth_state_bytes`. True if restored.
 
         Refuses rather than half-restores: a wrong format tag, a missing array or a shape that does
@@ -2288,9 +2282,7 @@ class NeurogenesisSelfImprove:
         beside it would then describe weights that are not there.
 
         One-grower T2: the install goes through growth/grower.restore_percept (guard 2 against the
-        ledger when one is bound; a refusal fails safe and closes growth). `position` is the growth
-        record's lake position (recorded on migrated legacy rows); `migrate_legacy` is the owner's
-        explicit go for the one-time pre-ledger migration (HARD STOP: copies only until then)."""
+        ledger when one is bound; a refusal fails safe and closes growth)."""
         if not blob:
             return False
         import io
@@ -2364,8 +2356,8 @@ class NeurogenesisSelfImprove:
                     False  # ids that do not describe the rows: refuse whole, like any shape fault
                 )
             blob_ids = [int(u) for u in z_ids]
-        # PLACEMENT from the blob (or DERIVED when the blob predates it): the no-ledger and legacy
-        # paths keep it; a ledger-bound restore takes each born unit's placement from its birth row.
+        # PLACEMENT from the blob (or DERIVED when the blob predates it): the no-ledger
+        # path keeps it; a ledger-bound restore takes each born unit's placement from its birth row.
         from snn_data_lake.growth.placement import LAYER_NAMES, place
 
         placed = None
@@ -2380,8 +2372,6 @@ class NeurogenesisSelfImprove:
             placed = None  # a malformed placement is DERIVED afresh, never half-applied
         if placed is None:
             placed = place(n_units, seed=self.seed)
-        import hashlib
-
         from snn_data_lake.growth.grower import restore_percept
 
         # the instrument: the persisted batch beta when the blob carries it (L1c), else the only
@@ -2407,10 +2397,6 @@ class NeurogenesisSelfImprove:
             placed,
             batch_beta,
             watermark=None if z_wm is None else int(z_wm),
-            blob_sha256=hashlib.sha256(blob).hexdigest(),
-            blob_position=position,
-            migrate=migrate_legacy,
-            ledger_start=ledger_start,
         ):
             return False
         # rows after the ledger watermark may have been dropped or reinstalled (one-grower T2): the
