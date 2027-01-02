@@ -1,0 +1,43 @@
+commit aef2a959ce19ea9d5a24ada188297c78c0a485de, 1 starts, processors: ['x86_64 Intel(R) Xeon(R) Processor @ 2.10GHz']
+PASS: grown alif units hold one word over 16 to 64 turns without noise, and growth picked them, for this problem.
+alif           solved 28 of 28  mean 1.000 / new words 1.000
+    [[64, 64], [64, 64], [64, 64], [64, 64], [64, 64], [64, 64], [64, 64], [64, 64], [64, 64], [64, 64], [64, 64], [64, 64], [64, 64], [64, 64], [64, 64], [64, 64], [64, 64], [64, 64], [64, 64], [64, 64], [64, 64], [64, 64], [64, 64], [64, 64], [64, 64], [64, 64], [64, 64], [64, 64]]
+alif.shuffled  solved  0 of 28  mean 0.618 / new words 0.632  alif against it: p 3.7e-09
+    [[47, 46], [31, 40], [37, 47], [42, 46], [40, 43], [40, 34], [31, 35], [41, 39], [47, 46], [41, 41], [49, 53], [44, 40], [33, 40], [36, 34], [35, 26], [36, 26], [45, 43], [37, 39], [40, 41], [45, 50], [35, 31], [47, 54], [40, 37], [33, 35], [44, 47], [41, 41], [30, 34], [41, 45]]
+lif            solved  0 of 28  mean 0.527 / new words 0.513  alif against it: p 3.7e-09
+    [[34, 32], [37, 32], [36, 33], [31, 31], [32, 33], [36, 32], [31, 33], [34, 32], [34, 33], [34, 34], [35, 34], [37, 29], [34, 36], [35, 38], [31, 38], [38, 32], [39, 35], [32, 32], [30, 31], [33, 34], [33, 30], [33, 33], [35, 31], [31, 37], [31, 32], [39, 33], [29, 30], [30, 30]]
+none           solved  0 of 28  mean 0.528 / new words 0.536  alif against it: p 3.7e-09
+    [[37, 30], [30, 35], [34, 41], [37, 28], [28, 30], [33, 30], [29, 32], [34, 32], [32, 39], [35, 40], [31, 34], [35, 37], [38, 32], [35, 38], [39, 33], [34, 32], [32, 32], [33, 34], [37, 34], [34, 36], [35, 33], [31, 33], [38, 34], [29, 38], [36, 37], [34, 32], [30, 34], [36, 40]]
+passed the first exam, so nothing grew and every arm counts the same: 0 []
+seed: first exam of 32, then for alif and its twin: budget, attempts, units paid, unit steps searched, exam after growth
+  870528: 17 | alif 52 2 9 12724300 32 passed | alif.shuffled 52 2 9 12724300 25
+  870592: 16 | alif 52 2 9 10769500 32 passed | alif.shuffled 52 2 9 10769500 17
+  870656: 15 | alif 52 2 9 11375850 32 passed | alif.shuffled 52 2 9 11375850 22
+  870720: 16 | alif 52 2 9 11701650 32 passed | alif.shuffled 52 2 9 11701650 22
+  870784: 14 | alif 52 2 9 11774050 32 passed | alif.shuffled 52 2 9 11774050 25
+  870848: 17 | alif 52 2 9 11710700 32 passed | alif.shuffled 52 2 9 11710700 16
+  870912: 13 | alif 52 2 9 12832900 32 passed | alif.shuffled 52 2 9 12832900 16
+  871040: 17 | alif 52 2 9 13593100 32 passed | alif.shuffled 52 2 9 13593100 19
+  871104: 19 | alif 52 2 9 11719750 32 passed | alif.shuffled 52 2 9 11719750 25
+  871168: 16 | alif 52 2 9 12525200 32 passed | alif.shuffled 52 2 9 12525200 18
+  871296: 14 | alif 52 2 9 12181300 32 passed | alif.shuffled 52 2 9 12181300 28
+  871360: 16 | alif 52 2 9 12651900 32 passed | alif.shuffled 52 2 9 12651900 18
+  871424: 15 | alif 52 2 9 11638300 32 passed | alif.shuffled 52 2 9 11638300 18
+  871488: 16 | alif 52 2 9 12841950 32 passed | alif.shuffled 52 2 9 12841950 14
+  871552: 14 | alif 52 2 9 12000300 32 passed | alif.shuffled 52 2 9 12000300 16
+  871616: 19 | alif 52 2 9 12389450 32 passed | alif.shuffled 52 2 9 12389450 19
+  871680: 14 | alif 52 2 9 13059150 32 passed | alif.shuffled 52 2 9 13059150 25
+  871744: 16 | alif 52 2 9 10932400 32 passed | alif.shuffled 52 2 9 10932400 21
+  871808: 22 | alif 52 2 9 12597600 32 passed | alif.shuffled 52 2 9 12597600 22
+  871872: 20 | alif 52 2 9 12742400 32 passed | alif.shuffled 52 2 9 12742400 24
+  871936: 20 | alif 52 2 9 11421100 32 passed | alif.shuffled 52 2 9 11421100 16
+  872064: 20 | alif 52 2 9 11511600 32 passed | alif.shuffled 52 2 9 11511600 27
+  872192: 19 | alif 52 2 9 12099850 32 passed | alif.shuffled 52 2 9 12099850 20
+  872256: 16 | alif 52 2 9 11982200 32 passed | alif.shuffled 52 2 9 11982200 19
+  872320: 14 | alif 52 2 9 13348750 32 passed | alif.shuffled 52 2 9 13348750 21
+  872448: 18 | alif 52 2 9 11927900 32 passed | alif.shuffled 52 2 9 11927900 21
+  872512: 20 | alif 52 2 9 11059100 32 passed | alif.shuffled 52 2 9 11059100 18
+  872576: 13 | alif 52 2 9 12154150 32 passed | alif.shuffled 52 2 9 12154150 21
+core-hours: 4.62
+Beside it: no noise here. The noise row is a look on used seeds; with noise on alif's raised threshold 9 of 48 solved it. Whoever adds such noise to the engine measures alif again.
+A plain count over the 64 lessons names the cue words too, and a program that stores one word solves this problem.

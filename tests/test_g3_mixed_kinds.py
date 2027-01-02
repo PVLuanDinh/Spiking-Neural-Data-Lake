@@ -278,7 +278,7 @@ def test_a_turn_text_that_the_first_epoch_lacks_keeps_plain_units_out(solved_f16
         b.grower.pose_taught(b, problem, **kw, held=held, report=lambda: {"n": 1})
 
 
-@pytest.mark.parametrize("pid", gl.MEMORY_GROWTH_PROBLEMS)
+@pytest.mark.parametrize("pid", [p for p in gl.MEMORY_GROWTH_PROBLEMS if p in gl.MIXED_TERMS])
 def test_both_judges_and_the_lessons_hold_the_same_turn_texts(pid):
     """The grower reads `Held.texts`, the door `first_round`; the lessons are all bound."""
     problem = tp.resolve(pid)

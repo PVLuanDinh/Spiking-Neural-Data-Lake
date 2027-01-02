@@ -1,0 +1,272 @@
+"""Which memory should the brain use: grown units with memory, the slow quarter, or both? The look on used seeds.
+Offline: the engine's own pool, texts, unit search, feed law and reader rule, all texts side by side. No brain is taught.
+look.py check SEED | time SEED | run SEED OUT.json     (see PLAN-MEMORY.md)"""
+import itertools, json, random, sys, time
+import numpy as np
+import cue_texts as ct
+from look2 import SLOW
+from weaker import EPS, code
+from snn_data_lake.engine.brain import SLOW_QUARTER, make_reservoir
+from snn_data_lake.growth import growth_loop as gl, neuron_zoo as nz
+from snn_data_lake.growth.feed_law import JOIN_LAW_ORDINAL_V3, ordinal_law_column
+from snn_data_lake.growth.grown_code import GrownUnit, MemoryCell
+from snn_data_lake.readout import inseparable_problem as ip, taught_problems as tp
+
+SEEDS = tuple(range(261746, 261794))  # spent by the slow quarter's own read (board line 300)
+TRIAL = (9900, 9901)  # checks and times only; no score is ever printed for them
+KINDS, CUT = ("alif", "autapse", "dendritic"), {"alif": "lif", "autapse": "autapse.cut", "dendritic": "dendritic.cut"}
+HOWS = ("", ".shuffled", ".random")
+N, Q, BATCH, START, READS, NOISE = 1600, 64, 9, 160, (480, 1600), 0.01
+assert SLOW == SLOW_QUARTER
+
+
+def first_counts(S):
+    """The cue comes twice (each time jar or pen), 4 to 16 fillers after each; the first one counts."""
+    words = ct.vocabulary()
+    random.Random(f"cue_texts:{S}").shuffle(words)
+    taught, out, y = words[: ct.TAUGHT], [], []
+    items = list(itertools.product((0, 1), repeat=4))
+    for part, n, pick in (("lessons", N, taught), ("questions", Q, taught), ("new", Q, words)):
+        for k in range(n // 16):
+            for i, (a, b, p, q) in enumerate(random.Random(f"memory:first:{S}:{part}:{k}").sample(items, 16)):
+                r = random.Random(f"memory:first:{S}:{part}:{k}:{i}")  # the fillers never look at a cue
+                fill = lambda: [r.choice(pick) for _ in range(r.randint(4, 16))]
+                t = [tp.CUE[a], *fill(), tp.CUE[b], *fill()]
+                out.append([None] * (34 - len(t)) + t + [tp.probe_text((a, p, q))])
+                y.append(a)
+    return out, y
+
+
+def problem(S, name):
+    """-> texts (1,600 lessons, 64 questions, 64 with new words), labels 0/1, noise a tick"""
+    if name == "first counts":
+        return *first_counts(S), 0.0
+    cues, lengths, reading, noise = {"mixed": (1, (16, 64), "cue", 0.0), "two, xor": (2, (8, 32), "combine", 0.0),
+                                     "far, noise": (1, (300, 400), "cue", NOISE)}[name]
+    text, ys = ct.texts(S, cues, lengths, N, Q)
+    return text, ys[reading], noise
+
+
+PROBLEMS = ("mixed", "two, xor", "first counts", "far, noise")
+
+
+def spikes(kind, W, text, sd=0.0, rng=None):
+    """MemoryCells side by side: every unit (row of W, over the 52 lines) on every text from rest -> turn x text x unit."""
+    ids = {t: i for i, t in enumerate(dict.fromkeys(t for e in text for t in e))}
+    X = np.array([nz_features(t) for t in ids])
+    turn = np.array([[ids[t] for t in e] for e in text])
+    C = X @ W.T  # the current of every text on every unit
+    shape = (len(text), len(W))
+    jog = (lambda v: v + sd * rng.standard_normal(shape)) if sd else (lambda v: v)
+    v, a, plateau, s = np.zeros(shape), np.zeros(shape), np.zeros(shape, int), np.zeros(shape, bool)
+    one = nz.MEMORY_KINDS[kind]()
+    out = np.zeros((turn.shape[1], *shape), bool)
+    for k in range(turn.shape[1]):
+        x = C[turn[:, k]]
+        if kind == "alif":
+            a = a * one.rho
+            v = jog(v * one.decay + x)
+            s = v >= one.v_threshold + one.beta * a
+            a = a + s
+        elif kind in ("lif", "autapse", "autapse.cut"):
+            o = one if kind == "lif" else one.lif
+            back = 0.0 if kind == "lif" else one.weights[0] * s
+            v = jog(v * o.decay + (x + back))
+            s = v >= o.v_threshold
+        else:
+            last = k == turn.shape[1] - 1
+            apical = x if kind == "dendritic" and not last else 0.0
+            a = a * one.decay_a + apical
+            on = plateau > 0
+            plateau = plateau - on
+            lit = (plateau <= 0) & (a >= one.ca_thresh)
+            plateau[lit] = one.plateau_dur
+            v = jog(v * one.decay_s + (x if last else 0.0) + one.plateau_boost * (on | lit))
+            s = v >= one.v_thresh
+            a = a + one.bp_bump * s
+        v = np.where(s, 0.0, v)
+        out[k] = s
+    return out
+
+
+def nz_features(t):
+    from snn_data_lake.readout.interaction_learning import text_features
+
+    return np.array(text_features(t, ip.N_IN), float) != 0 if t is not None else np.zeros(ip.N_IN, bool)
+
+
+class Side:
+    """growth_loop.memory_batch asks MemoryCells for one episode at a time; this hands it the same spikes, made side by side."""
+
+    def __init__(self, units):
+        self.units = units
+        Side.turn, Side.episode = 0, Side.episode + 1
+
+    def step(self, text, role):
+        k = Side.turn
+        Side.turn += 1
+        if k < Side.length[Side.episode] - 1:
+            return {}  # only the last turn's spikes are kept
+        return Side.last[Side.episode]
+
+
+def sources(S, pid, text, y, kind, hows):
+    """{how: nine units}, by the engine's own memory_batch on the first 64 lessons."""
+    eps = [[t for t in e if t is not None] for e in text[: gl.MEMORY_TAUGHT]]
+    turns = [[(t, "context") for t in e[:-1]] + [(e[-1], "probe")] for e in eps]
+    words = sorted({w for e in eps for t in e for w in t.split()})
+    sets = [c for k in range(1, gl.MEMORY_WORDS + 1) for c in itertools.combinations(words, k)]
+    random.Random(f"mem:{gl.candidate_stream_key(S, pid, 0)}").shuffle(sets)
+    W = np.zeros((len(sets), ip.N_IN))
+    for j, c in enumerate(sets):
+        W[j, [ip._bucket(w) for w in c]] = 1.0
+    Side.last, Side.length = spikes(kind, W, text[: gl.MEMORY_TAUGHT])[-1].tolist(), [len(e) for e in eps]
+    real, out = nz.MemoryCells, {}
+    nz.MemoryCells = Side
+    try:
+        for how in hows:
+            Side.episode = -1
+            name = f"memory.{kind}{how}.v1"
+            out[how] = gl.memory_batch(turns, [tp.LABELS[v] for v in y[: gl.MEMORY_TAUGHT]], S, pid, 0, BATCH, name, 2)[0]
+    finally:
+        nz.MemoryCells = real
+    return out
+
+
+def charges(p, text, fed=None, F=None, sd=0.0, seed=0):
+    """Every text from rest, side by side, through the pool -> its charge at the question. `fed`: the units' spikes, heard
+    through the feed F (pool unit x unit) at their own turn, as PosedActor hears them."""
+    q = 2.0**p.frac_bits
+    W = np.zeros((p.n, p.n), np.float32)
+    np.add.at(W, (p.pre.ravel(), np.repeat(np.arange(p.n), p.pre.shape[1])), np.rint(p.w.ravel() * q))
+    ids = {t: i for i, t in enumerate(dict.fromkeys(t for e in text for t in e))}
+    words = np.array([code(p, t) for t in ids])
+    turn = np.array([[ids[t] for t in e] for e in text])
+    v, s = np.zeros((len(text), p.n), np.float32), np.zeros((len(text), p.n), np.float32)
+    lam = np.float32(p.config["lambda"]) if p.unit_decay is None else p.unit_decay
+    rng = np.random.default_rng(seed)
+    for k in range(turn.shape[1]):
+        u = words[turn[:, k]]
+        if fed is not None and fed[k].any():
+            u = u + fed[k] @ F.T
+        v = v * lam + ((np.rint(float(p.g) * u * q) + s @ W) / q).astype(np.float32)
+        if sd:
+            v += (sd * rng.standard_normal(v.shape)).astype(np.float32)
+        f = v >= np.float32(1.0)
+        v[f] = 0.0
+        s = f.astype(np.float32)
+    return v.astype(float)
+
+
+def answers(V, y, taught, asked, start=START):
+    """The reader vrls160's answers (0/1) to the rows `asked` after the lessons `taught`: recursive least squares, solved at once."""
+    X, H, n = V[taught], V[asked], V.shape[1]
+    t = np.arange(1, len(X) + 1)[:, None]
+    m = np.cumsum(X, 0) / t
+    d = X - np.vstack([np.zeros(n), m[:-1]])
+    m2 = np.cumsum(d * (X - m), 0)
+    Z = (X - m) / (np.sqrt(m2 / t) + EPS)
+    B = np.eye(2)[np.array(y)[taught]].T @ Z
+    h = (H - m[-1]) / (np.sqrt(m2[-1] / len(X)) + EPS)
+    return (B @ np.linalg.solve(Z.T @ Z + start * np.eye(n), h.T)).argmax(0)
+
+
+def wrong(V, y):
+    """{lessons: [wrong of 64, wrong of 64 with new words]}"""
+    out = {}
+    for r in READS:
+        bad = answers(V, y, slice(0, r), slice(N, None)) != np.array(y[N:])
+        out[r] = [int(bad[:Q].sum()), int(bad[Q:].sum())]
+    return out
+
+
+def rows(S, name):
+    """-> {pool: {arm: wrong}}, {arm: its word sets}"""
+    text, y, sd = problem(S, name)
+    words = {ip._bucket(w): w for e in text for t in e if t is not None for w in t.split()}
+    pools = {"today": make_reservoir(S)} | ({} if sd else {"quarter": make_reservoir(S, slow_units=SLOW)})
+    F = np.array([ordinal_law_column(pools["today"], S, f"memory.{name}", j, BATCH, JOIN_LAW_ORDINAL_V3) for j in range(BATCH)]).T
+    fed, sets = {"none": None}, {}
+    for kind in (*KINDS, *CUT.values()):
+        for how, units in sources(S, f"memory.{name}", text, y, kind, HOWS if kind in KINDS else ("",)).items():
+            arm = kind + how
+            fed[arm] = spikes(kind, np.array([u.w_in for u in units]), text, sd, np.random.default_rng([S, 1]))
+            sets[arm] = [" ".join(words[b] for b in np.flatnonzero(u.w_in)) for u in units]
+    return {w: {arm: wrong(charges(p, text, x, F, sd, S), y) for arm, x in fed.items()} for w, p in pools.items()}, sets
+
+
+def check(S):
+    """No score and no chosen word is printed. Spikes equal MemoryCells', units equal memory_batch's own, charges equal the
+    engine's pool with the feed, bit for bit; the texts hold what the plan says."""
+    for name in PROBLEMS:
+        text, y, sd = problem(S, name)
+        assert len(text) == N + 2 * Q and [2 * sum(y[a:b]) for a, b in ((0, N), (N, N + Q), (N + Q, N + 2 * Q))] == [N, Q, Q], name
+        real = [[t for t in e if t is not None] for e in text]
+        seen = [{w for e in real[a:b] for t in e[:-1] for w in t.split()} for a, b in ((0, N), (N, N + Q), (N + Q, N + 2 * Q))]
+        assert seen[1] <= seen[0] and len(seen[2] - seen[0]) >= 6, name
+        if sd:
+            continue
+        words = sorted({w for e in real for t in e for w in t.split()})
+        r = random.Random(S)
+        units = [GrownUnit(j, tuple(float(i in {ip._bucket(w) for w in r.sample(words, r.randint(1, 3))}) for i in range(ip.N_IN)), 1.0, 1, 1, (0.0, 0.0), True, (MemoryCell("alif"),), 1, 1) for j in range(40)]
+        units += [GrownUnit(40 + j, tuple(float(i == ip._bucket(w)) for i in range(ip.N_IN)), 1.0, 1, 1, (0.0, 0.0), True, (MemoryCell("alif"),), 1, 1) for j, w in enumerate((*tp.CUE, *ct.SECOND))]
+        W = np.array([u.w_in for u in units])
+        for kind in nz.MEMORY_KINDS:
+            mine = spikes(kind, W, text[:12])
+            own = [GrownUnit(u.unit_id, u.w_in, 1.0, 1, 1, (0.0, 0.0), True, (MemoryCell(kind),), 1, 1) for u in units]
+            for i, e in enumerate(real[:12]):
+                cells = nz.MemoryCells(own)
+                for k, t in enumerate(e):
+                    got = cells.step(t, "probe" if k == len(e) - 1 else "context")
+                    assert list(got.values()) == mine[len(text[i]) - len(e) + k, i].tolist(), (name, kind, i, k)
+    name = "first counts"  # the shortest texts: the search itself, and the pool with the feed
+    text, y, _ = problem(S, name)
+    eps = [[t for t in e if t is not None] for e in text[: gl.MEMORY_TAUGHT]]
+    turns = [[(t, "context") for t in e[:-1]] + [(e[-1], "probe")] for e in eps]
+    for kind in KINDS:
+        mine = sources(S, "check", text, y, kind, ("", ".shuffled"))
+        for how in ("", ".shuffled") if kind == "alif" else ("",):
+            own = gl.memory_batch(turns, [tp.LABELS[v] for v in y[: len(turns)]], S, "check", 0, BATCH, f"memory.{kind}{how}.v1", 2)[0]
+            assert own == mine[how], (kind, how)
+        fed = spikes(kind, np.array([u.w_in for u in mine[""]]), text)
+        for p in (make_reservoir(S), make_reservoir(S, slow_units=SLOW)):
+            F = np.array([ordinal_law_column(make_reservoir(S), S, "check", j, BATCH, JOIN_LAW_ORDINAL_V3) for j in range(BATCH)]).T
+            V = charges(p, text[:30], fed[:, :30], F)
+            for i, e in enumerate(text[:30]):
+                p.reset_carriers()
+                p.count = 0
+                for k, t in enumerate(e):
+                    if t is not None:
+                        p.percept_fed(im_code(t), [sum((F[r, j] * 1.0 for j in range(BATCH) if fed[k, i, j]), 0.0) for r in range(p.n)])
+                assert np.array_equal(np.array(p.carriers()["v"], float), V[i]), (kind, i)
+    print("CHECK look ok", S)
+
+
+def im_code(t):
+    from snn_data_lake.instruments import inseparable_mapping as im
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    x = np.zeros(rp.N_IN)
+    c = im.code(t)
+    x[: len(c)] = c
+    return x
+
+
+def main():
+    what, S = sys.argv[1], int(sys.argv[2])
+    assert S in (SEEDS if what == "run" else TRIAL), "a run is for the 48 named seeds; checks and times are for the trial seeds"
+    if what == "check":
+        return check(S)
+    row = {"seed": S}
+    for name in PROBLEMS:
+        t0 = time.process_time()
+        got, sets = rows(S, name)
+        row[name] = {"wrong": got, "sets": sets, "cpu": round(time.process_time() - t0, 1)}
+        print("done", S, name, row[name]["cpu"], flush=True)
+    if what == "run":  # the time of a trial seed is all that is kept of it
+        with open(sys.argv[3], "x") as f:
+            json.dump(row, f)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,191 @@
+"""The counted run of the memory plan (COUNT.md). One process does one seed.
+
+usage: python run.py.txt SEED OUT [--check]
+  OUT      a folder outside the repository; one file of JSON rows per seed, moved into place when whole
+  --check  used seeds only: also the shuffled twin in a Brain that starts from nothing
+
+One Brain in a throwaway home is taught 480 lessons of i.S1C0.mixed without units and sits the exam. If it fails, the process is
+copied once per arm; each copy takes its arm's source, grows nine units through the engine's own path, starts its reader over and
+is taught the next 480. `none` is a scratch PosedActor that starts over too, without units. Everything that isn't here comes from
+the program of the counted run of 2026-12-29."""
+
+import argparse
+import functools
+import hashlib
+import json
+import os
+import sys
+import time
+import traceback
+from pathlib import Path
+
+for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ[name] = "1"
+
+HERE = Path(__file__).parent
+OLD = HERE.parents[1] / "g3-memory-units-1228" / "run.py.txt"
+OLD_SHA = "7f2c3c5cafbe9dea6e8fd35b0fa5b07bc5d11465ecb5fb3c1421303d95cf10b1"
+# 28, in this order: the last of G3's share of the growth tests' block (seed-lists-1228.txt)
+SEEDS = (870528, 870592, 870656, 870720, 870784, 870848, 870912, 871040, 871104, 871168, 871296, 871360, 871424, 871488, 871552, 871616, 871680, 871744, 871808, 871872, 871936, 872064, 872192, 872256, 872320, 872448, 872512, 872576)
+CLAIM = HERE / "CLAIMED"  # holds the board's line; without it only used seeds run
+SPENT = (9900, 9901, 832000)
+BLOCK = (832000, 880000)  # every 64th number; the engine learns its name with PR 306, until then `open_block` does it
+PID, ARMS = "i.S1C0.mixed", ("alif", "alif.shuffled", "lif")
+
+code = OLD.read_bytes()
+assert hashlib.sha256(code).hexdigest() == OLD_SHA, "not the program of 2026-12-29"
+R = type(sys)("run_1229")
+R.__file__ = str(OLD)
+exec(compile(code.decode().removesuffix("main()\n"), str(OLD), "exec"), R.__dict__)
+gl, nz, tp, home = R.gl, R.nz, R.tp, R.home
+
+
+def open_block():
+    """In this process only: the engine's seed checks take BLOCK, as PR 306 (confirmed, lands after the growth run) makes them."""
+    from snn_data_lake.growth.grower import Grower
+
+    known = gl.seed_block
+    gl.seed_block = lambda block=gl.SEED_BLOCK: block if block == BLOCK else known(block)
+    gl.make_admission = functools.partial(gl.make_admission, allowed_block=BLOCK)
+    Grower.pose_taught = functools.partialmethod(Grower.pose_taught, allowed_block=BLOCK)
+
+
+def judged(problem, seed, actor):
+    """Learning off. `right`: of the 64 questions with the lessons' words, and of the 64 with new words. `said`: every answer.
+    `fired`: the units that fired at each question."""
+    step, last = nz.MemoryCells.step, []
+
+    def seen(self, text, role):
+        got = step(self, text, role)
+        if role == "probe":
+            last.append("".join(str(int(bool(v))) for v in got.values()))
+        return got
+
+    nz.MemoryCells.step = seen
+    try:
+        asked = problem.episodes(seed, "future")
+        said = [a for a, _ in actor.held_output([R.bare(e) for e in asked])]
+        fired = last[::2]  # the engine reads every question twice, one after the other
+        assert fired == last[1::2]
+        exam = problem.episodes(seed, "validation")
+        sat = [a for a, _ in actor.held_output([R.bare(e) for e in exam])]
+    finally:
+        nz.MemoryCells.step = step
+    good = [a == e[-1].label for a, e in zip(said, asked, strict=True)]
+    assert len(good) == 128 and len(sat) == 32
+    return {
+        "right": [sum(good[:64]), sum(good[64:])],
+        "exam": sum(a == e[-1].label for a, e in zip(sat, exam, strict=True)),
+        "said": "".join(str(tp.LABELS.index(a)) if a in tp.LABELS else "x" for a in said),
+        "fired": fired,
+    }
+
+
+def budget(loop):
+    rec = loop.ledger.ledger(PID)
+    return {
+        "budget": rec.budget,
+        "budgets_drawn": rec.budgets_drawn,
+        "attempts": rec.attempts,
+        "units_paid": rec.spend_units,
+        "unit_steps_searched": rec.spend_evals,
+    }
+
+
+def main():
+    args = argparse.ArgumentParser()
+    args.add_argument("seed", type=int)
+    args.add_argument("out", type=Path)
+    args.add_argument("--check", action="store_true")
+    args = args.parse_args()
+    seed, problem = args.seed, tp.resolve(PID)
+    assert seed in SPENT or (seed in SEEDS and CLAIM.exists()), "a used seed, or a claimed one"
+    assert not args.check or seed in SPENT, "the check is for used seeds"
+    if seed >= BLOCK[0]:
+        assert not (seed - BLOCK[0]) % 64, "every 64th number"
+        open_block()
+    done = args.out / f"{seed}.jsonl"
+    part = done.with_suffix(".part")
+    assert not done.exists() and not part.exists(), f"{done} or its part is there: never run twice"
+    args.out.mkdir(parents=True, exist_ok=True)
+    clock, child = [time.process_time()], []
+
+    def write(arm, first, row):
+        now, clock[0] = time.process_time() - clock[0], time.process_time()
+        with open(part, "a") as f:
+            f.write(
+                json.dumps({"seed": seed, "arm": arm, "first": first, **row, "cpu": round(now, 1)})
+                + "\n"
+            )
+
+    def run(source, fork):
+        """A Brain from nothing. `fork`: one copy per arm at the failed exam; else this very Brain goes on."""
+        with home.throwaway_home():
+            brain = R.make_brain(seed=seed, persist=True)
+            loop, lessons = R.pose(brain, problem, seed, source)
+            attempt, exams = loop._attempt, []
+
+            def actor():
+                return brain._g9_actors[PID]
+
+            def attempted():
+                ok = attempt()
+                exams.append(ok)
+                if actor().units:
+                    loop.stop = "one batch"  # the plan's one batch of nine
+                    return ok
+                if fork:
+                    write("first", ok, {"second": None, **judged(problem, seed, actor())})
+                    if not ok:
+                        here = R.HomeAt(os.environ["NORD_HOME"])
+                        for arm in ARMS:
+                            n = os.fork()
+                            if n == 0:
+                                clock[0] = time.process_time()
+                                child.append(arm)
+                                R.take_source(loop, actor(), f"memory.{arm}.v2")
+                                return ok
+                            _, status = os.waitpid(n, 0)
+                            here.back()
+                            if status:
+                                print(f"arm {arm}: status {status}", file=sys.stderr, flush=True)
+                                os._exit(
+                                    128 + os.WTERMSIG(status)
+                                    if os.WIFSIGNALED(status)
+                                    else os.WEXITSTATUS(status)
+                                )
+                        loop.stop = "the copies did it"
+                return ok
+
+            loop._attempt = attempted
+            loop.run()
+            assert brain._r2_fault is None
+            if child or not fork:
+                a, arm = actor(), child[0] if child else source.removeprefix("memory.")[:-3]
+                assert len(a.units) == 9 and exams[0] is False and len(exams) == 2
+                assert {u.cell for u in a.units} == {arm.split(".")[0]}, "the arm's own units"
+                assert {w for u in a.units for w in u.w_in} == {0.0, gl.MEMORY_DRIVE_V2}
+                row = {"second": exams[1], **R.shown(a), **judged(problem, seed, a), **budget(loop)}
+                write(arm if child else f"check.alone.{arm}", False, row)
+            elif not exams[0]:
+                twin = R.twin_of(actor(), brain)
+                R.teach(twin, PID, lessons[R.EPOCHS :])
+                row = {"second": R.passes(problem, seed, twin), **judged(problem, seed, twin)}
+                write("none", False, row)
+            brain.close()
+
+    try:
+        run("memory.alif.v2", fork=True)
+        if child:
+            sys.stdout.flush()
+            os._exit(0)
+        if args.check:
+            run("memory.alif.shuffled.v2", fork=False)
+    except BaseException as exc:
+        traceback.print_exc()
+        sys.stderr.flush()
+        os._exit(R.stopped(exc))
+    os.replace(part, done)
+
+
+main()

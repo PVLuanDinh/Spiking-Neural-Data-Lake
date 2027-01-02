@@ -1,0 +1,73 @@
+"""The engine's own path on MIXED: engine.py SEED KIND. Trial seeds only. Checks that look.py's stand-in gives the same units, the
+same charge and the same answers as the Brain's PosedActor, and prints times. No score is printed."""
+import sys, time
+import numpy as np
+import look as K
+import mu_run as R
+from snn_data_lake.engine.brain import make_brain
+from snn_data_lake.growth import growth_loop as gl
+from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.substrate import home
+
+PID = "i.S1C0.mixed"
+
+
+def mixed(S):
+    """MIXED as a memory problem: the 1,600 lessons eight at a time, then 64 questions, then 64 with new words."""
+    text, y, _ = K.problem(S, "mixed")
+    eps = []
+    for e, v in zip(text, y):
+        real = [t for t in e if t is not None]
+        eps.append([tp.Turn(t, "context", None) for t in real[:-1]] + [tp.Turn(real[-1], "probe", tp.LABELS[v])])
+    P = tp.Problem(PID, "if", cell="S1C0")
+    P.teach_epochs = lambda seed, epochs: iter([eps[8 * k : 8 * k + 8] for k in range(epochs)])
+    P.episodes = lambda seed, split, read_index=0: eps[K.N : K.N + K.Q] if split == "validation" else eps[K.N :]
+    P.presentations = lambda seed, split: K.Q if split == "validation" else 2 * K.Q
+    return P, text, y
+
+
+def main():
+    S, kind = int(sys.argv[1]), sys.argv[2]
+    assert S in K.TRIAL
+    P, text, y = mixed(S)
+    tp.MEMORY_PROBLEMS[PID] = P
+    gl.MEMORY_GROWTH_PROBLEMS += (PID,)
+    clock, now = [], time.process_time
+    with home.throwaway_home():
+        t0 = now()
+        brain = make_brain(seed=S, persist=True)
+        loop, _ = R.pose(brain, P, S, f"memory.{kind}.v1")
+        clock.append(("born and posed", now() - t0))
+        real = loop._attempt
+
+        def attempt():
+            t = now()
+            ok = real()
+            clock.append(("480 lessons and the exam", now() - t))
+            if brain._g9_actors[PID].units:
+                loop.stop = "one batch"
+            return ok
+
+        loop._attempt, t0 = attempt, now()
+        loop.run()
+        clock.append(("all", now() - t0))
+        a = brain._g9_actors[PID]
+        if len(a.units) != 9:
+            return print("no units grew on", S)
+        cell, how = gl.MEMORY_SOURCES[f"memory.{kind}.v1"]
+        mine = K.sources(S, PID, text, y, cell, ("" if how == "answers" or how is None else f".{how}",) if how in ("shuffled", "random") else ("",))
+        mine = next(iter(mine.values()))
+        assert [(u.w_in, u.sign, u.cell) for u in mine] == [(u.w_in, u.sign, u.cell) for u in a.units], "other units"
+        F = np.array([K.ordinal_law_column(brain.reservoir, S, PID, j, 9, K.JOIN_LAW_ORDINAL_V3) for j in range(9)]).T
+        V = K.charges(brain.reservoir, text, K.spikes(cell, np.array([u.w_in for u in mine]), text), F)
+        guess = K.answers(V, y, slice(480, 960), slice(K.N, None))
+        t0 = now()
+        said = [x for x, _ in a.held_output([R.bare(e) for e in P.episodes(S, "future")])]
+        clock.append(("128 questions", now() - t0))
+        same = sum(tp.LABELS[g] == s for g, s in zip(guess, said))
+        assert same == len(said) == 128, f"{same} of {len(said)} answers the same"
+        brain.close()
+    print("ENGINE ok", S, kind, [(n, round(t, 1)) for n, t in clock], flush=True)
+
+
+main()

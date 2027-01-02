@@ -105,6 +105,43 @@ def episode_if(item, fillers):
     return ((CUE[c], "context"), *((w, "context") for w in fillers), (probe_text(item), "probe"))
 
 
+# ---- i.S1C0.mixed: many filler words, lengths that vary (docs/handoff/g3-memory-plan-0102/PLAN-MEMORY.md) ----
+# The texts are those of docs/handoff/d2/slow_quarter_1229/cue_texts.py.txt, which the plan's looks used.
+MIXED_TAUGHT = 24  # filler words in the lessons
+MIXED_NEW = 12  # filler words that only the last questions have
+
+
+@functools.cache
+def mixed_vocabulary():
+    """MIXED_TAUGHT + MIXED_NEW filler words, the same for every seed, each on an input line of its own."""
+    from snn_data_lake.readout.inseparable_problem import _bucket
+
+    ends = "bcdfghklmnprst"
+    words = [a + v + b for a in ends for v in "aeiou" for b in ends]
+    random.Random("cue_texts").shuffle(words)
+    used = {_bucket(w) for w in (*CUE, "cab", "cud", *P_WORDS, *Q_WORDS, *FILLERS_V)}
+    out = []
+    for w in words:
+        if _bucket(w) not in used:
+            used.add(_bucket(w))
+            out.append(w)
+    return tuple(out[: MIXED_TAUGHT + MIXED_NEW])
+
+
+def mixed_block(seed, lengths, part, k):
+    """The k-th set of eight of `part`: [(item, fillers)], every item once. The fillers don't look at the cue.
+    Part "new" draws from the lessons' words and the new ones, every other part from the lessons' alone."""
+    words = list(mixed_vocabulary())
+    random.Random(f"cue_texts:{seed}").shuffle(words)
+    pick = words if part == "new" else words[:MIXED_TAUGHT]
+    key = f"cue_texts:{seed}:1:{lengths}:False:{part}:{k}"
+    out = []
+    for c, p, q in random.Random(key).sample(ITEMS_I, len(ITEMS_I)):
+        rng = random.Random(f"{key}:{p}{q}")
+        out.append(((c, p, q), tuple(rng.choice(pick) for _ in range(rng.randint(*lengths)))))
+    return out
+
+
 # ---- C1-d and A_c1d (2.15.1; rulings 12, 14, 15) ---------------------------------------------------------
 # R0 2026-10-04 (dev, no learner): first fit over a fixed sorted list of three-letter words; every bucket
 # distinct, >= 8, outside (i), (ii) and A_ii; firewall kind `reject` ("go home" reads `arm`).
@@ -624,6 +661,7 @@ class Problem:
         parts=None,
         teach_combos=None,
         lessons=None,
+        lengths=None,
     ):
         self.id, self.kind, self.cell, self.family = pid, kind, cell, family
         self.parts = parts
@@ -633,6 +671,8 @@ class Problem:
             self.teach_combos = int(teach_combos)
         if lessons is not None:  # "stated" only: (text, "yes" or "no", "yes" or "no", label) each
             self.lessons = tuple(tuple(lesson) for lesson in lessons)
+        if lengths is not None:  # "if" only: from lengths[0] to lengths[1] fillers, `mixed_block`'s
+            self.lengths = tuple(lengths)
         self.labelling = labelling
         self.intents = LABELS
         self.delay_turns = int(delay_turns)
@@ -764,6 +804,8 @@ class Problem:
                 yield [self._episode(it, LABELS[us_teach.getrandbits(1)]) for it in order]
             elif self.kind == "back":  # first text, then second, never apart
                 yield [episode for it in order for episode in self.pair(it)]
+            elif hasattr(self, "lengths"):
+                yield self._mixed(seed, "lessons", (k,))
             elif self.kind == "if":
                 yield self._if_stream(seed, f"teach:{k}", order, [k] * len(order))
             else:
@@ -796,6 +838,12 @@ class Problem:
         items = self._items(seed, own, purpose)
         out, presentation = [], 0
         us = us_labels(seed, split, read_index, PASSES * len(items)) if self.kind == "us" else None
+        if hasattr(self, "lengths"):
+            # the exam, or 64 questions and then 64 that hold new words too
+            if split == "validation":
+                return self._mixed(seed, "exam", range(PASSES))
+            sets = range(2 * PASSES)
+            return self._mixed(seed, "questions", sets) + self._mixed(seed, "new", sets)
         if self.kind == "if":
             order = [it for _ in range(PASSES) for it in rng.sample(items, len(items))]
             passes = [k for k in range(PASSES) for _ in items]
@@ -806,6 +854,10 @@ class Problem:
                 out.append(self._episode(it, label))
                 presentation += 1
         return out
+
+    def _mixed(self, seed, part, sets):
+        blocks = (mixed_block(seed, self.lengths, part, k) for k in sets)
+        return [self._episode(it, label_i(self.cell, it), f) for block in blocks for it, f in block]
 
     def _if_stream(self, seed, stream, order, passes):
         """One stream's `if` episodes: the j-th episode of an item draws filler_draw(F, seed, stream, item, j)."""
@@ -818,6 +870,8 @@ class Problem:
         return out
 
     def presentations(self, seed, split):
+        if hasattr(self, "lengths"):
+            return len(ITEMS_I) * PASSES * (1 if split == "validation" else 4)
         own = self.kind == "combo" or self.id == HX_ID
         # a count only: no item leaves this method
         return PASSES * len(self._items(seed, split if own else "teach", "construction_check"))
@@ -929,7 +983,12 @@ GS_PROBLEMS = {
 #: plain pool has lost the cue. P3 DISPOSITION: no live caller. Kept to 2027-04-30 (A+B, 2027-01-01): the counted run of 2026-12-29 passed and the next one,
 #: in the engine with a shuffled twin, needs them; by then in a signed run, or in a signed plan with a start date
 #: in it, or deleted.
-MEMORY_PROBLEMS = {"i.S1C0.f256": Problem("i.S1C0.f256", "if", cell="S1C0", delay_turns=256)}
+#: `mixed` (the memory plan of 2027-01-02, A+B): one cue, 16 to 64 of 24 filler words. P3 DISPOSITION: no live
+#: caller; owner: the memory units thread; kept to 2027-06-30 (A+B, 2027-01-02, RESULT-COUNT.md) with the alif units of that plan.
+MEMORY_PROBLEMS = {
+    "i.S1C0.f256": Problem("i.S1C0.f256", "if", cell="S1C0", delay_turns=256),
+    "i.S1C0.mixed": Problem("i.S1C0.mixed", "if", cell="S1C0", lengths=(16, 64)),
+}
 #: G9's return arms (A4, A4-shuf; /mnt/project-files/g9/return-problem-1228/DESIGN-1228-r4.md, A+B 2026-12-28):
 #: a CLOSED list beside the registry, for a throwaway home that holds nothing else. It is built so that
 #: growth can find it. P3 DISPOSITION: no live caller; owner: the G10 problem set thread; expires
