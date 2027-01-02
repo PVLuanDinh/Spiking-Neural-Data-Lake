@@ -19,7 +19,7 @@ Not in the design text:
    before anything new is begun. A kept save that an older build's clean-up dropped counts as none, and the row says so (E).
 8. `tests/test_damaged_old_problem.py` damaged learners to show other checks. Its helper now says that an act did it, so it stands for damage that the guard doesn't see.
 9. A kept save whose reader answers the probe otherwise counts as "lost there too" only if it was saved by today's code; else the code may be what changed, and the owner's word is
-   needed (F). A problem that was refused at a start and is set aside holds the kept save too, unasked: it may have the answers.
+   needed (F). The same for its saved texts: the probe doesn't run the pool's and the grown units' code (E). A problem that was refused at a start and is set aside holds the kept save too, unasked: it may have the answers.
 10. Cost on the practice brain with 25 solved problems: 0.05 to 0.06 s in a save that takes 17 to 20 s; the digests at a start 0.1 to 0.2 s; asking the kept save 11 s and 43 MB
     beside the brain's 4.3 GB, so no program of its own. What doesn't fit is older: `set_aside` reads the whole posed journal (5.6 GB there), and on a machine with 16 GB that ran
     out of memory. The short lesson rows of PR 351 are 28% of that size.

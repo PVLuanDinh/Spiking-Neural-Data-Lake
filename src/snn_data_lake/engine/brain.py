@@ -14146,7 +14146,8 @@ class Brain:
         actor = _merge_state(None, saved[problem_id]) if problem_id in saved else None
         if actor is None or actor["reader"]["solved"] is None:
             return "the kept save is from before its solve"
-        receipt = actor["reader"]["source_receipt"]
+        # of other code, a wrong answer may be the code's: only the same code says that the save lost it
+        same = actor["reader"]["source_receipt"] == pp._source_receipt()
         day = time.strftime("%Y-%m-%d", time.gmtime(kept["time"]))
         try:
             pool = make_reservoir(
@@ -14168,17 +14169,19 @@ class Brain:
         except (MemoryError, OSError):
             raise
         except Exception as exc:
-            same = receipt == pp._source_receipt()  # else the code may be what changed
-            if same and str(exc).startswith(
-                "G9_BEHAVIOUR_CHANGED"
-            ):  # its own reader is damaged there
+            if same and str(exc).startswith("G9_BEHAVIOUR_CHANGED"):  # its own reader is damaged
                 return f"the kept save lost them too: {exc}"
             whole = f"the save of {day} doesn't open here, so nobody knows if it has the answers of {problem_id} ({exc})"
         else:
             had = self.grower._solve_snapshots()[problem_id]
-            if gone := [k for k, (x, y) in enumerate(zip(had, now, strict=True)) if x and not y]:
+            gone = [k for k, (x, y) in enumerate(zip(had, now, strict=True)) if x and not y]
+            if gone and same:
                 return f"the kept save lost them too: {gone}"
             whole = f"the save of {day} still has every answer of {problem_id}"
+            if gone:
+                whole = (
+                    f"the save of {day} answers {gone} of {problem_id} otherwise under today's code"
+                )
         saved_to = max(
             event_order(c["items"]["event"])
             for p, c in carriers.items()
