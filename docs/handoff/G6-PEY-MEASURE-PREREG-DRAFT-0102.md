@@ -122,7 +122,7 @@ margin: 0.8333
 - **One-shot:** the count is fixed before the first counted seed, because all runs fit in one cloud container within a day
   and an early stop would save only hours. No look is taken and no seed is added. Nobody opens a record before all are
   committed.
-- **Seeds:** 12301-12600, inside G6's block, claimed on the seed board through the keeper before the freeze and used from
+- **Seeds:** 12601-12900, inside G6's block, claimed on the seed board through the keeper before the freeze and used from
   the lowest up. The rest go back unread.
 
 If pruning costs two margins (1.67 points) the chance to read HARM is above .9 at every count in the table.
