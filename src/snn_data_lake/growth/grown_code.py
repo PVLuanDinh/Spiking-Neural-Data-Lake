@@ -994,6 +994,30 @@ class GrownReturnPort:
         self._validate_state()
         return {"schema": "g9.return.episode.v1", "tree": _encode_state(self._episode_flat())}
 
+    def episode_copy(self):
+        """The EPISODE half for an undo in this process: `episode_state` with only the rows that have
+        activity. A question's undo wrote out and checked three entries for every row of the brain."""
+        self._validate_state()
+        return {
+            k: SparseRows(v.n, v.default, dict(v.items))
+            if type(v) is SparseRows
+            else copy.deepcopy(v)
+            for k, v in ((k, getattr(self, k)) for k in PORT_EPISODE_KEYS)
+        }
+
+    def put_episode(self, saved):
+        """Undo to an `episode_copy`, which stays as it is. The learned half is never written."""
+        n = len(self.rows)
+        _return_need(
+            all(saved[k].n == n for k in ("eligibility", "pre", "post")),
+            "episode carrier names a row the population lacks",
+        )
+        staged = object.__new__(type(self))
+        staged._learned = self._learned
+        staged.__dict__.update(saved)
+        for k, v in staged.episode_copy().items():
+            setattr(self, k, v)
+
     def load_episode_state(self, carrier):
         """Restore the episode half only; the learned half is never written. Refuses a carrier
         whose entries name a row this population lacks (or omit one it holds)."""

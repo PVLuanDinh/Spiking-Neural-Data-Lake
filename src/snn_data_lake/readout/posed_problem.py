@@ -13,6 +13,7 @@ import json
 import marshal
 import math
 import re
+import zlib
 from contextlib import contextmanager
 from pathlib import Path
 from weakref import WeakValueDictionary
@@ -96,6 +97,19 @@ def reservoir_fork(reservoir):
         "the fork carries the live reservoir's parameters",
     )
     return fork
+
+
+def _fork_mark(fork):
+    """A reset fork's whole state; `fingerprint` leaves the input weights out."""
+    return fork.fingerprint(), None if fork.w_in is None else zlib.crc32(fork.w_in.tobytes())
+
+
+def _fork_unmoved(held):
+    """Refuses when the fork that `many_reads` shares isn't, once reset, as it was when it was made."""
+    if held:
+        held["fork"].reset_carriers()
+        held["fork"].count = 0
+        _need(_fork_mark(held["fork"]) == held["mark"], "READ_LEARNED: a read moved its fork")
 
 
 #: Posed ops that fix or change a learner's line set (readout widening law R1). A consumer checks
@@ -3853,7 +3867,7 @@ class PosedActor:
 
     def snapshot(self):
         if self.shared:  # P3: the population (units, feed, learned half) is the Brain's snapshot
-            port = self.port.episode_state()
+            port = self.port.episode_copy()
             units = feed = None
         else:
             port = None if self.port is None else self.port.state_dict()
@@ -3880,7 +3894,7 @@ class PosedActor:
         self.reader.rollback(snap["reader"])
         self.shared = snap["shared"]  # a failed join rolls an actor back to its own population
         if self.shared:
-            self.port.load_episode_state(snap["port"])
+            self.port.put_episode(snap["port"])
         else:
             if self.port is not None:
                 self.port.load_state_dict(snap["port"])
@@ -3939,6 +3953,10 @@ class PosedActor:
         features, _, _ = self._turn_features(
             pool, value["turns"], self.reader.learner.tau, afferents
         )
+        self._refuse_percept(features)
+
+    def _refuse_percept(self, features):
+        """`_event_percept_check`'s refusal, on features already read."""
         try:
             self.reader.learner.encode(features)
         except ValueError as e:
@@ -4692,7 +4710,7 @@ class PosedActor:
         so every learned term entering the held read learns on its cold features. The episode half
         of the port and the actor clock are restored after; the learned half is kept. `before` = the
         actor's and port's last event ids before this event (the warm pass already took its id)."""
-        episode = None if self.port is None else self.port.episode_state()
+        episode = None if self.port is None else self.port.episode_copy()
         clock, last = self.clock, self.last_event_id
         self._teach_pass = "cold"
         try:
@@ -4708,7 +4726,7 @@ class PosedActor:
         finally:
             del self._teach_pass
             if episode is not None:
-                self.port.load_episode_state(episode)
+                self.port.put_episode(episode)
             self.clock, self.last_event_id = clock, last
 
     def _warm_pass_only(self, value, *, event_id):
@@ -4728,8 +4746,10 @@ class PosedActor:
             and self.reader.arm != "RSTDP_NOTUNE"
         )
 
-    def _effect(self, value, *, event_id, percept_checked=False):
-        """One effect implementation; live caller admits first, boot caller validates full receipt."""
+    def _effect(self, value, *, event_id, percept_checked=False, held=False):
+        """One effect implementation; live caller admits first, boot caller validates full receipt.
+        `held` (`read_held` only, on an empty port): the answer is all this read leaves, so nothing that is
+        rolled back is made first: no second look at the percept, no spike sent back, no clock moved."""
         posed_source(value)
         _need(event_id != self.last_event_id, "duplicate actor event")
         if value["op"] == "trace":  # eligibility row r1: adopt the marker (factory is carried)
@@ -4769,7 +4789,9 @@ class PosedActor:
             value["op"] in {"teach", "read"}, "bind/admit belongs to owner atomic registry staging"
         )
         self.return_neutered = value["return_neutered"]
-        self.validate_effect(value, percept_checked=percept_checked)
+        self.validate_effect(value, percept_checked=percept_checked or held)
+        if held:
+            return self._pose(value, event_id=event_id, held=True)
         cold = None
         if value["op"] == "read" and value.get("read_v") == 2 and self.port is not None:
             # H: taught episodes carry return arrivals by design; a judged read is cold. It runs on
@@ -4777,7 +4799,7 @@ class PosedActor:
             # last event) and the actor clock are restored after, so it neither sees nor leaves carry.
             # Shared population: the episode half is all a read can move (`snapshot` rests on it too).
             port = (
-                self.port.episode_state() if self.shared else copy.deepcopy(self.port.state_dict())
+                self.port.episode_copy() if self.shared else copy.deepcopy(self.port.state_dict())
             )
             cold = (port, self.clock)
             self.port.pending.clear()
@@ -4794,12 +4816,10 @@ class PosedActor:
             if units is not None:  # only a silenced read swaps; a teach's unit updates stand
                 self.units = units
             if cold is not None:
-                (self.port.load_episode_state if self.shared else self.port.load_state_dict)(
-                    cold[0]
-                )
+                (self.port.put_episode if self.shared else self.port.load_state_dict)(cold[0])
                 self.clock = cold[1]
 
-    def _pose(self, value, *, event_id):
+    def _pose(self, value, *, event_id, held=False):
         """The teach/read body of `_effect` (split out so a cold read can restore around it)."""
         if value["op"] == "teach":
             self._new_fit()
@@ -4824,6 +4844,8 @@ class PosedActor:
         if routing is not None and value["op"] == "read":
             routing[-1].update(turns=copy.deepcopy(value["turns"]), features=features, tau=tau)
         learner = self.reader.learner
+        if held and self.reader.code is not None:
+            self._refuse_percept(features)
         capture = learner.__dict__.get("_g9_key_capture")
         if capture is not None:  # cold teach r1 key seam: read by reds, posed_keys and the re-test
             capture.append(
@@ -4842,6 +4864,8 @@ class PosedActor:
                 afferents,
             )
         try:
+            if held:
+                return learner.respond(features)
             return self._effect_read_teach(
                 value, event_id, features, ranks, crossing, tau, afferents, delivered
             )
@@ -5072,22 +5096,35 @@ class PosedActor:
         items = []
         learner.__dict__["_g9_capture"] = []  # in the copy, as it is in every read below
         try:
-            snap = self.snapshot()  # one for every read: each leaves the actor as it found it
-        finally:
-            learner.__dict__.pop("_g9_capture", None)
-        with threadpool_limits(limits=1):  # B low 2: the key's "blas1"
-            for k, turns in enumerate(episodes):
-                capture = []
-                learner.__dict__["_g9_capture"] = capture
-                try:
+            # B low 2: the key's "blas1"
+            with threadpool_limits(limits=1), self.many_reads() as snap:
+                for k, turns in enumerate(episodes):
+                    learner.__dict__["_g9_capture"] = capture = []
                     answer = self.read_held(
                         turns, parts=None if parts_list is None else parts_list[k], snap=snap
                     )
-                finally:
-                    learner.__dict__.pop("_g9_capture", None)
-                _need(capture, "held_out.v1: the held read produced no drives")
-                items.append([answer, [float(x).hex() for x in capture[-1]]])
+                    _need(capture, "held_out.v1: the held read produced no drives")
+                    items.append([answer, [float(x).hex() for x in capture[-1]]])
+                learner.__dict__["_g9_capture"] = []
+        finally:
+            learner.__dict__.pop("_g9_capture", None)
         return items
+
+    @contextmanager
+    def many_reads(self):
+        """One copy of this actor and one roll-back for many `read_held` in a row (`snap`), and one fork of the
+        pool: a held read starts from a reset fork and an empty port, and moves nothing else. That neither
+        the reader's learner nor the fork moved is looked at once, at the end."""
+        snap = {**self.snapshot(), "held": {}}
+        try:
+            yield snap
+            _need(
+                self.reader.learner._snapshot() == snap["reader"]["learner"],
+                "READ_LEARNED: a read with learning off moved the reader",
+            )
+            _fork_unmoved(snap["held"])
+        finally:
+            self.rollback(snap)
 
     def read_held(
         self, turns, *, pool=None, left_units=(), return_neutered=False, parts=None, snap=None
@@ -5099,8 +5136,10 @@ class PosedActor:
         (the leave wrapper judges BEFORE it commits mark_left), and the marks roll back too.
         `parts` (alpha route r1 section 4, a composite actor only): the parts' own cold held
         answers, in part order, delivered at the pinned offsets; required on a composite actor.
-        `snap`: this actor's `snapshot()` as it stands, for a caller with many reads in a row."""
-        snap = self.snapshot() if snap is None else snap
+        `snap`: what `many_reads` gave, for a caller with many reads in a row; that one rolls back."""
+        many = snap is not None
+        _need(not (many and left_units), "a read with units left out takes its own copy")
+        snap = snap if many else {**self.snapshot(), "held": {}}
         afferents = None
         try:
             # the units under trial: in the staged copy, not in THE reservoir (B low 4)
@@ -5114,9 +5153,14 @@ class PosedActor:
                 self.reader.mark_left(unit_id)
             if pool is not None and self._path() is not None:
                 pool = self._path().carried(self.factory, pool)
-            self.reader.drive._pool = reservoir_fork(
-                self.reader.reservoir_of() if pool is None else pool
-            )
+            source = self.reader.reservoir_of() if pool is None else pool
+            held = snap["held"]
+            if held.get("of") is not source:
+                # only the newest is kept: a provider may build a pool for each read
+                _fork_unmoved(held)
+                fork = reservoir_fork(source)
+                held |= {"of": source, "fork": fork, "mark": _fork_mark(fork) if many else None}
+            self.reader.drive._pool = held["fork"]  # the read resets it
             if self.port is not None:
                 self.port.reset_context()
             # gate 10 afferent recording (A+B 02:29Z): the afferent state this held read is read
@@ -5145,10 +5189,12 @@ class PosedActor:
                     [f"{q}:{a}", o]
                     for q, a, o in zip(comp["parts"], parts, comp["offsets"], strict=True)
                 ]
-            return self._effect(value, event_id=f"held-read after {self.last_event_id}")
+            value, event_id = short_row(value), f"held-read after {self.last_event_id}"
+            return self._effect(value, event_id=event_id, held=True)
         finally:
             self.reader._staged_read = frozenset()
-            self.rollback(snap)
+            if not many:
+                self.rollback(snap)
             self.last_held_afferents = afferents
 
     def _opposite(self, answer):

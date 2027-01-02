@@ -329,3 +329,21 @@ def test_brains_with_different_labels_are_not_stacked(brain):
     b, _ = mb.from_actor(_actor(brain, PID, 0)[0], _lessons(PID, 1))
     with pytest.raises(mb.CoreRefused, match="labels"):
         mb.stack([b, replace(b, w=b.w[:, :2])])
+
+
+def test_a_text_taught_again_leaves_its_last_lesson_in_the_return_rows(brain):
+    """A, B, A where both cross one unit: its row keeps the second A's crossing, not B's."""
+    taught, made = _actor(brain, PID, 1)[0], _actor(brain, PID, 1)[0]
+    texts = list(dict(_lessons(PID, 1)).items())
+    heard = mb.attempt(made, texts)[2]
+    a, b = next(
+        (a, b)
+        for i, a in enumerate(texts)
+        for b in texts[i + 1 :]
+        if any(t is not None and heard[b[0]][1][u] is not None for u, t in heard[a[0]][1].items())
+    )
+    lessons = [a, b, a]
+    _teach(taught, PID, lessons)
+    mb.install(made, lessons, [f"0-{i}" for i in range(3)], mb.attempt(made, lessons))
+    assert made.port.post == taught.port.post
+    assert made.clock == taught.clock

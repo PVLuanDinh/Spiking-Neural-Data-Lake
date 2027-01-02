@@ -30,6 +30,7 @@ with the grown-segment port after R2's P1.
 
 import copy
 import errno
+import functools
 import hashlib
 import itertools
 import json
@@ -38,6 +39,7 @@ import random
 import re
 import statistics
 import zlib
+from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -2431,20 +2433,20 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
         parts = [registry[p] for p in _held_group_parts(actor)]
     if (epoch := bound_round(actor.factory)) is None:
         (epoch,) = problem.teach_epochs(seed, 1)
-    snap = {}
-    if getattr(owner, "_practice_rest", None) is None:
-        snap["snap"] = actor.snapshot()  # one for every read: each leaves the actor as it found it
     right = []
-    for episode in epoch:
-        turns = [[turn.text, turn.role, None] for turn in episode]
-        own = {}
-        if said:
-            own["parts"] = next(said)
-        elif parts:
-            own["parts"] = [part.read_held(turns, pool=pool, **kw) for part in parts]
-        answer = actor.read_held(turns, pool=pool, **kw, **snap, **own)
-        right.append(answer == actor.newest_label(episode))
-        practice_rest(owner)
+    # in pieces a tick may come between two reads: then each one copies and rolls back for itself
+    whole = getattr(owner, "_practice_rest", None) is None and not left_units
+    with actor.many_reads() if whole else nullcontext() as snap:
+        for episode in epoch:
+            turns = [[turn.text, turn.role, None] for turn in episode]
+            own = {}
+            if said:
+                own["parts"] = next(said)
+            elif parts:
+                own["parts"] = [part.read_held(turns, pool=pool, **kw) for part in parts]
+            answer = actor.read_held(turns, pool=pool, snap=snap, **kw, **own)
+            right.append(answer == actor.newest_label(episode))
+            practice_rest(owner)
     return tuple(right)
 
 
@@ -2650,6 +2652,12 @@ def held_problem(problem, seed, epoch=None):
         (epoch,) = problem.teach_epochs(seed, 1)
     texts = tuple(dict.fromkeys(turn.text for episode in epoch for turn in episode))
     return Held(lambda state: state.held_items_of(problem, seed), texts, True, (problem.id, seed))
+
+
+@functools.lru_cache(maxsize=2)
+def _read_config(text):
+    """A binding's config text, read once. Only to compare with: every caller gets the same object."""
+    return json.loads(text)
 
 
 class CanonicalGrowthAdapter:
@@ -3069,7 +3077,7 @@ class CanonicalGrowthAdapter:
         if hashlib.sha256(binding["config"].encode()).hexdigest() != binding["sha256"]:
             raise LedgerError("G9_ENGINE_CONFIG_DRIFT: binding source changed")
         actor = self._registry(owner)[self.problem.id]
-        if actor.factory.get("engine_binding") != json.loads(binding["config"]):
+        if actor.factory.get("engine_binding") != _read_config(binding["config"]):
             raise LedgerError("G9_ENGINE_CONFIG_DRIFT: actual actor binding changed")
         return binding, actor
 
