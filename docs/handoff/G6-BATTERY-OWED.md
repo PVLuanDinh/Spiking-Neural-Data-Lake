@@ -158,7 +158,7 @@ taught-trial retire.
   (12331).
 - **Still owed for (d):** the posed actors' own save path (the sleep path applying a mask, P4 wiring after the deciding
   read), then the same read on G3's solved populations.
-- **OWED, dated 2026-12-28, due 2027-02-28, owner: the G6 thread (P-EY, the growth engine's own pruner).** P-EY is
+- **CLOSED ON THIS WORKLOAD 2027-01-02 (was owed 2026-12-28, due 2027-02-28; P-EY, the growth engine's own pruner).** P-EY is
   `INCONCLUSIVE`: harm not measured, on either machine. Measured in the cloud on Linux (`freeze-4-cloud.json`; the live
   brain runs on the PC): SD of live minus OFF 2.9 percentage points, 6,306 seeds needed. That count comes from a
   margin of 1 item in 1,111, so this measure cannot answer the question at any size we would run, and repeating
@@ -166,8 +166,21 @@ taught-trial retire.
   points, as much as this SD. The twin could not be matched on 12001 (1 cut short) and 12004 (2 short), each time
   because the growth gate was shut there. Limit: P-EY's count leaves out the cuts made when a unit is committed,
   which are on in every arm.
-  What is owed: another measure with its own text, margin and seeds, and before it A's and B's rule for a twin that
+  What was owed: another measure with its own text, margin and seeds, and before it A's and B's rule for a twin that
   cannot match live's cuts, tried on exposed seeds outside 12001-12008. It counts toward nothing until then.
-  Practice run 2027-01-02 (`G6-PEY-MEASURE-PREREG-DRAFT-0102.md`): the signed gate did not open. The grown model answers
-  8.0 points worse than "same category again", and 976 seeds would be needed (cap 300). P-EY closes as "can't be measured
-  on this brain", harm not measured. What follows, if anything, is for A and B; the date above stands until they rule.
+  **How it closed (reviewers A and B, jointly, 2027-01-02): P-EY: INCONCLUSIVE, closed on this workload. Harm not
+  measured.** That text and rule exist (`G6-PEY-MEASURE-PREREG-DRAFT-0102.md`), and its practice's signed gate did not open:
+  the grown model answers 8.0 points worse than "same category again" (87.0 against 95.1 of 100 wake rows, behind on 16 of
+  16 seeds), and 976 seeds would be needed (cap 300). "Same again" misses only 326 of 6,636 rows, so no model could gain
+  more than 4.9 points here. No third measure on this workload. This does not tick G6.
+  - **Pruning stays on** because it is the incumbent; switching it off would be a change with no evidence either.
+  - **As shipped, a cut is not checked against earlier correct answers** (that check needs `full_history`, which is off);
+    harm to them is not measured either.
+  - **It opens again** when growth on the living brain is prepared: before the owner is asked, the planned short life with
+    growth open prints `live_correct`, `live_persist` and the commonest category so far. The first two start at zero with
+    each program start, so that life is one session or its counts are added up. Ahead of both guesses by 1.67 points or
+    more: the text above is used there. If not, the owner's card says that the percept grower does worse than "same as
+    before", that its pruning is unmeasured, and that a cut is not checked against earlier answers. A and B then choose
+    pruning on or off for that life on purpose.
+  - **Last day 2027-05-31.** If growth was not opened by then, A and B decide on the percept grower and its pruner together.
+  - The instrument and its tests are not on main: no run needs them. They are at 59907117c (PR 369).

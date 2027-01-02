@@ -33,14 +33,12 @@ resolve to the live home; it never constructs, and is never constructed by, a li
 
 import ast
 import contextlib
-import copy
 import hashlib
 import json
 import os
 import random
 import re
 import sys
-from collections import Counter
 from dataclasses import asdict, dataclass, field
 
 from snn_data_lake.infra.paired_statistic import T_BAR, contrast
@@ -518,7 +516,6 @@ class Recorder:
     def __init__(self):
         self.tick = 0
         self.refit_tick = 0  # the grower tick of the refit now running (the P-EY twin's key)
-        self.few_units = False  # the P-EY twin had fewer units it may cut than it was asked for
         self.rows = {}
 
     def add(self, pid, n):
@@ -658,13 +655,6 @@ class ArmRun:
     refits: list = field(default_factory=list)  # [grower tick, n_heldout, correct]
     # one row per `refits` row: [brain tick, grower tick, units the ADOPTED prune cut] (amendment M)
     ey_cuts: list = field(default_factory=list)
-    # G6-PEY-MEASURE (2027-01-02): next-category answers on the wake rows, all arms:
-    # [rows, right, right by "same again", right by "commonest so far"]
-    wake: list = field(default_factory=lambda: [0, 0, 0, 0])
-    # one row per cut when copies are on: [grower tick, units cut, wake rows, right answers of live,
-    # SAME, OFF and TWIN, SAME equals live (after the refit and after its last wake row)]
-    ey_copies: list = field(default_factory=list)
-    ey_short: list = field(default_factory=list)  # the twin's [grower tick, cuts missing, reason]
     expected_refits: int = 0
     ll: list = field(
         default_factory=list
@@ -815,7 +805,6 @@ def _ey_sabotage(schedule, rec):
         tr = torch.tensor(tr_list, device=S.device)
         may = list(range(L)) if eligible is None else sorted(eligible)
         n = min(counts.get(rec.refit_tick, 0), len(may), L - 1)
-        rec.few_units = n < counts.get(rec.refit_tick, 0)
         if n <= 0:
             return lc.PruneResult(None, 0, tr)
 
@@ -921,8 +910,6 @@ LL_G_SEEDS = tuple(range(12041, 12049))
 # ---- amendment I: the landing-head pin for G6's dev runs (2026-12-17, reviewers A and B) ----
 #: main after the held engine batch (PR 89) landed; every brain-side file of a dev-run tree equals it
 LANDING_PIN = "0a63fdfd5842987ea8d85689590f226b77c50ea2"
-#: main when G6-PEY-MEASURE-PREREG-DRAFT-0102.md was built: the pin of reads under that text only
-EY_PIN = "f9fccb6def5c6d96a2c9f9c0322f4f8bf478c8d8"
 #: the G6 instrument allowlist: the ONLY files that may float from the pin; frozen by the freeze file
 PIN_EXEMPT = (
     "src/snn_data_lake/instruments/sleep_pruner_census.py",
@@ -1211,132 +1198,12 @@ def _arm_patches(brain, arm, run, schedule, rec=None):
     raise ValueError(f"unknown arm {arm!r}; arms are {ARMS}")
 
 
-# what a copy must not share with the live engine; its growth gate is set to live's own answer
-_EY_SEVERED = ("unit_ledger", "transition_sink", "archive_reader", "abort_check", "_growth_gate")
-
-
-def _ey_copy(engine):
-    """A copy of the grower's whole state that can write nothing outside itself. The ids a ledger would
-    hand out next are carried over, because they enter the candidate seed (`_batch_cursor`)."""
-    if engine.full_history or engine.admission is not None:
-        raise RuntimeError("P-EY copies: full_history or an admission slot is on: refused")
-    new, memo = object.__new__(type(engine)), {}
-    for k, v in vars(engine).items():
-        if k not in ("observe", "break_chain"):  # the instrument's own wrappers
-            setattr(new, k, None if k in _EY_SEVERED else copy.deepcopy(v, memo))
-    new._next_batch, new._next_uid = engine._batch_cursor(), engine._next_unit_id()
-    return new
-
-
-def _ey_state(engine):
-    """One sha of what a refit and the wake learning leave in the grower, at full precision."""
-    m = engine._model
-    parts = [None if t is None else t.tolist() for t in (m.W, m.b, m.beta, engine._batch_beta)]
-    parts += [m.signs, engine._unit_ids, engine.trajectory, engine._buf_y, engine._readout_charge]
-    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
-
-
-class EyCopies:
-    """Reading 1 of G6-PEY-MEASURE: at each refit whose adopted prune cut units, three copies of the state
-    just before it refit again with live's gate answer (SAME, OFF, TWIN) and then hear live's wake
-    percepts until the next refit. `before`/`after` bracket live's refit; `hear` repeats a live call."""
-
-    def __init__(self, run, rec):
-        from snn_data_lake.growth.ng_snn import NGSNN
-
-        self.run, self.rec, self.real = run, rec, NGSNN.prune_unearned
-        self.pre, self.open, self.fault = None, None, None
-
-    def before(self, engine):
-        self.close(engine)
-        self.pre = _ey_copy(engine)
-
-    def after(self, engine, refit, verdicts, cut):
-        from snn_data_lake.growth.ng_snn import NGSNN
-
-        pre, self.pre = self.pre, None
-        if not cut:
-            return
-        tick, work = int(engine.ticks), dict(self.run.work)
-        with _patched([(NGSNN, "prune_unearned", self.real)]):
-            twin = _ey_sabotage([[tick, cut]], self.rec)
-        copies = {}
-        for name, prune, want in (
-            ("SAME", self.real, cut),
-            ("OFF", _ey_neuter, 0),
-            ("TWIN", twin, cut),
-        ):
-            c = copies[name] = _ey_copy(pre)
-            asked = iter(verdicts)
-            c._growth_gate = lambda _t, asked=asked: next(asked)  # a second question raises
-            held = c._model
-            with _patched([(NGSNN, "prune_unearned", prune)]):
-                refit(c)
-            got = int(c._pruned) if c._model is not held else None
-            if got != want:
-                raise RuntimeError(f"P-EY copies: {name} cut {got}, not {want}, at tick {tick}")
-        self.run.work.update(work)  # a copy's forward steps are not the brain's work
-        same = _ey_state(copies["SAME"]) == _ey_state(engine)
-        self.open = (tick, cut, int(engine.live_n), int(engine.live_correct), same, copies)
-
-    def hear(self, name, *a, **k):
-        if self.open is None or self.fault:
-            return
-        work = dict(self.run.work)
-        try:
-            for c in self.open[-1].values():
-                getattr(c, name)(*a, **k)
-        except Exception as exc:  # the brain's feed swallows exceptions: `run_arm` raises this one
-            self.fault = exc
-        self.run.work.update(work)
-
-    def close(self, engine):
-        if self.open is None:
-            return
-        tick, cut, n0, right0, same, copies = self.open
-        self.open, rows = None, int(engine.live_n) - n0
-        if any(c.live_n - n0 != rows for c in copies.values()):
-            raise RuntimeError(f"P-EY copies: a copy of tick {tick} did not hear live's wake rows")
-        right = [int(e.live_correct) - right0 for e in (engine, *copies.values())]
-        same = same and _ey_state(copies["SAME"]) == _ey_state(engine)
-        self.run.ey_copies.append([tick, cut, rows, *right, same])
-
-
-def _wake_patches(brain, run, copies=None):
-    """Score the grower's own next-category answers on every wake row (`observe` scores, then learns),
-    beside two simple guesses on the same rows, and let open copies hear the same calls."""
-    eng = brain.neuro
-    if eng is None:
-        return []
-    o_observe, o_break, seen = eng.observe, eng.break_chain, Counter()
-
-    def observe(features, category, *a, **k):
-        n, right, same = eng.live_n, eng.live_correct, eng.live_persist
-        out = o_observe(features, category, *a, **k)
-        if eng.live_n > n:
-            guess = seen.most_common(1)[0][0]  # a tie goes to the category seen first
-            new = (1, eng.live_correct - right, eng.live_persist - same, int(guess == out))
-            run.wake = [x + y for x, y in zip(run.wake, new, strict=True)]
-        seen[out] += 1
-        if copies is not None:
-            copies.hear("observe", features, category, *a, **k)
-        return out
-
-    def break_chain():
-        o_break()
-        if copies is not None:
-            copies.hear("break_chain")
-
-    return [(eng, "observe", observe), (eng, "break_chain", break_chain)]
-
-
-def _outcome_patches(brain, run, rec, copies=None, schedule=()):
+def _outcome_patches(brain, run, rec):
     """Read the three outcomes off the counters the brain already computes (no extra read of learning)."""
     from snn_data_lake.growth.neurogenesis_engine import NeurogenesisSelfImprove
 
     o_wake = brain._enter_wake
     o_refit = NeurogenesisSelfImprove._refit
-    want = {int(t): int(n) for t, n in schedule} if run.arm == "ey_sabotage" else {}
 
     def wake(*a, **k):
         acc = float(brain._consolidation_acc)
@@ -1348,26 +1215,11 @@ def _outcome_patches(brain, run, rec, copies=None, schedule=()):
 
     def refit(self, *a, **k):
         n0, before = len(self.trajectory), self._model
-        rec.refit_tick, rec.few_units = int(self.ticks), False
-        if copies is not None:
-            copies.before(self)
-        gate, verdicts = self._growth_gate, []
-        if gate is not None:  # the gate is asked as ever; its answer is only noted
-            self._growth_gate = lambda t: verdicts.append(gate(t)) or verdicts[-1]
-        try:
-            out = o_refit(self, *a, **k)
-        finally:
-            self._growth_gate = gate
-        cut = int(self._pruned) if self._model is not before else 0
-        if copies is not None:
-            copies.after(self, o_refit, verdicts, cut)
-        missing = want.get(rec.refit_tick, 0) - cut
-        if missing:
-            shut = verdicts and not verdicts[-1]
-            why = "gate shut" if shut else "too few units" if rec.few_units else "other"
-            run.ey_short.append([rec.refit_tick, missing, why])
+        rec.refit_tick = int(self.ticks)
+        out = o_refit(self, *a, **k)
         if len(self.trajectory) > n0:
             # a kept model (gate closed, slot refused, no ladder rung) adopted no cut
+            cut = int(self._pruned) if self._model is not before else 0
             run.ey_cuts.append([rec.tick, int(self.ticks), cut])
             n = int(self._heldout_n)
             run.refits.append([int(self.ticks), n, int(round(float(self._acc) * n))])
@@ -1399,14 +1251,11 @@ def admit_seed(seed):
     return int(seed)
 
 
-def run_arm(seed, arm, *, ticks=TICKS, schedule=None, teach=True, copies=False):
+def run_arm(seed, arm, *, ticks=TICKS, schedule=None, teach=True):
     """One (seed, arm) on a fresh throwaway brain. `schedule` = the live arm's per-call removals for the
-    sabotage twins. The caller owns NORD_HOME (a throwaway); this refuses the live home.
-    `copies` (the live arm only) adds G6-PEY-MEASURE's reading 1."""
+    sabotage twins. The caller owns NORD_HOME (a throwaway); this refuses the live home."""
     if arm not in ARMS:
         raise ValueError(f"unknown arm {arm!r}; arms are {ARMS}")
-    if copies and arm != "live":
-        raise ValueError("copies are made beside the live arm only")
     from snn_data_lake.substrate.home import require_isolated_home
 
     admit_seed(seed)
@@ -1416,20 +1265,14 @@ def run_arm(seed, arm, *, ticks=TICKS, schedule=None, teach=True, copies=False):
     brain = make_brain(seed=seed)
     run = ArmRun(seed=seed, arm=arm, ticks=ticks)
     rec = Recorder()
-    beside = EyCopies(run, rec) if copies else None
     patches = (
         counting_patches(rec)
         + _work_patches(run)
-        + _outcome_patches(brain, run, rec, beside, schedule or ())
-        + _wake_patches(brain, run, beside)
+        + _outcome_patches(brain, run, rec)
         + _arm_patches(brain, arm, run, list(schedule or []), rec)
     )
     with _patched(patches):
         _drive(brain, ticks, rec, teach)
-        if beside is not None:
-            beside.close(brain.neuro)
-    if beside is not None and beside.fault is not None:
-        raise RuntimeError(f"seed {seed}: a P-EY copy failed on a wake row") from beside.fault
     faults = {site: n for site, n in brain._sleep_faults.items() if n}
     if faults:  # the sleep tick swallows exceptions: a broken arm would otherwise read as a result
         raise RuntimeError(

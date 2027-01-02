@@ -1,6 +1,7 @@
 # G6, P-EY: does the growth engine's own sleep pruning do harm? Pre-registration DRAFT r1 (2027-01-02)
 
-Status: DRAFT. Nothing has run and nothing is built. It answers the P-EY row in `G6-BATTERY-OWED.md` (due 2027-02-28),
+Status: practice done 2027-01-02, its gate did not open; no counted seed was read (see the last section). The instrument
+and its tests are at 59907117c (PR 369), not on main. This text answers the P-EY row in `G6-BATTERY-OWED.md` (due 2027-02-28),
 which asks for another measure with its own text, margin and seeds, and a rule for a twin that cannot match live's
 cuts. r1 folds the joint list of reviewers A and B (2027-01-02 10:59Z), who sign on those changes without another
 look. 12021-12028 stays shut.
@@ -197,3 +198,5 @@ while saving its result (a number type that JSON refuses); that line was fixed a
 - The whole-run twin fell short on one seed (12011, 3 cuts at grower tick 100, too few units). At the cut it always matched.
 - No mean, sign or score of live minus OFF was printed or worked out.
 - It says "harm not measured". It does not say that the pruning is harmless, or that it should be switched off.
+- A and B recounted the records and confirmed it (2027-01-02, 11:55Z and 11:56Z). How the row ends and when it opens again
+  stands in `G6-BATTERY-OWED.md`. In their words: no third measure on this workload.
