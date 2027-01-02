@@ -43,6 +43,7 @@ in the cloud. No screen row is ever pooled with PC rows (B).
   (`FIXTURE`) and goes to A and B. The reference is the same in two cloud runs of 2026-12-28 on one machine; it is taken again on the landed tree.
   Taken again 2027-01-01 with main f9fccb6de merged in (two runs, equal): every value of 2026-12-28 is the same, and only the reads' new
   `taught_*` fields (PR 229) were added, so the hash is new. It is still taken once more on the tree that runs the screen.
+  **Taken 2027-01-02 on the screen's frozen tree (section 5): the same hash, a0d36056…; `FIXTURE` stays as it is.**
 - **The machine as first suspect (A).** If A0 solves so few of 8 that the chance is under 5% at its planned rate (3 or fewer at .75, 2 or
   fewer at .65; `machine_alarm`), the reading says `machine_suspect` and goes to A and B before any size is fixed.
 - **The setup follows the use (A, B).** The pilot and the campaign that take their size from here run on the same build, math settings and
@@ -68,13 +69,14 @@ in the cloud. No screen row is ever pooled with PC rows (B).
 2. `VERDICT`: the name, `arms.learned.right`, `arms.none.right`, the record's sha256. All from the confirmation's own verdict record (`growth_confirm.verdict`).
 3. If `hold()` then names only the missing claim: the keeper claims the 8 seeds; `BOARD_LINE` gets the line number.
 4. The dated line below goes under HOLD in the sign-off text.
-5. C and D read those four changes. S2's check is run again on the landed tree. Then the screen starts.
+5. C and D read those four changes, which are the whole commit. S2's check was run again on the frozen tree (section 3). Then the screen starts.
+   `test_g9_screen.py::test_the_screen_ships_locked` says that the blanks are blank, so it is expected to fail from that commit on, and only it.
 
 > **DATED ____-__-__.** The growth confirmation says ____ on `gc.m1`: learned ____ of 84, "no units" ____ of 84, net lead ____ (record
 > sha256 ____). The stop rule (46 or fewer; lead 21 or fewer) applies / does not apply. The hold is / is not lifted. Seeds: board line ____.
 > Output folder: `/mnt/project-files/g9/screen-1228`. A0 is planned at ____, N0 at .25 until the pilot; need size ____ (table below).
 
-## 3. S2's check before any dev seed: done once, to repeat on the landed tree
+## 3. S2's check before any dev seed: done twice, the second time on the screen's frozen tree
 
 Exposed fixture seed 9901, c1d, through the screen's own poses (a scratch script named 9901 as the rehearsal seed, so it took no block), at PR 221's bb9b51e30 (2026-12-28). A check that the arms run, not a score.
 
@@ -87,6 +89,8 @@ Exposed fixture seed 9901, c1d, through the screen's own poses (a scratch script
 | A0 | 25 | 16 | 12,800 | 135 | 2 to 16 |
 
 Each ran its whole schedule past passed checks, slept once for 10 ticks and had no sleep fault.
+
+**Run again 2027-01-02 on the frozen tree (commit aeedcb3f5, code as in section 5): all five rows are the same**, attempts, teaches, units, passed checks and sleep.
 
 **S2's condition 4 had no code.** The drive share of the top lines was to be "run beside S5", and nothing in a screen row held it, so it
 could not have been worked out afterwards. PR 221 adds it, reported only: for each held-out text after the last attempt, the lines that
@@ -142,3 +146,28 @@ Script: `g9-verdict-sizes-1228.py.txt` (the size functions of `g9-need-sizes-r7-
   start there. Rows 48 to 52 were not computed; 47 needs 127 at 0 of 17.
 
 A pilot can also lower A0's plan (S7), never raise it. This is arithmetic on the signed rules. It forecasts no result.
+
+## 5. The screen's own frozen tree (2027-01-02, for C and D to sign with S2's dated line)
+
+**The tree.** Branch `claude/g9-screen-tree-0102`: batch 36's joined head 9e88f0003 (PR 368) and, merged on it, PR 239's head e8690e1b3, which holds PRs 221 and 230.
+One file needed a hand: `tests/test_g8_move_gate.py`, a count of modules (430 to 431, for `g9_pilot`). The branch never lands; its parts land by their own pull
+requests, 221 not before the growth run's last seed, 230 and 239 not before its verdict. The return path's leg (L6, PR 371) is not in it: it belongs to the campaign.
+
+**Where "landed tree" stood** in sections 1 to 3, the screen alone now uses this tree. After landing, the files below are compared with main. If one differs, the
+fixture and S2's check run again there before the pilot takes a size from the screen, and the fixture must give the same numbers on main; if not, the result speaks
+of this tree only (B). Pilot and campaign stay on a landed tree. Compared: everything under `src/`, `native/` and `Cargo.toml`, and the four perception files by hash.
+
+**What was checked on it:** the fixture's hash (equal), S2's five rows (equal, section 3), the concerned tests and the three gates (named on the pull request).
+
+**How it starts.** `/mnt/project-files/g9/screen-kit-0102/` holds `prepare.sh` (makes this tree in a container, with the native build and the two `.pt` files, by hash),
+`start_screen.py` (one command: the eight seeds, the log of exit codes, the two pauses), `backup.sh` and the table of what is open. The start script refuses a tree that
+isn't the commit it is given. It never prints an outcome. It repeats no seed by itself.
+
+**Three notes for whoever runs it (reviewer E, 2026-12-28).**
+- A run killed before its seed file's first line leaves a file that `--again` can't read. Move it to `parts/` by hand and write that down.
+- `compare` may refuse when the finished file made first answers void that the cut run still held. Read its reason before anything else.
+- An error of the reader inside `drive_lines`' slicing marks the seed as failed. Look at the row first.
+
+**Open: the time.** Section 1's 500 s an arm comes from c1d. The sign-off text's own cost paragraph gives 2.3 to 3 core-hours a seed on M1, from the confirmation's
+rehearsal: 18 to 24 for the screen, and over 6,000 s for a seed's four arms. So the pause after the first seed and the stop at 10 core-hours are both likely. Whoever
+may raise them should say so before the start; until then the script pauses.

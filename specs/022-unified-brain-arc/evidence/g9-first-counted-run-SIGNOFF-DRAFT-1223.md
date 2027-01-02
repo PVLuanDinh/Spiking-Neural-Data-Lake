@@ -265,7 +265,7 @@ the first measurement, the pilot the second.
 
 **Order.** Batches 5, 4 and 6 (PR 169) land -> the growth confirmation runs and passes -> sizes filled in -> the patch (N0, reds, fixed-schedule switch) lands with its own review and battery
 -> S1-S10 signed -> keeper claims the seeds -> fixture check
-(S2) on the landed tree -> screen (uncounted) -> freeze -> R1.3 checks green -> pilot (spends no alpha) -> campaign
+(S2) on the landed tree (for the screen: its frozen tree, S2's line of 2027-01-02) -> screen (uncounted) -> freeze -> R1.3 checks green -> pilot (spends no alpha) -> campaign
 size, Luan if above 69 -> campaign, the first run that spends alpha.
 
 **Cost.** On fixture seeds one teach cost 0.22 CPU seconds with 9 units and 0.97 with growth up to 135, on a busy 4-core
@@ -297,6 +297,11 @@ Each line stands alone: CONFIRM, CHALLENGE, or CONFIRM WITH CHANGES.
   Before any dev seed, on the landed tree, with this reader, rule, cap, feed law and fixed schedule: one pose each of A0, both N0 forms and A5 on
   fixture seed **9901 at 1 epoch per attempt**, plus one A0 pose at the real **25 epochs** per attempt (D). Each must run all 16 attempts.
   On c1d, not M1, so M1 stays unseen by G9 until the screen.
+  - **2027-01-02, for C and D to sign:** "The screen alone may run on its own frozen tree instead of the landed tree: branch `claude/g9-screen-tree-0102`, which is
+    batch 36's joined head 9e88f0003 and on it PR 239's head e8690e1b3 (it holds PRs 221 and 230). 'On the landed tree' above and in the Order line reads, for the
+    screen only, 'on that frozen tree'. Once these pull requests are on main, the screen's files are compared. If any differs, seed 9900's fixture and this check run
+    again there before the pilot takes a size from the screen, and the fixture must give the same numbers on main. If it doesn't, the screen's result speaks of its own
+    tree only. The pilot and the campaign stay on a landed tree."
 - **S3.** The first read uses one problem, the one Q3 settles. **A0 against N0 asks whether growth is needed.** A0 against A5 is reported only (Q1).
   **On M1, need is nearly the confirmation's own contrast again**: same problem, units, feed, restart and teaching length. New are the fixed schedule, the problem alone on its
   brain, the .25 margin, the N0 without restart and the silencing check.
