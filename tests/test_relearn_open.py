@@ -496,7 +496,7 @@ def test_a_later_solve_row_resets_no_return_weight_that_was_frozen_before(brain)
     ]
     today["learned"]["weights"] = [w / 2 for w in today["learned"]["weights"]]
     stand = brain._relearn_stand_in(brain._g9_birth_records())
-    stand._relearn_lessons(first, brain._relearn_rows(first), today)
+    stand._relearn_lessons(first, brain._posed_rows(first), today)
     back = stand._g9_population.learned
     got = [w for r, w in zip(back.rows, back.weights, strict=True) if r["target"] in own]
     assert got == want and want
