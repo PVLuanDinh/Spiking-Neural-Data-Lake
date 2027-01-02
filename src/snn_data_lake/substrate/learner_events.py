@@ -4,6 +4,7 @@ Ctxread remains schema-only. Percept (R2 P3) has no learner effect; hydrate move
 Sleep none sentinels do not establish deciding-mask recovery.
 """
 
+import copy
 import hashlib
 import json
 import os
@@ -222,10 +223,12 @@ def prefix_digest(events, cursor):
     raise ValueError("R2 checkpoint cursor is not in the eligible prefix")
 
 
+def _canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"))
+
+
 def _sha(value):
-    return hashlib.sha256(
-        json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
-    ).hexdigest()
+    return hashlib.sha256(_canonical(value).encode()).hexdigest()
 
 
 #: bookkeeping a restart legitimately changes (re-deposits it counted, turns it refused): not state
@@ -235,6 +238,31 @@ _COUNTERS = ("_redo_count", "_unjournaled_refused")
 def _state_without_counters(learner):
     tree = learner.state_dict()["tree"]
     return {**tree, "attrs": {k: v for k, v in tree["attrs"].items() if k not in _COUNTERS}}
+
+
+#: the posed carrier map last written out, and its text
+_CARRIERS = (None, b"")
+
+
+def _weights_digest(learner):
+    """`_sha(_state_without_counters(learner))` to the byte. The posed carriers are nearly all of that text and no
+    sleep step changes them, so their part is written out once per map: a publish replaces the map, never edits it."""
+    global _CARRIERS
+    carriers = getattr(learner, "_g9_carriers", None)
+    if not carriers:
+        return _sha(_state_without_counters(learner))
+    from snn_data_lake.readout.interaction_learning import _encode_state
+
+    kept = _CARRIERS  # read once: another brain's thread may replace it
+    if kept[0] is not carriers:
+        _CARRIERS = kept = (carriers, _canonical(_encode_state(carriers)).encode())
+    bare, mark = copy.copy(learner), "~the posed carriers~"
+    bare._g9_carriers = mark
+    before, after = _canonical(_state_without_counters(bare)).split(json.dumps(mark))
+    digest = hashlib.sha256(before.encode())
+    digest.update(kept[1])
+    digest.update(after.encode())
+    return digest.hexdigest()
 
 
 #: The digests a `sleep` event carries and a redone tick must reproduce -- exactly these keys.
@@ -249,7 +277,7 @@ def sleep_digests(learner, rewirer):
     structural rewirer's state (`none` before the first pass). Floats serialize exactly."""
     return {
         "rng_digest": _sha(learner.rng.getstate()),
-        "weights_digest": _sha(_state_without_counters(learner)),
+        "weights_digest": _weights_digest(learner),
         "rewirer_digest": NONE_SLOT if rewirer is None else _sha(rewirer.state_dict()),
     }
 

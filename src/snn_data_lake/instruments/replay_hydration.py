@@ -1614,8 +1614,11 @@ _FW_RED_OF = {
 def _sem(brain):
     """main's `_semantic`: the full learner snapshot with exactly `_redo_count` and
     `_unjournaled_refused` popped (each asserted on its own)."""
+    from snn_data_lake.readout.interaction_learning import _encode_state
+
     snap = brain._r2_snapshot(brain.brain._ixn)
     attrs = snap["learner"]["state"]["tree"]["attrs"]
+    attrs["_g9_carriers"] = _encode_state(snap.pop("carriers"))  # back in, as saved
     for name in ("_redo_count", "_unjournaled_refused"):
         attrs.pop(name)
     return json.loads(json.dumps(snap, sort_keys=True, allow_nan=False))

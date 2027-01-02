@@ -7908,10 +7908,10 @@ class Brain:
         for pid in problem_ids:
             reconcile_batches(ledger, pid)
 
-    def _g9_chat_snapshot(self):
+    def _g9_chat_snapshot(self, ixn=None):
         """The chat learner's whole state for a rollback. The posed carriers go in by reference: each
         is a saved state already, and a publish replaces the map, never edits it."""
-        ixn = copy.copy(self.brain._ixn)  # the live learner's attributes are never swapped
+        ixn = copy.copy(ixn or self.brain._ixn)  # the live learner's attributes are never swapped
         carriers, ixn._g9_carriers = ixn._g9_carriers, {}
         return ixn._snapshot(), carriers
 
@@ -13377,12 +13377,19 @@ class Brain:
                 getattr(self._rewirer, "load_state_dict", None)
             ):
                 raise ValueError("R2 missing real structural carrier")
+        learner, carriers = self._g9_chat_snapshot(ixn)
         return {
-            "learner": ixn._snapshot(),
+            "learner": learner,
+            "carriers": carriers,
             "rewirer": None if self._rewirer is None else self._rewirer.state_dict(),
             "observations": _encode_state(self._r2_observations()),
             "posed": self._g9_carrier_map(self._g9_actors),
         }
+
+    @staticmethod
+    def _r2_put_back(ixn, snapshot):
+        ixn._restore_snapshot(snapshot["learner"])
+        ixn._g9_carriers = snapshot["carriers"]
 
     def _r2_restore(self, ixn, snapshot):
         from snn_data_lake.readout.interaction_learning import _merge_state
@@ -13395,7 +13402,7 @@ class Brain:
         if carrier is not None:
             staged = StructuralRewiring(seed=self._seed)
             staged.load_state_dict(carrier)
-        ixn._restore_snapshot(snapshot["learner"])
+        self._r2_put_back(ixn, snapshot)
         if carrier is None:
             self._rewirer = None
         elif self._rewirer is None:
@@ -14012,6 +14019,7 @@ class Brain:
         )
         from snn_data_lake.readout.interaction_learning import (
             SpikingInteractionLearner,
+            _encode_state,
             _event_order,
         )
         from snn_data_lake.substrate.learner_events import sleep_digests
@@ -14038,7 +14046,7 @@ class Brain:
                     preview.stack = PlasticityRuleStack(
                         n_neurons=len(ixn.responses), seed=self._seed
                     )
-                preview._restore_snapshot(snapshot["learner"])
+                self._r2_put_back(preview, snapshot)
                 expected_report = learner_bout(preview, stages, rng_seed)
                 expected = {
                     **sleep_digests(preview, self._rewirer),
@@ -14056,7 +14064,8 @@ class Brain:
                 finally:
                     ixn._effect_depth -= 1
                 actual = {**sleep_digests(ixn, self._rewirer), **bout_progress(report)}
-                if ixn._snapshot()["cache"] != snapshot["learner"]["cache"]:
+                cache = _encode_state((ixn._replay, ixn._replay_ids, ixn._authority))
+                if cache != snapshot["learner"]["cache"]:
                     raise ValueError("R2 sleep_bout ring/authority mutation refused")
                 if actual != expected:
                     raise ValueError("R2 sleep_bout digest/progress mismatch")
@@ -14395,7 +14404,7 @@ class Brain:
                 from snn_data_lake.engine.learner_records import pack_plans
                 from snn_data_lake.readout.interaction_learning import _encode_state
 
-                learner = self.brain._ixn.state_dict()
+                learner = self._g9_chat_snapshot()[0]["state"]  # the carriers go in below, once
                 attrs = learner["tree"]["attrs"]
                 if "_g9_carriers" not in attrs:
                     raise RuntimeError("learner tree lost its posed carrier slot")
