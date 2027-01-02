@@ -1357,22 +1357,22 @@ document.querySelectorAll('#armCtl button').forEach(function(btn){
     const cmd=btn.getAttribute('data-cmd'), msg=$('actMsg'), mine=++PRESS, stop=cmd==='EMERGENCY_STOP';
     /* an older press never writes over what the newest one says */
     const say=function(t){if(mine===PRESS) msg.textContent=t;};
-    say('...');
-    fetch('/api/act',{method:'POST',headers:{'Content-Type':'application/json','X-SNDL-Act':'__SNDL_ACT_TOKEN__'},
+    say(stop?'sending STOP':'...');
+    fetch('/api/act',{method:'POST',signal:stop?AbortSignal.timeout(5000):undefined,headers:{'Content-Type':'application/json','X-SNDL-Act':'__SNDL_ACT_TOKEN__'},
       body:JSON.stringify({command:cmd})})
       .then(r=>r.json().then(j=>({ok:r.ok,j:j})))
       .then(function(res){
-        if(!res.ok){say('refused: '+(res.j.error||'?')); return;}
+        if(!res.ok){say(stop?'STOP NOT SENT: '+(res.j.error||'?')+'. Reload this page and press again':'refused: '+(res.j.error||'?')); return;}
         /* the tick thread takes it when its step ends, which can be a minute at the start of a night */
         say(stop?'STOP received; takes hold when the brain ends its current step':'queued');
         const look=function(){
           if(mine!==PRESS) return;
-          fetch('/api/act?id='+res.j.id,{headers:{'X-SNDL-Act':'__SNDL_ACT_TOKEN__'}}).then(r=>r.json()).then(function(rec){
+          fetch('/api/act?id='+res.j.id,{headers:{'X-SNDL-Act':'__SNDL_ACT_TOKEN__'},signal:AbortSignal.timeout(5000)}).then(r=>r.json()).then(function(rec){
             if(rec.pending) setTimeout(look,400);
             else if(rec.error) say('NOT CONFIRMED: '+rec.error+'. Reload this page and press again');
             else if(stop&&rec.stopped) say('STOPPED');
             else if(rec.stopped) say('SWALLOWED (arm latched)');
-            else if(!rec.applied) say(rec.reason||'not done');
+            else if(!rec.applied) say(stop?'STOP NOT CONFIRMED: '+rec.reason+'. Press again':rec.reason||'not done');
             else say(cmd.split('(')[0].toLowerCase()+' ok');
           }).catch(()=>{say('no answer, asking again'); setTimeout(look,1000);});
         };
