@@ -566,6 +566,9 @@ def _handler(get_snap, turns, get_view=None, acts=None, intents=()):
                                 }
                             ),
                         )
+                    if self.headers.get(_ACT_HEADER) not in (None, _ACT_TOKEN):
+                        # a page of an earlier daemon: its ticket never comes up here
+                        return self._send(200, json.dumps({"error": "the brain was restarted"}))
                     return self._send(200, json.dumps(acts.result(tid) or {"pending": True}))
                 if path == "/api/chat":
                     tid = dict(p.split("=", 1) for p in qs.split("&") if "=" in p).get("id", "")
@@ -1364,8 +1367,9 @@ document.querySelectorAll('#armCtl button').forEach(function(btn){
         say(stop?'STOP received; takes hold when the brain ends its current step':'queued');
         const look=function(){
           if(mine!==PRESS) return;
-          fetch('/api/act?id='+res.j.id).then(r=>r.json()).then(function(rec){
+          fetch('/api/act?id='+res.j.id,{headers:{'X-SNDL-Act':'__SNDL_ACT_TOKEN__'}}).then(r=>r.json()).then(function(rec){
             if(rec.pending) setTimeout(look,400);
+            else if(rec.error) say('NOT CONFIRMED: '+rec.error+'. Reload this page and press again');
             else if(stop&&rec.stopped) say('STOPPED');
             else if(rec.stopped) say('SWALLOWED (arm latched)');
             else if(!rec.applied) say(rec.reason||'not done');

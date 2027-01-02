@@ -241,7 +241,7 @@ def _state_without_counters(learner):
 
 
 #: the posed carrier map last written out, and its text
-_CARRIERS = (None, "")
+_CARRIERS = (None, b"")
 
 
 def _weights_digest(learner):
@@ -253,12 +253,16 @@ def _weights_digest(learner):
         return _sha(_state_without_counters(learner))
     from snn_data_lake.readout.interaction_learning import _encode_state
 
-    if _CARRIERS[0] is not carriers:
-        _CARRIERS = (carriers, _canonical(_encode_state(carriers)))
+    kept = _CARRIERS  # read once: another brain's thread may replace it
+    if kept[0] is not carriers:
+        _CARRIERS = kept = (carriers, _canonical(_encode_state(carriers)).encode())
     bare, mark = copy.copy(learner), "~the posed carriers~"
     bare._g9_carriers = mark
     before, after = _canonical(_state_without_counters(bare)).split(json.dumps(mark))
-    return hashlib.sha256((before + _CARRIERS[1] + after).encode()).hexdigest()
+    digest = hashlib.sha256(before.encode())
+    digest.update(kept[1])
+    digest.update(after.encode())
+    return digest.hexdigest()
 
 
 #: The digests a `sleep` event carries and a redone tick must reproduce -- exactly these keys.
