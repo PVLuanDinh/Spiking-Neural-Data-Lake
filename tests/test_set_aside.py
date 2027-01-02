@@ -379,6 +379,7 @@ def broken(ready):  # noqa: F811
         brain.set_aside(NEW, f"{NEW} gives wrong answers.")
     for neuron in brain._g9_actors[NEW].reader.learner.neurons:
         neuron.w[:] = neuron.w[::-1]
+    brain._g9_publish_context(brain._g9_actors[NEW])
     brain._answers_mark([NEW])  # as after an act: damage that the save guard doesn't see
     assert brain._g9_composite_retire_check(NEW, {})[1] is not None, "the fixture breaks it"
     return ready
