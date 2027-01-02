@@ -114,17 +114,19 @@ def test_o3_fifo_without_a_stop_and_after_one(brain):
     assert all(acts.result(t)["stopped"] for t in after), "the latch must swallow them"
 
 
-def test_o4_tickets_and_later_stops_are_recorded(brain):
+def test_o4_tickets_and_earlier_stops_are_recorded(brain):
     acts = Acts()
     ts, _ = acts.submit("EMERGENCY_STOP")
     tm, _ = acts.submit(MOVE_A)
     ts2, _ = acts.submit("EMERGENCY_STOP")
+    tm2, _ = acts.submit(MOVE_A)
     acts.pump(brain, budget=1)
-    assert acts.result(ts)["applied"] is True and acts.result(ts)["stopped"] is True
-    rec2 = acts.result(ts2)
-    assert rec2["applied"] is False
-    assert rec2["reason"] == f"folded into E-STOP ticket {ts}; no-op"
-    assert acts.result(tm) is None, "a command queued after the stop keeps its place"
+    assert acts.result(ts2)["applied"] is True and acts.result(ts2)["stopped"] is True
+    rec = acts.result(ts)
+    assert rec["applied"] is False
+    assert rec["reason"] == f"folded into E-STOP ticket {ts2}; no-op"
+    assert acts.result(tm)["reason"] == f"dropped: superseded by E-STOP ticket {ts2}"
+    assert acts.result(tm2) is None, "a command queued after the last stop keeps its place"
     assert acts.pending() == 1
 
 
@@ -364,3 +366,33 @@ def test_a_stop_pressed_after_a_clear_is_never_dropped(brain, way):
         _stops_while(brain, Turns(acts), acts, lambda seconds: next(looks))
     assert arm.stopped and arm.latch_source == "operator", acts.result(pressed[1])
     assert not acts.result(pressed[0])["applied"] and acts.result(pressed[1])["applied"]
+
+
+def test_a_home_pressed_between_two_stops_does_not_clear_the_later_one(brain):
+    """Reviewers C and D, 2027-01-02."""
+    acts = Acts()
+    presses = ("EMERGENCY_STOP", "HOME", "EMERGENCY_STOP", "HOME")
+    for last in (3, 4):  # a HOME after the last stop is newer, and clears it
+        tickets = [acts.submit(c)[0] for c in presses[:last]]
+        _drain(acts, brain)
+        assert brain.brain.arm.arm.stopped is (last == 3)
+        assert [acts.result(t)["applied"] for t in tickets] == [False, False, True, True][:last]
+
+
+def test_a_stop_pressed_after_a_typed_home_outdates_it(brain):
+    """Reviewer C, 2027-01-02: the arm is stopped already, so only the press says it is newer."""
+    from snn_data_lake.engine.learn_daemon import _pump_cockpit
+    from snn_data_lake.infra.cockpit import Turns
+
+    acts = Acts()
+    turns, arm = Turns(acts), brain.brain.arm.arm
+    acts.submit("EMERGENCY_STOP")
+    _pump_cockpit(brain, turns, acts)
+    turns.submit("home")
+    acts.submit("EMERGENCY_STOP")
+    for _ in range(3):
+        _pump_cockpit(brain, turns, acts)
+    assert arm.stopped
+    turns.submit("home")  # typed after the last press
+    _pump_cockpit(brain, turns, acts)
+    assert not arm.stopped

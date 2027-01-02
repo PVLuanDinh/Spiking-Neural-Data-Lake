@@ -108,8 +108,8 @@ class Acts:
     5. A QUEUED E-STOP GOES FIRST, AND STALE MOTION NEVER RUNS (design r1.1,
        estop-queue-order-DESIGN-1211-r1.md). The latch cannot guarantee this: a stop this process
        tripped clears on HOME from anyone, and the daemon's NORD_ESTOP_SELF_CLEAR applies HOME on
-       its own. So the pump applies the earliest queued EMERGENCY_STOP first, DROPS every entry
-       queued before it, folds later stops in as no-ops, and, when a stop it has seen clears,
+       its own. So the pump applies the newest queued EMERGENCY_STOP first, DROPS every entry
+       queued before it, folds earlier stops in as no-ops, and, when a stop it has seen clears,
        DROPS everything still queued but a stop. A dropped entry never reaches
        `apply_observed`, and its ticket says why. The pump sees every stop because the daemon
        pumps every tick and a self-clear needs a later tick than the stop it clears.
@@ -121,7 +121,8 @@ class Acts:
         self._q = collections.deque()
         self._in_stop = False  # the pump has seen the arm stopped since the last clear
         # The stop epoch: +1 at each stop and each clear the tick thread sees, so it is odd while
-        # stopped. `Turns` stamps each chat turn with it (r1.2: chat motion gets the same rule).
+        # stopped; +2 at a stop pressed while stopped. `Turns` stamps each chat turn with it (r1.2:
+        # chat motion gets the same rule).
         self._epoch = 0
         self._done = {}
         # BOUNDED, like Turns. `_done` was written on every pump and never trimmed, so an
@@ -204,27 +205,24 @@ class Acts:
             )
 
     def _next(self):
-        """Take the next entry: the earliest E-STOP if one is queued (dropping what is ahead of it
-        and folding later stops in), else the head. Returns (entry, [(tid, record), ...])."""
+        """Take the next entry: the newest E-STOP if one is queued (dropping what is ahead of it, a
+        HOME between two stops included, and folding earlier stops in), else the head.
+        Returns (entry, [(tid, record), ...])."""
         with self._lock:
             if not self._q:
                 return None, []
             items = list(self._q)
-            first = next((i for i, (_, c) in enumerate(items) if c == "EMERGENCY_STOP"), None)
-            if first is None:
+            last = max((i for i, (_, c) in enumerate(items) if c == "EMERGENCY_STOP"), default=None)
+            if last is None:
                 return self._q.popleft(), []
-            ts = items[first][0]
-            rest = items[first + 1 :]
-            self._q = collections.deque((t, c) for t, c in rest if c != "EMERGENCY_STOP")
+            self._q = collections.deque(items[last + 1 :])
+        ts = items[last][0]
         why = f"dropped: superseded by E-STOP ticket {ts}"
         fold = f"folded into E-STOP ticket {ts}; no-op"
-        side = [(t, {"command": c, "applied": False, "reason": why}) for t, c in items[:first]]
-        side += [
-            (t, {"command": c, "applied": False, "reason": fold})
-            for t, c in rest
-            if c == "EMERGENCY_STOP"
+        return items[last], [
+            (t, {"command": c, "applied": False, "reason": fold if c == "EMERGENCY_STOP" else why})
+            for t, c in items[:last]
         ]
-        return items[first], side
 
     def pump(self, brain, budget=1):
         """Drain up to `budget` commands ON THE CALLING THREAD -- the owner of the tick loop."""
@@ -251,6 +249,9 @@ class Acts:
                     # T037a: the cockpit IS the deliberate reset -- a human's HOME / RETRACT_ALL
                     # is the one thing that re-arms a latch restored from a previous process.
                     st = brain.brain.arm.apply_observed(cmd, deliberate=True)
+                    if cmd == "EMERGENCY_STOP" and self._in_stop:
+                        with self._lock:  # pressed again: a "home" typed before this press is outdated
+                            self._epoch += 2
                     self.applied += 1
                     restored = st.get("latch_source") == "restored"
                     rec = {
