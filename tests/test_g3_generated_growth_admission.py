@@ -180,7 +180,6 @@ def _actor(solved=None, pid=None):
         population=SimpleNamespace(scopes=()),
         reader=SimpleNamespace(solved=solved),
         units=[SimpleNamespace(unit_id=1, out=(0.0,), pre=())],
-        consolidate_check=lambda: None,
     )
     actor.first_round = lambda: PosedActor.first_round(actor)  # the real one: it asks the resolver
     return actor
@@ -218,7 +217,7 @@ def test_held_read_family_refuses_an_unadmitted_id():
         Brain.held_output_record(object(), pid, actors={pid: _actor(pid=pid)})
 
 
-# L-R7d consolidate/retire family
+# L-R7d retire family
 def _brain_stub(actors):
     import threading
     from types import SimpleNamespace
@@ -226,7 +225,6 @@ def _brain_stub(actors):
     return SimpleNamespace(
         _g9_on_live_home=lambda: False,
         _g9_actors=actors,
-        _g9_consolidate_counts=lambda: {"consolidate_nights": {}, "consolidate_over_budget": {}},
         _r2_lock=threading.Lock(),
         _g9_port_mode=False,
         _g9_refused=set(),
@@ -234,38 +232,6 @@ def _brain_stub(actors):
         brain=SimpleNamespace(_ixn=SimpleNamespace(_g9_context=None)),
         reservoir=SimpleNamespace(_unit_ids={}, left_unit_ids=lambda: []),  # nothing joined
     )
-
-
-def test_consolidate_family_resolves_a_generated_id(opened, spy):
-    from snn_data_lake.engine.brain import Brain
-
-    pid = _served()
-    with pytest.raises(_Stop):
-        Brain.consolidate_posed(_brain_stub({pid: _actor(pid=pid)}), pid, night=0)
-    assert spy == [pid]
-
-
-def test_the_sleep_install_reads_the_lessons_the_problem_was_taught(monkeypatch):
-    """A problem that curiosity picked was taught fewer texts than this process's list holds."""
-    from types import SimpleNamespace
-
-    from snn_data_lake.engine.brain import Brain
-    from snn_data_lake.readout import posed_problem as pp
-
-    seen = []
-
-    def certificate(actor, episodes, labels):
-        seen.append((episodes, labels))
-        raise _Stop
-
-    monkeypatch.setattr(pp, "consolidate_certificate", certificate)
-    schedule = [[[["a", "probe", "+"]], [["b", "probe", "-"]]]]
-    factory = {"problem_id": "ii.xor", "seed": 0, "engine_binding": {"schedule": schedule}}
-    actor = SimpleNamespace(factory=factory, consolidate_check=lambda: None)
-    actor.first_round = lambda: pp.PosedActor.first_round(actor)
-    with pytest.raises(_Stop):
-        Brain.consolidate_posed(_brain_stub({"ii.xor": actor}), "ii.xor", night=0)
-    assert seen == [([[("a", "probe", None)], [("b", "probe", None)]], ["+", "-"])]
 
 
 def test_retire_family_resolves_and_refuses(opened, spy, monkeypatch):

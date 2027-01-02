@@ -240,6 +240,4 @@ def test_r9_the_real_pose_on_a_port_copy_carries_train_units(root, monkeypatch):
     assert receipt["multi_problem_port"] is True and receipt["judge_skipped"] == ["ii.xor"]
     assert receipt["units_admitted"] > 0 and receipt["state"] in gb.SERVED_STATES
     assert [c for c in calls if c[1] not in (_gen_id(), None)] == []  # no other id judged (G3 form)
-    assert not [
-        c for c in calls if c[0] in ("trial_open", "retire_posed_unit", "consolidate_posed")
-    ]
+    assert not [c for c in calls if c[0] in ("trial_open", "retire_posed_unit")]

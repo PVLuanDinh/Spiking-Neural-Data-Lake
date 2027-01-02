@@ -502,9 +502,9 @@ def test_5_a_return_row_with_a_delay_is_refused(monkeypatch):
 
 
 @pytest.mark.pool
-def test_5_the_actor_refuses_a_partial_mask_gate_10_keys_and_consolidate(monkeypatch):
+def test_5_the_actor_refuses_a_partial_mask_and_gate_10_keys(monkeypatch):
     """A partial neuron mask is refused before the writer appends (VRLS_MASK); posed_keys refuses
-    the class (GATE10_REFUSED); consolidate is below its cap (no reader_teach, so no teach_cap)."""
+    the class (GATE10_REFUSED)."""
     from test_g9_posed_actor import _episode
 
     with _private_brain() as (brain, _):
@@ -522,8 +522,6 @@ def test_5_the_actor_refuses_a_partial_mask_gate_10_keys_and_consolidate(monkeyp
         assert brain._r2_fault is None and actor.last_event_id == event
         with pytest.raises(posed_problem.PosedRefused, match="GATE10_REFUSED"):
             actor.posed_keys([[[t.text, t.role, None] for t in _episode()]])
-        with pytest.raises(posed_problem.PosedRefused, match="CONSOLIDATE_BELOW_CAP"):
-            actor.consolidate_check()
 
 
 @pytest.mark.pool

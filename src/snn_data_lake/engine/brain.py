@@ -829,14 +829,6 @@ GRADIENT_CLAIM = {
         "NOT_A_RULE",
         "Learning a refused problem again: saves the refused carrier as a lake record; it writes no weight.",
     ),
-    "Brain.consolidate_posed": (
-        "DIRECT_SOLVE",
-        "Sleep install: writes the branch K separator (an LP solve from readout/posed_problem::consolidate_certificate; no gradient propagated, no weight transported) into the reader, staged then journaled; it inherits that disposition, as NeurogenesisSelfImprove._refit_once inherits ng_snn::fit's. Non-local, stated; never LOCAL. Installed weights are labelled SOLVED-INSTALLED and are never counted as learned by the brain's own rule (A+B 2026-12-11).",
-    ),
-    "Brain._g9_consolidate_counts": (
-        "NOT_A_RULE",
-        "Session counters of the sleep install (a dict of counts); reads no error signal, moves no weight.",
-    ),
     "Brain.learn_part_d_episode": (
         "NOT_A_RULE",
         "Typed same-writer posed-event orchestration; the existing Part D learner and canonical R-STDP return port own all weight updates.",
@@ -8690,22 +8682,9 @@ class Brain:
                 "mid_episode_binds": [] if pop is None else copy.deepcopy(pop.mid_episode_binds),
                 # item 3 owed line 2: the hand-off to growth, never a silent stall
                 "unsolved_at_teach_cap": self._g9_at_teach_cap(self._g9_actors),
-                # sleep install r2 (A 21:15Z): installed solves apart from learned ones, always
-                "solved_installed": sorted(
-                    p
-                    for p, a in self._g9_actors.items()
-                    if a.reader.solved is not None and "installed" in a.factory
-                ),
                 "solved_learned": sorted(
-                    p
-                    for p, a in self._g9_actors.items()
-                    if a.reader.solved is not None and "installed" not in a.factory
+                    p for p, a in self._g9_actors.items() if a.reader.solved is not None
                 ),
-                "consolidate": {
-                    k: dict(v)
-                    for k, v in self._g9_consolidate_counts().items()
-                    if k != "consolidate_nights"
-                },
                 # learned again after a refusal: lost for any no-forgetting claim
                 **(
                     {"relearned": again}
@@ -8724,160 +8703,6 @@ class Brain:
                 ),
                 **copy.deepcopy(self._g9_port_counts),
             }
-
-    def _g9_consolidate_counts(self):
-        """Session counters of the sleep install (outside every state and snapshot)."""
-        return self.__dict__.setdefault(
-            "_g9_consolidate",
-            {"consolidate_over_budget": {}, "consolidate_to_growth": {}, "consolidate_nights": {}},
-        )
-
-    def consolidate_posed(self, problem_id, *, night):
-        """POSED SLEEP INSTALL (DESIGN posed-sleep-install-DESIGN-1207.md r0 + B sec 9 + A sec 10;
-        Luan's yes to the build 2026-12-07 21:46Z; dormant): ONE transaction at sleep. An unsolved,
-        plain reader at its teach cap gets a FRESH certificate; only the exact kind
-        SEPARABLE_IN_CONE (every 1-ulp read too), margin >= T and inside the band, installs. A
-        CAPACITY kind goes to growth (counted). The separator is written on the live actor only to
-        judge the staged guards (composite probes and every other actor's held_out unchanged; the
-        installed held read right and ahead by D1 over all labels), then rolled back; a pass
-        journals the `consolidate` row through the one door, and its effect writes the rows. Returns
-        the row; None over the night's budget (counted); refusals raise by name, nothing written."""
-        from snn_data_lake.growth import capacity_certificate as cc
-        from snn_data_lake.readout import posed_problem as pp
-        from snn_data_lake.readout.posed_problem import _need, reader_d1
-
-        _need(
-            not self._g9_on_live_home(),
-            "CONSOLIDATE_LIVE: the sleep install has no live caller yet (dormant landing; the first "
-            "live use is Luan's)",
-        )
-        _need(type(night) is int and night >= 0, "consolidate: night is an int >= 0")
-        _need(problem_id in (self._g9_actors or {}), "consolidate: no such posed actor")
-        actor = self._g9_actors[problem_id]
-        actor.consolidate_check()
-        counts = self._g9_consolidate_counts()
-        # B 22:11Z LOW: installs already journaled for this night (their rows set factory["installed"]
-        # on replay, so this survives a restart), or this session's attempts, whichever is larger
-        installed = sum(
-            (a.factory.get("installed") or {}).get("night") == night
-            for a in self._g9_actors.values()
-        )
-        spent = max(counts["consolidate_nights"].get(night, 0), installed)
-        if spent >= pp.CONSOLIDATE_PER_NIGHT:  # sec 2 cond 5: stays unsolved, counted
-            over = counts["consolidate_over_budget"]
-            over[problem_id] = over.get(problem_id, 0) + 1
-            return None
-        counts["consolidate_nights"][night] = spent + 1
-        epoch = actor.first_round()
-        episodes = [[(t.text, t.role, None) for t in ep] for ep in epoch]
-        labels = [ep[-1].label for ep in epoch]
-        diag, record = pp.consolidate_certificate(actor, episodes, labels)
-        if diag.kind.startswith("CAPACITY"):  # r2 red 12: never installs; the reader goes to growth
-            grow = counts["consolidate_to_growth"]
-            grow[problem_id] = grow.get(problem_id, 0) + 1
-            _need(False, f"CONSOLIDATE_CAPACITY_TO_GROWTH: {diag.kind}; the reader goes to growth")
-        _need(
-            record.get("why") != cc.UNRESOLVED_SENSITIVE,
-            "CONSOLIDATE_SENSITIVE: a signed perturbed read crossed sides (UNRESOLVED-SENSITIVE)",
-        )
-        _need(diag.kind == "SEPARABLE_IN_CONE", f"CONSOLIDATE_KIND: {diag.kind} never installs")
-        threshold = record["threshold"]
-        _need(
-            record.get("sensitivity_verdict") == "licenses"
-            and record.get("sensitivity_reads_run")
-            == len(cc.SENS_DIRECTIONS) * len(cc.SENS_MAGNITUDES)
-            and record.get("sensitivity_split")
-            == {"SEPARABLE_IN_CONE": record["sensitivity_reads_run"]},
-            "CONSOLIDATE_SPLIT: the certificate's own 14 signed reads did not all license",
-        )
-        _need(record["margin"] >= threshold, "CONSOLIDATE_MARGIN: margin below T")
-        rows = [[float(v) for v in row] for row in diag.separator.weights]
-        _need(
-            max(abs(v) for row in rows for v in row) <= record["w_max"],
-            f"INSTALL_OUT_OF_BAND: a separator weight exceeds w_max {record['w_max']} "
-            "(never clipped)",
-        )
-        learner = actor.reader.learner
-        d1 = reader_d1(learner)
-        composites = sorted(
-            q
-            for q, a in self._g9_actors.items()
-            if problem_id in (a.factory.get("composite") or {}).get("parts", ())
-        )
-        probes = {q: self._g9_composite_probe(q, {}) for q in composites}
-        others = {
-            p: self.held_output_record(p)["digest"] for p in self._g9_actors if p != problem_id
-        }
-        overwritten = {
-            "digest": pp.reader_weights_digest(learner.neurons),
-            "replay_position": actor.last_event_id,
-        }
-        # B 22:11Z MEDIUM: the guards are judged on a STAGED copy (the actors' own codecs, the trial
-        # fork's copy), never on the live actor, so no read, chat sync or teach can see staged weights
-        # Only the installing actor is staged (its install changes its reader weights and nothing
-        # else). Dev-gate finding 2026-12-07: staging EVERY actor of a shared slice moved c1d's and
-        # ii.xor's records with no weight changed (the dev fixture plants xor's answer by learner
-        # identity), so the guard refused for the copy, not the install. The null check below
-        # refuses by name whenever the staged copy, unchanged, does not read as the live actors do.
-        copies, _ = self._g9_copy_slice(self._g9_slice_pids(problem_id))
-        copies = {problem_id: copies[problem_id]}
-        staged = {**self._g9_actors, **copies}
-        null = {p: self.held_output_record(p, staged)["digest"] for p in self._g9_actors}
-        _need(
-            null[problem_id] == self.held_output_record(problem_id)["digest"]
-            and all(null[p] == others[p] for p in others)
-            and all(self._g9_composite_probe(q, copies) == probes[q] for q in composites),
-            "CONSOLIDATE_GUARD_UNSOUND: the staged copy reads differently before any change",
-        )
-        for n, row in zip(copies[problem_id].reader.learner.neurons, rows, strict=True):
-            n.w = list(row)
-        probes_after = {q: self._g9_composite_probe(q, copies) for q in composites}
-        others_after = {p: self.held_output_record(p, staged)["digest"] for p in others}
-        items = self.held_output_record(problem_id, staged)["items"]
-        # every dependent reads through the staged P: `held_output_record(p, staged)` reads a
-        # composite's parts from `staged` (registry[p].read_held), `_g9_composite_probe(q, copies)`
-        # from {live, **copies}; so an install that moves a dependent is seen here (A 00:05Z red)
-        moved = sorted(p for p in others if others_after[p] != others[p])  # A+B 12-10: name them
-        _need(not moved, f"CONSOLIDATE_GUARD_OTHERS: another actor's held_out moved: {moved}")
-        _need(probes_after == probes, "CONSOLIDATE_GUARD_PROBE: a composite probe moved")
-        names = list(actor.reader.labels)
-        leads, right = [], 0
-        for want, (ans, drives) in zip(labels, items, strict=True):
-            d = [float.fromhex(v) if type(v) is str else float(v) for v in drives]
-            i = names.index(want)
-            right += ans == want
-            leads.append(d[i] - max(v for k, v in enumerate(d) if k != i) if ans == want else None)
-        ahead = sum(v is not None and v >= d1 for v in leads)
-        _need(
-            right == ahead == len(items),
-            f"INSTALL_NOT_CONFIRMED: the installed held read is {right} right, {ahead} ahead by D1 "
-            f"of {len(items)}; rolled back",
-        )
-        value = {
-            "op": "consolidate",
-            "problem_id": problem_id,
-            "consolidate_v": pp.CONSOLIDATE_V,
-            "night": night,
-            "rows": rows,
-            "certificate": record,
-            "guards": {
-                "held_read": {
-                    "right": right,
-                    "ahead": ahead,
-                    "n": len(items),
-                    "min_lead": min(leads),
-                },
-                "others_held_out": "byte-equal",
-                "composite_probe": "unchanged" if composites else "none",
-            },
-            "overwritten": overwritten,
-        }
-        self._g9_consolidate_pass = problem_id
-        try:
-            self._g9_apply_source(value)
-        finally:
-            del self._g9_consolidate_pass
-        return value
 
     def correct_posed(self, problem_id, turns, new, *, teacher, time):
         """CORRECTION RULE, item step (plan row G5; docs/handoff/g5-correction-1228/DESIGN-1228.md): `teacher` says
@@ -9454,7 +9279,6 @@ class Brain:
 
         rows = self._posed_rows()
         own = [v for _, v in rows if v["problem_id"] == problem_id]
-        ops = {v["op"] for v in own}
         groups = [v["factory"] for v in own if v["op"] == "bind" and "composite" in v["factory"]]
         _need(
             all(map(pp.is_pairs, groups)),
@@ -9469,7 +9293,6 @@ class Brain:
             and self._g9_actors[p].reader.solved is None
         ]
         _need(not away, f"RELEARN_PARTS: {away} not here or not solved; they come first")
-        _need("consolidate" not in ops, "RELEARN_INSTALLED: this reader was installed, not taught")
         return rows
 
     def _relearn_record(self, problem_id, own):
@@ -10959,27 +10782,6 @@ class Brain:
                     and actor.reader.solved is None
                 ):
                     value = {**value, "frozen": actor.freeze_set()}
-        if value.get("op") == "solved":  # sleep install r2 (A): an installed solve names it
-            actor = (self._g9_actors or {}).get(value.get("problem_id"))
-            if (
-                actor is not None
-                and actor.reader.solved is None
-                and "installed" in actor.factory
-                and "provenance" not in value
-            ):
-                value = {**value, "provenance": posed_problem.INSTALLED_PROVENANCE}
-        if value.get("op") in posed_problem.CONSOLIDATE_OPS:
-            # POSED SLEEP INSTALL: dormant (the first live use is Luan's), and only through the one
-            # transaction `consolidate_posed`, which judges the staged guards before this append
-            _need(
-                not self._g9_on_live_home(),
-                "CONSOLIDATE_LIVE: the sleep install has no live caller yet (dormant landing; the "
-                "first live use is Luan's)",
-            )
-            _need(
-                getattr(self, "_g9_consolidate_pass", None) == value.get("problem_id"),
-                "CONSOLIDATE_ONE_TRANSACTION: a consolidate row goes through consolidate_posed",
-            )
         if value.get("op") in (*posed_problem.CORRECT_OPS, *posed_problem.RULE_OPS):
             _need(
                 getattr(self, "_g9_correct_pass", None) == value.get("problem_id"),
