@@ -12,12 +12,12 @@ Programs: run 58c3a202f190, start script 1fbf06aff11a, reader 0ce6c6197dc5. The 
 | no units | 0 | 0.528 / 0.536 | p 3.7e-09 |
 
 1. alif at least 23 of 28 with a mean of at least 0.90 in both halves: **met** (28; 1.000 and 1.000). It made no mistake in 3,584 questions.
-2. Twin at most 14 of 28: **met** (0; its best seed has 11 and 15 wrong).
+2. Twin at most 14 of 28: **met** (0; its best seed has 15 and 11 wrong of 64).
 3. alif beats all three controls: **met.**
 
 No seed passed its first exam (13 to 22 of 32 right). On every seed growth opened by that failure alone, drew one budget of 52, used one batch of nine, and alif passed the second exam with 32 of 32. The search took 10.8 to 13.6 million unit steps, the same for the twin.
 
-*Counted after the read, decides nothing:* in all 252 alif units the word set holds exactly one of the two cue words. In the twin's units it is 48 of 252, about what chance gives (0.19).
+*Counted after the read, decides nothing:* in all 252 alif units the word set holds exactly one of the two cue words. In the twin's units it is 48 of 252, 0.19, and picking sets at random gives 0.18.
 
 ## What it says, and what it doesn't
 - It answers the sentence left open on December 29 ("nothing here shows that growth picked them"), for alif and for this problem.
