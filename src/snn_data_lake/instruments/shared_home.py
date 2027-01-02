@@ -808,6 +808,8 @@ def teach(
         with contextlib.suppress(Exception):  # a row that can't be written: a stop
             ledger.record_event(row)
 
+    if pick_sets is not None and ledger.mixed_terms():  # refused before anything is written
+        raise LedgerError("SHARED_SETTING: on an (r) ledger every unit is born for its own problem")
     if _over(ledger, problem_id):
         return ledger.ledger(problem_id)
     groups = {c for p in brain._g9_actors for c in brain._g9_solved_composites_of(p)}

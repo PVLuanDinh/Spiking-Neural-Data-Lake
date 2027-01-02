@@ -1718,6 +1718,8 @@ class Grower:
             GS_PROBLEMS,
         )
 
+        if pick_sets is not None and ledger.mixed_terms():
+            raise AdmissionRefused("MIXED_SETS: on an (r) ledger no problem hears another's units")
         why = self.solo_refusal(owner, problem.id)
         if why is not None:
             raise AdmissionRefused(why)

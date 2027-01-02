@@ -270,7 +270,9 @@ def test_a_turn_text_that_the_first_epoch_lacks_keeps_plain_units_out(solved_f16
         assert "HELD_FILLERS" in gr._held_fillers(ledger, "c1d", *less)
     bound = actors[F16].factory["engine_binding"]["schedule"]
     bound[-1][0].insert(1, ["hat", "context", None])
-    assert "HELD_FILLERS" in gr._held_fillers(ledger, "c1d", held, actors)
+    more = {F16: copy.replace(held[F16], texts=(*held[F16].texts, "hat"))}
+    for texts in (held, more):  # neither judge reads it, then the grower's alone
+        assert "HELD_FILLERS" in gr._held_fillers(ledger, "c1d", texts, actors)
     problem, kw = _args(b, "c1d")
     with pytest.raises(gr.AdmissionRefused, match="HELD_FILLERS"):
         b.grower.pose_taught(b, problem, **kw, held=held, report=lambda: {"n": 1})
@@ -352,3 +354,15 @@ def test_a_gs_problem_is_posed_beside_a_memory_problem(solved_f16):
     b = solved_f16
     sh.pose(b, GS, SEED)
     assert set(b.grower._held[GS]["held"]) == {F16}
+
+
+def test_no_problem_is_offered_another_ones_units(solved_f16):
+    """(r) 3, reviewer F: a try with f16's set would give a `gs.` problem units born for f16."""
+    b = solved_f16
+    sh.offer_sets(b)
+    before = len(list(b.grower.ledger.events()))
+    with pytest.raises(gl.LedgerError, match="SHARED_SETTING: on an"):
+        sh.teach(b, GS, SEED, exam="exam.v2", pick_sets="one_set.v1", rank={"rule": "refits"})
+    with pytest.raises(gr.AdmissionRefused, match="MIXED_SETS"):
+        sh.pose(b, GS, SEED, exam="exam.v2", pick_sets="one_set.v1", rank={"rule": "refits"})
+    assert len(list(b.grower.ledger.events())) == before and GS not in b._g9_actors

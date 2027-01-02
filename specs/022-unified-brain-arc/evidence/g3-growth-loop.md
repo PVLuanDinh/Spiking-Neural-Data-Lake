@@ -2415,7 +2415,7 @@ that brings (r), their tests move to an (r) ledger, and (q)'s terms stand here a
    - BETA is never set, checked or read; BETA, POSED_PATH_CHECK and CARRIED_CHECK_OPENED stay None. (h)'s runners refuse the ledger. An unmarked ledger still stops at `BETA_UNSET`.
 3. **What one brain can spend, and what it doesn't do.** There is no limit for the whole brain yet. By the terms a `gs.` problem admits at most 135 units and any other 45: the practice's four problems at most 360.
    **This brain stores side by side, it doesn't combine.** Every unit is born for its own problem alone, so no later problem hears an earlier one's neurons. Luan's rule is existing neurons first, new ones only when those can't.
-   (r) doesn't test that and must not be quoted for it. What each kind does here before it grows: a `gs.` problem fails four attempts first, a memory problem one, and both hear the pool alone in them. c1d grows at once, as in the growth
+   So no solved problem's set may be offered here: `pick_sets` is refused by name. (r) doesn't test Luan's rule and must not be quoted for it. What each kind does here before it grows: a `gs.` problem fails four attempts first, a memory problem one, and both hear the pool alone in them. c1d grows at once, as in the growth
    confirmation. That is a known gap, not repaired here.
    **Why `solo_home` may go here.** The rule stands because these families share words, and they do: "axe" is a filler and a word of both `gs.` problems. Here each problem has a reader of its own, a unit is heard only inside its scope, and every held
    answer is compared exactly at each commit. A taught `gs.` block is still used once, and the new block still comes last among the `gs.` problems. `c1dw`, `gf` and `say` ids stay refused.
