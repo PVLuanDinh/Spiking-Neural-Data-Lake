@@ -11094,6 +11094,11 @@ class Brain:
                 f"G9_ACTOR_REFUSED: {pid} was refused at restore"
                 f" ({entry and entry['reason']}); its saved carrier is kept",
             )
+            # the next start would refuse the new problem too, and its carrier fits no pool that opens later
+            _need(
+                op != "bind" or self._g9_population_refused is None,
+                "G9_POOL_REFUSED: no new problem while this start refuses the shared pool",
+            )
             _need(
                 (op == "bind" and pid not in self._g9_actors)
                 or (op != "bind" and pid in self._g9_actors),

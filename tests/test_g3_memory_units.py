@@ -870,6 +870,9 @@ def test_a_removed_kind_on_the_shared_pool_refuses_all_and_loses_nothing(monkeyp
                     assert not b._g9_actors and set(b._g9_refused) == set(answers)
                     reasons = [e["reason"] for e in b._g9_refused.values()]
                     assert all("MEMORY_KIND_REMOVED" in r for r in reasons)
+                    problem, kw = plain._pose(b, "ii.xor", t_post_g=15.0)
+                    with pytest.raises(pp.PosedRefused, match="G9_POOL_REFUSED"):
+                        b.grower.pose_taught(b, problem, **kw)
                 finally:
                     b.close()
         b = _brain(port=True)
