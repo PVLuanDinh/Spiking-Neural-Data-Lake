@@ -1,8 +1,9 @@
-# G6 part (b) on a grown brain with one shared population: text r2, 2027-01-02
+# G6 part (b) on a grown brain with one shared population: text r3, 2027-01-02
 
 **For reviewers A and B, before the rehearsal. Nothing counted is read here; seeds 12101-12138 stay unread, and `gc.m1`, `gc.u`, `gc.m1x6` aren't used.**
 It adds to `specs/022-unified-brain-arc/evidence/g6-sleep-durable-memory.md` (2.4, A3, A4, A13, A14) and `G6-AMENDMENTS-1205.md`. No registered rule changes.
 
+**r3:** B said yes to r2's two points (14:45Z), with two lines that are in. New: amendment (s), because (o) doesn't cover these brains (section 2).
 **r2:** A and B said yes to r1 (14:28Z and 14:30Z), K in section 4; their lines are in, marked "(A)" and "(B)". Two things are new and need their yes: **the second problem is now `gc.easy` instead of ii.xor** (section 2),
 and a fourth stop, found by a short run of the driver, is repaired (section 1, last point).
 
@@ -30,10 +31,11 @@ What follows from it:
 ## 2. The counted brain, fixed before the growth verdict is read
 - **One brain for each seed of 12111-12118,** a throwaway home that holds two solved problems in this order: **c1d**, then **`gc.easy`**. Both are in `tp.PROBLEMS`, both with the reader `RSTDP_BRAIN` on `event.v1/raw` with `label_margin_v1`.
 - **Why not ii.xor, as r1 said.** I grew the r1 brain on all eight used seeds 9900-9907. c1d was solved on eight of eight, ii.xor on three of eight (five attempts and 45 units each time it failed). With S = 8 and no reserve, the read would almost surely be refused. c1d with `gc.easy` was solved on **eight of eight**, nine units each for `gc.easy`.
-- **Posed as the growth confirmation's `learned` arm:** its own opening (amendment (o): one flat first budget for both), `column.v1`, `join_law_ordinal.v3`, `start_weights.v1`, batches of nine, `four_refits.v1`, each unit heard by its own problem.
+- **Posed as the growth confirmation's `learned` arm:** its opening (one flat first budget for both), `column.v1`, `join_law_ordinal.v3`, `start_weights.v1`, batches of nine, `four_refits.v1`, each unit heard by its own problem.
   One difference: `gc.easy` is posed without the attempt that comes before growth. It would pass that attempt and have no units, and then the second arm would have no units of a second problem. The page says that its units weren't needed.
 - **What this choice costs.** `gc.easy` uses c1d's texts and split with another rule, so the two old-task sets of section 1 are other answers to the same sentences. It is an easy old problem. In the first arm that changes nothing, in the second it is the weaker witness of harm; the chat pairs are judged beside it.
-  Amendment (r) and its last day aren't needed any more, so B's line on it falls away.
+- **The opening needs a text of its own.** r2 said that amendment (o) covers it. That was wrong: (o) holds for the growth confirmation alone and ends with its verdict. **Amendment (s)** of `g3-growth-loop.md` asks for the same opening for these brains only, to 2027-04-30 at the latest. A and B sign it before the rehearsal.
+- **Can `gc.easy` show harm at all (B)?** For each seed its retention is read once with all nine of its own units off. If it stays right, the page says: "only the chat pairs could have shown harm to older knowledge here". If it breaks, the gate has shown that it can fail.
 - **The masked problem is c1d,** A4's primary problem. The old problem's validation split selects, its future split judges.
 - **Not `gc.m1`.** It is the verdict's own problem and may take 135 units, which makes the second arm ten times as large. What the verdict gives this test is the licence of the unit source, and that is the same here.
 - **If a brain doesn't solve both problems (B):** the read is refused, no reserve seed is used, and (b) closes by the arithmetic of section 4, worked out on the brains that stand. That closes (b) only; (d) then needs a dated line of its own (A).
@@ -68,7 +70,7 @@ I also ran both brains with every grown unit of c1d off. The units are needed fo
 **Printed for each seed and arm:** the most that could be saved in one wake period beside the cost of one evaluation, with H from a copy of that seed's own brain (B); H* beside H (A); the unpruned brain's future answers beside the pruned ones, and harm is counted only where the unpruned brain is right (B).
 
 **(d) when (b) has no winner: a dated change of A5** (2027-01-02, A and B). (d) saves the unpruned network, every unit with the verdict "kept". The restarted brain is compared with its twin that went on running. A seed whose twin is itself wrong on `future_d` says nothing about saving: it is named, and isn't counted as a failure of the save.
-**A later pruner is a new row** with its own text. It starts from the two reasons above, and it also says how a solved reader that may not learn takes over the refit weights: today only the staged copy learns again (B).
+**A later pruner is a new row** with its own text. It starts from the two reasons above, and it also says how a solved reader that may not learn takes over the refit weights: today only the staged copy learns again (B). And a winner of the second arm can be judged but not applied today: applying a mask that holds chat units has to be built first (B).
 
 **What Luan is told (A's wording):** "Removing grown neurons costs far more than it saves before the brain's next sleep, which comes after about 12 steps, and in practice it took away neurons that new questions need. So the brain keeps them all." The second half stays only if the counted read shows it too. The prune step stays unbuilt; it isn't struck out.
 

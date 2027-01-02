@@ -162,6 +162,10 @@ def run(out):
                 harmed=[a for a, r in res.items() if a[0] != "_" and res["no_prune"].future_ok and not r.future_ok],
                 retention="by construction: no mask of this arm reaches another problem" if k == 0 else "read",
             )
+            if k == 1:  # can the old problem show harm at all? all its own units off, c1d and the chat pairs whole
+                off = {e for e in bound.domain if e[0] != "legacy" and e[1] in others}
+                kept = bound.evaluate(tuple(int(e not in off) for e in bound.domain))[0]
+                lines["old_problem_without_its_units"] = "right" if kept else "wrong"
             result[arm] = dict(lines=lines, elements=bound.n, ops=counter.ops, one_cpu=one, search_cpu=cpu() - t, B=res["_B"],
                                verdict=verdict.outcome, why=verdict.words, arms=rows, of_others=strays, **seen)
             say(**result[arm])

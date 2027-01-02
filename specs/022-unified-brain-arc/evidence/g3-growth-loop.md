@@ -2470,3 +2470,16 @@ Signed, (r): reviewer A and reviewer B, 2027-01-02 11:18Z, joint, on r1 with the
 - **Fix owed.** Bound the queue or stop copying it at every event. The existing condition stays: every later latency
   and drive byte-equal, or a new dated rule that reviewers A and B sign.
 - **Closed when** a red that teaches 2,500 texts with return rows from every label shows the time per text level off.
+
+## Amendment (s), 2027-01-02 (dated, PRE-DATA): (o)'s flat first budget for G6 part (b)'s brains (for A and B to sign)
+
+Why: part (b) needs a brain with two solved problems. (o) is for the growth confirmation alone, and (r) knows no `gc.easy`. On the used seeds 9900-9907 c1d with ii.xor, as (r) allows it, was solved on three of eight; c1d with `gc.easy`, opened as in (o), on eight of eight.
+**(s) sets aside (h) 1's "second growing problems stay refused" and (h) 9's "no part-, run- or dated value" and "pre-opening is never counted", within its scope only.**
+
+1. **Scope.** Only the rehearsal and the counted read of G6 part (b) (`docs/handoff/G6-PARTB-GROWN-0102.md`), with (d)'s read of the same brains; only c1d and `gc.easy`; only the seeds 12111-12118 and, uncounted, 9900-9907; only throwaway homes. No precedent for the live brain or any other run.
+2. **Rule.** (o) 2, by its own writer `growth_confirm.open_first`: both problems are opened at the first budget, 52, with no baseline, before c1d's first unit or attempt. At most three draws each. The ledger's row keeps (o)'s words; the run's record names (s).
+   `gc.easy` is posed without the attempt before growth, so that it has units. They weren't needed, and the record says so.
+3. **What it doesn't say.** Nothing here sets or checks BETA. Nothing is a reading of growth: not that two problems fit one budget, and not that growth was needed. (h)'s runners refuse these ledgers by the row, as they refuse (o)'s.
+4. **End.** With part (b)'s and (d)'s verdicts, or when A and B close them, and not after 2027-04-30.
+
+**Already done before this text, and disclosed:** sixteen practice brains on 9900-9907 were opened this way on January 2 (eight with `gc.easy` posed each way). A's first reading of (o) covers uncounted runs of (o)'s own driver; these were another driver's. Nothing of them is a result.
