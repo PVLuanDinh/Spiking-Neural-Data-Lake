@@ -12,12 +12,16 @@ The name stays `SHARED_ADMIT_REPLAY_OWNER_REFUSED`.
 - **Wider:** it needs no admission. That was the gap.
 - **Narrower, twice.** A problem that doesn't hear the units can't be changed by them. And under the gated teaching rules
   (every `gs.` problem, and every new bind on the live home) the return port gets no reward, so a lesson moves no return weight
-  at all: 0 of 99 moved in 25,600 lessons. Such a start goes on, and nothing is different from the run without a crash.
+  at all: 0 of 99 moved in 25,600 lessons. The exception is a group with unit credit (the factory's `credit` mark, with or
+  without `answer`; A and E): its lessons do move them, and it counts. Such a start goes on, and nothing is different from the run without a crash.
+- Only the weights are shared. The traces of a lesson (`eligibility`, `pre`, `post`) belong to each problem's own view of the
+  port, so a skipped lesson's missing traces reach no other problem (B's question, A's answer).
 - It is about what may have moved, not what did: with the older reward rule a lesson that changed nothing counts too.
 
 ## 2. A save at the end of such a start (D)
 If a start has skipped lessons of that kind, it saves once before anything is taught. What is taught next is taught beside
 these weights, and the next start must not take it for a lesson beside the right ones.
+If that save can't be written, learning closes by name at once (`SKIPPED_LESSONS_NOT_SAVED`) and nothing is taught (B).
 **What it costs:** the refused problem's skipped lessons are then behind the save, as after any normal close. If the
 refusal had a passing cause, an ordinary restart no longer brings the problem back by itself; `relearn_posed` does.
 
@@ -39,9 +43,9 @@ No exam belongs to such a problem, so the row says `open: [0, 0, false]`: nothin
 The two homes with lost answers are those of `connect-parts-1227/planted-0101` (weights turned around on purpose, then set aside).
 The problem answers again, but it stays listed as set aside and lost for every claim.
 
-**Limit found:** `same_as_solved` says false on those two homes although the weights are the same. That snapshot was written
-on December 28 before digests carried their form ("v2:"), by a problem that was alone then and shares units now. On
-homes made since, it says null there.
+**Repaired:** `same_as_solved` said false on those two homes although the weights are the same. That snapshot is from
+before digests carried their form ("v2:"), by a problem that was alone then and shares units now. A digest without a form
+doesn't say which kind it is, so now only an equal one says true, and an unequal one says null. The rows kept in the folder still say false.
 
 ## 5. The stretches without a stop
 | place | time |
@@ -54,5 +58,7 @@ homes made since, it says null there.
 | any other stretch | at most 1.9 s |
 
 The first was not on the list of 6.1. **In night practice in pieces these stretches stand on the tick thread**, so an emergency stop
-could wait up to about 11 s. Before live use this needs the same answer as the night's other long steps (a worker,
-or a limit the owner of live practice sets). It is the one thing still open here.
+could wait up to about 11 s. **Before any live use (A and B):** learning again runs on a worker while the main thread serves
+stops, as a typed correction does in PR 342; a limit is not enough, for the first stretch grows with the home. To show: during
+the longest stretch, on the largest home at hand, a stop takes hold within 0.1 s. And the journal is read without the lock,
+with only the newer rows taken under it, or chat and lessons wait as long. This is the one thing still open here.

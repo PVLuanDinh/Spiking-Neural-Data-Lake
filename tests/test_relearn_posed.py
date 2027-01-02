@@ -428,13 +428,12 @@ def test_a_solved_group_that_hears_it_is_asked_as_at_a_retire(moved, monkeypatch
         brain.close()
 
 
-@pytest.mark.parametrize("digest, same", [("x", False), ("v2:x", None)])
-def test_a_saved_text_that_was_right_at_the_solve_must_be_right_again(
-    two, monkeypatch, digest, same
-):
+@pytest.mark.parametrize("digest", ["x", "v2:x"])
+def test_a_saved_text_that_was_right_at_the_solve_must_be_right_again(two, monkeypatch, digest):
     """A 17:39Z change 1: a later pose would refuse a home that lost one. Texts that were wrong at
     the solve are no bar: this fixture's reader has some of both. A snapshot taken while
-    the problem was alone has another form of digest, so nothing is said about it."""
+    the problem was alone has another kind of digest, which an old one doesn't say, so nothing is
+    said about it."""
     from snn_data_lake.growth.growth_loop import held_items
     from snn_data_lake.readout.taught_problems import PROBLEMS
 
@@ -450,7 +449,7 @@ def test_a_saved_text_that_was_right_at_the_solve_must_be_right_again(
     must = [k not in lost for k in range(n)]
     monkeypatch.setattr(brain, "_relearn_snapshots", lambda pid: (must, {digest}))
     row = brain.relearn_posed(A)
-    assert row["saved"] == [n - len(lost), n] and row["same_as_solved"] is same
+    assert row["saved"] == [n - len(lost), n] and row["same_as_solved"] is None
     assert row["saved_was"] == n - len(lost)  # the refused reader could still be read
     assert list(held_items(brain, PROBLEMS[A], 0)) == must
 

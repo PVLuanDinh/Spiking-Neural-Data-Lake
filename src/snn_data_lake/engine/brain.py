@@ -8509,12 +8509,12 @@ class Brain:
     @staticmethod
     def _g9_return_learns(factory):
         """Whether a lesson can move a return weight. Under a gated teaching rule the port gets no reward
-        (`PosedActor._effect_read_teach`), so only a group's unit credit moves one."""
-        from snn_data_lake.readout.posed_problem import COMPOSITE_ANSWER, READER_TEACH_GATED
+        (`PosedActor._effect_read_teach`), so only a group's unit credit (`_unit_credit`) moves one."""
+        from snn_data_lake.readout.posed_problem import COMPOSITE_CREDIT, READER_TEACH_GATED
 
         return (
             factory.get("reader_teach") not in READER_TEACH_GATED
-            or factory.get("answer") == COMPOSITE_ANSWER
+            or factory.get("credit") == COMPOSITE_CREDIT
         )
 
     def _g9_lacks_lesson(self, pid, mask=None):
@@ -9346,9 +9346,11 @@ class Brain:
         same = None
         if digests and not comp:
             now = solve["digest"] if solve else digest(tried)
-            # solved while it was alone, a problem has another form of digest ("v2:...") than beside others
-            alike = [d for d in digests if d.rpartition(":")[0] == now.rpartition(":")[0]]
-            same = now in alike if alike else None
+            # a digest without a form in front may be of another kind, so only an equal one says something
+            v2 = now.startswith(pp.HELD_DIGEST_V) and any(
+                d.startswith(pp.HELD_DIGEST_V) for d in digests
+            )
+            same = now in digests or (False if v2 else None)
         try:  # how many the refused reader had right, where it can still be read; no bar
             old = copy.deepcopy(entry["carrier"])
             old["reader"] |= {"source_receipt": pp._source_receipt(), "behaviour": None}
@@ -13140,7 +13142,18 @@ class Brain:
                 if self._g9_unlearned:
                     # what is taught from here on is taught beside these weights: saved now, so that
                     # after a crash the next boot doesn't take it for a lesson beside the right ones
-                    self._flush_interaction_learner()
+                    if (
+                        not self._flush_interaction_learner()
+                        and self._persist
+                        and self._r2_fault is None
+                    ):
+                        self._r2_close(
+                            "skipped_lessons",
+                            RuntimeError(
+                                f"SKIPPED_LESSONS_NOT_SAVED: the save after the skipped lessons of "
+                                f"{sorted(self._g9_unlearned)} was not written"
+                            ),
+                        )
 
     def _r2_fresh_learner(self, live):
         """Use the actual live constructor profile, or refuse an unbound custom baseline."""

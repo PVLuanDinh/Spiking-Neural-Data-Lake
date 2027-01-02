@@ -11,6 +11,7 @@ from test_combined_skill import again as opened
 from test_combined_skill import ready, right  # noqa: F401
 from test_g3_shared_home import ONE, SEED, TWO, Stop
 from test_g9_posed_actor import _tamper_behaviour, _teach
+from test_g10_feed_path import Q, _bound, _gg, _marked, _private_brain, _teach_gg
 from test_g10_set_grant import THREE
 from test_g10_set_steps import brain, start  # noqa: F401
 from test_multi_problem_port_2b import _port_brain
@@ -359,7 +360,7 @@ def test_skipped_lessons_without_an_admission_stop_it_too(monkeypatch, then):
     """Reviewers A, B, E: an unsolved problem's units are in the save, its later lessons are not.
     The lessons of another that hears those units and was taught later can't be repeated. D: what is
     taught after such a start is taught beside the old weights. They were saved, so the next start
-    repeats nothing."""
+    repeats nothing. B: if they can't be saved, nothing is taught."""
     small._small(monkeypatch)
     _tuned(monkeypatch)
     with home.throwaway_home():
@@ -393,6 +394,13 @@ def test_skipped_lessons_without_an_admission_stop_it_too(monkeypatch, then):
                 if then == "taught before":
                     assert "SHARED_ADMIT_REPLAY_OWNER_REFUSED" in str(made._r2_fault)
                     return
+                if then == "not saved":
+                    assert "SKIPPED_LESSONS_NOT_SAVED" in str(made._r2_fault)
+                    rows = len(_ops(THREE))
+                    with pytest.raises(pp.PosedRefused, match="latch is closed"):
+                        _lesson(made, THREE)
+                    assert len(_ops(THREE)) == rows
+                    return
                 assert made._r2_fault is None and list(made._g9_refused) == [TWO]
                 assert set(made._g9_unlearned) == {TWO}
                 _lesson(made, THREE)
@@ -400,9 +408,6 @@ def test_skipped_lessons_without_an_admission_stop_it_too(monkeypatch, then):
                 made._r2_close("killed", RuntimeError("killed"))
                 _close_for_restart(made)
                 made = gc.make(SEED)
-                if then == "not saved":
-                    assert "SHARED_ADMIT_REPLAY_OWNER_REFUSED" in str(made._r2_fault)
-                    return
                 assert made._r2_fault is None and not made._g9_unlearned
                 assert _state(made._g9_actors[THREE]) == was
         finally:
@@ -561,6 +566,8 @@ def test_a_group_that_a_night_was_still_teaching_comes_back(ready, monkeypatch):
     assert made.state()["night_practice"] == {"fault": None}
     assert made.grower.ledger.ledger(BOTH).state == "SOLVED" and all(right(made))
     assert made._g9_actors[BOTH].teaches == 25 * 8
+    # neither a grown problem's lessons nor those of a group that a night built move a return weight
+    assert not any(Brain._g9_return_learns(made._g9_bound_factory(p)) for p in (ONE, BOTH))
 
 
 @pytest.mark.parametrize("then", ["nothing", "another lesson"])
@@ -568,7 +575,8 @@ def test_return_weights_that_learned_for_real_come_back(then):
     """Reviewer E: under the older reward rule a lesson does move return weights. Nothing is set by
     the test: six lessons are in the save, six are not, and the weights come out to the bit."""
     with _port_brain() as (made, _):
-        _, actor, other = _two(made, solve=False)
+        _two(made, solve=False)
+        assert Brain._g9_return_learns(made._g9_bound_factory("ii.xor"))
         lessons = [ep for epoch in PROBLEMS["ii.xor"].teach_epochs(0, 3) for ep in epoch]
         start = list(made._g9_population.learned.weights)
         for ep in lessons[:6]:
@@ -598,3 +606,16 @@ def test_return_weights_that_learned_for_real_come_back(then):
             assert _state(made._g9_actors["ii.xor"]) == was
         finally:
             made.close()
+
+
+def test_a_group_with_unit_credit_moves_return_weights_under_a_gated_rule():
+    """Reviewers A and E: the group has the credit mark and no `answer`."""
+    with _private_brain() as (made, _):
+        a, b, group = _bound(made, _marked(made, w_target=0.8))
+        factory = made._g9_bound_factory(Q)
+        assert factory["reader_teach"] in pp.READER_TEACH_GATED and "answer" not in factory
+        _gg(a, b)
+        was = list(group.port._learned.weights)
+        for _ in range(6):
+            _teach_gg(made, group)
+        assert group.port._learned.weights != was and Brain._g9_return_learns(factory)
