@@ -79,7 +79,7 @@ def _practice(*more):
 
 
 def test_a_sleep_after_a_put_back_is_redone_at_the_start_after_a_crash(one):
-    """Another problem's lesson published the damaged learner; the sleep's digest must not read it."""
+    """Another problem's lesson published the damaged learner; a sleep's digest mustn't read it."""
     actor = one._g9_actors[PID]
     good = _says(actor)
     assert one._flush_interaction_learner()
