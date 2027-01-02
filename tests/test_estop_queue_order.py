@@ -396,3 +396,22 @@ def test_a_stop_pressed_after_a_typed_home_outdates_it(brain):
     turns.submit("home")  # typed after the last press
     _pump_cockpit(brain, turns, acts)
     assert not arm.stopped
+
+
+def test_a_stop_typed_after_a_home_was_pressed_outdates_it(brain):
+    """Reviewer D, 2027-01-02: the button's later turn cleared the stop."""
+    from snn_data_lake.engine.learn_daemon import _pump_cockpit
+    from snn_data_lake.infra.cockpit import Turns
+
+    acts = Acts()
+    turns, arm = Turns(acts), brain.brain.arm.arm
+    home, _ = acts.submit("HOME")
+    turns.submit("stop")
+    for _ in range(2):
+        _pump_cockpit(brain, turns, acts)
+    assert arm.stopped and acts.result(home)["applied"] is False
+    turns.submit("stop")
+    home, _ = acts.submit("HOME")  # pressed after the typed stop: it clears
+    for _ in range(2):
+        _pump_cockpit(brain, turns, acts)
+    assert not arm.stopped and acts.result(home)["applied"] is True

@@ -175,6 +175,21 @@ class Acts:
         with self._lock:
             return self._epoch
 
+    def newest(self):
+        with self._lock:
+            return self._n
+
+    def outdate(self, tid):
+        """A typed stop has run: drop what was pressed before it was typed (up to ticket `tid`), for a HOME among
+        it would clear that stop. A queued stop stays."""
+        with self._lock:
+            old = [e for e in self._q if e[0] <= tid and e[1] != "EMERGENCY_STOP"]
+            self._q = collections.deque(e for e in self._q if e not in old)
+        for t, c in old:
+            self._record(
+                t, {"command": c, "applied": False, "reason": "dropped: a stop was typed after it"}
+            )
+
     def observe(self, brain):
         """Track the arm's latch on the tick thread; at a clear, drop everything still queued but a stop.
 
@@ -316,7 +331,8 @@ class Turns:
             while len(self._texts) > _REPLY_KEEP:
                 del self._texts[next(iter(self._texts))]
             ep = self.acts.epoch() if self.acts is not None else 0
-            self._q.put(("say", tid, text, ep))
+            pressed = self.acts.newest() if self.acts is not None else 0
+            self._q.put(("say", tid, text, ep, pressed))
         return tid
 
     def submit_correction(self, tid, intent):
@@ -426,6 +442,8 @@ class Turns:
                         out, refused = self._respond_without_motion(brain, text)
                     else:
                         out = brain.respond(text, human=True)  # T037a: a person typed this
+                    if self.acts is not None and reads_as_stop(brain, text):
+                        self.acts.outdate(feedback[1])
                     rec = {
                         "reply": out.get("reply", ""),
                         "route": out.get("route", ""),
