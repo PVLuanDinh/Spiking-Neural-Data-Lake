@@ -1,4 +1,6 @@
-# Result of the counted run (r1, 2027-01-02, for A and B)
+# Result of the counted run (r2, 2027-01-02)
+Signed on r1 (2e18f32dbb0f) by B (15:04Z) and A (15:06Z), who both recounted every seed. r2 adds B's limit on the cue words and the two rulings.
+
 **PASS. Grown alif units hold one word over 16 to 64 turns without noise, and growth picked them, for this problem.**
 
 COUNT.md r3 1b70d63ffaed, run at commit aef2a959c (22cc181dc plus board line 312), 28 claimed seeds, 13:51Z to 15:00Z, one start, none stopped or failed, 4.62 core-hours. Nothing was read before `DONE`, and `read.py.txt` ran once: `READ.txt`. Rows: `counted/`.
@@ -24,13 +26,17 @@ No seed passed its first exam (13 to 22 of 32 right). On every seed growth opene
 - **Without noise.** The noise row is a look on used seeds, and with noise on alif's raised threshold only 9 of 48 solved it. Whoever adds such noise to the engine must measure alif again.
 - A plain count over the 64 lessons names the cue words too, and a program that stores one word solves this problem. The search had found the cue on used seeds twice before.
 - The search misses an odd number of three cues, which of two words came first, and the first of several cues. At "two, xor" alif solved 19 of 48.
+- **All 28 seeds have the same two cue words** (jar and pen, input lines 14 and 19). The seeds change the lessons, the fillers and the brain, not the cue. So 28 of 28 says that growth finds this pair every time; it isn't a count over 28 different problems (B).
 - Texts from rest, made-up sentences, one problem per brain. Nothing is turned on.
 
 ## What follows, by the signed texts
-1. **alif stays** (`memory.alif.v2` and the problem `i.S1C0.mixed`, still off). Their dated lines move from "unless the counted run keeps them" to a new date or a use. I propose: kept until 2027-06-30, and by then a use, or they go like any part without a caller.
-2. **The slow quarter, the autapse and the dendritic kind go,** by 2027-04-30 at the latest, with these lines:
-   - Quarter: "Not needed beside the units", never "failed". The last commit that holds it is named. No feed made for slow neurons was tried.
-   - The other two kinds: "Removed because the order fixed beforehand chose alif and they had no job of their own, not because they failed. On 'two, xor' both solve 48 of 48 where alif solves 19, with shuffled twins at 2 and 0." Beside it: at 480 lessons the gap on "two, xor" is 0.123 and
-     0.122, over the 0.10 that a job asks for; at 1,600, the signed rule, it is 0.083.
-   - I write that removal as its own pull request, and ask you about it before it goes anywhere. The quarter's owner (the G5 thread) is told.
-3. The seeds of line 312 are spent.
+1. **alif v2 and `i.S1C0.mixed` stay, off, until 2027-06-30** (ruled by A and B). By 2027-03-31 this thread names the first use and its owner: a signed text that grows alif for a problem posed anyway, not another test of alif. Without a use by June 30, A and B decide, and Luan is asked
+   before the units go, because they passed. The date doesn't move again without a use.
+2. **The autapse and the dendritic kind go,** as their own pull request, by 2027-04-30 at the latest. They go for lack of a job beside alif, not on a null. Its text holds:
+   - "Removed because the order fixed beforehand chose alif and they had no job of their own, not because they failed. On 'two, xor' both solve 48 of 48 where alif solves 19, with shuffled twins at 2 and 0."
+   - At 480 lessons the gap on "two, xor" is 0.123 and 0.122, over the 0.10 that a job asks for; at 1,600, the signed rule, it is 0.083.
+   - "If a problem that hangs on two cues is posed and alif fails it, the autapse or the dendritic kind may come back from this commit, by a new text." (B)
+   - Only the memory entries of the two kinds go, and what nothing else uses. A saved brain that holds such units is refused by name, with the commit that opens it. The receipt files touched are listed. A and B see it before it goes anywhere.
+   - Version 1 (`memory.alif.v1`, its twins, `memory.lif.v1`) goes along, or the text names who still needs it and until when, at the latest 2027-04-30 (A).
+3. **The slow quarter goes** as the G5 thread's own pull request (its answer, 15:06Z: no other use, no objection): "not needed beside the units", never "failed", no feed made for slow neurons was tried, the last commit that holds it named.
+4. The seeds of line 312 are spent.
