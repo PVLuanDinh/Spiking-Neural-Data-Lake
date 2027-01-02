@@ -569,6 +569,7 @@ CORE = [
     "instruments.ci1_preseed",  # CI1 v6 s2 pre-seed table: every row names an existing planted test, OWED rows disclosed
     "instruments.g9_recut_run",  # G9 re-cut: planted join refuses G9_POOL_WIDTH_CHANGED, planted pool mismatch/restore note VOID, planted teaching read E_RET_TAUGHT
     "instruments.g9_arms",  # G9 arms: unbuilt arms refuse by name, A10 on a gate-ignoring brain refuses G9_A10_SLEPT, A0/A10T sleep
+    "instruments.g9_pilot",  # G9 pilot: the planning limits equal the signed text's own figures; an unfilled lock refuses
     "instruments.g9_path_arms",  # G9 path arms: a read shuffle moves every text at chance label share; one text alone and a brain with no percept unit refuse
     "instruments.g9_wiring_freeze",  # G9 A11: a changed line reads as drift, a flat response refuses by name
     "instruments.g9_feed_controls",  # G9 A2/A6/A9/A0-shuf: a twin taught, a reader never trained and a moved return row refuse by name; weights come back

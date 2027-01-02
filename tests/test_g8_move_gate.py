@@ -447,7 +447,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-31: - instruments.g10_selection_s0, _s1 (output limit retired), by import: 432.
     # 2027-01-01: - instruments.sleep_length_arms (no user; A and B), by import: 431.
     # 2027-01-02: - instruments.retention_fresh_block (plan withdrawn), by import: 430.
-    assert len(S._MOVED) == 430 and "claustrum" not in S._MOVED
+    # 2027-01-02 (G9 screen's own tree, on batch 36): + instruments.g9_pilot, by import: 431.
+    assert len(S._MOVED) == 431 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2
