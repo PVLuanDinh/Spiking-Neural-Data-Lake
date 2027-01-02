@@ -8,7 +8,7 @@ Owner: thread "Grow neurons that have memory", with "Mix different kinds of prob
 > **2027-01-02, to points 1, 2 and 4.** `i.S1C0.mixed` joins the kinds, with f64's terms word for word: 52 once, no baseline, no further draw. It has thirty turn texts, not ten: two cues, 24 fillers, four questions. The first 60 epochs hold all thirty, and both judges hold them.
 > Its exam for new words asks twelve fillers that no lesson holds. No judge reads those, so nothing says that a plain unit without a scope would stay silent on them. Here every unit has its own problem's scope, and the never-taught questions are compared too.
 
-With the first line `memory.alif.v1` has no user left and goes by a pull request of its own, by 2027-04-30 as agreed. With the second, one line of `MIXED_TERMS` changes, and one test.
+With the first line `memory.alif.v1` has no user left and goes by a pull request of its own, by 2027-04-30 as agreed. With the second, one line of `MIXED_TERMS` changes, and the two tests that spell the list out.
 
 ## Why not f64, as the practice had it
 Practice on the used seeds 9900 and 9901, batch 37's code, (r)'s pose: one attempt without units, then up to five batches of nine, 480 lessons each. In each cell: passed or not, attempts, units.
