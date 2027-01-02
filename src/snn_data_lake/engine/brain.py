@@ -11099,6 +11099,12 @@ class Brain:
                 op != "bind" or self._g9_population_refused is None,
                 "G9_POOL_REFUSED: no new problem while this start refuses the shared pool",
             )
+            # one refused alone: its refusal is saved, and a crash before the next save would leave this bind row
+            # after it, which closes all learning at the next start
+            _need(
+                op != "bind" or not self._g9_port_mode or not self._g9_waiting(),
+                "multi-problem port: a bind waits while a posed actor is refused",
+            )
             _need(
                 (op == "bind" and pid not in self._g9_actors)
                 or (op != "bind" and pid in self._g9_actors),
