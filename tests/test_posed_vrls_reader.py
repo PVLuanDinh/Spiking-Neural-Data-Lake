@@ -763,8 +763,6 @@ _VRLS_PIN = {
         "PosedActor._effect_read_teach": 1,
         "PosedActor._turn_features": 1,
         "PosedActor.validate_effect": 1,
-        # 2026-12-29, G5 slow quarter: refuses every other code on that pool, no bind
-        "OwnedPartDReader.__init__": 2,
         "_reader_learner": 3,
         "behaviour_digest": 1,
         "posed_source": 1,

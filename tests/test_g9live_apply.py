@@ -252,10 +252,6 @@ LIVE_ONLY_CENSUS = {
         "RELEARN_LIVE",
         "test_relearn_posed::test_the_live_home_refuses",
     ),
-    "_slow_quarter_home": (  # 2026-12-29 (G5): the first live use is Luan's
-        "SLOW_QUARTER_LIVE",
-        "test_slow_quarter::test_the_live_home_refuses_it",
-    ),
     "set_aside": (  # 2026-12-29: a lost problem no longer holds up new ones
         "ASIDE_LIVE",
         "test_set_aside::test_what_is_refused_by_name_writes_nothing",
@@ -264,8 +260,8 @@ LIVE_ONLY_CENSUS = {
 
 
 def test_the_live_predicate_census_is_complete_and_every_red_exists():
-    """B condition 1: src reads `_g9_on_live_home` at exactly 28 call sites in engine/brain.py (the
-    census's 30 lines name the refusals those sites gate), every refusal text exists in src, and
+    """B condition 1: src reads `_g9_on_live_home` at exactly 27 call sites in engine/brain.py (the
+    census's 29 lines name the refusals those sites gate), every refusal text exists in src, and
     every covering red exists as a test function. (growth_loop.py's two reads are pinned in
     test_only_tests_can_switch_the_live_predicate_off.)"""
     import ast
@@ -300,7 +296,8 @@ def test_the_live_predicate_census_is_complete_and_every_red_exists():
     # RE-PIN dated 2026-12-29 (A and B signed 02:28Z, 02:25Z): 28 + `set_aside` = 29.
     # RE-PIN dated 2026-12-29 (needs A+B to sign): 29 + `_slow_quarter_home` = 30.
     # RE-PIN dated 2027-01-02 (needs A+B to sign): 30 - the sleep install's two sites = 28.
-    assert len(calls) == 28, len(calls)
+    # RE-PIN dated 2027-01-02 (needs A+B to sign): 28 - the slow quarter's site = 27.
+    assert len(calls) == 27, len(calls)
     for refusal, red in LIVE_ONLY_CENSUS.values():
         assert f"{refusal}:" in brain_src, refusal
         mod, fn = red.split("::")
