@@ -206,6 +206,53 @@ def unpack_plans(carriers):
             home["schedule"] = unpack_plan(plan)
 
 
+def _bound_plan(factory):
+    """(the bound settings, their lesson plan) of a posed factory; the plan is None when there is none."""
+    bound = factory.get("engine_binding") if type(factory) is dict else None
+    plan = bound.get("schedule") if type(bound) is dict else None
+    if type(plan) is list and all(type(epoch) is list for epoch in plan):
+        return bound, plan
+    return bound, None
+
+
+def share_plan(factory):
+    """Let a factory's plan hold each different lesson once, in place. Nothing edits a plan after the bind, and
+    every list in it is one more object that each run of Python's memory collector walks with all threads
+    halted: a solved problem's plan is 411,201 lists, at most 1,985 with this. Two problems share none
+    (reviewers A and B, 2027-01-02): a wrong edit would reach both."""
+    bound, plan = _bound_plan(factory)
+    if plan is not None:
+        kinds = {}  # repr tells 1, 1.0 and True apart
+        bound["schedule"] = [[kinds.setdefault(repr(x), x) for x in epoch] for epoch in plan]
+
+
+def encode_carriers(carriers):
+    """`_encode_state(carriers)`, with each lesson object of the bound plans encoded once."""
+    from snn_data_lake.readout.interaction_learning import _encode_state
+
+    slim, plans = dict(carriers), {}
+    for pid, carrier in carriers.items():
+        factory = carrier.get("factory") if type(carrier) is dict else None
+        bound, plan = _bound_plan(factory)
+        if plan is not None:
+            plans[pid] = plan
+            slim[pid] = {
+                **carrier,
+                "factory": {**factory, "engine_binding": {**bound, "schedule": None}},
+            }
+    encoded, done = _encode_state(slim), {}
+
+    def once(lesson):
+        if id(lesson) not in done:  # the carriers hold it, so its id is not given out again
+            done[id(lesson)] = _encode_state(lesson)
+        return done[id(lesson)]
+
+    for pid, home in zip(slim, _plan_homes(encoded), strict=True):
+        if pid in plans:
+            home["schedule"] = [[once(x) for x in epoch] for epoch in plans[pid]]
+    return encoded
+
+
 class LearnerRecords:
     """The records of one brain. `encoder` and `audio` identify its two perception encoders (None
     without one)."""

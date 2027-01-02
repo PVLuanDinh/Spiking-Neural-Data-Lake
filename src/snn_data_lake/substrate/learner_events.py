@@ -251,11 +251,11 @@ def _weights_digest(learner):
     carriers = getattr(learner, "_g9_carriers", None)
     if not carriers:
         return _sha(_state_without_counters(learner))
-    from snn_data_lake.readout.interaction_learning import _encode_state
+    from snn_data_lake.engine.learner_records import encode_carriers
 
     kept = _CARRIERS  # read once: another brain's thread may replace it
     if kept[0] is not carriers:
-        _CARRIERS = kept = (carriers, _canonical(_encode_state(carriers)).encode())
+        _CARRIERS = kept = (carriers, _canonical(encode_carriers(carriers)).encode())
     bare, mark = copy.copy(learner), "~the posed carriers~"
     bare._g9_carriers = mark
     before, after = _canonical(_state_without_counters(bare)).split(json.dumps(mark))
