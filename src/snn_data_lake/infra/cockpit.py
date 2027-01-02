@@ -180,7 +180,7 @@ class Acts:
             return self._n
 
     def outdate(self, tid):
-        """A typed stop has run: drop what was pressed before it was typed (up to ticket `tid`), for a HOME among
+        """A typed stop runs now: drop what was pressed before it was typed (up to ticket `tid`), for a HOME among
         it would clear that stop. A queued stop stays."""
         with self._lock:
             old = [e for e in self._q if e[0] <= tid and e[1] != "EMERGENCY_STOP"]
@@ -437,13 +437,13 @@ class Turns:
                         "t": time.time(),
                     }
                 else:
+                    if self.acts is not None and reads_as_stop(brain, text):
+                        self.acts.outdate(feedback[1])
                     refused = []
                     if self._stale(feedback[0]):
                         out, refused = self._respond_without_motion(brain, text)
                     else:
                         out = brain.respond(text, human=True)  # T037a: a person typed this
-                    if self.acts is not None and reads_as_stop(brain, text):
-                        self.acts.outdate(feedback[1])
                     rec = {
                         "reply": out.get("reply", ""),
                         "route": out.get("route", ""),

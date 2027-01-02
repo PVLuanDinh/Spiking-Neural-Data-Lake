@@ -415,3 +415,22 @@ def test_a_stop_typed_after_a_home_was_pressed_outdates_it(brain):
     for _ in range(2):
         _pump_cockpit(brain, turns, acts)
     assert not arm.stopped and acts.result(home)["applied"] is True
+
+
+def test_it_holds_when_the_reply_to_the_typed_stop_fails(brain, monkeypatch):
+    """Reviewer C, 2027-01-02: the stop has run before the reply fails."""
+    from snn_data_lake.engine.learn_daemon import _pump_cockpit
+    from snn_data_lake.infra.cockpit import Turns
+
+    def reason(text):
+        raise RuntimeError("planted: the reply fails")
+
+    monkeypatch.setattr(brain, "reason", reason)
+    acts = Acts()
+    turns = Turns(acts)
+    acts.submit("HOME")
+    typed = turns.submit("stop")
+    for _ in range(2):
+        _pump_cockpit(brain, turns, acts)
+    assert "planted" in turns.result(typed)["error"]
+    assert brain.brain.arm.arm.stopped
