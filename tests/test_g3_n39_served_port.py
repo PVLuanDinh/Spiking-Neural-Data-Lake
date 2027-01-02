@@ -158,7 +158,6 @@ def _spies(monkeypatch):
         "held_output_record",
         "_g9_composite_probe",
         "retire_posed_unit",
-        "consolidate_posed",
     ):
         wrap(Brain, name)
     wrap(gl.CanonicalGrowthAdapter, "trial_open")
@@ -170,7 +169,7 @@ def test_a_served_sitting_on_a_port_copy_carries_train_units_and_judges_only_the
 ):
     """R-B3a/b/e: the served actor joins the ONE population (the TRAIN units are in it at the end,
     and no TRAIN birth row carries an excluding scope); during the whole sitting no other problem's
-    items, held reads, held_out records, composite probes, trials, retires or consolidations run;
+    items, held reads, held_out records, composite probes, trials or retires run;
     the receipt says the port was on and names the actors the judge skipped."""
     from snn_data_lake.engine.brain import Brain
 
@@ -199,9 +198,7 @@ def test_a_served_sitting_on_a_port_copy_carries_train_units_and_judges_only_the
     assert len(out) == len(script)
     assert seen_pop and set(train_units) <= set(seen_pop[-1])  # carry: the TRAIN units are read
     others = [c for c in calls if c[1] not in (_gen_id(), None)]
-    assert others == [] and not [
-        c for c in calls if c[0] in ("trial_open", "retire_posed_unit", "consolidate_posed")
-    ]
+    assert others == [] and not [c for c in calls if c[0] in ("trial_open", "retire_posed_unit")]
     assert receipt["multi_problem_port"] is True
     assert receipt["judge_skipped"] == ["ii.xor"]
     assert receipt["not_retention"] == ["ii.xor"]  # F5 lift: R-F5-EXAM label

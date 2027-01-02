@@ -1,5 +1,12 @@
 # The word index: a read works out only the units whose words are present (row G11, r1, 2026-12-29)
 
+**REMOVED, agreed by A and B 2027-01-01: at 2,520 units it saves nothing in the one large brain we have.** In the finished brain with 25 rules (2,520 units, practice, the
+run named in SAVED-CHECK-DESIGN-1228.md section 8), 800 kept questions on all units took 23.5 core-seconds without it and 22.1 with it, on own units 10.7 and 10.7, inside the scatter
+of the runs. It works there as built (210 of 2,520 units looked at). But `kept_latencies` already times each text once for a given set of units, and the 3,200
+kept questions are only 288 different texts. In the stack samples of a whole rule learned there, all timing of units was 4 % of the time: no index can save more.
+The tables below came from a made-up population where every text was new. Should a brain hold many problems with texts of their own, this text and
+its code (8b1983b67, on main since batch 27) are where to start again. The text below is history.
+
 Off by default. `shared_home.teach(words=True)`, and `night_practice(words=True)` through it, sets
 `grown_code.WORD_INDEX` for the process; the start row then says `"words": "index.v1"`. Code: `_lines_needed`, `_word_index`,
 `_within_reach`, `every_unit` in `growth/grown_code.py`. (P3: owner = thread "Make saved-answer checks
@@ -47,6 +54,16 @@ the port's list of arrivals. Below about 200 units the index saves nothing worth
 
 **Not touched**: `latency`, `latencies`, `_drive`, `_psp`, `segment_psp` and the rest of the capacity table's pinned functions.
 `_latencies` and `kept_latencies` are not in that list.
+
+**Measured again with PR 304 in** (39c65be6b on batch 27, 05:25Z, same script, one cloud run). Its repair stops a read from cutting out the columns of fired units its
+problem doesn't hear, so the index counts for more:
+
+| units | 64 texts on all units | with the index | on own units, with it | full check | with the index | limited check | with the index |
+|---|---|---|---|---|---|---|---|
+| 2,401 | 1.54 s | 0.92 s | 0.60 s | 0.92 s | 0.77 s | 0.32 s | 0.24 s |
+| 9,403 | 4.27 s | 1.68 s | 0.61 s | 1.38 s | 0.98 s | 0.71 s | 0.39 s |
+
+So a read on all units takes 40% less time at 2,401 units and 61% less at 9,403. At 199 units the runs scatter too much to tell.
 
 **Tests** (03:01Z to 03:10Z): all of tests/test_grown_code.py and tests/test_saved_reads.py passed; two whole small growths with and without
 the index ended with equal exams, rows, units and weights.

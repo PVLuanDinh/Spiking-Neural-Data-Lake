@@ -210,9 +210,9 @@ def _margin_line(text) -> bool:
 _EV = "specs/022-unified-brain-arc/evidence/"
 
 # The pre-registrations frozen before the landing, shown by execution (a dated read in its own text), by name
-# (71 evidence files): a commit reference alone is not evidence of a freeze. The 76 of
+# (72 evidence files): a commit reference alone is not evidence of a freeze. The 76 of
 # p1-sample-size-grandfather.md at c9d0c097 less its three R1 reference files outside the evidence directories
-# (NOT_PREREGISTRATIONS) and less g3 and g5 (OWES_AT_FREEZE: never run, or a post-landing Part E). g2 is here: the
+# (NOT_PREREGISTRATIONS) and less g3 (never run, NOT_PREREGISTRATIONS since 2027-01-01). g2 is here: the
 # list calls it DRAFT, but it was executed before the landing (its section 5.1 is a confirmatory read dated
 # 2026-10-07; 6bc97430, 2026-10-03, is history, not a freeze); list section 4 no longer keeps it owing.
 # May shrink only by deleting an entry in the same commit as its file (R-STALE-GRANDFATHER). Regenerate the
@@ -236,6 +236,7 @@ GRANDFATHERED: frozenset[str] = frozenset(
                 "g3-t0-baseline",
                 "g4-wiring-prior",
                 "g5-handoff-repair-2026-10-11",
+                "g5-readout-variants",  # since 2027-01-01: its one draft, Part E, is withdrawn
                 "g6-sleep-durable-memory",
                 "g7-organizing-unit",
                 "g7-unit-label-gate",
@@ -301,10 +302,11 @@ GRANDFATHERED: frozenset[str] = frozenset(
 # commit: past it the file reds R-DEFERRAL-EXPIRED until it carries the section). A forcing date,
 # renewable only by a dated integrator commit giving the reason (each renewal an enforcer-reviewed build, D-74);
 # the gate cannot see who moved a date, review does. g3-growth-loop never ran (every
-# amendment is "PRE-DATA", its A4 says the campaign instrument is ABSENT) and the list file's section 4 keeps it
-# owing (integrator ruling, D-73): a commit subject saying "freeze" is not a freeze. g5-readout-variants was
+# amendment is "PRE-DATA", its A4 says the campaign instrument is ABSENT) and the list file's section 4 kept it
+# owing until 2027-01-01 (integrator ruling, D-73): a commit subject saying "freeze" is not a freeze. g5-readout-variants was
 # frozen before the landing, shown by execution (a dated read in its own text); Parts A-D ran
-# 2026-10-07, but its Part E (drift-surviving relational readout) was added as a DRAFT on 2026-10-27, so the file as a whole is not grandfathered and Part E owes the section when it freezes.
+# 2026-10-07, and its Part E (drift-surviving relational readout), a DRAFT of 2026-10-27, kept it here until 2027-01-01, when Part E was
+# withdrawn, never run; the file moved to GRANDFATHERED and to section 4b of the list file, as g2 did.
 # RENEWAL 2026-11-30 (ARC7 close, owner word "renew"): all four lapsed (g3/g5 on 2026-11-05, aii/p4b on 2026-11-15) and
 # were red unseen because per-part unit 1 never ran S1; the ARC7 closing battery (runner a1057002cd6e) found them. Reason:
 # none of the four rows has frozen or run since, and each section needs measured numbers from a run that has not
@@ -313,19 +315,8 @@ GRANDFATHERED: frozenset[str] = frozenset(
 # one by one, each with its reason below. Closed the same day: g9-item4 (already in NOT_PREREGISTRATIONS), p4b (its
 # `target` line is written), the posed-reader band (a retroactive section, NOT compliant), and the five files under
 # "closed 2026-12-23" in NOT_PREREGISTRATIONS.
-OWES_AT_FREEZE: Mapping[str, str] = {
-    # C16g is sized already, in the AMENDMENTS file; this file's own section, which cites that one, is owed
-    _EV + "g3-growth-loop.md": "2027-02-28",  # was 2026-11-05, 2026-12-31
-    # Part E is a draft and D1's confirmation has not run; after the live-pool look, which waits on batch 6
-    _EV + "g5-readout-variants.md": "2027-02-28",  # was 2026-11-05, 2026-12-31
-    # "PREREG TEXT ONLY, no data" (lines 3-4): its owner freezes it with a section or withdraws it
-    "docs/handoff/phase-b/D4-A22-DRAFT.md": "2027-02-15",
-    # "DRAFT (NOT FROZEN)" (line 1); "Pre-data: no Part D or T2 number exists" (line 5): T2's own row decides its use
-    _EV + "g4-part-d-amendment-DRAFT-1205.md": "2027-02-15",
-    # "Nothing built"; "Power: simulate before any seed claim" (lines 4, 103). G3 proposes closing it, once Luan, whose
-    # ask it came from, has heard why
-    _EV + "g3-newborn-window-DESIGN-1208.md": "2027-01-31",
-}
+# CLOSED 2027-01-01 (A+B): the last row, g3-growth-loop.md, went to NOT_PREREGISTRATIONS; nothing is deferred now.
+OWES_AT_FREEZE: Mapping[str, str] = {}
 # R-MARGIN's closed list (2026-12-21; r1 lens A F1, F3), by name -> how long: the files whose complete section named
 # such a reading with no `margin:` line when the field was built. Each comment says where its margin is, quoting the
 # file; none is this lane's to edit. `executed`: exempt for good (the file ran and is not edited again). `draft`:
@@ -476,6 +467,15 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         _EV + "g3-growth-challengers-DESIGN-1221.md",
         # closed 2026-12-23 (reviewers A and B): each says so in a dated line of its own; none may be run as it stands
         _EV + "f5-feed-gain-v2-DESIGN-1215.md",  # withdrawn, never run
+        # closed 2027-01-01: withdrawn as a registration, never run; its question stays open, its code is off
+        "docs/handoff/phase-b/D4-A22-DRAFT.md",
+        # closed 2026-12-31: withdrawn, never run, not needed now
+        _EV + "g3-newborn-window-DESIGN-1208.md",
+        # closed as a pre-registration 2027-01-01 (A+B), never run; its question is registered in
+        # g3-growth-confirm-PLAN-1223.md
+        _EV + "g3-growth-loop.md",
+        # closed 2027-01-01: withdrawn, never frozen; its control was REFUSED and replaced (g4-t2-cascade), T2 is parked
+        _EV + "g4-part-d-amendment-DRAFT-1205.md",
         # stopped at its dev gate on 50193; its counted run never ran
         _EV + "g3-context-witness-DESIGN-1208.md",
         # withdrawn, never run; its question stays open (G3)

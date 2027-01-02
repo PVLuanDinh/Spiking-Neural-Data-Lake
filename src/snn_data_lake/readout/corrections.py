@@ -14,8 +14,8 @@ One line, the same in the cockpit's chat and at the PC's command line:
 A line that begins with "lesson" teaches a new problem of the owner's own: `readout/own_lessons.py`.
 
 " / " stands between two lines of a text, as in chat. Each line becomes one file in <home>/corrections. `step`
-is the brain's side: it takes the files, oldest first, one text at once, a rule only while the brain sleeps, and
-hands them to `Brain.correct_posed`, `Brain.correct_rule`, `Brain.undo_rule`, `Brain.set_aside` and `lift_void`, the only ways in. What came of each line is
+is the brain's side: it takes the files, oldest first, one text at once, a rule only while the brain sleeps and
+one a call, and hands them to `Brain.correct_posed`, `Brain.correct_rule`, `Brain.undo_rule`, `Brain.set_aside` and `lift_void`, the only ways in. What came of each line is
 one line in told.jsonl, for a person to read. The journal keeps what was changed.
 
 From the phone: the owner says the line in the project chat, and the session on the PC runs the command. The
@@ -43,8 +43,18 @@ from snn_data_lake.substrate import home as _home
 LINE = re.compile(r"[Cc]orrect (\S+): (?:(every )?(.+) = (\S+)|undo)")
 VOID = re.compile(r"[Ll]ift void: (.+)")
 ASIDE = re.compile(r"[Ss]et aside ([^\s:]+)(?:: (.*))?")
+#: meant as one of these lines, but not in its form: no talk either, for its words could move the arm
+MEANT = re.compile(
+    r"(?i)(?:correct|lesson) \S+(?:\s*:.*)?|(?:correct|lesson)\b.* = .*|(?:lift void|set aside [^:]+:).*"
+)
+HOW = (
+    'a correction is "correct <problem>: <text> = <answer>", "every <words> = <answer>" or "undo"; '
+    'after a void end also "lift void: <why>"; a lesson is "lesson gs.t7.own: every <words> = <answer>"'
+)
 #: what the owner has to say with it, so that nobody sets a problem aside without having read `_aside_cost`
 KNOWN = "i know it may stay lost"
+#: and, where the save of an earlier night still has its answers (`Brain._ask_kept_save` says so)
+UNUSED = f"{KNOWN}, and the kept save stays unused"
 #: who said it and how: the row names both
 TEACHERS = ("person:owner by chat", "person:owner by command")
 #: refusals that pass by themselves: the line waits
@@ -69,7 +79,10 @@ def parse(line):
         return (found := own(line)) and {"problem": found[0], "lesson": found[1]}
     if void := VOID.fullmatch(line):
         return {"problem": None, "why": void[1]}
-    if (aside := ASIDE.fullmatch(line)) and (aside[2] or "").lower().rstrip(".") == KNOWN:
+    if (aside := ASIDE.fullmatch(line)) and (aside[2] or "").lower().rstrip(".") in (
+        KNOWN,
+        UNUSED,
+    ):
         return {"problem": aside[1], "aside": True}
     found = LINE.fullmatch(line)
     if found is None:
@@ -105,10 +118,7 @@ def say(line, teacher=TEACHERS[1]):
     if parse(line) is None:
         if aside := ASIDE.fullmatch(" ".join(str(line).split())):
             raise ValueError(_aside_cost(aside[1]))
-        raise ValueError(
-            'a correction is "correct <problem>: <text> = <answer>", "every <words> = <answer>" or "undo"; '
-            'after a void end also "lift void: <why>"; a lesson is "lesson gs.t7.own: every <words> = <answer>"'
-        )
+        raise ValueError(HOW)
     ns = (
         time.time_ns()
     )  # `at` to the nanosecond: it is how `step` knows its own line in the brain's record
@@ -175,8 +185,8 @@ def _lift(brain, held):
     off = " Practice was stopped in this run, so it begins again after my next start."
     return (
         f"done: this home may learn again. I checked {len(right)} solved problems, and each still has every answer "
-        f"it had. What ended void stays ended, and nothing here counts for a measured claim any more."
-        + (off if brain._practice_fault else "")
+        f"it had and passes its exam again. A problem that had begun stays ended, and nothing here counts for a "
+        "measured claim any more." + (off if brain._practice_fault else "")
     )
 
 
@@ -341,8 +351,12 @@ def step(brain):
         if "words" in said:
             waiting.append(lines[-1])
     waits = set()  # problems with a line that waits: a later line about one waits too, so the newest counts last
+    ruled = False  # one rule a call: a full-size one takes over a minute, and the brain ticks in between
     for path, held, said in lines:
-        if said["problem"] in waits or ("words" in said and not brain._asleep):
+        if said["problem"] in waits or ("words" in said and (ruled or not brain._asleep)):
+            waits.add(said["problem"])
+            continue
+        if "new" in said and brain.correct_full():  # the limit never stops an undo
             waits.add(said["problem"])
             continue
         try:
@@ -368,6 +382,7 @@ def step(brain):
             came = (
                 f"an error, look at the journal before saying it again: {type(exc).__name__}: {exc}"
             )
+        ruled = ruled or "words" in said
         settle(path, held, came)
     return told
 
@@ -391,19 +406,24 @@ def _void_chat(brain, message):
 
 def chat(brain, message):
     """The chat's answer to a person's correction line, or None if it is none."""
+    from snn_data_lake.infra.cockpit import reads_as_stop
     from snn_data_lake.readout.own_lessons import correction, spoken
     from snn_data_lake.readout.posed_problem import PosedRefused
 
     said = parse(message)
     if said is None:
-        aside = ASIDE.fullmatch(" ".join(str(message).split()))
-        if aside is None:  # talk
-            return None
+        line = " ".join(str(message).split())
         mine = {
             *(getattr(brain, "_g9_actors", None) or {}),
             *(getattr(brain, "_g9_refused", None) or {}),
         }
-        return _aside_cost(aside[1], brain) if aside[1] in mine else None
+        if (aside := ASIDE.fullmatch(line)) and aside[1] in mine:
+            return _aside_cost(aside[1], brain)
+        if MEANT.fullmatch(line) is None:  # talk
+            return None
+        if reads_as_stop(brain, line):
+            return None  # a stop is always obeyed
+        return f"not changed: I could not read this line, so I did nothing. Say it again: {HOW}"
     if "why" in said:
         return _void_chat(brain, message)
     if "lesson" in said:
@@ -437,7 +457,11 @@ def chat(brain, message):
             return f"not changed: {spoken(brain, said['problem'], str(exc))}"
         texts = None
     name = say(message, TEACHERS[0]).name
-    return step(brain).get(name) or (
+    came = step(brain).get(name)
+    full = "new" in said and brain.correct_full()  # the limit never stops an undo
+    if came is None and full and (brain._asleep or "words" not in said):
+        came = "Corrections wrote all they may for this night. It waits, and I will try it when my next night begins."
+    return came or (
         f"This would change {len(texts)} saved answers of {said['problem']} from {old}. I will try it on a copy when I "
         f"sleep. If that is too many, say: correct {said['problem']}: undo"
         if texts

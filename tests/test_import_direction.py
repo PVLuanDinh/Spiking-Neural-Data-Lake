@@ -163,9 +163,13 @@ def test_allowlist_is_exact_and_pins_the_design_inventory():
     assert {k: len(v) for k, v in sites.items()} == allow, sorted(set(sites) ^ set(allow))
     # 2026-12-22 (landing batch 4: PR 93's and PR 102's lines both in): measured on the merged tree.
     # 2026-12-23 (landing batch 6): _pd_reader_learner folded into _reader_learner, 16 -> 15.
-    assert sum(allow.values()) == 15
-    assert len({k[0] for k in allow}) == 6
-    assert len({k[1] for k in allow}) == 4
+    # COMMIT 8, 2026-12-31 (the Part D reader parts moved to readout/part_d; engine.brain,
+    # growth.feed_readout and readout.posed_problem re-pointed) retired its four pairs (1 + 2 + 4
+    # + 4 = 11 statements): now 4 statements in 3 files across 3 pairs reaching 2 instruments
+    # modules.
+    assert sum(allow.values()) == 4
+    assert len({k[0] for k in allow}) == 3
+    assert len({k[1] for k in allow}) == 2
     assert import_manifest.direction_reds(sites, allow) == []
     # A NEW engine-to-instruments import reds: an allow-list with the entry trimmed must
     # fire DIRECTION-NEW naming the pair. An entry whose import has gone reds as STALE --
@@ -209,16 +213,14 @@ def test_package_root_import_pins_the_package_itself(tmp_path):
 def test_statistic_home_imports_no_instruments_module():
     """GAP7 commit 2: infra/paired_statistic, the statistic's new home, imports NO instruments
     module, and growth/feed_readout (its former engine-side importer) holds no paired_contrast
-    import; its one instruments pair is the disclosed PD_POOL_CONFIG read (retires with commit 8).
+    import, and since commit 8 (2026-12-31) no instruments import at all.
 
     RED on base: the pair ("growth.feed_readout", "instruments.paired_contrast") is on the tree
     (module top), so the scanner finds it and this fails -- the move is exactly what removes it.
     """
     sites = import_manifest.direction_sites()
     home = sorted(k for k in sites if k[0] == "growth.feed_readout")
-    # the paired_contrast pair is gone; the one pair left is the disclosed PD_POOL_CONFIG read
-    # (ENGINE_INSTRUMENTS_ALLOWLIST, landing batch PR 89 2026-12-15; retires with commit 8)
-    assert home == [("growth.feed_readout", "instruments.g5_readout_cells")], (home, sites)
+    assert home == [], (home, sites)
     from snn_data_lake.infra import paired_statistic
 
     with open(paired_statistic.__file__, encoding="utf-8") as handle:

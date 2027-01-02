@@ -145,8 +145,6 @@ from snn_data_lake.faculties.vsa_reasoning import (
     D,
     bind,
     bundle,
-    cleanup,
-    coincidence_many,
     draw,
     hv,
     sim,
@@ -154,39 +152,49 @@ from snn_data_lake.faculties.vsa_reasoning import (
 
 
 class _RowStore:
-    """Append-only float32 row buffer with capacity doubling. Two users: the episode traces, and
-    each slot's filler codebook.
+    """Append-only store of spike codes, one BIT per line (up = 1), with capacity doubling. Two users:
+    the episode traces, and each slot's filler codebook.
 
-    Both are append-only and never evicted, so rows sit in INSERTION order and `view()` hands back
-    the filled prefix in that order -- which is what makes a fused argmax break ties on the
-    first-stored row, exactly as `max()` and a stable sort do over the scalar counter.
+    A code of D=512 spikes is 64 bytes here. Until 2027-01-02 each was also kept as a Python list, as a
+    float32 row and in `hv`'s cache, about 20 KB an episode, and nothing drops an episode while the
+    brain is awake. The counts are the same integers as `coincidence`'s.
 
-    It appends rather than rebuilding on purpose. The `when` codebook gains one row per episode
-    (`engine/brain.Brain._w8_tick` fills that slot with `str(self._wake_ticks)`, always novel), so
-    rebuilding the matrix per write would be O(rows*D) per write -- reintroducing the very per-tick
-    cost this replaces. (Cited as `brain.py:1680` until 2026-08-04, which had drifted onto an
-    interval-timing comment; named by SYMBOL now.)
+    Both are append-only and never evicted, so rows sit in INSERTION order -- which is what makes an
+    argmax break ties on the first-stored row, exactly as `max()` and a stable sort do over the scalar
+    counter. It appends rather than rebuilding on purpose: the `when` codebook gains one row per episode
+    (`engine/brain.Brain._w8_tick` fills that slot with `str(self._wake_ticks)`, always novel).
     """
 
     __slots__ = ("_buf", "_n")
 
     def __init__(self, width, capacity=64):
-        self._buf = np.zeros((capacity, width), dtype=np.float32)
+        self._buf = np.zeros((capacity, width // 64), dtype=np.uint64)
         self._n = 0
 
     def __len__(self):
         return self._n
 
-    def add(self, vec):
-        if self._n == self._buf.shape[0]:
-            bigger = np.zeros((2 * self._buf.shape[0], self._buf.shape[1]), dtype=np.float32)
+    def add(self, code):
+        if self._n == len(self._buf):
+            bigger = np.zeros((2 * self._n, self._buf.shape[1]), dtype=np.uint64)
             bigger[: self._n] = self._buf
             self._buf = bigger
-        self._buf[self._n] = vec
+        self._buf[self._n] = _pack(code)
         self._n += 1
 
-    def view(self):
-        return self._buf[: self._n]
+    def code(self, i):
+        """Row i as the list of +1/-1 spikes that was added."""
+        ups = np.unpackbits(self._buf[i].view(np.uint8)).astype(np.int8)
+        return (2 * ups - 1).tolist()
+
+    def counts(self, code):
+        """Spike coincidence of `code` with every row: the lines that do not differ."""
+        differ = np.bitwise_count(self._buf[: self._n] ^ _pack(code))
+        return D - differ.sum(axis=1, dtype=np.int16)
+
+
+def _pack(code):
+    return np.packbits(np.asarray(code) > 0).view(np.uint64)
 
 
 # The developer-defined role slots (HONEST: these are hand-specified, not induced). An episode dict
@@ -303,13 +311,8 @@ class EpisodicRecall:
         # 6/6 split, so this gate is a correctness fix, not a knob.
         self.schema_consensus = float(schema_consensus)
         self._role = {}  # slot -> role spike code (fixed, crc32-seeded)
-        self._codebook = {}  # slot -> {value_str: filler spike code}
-        self._episodes = []  # list of {"key": crc32, "trace": spike code, "S": n bindings}
-        # Row-major mirrors of the two things retrieval scans, so a whole scan is one GEMV instead of
-        # one Python loop per stored item per wake tick. They are mirrors, never the source of truth:
-        # _episodes and _codebook stay authoritative, and each mirror is appended at the SINGLE site
-        # that appends to its source (encode for traces, _filler_code for fillers) so they cannot
-        # desync.
+        self._codebook = {}  # slot -> {value_str: its row in _book_rows}
+        self._episodes = []  # list of {"key": crc32, "S": n bindings}, parallel to _trace_rows
         self._trace_rows = _RowStore(D)
         self._book_rows = {}  # slot -> _RowStore of filler codes, in codebook insertion order
         self._book_labels = {}  # slot -> [value_str], parallel to _book_rows
@@ -338,7 +341,7 @@ class EpisodicRecall:
         non-member is zero-mean noise -- floor 0.0 -- and the signal is that episode's own E(S).
         Per-episode, so a 12-slot episode and a 3-slot episode in the same store are each judged at
         their own capacity."""
-        return _analytic_thresh(0.0, _superposition_margin(self._slots_of(ep)), len(ep["trace"]))
+        return _analytic_thresh(0.0, _superposition_margin(self._slots_of(ep)), D)
 
     def _gist_thresh(self, fam):
         """Schema threshold for ONE family prototype. The floor here is NOT the raw noise floor: a
@@ -354,7 +357,7 @@ class EpisodicRecall:
         m = len(fam)
         n_slots = max(self._slots_of(ep) for ep in fam)
         floor = _superposition_margin(n_slots) * _superposition_margin(m)
-        return _analytic_thresh(floor, _prototype_margin(m, n_slots), len(fam[0]["trace"]))
+        return _analytic_thresh(floor, _prototype_margin(m, n_slots), D)
 
     def __len__(self):
         return len(self._episodes)
@@ -374,21 +377,22 @@ class EpisodicRecall:
         return value if isinstance(value, str) else repr(value)
 
     def _filler_code(self, slot, value, register=False):
-        """Atomic spike code for one (slot, value) filler. crc32-seeded via hv -> deterministic and
+        """Atomic spike code for one (slot, value) filler. crc32-seeded -> deterministic and
         independent of insertion order. When register=True the value is added to the slot codebook so
         cleanup can later NAME it; cue-building uses register=False so a novel cue value stays out of
         the vocabulary (and honestly retrieves at low confidence)."""
         self._ensure_slot(slot)
         vs = self._valstr(value)
-        code = hv(f"FILLER|{slot}|{vs}")
-        if register and vs not in self._codebook[slot]:
-            # SINGLE codebook append site -> the only place the mirror can fall behind. Guarded on
-            # absence because the original assignment was an idempotent overwrite (hv is
-            # deterministic, so re-registering a value rewrites the identical code) and appending a
-            # duplicate row would break the label<->row correspondence.
-            self._codebook[slot][vs] = code
-            self._book_rows[slot].add(code)
+        row = self._codebook[slot].get(vs)
+        if row is not None:
+            return self._book_rows[slot].code(row)
+        # not `hv`: its cache would keep the code of every `when` for good
+        code = draw(f"FILLER|{slot}|{vs}").tolist()
+        if register:
+            row = len(self._book_rows[slot])
             self._book_labels[slot].append(vs)
+            self._book_rows[slot].add(code)
+            self._codebook[slot][vs] = row  # last: another thread may read meanwhile
         return code
 
     # ---- encoding ---------------------------------------------------------------------
@@ -424,8 +428,8 @@ class EpisodicRecall:
         # same predicate _trace bundles on -- the count of role-filler bindings actually superposed
         n_slots = sum(1 for v in episode.values() if v is not None)
         key = self._episode_key(episode)
-        self._episodes.append({"key": key, "trace": trace, "S": n_slots})
-        self._trace_rows.add(trace)  # mirror; single append site, same order as _episodes
+        self._episodes.append({"key": key, "S": n_slots})
+        self._trace_rows.add(trace)  # single append site, same order as _episodes
         return key
 
     def to_reload(self, episodes, last, places=(), moods=(), valued=(), block=1024):
@@ -507,14 +511,20 @@ class EpisodicRecall:
         Returns the top-k [(episode_record, sim)] most coincident, most-similar first."""
         if not self._episodes:
             return []
-        # One GEMV over the trace mirror, replacing one Python coincidence loop per stored episode
-        # per call. This was measured at 35.3% of the live wake tick on its own.
-        # Tie-identical to the sort it replaces: counts are integers held exactly in float32, and
-        # argsort(-counts, kind="stable") ranks equal counts by insertion order, which is what a
-        # stable sort(key=..., reverse=True) did. NOT argsort(counts)[::-1] -- that reverses ties too.
-        counts = coincidence_many(cue_trace, self._trace_rows.view())
+        # One pass over the packed traces. Equal counts rank by insertion order, as in a stable
+        # sort(key=..., reverse=True). NOT argsort(counts)[::-1] -- that reverses ties too.
+        counts = self._trace_rows.counts(cue_trace)
         order = np.argsort(-counts, kind="stable")[:k]
-        return [(self._episodes[int(i)], (2.0 * float(counts[i]) - D) / D) for i in order]
+        return [(self._record(int(i)), (2.0 * float(counts[i]) - D) / D) for i in order]
+
+    def _record(self, i):
+        return {**self._episodes[i], "trace": self._trace_rows.code(i)}
+
+    def _clean_up(self, code, slot):
+        """`cleanup` against one slot's codebook: (label, similarity), the first stored of equals."""
+        counts = self._book_rows[slot].counts(code)
+        i = int(np.argmax(counts))
+        return self._book_labels[slot][i], (2.0 * float(counts[i]) - D) / D
 
     def _reconstruct(self, trace):
         """UNBIND every role from a trace and CLEAN UP to the nearest filler -> full slot dict, plus
@@ -522,16 +532,11 @@ class EpisodicRecall:
         recovered from the STORED trace, not from the cue."""
         recon, conf = {}, {}
         for slot, role in self._role.items():
-            book = self._codebook.get(slot)
-            if not book:
+            if not self._codebook.get(slot):
                 continue  # nothing ever stored in this slot -> cannot name it
-            # bind is self-inverse -> this unbinds. One GEMV per slot over that slot's codebook
-            # mirror, replacing cleanup()'s Python max() over every stored filler: measured 29.9% of
-            # the live wake tick. argmax takes the first maximum, exactly as max() does.
-            counts = coincidence_many(bind(trace, role), self._book_rows[slot].view())
-            i = int(np.argmax(counts))
-            recon[slot] = self._book_labels[slot][i]
-            conf[slot] = round((2.0 * float(counts[i]) - D) / D, 3)
+            # bind is self-inverse -> this unbinds
+            recon[slot], c = self._clean_up(bind(trace, role), slot)
+            conf[slot] = round(c, 3)
         return recon, conf
 
     def complete(self, partial_cue, cue_trace=None):
@@ -598,14 +603,15 @@ class EpisodicRecall:
         thresh = self._gist_thresh(fam)  # derived from this family's size and slot load
         schema, margins = {}, {}
         for slot, role in self._role.items():
-            book = self._codebook.get(slot)
-            if not book:
+            if not self._codebook.get(slot):
                 continue
-            label, s = cleanup(bind(proto, role), book)
+            label, s = self._clean_up(bind(proto, role), slot)
             margins[slot] = round(s, 3)
             if s < thresh:
                 continue  # varies across the family (or absent) -> not part of the schema
-            agree = sum(1 for ep in fam if cleanup(bind(ep["trace"], role), book)[0] == label)
+            agree = sum(
+                1 for ep in fam if self._clean_up(bind(ep["trace"], role), slot)[0] == label
+            )
             if agree >= self.schema_consensus * len(fam):
                 schema[slot] = label
         return schema, margins
@@ -633,7 +639,7 @@ class EpisodicRecall:
         if not grounded:
             return [], 0, 0  # nothing in this situation was ever observed -> no family, honestly
         scored = []
-        for ep in self._episodes:
+        for ep in map(self._record, range(len(self._episodes))):
             thresh = self._family_thresh(ep)  # derived from THIS episode's slot load and code width
             agree = sum(
                 1 for s, code in grounded if sim(bind(ep["trace"], self._role[s]), code) >= thresh

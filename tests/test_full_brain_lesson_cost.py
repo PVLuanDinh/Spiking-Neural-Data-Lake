@@ -84,8 +84,16 @@ def test_the_door_reads_a_lesson_text_once_and_a_replay_still_checks_it(monkeypa
         assert _sources() == rows and brain._r2_fault is None  # before the append
         with pytest.raises(pp.PosedRefused, match="READER_CODE_PERCEPT"):  # a replay's own way in
             actor.effect(lessons[0], event_id="a replay")
-        with pytest.raises(pp.PosedRefused, match="READER_CODE_PERCEPT"):  # and a held question's
-            actor.read_held([[text, role, None] for text, role, _ in lessons[0]["turns"]])
+
+        def silent(self, stimulus):
+            raise ValueError("EVENT_CODE: planted")
+
+        before = actor.state_dict()
+        with monkeypatch.context() as m:  # a held question is refused by name on its one reading
+            m.setattr(type(actor.reader.learner), "encode", silent)
+            with pytest.raises(pp.PosedRefused, match="READER_CODE_PERCEPT"):
+                actor.read_held([[text, role, None] for text, role, _ in lessons[0]["turns"]])
+        assert actor.state_dict() == before
 
 
 def _born(uid):

@@ -38,7 +38,8 @@ real perception tier grows other units, some drawn -1.
   finding (placement's position fields gained a reader), never a re-pin.
 - Red (B): a neuter whose signs are forced to a value OTHER than the drawn one (each drawn sign
   flipped; the platform-neutral form of "forced to 1", which equals the draw on linux) moves
-  keys, i.e. reproduces the false "live reader" on every platform.
+  keys, i.e. reproduces the false "live reader" on every platform. REMOVED 2027-01-02 with T4's sign
+  draw (the only reader of the sign): nothing reads a grown percept unit's sign any more.
 """
 
 from __future__ import annotations
@@ -47,8 +48,6 @@ import pytest
 
 from snn_data_lake.substrate.home import throwaway_home
 
-#: (drawn signs, signs handed to the engine) for every `place` call in the neuter_flip_sign arm
-FLIP_DRAWS = []
 TICKS = 300  # >= 1 engine refit at the default cadence (measured: grown_units > 0 at seeds 0-2)
 
 
@@ -77,19 +76,9 @@ def _run(arm):
 
     real_place, real_labeled = placement.place, placement.place_labeled
     try:
-        if arm in ("neuter_place", "neuter_flip_sign"):
+        if arm == "neuter_place":
             placement.place = _neuter_place(real_place)  # keeps each drawn sign (2026-12-11)
             placement.place_labeled = _neuter_place_labeled(real_labeled)
-        if arm == "neuter_flip_sign":  # B's red: every sign forced to the one NOT drawn
-            kept = placement.place
-
-            def flipped(n_units, seed=0, region="cortex"):
-                drawn = kept(n_units, seed, region)
-                out = [(d, lay, -int(sign)) for d, lay, sign in drawn]
-                FLIP_DRAWS.append(([p[2] for p in drawn], [p[2] for p in out]))
-                return out
-
-            placement.place = flipped
         with throwaway_home():
             b = make_brain(seed=0, persist=False)
             if b.neuro is None:
@@ -177,26 +166,3 @@ def test_placement_is_write_only_on_the_live_path():
         "the growth->placement wire (evidence/s1-placement-null.md) and move the growth-coverage "
         "pin with a measured charge beside it."
     )
-
-
-def test_a_neuter_with_signs_forced_off_the_draw_reads_as_a_live_reader(monkeypatch):
-    """B's red (2026-12-11): the old neuter forced sign = 1; it equals the draw on linux seed 0 (all
-    +1), so the platform-neutral form flips every drawn sign. T4 reads the sign, so keys move: the
-    false "live reader" the forced sign produced on win32, reproduced here on every platform.
-    DATED 2026-12-12 (FINDING T4-ORACLE, A+B): the T4 sign draw is dormant by default; this red's
-    premise is that T4 reads the sign, so it switches T4 on for the test only."""
-    from snn_data_lake.growth import neurogenesis_engine as _ne
-
-    monkeypatch.setattr(_ne, "T4_SIGN_LIVE", True)
-    live, _, placed = _run("live")
-    FLIP_DRAWS.clear()
-    flip, _, placed_f = _run("neuter_flip_sign")
-    # 2026-12-11 win32 fix: the flip moves growth itself (another unit can survive, whose flipped
-    # sign equals live's drawn one: win32 seed 0 read [1] vs [1]), so the sign RECORD is no proof.
-    # What is asserted: every draw that reached the engine (through `place` or `place_labeled`,
-    # which draws through the module `place`) was flipped, and at least one unit was drawn.
-    assert sum(len(d) for d, _ in FLIP_DRAWS) > 0, "the flip never reached a draw"
-    assert all(o == [-x for x in d] for d, o in FLIP_DRAWS), FLIP_DRAWS
-    assert placed_f and all(p[:2] == (0.2, "Layer 2") for p in placed_f)
-    moved = _diff(live, flip, {"snap.t"})
-    assert "state.grown_units" in moved or any("readout_charge" in k for k in moved), moved

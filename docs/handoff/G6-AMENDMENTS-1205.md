@@ -74,6 +74,13 @@ overlay), so they are NOT in the staged arm below and add nothing to its cost.
     is answered with carry; such a brain is refused by name. It is deliberately not added here.
   - The list is re-read again after the pinned P-DP dev read and before the counted read, whatever the date.
 
+- **The date lapses on purpose, dated 2027-01-01 (pre-data; reviewers A and B: yes, jointly):** `LEFT_OUT_EXPIRES`
+  stays 2027-02-28 and gets no new date. From 2027-03-01 the arm "eligible and judged" refuses, and that refusal is
+  MEANT: nobody repairs it with a new date. The arm runs only in the deciding read, which waits for G3's solved
+  population, and a later date would let it run on the reading of 2026-12-26. Before part (b)'s pin the G6 thread
+  reads the list again on the code to be pinned (every population, its reason, any new one), A and B sign it, and the
+  new date goes in with that pin. No battery turns red: the three tests that call the arm pass their own day.
+
 - **The owed chat-answer trace, dated 2026-12-24 (pre-data; scratch brains at 9c66f93b5, no G6 seed; reviewer B's
   edits folded):** no left-out population moved when every answer changed. By reading, the interaction learner's
   answer goes to the reply text and to `Brain._route_pending` (one pending interpretation, used by the next typed

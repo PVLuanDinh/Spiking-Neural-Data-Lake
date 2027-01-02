@@ -72,7 +72,7 @@ def test_the_engine_reads_some_texts_and_the_whole_fourth_exam(brain, ends, monk
 
     def exam(self, actor, texts, again):
         held, seen = actor.read_held, []
-        actor.read_held = lambda t: seen.append(t[0][0]) or held(t)
+        actor.read_held = lambda t, **kw: seen.append(t[0][0]) or held(t, **kw)
         said = real(self, actor, texts, again)
         del actor.read_held
         drawn.add(tuple(again))
@@ -117,7 +117,7 @@ def test_a_full_memory_is_a_machine_fault(brain, ends, monkeypatch):
     assert row["cause"] == sh.MACHINE_FAULT
 
 
-@pytest.mark.parametrize("why", ["CAPTURE", "SLEPT", "TEXT"])
+@pytest.mark.parametrize("why", ["CAPTURE", "TEXT"])
 def test_a_refusal_leaves_the_exam_to_the_engine(brain, ends, monkeypatch, why):
     real = mb.answers
 
@@ -125,8 +125,6 @@ def test_a_refusal_leaves_the_exam_to_the_engine(brain, ends, monkeypatch, why):
         with monkeypatch.context() as m:
             if why == "CAPTURE":
                 m.setattr(actor, "_g10_routing_capture", [])
-            elif why == "SLEPT":
-                m.setitem(actor.factory, "installed", {})
             else:
                 forward = mb.forward
                 m.setattr(mb, "forward", lambda b: forward(b) & False)

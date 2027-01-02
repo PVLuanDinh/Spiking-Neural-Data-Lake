@@ -245,3 +245,7 @@ and solved, with another problem taught beside them, and after a recorded refusa
 from before new return weights, with another problem taught after them; a
 problem solved with a given set, and one whose units were given; a kept set without its solve row; a combined problem
 that a night was still teaching.
+
+**Dated line 2027-01-02: `RELEARN_INSTALLED` is gone from the table above.** The sleep install left the code (reviewers
+A and B, 2027-01-01). A home that holds its row no longer opens for learning (`POSED_INSTALL_RETIRED`), so a relearning
+can't meet one.

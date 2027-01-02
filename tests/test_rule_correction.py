@@ -437,3 +437,87 @@ def test_a_corrected_rule_can_be_taken_back_exactly_until_something_else_changed
     for k, answer in enumerate(before):
         if actor.read_held(saved[k]) != answer:
             assert brain.correct_posed(PID, saved[k], answer, **WHO)["op"] == "correct"
+
+
+def test_a_line_that_misses_the_form_never_moves_the_arm(awake):
+    """E and F on PR 342: "lesson home" was read as talk and closed the gripper."""
+    arm = awake.brain.arm.arm
+    arm.apply("HOME", deliberate=True)
+    before = arm.state()["theta_deg"]
+    for line in (
+        "lesson home",
+        "lesson home: every go home = HOME",
+        "Correct c1d: open the gripper",
+        "correct c1d : go home = HOME",
+        "lift void open gripper",
+        "set aside c9 now: go home",
+        "correct c1d every go home = HOME",
+        "lesson gs.t7.own every go home = HOME",
+        "correct: c1d go home = HOME",
+    ):
+        out = awake.respond(line, human=True)
+        assert out["route"] == "correction" and "did nothing" in out["reply"], line
+    assert arm.state()["theta_deg"] == before and not list(corrections.folder().glob("*.json"))
+    for line in ("correct, go home", "the lesson is over"):  # talk
+        assert corrections.chat(awake, line) is None
+    for line in (
+        "correct c1d: emergency stop",
+        "correct c1d: estop now",
+        "lesson estop",
+        "set aside c9: stop_now",
+    ):
+        try:
+            awake.respond(line, human=True)
+            assert arm.stopped, line
+        finally:
+            arm.apply("HOME", deliberate=True)
+
+
+def test_over_the_nights_write_limit_corrections_wait_and_an_undo_does_not(awake, monkeypatch):
+    brain, before, size = awake, _answers(awake, PID), awake._lake_bytes
+    text = brain._g9_actors[PID].saved_episodes()[0][-1][0]
+    monkeypatch.setattr(brain, "_asleep", True)
+    monkeypatch.setattr(brain, "_correct_bytes", 0)
+    assert "corrections" not in brain.state()
+    lake = size()
+    corrections.say(f"correct {PID}: every {' '.join(RULE)} = {_new(brain)}")
+    assert next(iter(corrections.step(brain).values())).startswith("done: 8 saved answers")
+    # its journal row, and the copy its undo needs, which the next save writes
+    wrote = brain._correct_bytes
+    undo = brain._g9_actors[PID].factory["rule_undo"]["learner"]
+    assert size() > lake and wrote == size() - lake + len(undo)
+    changed = _answers(brain, PID)
+    monkeypatch.setattr(type(brain), "CORRECT_NIGHT_BYTES", wrote)
+    assert brain.state()["corrections"] == {"night_bytes": wrote, "waits": True}
+    with monkeypatch.context() as m:  # an undo can wait too, but never for the limit
+        m.setattr(brain, "_practising", True)
+        reply = brain.respond(f"correct {PID}: undo", human=True)["reply"]
+        assert "it waits" in reply and "this night" not in reply
+    assert next(iter(corrections.step(brain).values())).startswith("done: ")
+    assert _answers(brain, PID) == before != changed and brain._correct_bytes > wrote
+    line = f"correct {PID}: {text} = {FLIP[before[0]]}"
+    assert "all they may for this night" in brain.respond(line, human=True)["reply"]
+    lake = size()
+    assert corrections.step(brain) == {} and size() == lake and _answers(brain, PID) == before
+    # the next night begins: the count starts again, and the line is taken
+    monkeypatch.setattr(brain, "_was_asleep", False)
+    monkeypatch.setattr(brain.clock, "consolidation_gate", lambda: True)
+    brain.tick()
+    assert brain._correct_bytes == 0
+    assert next(iter(corrections.step(brain).values())).startswith("done: ")
+    brain.respond(f"correct {PID}: {text} = {before[0]}", human=True)
+
+
+def test_one_rule_a_call_so_that_the_brain_ticks_between_two(awake, monkeypatch):
+    brain, before = awake, _answers(awake, PID)
+    new = _new(brain)
+    monkeypatch.setattr(brain, "_asleep", True)
+    monkeypatch.setattr(brain, "_correct_bytes", 0)
+    first = corrections.say(f"correct {PID}: every {' '.join(RULE)} = {new}")
+    second = corrections.say(f"correct {PID}: every {' '.join(RULE)} = {new}")
+    unknown = corrections.say("correct c9x: every awl bun = GOAL")
+    assert set(corrections.step(brain)) == {first.name}
+    assert _answers(brain, PID) != before and second.exists() and unknown.exists()
+    told = corrections.step(brain)
+    assert set(told) == {second.name} and told[second.name].startswith("not changed: ")
+    assert "no such posed actor" in corrections.step(brain)[unknown.name]

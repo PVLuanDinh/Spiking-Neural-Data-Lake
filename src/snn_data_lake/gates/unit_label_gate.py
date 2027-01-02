@@ -406,10 +406,7 @@ GROWN_SEGMENTS = {
         "snn_data_lake/growth/ng_snn.py",
         "NGSNN.W rows, adopted by NeurogenesisSelfImprove._refit through the one grower's admission",
         "G3/T111",
-        (
-            "snn_data_lake/growth/grower.py::label_percept",
-            "snn_data_lake/growth/grower.py::migrate_legacy_percept",
-        ),
+        (),
         # one-grower T3: the percept admission spends its ticket first, then journals and installs
         "snn_data_lake/growth/grower.py::admit_percept",
     ),
@@ -428,8 +425,7 @@ GROWN_SEGMENTS = {
 KNOWN_UNGATED_CREATION_SITES = {
     "snn_data_lake/growth/neurogenesis_engine.py::NeurogenesisSelfImprove._restore_growth_state": (
         "G3/T111",
-        "re-derives placement for a blob that predates placement (no ledger, or migrated legacy "
-        "units, whose birth placement is absent by rule); a ledger-bound restore of born units takes "
+        "re-derives placement for a blob that predates placement (no ledger); a ledger-bound restore of born units takes "
         "each placement from its birth row (one-grower T2)",
     ),
 }
@@ -460,24 +456,7 @@ CANDIDATE_COMPUTATION = {
 }
 
 #: Dated, shrink-only debt (record r2/r3): owner, what it is, the date past which the gate reds.
-KNOWN_PROVISIONAL = {
-    "snn_data_lake/growth/grower.py::label_percept": (
-        "G4 Part B",
-        "percept units are placed at the G7 D6 FIXTURE site at the ADOPTED density (2026-12-05, "
-        "placement.DENSITY_ASSUMED_PER_MM2, assumed, not measured; G4 Part B ended REFUSED), marked "
-        "in every birth row; still provisional: the site and centre, and no reader of their map "
-        "position or region is allowed until the owner's yes to a live read. The density trigger "
-        "of the 2026-12-05 dated line FIRED, so no runtime growth stop applies; on this date the "
-        "battery reds until the site's source is settled or the row is re-dated",
-        "2027-01-31",
-    ),
-    "snn_data_lake/growth/grower.py::migrate_legacy_percept": (
-        "one-grower T2",
-        "the one-time migration of pre-ledger percept growth (owner's go + lake backup first); "
-        "removed once the operator's lake has migrated (re-dated 2026-12-23, A+B: it needs the first live restart)",
-        "2027-01-31",
-    ),
-}
+KNOWN_PROVISIONAL = {}
 
 #: THE SCOPE RULE (lead ruling 23, 2026-10-04): P4d's "grown unit" is a unit grown on the ENGINE'S
 #: GROWTH PATH. Row growth elsewhere (readout layers, reasoning learners) is out of this gate's scope --
@@ -502,9 +481,7 @@ SCAN_FALSE_POSITIVES = {
 #: Reviewed FALSE POSITIVES of the label-creation scan: a function that calls placement.place /
 #: place_labeled but builds NO unit label (no unit id, no record that reaches an admission). Not debt
 #: (nothing to retire): printed every run; a row whose function stops calling placement reds as stale.
-CREATION_SCAN_FALSE_POSITIVES = {
-    "snn_data_lake/growth/neurogenesis_engine.py::NeurogenesisSelfImprove._final_signs": "A+B 2026-12-15: A -- calls place(n_new, seed=label_percept's seed, region='cortex') and keeps ONLY the sign of each (depth, layer, sign) draw for the answer ladder's solve; no unit id, no record, no cursor or engine RNG touched. B -- the admitted signs still come from label_percept's gated admission and _full_history_solve raises if they differ from these, so no unit enters unlabeled and no map position or region is read (lock 3 untouched)",
-}
+CREATION_SCAN_FALSE_POSITIVES = {}
 
 _GATE_CALLS = frozenset({"require_admissible", "check_admission"})
 
@@ -865,8 +842,7 @@ def model_writer_findings(src_root=None, writers=None):
     ids are written only by the named admission functions. Findings: (a) in the engine module, any
     write of `self._model` / `self._unit_ids` outside `__init__`; (b) anywhere in src, a write of
     `<obj>._model` / `<obj>._unit_ids` with obj not `self`, or of `<...>._model.W` / `.b` /
-    `<...>.grown_model.W` / `.b`, outside the writers; (c) a call of migrate_legacy_percept outside
-    restore_percept. BLIND SPOTS, disclosed: setattr(), aliasing the engine under a name and writing
+    `<...>.grown_model.W` / `.b`, outside the writers. BLIND SPOTS, disclosed: setattr(), aliasing the engine under a name and writing
     `self._model` on it inside another class, and in-place tensor writes (W[i] = ...)."""
     root = _root(src_root)
     writers = (_MODEL_WRITERS | set(REVIEWED_MODEL_WRITES)) if writers is None else writers
@@ -895,20 +871,12 @@ def model_writer_findings(src_root=None, writers=None):
                 elif t.attr in ("W", "b") and isinstance(base, ast.Attribute):
                     if base.attr in ("_model", "grown_model"):
                         hit = t
-            if isinstance(node, ast.Call):
-                fn = node.func
-                name = fn.id if isinstance(fn, ast.Name) else getattr(fn, "attr", None)
-                if name == "migrate_legacy_percept":
-                    hit = node
             if hit is None:
                 continue
             funcs = funcs if funcs is not None else _qualnames(tree)
             enc = _enclosing(funcs, node.lineno)
             key = f"{rel}::{enc[0] if enc else '<module>'}"
-            if isinstance(hit, ast.Call):
-                if key != "snn_data_lake/growth/grower.py::restore_percept":
-                    out.append(f"{key} [legacy migration called outside restore_percept]")
-            elif key in writers:
+            if key in writers:
                 continue
             elif rel == _ENGINE_FILE and key.endswith(".__init__") and hit.attr in _ENGINE_STATE:
                 continue
@@ -937,13 +905,10 @@ KNOWN_LABEL_READERS = {
     "snn_data_lake/instruments/g6_mask_binding.py::_birth_rows": "PR 116 (G6): copies G3 admission's label into the birth rows of G6's PLANTED mask-search population (planted_population, its only caller: tests and self-check); with a ledger it calls Ledger.record_units, i.e. Ledger._birth_row; reads no map site or region for a decision",
     "snn_data_lake/growth/grown_cascade.py::link_distance_um": "the declared distance law (2026-12-05, reviewer D); its one caller, check_wiring, calls it only after both ends pass the MEASURED placement-source check",
     "snn_data_lake/growth/wiring_prior.py::attach_probabilities": "taught grown-segment return wiring; NG-SNN percept units have input rows only and are never wired (design section 2)",
-    "snn_data_lake/growth/wiring_prior.py::check_lateral_density": "PR 123 (G4 Part B-L): refuses a wiring whose placed units are not at the density its kernel was measured at; its two callers are attach_probabilities and g4_part_d.twin_weights (both rows here), and it returns nothing",
+    "snn_data_lake/growth/wiring_prior.py::check_lateral_density": "PR 123 (G4 Part B-L): refuses a wiring whose placed units are not at the density its kernel was measured at; its one caller is attach_probabilities (a row here), and it returns nothing",
     "snn_data_lake/growth/wiring_prior.py::xy": "taught grown-segment return wiring (as above)",
-    "snn_data_lake/instruments/g4_part_d.py::distance_shuffle": "G4 Part D generator: map cell of fixture/G3-runner units for the shuffle; never a percept unit",
-    "snn_data_lake/instruments/g4_part_d.py::twin_weights": "G4 Part D generator: twin wiring weights over fixture/G3-runner units (as attach_probabilities); never a percept unit",
     "snn_data_lake/instruments/g4_part_d.py::planted_world": "G4 T2 fixture: sets the two planted witnesses' laminar depth (position[4]), never a percept unit",
     "snn_data_lake/instruments/g4_part_d.py::shuffle_positions": "G4 T2 POS-SHUFFLED arm: permutes planted witness/decoy fixture positions, never a percept unit",
-    "snn_data_lake/instruments/g9_wiring_freeze.py::_plan": "PR 235 (G9 A8): positions of taught grown-segment units on the arm's own sheet, to draw the links between them; the sheet is at H01's measured density; never a percept unit",
     "snn_data_lake/instruments/g10_shared_weights.py::attribution_reading": "A+B 2026-12-15: A -- reads r['position'] of attribution_row's result rows, the sitting index i of stream_ids(...)[i], not a unit label; B -- no unit's map position, site or region is read, lock 3 untouched (report-only G10 instrument)",
     "snn_data_lake/instruments/g10_shared_weights.py::cumulative_reading": "A+B 2026-12-15: A -- reads r['position'] of cumulative_row/screen result rows, the sitting index i, not a unit label; B -- no unit's map position, site or region is read, lock 3 untouched (report-only G10 instrument)",
     "snn_data_lake/instruments/g10_shared_weights.py::protected_reading": "A+B 2026-12-15: A -- reads r['position'] of protected_row/screen result rows, the sitting index i, not a unit label; B -- no unit's map position, site or region is read, lock 3 untouched (report-only G10 instrument)",

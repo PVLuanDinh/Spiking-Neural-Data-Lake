@@ -41,7 +41,7 @@ def _value_and_ticket(brain, pid, unit):
     import copy
 
     from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, make_admission
-    from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+    from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
     from snn_data_lake.readout.posed_problem import unit_rows
     from snn_data_lake.substrate import home
 
@@ -50,7 +50,7 @@ def _value_and_ticket(brain, pid, unit):
     admission = make_admission(
         site=(0.5 / 14, 1.5 / 4),
         centre_um=(0.0, 0.0),
-        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        density_per_mm2=DENSITY_ASSUMED_PER_MM2,
         seed=9000,
     )
     batch = ledger.next_batch_id()
@@ -580,8 +580,8 @@ def test_a_cold_read_on_a_shared_population_moves_nothing_and_answers_as_with_th
         new = {p: brain.held_output_record(p) for p in ("ii.xor", "ii.twin")}
         assert _pop(brain) == pop and _carriers(brain) == carriers
         with monkeypatch.context() as m:  # the whole port saved and put back, as before
-            m.setattr(GrownReturnPort, "episode_state", GrownReturnPort.state_dict)
-            m.setattr(GrownReturnPort, "load_episode_state", GrownReturnPort.load_state_dict)
+            m.setattr(GrownReturnPort, "episode_copy", GrownReturnPort.state_dict)
+            m.setattr(GrownReturnPort, "put_episode", GrownReturnPort.load_state_dict)
             assert {p: brain.held_output_record(p) for p in new} == new
         assert _pop(brain) == pop and _carriers(brain) == carriers
 

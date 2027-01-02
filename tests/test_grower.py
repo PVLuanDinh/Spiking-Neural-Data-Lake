@@ -112,22 +112,46 @@ _ADDED = {
 # lifelong_units: owner, 2026-12-26 "Switch it off" (the lifelong learner's sleep prune,
 # docs/handoff/G6-AMENDMENTS-1205.md section N). Only that exact step is admitted.
 _CHANGED = {"lifelong_units": ("18cbccfe2", 6, 12)}
+# View keys gone since T0's capture -> (the commit, T0's value). legacy_units: the one-time growth
+# migration and its counter left the code (A+B, 2027-01-02). Admitted only when T0 has this value
+# and the view has no such key.
+_GONE = {"neurogenesis.admission.legacy_units": ("31e97ccd1", 0)}
 _VIEWS = ("state.", "snap.cognition.")
 _CHANGED_KEYS = {f"{view}{k}": v for k, v in _CHANGED.items() for view in _VIEWS}
 _ADDED_KEYS = {f"{view}{k}": v for k, v in _ADDED.items() for view in _VIEWS}
+_GONE_KEYS = {f"{view}{k}": v for k, v in _GONE.items() for view in _VIEWS}
 # Brain modules retired since T0's capture -> the census keys each counted in AT T0 (P2):
 # gates.native_ratchet (owner, 2026-12-02 "Retire the check"; e16e6fbe) was a dormancy-EXEMPT gate.
-_RETIRED = {"snn_data_lake.gates.native_ratchet": ("total", "exempt")}
+# instruments.g10_selection_s0/_s1 (A+B, 2026-12-31, with the output limit): dormancy-EXEMPT.
+# instruments.retention_fresh_block (A+B, 2027-01-01; its plan withdrawn): dormancy-EXEMPT.
+_RETIRED = {
+    "snn_data_lake.gates.native_ratchet": ("total", "exempt"),
+    "snn_data_lake.instruments.g10_selection_s0": ("total", "exempt"),
+    "snn_data_lake.instruments.g10_selection_s1": ("total", "exempt"),
+    "snn_data_lake.instruments.retention_fresh_block": ("total", "exempt"),
+}
 _KEY = "snap.derived.coverage_{}"
 
 
 def _admitted(k, old_view, new_view):
     if k in _CHANGED_KEYS:
         return (old_view.get(k), new_view.get(k)) == _CHANGED_KEYS[k][1:]
+    if k in _GONE_KEYS:
+        return k not in new_view and old_view.get(k) == _GONE_KEYS[k][1]
     if k not in _ADDED_KEYS or k in old_view or k not in new_view:
         return False
     new, idle = new_view[k], _ADDED_KEYS[k][1]
     return isinstance(new, bool) is isinstance(idle, bool) and new == idle  # snapshot floats an int
+
+
+def _without_gone(arm):
+    """T0's arm with the _GONE fields taken out of its `engine_state`, each only at its T0 value."""
+    state = json.loads(json.dumps(arm["engine_state"]))
+    for key, (_, was) in _GONE.items():
+        _, part, field = key.split(".")
+        if (state.get(part) or {}).get(field) == was:  # None: an arm without growth
+            del state[part][field]
+    return {**arm, "engine_state": state}
 
 
 def test_added_view_key_admitted_only_absent_from_t0_and_zero():
@@ -149,6 +173,19 @@ def test_changed_view_key_admitted_only_from_its_t0_value_to_the_declared_one():
         assert not _admitted(k, {}, {k: 12}) and not _admitted(k, {k: 6}, {})
     k = "state.lifelong_retention"
     assert not _admitted(k, {k: 6}, {k: 12})
+
+
+def test_gone_view_key_admitted_only_from_its_t0_value_to_absent():
+    for k in _GONE_KEYS:
+        assert _admitted(k, {k: 0}, {})
+        assert not _admitted(k, {k: 0}, {k: 0}) and not _admitted(k, {k: 1}, {})
+        assert not _admitted(k, {}, {})
+    for was, left in ((0, {}), (1, {"legacy_units": 1})):  # another value stays, and so reds
+        arm = {"engine_state": {"admission": {"legacy_units": was}, "units": 3}}
+        assert _without_gone(arm)["engine_state"] == {"admission": left, "units": 3}
+        assert arm["engine_state"]["admission"] == {"legacy_units": was}
+    off = {"engine_state": {"admission": None}}
+    assert _without_gone(off) == off
 
 
 _needs_t0 = pytest.mark.skipif(
@@ -312,7 +349,16 @@ _DELETED_REACHABLE_BEFORE_1206 = {
 # replaced capture; the new capture already holds their effect (its census equals the live one,
 # 359 / 271 reachable / 88 exempt), so counting them again reds the census. They stay above as the
 # record; the active declarations start empty from the new capture.
-_RECLASSIFIED_REACHABLE_TO_EXEMPT: dict[str, str] = {}
+_RECLASSIFIED_REACHABLE_TO_EXEMPT: dict[str, str] = {
+    # commit 8 (2026-12-31, PR 331, A+B): the engine took its reader parts from two of these
+    # instruments, which reach the other three; the parts are in readout.part_d now and no live path
+    # reaches any of them
+    "g5_part_d_cells": "commit 8 (PR 331): reader parts moved to readout.part_d; EXEMPT row",
+    "g5_readout_cells": "commit 8 (PR 331): reader parts moved to readout.part_d; EXEMPT row",
+    "g5_part_d_adaptors": "commit 8 (PR 331): reader parts moved to readout.part_d; EXEMPT row",
+    "delayed_cue": "commit 8 (PR 331): reader parts moved to readout.part_d; EXEMPT row",
+    "taught_campaign": "commit 8 (PR 331): reader parts moved to readout.part_d; EXEMPT row",
+}
 _RECLASSIFIED_EXEMPT_TO_REACHABLE: dict[str, str] = {
     # combined engine landing 2026-12-21: PR 116's 5bc770d5e retired the EXEMPT row (the G6 sleep
     # bout now reaches it from a live path)
@@ -479,6 +525,7 @@ def test_brain_five_arm_matches_t0(tmp_path):
             for k in t0._diff(n["view"], o["view"], t0.WALL_CLOCK)
             if k not in census and not _admitted(k, o["view"], n["view"])
         ]
+        o = _without_gone(o)
         rest = {k: (o[k], n[k]) for k in o if k not in ("view", "wall_s") and o[k] != n[k]}
         if drift or rest:
             bad[(o["seed"], o["arm"])] = (drift, rest)

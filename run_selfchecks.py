@@ -214,8 +214,6 @@ CORE = [
     "instruments.g10_latency_look",  # G10 capacity latency why-look (criteria r1): flatten + label table on planted reads; no seed, no Brain
     "instruments.g10_why_not_learned",  # G10 capacity why-not-learned N-A (criteria r2): margin class + hypothesis table; no seed, no Brain
     "instruments.composition_family",  # G10 rung C composition family (criteria r3): construction only; no seed, no Brain
-    "instruments.g10_selection_s1",  # G10 selection row S1 (A+B 21:49Z): dev read, arms 1-0/1a/1b, band ON; no seed, no Brain
-    "instruments.g10_selection_s0",  # G10 selection row S0 (criteria r1): logging replay of spent N-B runs; no seed, no Brain
     "instruments.hx_examinee",  # G10 held-out exam X1 B2: the compose examinee adapter; bare = import smoke (a sitting builds a brain: tests/test_hx_exam_b2.py, slow)
     "instruments.hx_exam",  # G10 held-out exam X1: hx.draw's scorer side; C-1, C-2, C-4, C-5 on 4 dev seeds and the C-6 static red
     "instruments.sealed_exam",  # G10 design rule 5: three processes, sealed chained store; rote stable-solved, const censored at the cap, 5 reds (store in home, no home, repeat sitting, dropped tail, tampered row)
@@ -254,6 +252,7 @@ CORE = [
     "faculties.prefrontal_executive",
     "engine.live_brain",
     "readout.inseparable_problem",  # GAP7 c5: the problem vocabulary + encoder moved out of instruments.inseparable_mapping; NO __main__ -- import smoke only; instruments.inseparable_mapping's self-check and tests/test_inseparable_mapping.py pin it
+    "readout.part_d",  # GAP7 c8: the Part D reader parts moved out of instruments.g5_part_d_cells and g5_readout_cells; NO __main__ -- import smoke only; those two modules' self-checks pin it
     "readout.event_code",  # T131 E.S1 posed reader (reader_code marker); self-check learns a fired-mask rule
     "readout.online_ridge",  # T131 vrls r1 posed reader (reader_code event.v3/vrls); self-check equals plain RLS
     "readout.interaction_learning",
@@ -453,7 +452,6 @@ CORE = [
     "plasticity.homeostatic_plasticity_stack",
     "plasticity.plasticity_rule_stack",
     "instruments.sleep_plasticity_ab",  # R3 / T104 P1: rulings 9 / 9a, enumerated flips, K11 reach, K12, census, K14 decoy red
-    "instruments.sleep_length_arms",  # G6 T114 (e): night lengths at equal work, flat nights cut as staged ones, shuffled order
     "instruments.snn_mnist_stdp_genn",  # specs/012 GeNN port: codegen-integrity check every box; GPU train is GENN_RUN-gated
     # substrate â€” the spiking data-lake, telemetry, and infra (not a brain region)
     "infra._mathutils",
@@ -572,7 +570,7 @@ CORE = [
     "instruments.g9_recut_run",  # G9 re-cut: planted join refuses G9_POOL_WIDTH_CHANGED, planted pool mismatch/restore note VOID, planted teaching read E_RET_TAUGHT
     "instruments.g9_arms",  # G9 arms: unbuilt arms refuse by name, A10 on a gate-ignoring brain refuses G9_A10_SLEPT, A0/A10T sleep
     "instruments.g9_path_arms",  # G9 path arms: a read shuffle moves every text at chance label share; one text alone and a brain with no percept unit refuse
-    "instruments.g9_wiring_freeze",  # G9 A11 + A8: a changed line reads as drift, a flat response, an over-full column wiring and an unregistered wiring refuse by name
+    "instruments.g9_wiring_freeze",  # G9 A11: a changed line reads as drift, a flat response refuses by name
     "instruments.g9_feed_controls",  # G9 A2/A6/A9/A0-shuf: a twin taught, a reader never trained and a moved return row refuse by name; weights come back
     "instruments.g9_shams",  # G9 O3 shams: a sham that changes a signal, a planted hook that changes none and a silent path refuse by name
     "instruments.g9_screen",  # G9 screen: a seed under the hold, a rehearsal on another problem and a missing row refuse by name
@@ -699,7 +697,6 @@ TORCH_GATED = [
     "instruments.gap4_cap_printer",  # GAP4 step 7: planted check, then the cap 28 via pool_selection (imports torch)
     "instruments.growth_stop_copy_read",  # promoted 2026-12-10: planted twin replay (engine -> torch)
     "instruments.g3_learnability_classify",  # promoted 2026-12-10: its three reds (learner -> torch)
-    "instruments.retention_fresh_block",  # promoted 2026-12-10: go refusal + one-object switch (torch)
     "instruments.widening_runs",  # promoted 2026-12-10: one diagnostic cell on seed 47400 (pool -> torch)
     "instruments.gap4_refusal_count",  # GAP4 step 11: planted lake census + torn tail untouched (imports neurogenesis_engine -> torch)
     "training.many_brains",  # training core 2026-12-27; NO __main__ -- import smoke only; tests/test_many_brains.py pins it to the engine byte for byte
@@ -1329,8 +1326,9 @@ def run_all_in_process(emit=print, modules=None, store=None):
                 emit(f"{'PASS' if ok else 'FAIL'}  {m}")
                 if not ok:
                     failed.append(m)
+                if not ok or m in TIMING_DEFERRED:  # a passed timing keeps its readings (s6 3.10)
                     emit(out[-8000:])
-                elif cache is not None:  # back in the repo cwd, after the scratch is gone
+                if ok and cache is not None:  # back in the repo cwd, after the scratch is gone
                     import datetime
 
                     cache.record(m, datetime.datetime.now().isoformat(timespec="seconds"), w1 - w0)

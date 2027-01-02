@@ -17,12 +17,20 @@ trips the reflex E-STOP before any action, and every motor command flows through
   set PYTHONUTF8=1 & set PYTHONPATH=src & python -m snn_data_lake.engine.live_brain
 """
 
+import re
+
 from snn_data_lake.engine.autonomous_loop import ACTIONS, AutonomousArm
 from snn_data_lake.faculties.prefrontal_executive import PrefrontalExecutive
 from snn_data_lake.readout import _IXN_INTENTS
 from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner, text_features
 from snn_data_lake.readout.predictive_coding import PredictiveCodingNetwork
-from snn_data_lake.sensorimotor.nl_interface import NLInterface
+from snn_data_lake.sensorimotor.nl_interface import (
+    _CUES,
+    ARM_LABELS,
+    NLInterface,
+    _word_re,
+    has_stop_word,
+)
 
 _ROUTE_CUES = {
     "GOAL": ("what is your goal", "goal"),
@@ -35,6 +43,51 @@ _ROUTE_CUES = {
 }
 _AFFIRM = frozenset({"yes", "yeah", "yep", "sure", "correct"})
 _NEGATE = frozenset({"no", "nope"})
+_CLEAR_THE_STOP = "press HOME (cockpit) or type exactly: go home"
+
+
+def _asks_for_home(text):
+    """Is the whole typed line "home" or "go home" (case, spaces and a final . or ! aside)?"""
+    return " ".join(str(text).lower().split()).rstrip(" .!") in ("home", "go home")
+
+
+#: The words that may stand beside a movement word in a typed arm command.
+_ARM_LINE_WORDS = frozenset(
+    (
+        "please",
+        "go",
+        "move",
+        "turn",
+        "to",
+        "the",
+        "your",
+        "arm",
+        "gripper",
+        "effector",
+        "claw",
+        "hand",
+        "all",
+    )
+)
+#: Alone these name a place, not a movement: they count beside "turn", "move" or a movement word.
+_JOINT_NAMES = frozenset(("shoulder", "elbow", "wrist", "base"))
+
+
+def _only_asks_for(label, text):
+    """Is the typed line nothing but a command for this one movement? "close the effector" is; "my shoulder
+    hurts" (other words), "close to home" (two movements) and "the wrist" (none) aren't. Two-word forms first."""
+    if re.search(r"[^\w\s'.,!-]", str(text)):  # "go home?", "~~go home~~"
+        return False
+    left = " ".join(re.findall(r"[\w']+", str(text).lower()))
+    asked, moves = set(), False
+    cues = [(cue, name) for keys, name in _CUES if name in ARM_LABELS for cue in keys]
+    for cue, name in sorted(cues, key=lambda c: -len(c[0].split())):
+        left, hits = _word_re(cue).subn("  ", left)
+        if hits:
+            asked.add(name)
+            moves = moves or cue not in _JOINT_NAMES
+    rest = set(left.split())
+    return asked == {label} and rest <= _ARM_LINE_WORDS and (moves or bool(rest & {"turn", "move"}))
 
 
 def _route_tokens(text):
@@ -431,6 +484,23 @@ class LiveBrain:
         """The deliberative planner's held goal hierarchy (base -> top), or [] if it has not planned yet."""
         return list(self._planner.goals) if self._planner is not None else []
 
+    def _stop_reply(self, human):
+        """Engage the E-STOP; returns what to say."""
+        # gated path; the latch is idempotent. A HUMAN's stop is the operator's (owner option
+        # B, 12-11): it holds until a human's HOME. Ingested text stays a reflex stop, which
+        # self-clears -- else any page containing "stop" could hold the arm unseen.
+        st = self.arm.arm.apply("EMERGENCY_STOP", deliberate=human)
+        if st.get("latch_source") == "operator":
+            return (
+                "EMERGENCY STOP engaged -- operator stop held: the arm will not move until "
+                f"you {_CLEAR_THE_STOP}."
+            )
+        return (
+            "EMERGENCY STOP engaged -- the arm is latched and will not move. "
+            f"(stopped={bool(st.get('stopped'))}) It re-arms itself once the proximity reading "
+            "is clear again; every self-clear is counted in `estop_self_clears`."
+        )
+
     def converse(self, text, *, human=False):
         """Answer a line of text, GROUNDED in the brain's real state. This is NOT a general chatbot or
         a language model: it recognises a few intents (greeting, goal, memory, attention, safety, and
@@ -441,6 +511,10 @@ class LiveBrain:
         t = (text or "").strip().lower()
         if not t:
             return "Say something -- try 'hello', 'what is your goal', 'what do you remember', or 'close the effector'."
+        # A person's stop comes before every topic: "hey stop" got a greeting, "stop, forget the goal" the goal.
+        # "emergency" counts too (A and B, 2027-01-01); "safety" alone keeps its report.
+        if human and has_stop_word(t):
+            return self._stop_reply(human)
         words = set(t.replace("?", " ").replace("!", " ").replace(".", " ").split())
         g = self.goal
         goal_txt = ACTIONS[g] if g is not None else "none yet"
@@ -518,21 +592,9 @@ class LiveBrain:
         # AutonomousArm re-arms once the breach predicate reads clear. So this branch does NOT try to
         # tell a command from a question. A system that debates whether you really meant it is the
         # wrong system to put in front of an emergency stop.
+        # A person's stop was answered at the top already; this one is for ingested text.
         if words & {"stop", "halt", "freeze", "abort", "estop", "e-stop"}:
-            # gated path; the latch is idempotent. A HUMAN's stop is the operator's (owner option
-            # B, 12-11): it holds until a human's HOME. Ingested text stays a reflex stop, which
-            # self-clears -- else any page containing "stop" could hold the arm unseen.
-            st = self.arm.arm.apply("EMERGENCY_STOP", deliberate=human)
-            if st.get("latch_source") == "operator":
-                return (
-                    "EMERGENCY STOP engaged -- operator stop held: the arm will not move until "
-                    "you press HOME (cockpit) or type 'home'."
-                )
-            return (
-                "EMERGENCY STOP engaged -- the arm is latched and will not move. "
-                f"(stopped={bool(st.get('stopped'))}) It re-arms itself once the proximity reading "
-                "is clear again; every self-clear is counted in `estop_self_clears`."
-            )
+            return self._stop_reply(human)
         if words & {"safe", "safety", "danger", "dangerous", "hurt", "emergency"}:
             # The brain reports what the gate MEASURES (P4c/P8): the post-T037a poll showed this
             # template could not say whether a stop was restored from a previous process.
@@ -845,10 +907,26 @@ class LiveBrain:
                     f"'{intent['command']}' is an arm command; the arm takes those only from a "
                     "human at the cockpit, never from ingested text. No motion."
                 )
+            # A held stop is cleared by the typed line itself, never by a word in a sentence: the
+            # filter reads "my home town" as HOME, and a model behind it could read anything so.
+            state = self.arm.arm.state() or {}
+            asked = intent["command"] == "HOME" and _asks_for_home(text)
+            if state.get("stopped") and intent["command"] in ("HOME", "RETRACT_ALL") and not asked:
+                return f"The arm is frozen; the stop stays. To clear it, {_CLEAR_THE_STOP}."
+            # Nor does a word in a sentence move the arm: "my shoulder hurts" lifted it. Stop and hold move nothing.
+            if (
+                not state.get("stopped")
+                and intent["command"] not in ("EMERGENCY_STOP", "HOLD")
+                and not _only_asks_for(intent["label"], text)
+            ):
+                return (
+                    "That line holds other words or more than one movement, so nothing moved. To move me, type "
+                    "only the command, such as 'go home' or 'close the effector'."
+                )
             # T037/T037a: the ONE tapped passage (the first draft used the raw gate, invisible
             # to the efference copy and to the latch policy), and a human typing here IS the
             # deliberate reset a restored E-STOP requires.
-            was_restored = (self.arm.arm.state() or {}).get("latch_source") == "restored"
+            was_restored = state.get("latch_source") == "restored"
             st = self.arm.apply_observed(intent["command"], deliberate=True)
             if st.get("stopped"):
                 if st.get("latch_source") == "operator":

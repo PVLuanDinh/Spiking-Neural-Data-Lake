@@ -898,8 +898,12 @@ def _log(path=None, dedup=True):
         # C4 (piece 2): a file that only GREW by whole frames (a GoalStore row through the dedup=False
         # instance, another process's append) is caught up in place; anything else rebuilds.
         if log is not None and log.stale():
+            states = log.tag_count(_T_STATE[0])
             if log.catch_up():
-                log.__dict__.pop("_snn_state_index", None)  # derived from the old extent: rebuild
+                # The saved-state index comes from the old extent: rebuild it (a walk of the whole lake)
+                # if a saved state came in. A nightly goal row brings none, and the index still holds.
+                if log.tag_count(_T_STATE[0]) != states:
+                    log.__dict__.pop("_snn_state_index", None)
             else:
                 log = None
         if log is None:
@@ -914,6 +918,7 @@ class _AbsentLog:
 
     def __init__(self, path):
         self.path, self.skipped_writes = path, 0
+        self._lock = threading.RLock()  # save_named_state and _state_index take it
 
     def append(self, payload):
         self.skipped_writes += 1
@@ -1215,8 +1220,20 @@ class ImmortalRefusal(ValueError):
     """
 
 
+#: The save in which a night found every solved answer (`Brain.keep_answers`): {name, seq, time, held: {problem
+#: set aside: seq}}. The clean-up keeps the saves that the newest such record names.
+KEPT_SAVE = "kept_save.json"
+
+
+def _kept_saves(blob):
+    """{(name, seq)} that the record `blob` under KEPT_SAVE names."""
+    kept = json.loads(blob.decode("ascii"))
+    return {(_state_key(kept["name"]), n) for n in (kept["seq"], *kept.get("held", {}).values())}
+
+
 def _prune_state_history(payloads):
-    """`payloads` with every SUPERSEDED _T_STATE record dropped -- the LAST per name survives.
+    """`payloads` with every SUPERSEDED _T_STATE record dropped -- the LAST per name survives, and the saves
+    that KEPT_SAVE names.
 
     The compaction half of `_T_STATE`. A named state has one current value: `load_named_state`
     returns the last record under the name and `_state_index` indexes only that one, so every
@@ -1247,16 +1264,18 @@ def _prune_state_history(payloads):
         yield from payloads  # the label forbids it and states no exemption: drop nothing
         return
     # M1 (piece 2): two WALKS of a re-iterable, nothing listed (a list still works); a generator.
-    last = {}
+    last, kept = {}, set()
     for i, payload in enumerate(payloads):
         if payload[:1] == _T_STATE:
             got = _unpack_state(payload)
             if got is not None:
                 last[got[0]] = i  # a later record under the same name supersedes this one
+                if got[0] == _state_key(KEPT_SAVE):
+                    kept = _kept_saves(got[2])
     for i, payload in enumerate(payloads):
         if payload[:1] == _T_STATE:
             got = _unpack_state(payload)
-            if got is not None and last[got[0]] != i:
+            if got is not None and last[got[0]] != i and got[:2] not in kept:
                 continue
         yield payload
 
@@ -1282,14 +1301,16 @@ def _state_index(log):
     Paying that pass per call would be a third of a second on the tick path."""
     idx = getattr(log, "_snn_state_index", None)
     if idx is None:
-        idx = {}
+        idx, states = {}, log.tag_count(_T_STATE[0])
         for payload in log.replay():
             if payload[:1] != _T_STATE:
                 continue
             got = _unpack_state(payload)  # ONE parser, shared with the prune -- see _unpack_state
             if got is not None:
                 idx[got[0].decode("ascii", "replace")] = (got[1], got[2])
-        log._snn_state_index = idx
+        with log._lock:  # a saved state that came in during the walk may be missing: don't keep it
+            if log.tag_count(_T_STATE[0]) == states:
+                log._snn_state_index = idx
     return idx
 
 
@@ -1320,11 +1341,12 @@ def save_named_state(name, blob, path=None):
         return False
     seq = 0 if prev is None else prev[0] + 1
     _payload = _T_STATE + bytes([len(key)]) + key + seq.to_bytes(4, "little") + blob
-    written = log.append(_payload)
+    with log._lock:  # the record and the index the log holds now (it may be a newer one than `idx`)
+        written = log.append(_payload)
+        if written:
+            getattr(log, "_snn_state_index", idx)[str(name)] = (seq, blob)
     if written:
         observe_append(_T_STATE, len(_payload))
-    if written:
-        idx[str(name)] = (seq, blob)
     return written
 
 
@@ -1570,6 +1592,21 @@ def load_state(name, default=None):
         return json.loads(blob.decode("ascii"))
     except (ValueError, UnicodeDecodeError):
         return default
+
+
+def state_seq(name):
+    """The number of the newest save under `name`, or None."""
+    hit = _state_index(_log()).get(str(name))
+    return None if hit is None else hit[0]
+
+
+def load_state_at(name, seq):
+    """The JSON state of the save number `seq` under `name`. KeyError if it is not in the lake."""
+    for payload in _log().replay():
+        if payload[:1] == _T_STATE and (got := _unpack_state(payload)) is not None:
+            if got[:2] == (_state_key(name), seq):
+                return json.loads(got[2].decode("ascii"))
+    raise KeyError(f"no save {seq} of {name}")
 
 
 def save_growth(blob, path=None):
@@ -1879,7 +1916,7 @@ def load_selfbuild(path=None, decode=None):
 # distinct-from: growth/similarity_sized_growth.py -- routes to a frozen expert, no lake records.
 # distinct-from: substrate/lake_bridge.py -- iter_records yields raw payloads with no tag semantics.
 # All sites read.
-def load_growth(path=None, *, with_position=False):
+def load_growth(path=None):
     """The most recent grown-substrate blob, or None if the lake holds none.
 
     None is the honest answer for a lake written before this record type existed, and the caller
@@ -1894,10 +1931,7 @@ def load_growth(path=None, *, with_position=False):
     verified link by link: a record whose hashes refuse is SKIPPED and the state holds at the last
     verified link -- the tamper red -- and a verified FULL always resets the chain, so one bad link
     costs at most the deltas up to the next FULL, never the substrate. A chain win also primes the
-    writer's tail cache so the next save is a DELTA rather than a redundant FULL.
-
-    `with_position=True` returns (blob, lake record position) -- the 1-based record index the blob
-    came from (None with no blob); one-grower T2 records it on migrated legacy rows."""
+    writer's tail cache so the next save is a DELTA rather than a redundant FULL."""
     latest_legacy, legacy_pos = None, -1
     state, chain_pos, since_full = None, -1, 0
     pos = 0
@@ -1921,31 +1955,8 @@ def load_growth(path=None, *, with_position=False):
             "hashes": {name: h for name, (h, _data) in state.items()},
             "since_full": since_full,
         }
-        blob = _growth_zip(state)
-        return (blob, chain_pos) if with_position else blob
-    if with_position:
-        return latest_legacy, (legacy_pos if latest_legacy is not None else None)
+        return _growth_zip(state)
     return latest_legacy
-
-
-def first_goal_row_position(match, path=None):
-    """The 1-based lake record position (load_growth's numbering) of the first _T_GOAL event row for
-    which `match(row)` is true, or None. One-grower T2's legacy migration requires the growth record it
-    migrates to precede the ledger's first row in lake order. A full replay: run only on that path."""
-    import json
-
-    pos = 0
-    for payload in _log(path).replay():
-        pos += 1
-        if payload[:1] != _T_GOAL:
-            continue
-        try:
-            row = json.loads(payload[1:].decode("utf-8"))
-        except Exception:
-            continue
-        if isinstance(row, dict) and match(row):
-            return pos
-    return None
 
 
 def banner(part, lake=True, knowledge=True):

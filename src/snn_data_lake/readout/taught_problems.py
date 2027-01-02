@@ -925,10 +925,9 @@ PROBLEMS = {
 
 #: r1 fold 1: G4-dev ids, resolved by `resolve`, never registered (not in PROBLEMS, B11, the digest,
 #: CANONICAL_PROBLEMS or CAP_SCOREABLE); the G4 arm sets its own budget
-#: DATED P3 ROW 2026-12-23 (reviewer C on landing batch 6): no source caller poses a DEV_PROBLEMS id yet
-#: (sealed_exam reads the table only to refuse it). Owner: G4; trigger: its O2 arm poses a c1dw id
-#: (g10-large-item-kind-DESIGN-1221.md section 6), after c1dw is certified CAPACITY (DONE 2026-12-28, exactly: section 10).
-#: Expires 2027-02-28: posed by then, or back to the reviewers for deletion.
+#: P3 ROW OF 2026-12-23 MET 2026-12-28: instruments/g4_t2_cascade.py (`WIDE`) poses c1dw.t64 under its O2 readout
+#: (g4-t2-cascade/o2-c1dw-1228/RUN-10410.md). c1dw.t128 is posed by no source caller and that arm refuses it; it stays
+#: as the nested larger size (g10-large-item-kind-DESIGN-1221.md section 2). sealed_exam reads the table to refuse both.
 DEV_PROBLEMS = {
     pid: Problem(pid, "combo", family=C1DW, teach_combos=n) for pid, n in C1DW_TEACH.items()
 }
@@ -981,9 +980,11 @@ GS_PROBLEMS = {
 }
 #: G3 memory units (docs/handoff/g3-memory-units-1228/DESIGN-1228.md, A+B 2026-12-28): a CLOSED list beside
 #: the registry, posed with a memory source only (growth_loop.MEMORY_GROWTH_PROBLEMS). At 256 fillers the
-#: plain pool has lost the cue. P3 DISPOSITION: no live caller; expires 2027-02-28 unless a counted run keeps it.
+#: plain pool has lost the cue. P3 DISPOSITION: no live caller. Kept to 2027-04-30 (A+B, 2027-01-01): the counted run of 2026-12-29 passed and the next one,
+#: in the engine with a shuffled twin, needs them; by then in a signed run, or in a signed plan with a start date
+#: in it, or deleted.
 #: `mixed` (the memory plan of 2027-01-02, A+B): one cue, 16 to 64 of 24 filler words. P3 DISPOSITION: no live
-#: caller; owner: the memory units thread; expires 2027-04-30 unless the counted run of that plan keeps it.
+#: caller; owner: the memory units thread; kept to 2027-06-30 (A+B, 2027-01-02, RESULT-COUNT.md) with the alif units of that plan.
 MEMORY_PROBLEMS = {
     "i.S1C0.f256": Problem("i.S1C0.f256", "if", cell="S1C0", delay_turns=256),
     "i.S1C0.mixed": Problem("i.S1C0.mixed", "if", cell="S1C0", lengths=(16, 64)),
@@ -991,7 +992,9 @@ MEMORY_PROBLEMS = {
 #: G9's return arms (A4, A4-shuf; /mnt/project-files/g9/return-problem-1228/DESIGN-1228-r4.md, A+B 2026-12-28):
 #: a CLOSED list beside the registry, for a throwaway home that holds nothing else. It is built so that
 #: growth can find it. P3 DISPOSITION: no live caller; owner: the G10 problem set thread; expires
-#: 2027-02-28 unless a counted run keeps it.
+#: 2027-04-30 (was 2027-02-28; A+B 2027-01-01) unless a counted run keeps it; no counted run has used it yet. Its only
+#: users are G9's arms A4 and A4-shuf, whose campaign waits for the growth verdict, then a screen and a pilot. It goes
+#: at once if G9 drops A4. If the verdict keeps the screen closed, A and B decide together with the next step for growth.
 BACK_PROBLEMS = {"say.back": Problem("say.back", "back")}
 #: the ids posed for growth beside the registered ones, under exam.v1 only
 EXAM_PROBLEMS = {**GF_PROBLEMS, **GS_PROBLEMS}

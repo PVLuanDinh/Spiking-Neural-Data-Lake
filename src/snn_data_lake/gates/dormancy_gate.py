@@ -220,10 +220,9 @@ EXEMPT = {
     ),
     "g9_wiring_freeze": (
         "permanent",
-        "G9 controls (g9-campaign-prereg-DRAFT.md 2.1, 2.3): A11 (whole-engine freeze), A11-planted, A8-imp, A8-rand and "
-        "the drawn reference A8-rule, run by g9_arms.G9Arm in scratch homes only; the three wiring arms are off (WIRING is "
-        "None). A governed measurement instrument, not a mechanism, never reached from a live root. Consumers: "
-        "tests/test_g9_wiring_freeze.py and run_selfchecks.",
+        "G9 controls (g9-campaign-prereg-DRAFT.md 2.1, 2.3): A11 (whole-engine freeze) and A11-planted, run by "
+        "g9_arms.G9Arm in scratch homes only. A governed measurement instrument, not a mechanism, never reached from a live "
+        "root. Consumers: tests/test_g9_wiring_freeze.py and run_selfchecks.",
     ),
     "g9_feed_controls": (
         "permanent",
@@ -272,22 +271,25 @@ EXEMPT = {
         "wire",
         "Curiosity's picker (curiosity-pick-DESIGN-1228-r3.md, signed by A and B 2026-12-28): which unsolved problem of a "
         "list night practice teaches next, after the web questions that are due. Off by default, throwaway homes only; its one caller, shared_home.night_practice, "
-        "is itself never reached from a live root. Consumers: tests/test_curiosity_pick.py and run_selfchecks. Goes by "
-        "2027-02-28 unless a list run uses it.",
+        "is itself never reached from a live root. Consumers: tests/test_curiosity_pick.py and run_selfchecks. A list run used "
+        "it on 2026-12-29 (five practice brains). The owner is asked by 2027-05-15 whether list nights may run on the living "
+        "brain, also if growth is still closed there; goes by 2027-05-31 on a no, or when A and B find something that does "
+        "the job better (P2). Without an answer it stays off, and A and B set the next look.",
     ),
     "combined_skill": (
         "wire",
         "Combined skills by night: when the answers of exactly one pair of solved problems explain a new problem's lessons, "
         "the brain gets the group that hears them (growth/pairs_group.py). Off by default, throwaway homes only; its one "
         "caller, shared_home.night_practice, is itself never reached from a live root. Consumers: "
-        "tests/test_combined_skill.py and run_selfchecks. Goes by 2027-02-28 unless a list run uses it.",
+        "tests/test_combined_skill.py and run_selfchecks. Used and ends like curiosity_pick above (asked by 2027-05-15).",
     ),
     "hidden_step": (
         "wire",
         "Hidden steps by night (hidden-step-DESIGN-1229.md): when no old answer explains a new problem, but one rule made of "
         "two simple steps does, night practice teaches these first and then combines them. A counting program finds them. Off "
         "by default, throwaway homes only; its one caller, shared_home.night_practice, is itself never reached from a live "
-        "root. Consumers: tests/test_hidden_step.py and run_selfchecks. Goes by 2027-02-28 unless a list run uses it.",
+        "root. Consumers: tests/test_hidden_step.py and run_selfchecks. Used and ends like curiosity_pick above (asked by "
+        "2027-05-15).",
     ),
     "problem_overlap": (
         "permanent",
@@ -389,6 +391,44 @@ EXEMPT = {
         "G5 / T113 Part D D1's reader (a governed benchmark instrument; record evidence/g5-readout-variants.md D.4 and notes (c)-(f)): "
         "pure functions over per-seed accuracy records that print the registered reds PD-R0..PD-R3; consumers: Part D's cell runner "
         "(a later slice) and tests/test_g5_part_d_reading.py; never on a tick",
+    ),
+    "g5_part_d_cells": (
+        "permanent",
+        "G5 / T113 Part D D1's cell runner (a governed benchmark instrument; record evidence/g5-readout-variants.md D.1-D.5). "
+        "Until GAP7 commit 8 (2026-12-31) the engine reached it only by importing shared parts from the g5_* instruments; those parts are readout/part_d now. "
+        "Consumers: g5_part_d_reading's records and tests/test_g5_part_d_cells.py. "
+        "D1's counted read was made on 2026-12-15, NOT MET, on PR 25 (its campaign file is not on main); "
+        "never on a tick",
+    ),
+    "g5_readout_cells": (
+        "permanent",
+        "G5 / T113's readout-variant cells (a governed benchmark instrument; record evidence/g5-readout-variants.md, frozen at 500d3f58). "
+        "Off the engine's import path since GAP7 commit 8, as g5_part_d_cells. "
+        "Consumers: g5_part_d_cells, g5_part_d_reading, instruments/readout_staleness.py and tests/test_g5_readout_cells.py; "
+        "never on a tick",
+    ),
+    "g5_part_d_adaptors": (
+        "permanent",
+        "G5 / T113 Part D D1's read-out-only comparator arms DELTA, PC and SOM (record evidence/g5-readout-variants.md D.2, D.4 PD-R3). "
+        "Off the engine's import path since GAP7 commit 8, as g5_part_d_cells. "
+        "Consumers: g5_part_d_cells and tests/test_g5_part_d_adaptors.py; never on a tick. "
+        "DELTA, PC and SOM read REVERT in D1 (2026-12-15, at the ceiling: the incumbent had 1.000 on every seed); "
+        "kept as comparators, never candidates for the live reader",
+        "T113",
+    ),
+    "delayed_cue": (
+        "permanent",
+        "G2 / T110's problem construction checks (a governed instrument; record evidence/g2-taught-problems.md 2.2-2.8). "
+        "Off the engine's import path since GAP7 commit 8, as g5_part_d_cells. "
+        "Consumers: taught_campaign, instruments/problem_generator.py and tests/test_delayed_cue.py; "
+        "never on a tick",
+    ),
+    "taught_campaign": (
+        "permanent",
+        "G2 / T110's taught campaign (a governed benchmark instrument; record evidence/g2-taught-problems.md 2.4-2.13). "
+        "Off the engine's import path since GAP7 commit 8, as g5_part_d_cells. "
+        "Consumers: its CLI, g5_part_d_cells, aii_confirm, aii_stage_a, g10_generator_dev, g10_shared_weights and tests/test_taught_campaign.py; "
+        "never on a tick",
     ),
     "eligible_circuit_census": (
         "permanent",
@@ -1280,9 +1320,10 @@ EXEMPT = {
         "(evidence/web-lookup-ROW-1227.md, section 3; its record type and inbox have no entry since "
         "2026-12-28: the brain's teach door asks web_records whether a web group may be taught). The signed "
         "source table's rules, given pages by a caller. No live caller by design. Consumers "
-        "today: run_selfchecks and tests/test_web_lookup.py. OWNER: the web lookup row. RETIRE CONDITION: "
-        "the fetching process imports it, or the row is withdrawn and the module and its tests are "
-        "deleted. Decided by 2027-02-28.",
+        "today: web_fetch, run_selfchecks and tests/test_web_lookup.py. OWNER: the web lookup row, whose own test passed "
+        "on 2026-12-28 (one brain). RETIRE CONDITION: the owner is asked by 2027-05-15 whether the lookup may be switched "
+        "on; on a no, or when A and B find something that does the job better (P2), the row is withdrawn and the module "
+        "and its tests are deleted by 2027-05-31. Without an answer it stays off, and A and B set the next look.",
     ),
     "web_fetch": (
         "wire",
@@ -1291,15 +1332,15 @@ EXEMPT = {
         "lookup: nothing starts it before the row's test has passed and the owner says yes. Consumers "
         "today: run_selfchecks and tests/test_web_fetch.py. OWNER: the web lookup row. RETIRE CONDITION: "
         "a start script names it as a process entry point, or the row is withdrawn and the module and its "
-        "tests are deleted. Decided by 2027-02-28.",
+        "tests are deleted. Decided with web_lookup.",
     ),
     "pairs_group": (
         "wire",
         "the brain grows the group of neurons that web_think thinks with, 2026-12-27, same row as "
         "web_lookup (which see; evidence/pairs-group-born-DESIGN-1227.md). No live caller by design: it "
-        "refuses the living brain. Consumer today: tests/test_pairs_group.py. OWNER: the web lookup row. "
-        "RETIRE CONDITION: grow_pairs is called by the run of the old-answers test or of the row's own "
-        "test, or the row is withdrawn and the module and its tests are deleted. Decided by 2027-02-28.",
+        "refuses the living brain. Consumers today: combined_skill, in scratch homes only, and "
+        "tests/test_pairs_group.py; the row's own test used it on 2026-12-28. OWNER: the web lookup row. RETIRE "
+        "CONDITION: it goes on the day when combined_skill and web_think are both gone.",
     ),
     "web_think": (
         "wire",
@@ -1309,7 +1350,8 @@ EXEMPT = {
         "design: the living brain refuses such a group. Consumers today: run_selfchecks and "
         "tests/test_web_think.py. OWNER: the web lookup row. RETIRE CONDITION: work_out and look_again are called from a "
         "live path after the row's test and the owner's yes, or the row is withdrawn and the module and its "
-        "tests are deleted. Decided by 2027-02-28.",
+        "tests are deleted. Decided like web_lookup, by a second question to the owner: may such a group be grown on the "
+        "living brain?",
     ),
     "everyday_battery": (
         "wire",
@@ -1354,13 +1396,6 @@ EXEMPT = {
         "the gate answered from a plan). Retires at G6's P4: the pressure input lands in "
         "sleep/circadian_clock.py + Brain.tick after the deciding test (C13), or the input is deleted "
         "on its null and this harness with it",
-    ),
-    "sleep_length_arms": (
-        "retire",
-        "specs/022 G6 (T114) part (e), docs/handoff/G6-SOLVE-SLEEP-DESIGN-1228.md section 3, dated 2026-12-28: "
-        "the PRACTICE harness for longer sleep in stages (equal-work arms on R3's exposed seeds, each arm its own "
-        "scratch home and processes), run by hand, never on a tick. Owner = the thread 'Let solved problems ask "
-        "for sleep'; expires 2027-02-28: deleted then unless a registered read of (e) names it",
     ),
     "g5_part_d2": (
         "permanent",
@@ -1460,7 +1495,11 @@ EXEMPT = {
         "settings archive both refuse the live home. It is also the ONLY caller of Brain.adopt_harness_settings "
         "(prereg 2b): that method, the Brain._harness_settings field and its one other reader, "
         "Brain.posed_reader_lr (G3 N37.0: the bind-time reader_lr stamp), have no live consumer (P3), dated "
-        "2026-12-05, expiring with G10's disposition and no later than 2027-02-28 (was 2026-12-31; A+B 2026-12-23) unless renewed. RETIRE "
+        "2026-12-05, expiring with G10's disposition and no later than 2027-04-30 (was 2026-12-31, then 2027-02-28; A+B "
+        "2027-01-01). Only the binder of the G10 generation pilot sets them; the pilot waits for the growth verdict, the "
+        "selection exam and a practice sitting on a served cap4d id. They go at once if the G10 pre-registration is "
+        "withdrawn. This is the last move: no third move without a run, or a start date signed by A and B that lies "
+        "within 30 days. RETIRE "
         "CONDITION: the G10 pre-registration is withdrawn",
     ),
     "g10_stage0": (
@@ -1510,18 +1549,6 @@ EXEMPT = {
         "r2): hands the arm-path run-end states to the carried certificate once; a governed measuring instrument, "
         "never on the live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the look's result "
         "note is signed",
-    ),
-    "g10_selection_s0": (
-        "permanent",
-        "G10 selection-learning row S0 (evidence g10-selection-learning-row-DRAFT-2026-12-06.md, r1): replays the 64 "
-        "spent N-B runs once on their own tree with recording wrappers; a governed measuring instrument, never on the "
-        "live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the S0 result note is signed",
-    ),
-    "g10_selection_s1": (
-        "permanent",
-        "G10 selection-learning row S1 (evidence g10-selection-learning-row-DRAFT-2026-12-06.md, A+B 21:49Z): a dev, "
-        "report-only read of arms 1-0, 1a, 1b with the band ON on the spent N-B ids; a governed measuring instrument, "
-        "never on the live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the S1 result note is signed",
     ),
     "composition_family": (
         "permanent",
@@ -1610,10 +1637,6 @@ EXEMPT = {
     "g3_learnability_classify": (
         "permanent",
         "the G3 learnability look's classifier (g3-learnability-look-1208.md, plan r3): classifies a replay log's stuck teaching codes C1/C2/C4/MOVING (`python -m snn_data_lake.instruments.g3_learnability_classify LOG.jsonl`; bare invocation runs its three reds). RETIRE CONDITION: the filtered-births row (g3-filtered-births-DESIGN-1208.md) is closed; then the module is deleted. Promoted 2026-12-10 under P4c (A+B compose ruling); an operator/evidence tool, never on the live tick (P3).",
-    ),
-    "retention_fresh_block": (
-        "permanent",
-        "the retention fresh-block plan's driver (g3-retention-fresh-block-PLAN-DRAFT-1205.md r2, A+B): refuses the block 9440-9447 without the written go (growth_campaign.preflight); smoke on 9900-9999 only. Bare invocation is its self-check; reds in tests/test_one_grower_retention.py. RETIRE CONDITION: the block's rows are read and recorded, or the plan is withdrawn; then the module is deleted with its reds. Promoted 2026-12-10 under P4c (A+B compose ruling); an operator/evidence tool, never on the live tick (P3).",
     ),
     "widening_runs": (
         "permanent",

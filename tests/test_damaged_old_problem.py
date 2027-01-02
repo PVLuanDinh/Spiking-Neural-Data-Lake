@@ -21,8 +21,11 @@ SAID = f"{ONE} gives wrong answers."
 
 def _damage(brain, pid=ONE):
     """Turns its answer weights around; again: back."""
-    for neuron in brain._g9_actors[pid].reader.learner.neurons:
+    actor = brain._g9_actors[pid]
+    for neuron in actor.reader.learner.neurons:
         neuron.w[:] = neuron.w[::-1]
+    brain._g9_publish_context(actor)
+    brain._answers_mark([pid])  # as after an act: damage that the save guard doesn't see
 
 
 def _again(held):
@@ -121,7 +124,8 @@ def test_a_night_stops_by_name_and_goes_on_once_it_is_set_aside(damaged, monkeyp
     row = brain.set_aside(ONE, SAID)
     assert (
         row["last"]
-        == f"ANSWERS_LOST: its saved texts {row['broke']['changed']} are no longer right"
+        == f"ANSWERS_LOST: its saved texts {row['broke']['changed']} are no longer right; "
+        "there is no kept save"
     )
     assert row["broke"]["changed"] and list(brain._g9_refused) == [ONE]
     night(brain)

@@ -17,7 +17,7 @@ import time
 import traceback
 from pathlib import Path
 
-from snn_data_lake.growth import grown_code, set_steps
+from snn_data_lake.growth import set_steps
 from snn_data_lake.growth.grower import (
     COMMIT_KIND,
     TRIAL_KIND,
@@ -36,8 +36,10 @@ from snn_data_lake.growth.growth_loop import (
     MACHINE_ERRNO,
     LedgerError,
     practice_rest,
+    void_lifted,
     void_row,
 )
+from snn_data_lake.growth.growth_loop import START_KIND as START_KIND
 from snn_data_lake.growth.growth_loop import VOID_LIFTED as VOID_LIFTED
 from snn_data_lake.growth.growth_loop import lift_void as lift_void
 from snn_data_lake.instruments import growth_confirm as gc
@@ -46,7 +48,6 @@ from snn_data_lake.readout.posed_problem import PICK_EVERY_SET, PICK_SETS
 from snn_data_lake.substrate.home import load_state, save_state
 
 #: amendment (p) 9: one row for each start of a problem's teaching, and the two ends it adds
-START_KIND = "shared_start"
 FAULT_KIND = "shared_fault"  # an error the program raised, written before it ends
 PAUSE_KIND = "shared_pause"  # the brain was closed between two pieces of night practice
 CRASH, MACHINE_FAULT = "crash", "machine fault"
@@ -80,11 +81,11 @@ def mark(ledger):
     ledger.mark_flat_shared()
 
 
-def mark_memory(ledger):
-    """G3 amendment (q): a memory problem, ii.xor or c1d on `ledger` opens at the first budget, whatever was
-    solved before it, and draws once. The marker's one writer. No live caller; goes by 2027-02-28."""
+def mark_mixed(ledger):
+    """G3 amendment (r): `gs.` rules, c1d, ii.xor and memory problems on one `ledger`, in any order, each under
+    its own kind's terms. The marker's one writer. No live caller."""
     _refuse_mark(ledger)
-    ledger.mark_flat_memory()
+    ledger.mark_flat_mixed()
 
 
 def _refuse_mark(ledger):
@@ -140,7 +141,8 @@ def _solved(ledger, problem_id):
     solved = [
         p for p in ledger.problem_ids() if p != problem_id and ledger.ledger(p).state == "SOLVED"
     ]
-    taught = any(r["problem_id"] in GS_PROBLEMS for r in ledger.units())
+    sets = {*GS_PROBLEMS, *ledger.mixed_terms()}  # amendment (r) 7: there, units of any kind
+    taught = any(r["problem_id"] in sets for r in ledger.units())
     if solved and not taught:  # N39 B3, F8: no reader joins a brain without units
         raise LedgerError("NO_UNIT_SET: no unit set, this brain is not usable as a start")
     return solved
@@ -294,10 +296,7 @@ def pose(
     if problem_id in brain._g9_actors:  # after a restart: the factory as its units left it
         factory = copy.deepcopy(brain._g9_actors[problem_id].factory)
     if solved:
-        kw["held"] = {
-            p: gl.held_problem(tp.GS_PROBLEMS[p], seed, brain._g9_actors[p].first_round())
-            for p in solved
-        }
+        kw["held"] = _held(brain, solved, seed)
         kw["report"] = lambda: {  # None until this process has taken its first exam
             "exam_wrong": loop.learner.last_check and len(loop.learner.last_check["wrong"]),
             **({} if loop.step_report is None else {"step": loop.step_report}),
@@ -309,6 +308,17 @@ def pose(
         code, rule = gc.code_identity()["commit"], rank or {"rule": "refits"}
         loop.steps = lambda posed: set_steps.run(posed, grower, rule, code)
     return loop
+
+
+def _held(brain, solved, seed):
+    """Every solved problem as the next one holds it."""
+    from snn_data_lake.growth import growth_loop as gl
+    from snn_data_lake.readout.taught_problems import growth_problem
+
+    return {
+        p: gl.held_problem(growth_problem(p), seed, brain._g9_actors[p].first_round())
+        for p in solved
+    }
 
 
 def _start_factory(brain, problem_id, seed):
@@ -478,7 +488,6 @@ def _start(
     rank=None,
     piece=None,
     saved=False,
-    words=False,
 ):
     """Amendment (p) 9 points 4 to 6: write this start's row, or refuse it before anything is written.
     `_end`'s answer."""
@@ -519,7 +528,6 @@ def _start(
         **({} if core is None else {"core": core}),
         **({} if pick_sets is None else {"pick_sets": pick_sets, "rank": rank}),
         **({"saved": "touched.v2"} if saved else {}),
-        **({"words": "index.v1"} if words else {}),
         "code": code,
         "machine": [machine, _boot_id()],
         "check": check,
@@ -706,7 +714,6 @@ def teach(
     rank=None,
     piece=None,
     saved=False,
-    words=False,
 ):
     """Pose one problem and run it: a further draw only when the last one is used up. Its ledger record.
     Called again after a stop it goes on where the ledger stands (amendment (p) 9); a problem that is
@@ -717,8 +724,7 @@ def teach(
     "many_brains.v2" the live attempts too (STEP-2-r2), None never. `pick_sets`: "one_set.v1" tries the
     solved problems' sets before growth (G10's set grant, growth/set_steps.py), None not. `rank`: how those
     sets are put in order, None by refits. All seven stay the same at every start of one problem.
-    `saved`: old problems are read by the limited check (row G11, readout/saved_reads.py), which changes what is read and no answer.
-    `words`: a read works out only the units whose words are present (`grown_code.WORD_INDEX`); no answer changes."""
+    `saved`: old problems are read by the limited check (row G11, readout/saved_reads.py), which changes what is read and no answer."""
     # `piece`: how many lessons a tick of a night in pieces teaches, for the start row; None: not in pieces.
     # in pieces only the time spent practising counts, not the ticks and days between
     clock = time.monotonic if piece is None else time.thread_time
@@ -802,6 +808,8 @@ def teach(
         with contextlib.suppress(Exception):  # a row that can't be written: a stop
             ledger.record_event(row)
 
+    if pick_sets is not None and ledger.mixed_terms():  # refused before anything is written
+        raise LedgerError("SHARED_SETTING: on an (r) ledger every unit is born for its own problem")
     if _over(ledger, problem_id):
         return ledger.ledger(problem_id)
     groups = {c for p in brain._g9_actors for c in brain._g9_solved_composites_of(p)}
@@ -823,8 +831,11 @@ def teach(
     # A+B 2026-12-27: a void end voids its home, with or without the core, until it is lifted
     if (void := void_row(ledger)) is not None:
         return ended(CORE_VOID, refusal=void["refusal"])
+    if core is not None and void_lifted(ledger):
+        raise LedgerError("VOID_CORE_OFF: a void end was lifted here, so only the engine teaches")
     # the pose would refuse, and that ends the problem "brain lost" though the brain is whole (reviewer D)
-    if (why := _held_fillers(ledger, problem_id, None)) is not None:
+    held = _held(brain, here, seed) if ledger.mixed_terms() else None
+    if (why := _held_fillers(ledger, problem_id, held, brain._g9_actors)) is not None:
         raise LedgerError(why)
     own_offer = pick_sets is not None and bool(_own_offers(ledger))
     if own_offer and pick_sets == PICK_EVERY_SET:
@@ -842,7 +853,6 @@ def teach(
         brain.saved_reads_on()
     if not saved and brain._g9_saved is not None:
         raise LedgerError("SHARED_SAVED: the limited check is on in this brain, say saved=True")
-    grown_code.WORD_INDEX = words  # for this process: the last start says it
     brain.saved_reads_settle(start={"source": _loaded(), "core": core})
     # the pose finds a lost answer too, and that would end this problem for good. The limited check doesn't
     # speak for this look: it is held against its own last read, not against the solve (A 2026-12-29). That read
@@ -852,7 +862,7 @@ def teach(
         _pieces_too_small(ledger, problem_id, _point(brain, problem_id)[1], piece)
     settings = {"exam": exam, "source": source, "quiet": quiet, "floor": floor, "core": core}
     settings |= {"pick_sets": pick_sets, "rank": rank}
-    end = _start(brain, problem_id, seed, seen, **settings, piece=piece, saved=saved, words=words)
+    end = _start(brain, problem_id, seed, seen, **settings, piece=piece, saved=saved)
     if end is not None and not solved():
         return ended(end)
     posed = keep = False
@@ -1037,6 +1047,7 @@ def ask_old_answers(brain, seed, code):
         raise RuntimeError("; ".join(faults))
     kept["nights"] += 1
     save_state(SEALS_STATE, kept)
+    brain.keep_answers()
 
 
 def night_practice(
@@ -1060,19 +1071,19 @@ def night_practice(
     Throwaway homes only: `mark` and the pose refuse the live one. `piece`: how many lessons or exam texts
     a tick of the night practises before the brain goes on living (`Pieces`); None = the whole problem.
     `picker`: a `curiosity_pick.Picker` names the next problem once no started one is open, or none; the list
-    is then one whose lessons arrive over time. None = the list's order (P3: owner the architecture thread, gone by
-    2027-02-28 unless a list run uses it). `relearn`: a night that finds refused problems teaches one of them its
-    saved lessons again (`Brain.relearn_posed`) and does nothing else (P3: off; gone by 2027-02-28 with it).
+    is then one whose lessons arrive over time. None = the list's order (P3: owner the architecture thread, ends with
+    `curiosity_pick`, dormancy_gate.py). `relearn`: a night that finds refused problems teaches one of them its
+    saved lessons again (`Brain.relearn_posed`) and does nothing else (P3: off; gone by 2027-05-31 unless A and B keep it).
     One that can't be, or fails its check, is no fault: `state()` names it, and the next night takes the next one.
     `combine`: a problem that two solved ones explain gets a group that hears their answers (`combined_skill`),
     before anything is grown for it. `hidden`, with `combine`: a problem that no old answer explains, but two simple
     steps do, has these taught first, one a night, and is combined out of them (`hidden_step`); with a
-    `Picker(apart=48)` from so many lessons on, else once it holds all of them. With `pick_sets` each new
+    `picker` from `curiosity_pick.APART` lessons on, else once it holds all of them. With `pick_sets` each new
     problem first gets its own offer of the solved problems' sets (`offer_sets_to`). `own`: the problems whose rule the
     owner said (`readout/own_lessons.py`) go before the listed ones that nobody has begun, each once all its texts
     have an answer. `seals`: before anything new, the night asks old problems whose recipe changed again
-    (`ask_old_answers`; P3: off, owner the thread "Connect all built engine parts", gone by 2027-02-28 unless a list
-    run uses it)."""
+    (`ask_old_answers`; P3: off, owner the thread "Connect all built engine parts"; no live night without it; planted
+    run done 2027-01-01 (one seed, one kind of damage); decided on 2027-05-31 with `night_practice`)."""
     from snn_data_lake.engine.brain import RELEARN_STATE
     from snn_data_lake.instruments import combined_skill, curiosity_pick, hidden_step
     from snn_data_lake.readout import own_lessons
@@ -1167,7 +1178,7 @@ def night_practice(
             elif step := hidden and hidden_step.due(brain, problems):
                 picker.web_first(brain)  # web questions wait for no step (B 2026-12-29)
                 yield step
-            elif pid := picker.pick(brain, problems, seed):
+            elif pid := picker.pick(brain, problems, seed, hidden):
                 yield pid
 
         for pid in in_turn():
@@ -1178,7 +1189,7 @@ def night_practice(
             if combine and fresh and (pid in started or pid in problems):  # not for a step
                 if combined_skill.combine(brain, pid, seed):
                     return
-                if hidden and hidden_step.waits(brain, pid, seed):
+                if hidden_step.waits(brain, pid, seed):
                     return
                 if hidden:
                     pid = hidden_step.next_step(brain, pid, seed, problems) or pid
@@ -1200,8 +1211,6 @@ def night_practice(
         raise ValueError("practice in pieces is taught by the engine alone, not by `core`")
     if hidden and not combine:
         raise ValueError("HIDDEN_ALONE: the steps are learned to be combined, say combine=True")
-    if getattr(picker, "apart", None) is not None and not hidden:
-        raise ValueError("APART_ALONE: a problem is taken apart by hidden=True")
     if (
         settings.get("pick_sets") == PICK_EVERY_SET
     ):  # the bind would end the problem "brain lost" for good

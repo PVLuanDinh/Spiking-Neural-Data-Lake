@@ -1372,7 +1372,15 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "PASSING",
         "",
         "caches read again from what they copy; a count of this process",
-        "_g9_fixed_digests _g9_birth_cache _g9_tripwired* _g9_actors.reader.learner._g9_reader_clipped",
+        "_g9_fixed_digests _g9_slice_texts _g9_birth_cache _g9_tripwired* "
+        "_g9_actors.reader.learner._g9_reader_clipped",
+    ),
+    (
+        "PASSING",
+        "",
+        "which published answers the save guard last checked before a sleep: none after a start, so "
+        "the first sleep is checked again",
+        "_answers_slept",
     ),
     (
         "PASSING",
@@ -1448,8 +1456,8 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "grower.percept.engine.presize_report grower.percept.engine.presize_waits "
         "grower.percept.engine.seed grower.percept.engine.device "
         "grower.percept.engine.refit_every grower.percept.engine.buffer_cap "
-        "grower.percept.engine.full_history grower.percept.engine.gram_refit "
-        "grower.percept.engine._signed grower.percept.engine._main_parity "
+        "grower.percept.engine.full_history "
+        "grower.percept.engine._main_parity "
         "grower.percept.engine._t5_live grower.percept.engine._eps_tol "
         "grower.percept.engine._l_max grower.percept.engine._T "
         "grower.percept.engine._growth_gate grower.percept.engine.unit_ledger "
@@ -1467,7 +1475,6 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "grower.percept.engine.last_admission grower.percept.engine.last_commit "
         "grower.percept.engine.refit_records grower.percept.engine.slot_cause "
         "grower.percept.engine._commit_pruned grower.percept.engine._pruned "
-        "grower.percept.engine._zero_rows grower.percept.engine._sign_solve_s "
         "grower.percept.engine.refit_abandoned grower.percept.engine.rescue_refused "
         "grower.percept.engine._yield_snap grower.percept.engine.arch_rereads "
         "grower.percept.engine.arch_stale grower.percept.engine.answer_rungs "

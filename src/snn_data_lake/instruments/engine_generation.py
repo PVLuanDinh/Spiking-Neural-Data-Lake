@@ -336,8 +336,7 @@ def refuse_selfmod():
 def in_process_growth():
     """The positive half of the child-process guard: refuse the self-build switch, and make the growth
     backend's reference child (brian2_backend) refuse inside this process. Not every child path is
-    covered: Grower._code_commit runs git when legacy rows are written, and a child that starts and exits
-    mid-sitting elsewhere is NOT seen by the end-of-sitting child count; the driver's outside reading is
+    covered: a child that starts and exits mid-sitting elsewhere is NOT seen by the end-of-sitting child count; the driver's outside reading is
     the backstop for what it can see."""
     refuse_selfmod()
     from snn_data_lake.growth import brian2_backend

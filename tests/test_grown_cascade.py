@@ -620,7 +620,7 @@ def test_latency_refuses_a_linked_unit_whatever_afferents_holds():
 
 def test_birth_rows_with_links_round_trip_through_the_real_lake_codec(tmp_path):
     from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, make_admission
-    from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+    from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
 
     ledger = Ledger(tmp_path / "lake.bin", BudgetValues(52, None))
     ledger.open_problem("p", 4)
@@ -628,7 +628,7 @@ def test_birth_rows_with_links_round_trip_through_the_real_lake_codec(tmp_path):
     labels, _ticket = make_admission(
         site=(0.5 / 14, 1.5 / 4),
         centre_um=(0.0, 0.0),
-        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        density_per_mm2=DENSITY_ASSUMED_PER_MM2,
         seed=9000,
     )(units, "p", 0, resolve_problem=lambda p: p == "p", known_unit=ledger.known_unit)
     ledger.record_units(units, labels, "p", 0)

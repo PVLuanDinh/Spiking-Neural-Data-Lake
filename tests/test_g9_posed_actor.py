@@ -7,7 +7,7 @@ from dataclasses import replace
 import pytest
 from test_r2_replay_hydration import _close_for_restart, _private_brain, _restart, _semantic
 
-from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
 from snn_data_lake.readout import posed_problem
 from snn_data_lake.readout.posed_problem import PosedRefused
 
@@ -49,7 +49,7 @@ def _bind(
         admission = make_admission(
             site=(0.5 / 14, 1.5 / 4),
             centre_um=(0.0, 0.0),
-            density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+            density_per_mm2=DENSITY_ASSUMED_PER_MM2,
             seed=9000,
         )
         rows, ticket = admission(
@@ -164,7 +164,7 @@ def _admit(brain, ledger, actor):
     admission = make_admission(
         site=(0.5 / 14, 1.5 / 4),
         centre_um=(0.0, 0.0),
-        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        density_per_mm2=DENSITY_ASSUMED_PER_MM2,
         seed=9000,
     )
     pid, batch = actor.factory["problem_id"], ledger.next_batch_id()
@@ -1780,9 +1780,6 @@ def test_every_persisting_brain_caller_is_listed_with_its_campaign_disposition()
         # copy of one saved brain and reads its answers, so run_arm calls void_on_crossing
         s + "instruments/growth_confirm.py": ("true", True),
         s + "instruments/replay_hydration.py": ("true", False),
-        # G6 night-length arms (landing batch 19): run_process() on a scratch home of its own
-        # (require_scratch_home), a second process goes on with the night; no G9 campaign numbers
-        s + "instruments/sleep_length_arms.py": ("env", False),
         s + "instruments/sleep_plasticity_ab.py": ("env", False),
         s + "instruments/sleep_pressure.py": ("env", False),
         s + "instruments/sleep_pruner_census.py": ("env", False),

@@ -1,0 +1,83 @@
+done live 12011
+done live 12012
+done live 12013
+done copies 12011
+done copies 12012
+done copies 12013
+done off 12011
+done off 12012
+done off 12013
+done twin 12011
+done twin 12012
+done twin 12013
+done live 12014
+done live 12015
+done live 12016
+done copies 12014
+done copies 12015
+done copies 12016
+done off 12014
+done off 12015
+done off 12016
+done twin 12014
+done twin 12016
+done twin 12015
+done live 12017
+done live 12018
+done live 12201
+done copies 12017
+done copies 12018
+done copies 12201
+done off 12017
+done off 12018
+done off 12201
+done twin 12017
+done twin 12018
+done twin 12201
+done live 12202
+done live 12203
+done live 12204
+done copies 12202
+done copies 12204
+done copies 12203
+done off 12202
+done off 12203
+done off 12204
+done twin 12202
+done twin 12203
+done twin 12204
+done live 12205
+done live 12206
+done live 12207
+done copies 12205
+done copies 12206
+done copies 12207
+done off 12205
+done off 12206
+done off 12207
+done twin 12205
+done twin 12206
+done twin 12207
+done live 12208
+done copies 12208
+done off 12208
+done twin 12208
+Traceback (most recent call last):
+  File "/home/user/wt-pey/docs/handoff/g6-pey-0102/run_practice.py.txt", line 160, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/wt-pey/docs/handoff/g6-pey-0102/run_practice.py.txt", line 151, in main
+    (out / "result.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
+                                     ~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/root/.local/share/uv/python/cpython-3.15.0b4+freethreaded-linux-x86_64-gnu/lib/python3.15t/json/__init__.py", line 241, in dumps
+    **kw).encode(obj)
+          ~~~~~~^^^^^
+  File "/root/.local/share/uv/python/cpython-3.15.0b4+freethreaded-linux-x86_64-gnu/lib/python3.15t/json/encoder.py", line 202, in encode
+    chunks = self.iterencode(o, _one_shot=True)
+  File "/root/.local/share/uv/python/cpython-3.15.0b4+freethreaded-linux-x86_64-gnu/lib/python3.15t/json/encoder.py", line 263, in iterencode
+    return _iterencode(o, 0)
+  File "/root/.local/share/uv/python/cpython-3.15.0b4+freethreaded-linux-x86_64-gnu/lib/python3.15t/json/encoder.py", line 182, in default
+    raise TypeError(f'Object of type {o.__class__.__name__} '
+                    f'is not JSON serializable')
+TypeError: Object of type bool is not JSON serializable
+when serializing dict item 'off_beats_twin_at_the_cut'

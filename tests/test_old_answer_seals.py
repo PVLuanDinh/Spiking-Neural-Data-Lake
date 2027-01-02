@@ -69,6 +69,8 @@ def test_only_a_problem_whose_seal_changed_is_asked_again(asked, monkeypatch):
             assert _look(brain, asked) == [] and _kept()["nights"] == 2
             weights = brain._g9_actors[ONE].reader.learner.neurons[0].w
             weights[0] += 1e-12
+            brain._g9_publish_context(brain._g9_actors[ONE])
+            brain._answers_mark([ONE])  # as after an act: else the save guard puts it back
             assert _look(brain, asked) == [ONE]
             assert _look(brain, asked) == []
             monkeypatch.setattr(sh, "SEAL_SPOT", 1)  # one of the unbroken ones all the same

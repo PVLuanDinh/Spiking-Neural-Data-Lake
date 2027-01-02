@@ -43,3 +43,7 @@ Added 2026-12-29 at the wish of the architecture thread:
 
 A and B accepted points 1 to 8 and the count of live-home sites, 28 to 29.
 Before live use: an unsolved problem that fails every try still blocks its home.
+
+Added 2027-01-02, with the save guard (docs/handoff/save-guard-0102): a problem that lost answers while it was live is set aside only when the save kept after the last
+clean night lost them too, or when its owner says that this save stays unused.
+`lift_void` still asks `_g9_refused` itself, so a home with a problem set aside can never lift a void end. That is the strict side, on purpose (D).

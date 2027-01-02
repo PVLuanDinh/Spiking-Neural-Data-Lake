@@ -20,7 +20,7 @@ from snn_data_lake.growth import grown_code as gc
 from snn_data_lake.growth import growth_loop as gl
 from snn_data_lake.growth import neuron_zoo as nz
 from snn_data_lake.growth.grown_cascade import Link, check_snapshot, unit_from_birth_row
-from snn_data_lake.instruments.shared_home import mark_memory
+from snn_data_lake.instruments.shared_home import mark_mixed
 from snn_data_lake.readout import inseparable_problem as ip
 from snn_data_lake.readout import posed_problem as pp
 from snn_data_lake.readout import taught_problems as tp
@@ -464,12 +464,12 @@ def test_a_memory_unit_is_judged_on_every_lesson_a_problem_was_taught(brain):
 
 def _beside_solved(b, plant, kind, verdicts=(False, True)):
     """ii.xor solved by the grower with nine plain units, then f16 posed holding it. PLANTED: the
-    attempts' verdicts (ii.xor passes, f16 as named). The ledger carries amendment (q)'s marker.
+    attempts' verdicts (ii.xor passes, f16 as named). The ledger carries amendment (r)'s marker.
     Lessons, growth, both silence checks and all reads are real."""
     from test_posed_trial_grower import _args
 
     plant.setattr(tp, "solved", lambda *a, **k: True)
-    mark_memory(b.grower.ledger)
+    mark_mixed(b.grower.ledger)
     problem, kw = _args(b, "ii.xor")
     b.grower.pose_taught(b, problem, **kw)
     assert b.grower.run("ii.xor").state == "SOLVED"
@@ -666,19 +666,19 @@ def _solved_with_units(ledger, pid="ii.xor"):
 
 
 def test_a_marked_ledger_opens_the_closed_list_at_the_first_budget_and_draws_once(tmp_path):
-    """Amendment (q), points 1, 2 and 4."""
+    """Amendment (r), points 1 and 2, for the kinds that amendment (q) opened."""
     ledger = _ledger(tmp_path)
-    mark_memory(ledger)
+    mark_mixed(ledger)
     _solved_with_units(ledger)
-    for pid, n in (*((p, 8) for p in gl.FLAT_MEMORY_PROBLEMS[:3]), ("c1d", 32)):
+    for pid, n in (*((p, 8) for p in gl.MEMORY_GROWTH_PROBLEMS[:3]), ("c1d", 32)):
         rec = ledger.open_problem(pid, n)
         assert (rec.budget, rec.baseline_at_open) == (tp.FIRST_BUDGET, None)
     opened = [r for r in ledger.rows() if r.get("op") == "open"]
-    assert {r["budget_rule"] for r in opened} == {"flat budget (q), not beta"} and len(opened) == 5
+    assert {r["budget_rule"] for r in opened} == {"flat budget (r), not beta"} and len(opened) == 5
     before = list(ledger.rows())
     with pytest.raises(gl.LedgerError, match="FLAT_ONE_DRAW"):
         ledger.new_teaching(PID)
-    for pid in ("i.S1C0.mixed", "ii.twin", "gs.t0.p3.0", "gen.cap4d.v1.w0.i0", "gf.easy"):
+    for pid in ("i.S1C0.mixed", "ii.twin", "gen.cap4d.v1.w0.i0", "gf.easy"):
         with pytest.raises(gl.LedgerError, match="FLAT_FIRST_SCOPE"):
             ledger.open_problem(pid, 8, exam=True)
     with pytest.raises(gl.LedgerError, match="FLAT_FIRST_NOT_A_G3_READ"):
@@ -688,7 +688,7 @@ def test_a_marked_ledger_opens_the_closed_list_at_the_first_budget_and_draws_onc
 
 def test_a_budget_below_the_taught_texts_is_still_refused_under_the_marker(tmp_path):
     ledger = _ledger(tmp_path)
-    mark_memory(ledger)
+    mark_mixed(ledger)
     with pytest.raises(gl.LedgerError, match="starved"):
         ledger.open_problem("c1d", tp.FIRST_BUDGET + 1)
 
@@ -707,12 +707,12 @@ def test_the_marker_is_first_alone_and_never_on_the_live_home(tmp_path, monkeypa
 
     ledger = _ledger(tmp_path)
     with pytest.raises(gl.LedgerError, match="FLAT_FIRST_WRITER"):
-        ledger.mark_flat_memory()
-    mark_memory(ledger)
-    for again in (mark_memory, shared_home.mark, engine_generation.mark_flat_first):
+        ledger.mark_flat_mixed()
+    mark_mixed(ledger)
+    for again in (mark_mixed, shared_home.mark, engine_generation.mark_flat_first):
         with pytest.raises(gl.LedgerError, match="FLAT_FIRST_ORDER"):
             again(ledger)
-    ledger._append_raw({"kind": gl.BUDGET_RULE_KIND, "rule": gl.FLAT_MEMORY_RULE})  # forced in
+    ledger._append_raw({"kind": gl.BUDGET_RULE_KIND, "rule": gl.FLAT_MIXED_RULE})  # forced in
     with pytest.raises(gl.LedgerError, match="FLAT_FIRST_LATE"):
         ledger.flat_rule()
     late = _ledger(tmp_path, "late.bin")
@@ -721,7 +721,7 @@ def test_the_marker_is_first_alone_and_never_on_the_live_home(tmp_path, monkeypa
     confirm.record_event({"kind": BUDGET_KIND})
     for taken in (late, confirm):
         with pytest.raises(gl.LedgerError, match="FLAT_FIRST_ORDER"):
-            mark_memory(taken)
+            mark_mixed(taken)
 
     def live(_path):
         raise home.LiveHomeRefused("planted")
@@ -729,17 +729,17 @@ def test_the_marker_is_first_alone_and_never_on_the_live_home(tmp_path, monkeypa
     fresh = _ledger(tmp_path, "fresh.bin")
     monkeypatch.setattr(home, "assert_not_live_home", live)
     with pytest.raises(home.LiveHomeRefused, match="planted"):
-        mark_memory(fresh)
+        mark_mixed(fresh)
     assert not list(fresh.rows())
 
 
-@pytest.mark.parametrize("which", ["(n)", "(q)"])
+@pytest.mark.parametrize("which", ["(n)", "(r)"])
 def test_night_practice_opens_no_problem_on_another_marks_home(tmp_path, which):
     """Reviewer C: its first listed problem would end "brain lost" for good."""
     from snn_data_lake.instruments import engine_generation, shared_home
 
     ledger = _ledger(tmp_path)
-    (engine_generation.mark_flat_first if which == "(n)" else mark_memory)(ledger)
+    (engine_generation.mark_flat_first if which == "(n)" else mark_mixed)(ledger)
     before = list(ledger.rows())
     brain = SimpleNamespace(
         _g9_port_mode=True,

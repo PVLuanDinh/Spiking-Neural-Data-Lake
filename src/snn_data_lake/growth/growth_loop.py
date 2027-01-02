@@ -30,6 +30,7 @@ with the grown-segment port after R2's P1.
 
 import copy
 import errno
+import functools
 import hashlib
 import itertools
 import json
@@ -38,6 +39,7 @@ import random
 import re
 import statistics
 import zlib
+from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -76,19 +78,6 @@ GROWTH_KINDS = ("CAPACITY", "STATE", "STATE+CAPACITY")
 #: the paused state row's reason when a budget ran out with a concurrent discard (A+B 2026-12-06)
 BUDGET_UNDER_CONCURRENCY = "budget spent under concurrency"
 A_MAX = 3  # consecutive no-growth attempts per budget (2.6 D3), a disclosed session call
-#: BAND-KEYED STOP (DESIGN band-keyed-stop-DESIGN-1206.md r0, A+B CONFIRMED 2026-12-06 19:26Z; G10 rung C
-#: step 1): `GrowthLoop(stop_rule="band")` keys the stop on band_margin instead of the box certificate.
-#: DATED P3 ROW: an opt-in switch, owner G3, reason "awaiting rung C's first band-stop run and Luan's yes
-#: for any live loop", dated 2026-12-06, expires 2027-02-28 (re-dated 2026-12-23, A+B: after the growth
-#: confirmation; adopt as default, or delete).
-STOP_RULES = ("box", "band")
-STOP_RULE_P3_EXPIRES = "2027-02-28"
-#: the band kinds a SEPARABLE box read maps to under "band" (DESIGN section 1)
-SEPARABLE_IN_BAND, CAPACITY_IN_BAND, BAND_UNREAD = (
-    "SEPARABLE_IN_BAND",
-    "CAPACITY_IN_BAND",
-    "BAND_UNREAD",
-)
 ENCODER = "text_features n_in=52"
 
 
@@ -135,15 +124,16 @@ FLAT_FIRST_LABEL = "flat budget (n), not beta"
 # because they open only with exam.v1. Written only by instruments/shared_home.py.
 FLAT_SHARED_RULE = "flat_shared_gs_v1"
 SHARED_PREFIX = "gs."
-# G3 amendment (q), 2026-12-29: the same marker for memory problems beside a solved one (FLAT_MEMORY_PROBLEMS),
-# one draw each. Written only by instruments/shared_home.py; no live caller, goes with the memory units (2027-02-28).
-FLAT_MEMORY_RULE = "flat_memory_v1"
+# G3 amendment (r), 2027-01-02: one marker for a throwaway brain that holds `gs.` rules, c1d and memory problems
+# together (MIXED_TERMS). A `gs.` problem keeps (p)'s terms; every other has (r)'s, which were amendment (q)'s: one
+# draw, and the floor stays. Written only by instruments/shared_home.py; no live caller. Kept to 2027-04-30.
+FLAT_MIXED_RULE = "flat_mixed_v1"
 SHARED_BATCH = 9  # a shared problem's draw is used up when no further batch fits
 #: rule -> (the label its open rows carry, the one module that may write its marker)
 FLAT_RULES = {
     FLAT_FIRST_RULE: (FLAT_FIRST_LABEL, "snn_data_lake.instruments.engine_generation"),
     FLAT_SHARED_RULE: ("flat budget (p), not beta", "snn_data_lake.instruments.shared_home"),
-    FLAT_MEMORY_RULE: ("flat budget (q), not beta", "snn_data_lake.instruments.shared_home"),
+    FLAT_MIXED_RULE: ("flat budget (r), not beta", "snn_data_lake.instruments.shared_home"),
 }
 
 
@@ -234,8 +224,8 @@ class Ledger:
         return [r for r in self._store.events() if r.get("kind") == "unit"]
 
     def rows(self):
-        """Every row of this ledger's lake class in lake order (one-grower T2's restart fold reads the
-        ORDER of births against legacy rows)."""
+        """Every row of this ledger's lake class in lake order (one-grower T2's restart fold cuts it
+        at a watermark)."""
         return self._store.events()
 
     def _problem_rows(self, problem_id):
@@ -257,7 +247,7 @@ class Ledger:
 
     # ---- amendment (n): the flat-first marker -----------------------------------------------------------
     def flat_first(self):
-        """True iff this ledger carries a flat-budget marker, amendment (n)'s, (p)'s or (q)'s."""
+        """True iff this ledger carries a flat-budget marker, amendment (n)'s, (p)'s or (r)'s."""
         return self.flat_rule() is not None
 
     def flat_rule(self):
@@ -282,6 +272,25 @@ class Ledger:
                 scoped = True
         return marked
 
+    def mixed_terms(self):
+        """{kind: its terms} as amendment (r)'s marker row holds them, or {} on any other ledger. Read from the
+        row, never from today's code: a home marked earlier takes no kind that was added later."""
+        if self.flat_rule() != FLAT_MIXED_RULE:
+            return {}
+        (row,) = (r for r in self._store.events() if r.get("kind") == BUDGET_RULE_KIND)
+        return row["terms"]
+
+    def rule_for(self, problem_id):
+        """The terms `problem_id` lives under here: the marker's own, and under amendment (r)'s its kind's."""
+        terms = self.mixed_terms()
+        if not terms:
+            return self.flat_rule()
+        if mixed_kind(problem_id) not in terms:
+            raise LedgerError(
+                f"FLAT_FIRST_SCOPE: {problem_id!r} is not one of {sorted(terms)}, the kinds of this (r) ledger"
+            )
+        return terms[mixed_kind(problem_id)]
+
     def mark_flat_first_gen(self):
         """Write amendment (n)'s marker. Only `instruments/engine_generation.py` may call this
         (FLAT_FIRST_WRITER); refused once any non-standing problem row or pose row exists, or a marker
@@ -292,11 +301,11 @@ class Ledger:
         """Write amendment (p)'s marker, under the same two refusals. Only `instruments/shared_home.py`."""
         self._mark_flat(FLAT_SHARED_RULE)
 
-    def mark_flat_memory(self):
-        """Write amendment (q)'s marker, under the same two refusals. Only `instruments/shared_home.py`."""
-        self._mark_flat(FLAT_MEMORY_RULE)
+    def mark_flat_mixed(self):
+        """Write amendment (r)'s marker, under the same two refusals. Only `instruments/shared_home.py`."""
+        self._mark_flat(FLAT_MIXED_RULE, terms=MIXED_TERMS)
 
-    def _mark_flat(self, rule):
+    def _mark_flat(self, rule, **more):
         import sys
 
         caller = sys._getframe(2).f_globals.get("__name__")
@@ -316,13 +325,13 @@ class Ledger:
                 f"FLAT_FIRST_ORDER: the marker precedes every non-standing problem and pose row "
                 f"(found {late[0].get('kind')!r})"
             )
-        self._append_raw({"kind": BUDGET_RULE_KIND, "rule": rule})
+        self._append_raw({"kind": BUDGET_RULE_KIND, "rule": rule, **more})
 
     def _refuse_flat_first_read(self):
         if self.flat_first():
             raise LedgerError(
                 f"FLAT_FIRST_NOT_A_G3_READ: a {self.flat_rule()} ledger is never a G3 read "
-                "(no baseline, no positive-solve read; amendments (n), (p) and (q))"
+                "(no baseline, no positive-solve read; amendments (n), (p) and (r))"
             )
 
     @staticmethod
@@ -529,10 +538,10 @@ class Ledger:
         """`exam`: the problem is posed with an exam (amendment (p) 3 opens a shared problem on no other)."""
         if problem_id in self.problem_ids():
             return self.ledger(problem_id)
-        rule = self.flat_rule()
+        rule = self.rule_for(problem_id)
         if rule == FLAT_SHARED_RULE and not exam:
             raise LedgerError(f"SHARED_NO_EXAM: {problem_id!r} opens only with an exam (p)")
-        if rule is not None:  # amendments (n), (p), (q): no baseline is read or written
+        if rule is not None:  # amendments (n), (p), (r): no baseline is read or written
             budget = self.budget_for(problem_id, n_codes)
             self._write(
                 problem_id,
@@ -559,7 +568,7 @@ class Ledger:
                 "through open_composite"
             )
         values = self.values if values is None else values
-        shared, rule = problem_id.startswith(SHARED_PREFIX), self.flat_rule()
+        shared, rule = problem_id.startswith(SHARED_PREFIX), self.rule_for(problem_id)
         if (
             rule == FLAT_SHARED_RULE
         ):  # amendment (p): every shared problem at `first`, with no floor
@@ -568,13 +577,9 @@ class Ledger:
                     f"FLAT_FIRST_SCOPE: {problem_id!r} is not a {SHARED_PREFIX} problem"
                 )
             return values.first
-        if rule is not None:  # amendments (n) and (q): every problem of the rule's scope at `first`
-            if rule != FLAT_MEMORY_RULE:
+        if rule is not None:  # amendments (n) and (r): every problem of the rule's scope at `first`
+            if rule != FLAT_MIXED_RULE:  # (r)'s scope is its marker's list (`rule_for`)
                 self._flat_first_scope(problem_id)
-            elif problem_id not in FLAT_MEMORY_PROBLEMS:
-                raise LedgerError(
-                    f"FLAT_FIRST_SCOPE: {problem_id!r} is not one of {FLAT_MEMORY_PROBLEMS} (q)"
-                )
             budget = values.first
             if budget < n_codes:
                 raise LedgerError(
@@ -660,9 +665,9 @@ class Ledger:
             raise LedgerError(f"problem {problem_id!r}: a taught problem's budget is fixed at open")
         if self._compose_parts(problem_id) is not None:  # G2 2.19.7 item 2: K does not apply
             raise LedgerError(f"COMPOSE_NO_ATTEMPT: {problem_id!r} draws no fresh budget")
-        if self.flat_rule() == FLAT_MEMORY_RULE:
+        if self.rule_for(problem_id) == FLAT_MIXED_RULE:
             raise LedgerError(
-                f"FLAT_ONE_DRAW: {problem_id!r} has one draw (q); a cut run starts again in a new home"
+                f"FLAT_ONE_DRAW: {problem_id!r} has one draw (r); a cut run starts again in a new home"
             )
         rec = self.ledger(problem_id)
         if rec.budgets_drawn >= self.values.k_max:
@@ -670,7 +675,7 @@ class Ledger:
                 f"problem {problem_id!r}: {self.values.k_max} budgets drawn; growth exhausted, OPEN"
             )
         if (
-            self.flat_rule() == FLAT_SHARED_RULE
+            self.rule_for(problem_id) == FLAT_SHARED_RULE
             and not self.shared_draw_used_up(problem_id)
             and not (
                 self._filling(problem_id) and rec.spend_since_teach + SHARED_BATCH > rec.budget
@@ -719,7 +724,17 @@ class Ledger:
         draw was opened since."""
         rows = self._problem_rows(problem_id)
         last = [r for r in rows if r["op"] in ("run", "teach", "state")][-1:]
-        return bool(last) and last[0]["op"] == "state" and last[0]["state"] != "OPEN"
+        ended = bool(last) and last[0]["op"] == "state" and last[0]["state"] != "OPEN"
+        if not ended or last[0].get("reason") != CORE_VOID:
+            return ended
+        for (
+            row
+        ) in self._store.events():  # void before its first lesson, and the home was lifted since
+            if row.get("kind") == VOID_LIFTED:
+                ended = problem_id not in row.get("never_begun", ())
+            elif row.get("op") == "state" and row.get("problem_id") == problem_id:
+                ended = True
+        return ended
 
     def shared_draw_used_up(self, problem_id):
         """Amendment (p) 2: no further batch fits, and the last one failed its exams too. A run that
@@ -1440,7 +1455,9 @@ MACHINE_ERRNO = (errno.ENOSPC, errno.EDQUOT, errno.ENOMEM)
 #: G3 memory units (docs/handoff/g3-memory-units-1228/DESIGN-1228.md, signed by A and B 2026-12-28): source name ->
 #: (the cell its units name, how the batch is chosen). "static" is today's stateless unit. "shuffled" scores
 #: against shuffled labels and "random" reads none; both are reported arms, never a null (its section 5).
-#: P3 DISPOSITION (2026-12-28): no live caller; expires 2027-02-28, then deleted unless a counted run keeps them.
+#: P3 DISPOSITION (2026-12-28): no live caller. Kept to 2027-04-30 (A+B, 2027-01-01): the counted run of 2026-12-29 passed and the next one,
+#: in the engine with a shuffled twin, needs them; by then in a signed run, or in a signed plan with a start date
+#: in it, or deleted.
 MEMORY_SOURCES = {
     f"memory.{cell}{how and '.' + how}.v1": (cell, how)
     for cell, hows in {
@@ -1450,8 +1467,8 @@ MEMORY_SOURCES = {
     for how in hows
 } | {
     # the memory plan of 2027-01-02 (docs/handoff/g3-memory-plan-0102, A+B): alif, its shuffled twin and its
-    # cut partner at MEMORY_DRIVE_V2. P3 DISPOSITION: no live caller; owner: the memory units thread; expires
-    # 2027-04-30 unless its counted run keeps them.
+    # cut partner at MEMORY_DRIVE_V2. P3 DISPOSITION: no live caller; owner: the memory units thread. Kept to
+    # 2027-06-30 (A+B, 2027-01-02: the counted run passed, RESULT-COUNT.md); a first use is named by 2027-03-31.
     f"memory.{cell}{how and '.' + how}.v2": (cell, how)
     for cell, how in (("alif", ""), ("alif", "shuffled"), ("lif", ""))
 }
@@ -1459,8 +1476,19 @@ MEMORY_SOURCES = {
 MEMORY_DRIVE_V2 = 1.1
 #: the closed list a memory source is posed on: 16 fillers (the pool alone holds the cue), 64, 256, and 16 to 64 mixed
 MEMORY_GROWTH_PROBLEMS = ("i.S1C0.f16", "i.S1C0.f64", "i.S1C0.f256", "i.S1C0.mixed")
-#: amendment (q)'s closed list: its three memory problems and the plain ones beside them
-FLAT_MEMORY_PROBLEMS = ("i.S1C0.f16", "i.S1C0.f64", "i.S1C0.f256", "ii.xor", "c1d")
+#: amendment (r): kind -> its terms, as the marker writes them. A kind is a problem id, or SHARED_PREFIX for `gs.`
+#: Its signed list is written out: a new memory problem is not in it by itself (reviewers E and F)
+MIXED_TERMS = {
+    SHARED_PREFIX: FLAT_SHARED_RULE,
+    **dict.fromkeys(("i.S1C0.f16", "i.S1C0.f64", "i.S1C0.f256", "ii.xor", "c1d"), FLAT_MIXED_RULE),
+}
+
+
+def mixed_kind(problem_id):
+    """The kind of `problem_id` in MIXED_TERMS."""
+    return SHARED_PREFIX if problem_id.startswith(SHARED_PREFIX) else problem_id
+
+
 MEMORY_TAUGHT = 64  # the source reads the problem's first 64 taught episodes
 MEMORY_WORDS = 3  # and tries every set of one to three of their words
 #: G3 growth fix (2026-12-23, plan r2 section 10): the pose settings, each off unless named.
@@ -1483,7 +1511,8 @@ GROWTH_FIXES = {
     "quiet": ("quiet.v1",),  # amendment (p) 13: posed_problem.QUIET_RULE, `gs.` problems only
     "floor": ("floor99.v1",),  # amendment (p) 14: the first growth is FLOOR_UNITS, `gs.` only
     # WIRING-NOTE-r2 (A+B 2026-12-27) step 1: training/many_brains.py teaches the trials, `gs.` only
-    # P3 DISPOSITION (2026-12-27): no live caller; expires 2027-02-28 unless a counted run uses it
+    # P3 DISPOSITION (2027-01-01, A+B): no live caller; kept until 2027-05-31: v1, v2 for problem_overlap's reading
+    # before the first live growth (no other new run names v2), v3 for practice, ".checked" for a counted run
     # v2 = STEP-2-r2 (A+B 2026-12-27): the live attempts too, compared with the engine once a level
     # v3 = STEP-3 (A+B): exams and commits too; ".checked" = the engine repeats everything, as a
     # counted run needs
@@ -1698,7 +1727,8 @@ def column_batch(texts, labels, seed, problem_id, ordinal, count, kind, n_out, f
 def memory_batch(episodes, labels, seed, problem_id, ordinal, count, kind, n_out, first_id=0):
     """G3 memory units: one batch of `count` units of `kind` (MEMORY_SOURCES). The candidates are every set of
     one to MEMORY_WORDS words of the taught `episodes`, each a unit with weight 1 on its words (v2:
-    MEMORY_DRIVE_V2). A candidate's score is the Eq. 6 contribution of its spike at the last turn to the centred labels, `column_batch`'s. The
+    MEMORY_DRIVE_V2). A candidate's score is the Eq. 6 contribution of its spike at the last turn to the centred
+    labels, `column_batch`'s. The
     `count` best are kept, ties in a seeded order; the last one is inhibitory. Returns (units, unit steps)."""
     from snn_data_lake.growth.candidate_lifecycle import contribution
     from snn_data_lake.growth.grown_code import GrownUnit, MemoryCell, latency
@@ -1793,46 +1823,6 @@ def make_admission(
     return admission
 
 
-def _check_stop_rule(learner, stop_rule):
-    """Construction refusals for the band-keyed stop (DESIGN r0 + A+B 19:26Z): the band stop needs a band
-    (a stacked learner), an adapter that takes `diagnose(band_margin=)`, and the deposit bound ON on the
-    learner's population (`out_band`); the box stop refuses a bound-ON learner (one cap for the check and
-    the learning, B). The default "box" on a bound-OFF learner is today's loop."""
-    import inspect
-
-    from snn_data_lake.growth.grown_code import label_band
-
-    if stop_rule not in STOP_RULES:
-        raise ValueError(f"stop_rule must be one of {STOP_RULES}, got {stop_rule!r}")
-    inner = getattr(learner, "learner", None)
-    context = getattr(inner, "_g9_context", None)
-    out_band = bool(context and context.get("out_band"))
-    if stop_rule == "box":
-        if out_band:
-            raise LedgerError(
-                "STOP_RULE_REFUSED: the population's out_band is ON; a bound-ON learner needs "
-                'stop_rule="band" (the growth check must use the learning\'s cap)'
-            )
-        return stop_rule
-    diagnose = getattr(learner, "diagnose", None)
-    if diagnose is None or "band_margin" not in inspect.signature(diagnose).parameters:
-        raise LedgerError(
-            "STOP_RULE_REFUSED: the band stop needs an adapter whose diagnose takes band_margin="
-        )
-    if hasattr(learner, "_engine_binding"):  # A (19:33Z): the bound posed path has no band read yet
-        raise LedgerError(
-            "STOP_RULE_REFUSED: band read not built on this path (the bound posed path)"
-        )
-    if inner is None or label_band(inner) is None:
-        raise LedgerError("STOP_RULE_REFUSED: band stop needs a band (a stacked learner's w_max)")
-    if not out_band:
-        raise LedgerError(
-            "STOP_RULE_REFUSED: the band stop needs the population's out_band ON (one cap for the "
-            "check and the learning)"
-        )
-    return stop_rule
-
-
 class GrowthLoop:
     """One posed problem's grow-attempt loop (2.6)."""
 
@@ -1860,7 +1850,6 @@ class GrowthLoop:
         after_admit=None,
         after_attempt=None,
         uncounted=False,
-        stop_rule="box",
         presize=None,
         attempt_first=False,
         fixed_schedule=False,
@@ -1886,8 +1875,6 @@ class GrowthLoop:
                 "not the taught learner; only a run marked uncounted=True (fixture or dev) may run"
             )
         self.uncounted = uncounted is True
-        self.stop_rule = _check_stop_rule(learner, stop_rule)
-        self.band_reads = []  # under "band": one record per SEPARABLE pass (DESIGN section 1)
         self.learner, self.problem_id, self.ledger = learner, problem_id, ledger
         if isinstance(batch, bool) or not isinstance(batch, int) or batch <= 0:
             raise ValueError(f"batch must be a positive int, got {batch!r}")
@@ -2002,7 +1989,6 @@ class GrowthLoop:
             )
         if self.exam and self._picks() and not self.ledger.ledger(self.problem_id).spend_units:
             self.learner.sets_tried(self.ledger)  # G10: raises unless every offered set has failed
-        _check_stop_rule(self.learner, self.stop_rule)  # B (19:33Z): and right before any admission
         if self.ledger.unsettled(self.problem_id):
             raise LedgerError(
                 f"problem {self.problem_id!r}: {self.ledger.unsettled(self.problem_id)} unsettled birth row(s), none "
@@ -2163,7 +2149,6 @@ class GrowthLoop:
             self.problem_id,
             solved,
             self.epochs,
-            **self._band_row(),
             **passed,
             **({} if check is None else {"check": check}),
         )
@@ -2208,7 +2193,7 @@ class GrowthLoop:
             return self._run_served(rec)
         if not rec.open:
             if rec.state == "SOLVED":  # a crash between the ledger's SOLVED row and the posed
-                if self.ledger.flat_rule() == FLAT_SHARED_RULE and not any(  # (p) 9
+                if self.ledger.rule_for(self.problem_id) == FLAT_SHARED_RULE and not any(  # (p) 9
                     r.get("kind") == "sleep_save" and r["problem_id"] == self.problem_id
                     for r in self.ledger.events()
                 ):
@@ -2218,7 +2203,7 @@ class GrowthLoop:
                     late = {"kind": "solved_exam", "problem_id": self.problem_id}
                     self.ledger.record_event({**late, **self.learner.exam()})
             return rec
-        if self.diagnosis and self.learner.diagnose(**self._diag_kw()) == "DATA":
+        if self.diagnosis and self.learner.diagnose() == "DATA":
             self.ledger.set_state(self.problem_id, "CONTRADICTORY", **self._report())
             return self.ledger.ledger(self.problem_id)
         self._ran, self.source_dry, self.stop = False, False, False
@@ -2228,7 +2213,7 @@ class GrowthLoop:
                 f"G9_A5_PRESIZE_PARTIAL: problem {self.problem_id!r} holds {rec.spend_units} of its "
                 f"presize {self.presize} units; the arm's row is void"
             )
-        self.shared = self.ledger.flat_rule() == FLAT_SHARED_RULE
+        self.shared = self.ledger.rule_for(self.problem_id) == FLAT_SHARED_RULE
         if (
             self.shared
         ):  # amendment (p) 9 replaces the retry rule: a cut run goes on, an end is final
@@ -2245,7 +2230,6 @@ class GrowthLoop:
         if self.presize is not None:
             return self._run_presized(rec)
         if self.attempt_first and rec.attempts == 0 and not self.exam:
-            _check_stop_rule(self.learner, self.stop_rule)
             if self._first_refused():
                 return self._paused(FIRST_REFUSED)
             if self._attempt():
@@ -2256,9 +2240,6 @@ class GrowthLoop:
                 return self._paused()
         idle = 0
         while True:
-            # B (19:33Z): the stop/out_band pairing is re-checked at every pass, not only at
-            # construction (a population switched ON before its first admission is refused here)
-            _check_stop_rule(self.learner, self.stop_rule)
             undone = self._undone()
             if undone:  # by a stop: the pose has just retired the units
                 return self._paused(undone)
@@ -2281,11 +2262,11 @@ class GrowthLoop:
             if self.steps is not None and not self.ledger.ledger(self.problem_id).spend_units:
                 if self.steps(self):
                     return self.ledger.ledger(self.problem_id)
-            kind = self._diagnose() if (self.gated and self.diagnosis) else "CAPACITY"
+            kind = self.learner.diagnose() if (self.gated and self.diagnosis) else "CAPACITY"
             if kind == "DATA":
                 self.ledger.set_state(self.problem_id, "CONTRADICTORY", **self._report())
                 return self.ledger.ledger(self.problem_id)
-            if kind in GROWTH_KINDS or kind == CAPACITY_IN_BAND:
+            if kind in GROWTH_KINDS:
                 if not self._may_grow(rec):
                     if not filling:
                         return self._paused()
@@ -2305,8 +2286,6 @@ class GrowthLoop:
                     # instrument limit (stack ON: grown branch underived) never reads like a
                     # genuinely unresolved problem; an adapter without one records none
                     reason = getattr(self.learner, "diagnosis_reason", lambda: None)()
-                    if self.band_reads and self.band_reads[-1]["band_kind"] == BAND_UNREAD:
-                        reason = f"band not read: {self.band_reads[-1]['why']}"
                     self.ledger.set_state(
                         self.problem_id, terminal, evidence, reason=reason, **self._report()
                     )
@@ -2333,7 +2312,6 @@ class GrowthLoop:
                 self._presizing = False
         first = self.attempt_first and rec.attempts == 0
         for _ in range(int(rec.budget // self.batch) + first):
-            _check_stop_rule(self.learner, self.stop_rule)
             if self._attempt():
                 return self.ledger.ledger(self.problem_id)
             if self.stop:
@@ -2353,7 +2331,6 @@ class GrowthLoop:
         self._ran, self.source_dry, self.stop = False, False, False
         while True:
             if self.learner.has_served_epoch():  # (m) r4 R3': no draw before one served epoch
-                _check_stop_rule(self.learner, self.stop_rule)
                 if not self._may_grow(self.ledger.ledger(pid)) or not self._grow():
                     return self._paused()
             try:
@@ -2363,66 +2340,17 @@ class GrowthLoop:
                 return self.ledger.ledger(pid)
             self._mark_run()
             if solved:
-                self.ledger.record_attempt(pid, False, 1, served_solved=True, **self._band_row())
+                self.ledger.record_attempt(pid, False, 1, served_solved=True)
                 self.ledger.set_state(pid, "SOLVED_SERVED")
                 return self.ledger.ledger(pid)
-            self.ledger.record_attempt(pid, False, 1, **self._band_row())
+            self.ledger.record_attempt(pid, False, 1)
             if self.stop:
                 return self._paused()
 
     def _report(self):
         if self.before_end is not None:
             self.before_end()
-        report = {} if self.terminal_report is None else dict(self.terminal_report())
-        report.update(self._band_row())
-        return report
-
-    def _diag_kw(self):
-        return {"band_margin": True} if self.stop_rule == "band" else {}
-
-    def _diagnose(self):
-        """The pass's kind. Under "box": the adapter's kind, unchanged. Under "band" a box SEPARABLE maps
-        by the band read (DESIGN section 1): usable + separable -> SEPARABLE (no growth); usable + not
-        separable -> CAPACITY_IN_BAND (grow); absent or not usable -> UNRESOLVED (BAND_UNREAD: no growth
-        licensed, fail-closed). Every other kind is unchanged."""
-        kind = self.learner.diagnose(**self._diag_kw())
-        if self.stop_rule != "band" or kind != "SEPARABLE":
-            return kind
-        last = getattr(self.learner, "last_diagnosis", None)
-        bm = dict(((getattr(last, "log", None) or {}).get("band_margin")) or {})
-        if not bm.get("usable"):
-            band_kind = BAND_UNREAD
-            why = bm.get("why") or bm.get("label") or "no band read on this path"
-        else:
-            band_kind = SEPARABLE_IN_BAND if bm.get("separable") else CAPACITY_IN_BAND
-            why = None
-        self.band_reads.append(
-            {
-                "band_kind": band_kind,
-                "margin": bm.get("margin"),
-                "normalised": bm.get("normalised"),
-                "usable": bool(bm.get("usable")),
-                "why": why,
-                "over_band_current": bm.get("over_band_current"),
-                "label": bm.get("label"),
-            }
-        )
-        return {SEPARABLE_IN_BAND: "SEPARABLE", CAPACITY_IN_BAND: CAPACITY_IN_BAND}.get(
-            band_kind, "UNRESOLVED"
-        )
-
-    def _band_row(self):
-        """Fields every attempt and state row carries under "band" (none under "box": byte identity):
-        the rule, the running BAND_UNREAD count (A) and the last band read."""
-        if self.stop_rule != "band":
-            return {}
-        row = {
-            "stop_rule": "band",
-            "band_unread": sum(r["band_kind"] == BAND_UNREAD for r in self.band_reads),
-        }
-        if self.band_reads:
-            row["band_read"] = dict(self.band_reads[-1])
-        return row
+        return {} if self.terminal_report is None else dict(self.terminal_report())
 
     def _first_refused(self):
         """Before any attempt row: were FIRST_REFUSALS first attempts refused for a lost held item?"""
@@ -2539,20 +2467,20 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
         parts = [registry[p] for p in _held_group_parts(actor)]
     if (epoch := bound_round(actor.factory)) is None:
         (epoch,) = problem.teach_epochs(seed, 1)
-    snap = {}
-    if getattr(owner, "_practice_rest", None) is None:
-        snap["snap"] = actor.snapshot()  # one for every read: each leaves the actor as it found it
     right = []
-    for episode in epoch:
-        turns = [[turn.text, turn.role, None] for turn in episode]
-        own = {}
-        if said:
-            own["parts"] = next(said)
-        elif parts:
-            own["parts"] = [part.read_held(turns, pool=pool, **kw) for part in parts]
-        answer = actor.read_held(turns, pool=pool, **kw, **snap, **own)
-        right.append(answer == actor.newest_label(episode))
-        practice_rest(owner)
+    # in pieces a tick may come between two reads: then each one copies and rolls back for itself
+    whole = getattr(owner, "_practice_rest", None) is None and not left_units
+    with actor.many_reads() if whole else nullcontext() as snap:
+        for episode in epoch:
+            turns = [[turn.text, turn.role, None] for turn in episode]
+            own = {}
+            if said:
+                own["parts"] = next(said)
+            elif parts:
+                own["parts"] = [part.read_held(turns, pool=pool, **kw) for part in parts]
+            answer = actor.read_held(turns, pool=pool, snap=snap, **kw, **own)
+            right.append(answer == actor.newest_label(episode))
+            practice_rest(owner)
     return tuple(right)
 
 
@@ -2560,6 +2488,7 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
 #: the training core taught another state than the engine (A+B 2026-12-27): no answer about the brain
 CORE_VOID = "void: a fault of the training core"
 VOID_LIFTED = "shared_void_lifted"  # the one way back after such an end (`lift_void`)
+START_KIND = "shared_start"  # one row for each start of a problem's teaching
 
 
 def _void_rows(ledger):
@@ -2578,16 +2507,51 @@ def void_row(ledger):
     return next(iter(_void_rows(ledger)), None)
 
 
+def void_lifted(ledger):
+    """Whether a void end was ever lifted here: the training core teaches nothing in such a home (A+B 2026-12-28)."""
+    return any(r.get("kind") == VOID_LIFTED for r in ledger.events())
+
+
+def _check_failed(brain, problem_id):
+    """Why a solved problem no longer passes the check it was solved by, its exam too; "" if it does."""
+    from snn_data_lake.readout import posed_problem as pp
+
+    actor, said, allowed = brain._g9_actors[problem_id], None, 0
+    if comp := actor.factory.get("composite"):
+        try:
+            moved = brain._g9_marked_groups_moved([problem_id], {})
+        except pp.PosedRefused as exc:
+            moved = str(exc)
+        if moved or not any(
+            r.get("kind") == pp.COMBINED_BUILD_KIND and r.get("problem_id") == problem_id
+            for r in brain.grower.ledger.events()
+        ):  # a group that no night built was solved by its mark alone
+            return moved or ""
+        parts, allowed = [brain._g9_actors[p] for p in comp["parts"]], pp.COMBINED_WRONG
+
+        def said(turns):
+            return [part.read_held(turns) for part in parts]
+
+    read, wrong = pp.relearn_check(actor, said)
+    return f"{wrong} of the {read} texts of its exam are wrong" if wrong > allowed else ""
+
+
 def lift_void(brain, said):
     """The way back for a brain after one void end, which else ends every later problem too (A+B 2026-12-27).
     `said`: the owner's words that allow it; they stand in the row. Allowed once in a home's life, in a new
     process (the fault closed the old one's learning), and only if the brain, as its journal rebuilt it, still
-    has every answer right that it had right when it solved each problem: the taught texts of the first epoch,
-    not the exam's, and answers, not weights. A solved problem without such a
-    record is refused by name. Problems already ended void stay ended. The home may practise again, but never counts
+    has every taught answer right that it had right when it solved each problem, and passes each one's exam again
+    (`_check_failed`). A rule that the owner corrected can change exam answers on purpose: then this refuses too, as
+    VOID_CORRECTED. Owed before the training core may teach in a brain in use: judge by the corrected answer (B). A
+    solved problem without a record of its solve is refused by name. A problem that had begun stays ended; one that
+    ended void before its first start may be taught (`never_begun`), by `teach` or a night's list: a picker
+    passes over every problem the ledger knows. The training core stays off in this home from
+    here on (`void_lifted`, A+B 2026-12-28). The home may practise again, but never counts
     for a measured claim (reviewer F, 2026-12-28): what the faulty core taught earlier can answer right from
     another state; the row says so. Caller: the owner's line `lift void: <why>`
-    (`readout.corrections`), which the live home never takes; gone or in use by 2027-02-28. Returns the row."""
+    (`readout.corrections`), which the live home never takes; gone or in use by 2027-05-31; stays as long as a
+    home may use the training core or stands void. Returns the row."""
+    from snn_data_lake.readout.posed_problem import COMBINED_BUILD_KIND
     from snn_data_lake.readout.taught_problems import growth_problem
 
     if not isinstance(said, str) or not said.strip():
@@ -2597,7 +2561,7 @@ def lift_void(brain, said):
         voids = _void_rows(ledger)
         if not voids:
             raise LedgerError("VOID_NONE: no void end stands against this home")
-        if any(r.get("kind") == VOID_LIFTED for r in ledger.events()):
+        if void_lifted(ledger):
             raise LedgerError("VOID_TWICE: one was lifted here before; this home stays void")
         for name in ("_r2_fault", "_g9_refused", "_g9_unabandoned", "_g9_bracket", "_g9_trial"):
             if getattr(brain, name, None):
@@ -2612,11 +2576,27 @@ def lift_void(brain, said):
                 was and not is_ for was, is_ in zip(had[pid], now, strict=True)
             ):
                 raise LedgerError(f"VOID_LOST: {pid!r} lost answers it had; this home stays void")
+            if why := _check_failed(brain, pid):
+                factory = brain._g9_actors[pid].factory
+                heard = [pid, *factory.get("composite", {}).get("parts", ())]
+                actors = (brain._g9_actors[p] for p in heard if p in brain._g9_actors)
+                if any(a.factory.get("corrections") for a in actors):  # B 2027-01-01
+                    raise LedgerError(
+                        f"VOID_CORRECTED: {pid!r}: {why}. It was corrected, or a problem it asks was, and this "
+                        "check can't tell a corrected answer from a lost one. This home stays void. After a "
+                        "corrected rule (`every ...`) there is a way out: take the newest one back (`correct "
+                        "<problem>: undo`), lift, and correct it again. One corrected text can't be taken back"
+                    )
+                raise LedgerError(f"VOID_LOST: {pid!r}: {why}; this home stays void")
             checked[pid] = sum(map(bool, now))
+        # a group that a night began has no start row
+        starts = (START_KIND, COMBINED_BUILD_KIND)
+        begun = {r["problem_id"] for r in ledger.events() if r.get("kind") in starts}
         row = {
             "kind": VOID_LIFTED,
             "problem_id": voids[0]["problem_id"],
             "voids": [[v["problem_id"], v.get("refusal")] for v in voids],
+            "never_begun": sorted({v["problem_id"] for v in voids} - begun),
             "counts_for_a_claim": False,
             "said": said,
             "still_right": checked,
@@ -2706,6 +2686,12 @@ def held_problem(problem, seed, epoch=None):
         (epoch,) = problem.teach_epochs(seed, 1)
     texts = tuple(dict.fromkeys(turn.text for episode in epoch for turn in episode))
     return Held(lambda state: state.held_items_of(problem, seed), texts, True, (problem.id, seed))
+
+
+@functools.lru_cache(maxsize=2)
+def _read_config(text):
+    """A binding's config text, read once. Only to compare with: every caller gets the same object."""
+    return json.loads(text)
 
 
 class CanonicalGrowthAdapter:
@@ -3125,7 +3111,7 @@ class CanonicalGrowthAdapter:
         if hashlib.sha256(binding["config"].encode()).hexdigest() != binding["sha256"]:
             raise LedgerError("G9_ENGINE_CONFIG_DRIFT: binding source changed")
         actor = self._registry(owner)[self.problem.id]
-        if actor.factory.get("engine_binding") != json.loads(binding["config"]):
+        if actor.factory.get("engine_binding") != _read_config(binding["config"]):
             raise LedgerError("G9_ENGINE_CONFIG_DRIFT: actual actor binding changed")
         return binding, actor
 
@@ -3547,7 +3533,7 @@ class CanonicalGrowthAdapter:
 
         return source
 
-    def diagnose(self, band_margin=False):
+    def diagnose(self):
         """The certificate on the code the learner READS (dated 2026-12-05, A+B): the taught items, plus
         the grown segment and its return queue taken from the learner's OWN context by the reader's own
         parse -- one queue, never a second copy. With no grown unit in the context it is the frozen code
@@ -3590,9 +3576,6 @@ class CanonicalGrowthAdapter:
             self._labels,
             history_texts=None,
             units=tuple(units),
-            # the band stop's read (band-keyed-stop DESIGN section 2); the bound posed path above
-            # computes none, so a band loop reads BAND_UNREAD there (owed row)
-            **({"band_margin": True} if band_margin else {}),
             # no context: the call the frozen-only door made, argument for argument. With one, the
             # reader's span is built on the pre-frozen teach schedule's items (reviewer B)
             **(
@@ -4077,6 +4060,7 @@ class CanonicalGrowthAdapter:
         fold's texts and read on them. Returns the right answers per fold. No event, no journal row;
         only taught texts are read. `given`: sets this copy hears (G10's ranking)."""
         from snn_data_lake.readout import taught_problems as tp
+        from snn_data_lake.readout.posed_problem import memory_key
 
         if given is not None:
             self._only_taught(epochs, folds)
@@ -4093,12 +4077,14 @@ class CanonicalGrowthAdapter:
                 for i, episode in enumerate(epoch):
                     if episode[-1].text in fold:
                         continue
+                    turns = [[t.text, t.role, t.label] for t in episode]
                     value = {
                         "op": "teach",
                         "problem_id": self.problem.id,
-                        "turns": [[t.text, t.role, t.label] for t in episode],
+                        "turns": turns,
                         "shifted_label": None,
                         **masks,
+                        **memory_key(twin.units, turns),
                     }
                     twin.effect(value, event_id=f"{n}-{i}")
                     practice_rest(self._engine_binding["owner"])
@@ -4298,7 +4284,7 @@ class ServedGrowthAdapter(GeneratedGrowthAdapter):
 
         return served_source
 
-    def diagnose(self, band_margin=False):
+    def diagnose(self):
         raise LedgerError("SERVED: diagnosis is OFF on a served sitting (GATE10; r4 R2')")
 
     def _pull(self):

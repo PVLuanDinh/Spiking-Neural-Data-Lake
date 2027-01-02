@@ -36,8 +36,10 @@ import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
+from functools import partial
 
 from snn_data_lake import require_free_threaded
+from snn_data_lake.brainstem import arm_config
 from snn_data_lake.engine.brain import make_brain
 from snn_data_lake.infra.brain_telemetry import Recorder
 from snn_data_lake.infra.cockpit import Acts, Turns, serve
@@ -95,10 +97,18 @@ _shutdown_done = False
 def _head():
     try:
         return subprocess.run(
-            ["git", "rev-parse", "HEAD"], capture_output=True, text=True, timeout=15
+            ["git", "rev-parse", "--verify", "HEAD"], capture_output=True, text=True, timeout=15
         ).stdout.strip()
     except Exception:
         return ""
+
+
+def _new_commit(start):
+    """(has a new commit landed since `start`, the commit to compare with next time). Git that fails or
+    takes over 15 s answers "": that is no new commit, and must not end a running brain."""
+    head = _head()
+    start = start or head
+    return bool(head) and head != start, start
 
 
 def _new_turns(path, start):
@@ -323,6 +333,7 @@ def _pump_cockpit(b, turns, acts):
     r1.2: `acts.observe` runs FIRST, right after `b.tick()`, so a stop the tick set is seen before
     the chat turn can clear it in the same tick (a human chat HOME); the arm pump then sees the
     clear and drops what was queued across the stop."""
+    b._beside = partial(_aside, b, turns, acts)  # a typed correction takes seconds: see `respond`
     acts.observe(b)
     if acts.has_estop():
         acts.pump(b, budget=1)
@@ -360,8 +371,8 @@ def _estop_before_respond(b, acts):
 
 
 def _aside(b, turns, acts, work):
-    """`work(b)` on a thread of its own, with stops still served. Returns or raises what it did. Not for a
-    correction typed in chat: `respond` tries it at once on the main thread, and a stop waits for that turn."""
+    """`work(b)` on a thread of its own, with stops still served. Returns or raises what it did. Also for
+    a correction typed in chat: `respond` calls it as `b._beside`."""
     with ThreadPoolExecutor(1) as pool:
         job = pool.submit(work, b)
         _stops_while(b, turns, acts, lambda seconds: bool(wait([job], seconds).not_done))
@@ -418,6 +429,7 @@ def main():
     # construct a brain (Policy 4) -- it is a window onto the one above. Loopback-only by design; it is
     # observability for a local process, not a network service.
     tele_port = int(os.environ.get("NORD_TELEMETRY_PORT", "8137"))
+    _ = arm_config.JOINT_LIMITS  # read at first use, 0.1 to 0.2 s: now, not inside the first stop
     # OWNER-AUTHORISED ACTUATION (2026-08-03): the cockpit may queue an allow-listed arm command.
     # Drained on THIS thread beside the chat queue, for the reason Acts' docstring gives -- mj_forward
     # from an HTTP thread while this one runs mj_step on the same mjData is undefined behaviour.
@@ -519,7 +531,8 @@ def main():
                     print(f"[learn-daemon] ingest err: {type(e).__name__}: {e}", flush=True)
             backlog[path] = pend
         # (3) AUTO-UPDATE: a NEW COMMIT (HEAD changed) -> persist + exit so the launcher loads the new build.
-        if _head() != start_head:
+        new, start_head = _new_commit(start_head)
+        if new:
             print(
                 "[learn-daemon] new commit detected -> persisting + restarting to load the new build.",
                 flush=True,

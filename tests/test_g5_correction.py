@@ -186,7 +186,6 @@ LABEL_READS = {
         "Brain._c1_tick": "no posed problem",
         "Brain._reason_chunk_mastered": "no posed problem",
         "Brain.reason": "no posed problem",
-        "Brain.consolidate_posed": OPEN,
         "Brain.learn_part_d_episode": "hands the label over; a solved reader refuses it",
         "Brain.read_part_d_episode": "hands the turns over; judges nothing",
     },

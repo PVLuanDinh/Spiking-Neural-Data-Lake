@@ -40,3 +40,7 @@ No seed passed its first exam (13 to 22 of 32 right). On every seed growth opene
    - Version 1 (`memory.alif.v1`, its twins, `memory.lif.v1`) goes along, or the text names who still needs it and until when, at the latest 2027-04-30 (A).
 3. **The slow quarter goes** as the G5 thread's own pull request (its answer, 15:06Z: no other use, no objection): "not needed beside the units", never "failed", no feed made for slow neurons was tried, the last commit that holds it named.
 4. The seeds of line 312 are spent.
+
+## Running it again on later code
+Joined with landing batch 37 (ce799f385), used seed 9901 gives the same rows in every arm: units, reader weights, answers, and which units fired at each question. One line of run.py.txt doesn't fit that code: since a31f36b45 the engine reads each question once, not twice,
+so `fired = last[::2]` and the assert below it stop the program. The frozen program stays as it ran; whoever repeats the run on new code takes `fired = list(last)` there.

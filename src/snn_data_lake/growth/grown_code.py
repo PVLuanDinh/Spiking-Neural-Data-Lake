@@ -31,9 +31,7 @@ distinct-from: faculties/astrocyte_modulation.py, gates/perf_baseline.py, growth
   matcher; none computes a grown unit's latency segment.
 """
 
-import contextlib
 import copy
-import functools
 import hashlib
 import json
 import math
@@ -111,12 +109,6 @@ def once_for(memo, key, make):
 _QUIET = []  # `kept_latencies`: {ranks: the answer with no arrival}, of the last two unit tuples
 _CHECKED = []  # `validate_population`: {unit id: unit}, of the last two checked populations
 _QUIET_ENTRIES = 4_000_000  # texts times units kept for one unit tuple (8 bytes each)
-#: row G11: `_latencies` works out only the units whose words are present (`_word_index`). No answer changes.
-#: Off; `shared_home.teach(words=True)` sets it (P3: off by default; owner = thread "Make saved-answer checks
-#: affordable at scale"; expires 2027-02-28, by then on for practice or gone)
-WORD_INDEX = False
-_INDEX = []  # `_word_index` of the last two unit tuples
-_SLACK = 1e-9  # relative, far above rounding: a drive this close under a threshold may reach it
 
 
 def _drive(unit, ranks, tau, t, *, afferents=None):
@@ -246,79 +238,7 @@ def _latencies(units, ranks, tau, afferents):
                 return t
         return None
 
-    if WORD_INDEX and type(units) is tuple:
-        order, *index = once_for(_INDEX, (units, tau), lambda: _word_index(units, tau))
-        times = [None] * len(order)
-        for n in _within_reach(*index, ranks, len(steps), afferents):
-            times[n] = first(order[n]) if order[n].active else None
-        return times
     return [first(u) if u.active else None for u in sorted(units, key=lambda u: u.unit_id)]
-
-
-@contextlib.contextmanager
-def every_unit():
-    """Inside, every unit is worked out, and nothing that was kept before is taken."""
-    global WORD_INDEX
-    was, kept, WORD_INDEX = WORD_INDEX, list(_QUIET), False
-    _QUIET.clear()
-    try:
-        yield
-    finally:
-        WORD_INDEX, _QUIET[:] = was, kept
-
-
-@functools.lru_cache(maxsize=65536)
-def _lines_needed(w_in, threshold, tau):
-    """(needs, keys) of a unit without links, for texts whose ranks are whole numbers, no two the same: it never
-    reaches its threshold while any line of `needs` is silent, nor while all of `keys` are. None: nothing
-    can be said. At one step the arrivals of such a text have different ages of 1 or more, so the most that some lines
-    can drive is the largest weight at age 1, the next at age 2 and so on; a weight below 0 only takes away."""
-    bar = threshold - _SLACK * (abs(threshold) + sum(map(abs, w_in)))
-    if not (math.isfinite(bar) and bar > 0 and tau > 0):
-        return None
-    heard = {k: w for k, w in enumerate(w_in) if w > 0}
-
-    def silent(without):
-        left = sorted((w for k, w in heard.items() if k not in without), reverse=True)
-        return sum(w * _psp(age, tau) for age, w in enumerate(left, 1)) < bar
-
-    needs, keys = frozenset(k for k in heard if silent({k})), []
-    for k in sorted(heard, key=lambda k: (-heard[k], k)):
-        if silent(keys):
-            break
-        keys.append(k)
-    return needs, tuple(keys)
-
-
-def _word_index(units, tau):
-    """The active units by the input lines they can't do without: (all units in unit_id order, {unit id: place},
-    the places always looked at, {line: [(place, every line it needs)]}). A unit stands under one line it needs,
-    the one with the fewest units so far, or else under all its `keys`."""
-    order = sorted(units, key=lambda u: u.unit_id)
-    place, always, by_line = {u.unit_id: n for n, u in enumerate(order)}, [], {}
-    for n, u in enumerate(order):
-        found = _lines_needed(u.w_in, u.threshold, tau) if u.active else ((), ())
-        if found is None:
-            always.append(n)
-            continue
-        needs, keys = found
-        if needs:
-            keys = (min(needs, key=lambda k: (len(by_line.get(k, ())), k)),)
-        for k in keys:
-            by_line.setdefault(k, []).append((n, needs))
-    return order, place, always, by_line
-
-
-def _within_reach(place, always, by_line, ranks, steps, afferents):
-    """The places of the units that may fire on `ranks` within `steps`: every other active one can't. One with
-    an arrival on its way is always looked at."""
-    if any(type(r) is not int for r in ranks) or len(set(ranks)) != len(ranks):
-        return range(len(place))
-    sounding = {k for k, r in enumerate(ranks) if r < steps}
-    near = {n for k in sounding for n, needs in by_line.get(k, ()) if sounding.issuperset(needs)}
-    near.update(always)
-    near.update(place[uid] for uid, arrive in (afferents or {}).items() if arrive and uid in place)
-    return near
 
 
 def grown_version(units):
@@ -1073,6 +993,30 @@ class GrownReturnPort:
 
         self._validate_state()
         return {"schema": "g9.return.episode.v1", "tree": _encode_state(self._episode_flat())}
+
+    def episode_copy(self):
+        """The EPISODE half for an undo in this process: `episode_state` with only the rows that have
+        activity. A question's undo wrote out and checked three entries for every row of the brain."""
+        self._validate_state()
+        return {
+            k: SparseRows(v.n, v.default, dict(v.items))
+            if type(v) is SparseRows
+            else copy.deepcopy(v)
+            for k, v in ((k, getattr(self, k)) for k in PORT_EPISODE_KEYS)
+        }
+
+    def put_episode(self, saved):
+        """Undo to an `episode_copy`, which stays as it is. The learned half is never written."""
+        n = len(self.rows)
+        _return_need(
+            all(saved[k].n == n for k in ("eligibility", "pre", "post")),
+            "episode carrier names a row the population lacks",
+        )
+        staged = object.__new__(type(self))
+        staged._learned = self._learned
+        staged.__dict__.update(saved)
+        for k, v in staged.episode_copy().items():
+            setattr(self, k, v)
 
     def load_episode_state(self, carrier):
         """Restore the episode half only; the learned half is never written. Refuses a carrier

@@ -25,7 +25,9 @@ Whether a sham moves the arm's SCORE is the campaign's equivalence test, not thi
 
 Not built: the two workspaces' (`faculties/global_workspace.py`, `faculties/reentrant_workspace.py`: not on
 the posed path; the plan adds their rows only if they are). P3 DISPOSITION: dormant, off unless an arm names one; owner the G9 arms
-thread; review and, without a use, deletion by 2027-02-28.
+thread; kept for G9's campaign, whose path arms are read only against these shams (prereg 2.2, O3); review at the
+campaign's freeze, or within 14 days of a growth verdict that stops the screen, at the latest 2027-06-30; without a use
+then, deletion.
 """
 
 import contextlib

@@ -100,3 +100,11 @@ runners moved from `tools/` into `readout/online_readout.py` (`sign_ab`, `sign_a
 `margin_summary`): P4c's ratchet refuses a new build under tools/. The recorded rows are unchanged, and the
 in-tree evidence checks read them through the moved summary steps.
 
+
+**Dated line 2027-01-02 (reviewers A and B, 2027-01-01; owner G3): REMOVED.** The sign draw was dormant from 2026-12-12
+(finding-t4-oracle-1212.md) and its owed design (b) was never written. The flag, the bounded solve and its Gram form, the
+signed prune and the A/B runner (`sign_ab`, `sign_ab_summary`) left the code; the recorded rows (t4-ab/) stay. What this
+means: a grown percept neuron does NOT obey Dale's rule in its output. Its placement sign is a record that nothing reads.
+A growth blob saved under the sign draw (`beta_signed`) is refused by name (`BETA_SIGNED_RETIRED`), never installed.
+`tests/oracle_attrib3_win32.py` (its sha is frozen in two evidence texts) still passes `signs=` to `heldout_prune` and
+stops with a TypeError on this code; to repeat that measurement, use a commit before the removal.

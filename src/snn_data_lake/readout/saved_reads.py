@@ -37,7 +37,7 @@ NOT_IN_MARK = {
     "snn_data_lake.growth.grown_code.SparseRows": {"n"},  # the population's row count
     "snn_data_lake.readout.posed_problem.GrownPopulation": {  # the first four per unit, the rest is for learning only
         *("units", "feed", "scopes", "equal_pulse"),
-        *("learned", "frozen", "frozen_by", "mid_episode_binds", "retired_over", "_out_band"),
+        *("learned", "frozen", "frozen_by", "mid_episode_binds", "retired_over"),
         *("_units", "holders", "judged"),  # PR 252: `units` again, and the guard on changing them
     },
 }
@@ -255,8 +255,6 @@ class SavedReads:
         on all units, as the last read of a counted run does.
         `rest`: called after each text read, to let the brain live in between (practice in pieces). None
         comes back, and nothing is kept, if anything a mark covers moved in one: the caller starts again."""
-        from snn_data_lake.growth.grown_code import every_unit
-
         plan, why, marks = {}, {}, self._marks(actors)
         if rest is not None and any(None in m[:2] for m in marks.values()):
             return None  # no mark could say that nothing moved in a stop
@@ -285,9 +283,7 @@ class SavedReads:
                 whole = whole | {self._where_a_leak_shows(actors[pid], keys, units)}
             asked[pid] = sorted(whole)
             todo = every if reason else sorted(set(np.flatnonzero(touched).tolist()) | whole)
-            # the last read of a counted run rests on no shortcut (row G11: the word index)
-            with every_unit() if full == "whole" else contextlib.nullcontext():
-                got[pid] = _read(actors[pid], episodes[pid], todo, sorted(whole), rest)
+            got[pid] = _read(actors[pid], episodes[pid], todo, sorted(whole), rest)
         if rest is not None:
             now = self._marks(actors)
             for pid, (own, pool, units) in marks.items():
@@ -353,8 +349,6 @@ class SavedReads:
         call, live or staged. Another group's unit hears no words, so it leaks by the pair and not by the text;
         for one that hears words the text is taken on which it fires. No stop inside: the parts' answers and
         the group's belong to one moment."""
-        from snn_data_lake.growth.grown_code import every_unit
-
         out, missed, pools, seen, stood = {}, {}, {}, {}, False
         for pid, actor in sorted(actors.items()):
             keys = [json.dumps(turns) for turns in episodes[pid]]
@@ -387,9 +381,8 @@ class SavedReads:
             ]
             if full == "whole":
                 whole = list(range(len(asks)))
-            with every_unit() if full == "whole" else contextlib.nullcontext():  # as in `check`
-                fresh, cold = _read_group(own, episodes[pid], said[pid], todo)
-                real, _ = _read_group(actor, episodes[pid], said[pid], whole)
+            fresh, cold = _read_group(own, episodes[pid], said[pid], todo)
+            real, _ = _read_group(actor, episodes[pid], said[pid], whole)
             items = kept | {asks[k]: item for k, item in fresh.items()}
             wrong = {k for k in fresh if asks[k] in kept and kept[asks[k]] != fresh[k]}
             wrong |= {k for k in whole if items[asks[k]] != real[k]}
@@ -533,8 +526,7 @@ def _read(actor, episodes, todo, whole, rest):
                 rest()
         return out
 
-    kept = (grown_code._QUIET, grown_code._CHECKED, grown_code._INDEX)
-    memos = [(memo, list(memo)) for memo in kept]
+    memos = [(memo, list(memo)) for memo in (grown_code._QUIET, grown_code._CHECKED)]
     got = items(own, todo)
     if own is not actor:  # they keep the last two populations': the brain's, not this copy's
         for memo, was in memos:
@@ -551,7 +543,7 @@ def _read_group(actor, episodes, said, texts):
 
     if not texts:
         return {}, True
-    kept = (grown_code._QUIET, grown_code._CHECKED, grown_code._INDEX)
+    kept = (grown_code._QUIET, grown_code._CHECKED)
     memos = [(memo, list(memo)) for memo in kept]
     items = actor.held_output([episodes[k] for k in texts], [list(said[k]) for k in texts])
     for memo, was in memos:  # as in `_read`: the brain's, not this copy's

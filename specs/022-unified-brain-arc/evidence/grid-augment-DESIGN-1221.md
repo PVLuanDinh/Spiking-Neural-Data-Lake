@@ -458,3 +458,14 @@ Run on the folded branch: the seven `tests/test_grid_*.py` files 162 passed (the
 Not folded: nothing. Named limit: V8-V10 read square and non-square crops whose tests the views answer through
 constant and scale_down; a view whose rule is tile or scale_up beside the original's other rule is covered by the same
 code path, not by its own fixture.
+
+## Removed, 2027-01-02 (reviewers A and B, 2027-01-01)
+
+The views and their `augment` keyword are out of the code. They went because nothing used them, not because they
+failed: no written design had a caller, and the A0/A1 exam plan keeps them off on every read. What the one toy read
+showed stays as it was (section 12; one pool seed). On the crop, tasks with every demo solved went from 0 to 10 of 10,
+exact grids from 0 to 2 of 100 and right test cells from 0.113 to 0.343 on the reservoir arm; on the frame arm, which
+has no reservoir, test cells went from 0.122 to 0.305, so most of the gain is not the reservoir's. Elsewhere the gain
+was none or small. Answers without the keyword are the same to the bit. Reds L1 to L4 stay, without the keyword, in
+`tests/test_grid_engine_route.py`: they guard every answer. To take the views back, or to rerun the toy read: commit
+9b4c304701a9016f3e3ffc2b858b5857ec2cb8c3, the last one that holds them.

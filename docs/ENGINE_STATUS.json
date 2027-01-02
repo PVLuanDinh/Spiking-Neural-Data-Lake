@@ -63,7 +63,7 @@
       "name": "wiring prior",
       "tasks": ["T112"],
       "tasks_checked": true,
-      "state": "fit on main; T4 wiring half DONE: counted read on H01's kernel credits RULE and distance, layer term not claimed (2026-12-22, PR 162, A+B confirmed); T2's positive control separates with a planted wiring, 7 of 8 against 0 of 8 seeds, and says nothing about H01's wiring (2026-12-28, PR 231); T2 on H01 PARKED until 2027-02-28, refused as insensitive on today's placement (2026-12-28, PR 307); Part B2 (shared partners) read once on H01: untested, beta stays 0 (2026-12-29, PR 245, A+B confirmed); open: T2, Part D, T4's task half in G9",
+      "state": "fit on main; T4 wiring half DONE: counted read on H01's kernel credits RULE and distance, layer term not claimed (2026-12-22, PR 162, A+B confirmed); T2's positive control separates with a planted wiring, 7 of 8 against 0 of 8 seeds, and says nothing about H01's wiring (2026-12-28, PR 231); T2 on H01 and Part D CLOSED, not answerable on this engine, neither passed nor failed, so nothing is known about a benefit of H01's wiring (2027-01-02, A+B confirmed); Part B2 (shared partners) read once on H01: untested, beta stays 0 (2026-12-29, PR 245, A+B confirmed); open: T4's task half in G9",
       "blocker": "",
       "evidence": [
         "specs/022-unified-brain-arc/evidence/g4-wiring-prior.md",
@@ -79,7 +79,7 @@
       "tasks": ["T113"],
       "tasks_checked": false,
       "state": "D1 confirmatory read NOT MET (2026-12-15, ruling 9b, PR 25 f49a8dfc); D2-CQ counted MET 8/8 with ticks4 (2026-12-15), and with vrls160: first run NOT READ (its shuffled-label control failed), the one repeat MET 8/8 (2026-12-29, PR 273); slower leak on the live-size pool MET (2026-12-24, 16 fresh seeds), kept off; the repaired ridge reader vrls160 passed its fresh test (2026-12-27, 96 seeds, PR 207); the slower leak read again with vrls160 MET (2026-12-28, 16 fresh seeds, PR 251), still off; correcting one saved answer MET in both cells, 20 of 20 fresh seeds each (2026-12-28, PR 236), off; about 4 in 10 corrections also changed an answer that was never taught, 2 to 3 of 12 after eight",
-      "blocker": "correcting a learned rule is built and off, not proven (PR 257); the relational readouts (by layer, by coupled answers) are built and off in PR 261, which does not land while their entry gates are shut (closes 2027-02-28); row B needs the G2 cells",
+      "blocker": "correcting a learned rule is built and off, not proven (PR 257); the relational readouts (by layer, by coupled answers) are built and off in PR 261, which does not land while their entry gates are shut (closes 2027-02-28); row B needs the G2 cells; OPEN, never run: does a readout that reads relations keep its score over sleep, restart and drift (Part E, withdrawn 2027-01-01; owner the G5 thread; waits for the G9 engine and its drift measure; needs a new plan)",
       "evidence": [
         "specs/022-unified-brain-arc/evidence/g5-readout-variants.md",
         "docs/handoff/G5-LEAK-MASK-OWED-1224.md",
@@ -94,8 +94,8 @@
       "name": "sleep",
       "tasks": ["T114"],
       "tasks_checked": false,
-      "state": "part (a) counted read done (2026-12-26, seeds 12011-12018): the grower's sleep pruner INCONCLUSIVE; the lifelong learner's pruning did harm on the instrument's set and Luan had it switched off (PR 200, on main); the third pruner, P-EY, closed INCONCLUSIVE after its practice run in the cloud, harm not measured (2026-12-28)",
-      "blocker": "P-EY's owed row (another measure, due 2027-02-28, G6-BATTERY-OWED.md); part (b), sleep on a solved problem, needs a solved posed population from G3",
+      "state": "part (a) counted read done (2026-12-26, seeds 12011-12018): the grower's sleep pruner INCONCLUSIVE; the lifelong learner's pruning did harm on the instrument's set and Luan had it switched off (PR 200, on main); the third pruner, P-EY, INCONCLUSIVE, closed on this workload after a second measure's practice, harm not measured (2027-01-02); it opens again with growth on the living brain, last day 2027-05-31 (G6-BATTERY-OWED.md)",
+      "blocker": "part (b), sleep on a solved problem, needs a solved posed population from G3",
       "evidence": [
         "specs/022-unified-brain-arc/evidence/g6-sleep-durable-memory.md",
         "docs/handoff/G6-AMENDMENTS-1205.md"
@@ -129,7 +129,7 @@
       "name": "engine end to end",
       "tasks": ["T117", "T117a"],
       "tasks_checked": false,
-      "state": "arms A0, A5, A7, A10 and the screen's driver on main, locked (2026-12-24, batch 7); the control arms for feed, reservoir, return and wiring on main, off (2026-12-29, PRs 226, 229, 235, 246), of which A4 can't be read on the first problem, the transport arms (A0c, A3c, A0a, A3a, A3a-rand) refuse on a new brain, and A8 is not tested; the first counted run's text is signed (r9, 2026-12-23); no counted run has started",
+      "state": "arms A0, A5, A7, A10 and the screen's driver on main, locked (2026-12-24, batch 7); the control arms for feed, reservoir, return and wiring on main, off (2026-12-29, PRs 226, 229, 235, 246), of which A4 can't be read on the first problem, the transport arms (A0c, A3c, A0a, A3a, A3a-rand) refuse on a new brain, and A8 is not tested (its arms were removed 2027-01-02, A + B); the first counted run's text is signed (r9, 2026-12-23); no counted run has started",
       "blocker": "the screen waits for G3's growth confirmation; the live join (T117a) waits for its own conditions",
       "evidence": [
         "specs/022-unified-brain-arc/evidence/g9-campaign-prereg-DRAFT.md",

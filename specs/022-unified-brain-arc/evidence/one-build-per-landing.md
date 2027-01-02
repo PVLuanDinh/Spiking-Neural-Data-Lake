@@ -3,6 +3,12 @@
 The binding rule is in `docs/POLICIES.md`, cross-cutting invariants, "AMENDED 2026-12-17, owner: ONE BUILD PER
 LANDING". This file holds the why and how it is checked.
 
+**Dated note, 2027-01-01:** the cap is six related builds since 2026-12-22 (`docs/POLICIES.md`, "UP TO SIX BUILDS PER
+BATTERY"). In "What counts" and in the owed check, read six for two and a seventh for a third.
+Quotes and history stay as written.
+The owed gate below was due 2026-12-31 and no note says it was built. New date: 2027-02-28, same owner (the PC battery
+runner thread). It refuses a depth above six, and its planted red is a head with seven stacked builds.
+
 ## Owner text
 - 2026-12-17 02:13Z: "Close all the gaps", answering the workflow research note (AI-DEV-WORKFLOWS-1217.md in the
   project files), whose gap 2 is "land smaller batches: one build per landing; never stack more than about two builds

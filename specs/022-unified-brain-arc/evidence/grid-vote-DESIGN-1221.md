@@ -400,3 +400,11 @@ Open (none built here):
    itself to `VOTE_READERS` there. Planted `tools/_plant_vote.py` reading `["vote"]`: W14 red; removed: green.
 2. Low: `_vote_weights` divides by the demo cell count; its docstring names the precondition (at least one demo cell;
    `answer_grid_task` refuses a task with no demos).
+
+## Removed, 2027-01-02 (reviewers A and B, 2027-01-01)
+
+The vote and its `vote` keyword are out of the code, with the views (`grid-augment-DESIGN-1221.md`, last section). It
+went because nothing used it, not because it failed: it only reported, and only its own tests read it. Its toy read
+(section 8) stands as written. Answers without the keyword are the same to the bit. The use that could bring it back is
+G10's rung C, whose gate decides whether a vote may answer. To take it back, or to rerun the toy read: commit
+9b4c304701a9016f3e3ffc2b858b5857ec2cb8c3, the last one that holds it.

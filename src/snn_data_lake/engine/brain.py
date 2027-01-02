@@ -49,6 +49,7 @@ import marshal
 import math
 import re
 import time
+import zlib
 
 from snn_data_lake.brainstem.arm_config import CONTACT
 from snn_data_lake.engine.live_brain import (
@@ -126,6 +127,9 @@ REFUSED_PREFIX = f"{PROTOTYPES_STATE.removesuffix('.json')}.refused."
 GROWER_KWARGS = frozenset({"l_max", "prune", "presize", "task_scope", "scoped_refit"})
 
 RESERVOIR_STATE = "reservoir_pool.json"
+#: the save guard's faults: one entry per solved problem whose learner had changed without an act at a save
+PUT_BACK_STATE = "answers_put_back.json"
+LEARNER_STATE = "interaction_learner.json"
 #: G5: the mark a home made with the slow quarter carries from its birth (`_slow_quarter_home`)
 SLOW_QUARTER_STATE = "slow_quarter.json"
 #: CI-IN (T128): the input map's record (sensorimotor/eprop_shd.EncoderInput.record()), written
@@ -193,7 +197,7 @@ def make_reservoir(seed, n=None, neuron_models=None, *, slow_units=None):
     {"frac", "decay"}: SLOW_RULE's units run at `decay` instead of lambda. Live use is a separate
     decision. The one src caller is a Brain made with `slow_quarter=True` (SLOW_QUARTER; red
     test_the_only_src_caller_of_slow_units_is_the_brains_switch), which holds the expiry."""
-    from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
+    from snn_data_lake.readout.part_d import PD_POOL_CONFIG
     from snn_data_lake.reservoir.recurrent_pool import N_IN, N, make_pool
 
     host = {} if neuron_models is None else {"neuron_models": neuron_models}
@@ -587,6 +591,47 @@ def _posed_row_between(cursor, row):
     raise ValueError("REFUSED: the ledger's structure row is not in the lake")
 
 
+def _leaves(tree):
+    """Every key and value of a learner's snapshot, in one fixed order."""
+    if type(tree) is dict:
+        for key in sorted(tree):
+            yield key
+            yield from _leaves(tree[key])
+    elif type(tree) is list:
+        yield len(tree)
+        for value in tree:
+            yield from _leaves(value)
+    else:
+        yield tree
+
+
+def learner_digest(snapshot):
+    """What `PosedActor._learner_mark` covers, every bit, type and key, about ten times quicker: a list of floats
+    goes in as its bytes, not as text. The save guard compares it (docs/handoff/save-guard-0102)."""
+    from array import array
+
+    out = hashlib.sha256()
+
+    def add(x):
+        if type(x) is list and x and set(map(type, x)) == {float}:
+            out.update(b"f%d:" % len(x) + array("d", x).tobytes())
+        elif type(x) is list:
+            out.update(b"[%d:" % len(x))
+            for value in x:
+                add(value)
+        elif type(x) is dict:
+            out.update(b"{%d:" % len(x))
+            for key in sorted(x):
+                add(key)
+                add(x[key])
+        else:
+            text = f"{type(x).__name__}:{x!r}".encode()
+            out.update(b"%d:" % len(text) + text)
+
+    add(snapshot)
+    return out.hexdigest()
+
+
 def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None, slow_units=None):
     """(pool, ticks) from `rec`. Two sources of a grown pool's structure, never mixed silently:
 
@@ -765,6 +810,10 @@ def _record_id(rec):
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
 GRADIENT_CLAIM = {
+    "learner_digest": (
+        "NOT_A_RULE",
+        "The save guard: a digest of a learner's snapshot; it reads every weight and writes none.",
+    ),
     "Brain.relearn_posed": (
         "NOT_A_RULE",
         "Learning a refused problem again: runs the journaled lessons on a stand-in, checks the result and swaps it in; the posed reader's own rule makes every weight update.",
@@ -781,6 +830,10 @@ GRADIENT_CLAIM = {
         "NOT_A_RULE",
         "Learning a refused problem again: the two journal rows at boot; it marks a problem refused and moves no weight.",
     ),
+    "Brain._g9_return_learns": (
+        "NOT_A_RULE",
+        "Learning a refused problem again: reads from a problem's factory whether its lessons can move a return weight; it moves none.",
+    ),
     "Brain._relearn_entry": (
         "NOT_A_RULE",
         "Learning a refused problem again: the refusals before it starts; it reads and writes no weight.",
@@ -793,7 +846,7 @@ GRADIENT_CLAIM = {
         "NOT_A_RULE",
         "Learning a refused problem again: digests of what a try rests on; it writes no weight.",
     ),
-    "Brain._relearn_rows": (
+    "Brain._relearn_may": (
         "NOT_A_RULE",
         "Learning a refused problem again: reads the journal's rows; it writes no weight.",
     ),
@@ -828,14 +881,6 @@ GRADIENT_CLAIM = {
     "Brain._relearn_keep": (
         "NOT_A_RULE",
         "Learning a refused problem again: saves the refused carrier as a lake record; it writes no weight.",
-    ),
-    "Brain.consolidate_posed": (
-        "DIRECT_SOLVE",
-        "Sleep install: writes the branch K separator (an LP solve from readout/posed_problem::consolidate_certificate; no gradient propagated, no weight transported) into the reader, staged then journaled; it inherits that disposition, as NeurogenesisSelfImprove._refit_once inherits ng_snn::fit's. Non-local, stated; never LOCAL. Installed weights are labelled SOLVED-INSTALLED and are never counted as learned by the brain's own rule (A+B 2026-12-11).",
-    ),
-    "Brain._g9_consolidate_counts": (
-        "NOT_A_RULE",
-        "Session counters of the sleep install (a dict of counts); reads no error signal, moves no weight.",
     ),
     "Brain.learn_part_d_episode": (
         "NOT_A_RULE",
@@ -1114,7 +1159,6 @@ class Brain:
         device="cuda",
         self_history_path=None,
         persist=None,
-        migrate_legacy_growth=False,
         neuron_models=None,
         posed_code_crossing=False,
         multi_problem_port=False,
@@ -1126,7 +1170,6 @@ class Brain:
         class_vocab=None,
         night_practice=None,
         practice_live=False,
-        short_rows=False,
         slow_quarter=False,
         web_chat=None,
     ):
@@ -1134,32 +1177,30 @@ class Brain:
         # G5 slow quarter: SLOW_QUARTER for this brain's reservoir, or None (today's pool). Only for a home
         # made new with it, read only by event.v3/vrls160, over at most 80 turns from rest (readout/
         # posed_problem.py refuses the rest); the limits are those of the signed read, PR 311. P3 DISPOSITION, dated
-        # 2026-12-29: no live caller; owner = the G5 thread; expires 2027-02-28. Adopted = Luan's own yes
-        # for new brains; declined or lapsed = this argument and its refusals are removed.
+        # 2026-12-29: no live caller; owner = the G5 thread; expires 2027-04-30 (was 2027-02-28; A+B 2027-01-01: the
+        # last renewal, for the comparison with memory units; gone on 2027-02-28 if neither G3's plan nor the memory
+        # plan names it). Adopted = Luan's own yes for new brains; else this argument and its refusals are removed.
         self._slow_units = SLOW_QUARTER if slow_quarter else None
         # Called with this brain at the end of each night's first tick; None = no practice. The caller hands
         # it in (instruments/shared_home.py::night_practice), so the engine imports no instrument. P3
-        # DISPOSITION, dated 2026-12-27: no live caller; owner = thread "Connect all built engine parts";
-        # expires 2027-02-28. Adopted = Luan's yes to live taught growth, with a worker so the tick returns
+        # DISPOSITION, dated 2026-12-27, renewed 2027-01-01 (A + B): used by practice lists in throwaway homes, no
+        # live caller; owner = thread "Connect all built engine parts"; expires 2027-05-31. Adopted = Luan's yes to live taught growth, with a worker so the tick returns
         # fast; declined or lapsed = this argument and that function are removed.
         self._night_practice, self._practice_fault = night_practice, None
         # What the chat says to a person who asks a group of web facts: called with this brain, the problem and
         # the names. None = such a group isn't asked in chat. P3 DISPOSITION, dated 2026-12-29: no caller hands
         # it in (the web skill's `reply`), and on the live home the chat refuses before it; owner =
-        # the web lookup row; adopted = Luan's yes to the lookup, else removed with it by 2027-02-28.
+        # the web lookup row; adopted = Luan's yes to the lookup, a no removes it too (dormancy_gate.py, web_lookup).
         self._web_chat = web_chat
         self._relearn_moved, self._relearn_refused = {}, {}
         self._answers_unjudged = []  # solved problems last night's look found no solve record of
         self._practice_bytes = 0  # what this night's practice wrote (`_practice_wrote`)
+        self._correct_bytes = 0  # what corrections wrote since the night began (`_correct_apply`)
         # `practice_live`: the three rules a living brain's practice needs (`_practice_start`): limits on what
         # it writes, pieces only, and a thread of its own, so the tick returns at once. P3 DISPOSITION, dated
         # 2026-12-28: no live caller, and it opens nothing on the live home (every refusal there stands);
         # owner = thread "Make night practice safe for the live brain"; expires with `night_practice`.
         self._practice_live = bool(practice_live)
-        # `short_rows`: how this process WRITES posed lessons and reads (`posed_problem.short_row`). Both forms
-        # replay in every process; an older build refuses the short one. P3 DISPOSITION, dated 2026-12-29: no
-        # caller yet; owner = thread "Make night practice safe for the live brain"; on by default or gone by 2027-02-28.
-        self._short_rows = bool(short_rows)
         self._practice_worker = None  # the thread of the piece that runs now
         self._practice_total = 0  # live: what practice wrote in this home's life
         self._practice_waits = None  # live: why no piece starts now, though practice is not over
@@ -1169,6 +1210,12 @@ class Brain:
         # Practice in pieces (`shared_home.Pieces`): called on its thread where teaching may stop for a
         # tick, each time with `_r2_lock` held and nothing half done. None = nothing stops anywhere.
         self._practice_rest = None
+        # the daemon's `_aside`: runs slow work on a thread of its own while the main thread serves stops. None = at once
+        self._beside = None
+        # the save guard: {solved problem: its learner's digest, as its last act left it}, the faults of this home's
+        # life, and the problems put back in this run
+        self._answer_marks, self._answers_put_back, self._put_back_now = {}, [], set()
+        self._answers_slept = None  # the published map that the last sleep was checked on
         self._practice_disturbed = None  # in pieces: why this night teaches no more (set_steps.py)
         # while a trial op works on the trial registry: the committed (actors, population) set aside,
         # and the chat learner's digest (None: not checked), see `_g9_rest_inside`
@@ -1205,17 +1252,16 @@ class Brain:
         self._g9_saved_started = (
             False  # this process has read everything once (`saved_reads_settle`)
         )
-        # one-grower T2 (record one-grower-t2t3-admission-1205.md r3, section 7): the owner's explicit
-        # go for the ONE-TIME migration of pre-ledger percept growth into the lake. HARD STOP: it writes
-        # permanent rows once; the first live-lake run needs the owner's go-ahead and a backup of
-        # brain_lake.bin first. Default False: a ledger-bound restart that finds pre-ledger growth
-        # fails safe (no grown model, growth closed, named in neuro state) and the lake is untouched.
-        self._migrate_legacy_growth = bool(migrate_legacy_growth)
         # Posed carrier binding: a saved posed actor whose receipt files changed is refused by
         # default. True keeps it on an equal behaviour probe and counts the crossing in its
         # carrier. A static test pins every call site that passes True.
         self._g9_accept_code_change = posed_code_crossing is True
         #: D4 Phase B (A22.3): THE reservoir's NeuronSpec; None = pure LIF (the K pool, byte-identical)
+        #: P3: no live caller. Owner: the engine thread. Kept to 2027-04-30, last move (A+B 2027-01-01): the memory
+        #: units' next run decides by then whether cells with memory are of use. If a signed plan for a reservoir of
+        #: mixed cells follows from it, that plan names this option; else it goes. Plain records stay readable. If a
+        #: saved brain holds a mixed record, the switch stays until A and B have ruled on that brain. If none does,
+        #: the switch goes.
         if neuron_models is not None and max(neuron_models.autapse_delays) > 1:
             # a delay-2/3 bundle is in flight nearly every tick and the Brain's v3 writer cannot
             # carry it, so the reservoir would silently never save (reservoir_carrier refuses;
@@ -2694,19 +2740,7 @@ class Brain:
                 try:
                     from snn_data_lake.substrate.home import load_growth
 
-                    blob, position = load_growth(with_position=True)
-                    start = None
-                    if self._migrate_legacy_growth:  # the legacy path's lake-order check only
-                        from snn_data_lake.growth.grower import is_percept_ledger_row
-                        from snn_data_lake.substrate.home import first_goal_row_position
-
-                        start = first_goal_row_position(is_percept_ledger_row)
-                    eng.restore_growth_state(
-                        blob,
-                        position=position,
-                        migrate_legacy=self._migrate_legacy_growth,
-                        ledger_start=start,
-                    )
+                    eng.restore_growth_state(load_growth())
                 except Exception:  # a broken or absent record must never block brain construction
                     # ...but a load fault must not leave growth open beside active ledger units
                     # (reviewer A, C1 leftover): the no-blob restore closes growth in that case
@@ -5212,6 +5246,7 @@ class Brain:
         night_begins = asleep and not self._was_asleep
         if night_begins:
             self._night_onset = self._step
+            self._correct_bytes = 0
             self._enter_sleep()
         elif (not asleep) and self._was_asleep:
             self._enter_wake()
@@ -5707,6 +5742,8 @@ class Brain:
             out["harness_settings"] = dict(self._harness_settings)
         if aside := getattr(self, "_g9_laid_aside", None):  # {problem: {"said", "on"}}
             out["set_aside"] = copy.deepcopy(dict(aside))
+        if self._answers_put_back:
+            out["answers_put_back"] = copy.deepcopy(self._answers_put_back)
         if self._night_practice is not None:
             out["night_practice"] = {"fault": self._practice_fault}
             # {problem: what moved, each night in a row that it was not learned again}, kept over a restart
@@ -5726,6 +5763,8 @@ class Brain:
                     "night_bytes": self._practice_bytes,
                     "total_bytes": self._practice_total,
                 }
+        if self._correct_bytes:
+            out["corrections"] = {"night_bytes": self._correct_bytes, "waits": self.correct_full()}
         return out
 
     _BENEVOLENCE_CUES = (
@@ -6067,7 +6106,11 @@ class Brain:
             # its words as an arm command, or learn from them as talk
             from snn_data_lake.readout import corrections
 
-            told = corrections.chat(self, message)
+            if self._beside is None or corrections.parse(message) is None:
+                # talk stays here: a stop served in the middle of a typed HOME would be cleared by that HOME
+                told = corrections.chat(self, message)
+            else:
+                told = self._beside(lambda b: corrections.chat(b, message))
             if told is not None:
                 return {
                     "reply": told,
@@ -7326,8 +7369,8 @@ class Brain:
         When a row was written and not applied, or the save fails, learning closes until a restart,
         whose boot applies the row (_roll_forward_reservoir). RuntimeError, nothing written: learning
         already closed, an open posed trial, a checkpoint that does not save, or the live home (the
-        first live join is Luan's). No src caller: T117a's owner names one by 2027-02-28 or it goes to
-        A and B (JOIN-TEST-BRAIN-DESIGN-1228.md section 10)."""
+        first live join is Luan's). No src caller: by 2027-05-31 a signed plan joins neurons through
+        it, or Luan is asked about it (JOIN-TEST-BRAIN-DESIGN-1228.md section 11)."""
         from snn_data_lake.growth.growth_loop import Ledger
 
         with self._r2_lock:
@@ -7449,9 +7492,7 @@ class Brain:
             self._input_map.reset()
         self._grower_target = None
 
-    def answer_grid_task(
-        self, demos, tests, arm="reservoir", carry=False, augment=False, source=None, vote=False
-    ):
+    def answer_grid_task(self, demos, tests, arm="reservoir", carry=False, source=None):
         """GA/GB (T143/T144): read colour grids and answer with grids (readout/grid_answer.py; design
         grid-io-DESIGN-1215.md r2, and the 1221 designs grid-reading / grid-size). `demos` = [(in, out),
         ...], `tests` = [grid, ...]; one result per test grid, {"attempts": [g1, g2], "confidence",
@@ -7461,15 +7502,6 @@ class Brain:
         (demo cells the answer does not reproduce at the stop), "start", ...} or {"refused":
         reason}. Learning is off on the tests. The sweep runs on a deep copy of this brain's one
         reservoir, so the live reservoir, its wake counters and its fingerprint are left unchanged.
-        `augment` (default off; grid-augment-DESIGN-1221.md): a task whose own reader does not reproduce
-        its demos is answered, test by test, by the product of its admitted symmetric views whose
-        size rules give that test the original's shape (then `demo_solved` True, `short` 0), on the
-        same reservoir copy; the views are never kept (with `carry`, the held set sees the original
-        reader only).
-        `vote` (default off; grid-vote-DESIGN-1221.md): report only; every answered result gains
-        "vote", the Hedge-weighted vote of the held readers select could pick (with `carry`; a
-        carry-off call reads none) and the task's own reader, weighted by their demo cells not
-        reproduced on this task. The answer, the held set and the percept count are unchanged.
         GD (T146, grid-engine-route-DESIGN-1215.md r1): on the reservoir arm with `carry`, the task goes
         through the brain's held readers (select one that reproduces every demo cell, else refine a copy of
         the best, keep the new reader if it reproduces the demos); on a persisted brain they reach the lake
@@ -7488,12 +7520,16 @@ class Brain:
         never rebinds: a set a reservoir change left owed is reported at
         `state()["grid_held_pending"]` and restored outside the sitting (`rebind_grid_held`).
         P3 DISPOSITION, dated 2026-12-22 (reviewer C on PR 108): no non-test caller passes
-        `carry=True` or `augment=True` (tools/arc_score.py --engine passes carry=False and no augment);
-        the static red tests/test_grid_engine_route.py::test_carry_and_augment_have_no_live_caller
-        lists the callers allowed. Trigger for `carry`: the exam thread's carried (practised) A-level
-        arm under its prereg (ruling Dec 15 22:14Z, clean first, practised beside); for `augment`: a
-        scorer arm pre-registered there. Either caller arrives under its own design and adds itself to
-        the red. Expires 2027-02-28 (was 2026-12-31; A+B 2026-12-23): on lapse the unused keyword is removed, with history kept."""
+        `carry=True` (tools/arc_score.py --engine passes carry=False); the static red
+        tests/test_grid_engine_route.py::test_carry_has_no_live_caller lists the callers allowed.
+        Trigger: the exam thread's carried (practised) A-level arm under its prereg (ruling Dec 15
+        22:14Z, clean first, practised beside), which arrives under its own design and adds itself
+        to the red. `carry` is that arm's only way in, and the only way this brain keeps what it
+        learned from a grid task. Reviewed within 30 days of the counted A1 read; backstop
+        2027-06-30, when A and B look for a start date of the grid-path fix and, without one, Luan
+        is asked once whether the arm is still wanted. Never removed by a lapsed date (A+B
+        2027-01-01). The `augment` and `vote` keywords went for want of a use, not because they
+        failed: grid-augment-DESIGN-1221.md and grid-vote-DESIGN-1221.md, last sections."""
         from snn_data_lake.readout.grid_answer import (
             SCORED,
             GridRefused,
@@ -7528,9 +7564,7 @@ class Brain:
             arm,
             held,
             binding,
-            augment=augment,
             source=source,
-            vote=vote,
         )
         self._grid_percepts += frames
         return results
@@ -7839,10 +7873,10 @@ class Brain:
         for pid in problem_ids:
             reconcile_batches(ledger, pid)
 
-    def _g9_chat_snapshot(self):
+    def _g9_chat_snapshot(self, ixn=None):
         """The chat learner's whole state for a rollback. The posed carriers go in by reference: each
         is a saved state already, and a publish replaces the map, never edits it."""
-        ixn = copy.copy(self.brain._ixn)  # the live learner's attributes are never swapped
+        ixn = copy.copy(ixn or self.brain._ixn)  # the live learner's attributes are never swapped
         carriers, ixn._g9_carriers = ixn._g9_carriers, {}
         return ixn._snapshot(), carriers
 
@@ -8256,6 +8290,7 @@ class Brain:
         return self.reservoir
 
     def _g9_stage_registry(self, staged, grants):
+        from snn_data_lake.engine.learner_records import share_plan
         from snn_data_lake.readout.posed_problem import _need
 
         saved = staged._g9_carriers
@@ -8263,6 +8298,9 @@ class Brain:
             type(saved) is dict and all(type(pid) is str for pid in saved),
             "complete typed registry carrier required",
         )
+        for carrier in saved.values():
+            if type(carrier) is dict:
+                share_plan(carrier.get("factory"))
         # no posed carrier to restore is fine (a live home may hold posed events: D-558)
         actors, self._g9_refused = self._g9_restore_carriers(saved, grants)
         context = staged._g9_context
@@ -8295,6 +8333,7 @@ class Brain:
         """Uses the SAME effect body, only after hydrate validates its full same-pass receipt (bounded
         boot: the receipt by chain in hydrate's verify walk, under the log lock the brain holds).
         `late` (the boot's list, `_g9_map_late`): the effect's map is owed, not built here."""
+        from snn_data_lake.engine.learner_records import share_plan
         from snn_data_lake.readout.posed_problem import (
             BRACKET_MARKS,
             RELEARN_OPS,
@@ -8392,7 +8431,8 @@ class Brain:
                 actors.clear()
                 actors.update(restaged)
                 staged._g9_carriers = self._g9_carrier_map(actors)
-                self._g9_joined_untaught = pid
+            if value["op"] == "teach" and not value["return_neutered"]:
+                self._g9_lacks_lesson(pid, value["return_mask"])
         if pid in self._g9_refused:
             # never applied to a refused actor; the event stays in the lake for `relearn_posed`
             entry = self._g9_refused[pid]
@@ -8405,6 +8445,7 @@ class Brain:
         born = self._g9_birth_records()
         if op == "bind":
             _need(pid not in actors, "duplicate posed binding in eligible prefix")
+            share_plan(value["factory"])
             # T131 reader_code (lens D fold): a marked bind row reaching the live home by any route
             # (a copied journal, another build) is refused at boot as at apply; before any join
             # write (the whole boot refuses, unlike a carrier, which is refused alone)
@@ -8476,12 +8517,18 @@ class Brain:
                 actors[pid] = actor
         else:
             _need(pid in actors, "effect before actual posed owner binding")
-            _need(
-                self._g9_joined_untaught is None
-                or op not in ("teach", "correct", "correct_rule", "correct_rule_undo"),
-                f"SHARED_ADMIT_REPLAY_OWNER_REFUSED: {pid} was taught beside units of "
-                f"{self._g9_joined_untaught}, whose reader is refused and whose lessons are not repeated",
-            )
+            if op in ("teach", "correct", "correct_rule", "correct_rule_undo"):
+                scopes = {} if self._g9_population is None else self._g9_population.scopes
+                owners = [
+                    owner
+                    for owner, units in sorted(self._g9_unlearned.items())
+                    if any(scopes.get(u) is None or pid in scopes[u] for u in units)
+                ]
+                _need(
+                    not owners,
+                    f"SHARED_ADMIT_REPLAY_OWNER_REFUSED: {pid} was taught beside units of {owners}, "
+                    "whose reader is refused and whose lessons are not repeated",
+                )
             actor = actors[pid]
             with actor.population.judging():  # decided when the row was written
                 answer = actor.effect(value, event_id=event["event_id"])
@@ -8494,6 +8541,41 @@ class Brain:
             late.append(pid)
             return
         staged._g9_carriers = self._g9_carrier_map(actors)
+
+    @staticmethod
+    def _g9_return_learns(factory):
+        """Whether a lesson can move a return weight. Under a gated teaching rule the port gets no reward
+        (`PosedActor._effect_read_teach`), so only a group's unit credit (`_unit_credit`) moves one."""
+        from snn_data_lake.readout.posed_problem import COMPOSITE_CREDIT, READER_TEACH_GATED
+
+        return (
+            factory.get("reader_teach") not in READER_TEACH_GATED
+            or factory.get("credit") == COMPOSITE_CREDIT
+        )
+
+    def _g9_lacks_lesson(self, pid, mask=None):
+        """At this boot a lesson of the refused `pid` is skipped (`mask`: its return mask), or its `relearn` row
+        put new return weights in (None: any): the units whose return weights may lack it."""
+        from snn_data_lake.readout.posed_problem import open_mask
+
+        people = self._g9_population
+        if people is None or people.learned is None:
+            return
+        if mask is not None:
+            if pid not in self._g9_return_learners:
+                learns = self._g9_return_learns(self._g9_bound_factory(pid))
+                self._g9_return_learners[pid] = learns
+            if not self._g9_return_learners[pid]:
+                return
+        rows = people.learned.rows
+        open_rows = [True] * len(rows) if mask is None else open_mask(mask)
+        units = {
+            r["target"]
+            for m, r in zip(open_rows, rows, strict=True)
+            if m and (mask is None or r["target"] not in people.frozen)
+        }
+        if units:
+            self._g9_unlearned.setdefault(pid, set()).update(units)
 
     def _g9_admit_labels(self, actors, value, held):
         """An `admit` row at boot: the pure G7 label/provenance contract of its units beyond `held`, not a re-run
@@ -8690,22 +8772,9 @@ class Brain:
                 "mid_episode_binds": [] if pop is None else copy.deepcopy(pop.mid_episode_binds),
                 # item 3 owed line 2: the hand-off to growth, never a silent stall
                 "unsolved_at_teach_cap": self._g9_at_teach_cap(self._g9_actors),
-                # sleep install r2 (A 21:15Z): installed solves apart from learned ones, always
-                "solved_installed": sorted(
-                    p
-                    for p, a in self._g9_actors.items()
-                    if a.reader.solved is not None and "installed" in a.factory
-                ),
                 "solved_learned": sorted(
-                    p
-                    for p, a in self._g9_actors.items()
-                    if a.reader.solved is not None and "installed" not in a.factory
+                    p for p, a in self._g9_actors.items() if a.reader.solved is not None
                 ),
-                "consolidate": {
-                    k: dict(v)
-                    for k, v in self._g9_consolidate_counts().items()
-                    if k != "consolidate_nights"
-                },
                 # learned again after a refusal: lost for any no-forgetting claim
                 **(
                     {"relearned": again}
@@ -8724,160 +8793,6 @@ class Brain:
                 ),
                 **copy.deepcopy(self._g9_port_counts),
             }
-
-    def _g9_consolidate_counts(self):
-        """Session counters of the sleep install (outside every state and snapshot)."""
-        return self.__dict__.setdefault(
-            "_g9_consolidate",
-            {"consolidate_over_budget": {}, "consolidate_to_growth": {}, "consolidate_nights": {}},
-        )
-
-    def consolidate_posed(self, problem_id, *, night):
-        """POSED SLEEP INSTALL (DESIGN posed-sleep-install-DESIGN-1207.md r0 + B sec 9 + A sec 10;
-        Luan's yes to the build 2026-12-07 21:46Z; dormant): ONE transaction at sleep. An unsolved,
-        plain reader at its teach cap gets a FRESH certificate; only the exact kind
-        SEPARABLE_IN_CONE (every 1-ulp read too), margin >= T and inside the band, installs. A
-        CAPACITY kind goes to growth (counted). The separator is written on the live actor only to
-        judge the staged guards (composite probes and every other actor's held_out unchanged; the
-        installed held read right and ahead by D1 over all labels), then rolled back; a pass
-        journals the `consolidate` row through the one door, and its effect writes the rows. Returns
-        the row; None over the night's budget (counted); refusals raise by name, nothing written."""
-        from snn_data_lake.growth import capacity_certificate as cc
-        from snn_data_lake.readout import posed_problem as pp
-        from snn_data_lake.readout.posed_problem import _need, reader_d1
-
-        _need(
-            not self._g9_on_live_home(),
-            "CONSOLIDATE_LIVE: the sleep install has no live caller yet (dormant landing; the first "
-            "live use is Luan's)",
-        )
-        _need(type(night) is int and night >= 0, "consolidate: night is an int >= 0")
-        _need(problem_id in (self._g9_actors or {}), "consolidate: no such posed actor")
-        actor = self._g9_actors[problem_id]
-        actor.consolidate_check()
-        counts = self._g9_consolidate_counts()
-        # B 22:11Z LOW: installs already journaled for this night (their rows set factory["installed"]
-        # on replay, so this survives a restart), or this session's attempts, whichever is larger
-        installed = sum(
-            (a.factory.get("installed") or {}).get("night") == night
-            for a in self._g9_actors.values()
-        )
-        spent = max(counts["consolidate_nights"].get(night, 0), installed)
-        if spent >= pp.CONSOLIDATE_PER_NIGHT:  # sec 2 cond 5: stays unsolved, counted
-            over = counts["consolidate_over_budget"]
-            over[problem_id] = over.get(problem_id, 0) + 1
-            return None
-        counts["consolidate_nights"][night] = spent + 1
-        epoch = actor.first_round()
-        episodes = [[(t.text, t.role, None) for t in ep] for ep in epoch]
-        labels = [ep[-1].label for ep in epoch]
-        diag, record = pp.consolidate_certificate(actor, episodes, labels)
-        if diag.kind.startswith("CAPACITY"):  # r2 red 12: never installs; the reader goes to growth
-            grow = counts["consolidate_to_growth"]
-            grow[problem_id] = grow.get(problem_id, 0) + 1
-            _need(False, f"CONSOLIDATE_CAPACITY_TO_GROWTH: {diag.kind}; the reader goes to growth")
-        _need(
-            record.get("why") != cc.UNRESOLVED_SENSITIVE,
-            "CONSOLIDATE_SENSITIVE: a signed perturbed read crossed sides (UNRESOLVED-SENSITIVE)",
-        )
-        _need(diag.kind == "SEPARABLE_IN_CONE", f"CONSOLIDATE_KIND: {diag.kind} never installs")
-        threshold = record["threshold"]
-        _need(
-            record.get("sensitivity_verdict") == "licenses"
-            and record.get("sensitivity_reads_run")
-            == len(cc.SENS_DIRECTIONS) * len(cc.SENS_MAGNITUDES)
-            and record.get("sensitivity_split")
-            == {"SEPARABLE_IN_CONE": record["sensitivity_reads_run"]},
-            "CONSOLIDATE_SPLIT: the certificate's own 14 signed reads did not all license",
-        )
-        _need(record["margin"] >= threshold, "CONSOLIDATE_MARGIN: margin below T")
-        rows = [[float(v) for v in row] for row in diag.separator.weights]
-        _need(
-            max(abs(v) for row in rows for v in row) <= record["w_max"],
-            f"INSTALL_OUT_OF_BAND: a separator weight exceeds w_max {record['w_max']} "
-            "(never clipped)",
-        )
-        learner = actor.reader.learner
-        d1 = reader_d1(learner)
-        composites = sorted(
-            q
-            for q, a in self._g9_actors.items()
-            if problem_id in (a.factory.get("composite") or {}).get("parts", ())
-        )
-        probes = {q: self._g9_composite_probe(q, {}) for q in composites}
-        others = {
-            p: self.held_output_record(p)["digest"] for p in self._g9_actors if p != problem_id
-        }
-        overwritten = {
-            "digest": pp.reader_weights_digest(learner.neurons),
-            "replay_position": actor.last_event_id,
-        }
-        # B 22:11Z MEDIUM: the guards are judged on a STAGED copy (the actors' own codecs, the trial
-        # fork's copy), never on the live actor, so no read, chat sync or teach can see staged weights
-        # Only the installing actor is staged (its install changes its reader weights and nothing
-        # else). Dev-gate finding 2026-12-07: staging EVERY actor of a shared slice moved c1d's and
-        # ii.xor's records with no weight changed (the dev fixture plants xor's answer by learner
-        # identity), so the guard refused for the copy, not the install. The null check below
-        # refuses by name whenever the staged copy, unchanged, does not read as the live actors do.
-        copies, _ = self._g9_copy_slice(self._g9_slice_pids(problem_id))
-        copies = {problem_id: copies[problem_id]}
-        staged = {**self._g9_actors, **copies}
-        null = {p: self.held_output_record(p, staged)["digest"] for p in self._g9_actors}
-        _need(
-            null[problem_id] == self.held_output_record(problem_id)["digest"]
-            and all(null[p] == others[p] for p in others)
-            and all(self._g9_composite_probe(q, copies) == probes[q] for q in composites),
-            "CONSOLIDATE_GUARD_UNSOUND: the staged copy reads differently before any change",
-        )
-        for n, row in zip(copies[problem_id].reader.learner.neurons, rows, strict=True):
-            n.w = list(row)
-        probes_after = {q: self._g9_composite_probe(q, copies) for q in composites}
-        others_after = {p: self.held_output_record(p, staged)["digest"] for p in others}
-        items = self.held_output_record(problem_id, staged)["items"]
-        # every dependent reads through the staged P: `held_output_record(p, staged)` reads a
-        # composite's parts from `staged` (registry[p].read_held), `_g9_composite_probe(q, copies)`
-        # from {live, **copies}; so an install that moves a dependent is seen here (A 00:05Z red)
-        moved = sorted(p for p in others if others_after[p] != others[p])  # A+B 12-10: name them
-        _need(not moved, f"CONSOLIDATE_GUARD_OTHERS: another actor's held_out moved: {moved}")
-        _need(probes_after == probes, "CONSOLIDATE_GUARD_PROBE: a composite probe moved")
-        names = list(actor.reader.labels)
-        leads, right = [], 0
-        for want, (ans, drives) in zip(labels, items, strict=True):
-            d = [float.fromhex(v) if type(v) is str else float(v) for v in drives]
-            i = names.index(want)
-            right += ans == want
-            leads.append(d[i] - max(v for k, v in enumerate(d) if k != i) if ans == want else None)
-        ahead = sum(v is not None and v >= d1 for v in leads)
-        _need(
-            right == ahead == len(items),
-            f"INSTALL_NOT_CONFIRMED: the installed held read is {right} right, {ahead} ahead by D1 "
-            f"of {len(items)}; rolled back",
-        )
-        value = {
-            "op": "consolidate",
-            "problem_id": problem_id,
-            "consolidate_v": pp.CONSOLIDATE_V,
-            "night": night,
-            "rows": rows,
-            "certificate": record,
-            "guards": {
-                "held_read": {
-                    "right": right,
-                    "ahead": ahead,
-                    "n": len(items),
-                    "min_lead": min(leads),
-                },
-                "others_held_out": "byte-equal",
-                "composite_probe": "unchanged" if composites else "none",
-            },
-            "overwritten": overwritten,
-        }
-        self._g9_consolidate_pass = problem_id
-        try:
-            self._g9_apply_source(value)
-        finally:
-            del self._g9_consolidate_pass
-        return value
 
     def correct_posed(self, problem_id, turns, new, *, teacher, time):
         """CORRECTION RULE, item step (plan row G5; docs/handoff/g5-correction-1228/DESIGN-1228.md): `teacher` says
@@ -8947,12 +8862,26 @@ class Brain:
 
         return actor, trial
 
+    #: what corrections may write from one night's begin to the next. Asked before each one, so the last may pass it.
+    #: Measured 2027-01-02 (used full-size brains): a corrected rule writes a 3 KB row, and its undo needs a copy of about
+    #: 175 KB. Four times what twenty rules in one night write; builder's figure for reviewers A and B.
+    CORRECT_NIGHT_BYTES = 16 * 2**20
+
+    def correct_full(self):
+        """Whether corrections wrote all they may until the next night begins: a line then waits. A restart begins
+        the count again, as practice's count of a night does."""
+        return self._correct_bytes >= self.CORRECT_NIGHT_BYTES
+
     def _correct_apply(self, value):
-        self._g9_correct_pass = value["problem_id"]
+        self._g9_correct_pass, lake = value["problem_id"], self._lake_bytes()
         try:
             self._g9_apply_source(value)
         finally:
             del self._g9_correct_pass
+            self._correct_bytes += max(0, self._lake_bytes() - lake)
+        if value["op"] == "correct_rule":  # the copy its undo needs: the next save writes it
+            undo = self._g9_actors[value["problem_id"]].factory["rule_undo"]
+            self._correct_bytes += len(undo["learner"])
         return value
 
     def rule_said(self, problem_id):
@@ -9131,7 +9060,7 @@ class Brain:
         hear the problem are asked, then the swap. In practice in pieces there is a stop after each lesson and text. A
         failed check writes a `relearn_failed` row and raises, and the problem stays refused. Any no-forgetting claim
         goes on counting such a problem as lost. Returns the `relearn` row."""
-        from contextlib import nullcontext
+        from contextlib import nullcontext, suppress
         from functools import partial
 
         from snn_data_lake.growth.growth_loop import held_items, level_passed, practice_rest
@@ -9139,13 +9068,30 @@ class Brain:
         from snn_data_lake.readout import posed_problem as pp
         from snn_data_lake.readout.posed_problem import _need
         from snn_data_lake.readout.taught_problems import growth_problem
+        from snn_data_lake.substrate.binlog import LakeChanged
 
         with self._r2_lock:
             _need(
                 not self._g9_on_live_home(),
                 "RELEARN_LIVE: no live caller yet (dormant; the first live use is Luan's)",
             )
-            entry, rows = self._relearn_entry(problem_id), self._relearn_rows(problem_id)
+            entry = self._relearn_entry(problem_id)
+        rows = None
+        for _ in range(3):  # the whole journal, never under the lock: it grows with the home
+            with self._r2_lock:  # a row is marked before it is saved: wait for its end
+                upto = self._g9_posed_last
+            with suppress(LakeChanged):  # the lake was rewritten meanwhile
+                rows = self._posed_rows(problem_id, partial(practice_rest, self))
+                if self._g9_posed_last == upto:
+                    break
+            rows = None
+        with self._r2_lock:
+            _need(
+                rows is not None and self._g9_posed_last == upto,
+                "RELEARN_MOVED: posed rows were added each time the journal was read",
+            )
+            _need(self._relearn_entry(problem_id) is entry, "RELEARN_MOVED: the refusal changed")
+            self._relearn_may(problem_id, rows)
             must, digests = self._relearn_snapshots(problem_id)
             own = [v for _, v in rows if v["problem_id"] == problem_id]
             solved = any(v["op"] == "solved" for v in own)
@@ -9300,9 +9246,11 @@ class Brain:
         same = None
         if digests and not comp:
             now = solve["digest"] if solve else digest(tried)
-            # solved while it was alone, a problem has another form of digest ("v2:...") than beside others
-            alike = [d for d in digests if d.rpartition(":")[0] == now.rpartition(":")[0]]
-            same = now in alike if alike else None
+            # a digest without a form in front may be of another kind, so only an equal one says something
+            v2 = now.startswith(pp.HELD_DIGEST_V) and any(
+                d.startswith(pp.HELD_DIGEST_V) for d in digests
+            )
+            same = now in digests or (False if v2 else None)
         try:  # how many the refused reader had right, where it can still be read; no bar
             old = copy.deepcopy(entry["carrier"])
             old["reader"] |= {"source_receipt": pp._source_receipt(), "behaviour": None}
@@ -9387,6 +9335,7 @@ class Brain:
                 if population is not None:
                     population.retired_over.pop(problem_id, None)
                 self._g9_publish_context(actor)
+                self._answers_mark([problem_id])
                 if not self._flush_interaction_learner():
                     raise RuntimeError("the checkpoint after a `relearn` row was not written")
             except BaseException as exc:  # the row is there and its reader is not saved
@@ -9433,28 +9382,50 @@ class Brain:
         }
 
     @staticmethod
-    def _posed_rows():
-        """[(event, value)] of every posed row, without the marks and the brackets that never closed."""
+    def _posed_rows(problem_id=None, rest=None):
+        """[(event, value)] of the posed rows, without the marks and the brackets that never closed. One row at a
+        time, so that a large home's journal is never held at once; `rest` is called after every hundredth. The value of a bind
+        has only what it combines, and that of a lesson only whose it is. With `problem_id`, the lessons of every
+        other problem are left out. Without it, all lessons are there, for a count, but their event has only its
+        `event_id` (`set_aside` tells its owner how many lessons came after a save)."""
         from snn_data_lake.readout import posed_problem as pp
         from snn_data_lake.substrate.learner_events import scan_learner_events
 
-        events = scan_learner_events(("posed_problem",))[0]
-        skip = pp.bracket_scan(events)[0]
-        rows = [(e, json.loads(e["source"])) for e in events]
-        return [
-            (e, v)
-            for e, v in rows
-            if v["op"] not in pp.BRACKET_MARKS and v.get("bracket") not in skip
-        ]
+        scan, whose, n = pp.BracketScan(), {}, 0
 
-    def _relearn_rows(self, problem_id):
-        """`_posed_rows`. A problem whose lessons can't simply be repeated is refused by name."""
+        def keep(event):
+            nonlocal n
+            scan.step(event)
+            n += 1
+            if (
+                rest is not None and n % 100 == 0
+            ):  # in practice in pieces each rest counts as a lesson
+                rest()
+            value = json.loads(event["source"])
+            if value["op"] in pp.BRACKET_MARKS:
+                return None
+            if value["op"] == "teach":
+                if problem_id is None:
+                    event = {"event_id": event["event_id"]}
+                elif value["problem_id"] != problem_id:
+                    return None
+                value = {k: value[k] for k in ("op", "problem_id", "bracket") if k in value}
+                value = whose.setdefault(tuple(value.values()), value)  # one for all alike
+            elif value["op"] == "bind":  # megabytes each
+                factory = value["factory"]
+                value["factory"] = {k: factory[k] for k in ("composite",) if k in factory}
+            return event, value
+
+        rows = scan_learner_events(("posed_problem",), keep=keep)[0]
+        skip = scan.result()[0]
+        return [(e, v) for e, v in rows if v.get("bracket") not in skip]
+
+    def _relearn_may(self, problem_id, rows):
+        """A problem whose lessons can't simply be repeated is refused by name. `rows`: `_posed_rows`."""
         from snn_data_lake.readout import posed_problem as pp
         from snn_data_lake.readout.posed_problem import _need
 
-        rows = self._posed_rows()
         own = [v for _, v in rows if v["problem_id"] == problem_id]
-        ops = {v["op"] for v in own}
         groups = [v["factory"] for v in own if v["op"] == "bind" and "composite" in v["factory"]]
         _need(
             all(map(pp.is_pairs, groups)),
@@ -9469,8 +9440,6 @@ class Brain:
             and self._g9_actors[p].reader.solved is None
         ]
         _need(not away, f"RELEARN_PARTS: {away} not here or not solved; they come first")
-        _need("consolidate" not in ops, "RELEARN_INSTALLED: this reader was installed, not taught")
-        return rows
 
     def _relearn_record(self, problem_id, own):
         """What stands on record about the attempts since the problem's last units: (the report of the kept
@@ -9561,7 +9530,7 @@ class Brain:
         stand._g9_answers, stand._g9_tripwired = {}, {}
         stand._g9_port_counts = copy.deepcopy(self._g9_port_counts)
         stand._g9_bracket_skip = set()  # its rows are left out already
-        stand._g9_joined_untaught = None
+        stand._g9_unlearned = {}
         stand._g9_carrier_map = lambda actors, bind=False: {}  # nothing is saved, so none is built
         stand._g9_birth_records = lambda: born
         stand._g9_mark_append = None  # not callable: a stand-in writes no row
@@ -9748,8 +9717,7 @@ class Brain:
                 self._g9_population is not None and self._aside_units() == value["population"],
                 f"ASIDE_POPULATION_MOVED: the shared units are not those on which {pid} was set aside",
             )
-            if self._g9_joined_untaught == pid:  # its missing lessons made no difference to them
-                self._g9_joined_untaught = None
+            self._g9_unlearned.pop(pid, None)  # its missing lessons made no difference to them
             if pid in self._g9_recovered:
                 self._g9_recovered.remove(pid)
             return
@@ -9759,7 +9727,7 @@ class Brain:
         entry["last"] = event["event_id"]
         self._g9_refused_logged.discard(pid)
         if "not_asked" in value:  # it put new return weights in, and this start doesn't have them
-            self._g9_joined_untaught = pid
+            self._g9_lacks_lesson(pid)
 
     @staticmethod
     def _g9_refused_live(actor, reason):
@@ -9796,8 +9764,9 @@ class Brain:
         solved problem that was lost at a restart and can't be learned again no longer holds up new problems. Its
         carrier, units and connections stay as they are. It counts as lost, and the home for no measured claim, for
         good; `relearn_posed`, called by name, may still bring it back. No night or picker calls this, only the owner's
-        line (readout/corrections.py). P3 disposition, dated 2026-12-29: never on the live home (ASIDE_LIVE); gone or
-        in use by 2027-02-28. Returns the `aside` row, with what changed (`broke`, which the row has only in words) for
+        line (readout/corrections.py). P3 disposition, dated 2026-12-29, renewed 2027-01-01 (A + B): never on the live
+        home (ASIDE_LIVE); planted run done 2027-01-01 (one seed, one kind of damage); decided on 2027-05-31 with
+        `night_practice`. Returns the `aside` row, with what changed (`broke`, which the row has only in words) for
         one that is still here: a group that broke by itself, or a problem that lost answers its solve had."""
         from snn_data_lake.readout.posed_problem import _need, note_aside
 
@@ -9828,6 +9797,8 @@ class Brain:
                 "yet: bring back the home from its last good save, or start a new one",
             )
             live = self._g9_actors.get(problem_id)
+            if live is not None:  # a damaged learner is put back by the save guard, not set aside
+                _need(self._flush_interaction_learner(), "ASIDE_SAVE: the brain doesn't save now")
             broke = None
             if live is None:
                 _need(
@@ -9860,7 +9831,10 @@ class Brain:
                     tried = [self._aside_tried(p, rows) for p in parts]
                     last = f"PART_LOST: {parts}: {'; '.join(tried)}" if all(tried) else None
                 elif not comp["parts"]:
-                    last = f"ANSWERS_LOST: its saved texts {broke['changed']} are no longer right"
+                    last = (
+                        f"ANSWERS_LOST: its saved texts {broke['changed']} are no longer right; "
+                        + self._ask_kept_save(problem_id, said, rows)
+                    )
                 else:
                     held = {None: "has no record of its solve", (): "keeps its saved answers"}
                     last = (
@@ -9878,6 +9852,8 @@ class Brain:
             value = {"op": "aside", "problem_id": problem_id, "said": said, "last": last}
             value |= {"population": self._aside_units(), "counts_for_a_claim": False}
             entry = None if live is None else self._g9_refused_live(live, last)
+            if live is None and (day := self._hold_kept_save(problem_id)):  # refused at a start
+                value["last"] += f"; the save of {day} is kept and wasn't asked"
             self._g9_mark_append(value)
             try:
                 if entry is not None:
@@ -9941,7 +9917,7 @@ class Brain:
             return None
         comp, parts = self._relearn_parts(problem_id, rows)
         try:
-            self._relearn_rows(problem_id)
+            self._relearn_may(problem_id, rows)
         except PosedRefused as exc:
             if str(exc).startswith("RELEARN_PARTS:"):
                 away = [p for p in comp["parts"] if p not in self._g9_actors]
@@ -9987,8 +9963,11 @@ class Brain:
         Luan's own yes.
         P3 DISPOSITION, dated 2026-12-05 (reviewers C and D): no live caller issues a retire
         (this method and the retire op); trigger = the first loop or owner caller that issues
-        one, which also needs the owed fixed-probe chat read; expires 2027-01-31 (was 2026-12-31; A+B 2026-12-23). On lapse it is
-        removed, with history kept, never silently kept.
+        one, which also needs the owed fixed-probe chat read. Kept to 2027-05-31 (was 2026-12-31, then 2027-01-31; A+B
+        2027-01-01), owner the engine thread: it is the only checked way to take a grown unit out of a solved problem
+        without losing an answer, and growth on the living brain hasn't been opened. By then a signed plan for live
+        growth names it as its way back, or it is removed, with history kept: only the method goes, saved retire rows
+        stay readable, because a brain that holds one must still open.
         COMPOSITE FORM, dated 2026-12-21 (T131; lenses C+D on d0fc2e477): a SOLVED composite has no
         correctness read of its own (`read_held` needs its parts' answers). Wherever this
         transaction reads one (the owner's own retire; in a shared population, every solved
@@ -10284,8 +10263,10 @@ class Brain:
         """The check of saved answers reads only what a change can touch (readout/saved_reads.py; row G11
         decision 2, signed text SAVED-CHECK-DESIGN-1228.md). Session only; never on the live home, and
         refused on a home where it once missed a change, until A and B have seen that home's report.
-        (P3, dated 2026-12-28: off by default; owner = thread "Make saved-answer checks affordable at
-        scale"; expires 2027-02-28, by then on for practice or gone.)"""
+        (Dated 2026-12-28. Decided 2027-01 (A, B): in use for practice; a run says saved=True. Off
+        otherwise: the live home refuses it. Before live use it goes back to A and B, and a counted run
+        first pays the debt in section 8 of the signed text. Owner = thread "Make saved-answer checks
+        affordable at scale". It ends with night practice if that is given up.)"""
         from snn_data_lake.readout.posed_problem import _need
         from snn_data_lake.readout.saved_reads import SavedReads
 
@@ -10784,9 +10765,9 @@ class Brain:
                     pop.scopes, [u.unit_id for u in pop.units], pop.learned.factory["attachments"]
                 )
             scopes = pop.unit_scopes()
-            rows = scoped_feed(actor.feed, scopes, pid)
-            for j, scope in enumerate(scopes):
-                if scope is not None and pid not in scope and any(r[j] for r in rows):
+            heard = map(any, zip(*scoped_feed(actor.feed, scopes, pid), strict=True))
+            for j, (scope, hears) in enumerate(zip(scopes, heard, strict=True)):
+                if hears and scope is not None and pid not in scope:
                     raise PosedRefused(
                         f"G9_SCOPE_LEAK: {pid} reads unit {pop.units[j].unit_id} outside {scope}"
                     )
@@ -10959,27 +10940,6 @@ class Brain:
                     and actor.reader.solved is None
                 ):
                     value = {**value, "frozen": actor.freeze_set()}
-        if value.get("op") == "solved":  # sleep install r2 (A): an installed solve names it
-            actor = (self._g9_actors or {}).get(value.get("problem_id"))
-            if (
-                actor is not None
-                and actor.reader.solved is None
-                and "installed" in actor.factory
-                and "provenance" not in value
-            ):
-                value = {**value, "provenance": posed_problem.INSTALLED_PROVENANCE}
-        if value.get("op") in posed_problem.CONSOLIDATE_OPS:
-            # POSED SLEEP INSTALL: dormant (the first live use is Luan's), and only through the one
-            # transaction `consolidate_posed`, which judges the staged guards before this append
-            _need(
-                not self._g9_on_live_home(),
-                "CONSOLIDATE_LIVE: the sleep install has no live caller yet (dormant landing; the "
-                "first live use is Luan's)",
-            )
-            _need(
-                getattr(self, "_g9_consolidate_pass", None) == value.get("problem_id"),
-                "CONSOLIDATE_ONE_TRANSACTION: a consolidate row goes through consolidate_posed",
-            )
         if value.get("op") in (*posed_problem.CORRECT_OPS, *posed_problem.RULE_OPS):
             _need(
                 getattr(self, "_g9_correct_pass", None) == value.get("problem_id"),
@@ -11027,7 +10987,7 @@ class Brain:
             # T131 event reader (design r1 2026-12-15): dormant until its pre-data line passes
             _need(
                 not self._g9_on_live_home(),
-                "READER_CODE_LIVE: reader_code (event.v1/raw, event.v2/ticks2, event.v3/vrls160) has no live caller "
+                "READER_CODE_LIVE: reader_code (event.v1/raw, event.v3/vrls160) has no live caller "
                 "yet (dormant landing; the pre-data line in design r1 comes first)",
             )
         if mode == "live":
@@ -11067,8 +11027,8 @@ class Brain:
                 "READER_RULE_DORMANT: label_margin_v1 has no live caller yet (dormant landing; the "
                 "first live use is Luan's)",
             )
-        if self._short_rows:
-            value = posed_problem.short_row(value)
+        # the only form written (A+B 2027-01-01); rows with the whole list stay readable for good (`open_mask`)
+        value = posed_problem.short_row(value)
         source = posed_source(value)  # pure primitive validation, no feature extraction/RNG
         pid, op = value["problem_id"], value["op"]
         if op == "bind":
@@ -11485,6 +11445,8 @@ class Brain:
 
                     self._g9_publish_context(actor)
                     self.brain._ixn._cursor = _event_order(eid)
+                    if op in ("solved", "correct", "correct_rule", "correct_rule_undo"):
+                        self._answers_mark([pid])
                 else:
                     self._g9_bracket_ids.append(eid)
                 # Consume the original only AFTER staging, installation and carrier
@@ -11528,6 +11490,10 @@ class Brain:
 
         pop = self._g9_population
         population = None if pop is None else GrownPopulation.from_state(copy.deepcopy(pop.state()))
+        if pop is not None and population.units == pop.units:
+            population.units = (
+                pop.units
+            )  # frozen units in a tuple: what was timed on it still holds
         born = self._g9_birth_records()
         actors = {}
         for pid in pids:
@@ -11576,17 +11542,37 @@ class Brain:
             attrs["_last_drawn"] = [r(e) for e in attrs["_last_drawn"]]
         return st
 
-    @classmethod
-    def _g9_slice_digest(cls, actors, population, ids=None):
-        """sha256 of the slice. With `ids` (the ops' event ids, in order) they are renamed by op
-        ordinal (`_g9_renamed_state`)."""
+    def _g9_slice_digest(self, actors, population, ids=None):
+        """sha256 of the slice as sorted JSON. With `ids` (the ops' event ids, in order) they are renamed
+        by op ordinal (`_g9_renamed_state`). A trial asks five times and most of the slice stands still,
+        so each part's text is kept, packed, for its last two contents, known by `_g9_sha`. A plan edited
+        in place is not seen here: the chat learner's states hold the same plans, and a trial reads
+        those in full (`_g9_chat_edited`)."""
+        from functools import partial
+
+        from snn_data_lake.growth.grown_code import once_for
+
+        def packed(tree):
+            text = json.dumps(tree, sort_keys=True, separators=(",", ":"), default=repr)
+            return zlib.compress(text.encode(), 3)
+
         rename = {} if ids is None else {e: f"#{k}" for k, e in enumerate(ids)}
-        tree = {}
-        for pid, actor in sorted(actors.items()):
-            tree[pid] = cls._g9_renamed_state(actor, rename)
-        tree["__population__"] = None if population is None else population.state()
-        blob = json.dumps(tree, sort_keys=True, separators=(",", ":"), default=repr)
-        return hashlib.sha256(blob.encode()).hexdigest()
+        kept, now, digest = self.__dict__.setdefault("_g9_slice_texts", {}), {}, hashlib.sha256()
+        fixed = {}
+        for name in sorted([*actors, "__population__"]):
+            if name == "__population__":
+                tree = None if population is None else population.state()
+            else:
+                tree = self._g9_renamed_state(actors[name], rename)
+            now[name] = kept.get(name, [])
+            key = self._g9_sha(None if tree is None else self._g9_slim(tree, fixed))
+            text = once_for(now[name], (int(key, 16),), partial(packed, tree))
+            digest.update(f"{',' if len(now) > 1 else '{'}{json.dumps(name)}:".encode())
+            digest.update(zlib.decompress(text))
+        self._g9_slice_texts = now
+        self._g9_fixed_digests |= fixed
+        digest.update(b"}")
+        return digest.hexdigest()
 
     def _g9_pool_structure(self):
         """The post-reset fork fingerprint of THE reservoir (what a posed op reads through, as
@@ -11610,30 +11596,35 @@ class Brain:
             blob = json.dumps(tree, sort_keys=True, default=repr).encode()
         return hashlib.sha256(blob).hexdigest()
 
+    def _g9_slim(self, carrier, now):
+        """A posed carrier with its bound schedule and projections as digests, each taken once for each
+        object: nothing edits them after the bind (`PosedActor._factory_copy`). `now` takes the digests
+        used: {id: (the object, its digest)}."""
+        fixed = self.__dict__.setdefault("_g9_fixed_digests", {})
+        bound = (carrier.get("factory") or {}).get("engine_binding")
+        if type(bound) is not dict:
+            return carrier
+        slim = dict(bound)
+        for name in ("schedule", "projections"):
+            part = bound.get(name)
+            if type(part) not in (list, tuple, dict):
+                continue
+            # holds the object, so its id is not given out again
+            now[id(part)] = fixed.get(id(part)) or (part, self._g9_sha(part))
+            slim[name] = now[id(part)][1]
+        return {**carrier, "factory": {**carrier["factory"], "engine_binding": slim}}
+
     def _g9_chat_digest(self, states=True):
         """sha256 of the chat learner's whole snapshot, compared in memory only. A posed carrier is a
-        saved state already (plain JSON), so it goes in as its own digest, and its bound schedule and
-        projections as a digest taken once for each object: nothing edits them after the bind
-        (`PosedActor._factory_copy`). Without `states` the carriers stay out: a trial takes that one
+        saved state already (plain JSON), so it goes in as its own digest (`_g9_slim`). Without `states` the carriers stay out: a trial takes that one
         twice for every lesson, and `_g9_trial_check_states` answers for them."""
         ixn = copy.copy(self.brain._ixn)  # the live learner's attributes are never swapped
         if not states:
             ixn._g9_carriers = {}
             return self._g9_sha(ixn._snapshot())
-        fixed, now, carriers = self.__dict__.setdefault("_g9_fixed_digests", {}), {}, {}
+        now, carriers = {}, {}
         for pid, carrier in (ixn._g9_carriers or {}).items():
-            bound = (carrier.get("factory") or {}).get("engine_binding")
-            if type(bound) is dict:
-                slim = dict(bound)
-                for name in ("schedule", "projections"):
-                    part = bound.get(name)
-                    if type(part) not in (list, tuple, dict):
-                        continue
-                    # holds the object, so its id is not given out again
-                    now[id(part)] = fixed.get(id(part)) or (part, self._g9_sha(part))
-                    slim[name] = now[id(part)][1]
-                carrier = {**carrier, "factory": {**carrier["factory"], "engine_binding": slim}}
-            carriers[pid] = self._g9_sha(carrier)
+            carriers[pid] = self._g9_sha(self._g9_slim(carrier, now))
         self._g9_fixed_digests = now
         ixn._g9_carriers = carriers
         return self._g9_sha(ixn._snapshot())
@@ -11723,6 +11714,7 @@ class Brain:
             moved = self._g9_marked_groups_moved(pids, {})
             _need(moved is None, moved)  # broken before the trial: no try is spent on it
             actors, population = self._g9_copy_slice(pids)
+            self._g9_fixed_digests = {}  # a plan edited since the last trial is read again
             committed = {p: self._g9_actors[p] for p in pids}
             self._g9_trial = {
                 "problem_id": problem_id,
@@ -11830,7 +11822,7 @@ class Brain:
                     _need(value["op"] == "teach" and value["problem_id"] == pid, "not its lesson")
                     _need(all(value["neuron_mask"]) and all(value["return_mask"]), "a partial mask")
                     _need(not value["return_neutered"], "a neutered return")
-                    row = short_row(value) if self._short_rows else value
+                    row = short_row(value)
                     sources[lessons[-1]], checked[lessons[-1]] = posed_source(row), value
                     actor.validate_effect(value)
                 done = many_brains.attempt(actor, lessons)
@@ -11948,7 +11940,7 @@ class Brain:
                     _need(value["op"] == "teach" and value["problem_id"] == pid, "not its lesson")
                     _need(all(value["neuron_mask"]) and all(value["return_mask"]), "a partial mask")
                     _need(not value["return_neutered"], "a neutered return")
-                    row = short_row(value) if self._short_rows else value
+                    row = short_row(value)
                     sources[lessons[-1]], checked[lessons[-1]] = posed_source(row), value
                     actor.validate_effect(value)
                 done = many_brains.attempt(actor, lessons)
@@ -12019,11 +12011,12 @@ class Brain:
         with self._r2_lock:
             try:
                 said = many_brains.answers(actor, texts)
-                for text in again:
-                    _need(
-                        actor.read_held([[text, "probe", None]]) == said[text],
-                        f"the engine answers {text!r} otherwise than the core",
-                    )
+                with actor.many_reads() as snap:
+                    for text in again:
+                        _need(
+                            actor.read_held([[text, "probe", None]], snap=snap) == said[text],
+                            f"the engine answers {text!r} otherwise than the core",
+                        )
             except many_brains.CoreRefused as exc:
                 return None, str(exc)
             except BaseException as exc:
@@ -12755,6 +12748,9 @@ class Brain:
 
     def bind_part_d_reader(self, factory):
         """The sealed old core's preconstructed bind is superseded by admitted typed bind."""
+        from snn_data_lake.engine.learner_records import share_plan
+
+        share_plan(factory)
         return self._g9_apply_source(
             {"op": "bind", "problem_id": factory["problem_id"], "factory": factory}
         )
@@ -12874,8 +12870,9 @@ class Brain:
         self._g9_bracket_own = False
         self._g9_bracket_ids = []
         self._g9_bracket_skip = set()
-        # at this boot units joined, or lack new return weights, and their refused owner skips its lessons
-        self._g9_joined_untaught = None
+        # {refused problem: the units whose return weights may lack its lessons that this boot skipped}
+        self._g9_unlearned = {}
+        self._g9_return_learners = {}  # {refused problem: whether its lessons move return weights}
         self._g9_closed_commits = {}
         self._g9_trial_counts = {"bracket_ops_skipped": 0}
         # open brackets this boot could not abandon (no home write lock): every posed op is
@@ -12892,6 +12889,7 @@ class Brain:
         )
 
         self._r2_prefix_digest = EMPTY_PREFIX_DIGEST
+        self._g9_posed_last = None  # the newest posed row that this process wrote
         with self._r2_lock:
             try:
                 live = self.brain._ixn
@@ -13042,7 +13040,8 @@ class Brain:
                 before = self._r2_snapshot(live)
                 old_actors = self._g9_actors
                 try:
-                    live._restore_snapshot(staged._snapshot())
+                    learner, carriers = self._g9_chat_snapshot(staged)
+                    self._r2_put_back(live, {"learner": learner, "carriers": carriers})
                     self._g9_actors = staged_actors
                     live._hydrated = True
                     live._hydration_count = staged._hydration_count
@@ -13061,6 +13060,9 @@ class Brain:
                     self._g9_actors = old_actors
                     raise
                 self._r2_fault = None
+                self._answer_marks = {}
+                self._answers_mark(staged_actors)
+                self._answers_put_back = load_state(PUT_BACK_STATE) or []
                 # fork r1 (Q3): an unclosed bracket's terminator, this boot's FIRST posed append,
                 # once per open id. Written only by a boot that hydrated this journal (here, after
                 # the reconciliation), is the home's persisting writer and holds the home write
@@ -13090,6 +13092,22 @@ class Brain:
                 self._report_ixn_refusal(
                     "R2 reconciliation refused; writer and checkpoints closed", exc
                 )
+            else:
+                if self._g9_unlearned:
+                    # what is taught from here on is taught beside these weights: saved now, so that
+                    # after a crash the next boot doesn't take it for a lesson beside the right ones
+                    if (
+                        not self._flush_interaction_learner()
+                        and self._persist
+                        and self._r2_fault is None
+                    ):
+                        self._r2_close(
+                            "skipped_lessons",
+                            RuntimeError(
+                                f"SKIPPED_LESSONS_NOT_SAVED: the save after the skipped lessons of "
+                                f"{sorted(self._g9_unlearned)} was not written"
+                            ),
+                        )
 
     def _r2_fresh_learner(self, live):
         """Use the actual live constructor profile, or refuse an unbound custom baseline."""
@@ -13189,12 +13207,19 @@ class Brain:
                 getattr(self._rewirer, "load_state_dict", None)
             ):
                 raise ValueError("R2 missing real structural carrier")
+        learner, carriers = self._g9_chat_snapshot(ixn)
         return {
-            "learner": ixn._snapshot(),
+            "learner": learner,
+            "carriers": carriers,
             "rewirer": None if self._rewirer is None else self._rewirer.state_dict(),
             "observations": _encode_state(self._r2_observations()),
             "posed": self._g9_carrier_map(self._g9_actors),
         }
+
+    @staticmethod
+    def _r2_put_back(ixn, snapshot):
+        ixn._restore_snapshot(snapshot["learner"])
+        ixn._g9_carriers = snapshot["carriers"]
 
     def _r2_restore(self, ixn, snapshot):
         from snn_data_lake.readout.interaction_learning import _merge_state
@@ -13207,7 +13232,7 @@ class Brain:
         if carrier is not None:
             staged = StructuralRewiring(seed=self._seed)
             staged.load_state_dict(carrier)
-        ixn._restore_snapshot(snapshot["learner"])
+        self._r2_put_back(ixn, snapshot)
         if carrier is None:
             self._rewirer = None
         elif self._rewirer is None:
@@ -13310,6 +13335,8 @@ class Brain:
         ):
             raise ValueError("R2 event does not satisfy its real schema")
         self._r2_seq += 1  # consumed even if append raises after the frame landed
+        if kind == "posed_problem":
+            self._g9_posed_last = event["event_id"]
         if not save_episode(event):
             raise OSError("R2 learner append returned False")
         self._r2_prefix_digest = advance_prefix_digest(self._r2_prefix_digest, event)
@@ -13822,6 +13849,7 @@ class Brain:
         )
         from snn_data_lake.readout.interaction_learning import (
             SpikingInteractionLearner,
+            _encode_state,
             _event_order,
         )
         from snn_data_lake.substrate.learner_events import sleep_digests
@@ -13833,6 +13861,7 @@ class Brain:
             if self._r2_fault is not None:
                 raise RuntimeError("R2 sleep_bout refused by latch until restart")
             try:
+                self._answers_before_sleep(ixn)
                 self._r2_supported(ixn)
                 snapshot = self._r2_snapshot(ixn)
             except Exception as exc:
@@ -13848,7 +13877,7 @@ class Brain:
                     preview.stack = PlasticityRuleStack(
                         n_neurons=len(ixn.responses), seed=self._seed
                     )
-                preview._restore_snapshot(snapshot["learner"])
+                self._r2_put_back(preview, snapshot)
                 expected_report = learner_bout(preview, stages, rng_seed)
                 expected = {
                     **sleep_digests(preview, self._rewirer),
@@ -13866,7 +13895,8 @@ class Brain:
                 finally:
                     ixn._effect_depth -= 1
                 actual = {**sleep_digests(ixn, self._rewirer), **bout_progress(report)}
-                if ixn._snapshot()["cache"] != snapshot["learner"]["cache"]:
+                cache = _encode_state((ixn._replay, ixn._replay_ids, ixn._authority))
+                if cache != snapshot["learner"]["cache"]:
                     raise ValueError("R2 sleep_bout ring/authority mutation refused")
                 if actual != expected:
                     raise ValueError("R2 sleep_bout digest/progress mismatch")
@@ -13924,6 +13954,7 @@ class Brain:
                 )
                 return False
             try:
+                self._answers_before_sleep(ixn)
                 self._r2_supported(ixn)
                 snapshot = self._r2_snapshot(ixn)
             except Exception as exc:
@@ -13968,6 +13999,192 @@ class Brain:
                     raise exc from rollback
                 self._report_ixn_refusal("R2 sleep learning latched until restart", exc)
                 raise
+
+    def _answers_mark(self, pids):
+        """Right after the solve, and after each act that may change a solved problem's learner: this is the good one."""
+        for pid in pids:
+            reader = self._g9_actors[pid].reader
+            if reader.solved is not None:
+                self._answer_marks[pid] = learner_digest(reader.learner._snapshot())
+
+    def _answers_before_sleep(self, ixn):
+        """A sleep's row holds a digest of the published map, and a start after a crash must redo it from the last
+        save: so the guard looks first, once a published map."""
+        if ixn._g9_carriers is not self._answers_slept:
+            self._answers_guard(ixn._g9_carriers)
+            self._answers_slept = ixn._g9_carriers
+
+    def _answers_guard(self, carriers):
+        """THE SAVE GUARD (docs/handoff/save-guard-0102/DESIGN-r2.md): a solved problem's learner changes only by an
+        act (`_answers_mark`). One that is otherwise in `carriers`, about to be saved or slept on, is put back from the last
+        save, in the live brain too, and named in PUT_BACK_STATE and `state()`; night practice then stops until the
+        next start. Raises, and so closes learning and leaves the last save as it is, if that save doesn't have the
+        good one either, or if the problem was put back once in this run. Returns the carriers to save. On for every
+        home. It doesn't see damaged units, pool or return weights, nor the chat's own learner."""
+        from snn_data_lake.readout.interaction_learning import _merge_state
+        from snn_data_lake.substrate.home import load_state, save_state
+
+        moved = {}
+        for pid, actor in self._g9_actors.items():
+            if actor.reader.solved is not None:
+                now = learner_digest(carriers[pid]["reader"]["learner"])
+                if now != self._answer_marks[pid]:
+                    moved[pid] = now
+        if not moved:
+            return carriers
+        last = (load_state(LEARNER_STATE) or {}).get("tree", {}).get("attrs", {})
+        last = (last.get("_g9_carriers") or {}).get("items", {})
+        closed = []
+        for pid, now in sorted(moved.items()):
+            was, good, numbers, largest = self._answer_marks[pid], None, None, None
+            if pid in last:
+                good = _merge_state(None, last[pid]["items"]["reader"]["items"]["learner"])
+                pairs = zip(
+                    _leaves(good), _leaves(carriers[pid]["reader"]["learner"]), strict=False
+                )
+                pairs = [(x, y) for x, y in pairs if x != y]
+                numbers = len(pairs)
+                largest = max(
+                    (abs(x - y) for x, y in pairs if type(x) is type(y) is float), default=0
+                )
+            done = "learning closed"
+            if good is not None and learner_digest(good) == was and pid not in self._put_back_now:
+                self._g9_actors[pid].reader.learner._restore_snapshot(good)
+                self._put_back_now.add(pid)
+                done = "put back"
+            else:
+                closed.append(pid)
+            fault = {"problem": pid, "time": time.time(), "was": was, "now": now}
+            fault |= {"numbers": numbers, "largest": largest, "done": done}
+            self._answers_put_back.append(fault)
+        save_state(PUT_BACK_STATE, self._answers_put_back)
+        self._g9_judged = {}
+        said = f"ANSWERS_PUT_BACK: the learner of {sorted(moved)} had changed without an act before a save"
+        if self._practice_fault is None:
+            self._practice_fault = said
+        self._report_ixn_refusal("save guard", RuntimeError(said))
+        if closed:
+            raise RuntimeError(
+                f"{said}; {closed} can't be put back, so the last save stays as it is"
+            )
+        carriers = self._g9_carrier_map(self._g9_actors, bind=True)
+        for pid in moved:
+            if learner_digest(carriers[pid]["reader"]["learner"]) != self._answer_marks[pid]:
+                raise RuntimeError(f"{said}; {pid} was put back and is not as it was saved")
+        # the published map may hold the damaged one, and a sleep's digest reads it
+        self.brain._ixn._g9_carriers = self._g9_carrier_map(self._g9_actors)
+        return carriers
+
+    def keep_answers(self):
+        """A night's look found every solved answer: this save is kept, whatever the clean-up drops
+        (`home._prune_state_history`), until the next such look. `held`: {problem set aside: the save that still has
+        its answers}, each until it is learned again; deleting one is the owner's own yes."""
+        from snn_data_lake.substrate.home import KEPT_SAVE, load_state, save_state, state_seq
+
+        with self._r2_lock:
+            saved = self._flush_interaction_learner()
+            if (
+                self._practice_fault is not None
+            ):  # this very save put one back: the night teaches nothing more
+                raise RuntimeError(self._practice_fault)
+            if not saved:
+                return
+            aside, held = self._aside_now(), (load_state(KEPT_SAVE) or {}).get("held", {})
+            kept = {"name": LEARNER_STATE, "seq": state_seq(LEARNER_STATE), "time": time.time()}
+            save_state(KEPT_SAVE, {**kept, "held": {p: n for p, n in held.items() if p in aside}})
+
+    def _ask_kept_save(self, problem_id, said, journal):
+        """Whether the kept save still has the answers that `problem_id` lost, as words for its `aside` row.
+        Opened beside the brain, on a pool built from its seed and the journaled joins; `journal`: `_posed_rows`. If it
+        has them, or doesn't open, the problem is set aside only when `said` also gives up that save, which then
+        stays in the file. Reads every saved text of it, so no tick calls this."""
+        from snn_data_lake.engine.learner_records import unpack_plans
+        from snn_data_lake.growth.growth_loop import held_items
+        from snn_data_lake.readout import posed_problem as pp
+        from snn_data_lake.readout.interaction_learning import _merge_state, event_order
+        from snn_data_lake.readout.taught_problems import growth_problem
+        from snn_data_lake.substrate.home import KEPT_SAVE, load_state, load_state_at
+
+        kept = load_state(KEPT_SAVE)
+        if kept is None:
+            return "there is no kept save"
+        try:
+            carriers = load_state_at(kept["name"], kept["seq"])["tree"]["attrs"]["_g9_carriers"]
+        except KeyError as exc:  # an older build cleaned up
+            return f"the kept save is gone from the file: {exc}"
+        unpack_plans(carriers)
+        carriers = carriers["items"]
+        saved = {p: carriers[p] for p in (problem_id, self._G9_POPULATION) if p in carriers}
+        actor = _merge_state(None, saved[problem_id]) if problem_id in saved else None
+        if actor is None or actor["reader"]["solved"] is None:
+            return "the kept save is from before its solve"
+        # of other code, a wrong answer may be the code's: only the same code says that the save lost it
+        same = actor["reader"]["source_receipt"] == pp._source_receipt()
+        day = time.strftime("%Y-%m-%d", time.gmtime(kept["time"]))
+        try:
+            pool = make_reservoir(
+                self._seed, neuron_models=self._neuron_models, slow_units=self._slow_units
+            )
+            rows = unsaved_structure_rows(pool, self._g9_store.events())
+            pool.replay_structure(rows, pool_tag=RESERVOIR_POOL_TAG, batch=False)
+            units = pp.GrownPopulation.from_state(_merge_state(None, saved[self._G9_POPULATION]))
+            # later code may open it: nothing of it is installed, and its behaviour digest is still compared
+            actor = pp.PosedActor.restore(
+                actor,
+                self._g9_birth_records(),
+                lambda: pool,
+                accept_code_change=True,
+                population=units,
+            )
+            problem, seed = growth_problem(problem_id), actor.factory["seed"]
+            now = held_items(self, problem, seed, actors={problem_id: actor})
+        except (MemoryError, OSError):
+            raise
+        except Exception as exc:
+            if same and str(exc).startswith("G9_BEHAVIOUR_CHANGED"):  # its own reader is damaged
+                return f"the kept save lost them too: {exc}"
+            whole = f"the save of {day} doesn't open here, so nobody knows if it has the answers of {problem_id} ({exc})"
+        else:
+            had = self.grower._solve_snapshots()[problem_id]
+            gone = [k for k, (x, y) in enumerate(zip(had, now, strict=True)) if x and not y]
+            if gone and same:
+                return f"the kept save lost them too: {gone}"
+            whole = f"the save of {day} still has every answer of {problem_id}"
+            if gone:
+                whole = (
+                    f"the save of {day} answers {gone} of {problem_id} otherwise under today's code"
+                )
+        saved_to = max(
+            event_order(c["items"]["event"])
+            for p, c in carriers.items()
+            if p not in (self._G9_POPULATION, self._G9_LEDGER) and c["items"]["event"]
+        )
+        later = [v for e, v in journal if event_order(e["event_id"]) > saved_to]
+        fixed = [v["op"] for v in later if v["problem_id"] == problem_id]
+        fixed = sum(op in ("correct", "correct_rule", "correct_rule_undo") for op in fixed)
+        new = sorted({v["problem_id"] for v in later if v["op"] == "solved"})
+        if fixed:
+            whole += f", without its {fixed} later corrections"
+        pp._need(
+            "kept save stays unused" in " ".join(said.lower().split()),
+            f"ASIDE_KEPT_SAVE: {whole}. Bringing it back brings back the whole home as it was then, and loses what came "
+            f"later: {(time.time() - kept['time']) / 86400:.1f} days, {sum(v['op'] == 'teach' for v in later)} lessons, and the "
+            f'solved problems {new}. The session on the PC does it, from a copy. Or say: "set aside {problem_id}: I '
+            'know it may stay lost, and the kept save stays unused"',
+        )
+        self._hold_kept_save(problem_id)
+        return f"{whole}, and stays unused"
+
+    @staticmethod
+    def _hold_kept_save(problem_id):
+        """The save kept now stays in the file until `problem_id`, set aside, is learned again (`keep_answers`).
+        Returns its day, or None without one."""
+        from snn_data_lake.substrate.home import KEPT_SAVE, load_state, save_state
+
+        if (kept := load_state(KEPT_SAVE)) is not None:
+            held = {**kept.get("held", {}), problem_id: kept["seq"]}
+            save_state(KEPT_SAVE, {**kept, "held": held})
+            return time.strftime("%Y-%m-%d", time.gmtime(kept["time"]))
 
     def _flush_interaction_learner(self):
         """A CLOSED learner never supersedes its last successful checkpoint."""
@@ -14025,15 +14242,14 @@ class Brain:
                 # digest here (binding item 2), in the PAYLOAD only: the live learner is never
                 # assigned, so a checkpoint leaves in-memory state as it was (ruling (a), C+D
                 # 2026-12-06); restore re-derives the digest and compares it with the saved one
-                from snn_data_lake.engine.learner_records import pack_plans
-                from snn_data_lake.readout.interaction_learning import _encode_state
+                from snn_data_lake.engine.learner_records import encode_carriers, pack_plans
 
-                learner = self.brain._ixn.state_dict()
+                learner = self._g9_chat_snapshot()[0]["state"]  # the carriers go in below, once
                 attrs = learner["tree"]["attrs"]
                 if "_g9_carriers" not in attrs:
                     raise RuntimeError("learner tree lost its posed carrier slot")
-                attrs["_g9_carriers"] = _encode_state(
-                    self._g9_carrier_map(self._g9_actors, bind=True)
+                attrs["_g9_carriers"] = encode_carriers(
+                    self._answers_guard(self._g9_carrier_map(self._g9_actors, bind=True))
                 )
                 pack_plans(attrs["_g9_carriers"])  # the file only, never a digest
                 requested = {

@@ -6,18 +6,13 @@
   ],
   "note": "dispositions per T050's expressibility categories; UNDISPOSITIONED is the honest day-one state for unadjudicated LOCAL rules -- the WAVE (T051c-wave) fills rows; regen_rule_census enforces per-row monotonicity through the sanctioned edit path, rule_composer 1e polices membership vs the live census, and the ADVANCE direction (whether a disposition's text is honest) is review-grade, said plainly",
   "ratchet_baseline": {
-   "rows": 118,
+   "rows": 117,
    "undispositioned": 58
   },
   "source": "gradient_claim_gate.census() via rule_composer.regen_rule_census -- regeneration is the only edit path for rows; new adjudications join _CENSUS_ADJUDICATED there; the regen refuses disposition retractions and dead entries",
   "task": "specs/022 T051c"
  },
  "rules": {
-  "engine/brain.py::Brain.consolidate_posed": {
-   "disposition": "direct-solve -- no dw stream to compose (T050 census category)",
-   "governed": true,
-   "kind": "DIRECT_SOLVE"
-  },
   "faculties/acetylcholine.py::RecurrentStore.encode": {
    "disposition": "UNDISPOSITIONED",
    "governed": true,
@@ -479,7 +474,7 @@
    "kind": "DIRECT_SOLVE"
   },
   "readout/posed_problem.py::chat_grown_deposit": {
-   "disposition": "delegated -- G9 Round 6 (2026-10-13): calls plasticity/r_stdp.py accumulate_causal and reward_deltas on each active eligible grown output's own pre/post trace and scalar reward, then clips to its Dale sign (and, with the population's out_band ON, ratchet-clips to the label band, grown output band DESIGN 2026-12-06); no hidden error or forward-weight transport",
+   "disposition": "delegated -- G9 Round 6 (2026-10-13): calls plasticity/r_stdp.py accumulate_causal and reward_deltas on each active eligible grown output's own pre/post trace and scalar reward, then clips to its Dale sign, with no upper limit on the size (the out_band switch was retired 2026-12-31); no hidden error or forward-weight transport",
    "governed": true,
    "kind": "LOCAL"
   },

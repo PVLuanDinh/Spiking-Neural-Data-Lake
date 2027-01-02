@@ -43,7 +43,7 @@ def test_no_old_score_moves_for_any_value_of_the_new_lines(code):
     rng = random.Random(5)
     lr = _taught(code, rng)
     old = [_percept(rng, code, lr.n_in) for _ in range(12)]
-    before, n, k = _scores(lr, old), lr.n_in, pp.READER_CODES[code]
+    before, n, k = _scores(lr, old), lr.n_in, 1
     for step in (1, 2):
         lr.widen(k)
         assert lr.born == n and lr.n_in == n + step * k
@@ -58,7 +58,7 @@ def test_no_old_score_moves_for_any_value_of_the_new_lines(code):
 def test_a_widened_reader_learns_from_the_new_line(code):
     """Two labels that only the joined line tells apart."""
     rng = random.Random(6)
-    lr, k = _taught(code, rng, count=6), pp.READER_CODES[code]
+    lr, k = _taught(code, rng, count=6), 1
     lr.widen(k)
     base = _percept(rng, code, lr.born)
     pair = [(base + [on] * k, fb) for on, fb in ((0.0, "A"), (1.0, "B"))]
@@ -76,7 +76,7 @@ def test_a_widened_reader_learns_from_the_new_line(code):
 @pytest.mark.parametrize("code", [c for c in CODES if c != VRLS])
 def test_a_read_that_only_untaught_joined_lines_reach_is_refused(code):
     rng = random.Random(8)
-    lr, k = _taught(code, rng), pp.READER_CODES[code]
+    lr, k = _taught(code, rng), 1
     lr.widen(k)
     lone = [0.0] * lr.born + [1.0] * k
     with pytest.raises(ZeroSpikePercept, match="none of them is taught"):
@@ -178,7 +178,7 @@ def test_an_open_coded_reader_widens_learns_saves_and_restores(monkeypatch, code
     with _private_brain() as (brain, _):
         actor = _bind_code(brain, monkeypatch, code)
         _teach(brain, actor)
-        reader, answer, ticks = actor.reader, _read(brain, actor), pp.READER_CODES[code]
+        reader, answer = actor.reader, _read(brain, actor)
         with pytest.raises(pp.PosedRefused, match="R2_HELD"):
             reader.widen_for_join(901, "other")
         _live(monkeypatch)
@@ -188,7 +188,7 @@ def test_an_open_coded_reader_widens_learns_saves_and_restores(monkeypatch, code
         _join_unit(brain, 901)
         assert reader.widen_for_join(901, "other", dry=True) is True and reader.joined == []
         assert reader.widen_for_join(901, "other") is True
-        assert reader.learner.n_in == 257 * ticks and reader.born == 256
+        assert reader.learner.n_in == 257 and reader.born == 256
         with pytest.raises(pp.PosedRefused, match="already holds a line"):
             reader.widen_for_join(901, "other")
         behind = pp.PosedActor.restore(early, _births(brain, 901), brain._reservoir_of)
@@ -209,19 +209,3 @@ def test_an_open_coded_reader_widens_learns_saves_and_restores(monkeypatch, code
         assert reader.line_map[-1] == (901, "live") and len(reader.line_map) == 257
         assert _read(brain, actor) in reader.labels
         assert reader.widen_for_join(902, "other") is False  # solved: its line set is kept
-
-
-@pytest.mark.pool
-def test_the_order_codes_joined_ticks_follow_every_born_tick(monkeypatch):
-    """Line order: born x tick 1, born x tick 2, then unit 901's ticks, then unit 902's, so a second
-    join moves no line of the first."""
-    _live(monkeypatch)
-    with _private_brain() as (brain, _):
-        reader = _bind_code(brain, monkeypatch, pp.READER_CODE_TICKS).reader
-        for unit in (901, 902):
-            _join_unit(brain, unit)
-            reader.widen_for_join(unit, "other")
-        _reset(brain)
-        t1, t2 = ([base + i for i in range(258)] for base in (0, 1000))
-        got = reader.tick_lines([t1, t2])
-        assert got == t1[:256] + t2[:256] + [256, 1256, 257, 1257]

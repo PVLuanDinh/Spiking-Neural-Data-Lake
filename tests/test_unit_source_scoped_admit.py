@@ -45,7 +45,7 @@ def _scoped_value(brain, pid, unit, col):
     new unit's feed column."""
     from snn_data_lake.growth import growth_loop as gl
     from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, make_admission
-    from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+    from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
     from snn_data_lake.readout.posed_problem import unit_rows
     from snn_data_lake.substrate import home
 
@@ -54,7 +54,7 @@ def _scoped_value(brain, pid, unit, col):
     admission = make_admission(
         site=(0.5 / 14, 1.5 / 4),
         centre_um=(0.0, 0.0),
-        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        density_per_mm2=DENSITY_ASSUMED_PER_MM2,
         seed=9000,
     )
     batch = ledger.next_batch_id()
@@ -317,7 +317,7 @@ def test_a_read_leaves_the_columns_it_does_not_hear_alone_and_gets_the_same_feed
     """The feed of a read is the whole sum with the unheard columns at zero, bit for bit, without
     reading them: 25 problems' columns cost every read of every one of them otherwise."""
     from snn_data_lake.growth import grown_code
-    from snn_data_lake.instruments import g5_readout_cells as cells
+    from snn_data_lake.readout import part_d as cells
     from snn_data_lake.readout import posed_problem
     from snn_data_lake.readout.taught_problems import PROBLEMS
 

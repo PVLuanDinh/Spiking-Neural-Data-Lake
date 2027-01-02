@@ -346,10 +346,6 @@ REGIONS = {
         "g10_why_not_learned",
         # G10 rung C composition family (criteria r3): item-unit witness + proofs 1-4, 6 with the in-band proof 2; construction only
         "composition_family",
-        # G10 selection-learning row S0 (criteria r1): logging replay of the 64 spent N-B runs, records only
-        "g10_selection_s0",
-        # G10 selection-learning row S1 (A+B 21:49Z): dev read of arms 1-0/1a/1b, band ON, on the spent N-B ids
-        "g10_selection_s1",
         # specs/022 T113 (G5): the retained cell HARNESS (frozen generator, reading, in-brain cell machinery, PA3/PA4/PA8/PA10 reds, persisted records); Parts A and B were deleted on their nulls (4ecc90d9 / 0fba900c keep them as run). Reuse by Part D is PENDING, so the harness is exempt-by-registration, not charged (P3); brain-free bare self-check
         "g5_readout_cells",
         # specs/022 T113 (G5) Part D D1: the cell runner (feature path, D.2 arms, cert; D.1, D.5) -- fills the reader's records; bare invocation is its self-check, arguments run the fixture smoke
@@ -381,7 +377,6 @@ REGIONS = {
         # each one's self-check
         "growth_stop_copy_read",
         "g3_learnability_classify",
-        "retention_fresh_block",
         "widening_runs",
         "g3_births_power_sim",
         # G10 rung 1 (DRAFT amendment 2026-12-05): the generation stream and its fresh-start (AMNESIC) twin over G3's arm adapter; scaffolding, no campaign calls it yet
@@ -507,8 +502,6 @@ REGIONS = {
         "sleep_mask_apply",
         # specs/022 R3 / T104 P1: the 2026-09-27 sleep-plasticity arms F1-F4 (two-process scratch-home arm-seeds, the presentation ledger, K1-K14, rulings 9 / 9a); never the live lake
         "sleep_plasticity_ab",
-        # specs/022 G6 (T114) part (e): short / medium / long nights at equal work, shuffled order, a night stopped and gone on with; practice only
-        "sleep_length_arms",
         "snn_mnist_stdp_genn",
         # G2 / T110 P3: the taught campaign -- the canonical incumbent through G0's channel, the presized and NGSNN front-ends, the explicit-history control, B3-B8, the G-R2 reading and the driver (evidence g2-taught-problems.md 2.4, 2.5, 2.8, 2.9, 2.15)
         "taught_campaign",
@@ -690,6 +683,8 @@ REGIONS = {
         "block_rank",
         # specs/022 T113 (G5) Part D D1: the read-out-only DELTA / PC / SOM adaptors (D.2, D.4 PD-R3) -- adopted modules' own rules, never a second implementation; bare invocation is their self-check
         "g5_part_d_adaptors",
+        # GAP7 commit 8: the Part D reader parts the engine uses, moved here from instruments/g5_part_d_cells and g5_readout_cells
+        "part_d",
         # PROMOTED 2026-08-11 (#10 lane 4b): function-preserving Net2Net growth + freeze; the specs/007 T022 origin copy
         "growable_readout",
         # GAP7 commit 5: the inseparable mapping's problem vocabulary + encoder, moved here from instruments/inseparable_mapping so engine code never imports that instrument

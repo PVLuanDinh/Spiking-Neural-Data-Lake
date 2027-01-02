@@ -65,6 +65,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from snn_data_lake.brainstem.serial_arm import is_valid_command
 from snn_data_lake.infra.brain_telemetry import snapshot, verify_contract
 from snn_data_lake.infra.device import decisions
+from snn_data_lake.sensorimotor.nl_interface import has_stop_word
 
 # Owner option B / reviewer B (12-11): an arm ticket is a HUMAN's act only when it comes from the
 # page this process served. The server binds loopback, but any local process (an agent session's
@@ -107,9 +108,9 @@ class Acts:
     5. A QUEUED E-STOP GOES FIRST, AND STALE MOTION NEVER RUNS (design r1.1,
        estop-queue-order-DESIGN-1211-r1.md). The latch cannot guarantee this: a stop this process
        tripped clears on HOME from anyone, and the daemon's NORD_ESTOP_SELF_CLEAR applies HOME on
-       its own. So the pump applies the earliest queued EMERGENCY_STOP first, DROPS every entry
-       queued before it, folds later stops in as no-ops, and, when a stop it has seen clears,
-       DROPS everything still queued (submitted while stopped). A dropped entry never reaches
+       its own. So the pump applies the newest queued EMERGENCY_STOP first, DROPS every entry
+       queued before it, folds earlier stops in as no-ops, and, when a stop it has seen clears,
+       DROPS everything still queued but a stop. A dropped entry never reaches
        `apply_observed`, and its ticket says why. The pump sees every stop because the daemon
        pumps every tick and a self-clear needs a later tick than the stop it clears.
     """
@@ -120,7 +121,8 @@ class Acts:
         self._q = collections.deque()
         self._in_stop = False  # the pump has seen the arm stopped since the last clear
         # The stop epoch: +1 at each stop and each clear the tick thread sees, so it is odd while
-        # stopped. `Turns` stamps each chat turn with it (r1.2: chat motion gets the same rule).
+        # stopped; +2 at a stop pressed while stopped. `Turns` stamps each chat turn with it (r1.2:
+        # chat motion gets the same rule).
         self._epoch = 0
         self._done = {}
         # BOUNDED, like Turns. `_done` was written on every pump and never trimmed, so an
@@ -173,8 +175,23 @@ class Acts:
         with self._lock:
             return self._epoch
 
+    def newest(self):
+        with self._lock:
+            return self._n
+
+    def outdate(self, tid):
+        """A typed stop runs now: drop what was pressed before it was typed (up to ticket `tid`), for a HOME among
+        it would clear that stop. A queued stop stays."""
+        with self._lock:
+            old = [e for e in self._q if e[0] <= tid and e[1] != "EMERGENCY_STOP"]
+            self._q = collections.deque(e for e in self._q if e not in old)
+        for t, c in old:
+            self._record(
+                t, {"command": c, "applied": False, "reason": "dropped: a stop was typed after it"}
+            )
+
     def observe(self, brain):
-        """Track the arm's latch on the tick thread; at a clear, drop everything still queued.
+        """Track the arm's latch on the tick thread; at a clear, drop everything still queued but a stop.
 
         The daemon calls this right after `b.tick()` and before the chat turn (r1.2), so a stop the
         tick set is seen even when the chat turn clears it in the same tick."""
@@ -189,7 +206,9 @@ class Acts:
         self._in_stop = False
         with self._lock:
             self._epoch += 1
-            stale, self._q = list(self._q), collections.deque()
+            # never a stop: it may have been pressed after this clear, and a stop too many is the safe side
+            stale = [e for e in self._q if e[1] != "EMERGENCY_STOP"]
+            self._q = collections.deque(e for e in self._q if e[1] == "EMERGENCY_STOP")
         for t, c in stale:
             self._record(
                 t,
@@ -201,27 +220,24 @@ class Acts:
             )
 
     def _next(self):
-        """Take the next entry: the earliest E-STOP if one is queued (dropping what is ahead of it
-        and folding later stops in), else the head. Returns (entry, [(tid, record), ...])."""
+        """Take the next entry: the newest E-STOP if one is queued (dropping what is ahead of it, a
+        HOME between two stops included, and folding earlier stops in), else the head.
+        Returns (entry, [(tid, record), ...])."""
         with self._lock:
             if not self._q:
                 return None, []
             items = list(self._q)
-            first = next((i for i, (_, c) in enumerate(items) if c == "EMERGENCY_STOP"), None)
-            if first is None:
+            last = max((i for i, (_, c) in enumerate(items) if c == "EMERGENCY_STOP"), default=None)
+            if last is None:
                 return self._q.popleft(), []
-            ts = items[first][0]
-            rest = items[first + 1 :]
-            self._q = collections.deque((t, c) for t, c in rest if c != "EMERGENCY_STOP")
+            self._q = collections.deque(items[last + 1 :])
+        ts = items[last][0]
         why = f"dropped: superseded by E-STOP ticket {ts}"
         fold = f"folded into E-STOP ticket {ts}; no-op"
-        side = [(t, {"command": c, "applied": False, "reason": why}) for t, c in items[:first]]
-        side += [
-            (t, {"command": c, "applied": False, "reason": fold})
-            for t, c in rest
-            if c == "EMERGENCY_STOP"
+        return items[last], [
+            (t, {"command": c, "applied": False, "reason": fold if c == "EMERGENCY_STOP" else why})
+            for t, c in items[:last]
         ]
-        return items[first], side
 
     def pump(self, brain, budget=1):
         """Drain up to `budget` commands ON THE CALLING THREAD -- the owner of the tick loop."""
@@ -248,6 +264,10 @@ class Acts:
                     # T037a: the cockpit IS the deliberate reset -- a human's HOME / RETRACT_ALL
                     # is the one thing that re-arms a latch restored from a previous process.
                     st = brain.brain.arm.apply_observed(cmd, deliberate=True)
+                    if cmd == "EMERGENCY_STOP" and self._in_stop:
+                        # pressed again: a "home" typed before this press is outdated
+                        with self._lock:
+                            self._epoch += 2
                     self.applied += 1
                     restored = st.get("latch_source") == "restored"
                     rec = {
@@ -275,6 +295,11 @@ class Acts:
             self._record(tid, rec)
             self.observe(brain)  # a cockpit HOME that just cleared drops what queued behind it
         return n
+
+
+def reads_as_stop(brain, text):
+    """Whether this text, typed by a person, stops the arm: by a stop word, or as the arm's own reader has it."""
+    return has_stop_word(text) or brain.brain._nl.interpret(text).get("command") == "EMERGENCY_STOP"
 
 
 class Turns:
@@ -306,7 +331,8 @@ class Turns:
             while len(self._texts) > _REPLY_KEEP:
                 del self._texts[next(iter(self._texts))]
             ep = self.acts.epoch() if self.acts is not None else 0
-            self._q.put(("say", tid, text, ep))
+            pressed = self.acts.newest() if self.acts is not None else 0
+            self._q.put(("say", tid, text, ep, pressed))
         return tid
 
     def submit_correction(self, tid, intent):
@@ -333,7 +359,7 @@ class Turns:
             said = [text for kind, _, text, *_ in self._q.queue if kind == "say"]
         for text in said:
             with contextlib.suppress(Exception):
-                if brain.brain._nl.interpret(text).get("command") == "EMERGENCY_STOP":
+                if reads_as_stop(brain, text):
                     return True
         return False
 
@@ -354,7 +380,8 @@ class Turns:
 
         Single-threaded for the whole swap: every `apply_observed` caller (AutonomousArm.step,
         LiveBrain.chat, Acts.pump) runs on the daemon's tick thread, and this respond() holds that
-        thread, so nothing else can call the swapped method meanwhile. The cockpit's HTTP thread
+        thread. While a typed correction runs beside it, the daemon's `_stops_while` may call the
+        swapped method, but only for a stop, which passes straight through. The cockpit's HTTP thread
         never touches the arm (Acts and Turns exist for exactly that reason)."""
         arm = brain.brain.arm
         real = arm.apply_observed
@@ -410,6 +437,8 @@ class Turns:
                         "t": time.time(),
                     }
                 else:
+                    if self.acts is not None and reads_as_stop(brain, text):
+                        self.acts.outdate(feedback[1])
                     refused = []
                     if self._stale(feedback[0]):
                         out, refused = self._respond_without_motion(brain, text)
@@ -566,6 +595,9 @@ def _handler(get_snap, turns, get_view=None, acts=None, intents=()):
                                 }
                             ),
                         )
+                    if self.headers.get(_ACT_HEADER) not in (None, _ACT_TOKEN):
+                        # a page of an earlier daemon: its ticket never comes up here
+                        return self._send(200, json.dumps({"error": "the brain was restarted"}))
                     return self._send(200, json.dumps(acts.result(tid) or {"pending": True}))
                 if path == "/api/chat":
                     tid = dict(p.split("=", 1) for p in qs.split("&") if "=" in p).get("id", "")
@@ -1348,24 +1380,33 @@ stage.addEventListener('wheel',e=>{e.preventDefault();
    against the wire allow-list server-side and executed on the tick thread, never here.
    A latched arm accepts the ticket and does not move, and says so -- "ran" and "was
    swallowed" must not look the same. */
+let PRESS=0;
 document.querySelectorAll('#armCtl button').forEach(function(btn){
   btn.addEventListener('click',function(){
-    const cmd=btn.getAttribute('data-cmd'), msg=$('actMsg');
-    msg.textContent='...';
-    fetch('/api/act',{method:'POST',headers:{'Content-Type':'application/json','X-SNDL-Act':'__SNDL_ACT_TOKEN__'},
+    const cmd=btn.getAttribute('data-cmd'), msg=$('actMsg'), mine=++PRESS, stop=cmd==='EMERGENCY_STOP';
+    /* an older press never writes over what the newest one says */
+    const say=function(t){if(mine===PRESS) msg.textContent=t;};
+    say(stop?'sending STOP':'...');
+    fetch('/api/act',{method:'POST',signal:stop?AbortSignal.timeout(5000):undefined,headers:{'Content-Type':'application/json','X-SNDL-Act':'__SNDL_ACT_TOKEN__'},
       body:JSON.stringify({command:cmd})})
       .then(r=>r.json().then(j=>({ok:r.ok,j:j})))
       .then(function(res){
-        if(!res.ok){msg.textContent='refused: '+(res.j.error||'?'); return;}
-        const id=res.j.id;
-        setTimeout(function(){
-          fetch('/api/act?id='+id).then(r=>r.json()).then(function(rec){
-            if(rec.pending){msg.textContent='queued';}
-            else if(rec.stopped){msg.textContent='SWALLOWED (arm latched)';}
-            else{msg.textContent=cmd.split('(')[0].toLowerCase()+' ok';}
-          }).catch(()=>{msg.textContent='?';});
-        },400);
-      }).catch(function(){msg.textContent='send failed';});
+        if(!res.ok){say(stop?'STOP NOT SENT: '+(res.j.error||'?')+'. Reload this page and press again':'refused: '+(res.j.error||'?')); return;}
+        /* the tick thread takes it when its step ends, which can be a minute at the start of a night */
+        say(stop?'STOP received; takes hold when the brain ends its current step':'queued');
+        const look=function(){
+          if(mine!==PRESS) return;
+          fetch('/api/act?id='+res.j.id,{headers:{'X-SNDL-Act':'__SNDL_ACT_TOKEN__'},signal:AbortSignal.timeout(5000)}).then(r=>r.json()).then(function(rec){
+            if(rec.pending) setTimeout(look,400);
+            else if(rec.error) say('NOT CONFIRMED: '+rec.error+'. Reload this page and press again');
+            else if(stop&&rec.stopped) say('STOPPED');
+            else if(rec.stopped) say('SWALLOWED (arm latched)');
+            else if(!rec.applied) say(stop?'STOP NOT CONFIRMED: '+rec.reason+'. Press again':rec.reason||'not done');
+            else say(cmd.split('(')[0].toLowerCase()+' ok');
+          }).catch(()=>{say('no answer, asking again'); setTimeout(look,1000);});
+        };
+        setTimeout(look,400);
+      }).catch(function(){say(stop?'STOP NOT SENT, press again':'send failed');});
   });
 });
 
