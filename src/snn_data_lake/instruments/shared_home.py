@@ -81,14 +81,11 @@ def mark(ledger):
     ledger.mark_flat_shared()
 
 
-def mark_memory(ledger):
-    """G3 amendment (q): a memory problem, ii.xor or c1d on `ledger` opens at the first budget, whatever was
-    solved before it, and draws once. The marker's one writer. No live caller. Kept to
-    2027-04-30 (A+B, 2027-01-01): the counted run of 2026-12-29 passed and the next one, in the engine with a shuffled
-    twin, needs them; by then in a signed run, or in a signed plan with a start date in it, or deleted. Goes earlier,
-    in the next batch after 2027-02-14, if that day's plan has no memory problem beside a solved one."""
+def mark_mixed(ledger):
+    """G3 amendment (r): `gs.` rules, c1d, ii.xor and memory problems on one `ledger`, in any order, each under
+    its own kind's terms. The marker's one writer. No live caller."""
     _refuse_mark(ledger)
-    ledger.mark_flat_memory()
+    ledger.mark_flat_mixed()
 
 
 def _refuse_mark(ledger):
@@ -139,12 +136,13 @@ def old_whole(brain, alone):
 def _solved(ledger, problem_id):
     """The other problems this brain has solved. A brain that lives also holds its own percept neurons in
     this ledger: they are no unit set. (Its percept problem is never SOLVED: `set_state` refuses it.)"""
+    from snn_data_lake.growth.growth_loop import MIXED_TERMS
     from snn_data_lake.readout.taught_problems import GS_PROBLEMS
 
     solved = [
         p for p in ledger.problem_ids() if p != problem_id and ledger.ledger(p).state == "SOLVED"
     ]
-    taught = any(r["problem_id"] in GS_PROBLEMS for r in ledger.units())
+    taught = any(r["problem_id"] in {*GS_PROBLEMS, *MIXED_TERMS} for r in ledger.units())
     if solved and not taught:  # N39 B3, F8: no reader joins a brain without units
         raise LedgerError("NO_UNIT_SET: no unit set, this brain is not usable as a start")
     return solved
@@ -298,10 +296,7 @@ def pose(
     if problem_id in brain._g9_actors:  # after a restart: the factory as its units left it
         factory = copy.deepcopy(brain._g9_actors[problem_id].factory)
     if solved:
-        kw["held"] = {
-            p: gl.held_problem(tp.GS_PROBLEMS[p], seed, brain._g9_actors[p].first_round())
-            for p in solved
-        }
+        kw["held"] = _held(brain, solved, seed)
         kw["report"] = lambda: {  # None until this process has taken its first exam
             "exam_wrong": loop.learner.last_check and len(loop.learner.last_check["wrong"]),
             **({} if loop.step_report is None else {"step": loop.step_report}),
@@ -313,6 +308,17 @@ def pose(
         code, rule = gc.code_identity()["commit"], rank or {"rule": "refits"}
         loop.steps = lambda posed: set_steps.run(posed, grower, rule, code)
     return loop
+
+
+def _held(brain, solved, seed):
+    """Every solved problem as the next one holds it."""
+    from snn_data_lake.growth import growth_loop as gl
+    from snn_data_lake.readout.taught_problems import growth_problem
+
+    return {
+        p: gl.held_problem(growth_problem(p), seed, brain._g9_actors[p].first_round())
+        for p in solved
+    }
 
 
 def _start_factory(brain, problem_id, seed):
@@ -826,7 +832,8 @@ def teach(
     if core is not None and void_lifted(ledger):
         raise LedgerError("VOID_CORE_OFF: a void end was lifted here, so only the engine teaches")
     # the pose would refuse, and that ends the problem "brain lost" though the brain is whole (reviewer D)
-    if (why := _held_fillers(ledger, problem_id, None)) is not None:
+    held = _held(brain, here, seed) if ledger.mixed_terms() else None
+    if (why := _held_fillers(ledger, problem_id, held, brain._g9_actors)) is not None:
         raise LedgerError(why)
     own_offer = pick_sets is not None and bool(_own_offers(ledger))
     if own_offer and pick_sets == PICK_EVERY_SET:

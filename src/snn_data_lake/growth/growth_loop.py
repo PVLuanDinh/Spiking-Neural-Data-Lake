@@ -122,18 +122,16 @@ FLAT_FIRST_LABEL = "flat budget (n), not beta"
 # because they open only with exam.v1. Written only by instruments/shared_home.py.
 FLAT_SHARED_RULE = "flat_shared_gs_v1"
 SHARED_PREFIX = "gs."
-# G3 amendment (q), 2026-12-29: the same marker for memory problems beside a solved one (FLAT_MEMORY_PROBLEMS),
-# one draw each. Written only by instruments/shared_home.py; no live caller. Kept to 2027-04-30 (A+B, 2027-01-01): the
-# counted run of 2026-12-29 passed and the next one, in the engine with a shuffled twin, needs them; by then in a signed
-# run, or in a signed plan with a start date in it, or deleted. Goes earlier, in the next batch after 2027-02-14, if that
-# day's plan has no memory problem beside a solved one.
-FLAT_MEMORY_RULE = "flat_memory_v1"
+# G3 amendment (r), 2027-01-02: one marker for a throwaway brain that holds `gs.` rules, c1d and memory problems
+# together (MIXED_TERMS). A `gs.` problem keeps (p)'s terms; every other has (r)'s, which were amendment (q)'s: one
+# draw, and the floor stays. Written only by instruments/shared_home.py; no live caller. Kept to 2027-04-30.
+FLAT_MIXED_RULE = "flat_mixed_v1"
 SHARED_BATCH = 9  # a shared problem's draw is used up when no further batch fits
 #: rule -> (the label its open rows carry, the one module that may write its marker)
 FLAT_RULES = {
     FLAT_FIRST_RULE: (FLAT_FIRST_LABEL, "snn_data_lake.instruments.engine_generation"),
     FLAT_SHARED_RULE: ("flat budget (p), not beta", "snn_data_lake.instruments.shared_home"),
-    FLAT_MEMORY_RULE: ("flat budget (q), not beta", "snn_data_lake.instruments.shared_home"),
+    FLAT_MIXED_RULE: ("flat budget (r), not beta", "snn_data_lake.instruments.shared_home"),
 }
 
 
@@ -247,7 +245,7 @@ class Ledger:
 
     # ---- amendment (n): the flat-first marker -----------------------------------------------------------
     def flat_first(self):
-        """True iff this ledger carries a flat-budget marker, amendment (n)'s, (p)'s or (q)'s."""
+        """True iff this ledger carries a flat-budget marker, amendment (n)'s, (p)'s or (r)'s."""
         return self.flat_rule() is not None
 
     def flat_rule(self):
@@ -272,6 +270,25 @@ class Ledger:
                 scoped = True
         return marked
 
+    def mixed_terms(self):
+        """{kind: its terms} as amendment (r)'s marker row holds them, or {} on any other ledger. Read from the
+        row, never from today's code: a home marked earlier takes no kind that was added later."""
+        if self.flat_rule() != FLAT_MIXED_RULE:
+            return {}
+        (row,) = (r for r in self._store.events() if r.get("kind") == BUDGET_RULE_KIND)
+        return row["terms"]
+
+    def rule_for(self, problem_id):
+        """The terms `problem_id` lives under here: the marker's own, and under amendment (r)'s its kind's."""
+        terms = self.mixed_terms()
+        if not terms:
+            return self.flat_rule()
+        if mixed_kind(problem_id) not in terms:
+            raise LedgerError(
+                f"FLAT_FIRST_SCOPE: {problem_id!r} is not one of {sorted(terms)}, the kinds of this (r) ledger"
+            )
+        return terms[mixed_kind(problem_id)]
+
     def mark_flat_first_gen(self):
         """Write amendment (n)'s marker. Only `instruments/engine_generation.py` may call this
         (FLAT_FIRST_WRITER); refused once any non-standing problem row or pose row exists, or a marker
@@ -282,11 +299,11 @@ class Ledger:
         """Write amendment (p)'s marker, under the same two refusals. Only `instruments/shared_home.py`."""
         self._mark_flat(FLAT_SHARED_RULE)
 
-    def mark_flat_memory(self):
-        """Write amendment (q)'s marker, under the same two refusals. Only `instruments/shared_home.py`."""
-        self._mark_flat(FLAT_MEMORY_RULE)
+    def mark_flat_mixed(self):
+        """Write amendment (r)'s marker, under the same two refusals. Only `instruments/shared_home.py`."""
+        self._mark_flat(FLAT_MIXED_RULE, terms=MIXED_TERMS)
 
-    def _mark_flat(self, rule):
+    def _mark_flat(self, rule, **more):
         import sys
 
         caller = sys._getframe(2).f_globals.get("__name__")
@@ -306,13 +323,13 @@ class Ledger:
                 f"FLAT_FIRST_ORDER: the marker precedes every non-standing problem and pose row "
                 f"(found {late[0].get('kind')!r})"
             )
-        self._append_raw({"kind": BUDGET_RULE_KIND, "rule": rule})
+        self._append_raw({"kind": BUDGET_RULE_KIND, "rule": rule, **more})
 
     def _refuse_flat_first_read(self):
         if self.flat_first():
             raise LedgerError(
                 f"FLAT_FIRST_NOT_A_G3_READ: a {self.flat_rule()} ledger is never a G3 read "
-                "(no baseline, no positive-solve read; amendments (n), (p) and (q))"
+                "(no baseline, no positive-solve read; amendments (n), (p) and (r))"
             )
 
     @staticmethod
@@ -519,10 +536,10 @@ class Ledger:
         """`exam`: the problem is posed with an exam (amendment (p) 3 opens a shared problem on no other)."""
         if problem_id in self.problem_ids():
             return self.ledger(problem_id)
-        rule = self.flat_rule()
+        rule = self.rule_for(problem_id)
         if rule == FLAT_SHARED_RULE and not exam:
             raise LedgerError(f"SHARED_NO_EXAM: {problem_id!r} opens only with an exam (p)")
-        if rule is not None:  # amendments (n), (p), (q): no baseline is read or written
+        if rule is not None:  # amendments (n), (p), (r): no baseline is read or written
             budget = self.budget_for(problem_id, n_codes)
             self._write(
                 problem_id,
@@ -549,7 +566,7 @@ class Ledger:
                 "through open_composite"
             )
         values = self.values if values is None else values
-        shared, rule = problem_id.startswith(SHARED_PREFIX), self.flat_rule()
+        shared, rule = problem_id.startswith(SHARED_PREFIX), self.rule_for(problem_id)
         if (
             rule == FLAT_SHARED_RULE
         ):  # amendment (p): every shared problem at `first`, with no floor
@@ -558,13 +575,9 @@ class Ledger:
                     f"FLAT_FIRST_SCOPE: {problem_id!r} is not a {SHARED_PREFIX} problem"
                 )
             return values.first
-        if rule is not None:  # amendments (n) and (q): every problem of the rule's scope at `first`
-            if rule != FLAT_MEMORY_RULE:
+        if rule is not None:  # amendments (n) and (r): every problem of the rule's scope at `first`
+            if rule != FLAT_MIXED_RULE:  # (r)'s scope is its marker's list (`rule_for`)
                 self._flat_first_scope(problem_id)
-            elif problem_id not in FLAT_MEMORY_PROBLEMS:
-                raise LedgerError(
-                    f"FLAT_FIRST_SCOPE: {problem_id!r} is not one of {FLAT_MEMORY_PROBLEMS} (q)"
-                )
             budget = values.first
             if budget < n_codes:
                 raise LedgerError(
@@ -650,9 +663,9 @@ class Ledger:
             raise LedgerError(f"problem {problem_id!r}: a taught problem's budget is fixed at open")
         if self._compose_parts(problem_id) is not None:  # G2 2.19.7 item 2: K does not apply
             raise LedgerError(f"COMPOSE_NO_ATTEMPT: {problem_id!r} draws no fresh budget")
-        if self.flat_rule() == FLAT_MEMORY_RULE:
+        if self.rule_for(problem_id) == FLAT_MIXED_RULE:
             raise LedgerError(
-                f"FLAT_ONE_DRAW: {problem_id!r} has one draw (q); a cut run starts again in a new home"
+                f"FLAT_ONE_DRAW: {problem_id!r} has one draw (r); a cut run starts again in a new home"
             )
         rec = self.ledger(problem_id)
         if rec.budgets_drawn >= self.values.k_max:
@@ -660,7 +673,7 @@ class Ledger:
                 f"problem {problem_id!r}: {self.values.k_max} budgets drawn; growth exhausted, OPEN"
             )
         if (
-            self.flat_rule() == FLAT_SHARED_RULE
+            self.rule_for(problem_id) == FLAT_SHARED_RULE
             and not self.shared_draw_used_up(problem_id)
             and not (
                 self._filling(problem_id) and rec.spend_since_teach + SHARED_BATCH > rec.budget
@@ -1453,8 +1466,18 @@ MEMORY_SOURCES = {
 }
 #: the closed list a memory source is posed on: 16 fillers (the pool alone holds the cue), 64 and 256
 MEMORY_GROWTH_PROBLEMS = ("i.S1C0.f16", "i.S1C0.f64", "i.S1C0.f256")
-#: amendment (q)'s closed list: the memory problems and the plain ones beside them
-FLAT_MEMORY_PROBLEMS = (*MEMORY_GROWTH_PROBLEMS, "ii.xor", "c1d")
+#: amendment (r): kind -> its terms, as the marker writes them. A kind is a problem id, or SHARED_PREFIX for `gs.`
+MIXED_TERMS = {
+    SHARED_PREFIX: FLAT_SHARED_RULE,
+    **dict.fromkeys((*MEMORY_GROWTH_PROBLEMS, "ii.xor", "c1d"), FLAT_MIXED_RULE),
+}
+
+
+def mixed_kind(problem_id):
+    """The kind of `problem_id` in MIXED_TERMS."""
+    return SHARED_PREFIX if problem_id.startswith(SHARED_PREFIX) else problem_id
+
+
 MEMORY_TAUGHT = 64  # the source reads the problem's first 64 taught episodes
 MEMORY_WORDS = 3  # and tries every set of one to three of their words
 #: G3 growth fix (2026-12-23, plan r2 section 10): the pose settings, each off unless named.
@@ -2157,7 +2180,7 @@ class GrowthLoop:
             return self._run_served(rec)
         if not rec.open:
             if rec.state == "SOLVED":  # a crash between the ledger's SOLVED row and the posed
-                if self.ledger.flat_rule() == FLAT_SHARED_RULE and not any(  # (p) 9
+                if self.ledger.rule_for(self.problem_id) == FLAT_SHARED_RULE and not any(  # (p) 9
                     r.get("kind") == "sleep_save" and r["problem_id"] == self.problem_id
                     for r in self.ledger.events()
                 ):
@@ -2177,7 +2200,7 @@ class GrowthLoop:
                 f"G9_A5_PRESIZE_PARTIAL: problem {self.problem_id!r} holds {rec.spend_units} of its "
                 f"presize {self.presize} units; the arm's row is void"
             )
-        self.shared = self.ledger.flat_rule() == FLAT_SHARED_RULE
+        self.shared = self.ledger.rule_for(self.problem_id) == FLAT_SHARED_RULE
         if (
             self.shared
         ):  # amendment (p) 9 replaces the retry rule: a cut run goes on, an end is final
@@ -4018,6 +4041,7 @@ class CanonicalGrowthAdapter:
         fold's texts and read on them. Returns the right answers per fold. No event, no journal row;
         only taught texts are read. `given`: sets this copy hears (G10's ranking)."""
         from snn_data_lake.readout import taught_problems as tp
+        from snn_data_lake.readout.posed_problem import memory_key
 
         if given is not None:
             self._only_taught(epochs, folds)
@@ -4034,12 +4058,14 @@ class CanonicalGrowthAdapter:
                 for i, episode in enumerate(epoch):
                     if episode[-1].text in fold:
                         continue
+                    turns = [[t.text, t.role, t.label] for t in episode]
                     value = {
                         "op": "teach",
                         "problem_id": self.problem.id,
-                        "turns": [[t.text, t.role, t.label] for t in episode],
+                        "turns": turns,
                         "shifted_label": None,
                         **masks,
+                        **memory_key(twin.units, turns),
                     }
                     twin.effect(value, event_id=f"{n}-{i}")
                     practice_rest(self._engine_binding["owner"])
