@@ -16,6 +16,7 @@ from test_one_grower_t6b import _admission
 
 from snn_data_lake.growth import feed_readout as fr
 from snn_data_lake.growth import grower as gr
+from snn_data_lake.growth import grown_cascade as cascade
 from snn_data_lake.growth import grown_code as gc
 from snn_data_lake.growth import growth_loop as gl
 from snn_data_lake.growth import neuron_zoo as nz
@@ -832,10 +833,49 @@ def test_a_memory_unit_stands_alone_at_its_kinds_own_constants(bad):
         check_snapshot([*segment, unit])
 
 
-@pytest.mark.parametrize("kind", nz.REMOVED_MEMORY_KINDS)
+@pytest.mark.parametrize("kind", ["autapse", "autapse.cut", "dendritic", "dendritic.cut"])
 def test_a_saved_unit_of_a_removed_kind_is_refused_by_name_with_its_commit(kind):
     with pytest.raises(pp.PosedRefused, match="MEMORY_KIND_REMOVED.*f9fccb6de"):
         pp.units_from_rows(pp.unit_rows([_unit(kind)]), 1)
+
+
+def test_a_removed_kind_on_the_shared_pool_refuses_all_and_loses_nothing(monkeypatch):
+    """Reviewers E and F: one pool's units are read as one. PLANTED: alif is called removed."""
+    pid = "i.S1C0.f16"
+    with home.throwaway_home():
+        b = _brain(port=True)
+        problem, kw = plain._pose(b, "c1d", t_post_g=15.0)
+        first = b.grower.pose_taught(b, problem, **kw)
+        first._ran = True
+        first.ledger.open_problem("c1d", first.n_codes)
+        assert first._grow()
+        _teach(b, "c1d", [e for epoch in kw["teach_schedule"] for e in epoch][:4])
+        problem, kw = _pose(b, pid=pid)
+        kw["factory"]["t_post_g"] = 15.0
+        loop = b.grower.pose_taught(b, problem, **kw)
+        loop._ran = True
+        loop.ledger.open_problem(pid, loop.n_codes)
+        lessons = [e for epoch in kw["teach_schedule"] for e in epoch]
+        _teach(b, pid, lessons[:8])
+        assert loop._grow()
+        asked = [_asked(e) for e in lessons[:4]]
+        answers = {p: b._g9_actors[p].held_output(asked) for p in (pid, "c1d")}
+        b.close()
+        with monkeypatch.context() as m:
+            m.setattr(cascade, "REMOVED_MEMORY_KINDS", ("alif",))
+            for _ in range(2):
+                b = _brain(port=True)
+                try:
+                    assert not b._g9_actors and set(b._g9_refused) == set(answers)
+                    reasons = [e["reason"] for e in b._g9_refused.values()]
+                    assert all("MEMORY_KIND_REMOVED" in r for r in reasons)
+                finally:
+                    b.close()
+        b = _brain(port=True)
+        try:
+            assert {p: b._g9_actors[p].held_output(asked) for p in answers} == answers
+        finally:
+            b.close()
 
 
 @pytest.mark.parametrize(

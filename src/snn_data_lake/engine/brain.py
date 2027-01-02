@@ -7902,6 +7902,7 @@ class Brain:
     # Step 2d-i P1: the ONE shared population carrier, beside the ledger under its own reserved
     # key, written only once a second problem has joined (a flag-off or one-actor map is unchanged)
     _G9_POPULATION = "~population"
+    _g9_population_refused = None  # that carrier exactly as saved, when this start refused it
 
     def _g9_carrier_map(self, actors, bind=False):
         """Every posed carrier a checkpoint must hold: each live actor's state, each REFUSED
@@ -7913,6 +7914,9 @@ class Brain:
         carriers = dict(sorted(carriers.items()))
         if self._g9_population is not None:
             carriers[self._G9_POPULATION] = self._g9_population.state()
+        elif self._g9_refused and self._g9_population_refused is not None:
+            # the refused actors' units and weights stand in it alone
+            carriers[self._G9_POPULATION] = copy.deepcopy(self._g9_population_refused)
         if self._g9_refused:
             carriers[self._G9_LEDGER] = {
                 pid: {k: copy.deepcopy(v) for k, v in entry.items() if k != "carrier"}
@@ -7953,7 +7957,9 @@ class Brain:
         # refused by name, carriers kept); whole = each actor attaches, a damaged actor alone
         population_state = saved.pop(self._G9_POPULATION, None)
         population, whole = None, None
+        self._g9_population_refused = None
         if population_state is not None:
+            kept = copy.deepcopy(population_state)  # before any restore code can touch it
             try:
                 _need(self._g9_port_mode, "population carrier on a Brain built without the port")
                 population = GrownPopulation.from_state(population_state)
@@ -7962,7 +7968,7 @@ class Brain:
             except (MemoryError, OSError):
                 raise
             except Exception as exc:
-                population = None
+                population, self._g9_population_refused = None, kept
                 whole = f"population carrier refused: {type(exc).__name__}: {exc}"
         self._g9_population = population
         _need(
