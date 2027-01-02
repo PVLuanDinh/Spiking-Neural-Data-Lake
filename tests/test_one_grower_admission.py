@@ -699,7 +699,7 @@ def test_no_src_file_uses_the_deprecated_fixture_name():
         for p in src.rglob("*.py")
         if "DENSITY_FIXTURE" in p.read_text(encoding="utf-8")
     ]
-    assert hits == []  # the old name went in 2027-01 (A+B)
+    assert hits == ["growth/placement.py"]  # the alias's own definition
 
 
 # ---- oracle FIX ROW step 3 (ORACLE-BLOCK-RESULT-1212.md): refit candidate streams ----------------
