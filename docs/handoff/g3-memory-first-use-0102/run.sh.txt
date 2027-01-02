@@ -1,6 +1,7 @@
 #!/bin/bash
 # The counted run of FIRST-USE.md. usage, from a clean checkout of the claim commit: PY=its python bash run.sh.txt HOMES
 # Four brains at a time. Each problem in a process of its own; the partner last, from the home before the memory problem.
+# Nothing new starts after HOURS (18) core-hours; more only with the coordinator's yes, as FIRST-USE.md says.
 # Started again after a stop from outside: a brain that isn't done starts again from nothing, its rows set aside.
 set -u
 mkdir -p "$1"; H=$(cd "$1" && pwd); HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(git -C "$HERE" rev-parse --show-toplevel); M=i.S1C0.mixed
@@ -26,7 +27,7 @@ brain() {
 for s in $A $B; do
   while [ "$(jobs -rp | wc -l)" -ge 4 ]; do wait -n; done
   used=$(cat "$H"/*.jsonl "$H"/stopped/*/*.jsonl 2>/dev/null | "$PY" -c "import json,sys; print(int(sum(r['s'] for r in map(json.loads, sys.stdin) if r['what'] == 'cpu')))")
-  [ "$used" -ge 64800 ] && { echo "nothing new starts: $used core-seconds" >> "$H/STOP"; break; }
+  [ "$used" -ge $((${HOURS:-18} * 3600)) ] && { echo "nothing new starts: $used core-seconds" >> "$H/STOP"; break; }
   case " $A " in *" $s "*) brain $s gs.t0.p3.0 c1d $M gs.t1.q3.1 & ;; *) brain $s $M gs.t0.p3.0 c1d gs.t1.q3.1 & ;; esac
 done
 wait
