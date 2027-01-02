@@ -50,11 +50,11 @@ def _close_for_restart(brain):
 
 
 def _semantic(brain):
-    from snn_data_lake.readout.interaction_learning import _encode_state
+    from snn_data_lake.engine.learner_records import encode_carriers
 
     snap = brain._r2_snapshot(brain.brain._ixn)
     attrs = snap["learner"]["state"]["tree"]["attrs"]
-    attrs["_g9_carriers"] = _encode_state(snap.pop("carriers"))  # back in, as saved
+    attrs["_g9_carriers"] = encode_carriers(snap.pop("carriers"))  # back in, as saved
     # Exact refusal/redo diagnostics are asserted separately, never broad "private" exclusions.
     for name in ("_redo_count", "_unjournaled_refused"):
         attrs.pop(name)
@@ -112,9 +112,9 @@ assert bound==Path(os.environ["NORD_HOME"]).resolve()
 assert not sys._is_gil_enabled()
 b=make_brain(seed=0,persist=True)
 try:
- from snn_data_lake.readout.interaction_learning import _encode_state
+ from snn_data_lake.engine.learner_records import encode_carriers
  s=b._r2_snapshot(b.brain._ixn)
- s["learner"]["state"]["tree"]["attrs"]["_g9_carriers"]=_encode_state(s.pop("carriers"))
+ s["learner"]["state"]["tree"]["attrs"]["_g9_carriers"]=encode_carriers(s.pop("carriers"))
  for k in ("_redo_count","_unjournaled_refused"):
   s["learner"]["state"]["tree"]["attrs"].pop(k)
  d={"semantic":json.loads(json.dumps(s,sort_keys=True,allow_nan=False)),

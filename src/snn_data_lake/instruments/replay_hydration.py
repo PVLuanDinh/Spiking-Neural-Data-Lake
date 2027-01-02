@@ -465,10 +465,12 @@ def _episode_kinds(raw, start):
 
 
 def _bout_probe(brain):
+    from snn_data_lake.engine.learner_records import chat_snapshot
+
     lrn = brain.brain._ixn
     return {
         "raw": _raw(),
-        "cache": lrn._snapshot()["cache"],
+        "cache": chat_snapshot(lrn)["cache"],
         "counts": dict(sorted(getattr(lrn, "_replay_counts", {}).items())),
     }
 
@@ -476,13 +478,15 @@ def _bout_probe(brain):
 def _bout_check(brain, probe, effect_applied):
     """R2-c8 (c): exactly one `sleep_bout` frame was appended, nothing before it moved, and the ring,
     authority and replay counts are what they were before the bout."""
+    from snn_data_lake.engine.learner_records import chat_snapshot
+
     now, lrn = _raw(), brain.brain._ixn
     kinds = _episode_kinds(now, len(probe["raw"]))
     return {
         "frames_added": len(kinds),
         "kinds_added": kinds,
         "prefix_preserved": now[: len(probe["raw"])] == probe["raw"],
-        "cache_equal": lrn._snapshot()["cache"] == probe["cache"],
+        "cache_equal": chat_snapshot(lrn)["cache"] == probe["cache"],
         "replay_counts_equal": dict(sorted(getattr(lrn, "_replay_counts", {}).items()))
         == probe["counts"],
         "effect_applied": effect_applied,
@@ -1085,8 +1089,10 @@ def _patch_restore(role):
     if role in ("O_rng", "O_rngv", "O_w", "O_stack"):
 
         def omitted(learner, state):
+            from snn_data_lake.engine.learner_records import chat_snapshot
+
             state = copy.deepcopy(state)
-            attrs, fresh = state["tree"]["attrs"], learner.state_dict()["tree"]["attrs"]
+            attrs, fresh = state["tree"]["attrs"], chat_snapshot(learner)["state"]["tree"]["attrs"]
             if role == "O_w":
                 for neuron, cold in zip(attrs["neurons"], fresh["neurons"], strict=True):
                     neuron["attrs"]["w"] = cold["attrs"]["w"]
@@ -1614,11 +1620,11 @@ _FW_RED_OF = {
 def _sem(brain):
     """main's `_semantic`: the full learner snapshot with exactly `_redo_count` and
     `_unjournaled_refused` popped (each asserted on its own)."""
-    from snn_data_lake.readout.interaction_learning import _encode_state
+    from snn_data_lake.engine.learner_records import encode_carriers
 
     snap = brain._r2_snapshot(brain.brain._ixn)
     attrs = snap["learner"]["state"]["tree"]["attrs"]
-    attrs["_g9_carriers"] = _encode_state(snap.pop("carriers"))  # back in, as saved
+    attrs["_g9_carriers"] = encode_carriers(snap.pop("carriers"))  # back in, as saved
     for name in ("_redo_count", "_unjournaled_refused"):
         attrs.pop(name)
     return json.loads(json.dumps(snap, sort_keys=True, allow_nan=False))

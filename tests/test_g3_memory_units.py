@@ -595,10 +595,11 @@ def test_a_pose_beside_lessons_that_silence_cannot_judge_is_refused_by_name(brai
         brain.grower.pose_taught(brain, problem, **kw, held={f16.id: None})
     brain.grower.pose_taught(brain, problem, **kw)
     assert ask(f16, fix, {xor.id: None}) is None
-    bound = brain._g9_actors["ii.xor"].factory["engine_binding"]["schedule"]
-    bound[0].reverse()
+    bound = brain._g9_actors["ii.xor"].factory["engine_binding"]
+    first, *rest = bound["schedule"]
+    bound["schedule"] = [first[::-1], *rest]
     assert "HELD_SCHEDULE" in ask(f16, fix, {xor.id: None})
-    bound.clear()
+    bound["schedule"] = []
     assert "HELD_SCHEDULE" in ask(f16, fix, {xor.id: None})
 
 

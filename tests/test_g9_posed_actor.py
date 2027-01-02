@@ -1408,7 +1408,10 @@ def test_a_checkpoint_write_leaves_the_live_learner_byte_identical():
     from snn_data_lake.substrate import home
 
     def live(b):
-        return json.dumps(b.brain._ixn.state_dict(), sort_keys=True)
+        # not at the top: older code imports this file
+        from snn_data_lake.engine.learner_records import chat_snapshot
+
+        return json.dumps(chat_snapshot(b.brain._ixn)["state"], sort_keys=True)
 
     with _private_brain() as (brain, _):
         _, _, actor = _bind(brain)

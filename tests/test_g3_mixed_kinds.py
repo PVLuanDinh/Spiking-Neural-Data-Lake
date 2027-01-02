@@ -268,8 +268,10 @@ def test_a_turn_text_that_the_first_epoch_lacks_keeps_plain_units_out(solved_f16
         (fewer, actors),  # nor about each of its texts
     ):
         assert "HELD_FILLERS" in gr._held_fillers(ledger, "c1d", *less)
-    bound = actors[F16].factory["engine_binding"]["schedule"]
-    bound[-1][0].insert(1, ["hat", "context", None])
+    bound = actors[F16].factory["engine_binding"]
+    plan = [[list(episode) for episode in epoch] for epoch in bound["schedule"]]
+    plan[-1][0].insert(1, ["hat", "context", None])
+    bound["schedule"] = plan  # another plan: a bound one can't be edited
     more = {F16: copy.replace(held[F16], texts=(*held[F16].texts, "hat"))}
     for texts in (held, more):  # neither judge reads it, then the grower's alone
         assert "HELD_FILLERS" in gr._held_fillers(ledger, "c1d", texts, actors)

@@ -63,12 +63,13 @@ def engine_digest(brain):
     """Digests of everything this brain has learned or grown, by part: what a freeze must not move.
     `chat` is `sleep_plasticity_ab.state_digest`'s learner state (weights, ring, rng, plasticity stack)
     without its two event counters, which count the reads a frozen engine still answers."""
+    from snn_data_lake.engine.learner_records import chat_snapshot
     from snn_data_lake.instruments import sleep_plasticity_ab as spa
     from snn_data_lake.instruments.g9_recut_run import learning_digest
     from snn_data_lake.instruments.sleep_pressure import attractor_circuit, grower_circuit
 
     actors = brain._g9_actors or {}
-    chat = brain.brain._ixn.state_dict()["tree"]["attrs"]
+    chat = chat_snapshot(brain.brain._ixn)["state"]["tree"]["attrs"]
     return {
         "posed": learning_digest(brain),
         # the pool's own fingerprint covers its recurrent table, not its input rows

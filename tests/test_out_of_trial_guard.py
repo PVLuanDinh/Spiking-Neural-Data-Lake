@@ -346,6 +346,7 @@ def test_path_6_a_trial_copy_may_move_it_and_the_guard_is_on_again_after_the_com
         before, uid = _outs(brain._g9_population.units), a.units[0].unit_id
         brain._g9_trial_open("ii.twin")
         copy_ = brain._g9_trial["population"]
+        assert copy_.units is brain._g9_population.units  # one tuple of frozen units
         copy_.units = _moved(copy_.units, uid)
         assert _outs(copy_.units) != before == _outs(brain._g9_population.units)
         brain._g9_trial_discard()
@@ -467,6 +468,7 @@ SRC = Path(__file__).resolve().parents[1] / "src" / "snn_data_lake"
 #: `replace(..., out=...)`.
 #: A new one belongs in out-of-trial-guard-HAZARDS-1228.md with a case above, then here.
 LISTED = {
+    "engine/brain.py": {"Brain._g9_copy_slice"},  # 6: a trial's copy takes the live, equal tuple
     "readout/posed_problem.py": {
         "GrownPopulation.__init__",  # empty
         "GrownPopulation.units",  # the guard itself
