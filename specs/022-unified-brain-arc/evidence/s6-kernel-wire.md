@@ -982,3 +982,29 @@ it at main `549f93111`, whose message names both runs. The reviewers' lines, as 
 - The title says "the live sham control". The check that failed is the constructed one, `red_sham_neuter`, which uses
   no real brain. The live sham control did not fail.
 - "2 of 34 batteries by reviewer C's count" is the PC keeper's count. Reviewer C only quoted it.
+
+**The failure rates owed by 3.10, dated 2027-01-02 (the text above is left as written).** Counted by the PC keeper from
+each battery's own logs: 17 batteries since 2026-12-25 and 99 older ones still on disk. The check's three constructed
+controls run twice in a full battery: once in the self-check `gates.amdahl_gate`, once in `tests/test_amdahl_gate.py`.
+
+| where | readings | sham-neuter failed | repeatability failed |
+|---|---|---|---|
+| self-check, log names the result | 78 | 0 (95 %: 0 to 4.6 %) | 1 (1.3 %; 0.0 to 6.9 %) |
+| test file, log names every test | 47 | 2 (4.3 %; 0.5 to 14.5 %) | 0 (0 to 7.5 %) |
+| cloud, fresh runs, 2026-12-28 | 111 | 0 | 3 (2.7 %; 0.6 to 7.7 %) |
+| PC, fresh runs on a quiet host, 2026-12-29 | 40 | 0 | 0 |
+
+- **Per battery: 3 of the 47 whose logs name every test had one of these failures, 6.4 % (1.3 to 17.5 %), about 1 in 16.**
+  In 38 more the log gives only the timing step's total, without a failure. If all of them ran this file, it is 3 of 85,
+  3.5 % (0.7 to 10.0 %).
+- The three: 2026-12-24 (sham +0.0651, band 0.00547 to 0.16302, a NOISE REFUSAL by 3.9), 2026-12-25 (sham -0.0523,
+  batch 10), 2026-12-28 (repeatability, bands 0.0474 to 0.0751 and 0.0315 to 0.0468, batch 21). In each the other of the
+  two places passed in the same battery. No cause was found for the last two.
+- Two more self-checks exited red for other reasons (2026-12-13, a Python with its GIL on; 2026-12-23, `census_agrees`).
+  Their three controls passed, so they count as passes here.
+- Limits: some code ran in more than one battery, the host's load differed, and most batteries predate 2026-12-25, so these
+  are not independent draws from one rate. The "2 of 34" above can't be matched: which 34 were meant isn't recorded.
+- The battery kept a check's readings only when it failed. From this commit on a passed `gates.amdahl_gate` keeps its
+  output in the self-check log, and both tests print their line, so a drift toward a bar can be seen.
+- NOT changed: the instrument, `SHAM_NOISE_BAND`, `TOLERANCE`, `W_TICKS`, `RED_TICKS`. What a further such red means is for
+  the reviewers to rule; this entry gives them the rate only.
