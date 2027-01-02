@@ -883,7 +883,7 @@ def test_a_removed_kind_on_the_shared_pool_refuses_all_and_loses_nothing(monkeyp
 
 
 def test_a_new_problem_waits_while_the_only_one_is_refused(monkeypatch):
-    """Reviewer C: bound then, and a crash before the next save, every later start closed all learning.
+    """Reviewer C: bound then, with a crash before the next save, the next start closed all learning.
     PLANTED: alif is called removed."""
     with home.throwaway_home():
         b = _brain(port=True)
