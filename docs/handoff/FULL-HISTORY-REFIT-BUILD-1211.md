@@ -341,3 +341,13 @@ it, so the T5 commit's joint check narrows the same way (its per-unit `_answer_p
 13: 6, 16: 3); wrong-to-other-wrong 0; abstain-to-wrong 0. `_two_phase`: the refit is adopted and the 19
 class-2/3 pairs become correct. Rung-c fixture moved from seed 16 (now only corrects) to seed 5, fourth refit. The 7
 reds in `tests/test_full_history_refit.py` pass.
+
+**Dated line 2027-01-02 (reviewers A and B, both yes; owner: the G3 growth row). DO NOT SWITCH `full_history` ON YET.**
+The answer ladder keeps every old correct answer, but for some brains at the price of learning nothing new. On today's
+readout (without the T4 signs), 20 engine seeds, 100 refits, first chunk of 80 pairs: 22 refits are refused
+(`answer_flip`), on 8 of 20 seeds (3, 6, 7, 8, 12, 15, 16, 19). Seeds 3 and 8 refuse all five, seed 12 four of five,
+so classes 2 and 3 are never learned there. No correct answer changed. Removing the sign draw doesn't cause this: the
+signs were off since 2026-12-12, so the code before the removal does the same once the row is on. The refusal counts
+above this line (5 on linux, none on win32) were measured with the signs and on another stream; they no longer hold and
+can't be compared. The row isn't woken until a repair shows, on the same 20 seeds, that the new classes are learned
+while no correct answer changes.

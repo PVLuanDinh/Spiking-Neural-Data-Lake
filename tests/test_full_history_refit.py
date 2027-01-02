@@ -81,6 +81,11 @@ def _acc(e, k, rng, n=40):
 SEED = 5
 
 
+def _adopted(e):
+    """How many refits put a new model in service (a refused one leaves only a record)."""
+    return sum(r["cause"] is None for r in e.refit_records)
+
+
 def _two_phase(cap, full_history, seed=SEED, eseed=SEED, n1=50, n2=80):
     rng, lake = random.Random(seed), _Lake()
     e = _engine(cap, full_history, eseed, lake)
@@ -89,6 +94,7 @@ def _two_phase(cap, full_history, seed=SEED, eseed=SEED, n1=50, n2=80):
     before = (_acc(e, 0, rng), _acc(e, 1, rng))
     _teach(e, [2, 3], n2, rng, prev)
     e.tick()
+    assert _adopted(e) == 2, "fixture: the second refit was refused, so nothing below is tested"
     return e, lake, before, (_acc(e, 0, rng), _acc(e, 1, rng))
 
 
@@ -170,13 +176,14 @@ def test_r_exact_statistics_solve_equals_the_direct_full_history_solve():
 
 
 def test_r_immut_pre_existing_units_unchanged_and_stale_archive_is_reread():
-    rng, lake = random.Random(3), _Lake()
-    e = _engine(60, True, 3, lake)
+    rng, lake = random.Random(SEED), _Lake()
+    e = _engine(60, True, SEED, lake)
     prev = _teach(e, [0, 1], 50, rng, None)
     e.tick()
     old = {u: e._unit_crc(e._model, i) for i, u in enumerate(e._unit_ids)}
     prev = _teach(e, [2, 3], 80, rng, prev)
     e.tick()
+    assert _adopted(e) == 2  # a refused refit changes nothing by itself
     for i, u in enumerate(e._unit_ids):
         if u in old:
             assert e._unit_crc(e._model, i) == old[u], u
@@ -221,6 +228,7 @@ def test_r_mono_old_classes_hold_as_pairs_past_the_cap_arrive():
         e.tick()
         accs.append((_acc(e, 0, rng), _acc(e, 1, rng)))
     drops = [max(a0 - b0, a1 - b1) for (a0, a1), (b0, b1) in zip(accs, accs[1:], strict=False)]
+    assert _adopted(e) > 1, "every later refit was refused: nothing could drop"
     assert max(drops) <= 0.1, (accs, drops)  # 0.1 = capacity allowance, not tolerated forgetting
 
 
