@@ -255,3 +255,9 @@ composite on a port Brain (the dev gate exercises it). Nothing was read from the
   reads", so the guard is shown once on a computing composite. B: HIGH closed by (i); in the dev-gate
   record attempt 2's GUARD_OTHERS refusal is an instrument artefact (fixture plant on a copy, this
   section), listed as a stopped attempt with nothing read.
+
+**Dated line 2027-01-02 (reviewers A and B, 2027-01-01; owner G3): REMOVED.** The sleep install was never switched on
+outside tests. `Brain.consolidate_posed`, its certificate, its row and its guards left the code, and with them the night
+phase of `tests/unit_source_recut.py`. Every solved reader has learned its answer. A home that holds a `consolidate` row,
+an installed reader's solve row or a saved reader with the `installed` mark is refused by name (`POSED_INSTALL_RETIRED`);
+the rows are kept.

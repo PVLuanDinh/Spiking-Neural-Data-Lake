@@ -14,7 +14,7 @@ from test_multi_problem_port_2b import _port_brain
 from test_multi_problem_port_2di import _two
 from test_retire_guard import _solved_xor, _sources
 
-from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
 from snn_data_lake.readout.posed_problem import PosedRefused, held_silence, posed_source, unit_rows
 
 COUNT = "admit_refused_not_silent_session_only"
@@ -28,7 +28,7 @@ def _value(ledger, actor, new, weight=0.2):
     admission = make_admission(
         site=(0.5 / 14, 1.5 / 4),
         centre_um=(0.0, 0.0),
-        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        density_per_mm2=DENSITY_ASSUMED_PER_MM2,
         seed=9000,
     )
     pid, batch = actor.factory["problem_id"], ledger.next_batch_id()

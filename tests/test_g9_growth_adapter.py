@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 import test_module_home_isolation
 
-from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
 
 SEED = 9900
 
@@ -95,7 +95,7 @@ def _batch(brain, adapter, *, birth=True):
     admission = make_admission(
         site=(0.5 / 14, 1.5 / 4),
         centre_um=(0.0, 0.0),
-        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        density_per_mm2=DENSITY_ASSUMED_PER_MM2,
         seed=SEED,
     )
     rows, ticket = admission(
@@ -389,7 +389,7 @@ def test_restart_refuses_to_rearm_an_actor_whose_population_is_unreconciled():
         admission = make_admission(
             site=(0.5 / 14, 1.5 / 4),
             centre_um=(0.0, 0.0),
-            density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+            density_per_mm2=DENSITY_ASSUMED_PER_MM2,
             seed=SEED,
         )
         pid, batch = adapter.problem.id, ledger.next_batch_id()

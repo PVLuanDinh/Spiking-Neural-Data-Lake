@@ -123,10 +123,12 @@ _GONE_KEYS = {f"{view}{k}": v for k, v in _GONE.items() for view in _VIEWS}
 # Brain modules retired since T0's capture -> the census keys each counted in AT T0 (P2):
 # gates.native_ratchet (owner, 2026-12-02 "Retire the check"; e16e6fbe) was a dormancy-EXEMPT gate.
 # instruments.g10_selection_s0/_s1 (A+B, 2026-12-31, with the output limit): dormancy-EXEMPT.
+# instruments.retention_fresh_block (A+B, 2027-01-01; its plan withdrawn): dormancy-EXEMPT.
 _RETIRED = {
     "snn_data_lake.gates.native_ratchet": ("total", "exempt"),
     "snn_data_lake.instruments.g10_selection_s0": ("total", "exempt"),
     "snn_data_lake.instruments.g10_selection_s1": ("total", "exempt"),
+    "snn_data_lake.instruments.retention_fresh_block": ("total", "exempt"),
 }
 _KEY = "snap.derived.coverage_{}"
 

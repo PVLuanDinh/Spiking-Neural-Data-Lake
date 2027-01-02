@@ -262,11 +262,6 @@ def marginal_holdout(y, n_val):
     return [i for i in range(n) if i not in val_set], sorted(val)
 
 
-#: Gram refit gate (grower-gram-bvls-DESIGN-1211.md r1, A+B 2026-12-11): the Gram solve's relative error is about
-#: eps x cond(A); the 1e-9 equivalence bar needs cond(A) <= 1e-9 / 2.2e-16 ~ 4.5e6, so the cap is 1e6.
-COND_CAP = 1e6
-
-
 class RefitAbandoned(Exception):
     """A refit's armed solve saw its yield check true (grower-refit-estop-yield-DESIGN-1211.md r1): the
     refit gives up before its next durable write and the engine keeps what it had."""
@@ -276,98 +271,6 @@ def _yield(check):
     """One yield point: raise RefitAbandoned when the threaded check (None = unarmed) answers true."""
     if check is not None and check():
         raise RefitAbandoned("yield check true")
-
-
-def _bounded_solve(S, Y, gamma, signs, gram=False, counts=None, yield_check=None):
-    """T4: the ridge objective of Eq. 12 under per-row Dale bounds, exact per output column (bounded
-    least squares, BVLS, on the augmented system [S; sqrt(diag gamma)] beta_c = [Y_c; 0]).
-
-    gram=True (default off; grower-gram-bvls-DESIGN-1211.md): the same objective, same gamma, solved by
-    `bounded_solve_gram` on A = S'S + diag(gamma) when float64 cond(A) <= COND_CAP and the Cholesky holds;
-    otherwise the path below, counted in `counts["fallback"]`.
-
-    yield_check (default None): called once before the Gram path and once per BVLS column of the path
-    below; true raises RefitAbandoned (grower-refit-estop-yield-DESIGN-1211.md r1)."""
-    import numpy as np
-    from scipy.optimize import lsq_linear
-
-    _yield(yield_check)
-    if gram:
-        Sd = S.detach().cpu().double().numpy()
-        gd = gamma.detach().cpu().double().numpy()
-        if np.linalg.cond(Sd.T @ Sd + np.diag(gd)) <= COND_CAP:
-            try:
-                beta = bounded_solve_gram(
-                    Sd.T @ Sd, Sd.T @ Y.detach().cpu().double().numpy(), gd, signs
-                )
-            except np.linalg.LinAlgError:
-                beta = None
-            if beta is not None:
-                if counts is not None:
-                    counts["gram"] += 1
-                return project_to_signs(torch.tensor(beta, dtype=S.dtype, device=S.device), signs)
-        if counts is not None:
-            counts["fallback"] += 1
-
-    A = np.vstack(
-        [S.detach().cpu().double().numpy(), np.diag(np.sqrt(gamma.detach().cpu().double().numpy()))]
-    )
-    lb = np.array([0.0 if v > 0 else -np.inf for v in signs])
-    ub = np.array([0.0 if v < 0 else np.inf for v in signs])
-    Yn = Y.detach().cpu().double().numpy()
-    zeros = np.zeros(int(S.shape[1]))
-    cols = []
-    for c in range(Yn.shape[1]):
-        if c:
-            _yield(yield_check)
-        cols.append(
-            lsq_linear(A, np.concatenate([Yn[:, c], zeros]), bounds=(lb, ub), method="bvls").x
-        )
-    beta = np.stack(cols, axis=1) if cols else np.zeros((int(S.shape[1]), 0))
-    return project_to_signs(torch.tensor(beta, dtype=S.dtype, device=S.device), signs)
-
-
-def bounded_solve_gram(G, H, gamma, signs):
-    """The full-history refit (design row DELTA-REFIT-NO-FORGET r1.1 section 2): `_bounded_solve`'s
-    objective ||S b - Y||^2 + b' diag(gamma) b from the sufficient statistics G = S'S, H = S'Y alone,
-    float64 numpy in and out. Signed: Cholesky A = G + diag(gamma) = L L', then BVLS per output column
-    on L' b = L^-1 h (the same objective up to a constant, the same bounds). Unsigned: solve(A, H)."""
-    import numpy as np
-
-    A = G + np.diag(gamma)
-    if signs is None or not any(signs):
-        return np.linalg.solve(A, H)
-    from scipy.optimize import lsq_linear
-
-    low = np.linalg.cholesky(A)
-    rhs = np.linalg.solve(low, H)
-    lb = np.array([0.0 if v > 0 else -np.inf for v in signs])
-    ub = np.array([0.0 if v < 0 else np.inf for v in signs])
-    cols = [
-        lsq_linear(low.T, rhs[:, c], bounds=(lb, ub), method="bvls").x for c in range(H.shape[1])
-    ]
-    return np.stack(cols, axis=1) if cols else np.zeros((G.shape[0], 0))
-
-
-def project_to_signs(beta, signs):
-    """T4: each signed row of beta onto its Dale side (E >= 0, I <= 0; 0 = free). Used after the bounded
-    solve (exact zeros) and at a deposit that moves beta (the online readout's step)."""
-    if signs is None:
-        return beta
-    s = torch.as_tensor(list(signs), dtype=beta.dtype, device=beta.device).reshape(-1, 1)
-    s = s[: int(beta.shape[0])]
-    return torch.where(s > 0, beta.clamp(min=0.0), torch.where(s < 0, beta.clamp(max=0.0), beta))
-
-
-def check_signed_rows(beta, signs):
-    """T4 at adoption and restore: grown_code._check_unit's output rule on every signed row (a value
-    off its Dale side or non-finite is REFUSED, never clipped)."""
-    if not bool(torch.isfinite(beta).all()):
-        raise ValueError("T4: a readout weight is not finite")
-    for j, v in enumerate(signs):
-        row = beta[j]
-        if (v > 0 and bool((row < 0).any())) or (v < 0 and bool((row > 0).any())):
-            raise ValueError(f"T4: readout row {j} violates Dale sign {int(v):+d}")
 
 
 class NGSNN:
@@ -400,7 +303,6 @@ class NGSNN:
         device="cuda",
         seed=0,
         stop_rule="absolute",
-        gram_refit=False,
         admit_order="lex",
     ):
         if admit_order not in ("lex", "legacy"):
@@ -424,10 +326,6 @@ class NGSNN:
         # from 2026-12-31 (A+B 2026-12-23): no home holds journaled percept events yet. A second lapse means
         # removal with history kept. Declined means removed with history kept.
         self.stop_rule = stop_rule
-        # grower-gram-bvls-DESIGN-1211.md r1 (A+B 2026-12-11): the signed solve in Gram form; off = byte-identical.
-        # OFF for the whole CI1 counted run (switching it on there needs its own dated amendment)
-        self.gram_refit = bool(gram_refit)
-        self.gram_counts = {"gram": 0, "fallback": 0}
         # grower-refit-estop-yield-DESIGN-1211.md r1: the yield check the engine's _refit threads into this
         # model's solves while they are abortable (None = unarmed; cleared before every write and the tail)
         self.yield_check = None
@@ -470,9 +368,6 @@ class NGSNN:
         #: and whether prune_unearned has run on it (guard 1: adoption only after the prune)
         self.candidates_drawn = 0
         self.pruned = False
-        self.signs = (
-            None  # one-grower T4: one Dale sign per row (0 = not yet labelled); None = unsigned
-        )
         self.last_abstentions_ = 0  # rows `decide` ANSWERED FROM THE PRIOR on its last call
         self.last_unanswerable_ = 0  # silent rows it could NOT answer (no prior) -- the defect
         self.last_tied_ = 0  # T4 (a): fired rows whose scores all tie, answered from the prior
@@ -530,63 +425,14 @@ class NGSNN:
             return False
         return yc_norm == 0.0 or E.norm().item() / yc_norm < self.eps_tol * 2.5
 
-    def _solve_beta(self, S, Y, signs=None):
+    def _solve_beta(self, S, Y):
         """Activity-dependent regularized pseudoinverse (Eq. 9-12): gamma_j=c1 exp(-k mu_j)+c0,
-        beta=(S^T S + diag(gamma))^-1 S^T Y.
-
-        One-grower T4 (design D C3; record one-grower-t4-sign-1205.md section 1): with a signed row the
-        same objective is solved under Dale bounds (row j >= 0 for +1, <= 0 for -1, free for 0).
-        `signs` defaults to the model's own, leading rows signed and the rest free."""
+        beta=(S^T S + diag(gamma))^-1 S^T Y."""
         mu = S.mean(dim=0)  # (L,) average activity (Eq. 9)
         gamma = self.c1 * torch.exp(-self.k * mu) + self.c0  # (L,) activity-dependent reg
-        L = int(S.shape[1])
-        if signs is None and self.signs is not None:
-            signs = list(self.signs[:L]) + [0] * max(0, L - len(self.signs))
-        if signs is not None and any(signs):
-            return _bounded_solve(
-                S, Y, gamma, signs, self.gram_refit, self.gram_counts, self.yield_check
-            )
         _yield(self.yield_check)
         A = S.t() @ S + torch.diag(gamma)  # (L, L)
         return torch.linalg.solve(A, S.t() @ Y)  # (L, m) closed form (Eq. 12)
-
-    def sign_resolve(self, X, y, signs, frozen=None):
-        """T4's DEPOSIT at adoption: every row signed, the readout re-solved on (X, y) under the
-        bounds, then each row checked on its Dale side (refused, never clipped, if one is not).
-
-        `frozen` (A+B ruled 2026-12-10, compose of G3 onto main): the columns CI0's scoped refit froze
-        (`_freeze_past_columns`). They enter as fixed constants: checked FIRST to already sit on every
-        signed row's Dale side (refused by name if one does not -- never fixed here), and only the
-        other columns are solved. The objective is separable by column (the ridge system shares its
-        left side but each column has its own right side; the bounded solve is BVLS per column), so
-        the current columns equal a whole solve's current columns; there is no shared normalisation.
-        `frozen=None` is the unscoped path, unchanged."""
-        self.signs = [int(v) for v in signs]
-        X = X.to(self.device).float()
-        y = y.to(self.device)
-        m = int(self.beta.shape[1])
-        Y = torch.zeros(int(X.shape[0]), m, device=self.device)
-        Y[torch.arange(int(X.shape[0]), device=self.device), y] = 1.0
-        if frozen is None:
-            self.beta = self._solve_beta(self._rates(X, self.W, self.b), Y)
-        else:
-            fixed = sorted({int(c) for c in frozen if 0 <= int(c) < m})
-            for c in fixed:
-                try:
-                    check_signed_rows(self.beta[:, c : c + 1], self.signs)
-                except ValueError as exc:
-                    raise ValueError(
-                        f"T4: frozen column {c} is off its Dale sign ({exc})"
-                    ) from None
-            cur = [c for c in range(m) if c not in set(fixed)]
-            beta = self.beta.clone()
-            if cur:
-                beta[:, cur] = self._solve_beta(self._rates(X, self.W, self.b), Y[:, cur])
-            self.beta = beta
-        check_signed_rows(self.beta, self.signs)
-        # reviewers A+B on 0a121553: a sign drawn without regard to what the unit does can clip its
-        # whole row to zero; reported per refit (the row stays, silent, until a prune judges it)
-        return int((self.beta.abs().sum(dim=1) == 0).sum())
 
     def _eta(self, L):
         """Non-negative decreasing sequence eta_L <= 1-r, ->0 (paper leaves the form open); (1-r)/(L+1)."""
@@ -639,15 +485,7 @@ class NGSNN:
             if not protect
             else [c for c in range(int(self.W.shape[0])) if c not in set(protect)]
         )
-        L0 = int(self.W.shape[0])
-        signs = (
-            None
-            if self.signs is None
-            else list(self.signs[:L0]) + [0] * max(0, L0 - len(self.signs))
-        )
-        res = _lc.heldout_prune(
-            S, Y, y.tolist(), self._solve_beta, tol, eligible=eligible, signs=signs
-        )
+        res = _lc.heldout_prune(S, Y, y.tolist(), self._solve_beta, tol, eligible=eligible)
         if res.keep is None:
             return 0
         keep, tr_idx = res.keep, res.tr_idx
@@ -659,8 +497,6 @@ class NGSNN:
         self.last_keep = list(keep)
         self.W = self.W[keep]
         self.b = self.b[keep]
-        if signs is not None:  # T4: the signs follow the survivor mask
-            self.signs = [signs[k] for k in keep]
         self.beta = self._solve_beta(S[tr_idx][:, keep], Y[tr_idx])  # re-solve: beta must match W
         return res.n_drop
 

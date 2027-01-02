@@ -481,9 +481,7 @@ SCAN_FALSE_POSITIVES = {
 #: Reviewed FALSE POSITIVES of the label-creation scan: a function that calls placement.place /
 #: place_labeled but builds NO unit label (no unit id, no record that reaches an admission). Not debt
 #: (nothing to retire): printed every run; a row whose function stops calling placement reds as stale.
-CREATION_SCAN_FALSE_POSITIVES = {
-    "snn_data_lake/growth/neurogenesis_engine.py::NeurogenesisSelfImprove._final_signs": "A+B 2026-12-15: A -- calls place(n_new, seed=label_percept's seed, region='cortex') and keeps ONLY the sign of each (depth, layer, sign) draw for the answer ladder's solve; no unit id, no record, no cursor or engine RNG touched. B -- the admitted signs still come from label_percept's gated admission and _full_history_solve raises if they differ from these, so no unit enters unlabeled and no map position or region is read (lock 3 untouched)",
-}
+CREATION_SCAN_FALSE_POSITIVES = {}
 
 _GATE_CALLS = frozenset({"require_admissible", "check_admission"})
 
@@ -907,10 +905,8 @@ KNOWN_LABEL_READERS = {
     "snn_data_lake/instruments/g6_mask_binding.py::_birth_rows": "PR 116 (G6): copies G3 admission's label into the birth rows of G6's PLANTED mask-search population (planted_population, its only caller: tests and self-check); with a ledger it calls Ledger.record_units, i.e. Ledger._birth_row; reads no map site or region for a decision",
     "snn_data_lake/growth/grown_cascade.py::link_distance_um": "the declared distance law (2026-12-05, reviewer D); its one caller, check_wiring, calls it only after both ends pass the MEASURED placement-source check",
     "snn_data_lake/growth/wiring_prior.py::attach_probabilities": "taught grown-segment return wiring; NG-SNN percept units have input rows only and are never wired (design section 2)",
-    "snn_data_lake/growth/wiring_prior.py::check_lateral_density": "PR 123 (G4 Part B-L): refuses a wiring whose placed units are not at the density its kernel was measured at; its two callers are attach_probabilities and g4_part_d.twin_weights (both rows here), and it returns nothing",
+    "snn_data_lake/growth/wiring_prior.py::check_lateral_density": "PR 123 (G4 Part B-L): refuses a wiring whose placed units are not at the density its kernel was measured at; its one caller is attach_probabilities (a row here), and it returns nothing",
     "snn_data_lake/growth/wiring_prior.py::xy": "taught grown-segment return wiring (as above)",
-    "snn_data_lake/instruments/g4_part_d.py::distance_shuffle": "G4 Part D generator: map cell of fixture/G3-runner units for the shuffle; never a percept unit",
-    "snn_data_lake/instruments/g4_part_d.py::twin_weights": "G4 Part D generator: twin wiring weights over fixture/G3-runner units (as attach_probabilities); never a percept unit",
     "snn_data_lake/instruments/g4_part_d.py::planted_world": "G4 T2 fixture: sets the two planted witnesses' laminar depth (position[4]), never a percept unit",
     "snn_data_lake/instruments/g4_part_d.py::shuffle_positions": "G4 T2 POS-SHUFFLED arm: permutes planted witness/decoy fixture positions, never a percept unit",
     "snn_data_lake/instruments/g10_shared_weights.py::attribution_reading": "A+B 2026-12-15: A -- reads r['position'] of attribution_row's result rows, the sitting index i of stream_ids(...)[i], not a unit label; B -- no unit's map position, site or region is read, lock 3 untouched (report-only G10 instrument)",

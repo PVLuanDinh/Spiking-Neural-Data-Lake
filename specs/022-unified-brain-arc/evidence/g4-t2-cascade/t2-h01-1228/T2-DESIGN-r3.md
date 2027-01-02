@@ -150,6 +150,7 @@ the new unit. Layers are left out. Share of draws that land on 8 useful units (o
 | Item | State | Owner | Date |
 |---|---|---|---|
 | G4 T2 (H01 prior against shuffled and generic) | PARKED: REFUSED on today's placement; no run, no seed | the G4 thread | 2027-02-28 |
+| the same | CLOSED 2027-01-02 (A and B): not answerable on this engine, neither passed nor failed; section 7 says what opens it again | none | none |
 
 **Owners asked, 2026-12-28.** The architecture thread takes neither (section 7, points 1 and 2). Nothing in its plan reads a
 position: it finds earlier knowledge by what a skill answers, not by where its units lie. A new group's inputs there are old skills'

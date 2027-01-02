@@ -217,7 +217,6 @@ def test_what_the_core_does_not_cover_is_refused_and_changes_nothing(brain, monk
     refused(set_("_g9_key_capture", []), "CAPTURE")
     refused(lambda a: setattr(a, "_g10_routing_capture", []), "CAPTURE")
     refused(lambda a: a.factory.pop("trace"), "TRACE")
-    refused(lambda a: a.factory.update(installed={}), "SLEPT")
     monkeypatch.setattr(pp.PosedActor, "_quiet", lambda self: True)
     refused(lambda a: None, "QUIET")
 

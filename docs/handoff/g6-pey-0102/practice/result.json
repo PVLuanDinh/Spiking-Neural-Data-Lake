@@ -1,0 +1,28 @@
+{
+ "R0_and_twin_rule_hold": true,
+ "faults": [],
+ "whole_run_twin_short": [
+  [
+   12011,
+   100,
+   3,
+   "too few units"
+  ]
+ ],
+ "sd_points_reading_1": 7.367395889264729,
+ "sd_points_reading_2": 6.880420617246862,
+ "share_of_seeds_with_a_cut": 0.875,
+ "off_beats_twin_at_the_cut": true,
+ "live_gain_over_the_better_simple_guess": -8.047016274864376,
+ "seeds_needed": [
+  976,
+  851
+ ],
+ "seconds_per_run": {
+  "live": 60.5,
+  "copies": 61.1,
+  "off": 61.0,
+  "twin": 58.9
+ },
+ "counted_read_may_open": false
+}

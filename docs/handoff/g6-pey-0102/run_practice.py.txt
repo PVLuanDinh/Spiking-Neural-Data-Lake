@@ -1,0 +1,160 @@
+"""G6-PEY-MEASURE-PREREG-DRAFT-0102.md section 6: the practice on spent seeds 12011-12018 and 12201-12208.
+Per seed four runs of 900 ticks: live, live with the copies (reading 1), OFF, TWIN. 64 runs, one container.
+
+It prints only what section 6 allows. No mean, sign or score of live minus OFF is printed or kept, and nobody works
+one out from OUTDIR. A finished run is kept, so the same command goes on after a stop inside the same container.
+
+  python run_practice.py.txt OUTDIR JOBS          (first preflight_cloud.py.txt OUTDIR; OUTDIR outside the checkout)
+"""
+
+import json
+import math
+import statistics
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
+from pathlib import Path
+
+from snn_data_lake.instruments import sleep_pruner_census as spc
+
+SEEDS = (*range(12011, 12019), *range(12201, 12209))
+ARMS = {"live": "live", "copies": "live", "off": "ey_neuter", "twin": "ey_sabotage"}
+MARGIN, GAIN_MIN, CAP = 100 / 120, 200 / 120, 300
+
+
+def one(freeze, out, seed, name):
+    """One run in its own process, under the freeze."""
+    from snn_data_lake.substrate.home import throwaway_home
+
+    pin = spc.check_freeze(spc.landing_pin(pin=spc.EY_PIN), json.loads(freeze.read_text()))
+    sched = None
+    if name == "twin":
+        live = json.loads((out / f"live_{seed}.json").read_text())
+        sched = [[t, n] for _, t, n in live["run"]["ey_cuts"]]
+    start = time.monotonic()
+    with throwaway_home():
+        run = spc.run_arm(seed, ARMS[name], schedule=sched, copies=name == "copies")
+    rec = {"run": asdict(run), "landing_pin": pin, "seconds": round(time.monotonic() - start, 1)}
+    path = out / f"{name}_{seed}.json"
+    part = path.with_suffix(".part")
+    part.write_text(json.dumps(rec, sort_keys=True), encoding="utf-8")
+    part.replace(path)
+
+
+def t_of(xs):
+    sd = statistics.stdev(xs)
+    return statistics.mean(xs) / (sd / math.sqrt(len(xs))) if sd else 0.0
+
+
+def seeds_needed(sd, df, power=0.9, alpha=0.05):
+    """Seeds for the margin if the true difference is 0, at the SD's upper 80 % bound."""
+    from scipy.stats import chi2, nct, t
+
+    used, n = sd * math.sqrt(df / chi2.ppf(0.2, df)), 3
+    while nct.sf(t.ppf(1 - alpha, n - 1), n - 1, MARGIN / used * math.sqrt(n)) < power:
+        n += 1
+        if n > 5000:
+            break
+    return n
+
+
+def read(rows):
+    """{seed: {name: record}} -> what section 6 lets the practice print, and nothing else."""
+    from scipy.stats import t
+
+    faults, e, control, heard, whole, cut, short, wake = [], [], [], [], [], [], [], [0] * 4
+    for seed, r in rows.items():
+        runs = {k: v["run"] for k, v in r.items()}
+        live, cop, off, twin = (runs[k] for k in ("live", "copies", "off", "twin"))
+        apart = [
+            k for k in live if k not in ("ey_copies", "digest") and live[k] != cop[k]
+        ]
+        faults += [f"{seed}: the copies changed the brain: {apart}"] if apart else []
+        faults += [f"{seed}: SAME differs at tick {c[0]}" for c in cop["ey_copies"] if not c[-1]]
+        cuts = [[t_, n] for _, t_, n in live["ey_cuts"] if n]
+        if [c[:2] for c in cop["ey_copies"]] != cuts:
+            faults.append(f"{seed}: the copies do not cover every cut")
+        short += [[seed, *s] for s in twin["ey_short"]]
+        n, lv, of, tw = (sum(c[i] for c in cop["ey_copies"]) for i in (2, 3, 5, 6))
+        heard.append(n)
+        cut.append(bool(cuts))
+        e.append(lv - of + n / 120)
+        control.append(of - tw)
+        whole.append(100 * (live["wake"][1] / live["wake"][0] - off["wake"][1] / off["wake"][0]))
+        wake = [a + b for a, b in zip(wake, live["wake"], strict=True)]
+    known = ("gate shut", "too few units")
+    faults += [f"twin short for another reason: {s}" for s in short if s[3] not in known]
+    df = len(rows) - 1
+    sd1 = 100 * statistics.stdev(e) / statistics.mean(heard)
+    sd2 = statistics.stdev(whole)
+    need = [seeds_needed(sd1, df), seeds_needed(sd2, df)]
+    gain = 100 * (wake[1] - max(wake[2:])) / wake[0]
+    control_seen = bool(t_of(control) > t.ppf(0.95, df))
+    # `control` is OFF minus TWIN, never live
+    out = {
+        "R0_and_twin_rule_hold": not faults,
+        "faults": faults,
+        "whole_run_twin_short": short,
+        "sd_points_reading_1": sd1,
+        "sd_points_reading_2": sd2,
+        "share_of_seeds_with_a_cut": sum(cut) / len(cut),
+        "off_beats_twin_at_the_cut": control_seen,
+        "live_gain_over_the_better_simple_guess": gain,
+        "seeds_needed": need,
+        "seconds_per_run": {
+            k: round(statistics.mean(r[k]["seconds"] for r in rows.values()), 1) for k in ARMS
+        },
+    }
+    out["counted_read_may_open"] = (
+        not faults and control_seen and gain >= GAIN_MIN and max(need) <= CAP
+    )
+    return out
+
+
+def main():
+    out, jobs = Path(sys.argv[1]).resolve(), int(sys.argv[2])
+    root = spc._repo_root()
+    if not (out / "machine.json").exists():
+        raise SystemExit("no machine.json: run the preflight first")
+    dirty = subprocess.check_output(["git", "status", "--porcelain"], text=True, cwd=root)
+    if dirty.strip():
+        raise SystemExit("the checkout is not clean: refused")
+    head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, cwd=root).strip()
+    freeze = out / "freeze.json"
+    if not freeze.exists():
+        rec = spc.landing_pin(pin=spc.EY_PIN)
+        if spc._build_fp_now() != rec["build_fp"]:
+            raise SystemExit("the sidecar's build_fp is not this toolchain's: refused")
+        keep = {k: rec[k] for k in spc.FREEZE_KEYS}
+        freeze.write_text(json.dumps({**keep, "head": head}, indent=1), encoding="utf-8")
+    if json.loads(freeze.read_text())["head"] != head:
+        raise SystemExit("an earlier start had another HEAD: refused")
+    with open(out / "starts.txt", "a", encoding="utf-8") as fh:
+        fh.write(f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} {head} jobs={jobs}\n")
+
+    def seed_runs(seed):
+        for name in ARMS:
+            if not (out / f"{name}_{seed}.json").exists():
+                cmd = [sys.executable, __file__, str(out), "--one", str(seed), name]
+                with open(out / f"log_{seed}.txt", "a", encoding="utf-8") as log:
+                    subprocess.run(cmd, check=True, stdout=log, stderr=log)
+                print("done", name, seed, flush=True)
+
+    with ThreadPoolExecutor(jobs) as pool:
+        list(pool.map(seed_runs, SEEDS))  # a failed run raises here: no result is written
+    rows = {
+        s: {n: json.loads((out / f"{n}_{s}.json").read_text()) for n in ARMS} for s in SEEDS
+    }
+    res = read(rows)
+    (out / "result.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
+    print(json.dumps(res, indent=1))
+
+
+if __name__ == "__main__":
+    if sys.argv[2] == "--one":
+        here = Path(sys.argv[1])
+        one(here / "freeze.json", here, int(sys.argv[3]), sys.argv[4])
+    else:
+        main()

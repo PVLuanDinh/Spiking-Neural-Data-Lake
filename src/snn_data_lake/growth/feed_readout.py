@@ -483,7 +483,6 @@ GUARDED_SITES = {
     "prune": None,
     "re_teach": None,
     "rule_step": None,
-    "consolidate": None,
     "widen": None,
 }
 
