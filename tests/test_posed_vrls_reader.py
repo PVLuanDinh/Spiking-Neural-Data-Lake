@@ -403,7 +403,7 @@ def test_19_a_home_saved_under_the_old_code_name_is_refused_at_restart(monkeypat
         real = brain.bind_part_d_reader
         with monkeypatch.context() as m:  # the old build's name, for the save only
             m.setattr(posed_problem, "READER_CODE_VRLS", old)
-            m.setitem(posed_problem.READER_CODES, old, 1)
+            m.setattr(posed_problem, "READER_CODES", (*posed_problem.READER_CODES, old))
             m.setattr(VrlsLearner, "CODE_RULE", old)
             m.setattr(
                 brain,
@@ -961,13 +961,12 @@ def _vrls_census(tree):
     return out
 
 
-def test_16_no_src_caller_binds_the_vrls_code_while_the_reader_is_dormant():
-    """Reviewer D item 1 (P3, PR 150's form): until the first src caller lands (VrlsLearner's dated
-    docstring line, expiry 2027-02-28), no module under src/ binds reader_code event.v3/vrls160, by
-    name or through an alias (lens C low, 2026-12-22: an assignment, loop or import chain, or a
-    module-level alias of the reader's own three files such as READER_CODES); no module outside
-    those three files names the code at all; and inside them every naming is pinned per def, so a
-    new one turns this red too. When the caller lands, this red and the dated line fall together.
+def test_16_only_the_pinned_src_caller_binds_the_vrls_code():
+    """Reviewer D item 1 (P3, PR 150's form): but for the first src caller, pinned at the end, no
+    module under src/ binds reader_code event.v3/vrls160, by name or through an alias (lens C low,
+    2026-12-22: an assignment, loop or import chain, or a module-level alias of the reader's own
+    three files such as READER_CODES); no module outside those three files names the code at all;
+    and inside them every naming is pinned per def, so a new one turns this red too.
     Not seen: a code built from strings or read from data, and getattr by a string."""
     root = Path(posed_problem.__file__).resolve().parents[1]
     exported = _exported()
@@ -981,8 +980,7 @@ def test_16_no_src_caller_binds_the_vrls_code_while_the_reader_is_dormant():
         if rel in _VRLS_FILES:
             census[rel] = _vrls_census(tree)
     # 2026-12-28, the first caller: G5's D2 instrument names the code once and binds it on scratch
-    # brains only. VrlsLearner's docstring still says "no src caller": its file is in every vrls
-    # home's code digest, so that line is corrected with the next real change there, not alone.
+    # brains only.
     # 2026-12-29: ticks4 is gone, so vrls160 is also that instrument's default: one name, one bind
     # (compose_dev), still on scratch brains only. A third place turns this red.
     sites = [f.split(":")[0] + " " + f.split()[-1] for f in found]
@@ -1037,10 +1035,10 @@ def test_16_the_dormancy_red_sees_each_form(src, kind):
     "src",
     [
         "def f(fac, reader_code=None):\n    fac['reader_code'] = reader_code",
-        "bind({'reader_code': READER_CODE_TICKS})",
-        "def f(fac):\n    return fac.get('reader_code') == 'event.v2/ticks2'",
+        "bind({'reader_code': READER_CODE_EVENT})",
+        "def f(fac):\n    return fac.get('reader_code') == 'event.v1/raw'",
         "MSG = 'READER_CODE_LIVE: reader_code (event.v3/vrls160) has no live caller'",
-        "for code in (READER_CODE_EVENT, READER_CODE_TICKS):\n    bind(reader_code=code)",
+        "for code in (READER_CODE_EVENT, None):\n    bind(reader_code=code)",
         "from snn_data_lake.readout.event_code import CODE_RULE\nbind(reader_code=CODE_RULE)",
     ],
 )

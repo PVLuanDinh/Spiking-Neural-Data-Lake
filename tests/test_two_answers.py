@@ -155,7 +155,7 @@ def broken(f):
     )
     yield "another form", bad(composite={**f["composite"], "form": "pairs.v2"}), "reader_code"
     yield "no reader code", {k: v for k, v in f.items() if k != "reader_code"}
-    yield "another reader code", bad(reader_code="event.v2/ticks2")
+    yield "another reader code", bad(reader_code="event.v3/vrls160"), "VRLS_BIND"
     rule = ("reader_teach", "m_r", "teach_cap")
     yield "no teaching rule", {k: v for k, v in f.items() if k not in rule}
     yield "unit credit", bad(credit="unit_error_v1")
