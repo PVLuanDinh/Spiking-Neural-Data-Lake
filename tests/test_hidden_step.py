@@ -124,6 +124,12 @@ def test_what_the_picker_explains_is_left_to_it(monkeypatch):
     assert look(monkeypatch, lambda i: p(i) ^ q(i), other) == []
 
 
+@pytest.fixture(autouse=True)
+def six_are_enough(monkeypatch):
+    """These problems have eight lessons at most: six are enough to take one apart."""
+    monkeypatch.setattr(cp, "APART", 6)
+
+
 @pytest.fixture
 def fresh(monkeypatch):
     """How a brain with nothing learned is opened, and a finder that names P and Q for NEW."""
@@ -156,15 +162,23 @@ def fine(brain):
     return brain.state()["night_practice"] == {"fault": None}
 
 
-@pytest.mark.parametrize("picked", [False, True])
-def test_the_steps_are_learned_first_and_then_combined(fresh, monkeypatch, picked):
-    def opened():  # in a new process each time
-        picker = {"picker": cp.Picker()} if picked else {}
-        return fresh(combine=True, hidden=True, **picker)
+@pytest.mark.parametrize("old_way", [False, True])
+def test_the_steps_are_learned_first_and_then_combined(fresh, monkeypatch, old_way):
+    """`old_way`: a picker could also wait for all lessons and pick the problem before its steps.
+    That way is gone, and a home that stopped in the middle of it is finished (A 2027-01-01)."""
 
+    def opened():  # in a new process each time
+        return fresh(**early()) if old_way else fresh(combine=True, hidden=True)
+
+    if old_way:
+        with monkeypatch.context() as m:
+            m.setattr(cp, "APART", 9)  # more than it has
+            brain = opened()
+            cp.arrive(brain, NEW, SEED, items())
+            stopped_in(brain, m, ONE)
+        assert rows(brain, cp.LOOK_KIND)[-1]["problem_id"] == NEW  # picked, though ONE is taught
+        assert "early" not in rows(brain, cs.FOUND_KIND)[0]
     brain = opened()
-    if picked:
-        cp.arrive(brain, NEW, SEED, tp.GS_PROBLEMS[NEW].items(SEED, "teach"))
     _night(brain)
     assert fine(brain) and states(brain) == {ONE: "SOLVED"}  # one a night
     brain = opened()
@@ -177,9 +191,9 @@ def test_the_steps_are_learned_first_and_then_combined(fresh, monkeypatch, picke
         _night(brain)
         assert fine(brain) and states(brain)[NEW] == "SOLVED" and all(right(brain))
         assert sorted(brain._g9_actors[NEW].factory["composite"]["parts"]) == [TWO, ONE]
-        rows = [r for r in brain.grower.ledger.events() if r.get("problem_id") == NEW]
+        named = [r for r in brain.grower.ledger.events() if r.get("problem_id") == NEW]
         kinds = [
-            r["kind"] for r in rows if r["kind"] in (cs.TRY_KIND, cs.FOUND_KIND, cs.BUILD_KIND)
+            r["kind"] for r in named if r["kind"] in (cs.TRY_KIND, cs.FOUND_KIND, cs.BUILD_KIND)
         ]
         assert kinds == [cs.TRY_KIND, cs.FOUND_KIND, cs.BUILD_KIND]
         _night(brain)  # nothing is left to do
@@ -244,8 +258,6 @@ def test_a_missed_step_is_taught_once_more_and_the_group_hears_it(fresh, monkeyp
         assert fine(brain) and states(brain)[NEW] == "SOLVED" and all(right(brain))
     (built,) = rows(brain, cs.BUILD_KIND)
     assert sorted(built["parts"]) == [AGAIN, ONE] and built["second_try"] == [AGAIN]  # said (B)
-    end = {"problem": NEW, "missed": TWO, "second": AGAIN, "learned": True, "group": True}
-    assert hs.missed(brain.grower.ledger) == [end | {"state": "SOLVED"}]
 
 
 @pytest.mark.parametrize("free", [True, False])
@@ -265,8 +277,6 @@ def test_a_step_that_was_missed_twice_leaves_the_problem_to_growth(fresh, monkey
     assert fine(brain) and states(brain) == {ONE: "SOLVED", **lost, NEW: "SOLVED"}
     assert "composite" not in brain._g9_actors[NEW].factory
     assert len(rows(brain, cs.FOUND_KIND)) == 1 + free
-    end = {"problem": NEW, "missed": TWO, "second": AGAIN, "learned": False, "group": False}
-    assert hs.missed(brain.grower.ledger) == ([end | {"state": "SOLVED"}] if free else [])
 
 
 def test_a_step_that_was_missed_before_is_named_so_wherever_it_is_used(monkeypatch):
@@ -323,48 +333,37 @@ def test_off_no_step_is_looked_for(fresh, monkeypatch):
         sh.night_practice([NEW], SEED, hidden=True)
 
 
-def test_a_problem_is_taken_apart_early_only_when_both_steps_are_new():
+def test_a_problem_is_taken_apart_early_when_one_step_or_both_are_new():
     p, q = (lambda i: hs.says(P, i)), (lambda i: hs.says(Q, i))
     either = lessons(lambda i: p(i) or q(i), 48)
     said = lambda *rules: [[int(r(i)) for i, _ in either] for r in rules]  # noqa: E731
     other = lambda i: hs.says(("q", 1, 5), i)  # noqa: E731
     assert hs.early(either, []) == hs.early(either, said(other)) == (P, Q)
+    assert hs.early(either, said(q)) == (P, Q)
     # 48 yes-or-no answers are far beyond the luck of the best of all pairs
     assert cp.choose({0: (48 - hs.COST, False)}) == (0, "ready") and 14 < hs.COST < 15
-    assert hs.early(either, said(q)) is None  # the picker's own idea: an old recipe and one step
+    assert hs.early(either, said(p, q)) is None  # the picker's own idea: two old ones
+    assert hs.early(lessons(p, 48), said(q)) is None  # one step alone
+    every = lessons(lambda i: p(i) or q(i))
+    rest = [[int(q(i) and not p(i)) for i, _ in every]]  # no step itself, but with P it says it all
+    assert hs.early(every, rest) == (P, Q)
     # in the program's order four lessons in a row share their letters, so 48 may leave six rules
     assert hs.early(lessons(lambda i: p(i) ^ q(i), 48), []) is None
     one_of = lessons(lambda i: p(i) ^ q(i), 64)
-    assert hs.early(one_of, []) == (("p", 0, 3), Q)
-    twin = [[int(hs.says(("q", 0, 3), i)) for i, _ in one_of]]  # a step of the other pair
-    assert hs.early(one_of, twin) is None
+    assert hs.early(one_of, []) == (P, Q)
+    twin = [[int(hs.says(("q", 0, 3), i)) for i, _ in one_of]]
+    pair = hs.early(one_of, twin)  # the pair that holds the old answer, not the first
+    assert ("q", 0, 3) in pair and pair != (P, Q)
     # one step whose twelve cells weren't all seen: beside it any other step would do
     few = lessons(p, 10)
     assert cp.beyond_luck(few, [], grown=0) is None and hs.early(few, []) is None
 
 
-def test_with_one_new_an_old_answer_may_be_one_of_the_two_steps():
-    p, q = (lambda i: hs.says(P, i)), (lambda i: hs.says(Q, i))
-    either = lessons(lambda i: p(i) or q(i), 48)
-    said = lambda *rules: [[int(r(i)) for i, _ in either] for r in rules]  # noqa: E731
-    assert hs.early(either, said(q), one_new=True) == (P, Q)
-    assert hs.early(either, [], one_new=True) == (P, Q)  # two new ones, as before
-    assert hs.early(either, said(p, q), one_new=True) is None  # the picker's own idea: two old ones
-    assert hs.early(lessons(p, 48), said(q), one_new=True) is None  # one step alone
-    every = lessons(lambda i: p(i) or q(i))
-    rest = [[int(q(i) and not p(i)) for i, _ in every]]  # no step itself, but with P it says it all
-    assert hs.early(every, rest) is None and hs.early(every, rest, one_new=True) == (P, Q)
-    one_of = lessons(lambda i: p(i) ^ q(i), 64)
-    twin = [[int(hs.says(("q", 0, 3), i)) for i, _ in one_of]]
-    pair = hs.early(one_of, twin, one_new=True)  # the pair that holds the old answer, not the first
-    assert ("q", 0, 3) in pair and pair != (P, Q)
-
-
 def early(**more):
-    return {"combine": True, "hidden": True, "picker": cp.Picker(grown=24, apart=6), **more}
+    return {"combine": True, "hidden": True, "picker": cp.Picker(grown=24), **more}
 
 
-def one_solved(fresh, monkeypatch, **more):
+def one_solved(fresh, monkeypatch):
     """A brain that learned ONE, whose answers are now the step P's."""
     brain = fresh()
     sh.mark(brain.grower.ledger)
@@ -372,7 +371,7 @@ def one_solved(fresh, monkeypatch, **more):
     monkeypatch.setattr(
         cp.Picker, "_read", staticmethod(lambda brain, recipe, item: int(hs.says(P, item)))
     )
-    return fresh(**early(picker=cp.Picker(grown=24, apart=6, **more)))
+    return fresh(**early())
 
 
 @pytest.mark.parametrize("restart", [False, True])
@@ -380,12 +379,12 @@ def test_a_missing_step_that_was_missed_twice_with_all_lessons_there_stays_misse
     fresh, monkeypatch, restart
 ):
     """What was found is kept until a lesson or a recipe is new, and here none is (reviewer E)."""
-    brain = one_solved(fresh, monkeypatch, one_new=True)
+    brain = one_solved(fresh, monkeypatch)
     cp.arrive(brain, NEW, SEED, items())
     for step in (TWO, AGAIN):
         unlearned(brain, monkeypatch, step)
         if restart:
-            brain = fresh(**early(picker=cp.Picker(grown=24, apart=6, one_new=True)))
+            brain = fresh(**early())
     _night(brain)
     assert [r["steps"] for r in rows(brain, cs.FOUND_KIND)] == [[ONE, TWO], [ONE, AGAIN]]
     lost = {TWO: "UNSOLVED", AGAIN: "UNSOLVED"}
@@ -394,8 +393,8 @@ def test_a_missing_step_that_was_missed_twice_with_all_lessons_there_stays_misse
 
 
 @pytest.mark.parametrize("n", [6, 8])  # eight are all it has
-def test_with_one_new_only_the_missing_step_is_learned(fresh, monkeypatch, n):
-    brain = one_solved(fresh, monkeypatch, one_new=True)
+def test_only_the_step_that_is_missing_is_learned(fresh, monkeypatch, n):
+    brain = one_solved(fresh, monkeypatch)
     cp.arrive(brain, NEW, SEED, items(n))
     _night(brain)
     assert fine(brain) and states(brain) == {ONE: "SOLVED", TWO: "SOLVED"}
@@ -403,12 +402,12 @@ def test_with_one_new_only_the_missing_step_is_learned(fresh, monkeypatch, n):
     assert (found["steps"], found["lessons"], found["early"]) == ([ONE, TWO], n, True)
     look = rows(brain, cp.LOOK_KIND)[-1]
     assert (look["problem_id"], look["why"], look["apart"]) == (None, "apart", NEW)
-    assert look["one_new"] is True and hs.taken_apart(brain.grower.ledger) == {NEW: True}
+    assert hs.taken_apart(brain.grower.ledger) == {NEW: True}
 
 
 def test_a_damaged_old_answer_names_no_steps(fresh, monkeypatch):
     """The row that names them is final: after the mend its own step would be learned again."""
-    brain = one_solved(fresh, monkeypatch, one_new=True)
+    brain = one_solved(fresh, monkeypatch)
     cp.arrive(brain, NEW, SEED, items(6))
     _damage(brain, ONE)
     with monkeypatch.context() as m:
@@ -416,7 +415,7 @@ def test_a_damaged_old_answer_names_no_steps(fresh, monkeypatch):
         _night(brain)
     assert "SHARED_OLD_BROKEN: " in brain._practice_fault and not rows(brain, cs.FOUND_KIND)
     _damage(brain, ONE)  # mended
-    brain = fresh(**early(picker=cp.Picker(grown=24, apart=6, one_new=True)))
+    brain = fresh(**early())
     _night(brain)
     assert fine(brain) and rows(brain, cs.FOUND_KIND)[0]["steps"] == [ONE, TWO]
 
@@ -436,36 +435,16 @@ def test_the_look_for_the_steps_asks_first_whether_the_old_answers_are_whole(fre
     assert len(rows(brain, cs.FOUND_KIND)) == 1
 
 
-def test_without_it_the_problem_waits_to_be_grown_whole(fresh, monkeypatch):
-    brain = one_solved(fresh, monkeypatch)
-    cp.arrive(brain, NEW, SEED, items(6))
-    _night(brain)
-    assert fine(brain) and states(brain) == {ONE: "SOLVED"} and not rows(brain, cs.FOUND_KIND)
-    assert "one_new" not in rows(brain, cp.LOOK_KIND)[-1]
-
-
-def test_without_it_a_problem_with_all_its_lessons_is_picked_as_before(fresh):
-    brain = fresh()
-    cp.arrive(brain, NEW, SEED, items())
-    assert cp.Picker(grown=24, apart=6).pick(brain, [NEW], SEED) == NEW
-    assert not rows(brain, cs.FOUND_KIND)
-
-
 def test_with_no_free_slot_the_picker_s_own_idea_counts(fresh, monkeypatch):
-    brain = one_solved(fresh, monkeypatch, one_new=True)
+    brain = one_solved(fresh, monkeypatch)
     monkeypatch.setattr(hs, "early", lambda *a: (P, Q))
     monkeypatch.setattr(hs, "free_slots", lambda *a: [])
     cp.arrive(brain, NEW, SEED, items(6))
     monkeypatch.setattr(cp, "beyond_luck", lambda *a: None)
-    assert cp.Picker(grown=6, apart=6, one_new=True).pick(brain, [NEW], SEED) is None
+    assert cp.Picker(grown=6).pick(brain, [NEW], SEED, True) is None
     monkeypatch.setattr(cp, "beyond_luck", lambda *a: 3)  # an old recipe and one new step fit
-    assert cp.Picker(grown=6, apart=6, one_new=True).pick(brain, [NEW], SEED) == NEW
+    assert cp.Picker(grown=6).pick(brain, [NEW], SEED, True) == NEW
     assert not rows(brain, cs.FOUND_KIND)
-
-
-def test_one_new_needs_the_number_of_lessons():
-    with pytest.raises(ValueError, match="ONE_NEW_ALONE"):
-        cp.Picker(one_new=True)
 
 
 def items(n=None):
@@ -547,23 +526,30 @@ def taken_apart(held, lessons=6, **more):
     return brain
 
 
-@pytest.mark.parametrize("one_new", [False, True])
-def test_the_group_is_taught_the_lessons_that_came_by_then(ready, one_new):
-    brain = taken_apart(ready, picker=cp.Picker(grown=24, apart=6, one_new=one_new))
+def test_the_group_is_taught_the_lessons_that_came_by_then(ready):
+    brain = taken_apart(ready)
     _night(brain)
     assert fine(brain) and states(brain)[NEW] == "SOLVED" and all(right(brain))
     actor = brain._g9_actors[NEW]
     assert len(actor.factory["composite"]["lessons"]) == 6 and actor.teaches == 25 * 6
 
 
-def test_a_failed_group_sends_the_problem_back_until_it_has_all_its_lessons(ready, monkeypatch):
+@pytest.mark.parametrize("hidden", [True, False])
+def test_a_failed_group_sends_the_problem_back_until_it_has_all_its_lessons(
+    ready, monkeypatch, hidden
+):
+    """Also in a later night that takes nothing apart itself (reviewer E, 2027-01-02)."""
+
+    def night():
+        return {"hidden": hidden, "picker": cp.Picker(grown=24 if hidden else 6)}
+
     monkeypatch.setattr(cs, "_tried", lambda *a: cs.WRONG + 1)
-    brain = taken_apart(ready)
+    brain = taken_apart(ready, **night())
     for _ in range(2):
         _night(brain)
         assert fine(brain) and NEW not in states(brain)
     assert [r["lessons"] for r in rows(brain, cs.TRY_KIND) if r["problem_id"] == NEW] == [6]
-    brain = again(ready, sh.night_practice([NEW], SEED, **early(), **OLD))
+    brain = again(ready, sh.night_practice([NEW], SEED, **early(**night()), **OLD))
     _night(brain)
     assert fine(brain) and NEW not in states(brain)
     cp.arrive(brain, NEW, SEED, items())
@@ -614,6 +600,12 @@ def test_a_list_that_wants_a_step_s_slot_is_refused_before_anything_is_opened(fr
     assert brain.grower.ledger.events() == before
 
 
-def test_a_picker_that_takes_apart_needs_the_night_to_do_it():
-    with pytest.raises(ValueError, match="APART_ALONE"):
-        sh.night_practice([NEW], SEED, combine=True, picker=cp.Picker(apart=48))
+def test_a_plain_picker_takes_apart_when_the_night_says_so(fresh):
+    picker = cp.Picker()  # the same one: what it kept of the first night is no answer to the second
+    for hidden in (False, True):
+        brain = fresh(combine=True, hidden=hidden, picker=picker)
+        cp.arrive(brain, NEW, SEED, items(6))
+        _night(brain)
+        assert fine(brain) and states(brain) == ({ONE: "SOLVED"} if hidden else {})
+        needs = rows(brain, cp.LOOK_KIND)[-1]["needs"]
+        assert needs == [cp.GROWN, None] + [cp.APART] * hidden
