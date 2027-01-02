@@ -168,3 +168,4 @@ taught-trial retire.
   which are on in every arm.
   What is owed: another measure with its own text, margin and seeds, and before it A's and B's rule for a twin that
   cannot match live's cuts, tried on exposed seeds outside 12001-12008. It counts toward nothing until then.
+  Text written 2027-01-02, not run: `G6-PEY-MEASURE-PREREG-DRAFT-0102.md` (in force only once A and B sign it).
