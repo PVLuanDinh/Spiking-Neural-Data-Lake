@@ -6,8 +6,10 @@ alif units with the quarter both made no mistake (offline, 48 used seeds, MIXED 
 neurons was tried.
 - Removed: `make_brain(slow_quarter=)`, its mark and its refusals, and then the mask under them (`slow_units`, `slow_unit_mask`, the kernel's `unit_decay`), which had no other use.
 - **The last commit on main that holds them when this was written is f9fccb6de.** The evidence scripts below and beside PRs 150, 251, 311 and 370 run there, not here.
-- A saved home that was made with the quarter is refused by name at its start (SLOW_QUARTER_HOME), before anything is written; that commit opens it. No live home ever had it.
+- A saved home that was made with the quarter is refused by name at its start (SLOW_QUARTER_HOME), before anything is written; that commit opens it, with `slow_quarter=True`. No live home ever had it. At the landing, the last commit of main before the removal is named here too: a home made by a later version may hold records that f9fccb6de can't read (B).
 - Row 1 (a no-harm read of R on that pool) is closed NOT TESTED: the pool it asks about is gone. It is not "met" and not a null result.
+- **How it may come back (A and B, 2027-01-02):** if the alif units leave the engine, or a brain that grows no memory units has to hold a word over many turns, the slow quarter may come back from that commit, by a new text.
+- It never lands on main before PR 370.
 
 Everything below is the record as it stood before.
 

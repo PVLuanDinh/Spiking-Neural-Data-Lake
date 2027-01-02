@@ -295,8 +295,8 @@ def test_the_live_predicate_census_is_complete_and_every_red_exists():
     # RE-PIN dated 2026-12-28 (A+B signed 12:54Z): 26 + `_g9_door` grant + `_g9_set_offer` = 28.
     # RE-PIN dated 2026-12-29 (A and B signed 02:28Z, 02:25Z): 28 + `set_aside` = 29.
     # RE-PIN dated 2026-12-29 (needs A+B to sign): 29 + `_slow_quarter_home` = 30.
-    # RE-PIN dated 2027-01-02 (needs A+B to sign): 30 - the sleep install's two sites = 28.
-    # RE-PIN dated 2027-01-02 (needs A+B to sign): 28 - the slow quarter's site = 27.
+    # RE-PIN dated 2027-01-02 (A+B signed 2027-01-02): 30 - the sleep install's two sites = 28.
+    # RE-PIN dated 2027-01-02 (A+B signed 2027-01-02): 28 - the slow quarter's site = 27.
     assert len(calls) == 27, len(calls)
     for refusal, red in LIVE_ONLY_CENSUS.values():
         assert f"{refusal}:" in brain_src, refusal
