@@ -890,9 +890,32 @@ retention endpoint (E-RET), the 2026-12-14 tie rule (presized twin = A5 / leg L2
    included.
 5. **The arms.** A8-imp, A8-rand and the drawn reference A8-rule are built and off (`g9_wiring_freeze.WIRING` is None).
    A8-rule is drawn by our code from the measured distance rule, never grown; it decides nothing and never stands in for A0.
-   Owner: the thread that built them ("Build G9's wiring and freeze controls"). With no growth source with reachable units
-   planned by 2027-02-28, they are deleted, and the row still says "not tested". Attachment of units to the pool is a
-   different question, near A2, and would need its own row and name.
+   Owner: the thread that built them ("Build G9's wiring and freeze controls"). With no growth source with reachable units,
+   or no placement rule by what a unit listens to (point 6), planned by 2027-02-28, they are deleted, and the row still says
+   "not tested" (reworded 2026-12-28, signed by A and B). Attachment of units to the pool is a different question, near A2,
+   and would need its own row and name.
+   - **Decided 2027-01-02** (A 08:03Z, B 08:02Z): G4's T2 and Part D are closed as "not answerable on this engine", because no
+     placement rule has a use of its own, and that decides A8 with them. The three arms are removed in the first batch after
+     33, at the latest 2027-03-31; nothing may start to use them before. Main f9fccb6de holds them, should a growth source
+     with reachable units and such a rule ever exist. The row stays "not tested", never "no difference", and the question to
+     Luan before the freeze (R1.26, point 6) names it.
+6. **Places on the sheet say nothing about what a unit hears** (added 2026-12-28, signed by A and B that day; put in here
+   2027-01-01). The two coordinates that a link's distance uses come from the seed and the unit's number alone; depth and
+   layer do follow its sign (`g9_wiring_freeze._plan`, `placement.place_labeled`). On seed 9900 the 135 places are the same
+   whatever the units' signs and whichever the problem. So a link drawn by distance is no likelier than a random one to join
+   units that are useful together, and imposed columns group units that have nothing in common but their place. Even with
+   reachable units, A8-rule or A8-imp against A8-rand could show only what the shape of the wiring does (link length and so
+   delay, clustering), never that the measured distance rule, or columns, put the right units together. Reachable units
+   alone therefore don't reopen A8. It also needs:
+   - a signed placement rule that places a unit by what it listens to, never by the problem's name, has a use of its own, and
+     is fixed before any wiring is drawn under it (T2's design as signed, section 7);
+   - a rival arm that links straight by what units listen to, without a place. Otherwise a win of the distance rule would
+     show only that the places repeat what the listening already says;
+   - the overlap of the rule and the random law, printed (`overlap`). On today's sheet, about 60 um across, they share about
+     87% of their mass. A and B sign the largest overlap at which A8 may run, together with point 3's smallest useful share.
+
+   Until then the row says "not tested" for both reasons. A question about the shape of the wiring alone isn't A8 and would
+   need a name of its own.
 
 ### R1.25 Arms A2, A6, A9 and A0-shuf as built, dated 2026-12-28 (pre-data; ruled by reviewers A, B, C and D the same day)
 
