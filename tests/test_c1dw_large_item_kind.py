@@ -185,7 +185,7 @@ def _grower(held):
 
     fake = SimpleNamespace(
         percept=object(),
-        ledger=SimpleNamespace(problem_ids=lambda: list(held)),
+        ledger=SimpleNamespace(problem_ids=lambda: list(held), mixed_terms=dict),
         problems={"percept": object()},
     )
     fake._refuse_live_home = lambda: (_ for _ in ()).throw(_Past())
