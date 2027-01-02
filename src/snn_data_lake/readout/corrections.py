@@ -355,6 +355,9 @@ def step(brain):
         if said["problem"] in waits or ("words" in said and not brain._asleep):
             waits.add(said["problem"])
             continue
+        if "new" in said and brain.correct_full():  # the limit never stops an undo
+            waits.add(said["problem"])
+            continue
         try:
             if "why" in said:
                 came = _lift(brain, held)
@@ -452,7 +455,10 @@ def chat(brain, message):
             return f"not changed: {spoken(brain, said['problem'], str(exc))}"
         texts = None
     name = say(message, TEACHERS[0]).name
-    return step(brain).get(name) or (
+    came = step(brain).get(name)
+    if came is None and brain.correct_full() and (brain._asleep or "words" not in said):
+        came = "Corrections wrote all they may for this night. It waits, and I will try it when my next night begins."
+    return came or (
         f"This would change {len(texts)} saved answers of {said['problem']} from {old}. I will try it on a copy when I "
         f"sleep. If that is too many, say: correct {said['problem']}: undo"
         if texts
