@@ -63,7 +63,7 @@
       "name": "wiring prior",
       "tasks": ["T112"],
       "tasks_checked": true,
-      "state": "fit on main; T4 wiring half DONE: counted read on H01's kernel credits RULE and distance, layer term not claimed (2026-12-22, PR 162, A+B confirmed); T2's positive control separates with a planted wiring, 7 of 8 against 0 of 8 seeds, and says nothing about H01's wiring (2026-12-28, PR 231); T2 on H01 PARKED until 2027-02-28, refused as insensitive on today's placement (2026-12-28, PR 307); Part B2 (shared partners) read once on H01: untested, beta stays 0 (2026-12-29, PR 245, A+B confirmed); open: T2, Part D, T4's task half in G9",
+      "state": "fit on main; T4 wiring half DONE: counted read on H01's kernel credits RULE and distance, layer term not claimed (2026-12-22, PR 162, A+B confirmed); T2's positive control separates with a planted wiring, 7 of 8 against 0 of 8 seeds, and says nothing about H01's wiring (2026-12-28, PR 231); T2 on H01 and Part D CLOSED, not answerable on this engine, neither passed nor failed, so nothing is known about a benefit of H01's wiring (2027-01-02, A+B confirmed); Part B2 (shared partners) read once on H01: untested, beta stays 0 (2026-12-29, PR 245, A+B confirmed); open: T4's task half in G9",
       "blocker": "",
       "evidence": [
         "specs/022-unified-brain-arc/evidence/g4-wiring-prior.md",
