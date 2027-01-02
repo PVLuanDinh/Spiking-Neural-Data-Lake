@@ -163,6 +163,10 @@ def test_a_line_that_cannot_be_read_hides_no_later_stop():
     assert not turns.has_stop(brain)
     turns.submit("stop")
     assert turns.has_stop(brain) and turns.pending() == 2
+    for text in ("Estop now", "EMERGENCY_STOP"):  # words that the arm's own reader doesn't know
+        turns = Turns()
+        turns.submit(text)
+        assert turns.has_stop(brain), text
 
 
 def test_the_next_tick_and_closing_wait_for_the_piece():
@@ -190,6 +194,38 @@ def test_a_slow_correction_leaves_stops_served(monkeypatch):
     assert learn_daemon._aside(brain, turns, acts, lambda b: stopped.wait(10)) is True
     with pytest.raises(KeyError):
         learn_daemon._aside(brain, turns, acts, lambda b: {}["x"])
+
+
+def test_a_slow_correction_typed_in_chat_leaves_stops_served(monkeypatch):
+    with home.throwaway_home():
+        brain = _made(None, live=False)
+        arm, acts, main = brain.brain.arm.arm, Acts(), threading.get_ident()
+        turns = Turns(acts)
+
+        def slow(b, message):
+            with b._r2_lock:  # as a correction does: the main thread must not hold it
+                assert threading.get_ident() != main and not arm.stopped
+                acts.submit("EMERGENCY_STOP")
+                end = time.monotonic() + 10
+                while not arm.stopped and time.monotonic() < end:
+                    time.sleep(0.01)
+                return f"stopped meanwhile: {arm.stopped}"
+
+        monkeypatch.setattr(corrections, "chat", slow)
+        try:
+            tid = turns.submit("correct p: a b = X")
+            learn_daemon._pump_cockpit(brain, turns, acts)
+            assert turns.result(tid)["reply"] == "stopped meanwhile: True"
+            # talk is no correction: a typed HOME must not clear a stop that came after it
+            seen = []
+            monkeypatch.setattr(
+                corrections, "chat", lambda b, m: seen.append(threading.get_ident())
+            )
+            turns.submit("home")
+            learn_daemon._pump_cockpit(brain, turns, acts)
+            assert seen == [main] and not arm.stopped
+        finally:
+            brain.close()
 
 
 def test_the_night_limit_counts_all_pieces_of_a_night(monkeypatch):

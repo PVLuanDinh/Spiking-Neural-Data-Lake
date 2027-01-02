@@ -437,3 +437,37 @@ def test_a_corrected_rule_can_be_taken_back_exactly_until_something_else_changed
     for k, answer in enumerate(before):
         if actor.read_held(saved[k]) != answer:
             assert brain.correct_posed(PID, saved[k], answer, **WHO)["op"] == "correct"
+
+
+def test_a_line_that_misses_the_form_never_moves_the_arm(awake):
+    """E and F on PR 342: "lesson home" was read as talk and closed the gripper."""
+    arm = awake.brain.arm.arm
+    arm.apply("HOME", deliberate=True)
+    before = arm.state()["theta_deg"]
+    for line in (
+        "lesson home",
+        "lesson home: every go home = HOME",
+        "Correct c1d: open the gripper",
+        "correct c1d : go home = HOME",
+        "lift void open gripper",
+        "set aside c9 now: go home",
+        "correct c1d every go home = HOME",
+        "lesson gs.t7.own every go home = HOME",
+        "correct: c1d go home = HOME",
+    ):
+        out = awake.respond(line, human=True)
+        assert out["route"] == "correction" and "did nothing" in out["reply"], line
+    assert arm.state()["theta_deg"] == before and not list(corrections.folder().glob("*.json"))
+    for line in ("correct, go home", "the lesson is over"):  # talk
+        assert corrections.chat(awake, line) is None
+    for line in (
+        "correct c1d: emergency stop",
+        "correct c1d: estop now",
+        "lesson estop",
+        "set aside c9: stop_now",
+    ):
+        try:
+            awake.respond(line, human=True)
+            assert arm.stopped, line
+        finally:
+            arm.apply("HOME", deliberate=True)

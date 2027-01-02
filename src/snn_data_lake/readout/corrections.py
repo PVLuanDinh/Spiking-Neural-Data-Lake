@@ -43,6 +43,14 @@ from snn_data_lake.substrate import home as _home
 LINE = re.compile(r"[Cc]orrect (\S+): (?:(every )?(.+) = (\S+)|undo)")
 VOID = re.compile(r"[Ll]ift void: (.+)")
 ASIDE = re.compile(r"[Ss]et aside ([^\s:]+)(?:: (.*))?")
+#: meant as one of these lines, but not in its form: no talk either, for its words could move the arm
+MEANT = re.compile(
+    r"(?i)(?:correct|lesson) \S+(?:\s*:.*)?|(?:correct|lesson)\b.* = .*|(?:lift void|set aside [^:]+:).*"
+)
+HOW = (
+    'a correction is "correct <problem>: <text> = <answer>", "every <words> = <answer>" or "undo"; '
+    'after a void end also "lift void: <why>"; a lesson is "lesson gs.t7.own: every <words> = <answer>"'
+)
 #: what the owner has to say with it, so that nobody sets a problem aside without having read `_aside_cost`
 KNOWN = "i know it may stay lost"
 #: who said it and how: the row names both
@@ -105,10 +113,7 @@ def say(line, teacher=TEACHERS[1]):
     if parse(line) is None:
         if aside := ASIDE.fullmatch(" ".join(str(line).split())):
             raise ValueError(_aside_cost(aside[1]))
-        raise ValueError(
-            'a correction is "correct <problem>: <text> = <answer>", "every <words> = <answer>" or "undo"; '
-            'after a void end also "lift void: <why>"; a lesson is "lesson gs.t7.own: every <words> = <answer>"'
-        )
+        raise ValueError(HOW)
     ns = (
         time.time_ns()
     )  # `at` to the nanosecond: it is how `step` knows its own line in the brain's record
@@ -391,19 +396,24 @@ def _void_chat(brain, message):
 
 def chat(brain, message):
     """The chat's answer to a person's correction line, or None if it is none."""
+    from snn_data_lake.infra.cockpit import reads_as_stop
     from snn_data_lake.readout.own_lessons import correction, spoken
     from snn_data_lake.readout.posed_problem import PosedRefused
 
     said = parse(message)
     if said is None:
-        aside = ASIDE.fullmatch(" ".join(str(message).split()))
-        if aside is None:  # talk
-            return None
+        line = " ".join(str(message).split())
         mine = {
             *(getattr(brain, "_g9_actors", None) or {}),
             *(getattr(brain, "_g9_refused", None) or {}),
         }
-        return _aside_cost(aside[1], brain) if aside[1] in mine else None
+        if (aside := ASIDE.fullmatch(line)) and aside[1] in mine:
+            return _aside_cost(aside[1], brain)
+        if MEANT.fullmatch(line) is None:  # talk
+            return None
+        if reads_as_stop(brain, line):
+            return None  # a stop is always obeyed
+        return f"not changed: I could not read this line, so I did nothing. Say it again: {HOW}"
     if "why" in said:
         return _void_chat(brain, message)
     if "lesson" in said:
