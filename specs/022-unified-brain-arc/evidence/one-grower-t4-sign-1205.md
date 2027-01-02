@@ -106,3 +106,5 @@ in-tree evidence checks read them through the moved summary steps.
 signed prune and the A/B runner (`sign_ab`, `sign_ab_summary`) left the code; the recorded rows (t4-ab/) stay. What this
 means: a grown percept neuron does NOT obey Dale's rule in its output. Its placement sign is a record that nothing reads.
 A growth blob saved under the sign draw (`beta_signed`) is refused by name (`BETA_SIGNED_RETIRED`), never installed.
+`tests/oracle_attrib3_win32.py` (its sha is frozen in two evidence texts) still passes `signs=` to `heldout_prune` and
+stops with a TypeError on this code; to repeat that measurement, use a commit before the removal.
