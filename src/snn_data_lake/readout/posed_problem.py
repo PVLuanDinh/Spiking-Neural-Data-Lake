@@ -219,6 +219,23 @@ def compose_bind_check(factory):
         comp is None or not any(is_compose(q) for q in comp["parts"]),
         "COMPOSE_NOT_A_PART: a compose problem is never a composite's part",
     )
+    if two := tp.TWO_PROBLEMS.get(factory["problem_id"]):
+        _need(
+            is_pairs(factory) and tuple(comp["parts"]) == two.parts,
+            f"TWO_GROUP_ONLY: {two.id} binds only as a pairs.v1 group over {list(two.parts)}",
+        )
+
+
+def part_turns(actor, turns):
+    """What each part of the group `actor` is asked for the group's own text `turns`, label-free, in the parts'
+    order: that text, or the part's own episode where the problem is of two kinds (`taught_problems.TWO_PROBLEMS`)."""
+    from snn_data_lake.readout.taught_problems import TWO_PROBLEMS
+
+    two = TWO_PROBLEMS.get(actor.factory.get("problem_id"))
+    if two is None:
+        return [turns] * len(actor.factory["composite"]["parts"])
+    episodes = two.part_episodes(actor.factory["seed"], turns[-1][0])
+    return [[[t.text, t.role, None] for t in episode] for episode in episodes]
 
 
 def _reader_learner(labels, seed, code):
@@ -1260,7 +1277,8 @@ class OwnedPartDReader:
             callable(getattr(self.learner, "_restore_snapshot", None)),
             "canonical R2 full learner rollback is not installed",
         )
-        self.learner._restore_snapshot(saved["learner"])
+        if saved["learner"] is not None:  # `many_reads`: it equals the saved one
+            self.learner._restore_snapshot(saved["learner"])
         _merge_state(self.producer, saved["producer"])
         # A14 restores this SAME snapshot before and after the set. Installing
         # its pool object directly would mutate the saved pre-read reference.
@@ -1344,6 +1362,7 @@ def plan_by_digest(holder):
 
 
 _BOUND = {}  # `_bind_checked`: sha256 of each bind value that passed, the last 256
+_PLANS = {}  # and the digest of each lesson plan that passed in one
 
 
 def _bind_checked(value):
@@ -1354,14 +1373,28 @@ def _bind_checked(value):
     the contents and on tables fixed in a process, but for one: `teach_cap` is held against the
     problem's lessons as they are now, and a picker that narrows them (`Picker._narrow`) lowers it. A
     copy made after that is not refused for its old cap. The door reads every bind row in full, and a
-    new process starts with nothing kept (reviewer D, 2026-12-29)."""
+    new process starts with nothing kept (reviewer D, 2026-12-29). A lesson plan that passed once in
+    full is known by its digest: the next bind value that holds it, as one with new units does, is
+    checked with the plan's first epoch in its place."""
+    from snn_data_lake.engine.learner_records import LessonPlan
+
     try:
         # version 2: no references, so equal contents give equal bytes (an int, a float and a bool differ)
         seen = hashlib.sha256(marshal.dumps(plan_by_digest(value), 2)).digest()
     except ValueError:  # not plain values
         seen = None
     if seen is None or seen not in _BOUND:
+        factory = value.get("factory")
+        bound = factory.get("engine_binding") if type(factory) is dict else None
+        plan = bound.get("schedule") if type(bound) is dict else None
+        if type(plan) is LessonPlan and plan.digest in _PLANS:
+            bound = {**bound, "schedule": plan[:1]}
+            value = {**value, "factory": {**factory, "engine_binding": bound}}
         posed_source(value)
+        if type(plan) is LessonPlan:
+            _PLANS[plan.digest] = None
+            if len(_PLANS) > 256:
+                _PLANS.pop(next(iter(_PLANS)), None)
         if seen is not None:
             _BOUND[seen] = None
             if len(_BOUND) > 256:
@@ -3190,7 +3223,7 @@ class GrownPopulation:
         saved = {
             "schema": "g9.posed.population.v1",
             "units": unit_rows(self.units),
-            "feed": copy.deepcopy(self.feed),
+            "feed": [row[:] for row in self.feed],  # rows of floats: a tenth of `deepcopy`'s time
             "learned": None
             if learned is None
             else {
@@ -3243,7 +3276,7 @@ class GrownPopulation:
         )
         out = cls()
         out.units = units_from_rows(saved["units"], len(_IXN_INTENTS))
-        out.feed = copy.deepcopy(saved["feed"])
+        out.feed = [row[:] for row in saved["feed"]]
         lr = saved["learned"]
         out.learned = (
             None
@@ -3374,9 +3407,11 @@ def population_prefix_holds(before, population):
 
 def fixed_parts(factory):
     """A `copy.deepcopy` memo that hands on the bound schedule and projections themselves (see
-    `PosedActor._factory_copy`: nothing edits them after the bind)."""
-    bound = factory.get("engine_binding") or {}
-    return {id(bound[k]): bound[k] for k in ("schedule", "projections") if k in bound}
+    `PosedActor._factory_copy`: nothing edits them after the bind), and a copy of the feed, whose
+    rows hold floats, made in a tenth of `deepcopy`'s time."""
+    bound, feed = factory.get("engine_binding") or {}, factory.get("w_feed")
+    memo = {id(bound[k]): bound[k] for k in ("schedule", "projections") if k in bound}
+    return memo | ({id(feed): [row[:] for row in feed]} if feed else {})
 
 
 def _population_field(name):
@@ -4119,31 +4154,42 @@ class PosedActor:
         `units` (G10 E5.10 r1, B fold 1): the routing record's silenced copy of `self.units` (same ids,
         same order); None = `self.units`. Returns (the last turn's features, its ranks, its unit
         crossings)."""
-        from snn_data_lake.growth.grown_code import _psp, kept_latencies
-        from snn_data_lake.growth.neuron_zoo import MemoryCells
+        from snn_data_lake.growth.grown_code import (
+            _psp,
+            kept_latencies,
+            memory_spikes,
+            plain_units,
+        )
         from snn_data_lake.readout import inseparable_problem as ip
         from snn_data_lake.readout import part_d as cells
 
         units = self.units if units is None else units
-        memory = MemoryCells(units)  # new cells: their state starts with the episode
-        plain = [u for u in units if not u.cell] if memory.units else units
+        plain = plain_units(units)
+        spikes = memory_spikes(units, turns) if len(plain) < len(units) else None
+        _need(all(len(row) == len(units) for row in self.feed), "one feed column per unit")
         features, ranks, crossing = None, None, None
-        for text, role, _target in turns:
+        timed = {}  # text -> its ranks, crossings and phi: a memory lesson repeats its few texts
+        for at, (text, _role, _target) in enumerate(turns):
             lesson = None if _target is None else self.teaches  # a read's turns carry no label
-            ranks = ip.ranks(text)
-            crossing = dict(
-                zip(
-                    (u.unit_id for u in plain),
-                    kept_latencies(plain, ranks, tau, afferents=afferents),
-                    strict=True,
+            if text not in timed:
+                ranks = ip.ranks(text)
+                crossing = dict(
+                    zip(
+                        (u.unit_id for u in plain),
+                        kept_latencies(plain, ranks, tau, afferents=afferents),
+                        strict=True,
+                    )
                 )
-            )
-            t_post = self.factory["t_post_g"]  # phi: `segment_psp` on the latencies just taken
-            phi = [0.0 if t is None else _psp(t_post - t, tau) for _, t in sorted(crossing.items())]
-            if memory.units:  # their one step of this turn; a spike is one equal pulse
+                t_post = self.factory["t_post_g"]  # phi: `segment_psp` on the latencies just taken
+                phi = [
+                    0.0 if t is None else _psp(t_post - t, tau) for _, t in sorted(crossing.items())
+                ]
+                timed[text] = ranks, crossing, phi
+            ranks, crossing, phi = timed[text]
+            if spikes is not None:  # their one step of this turn; a spike is one equal pulse
                 heard = dict(zip(crossing, phi, strict=True))
-                fired = memory.step(text, role)
-                crossing |= {k: 1 if spike else None for k, spike in fired.items()}
+                fired = {u.unit_id: u.unit_id in spikes[at] for u in units if u.cell}
+                crossing = crossing | {k: 1 if spike else None for k, spike in fired.items()}
                 heard |= {k: float(spike) for k, spike in fired.items()}
                 phi = [heard[u.unit_id] for u in units]
             flat = self.population.equal_pulse
@@ -4153,15 +4199,16 @@ class PosedActor:
                     for u, p in zip(units, phi, strict=True)
                 ]
             rows = self.feed
-            _need(all(len(row) == len(phi) for row in rows), "one feed column per unit")
             hot = [j for j, p in enumerate(phi) if p]  # a silent unit adds exactly 0.0
             if self.population.scopes:  # a2: a column feeds only the readers in its unit's scope
                 scopes = [self.population.scopes.get(units[j].unit_id) for j in hot]
                 (heard,) = scoped_feed([[1.0] * len(hot)], scopes, self.factory["problem_id"])
                 hot = [j for j, h in zip(hot, heard, strict=True) if h]  # and so does one not heard
-            rows = [[row[j] for j in hot] for row in rows]
             drive = [phi[j] for j in hot]
-            feed = [sum((v * p for v, p in zip(row, drive, strict=True)), 0.0) for row in rows]
+            feed = [0.0] * len(rows)  # most turns of a memory lesson: no unit it hears has fired
+            if hot:
+                rows = [[row[j] for j in hot] for row in rows]
+                feed = [sum((v * p for v, p in zip(row, drive, strict=True)), 0.0) for row in rows]
             # a line joined after this actor's feed was drawn takes no drive from it: the zero
             # row join_fed_unit gives every other feed (growable.grow_rows)
             feed += [0.0] * (pool.n - len(feed))
@@ -5124,6 +5171,7 @@ class PosedActor:
                 "READ_LEARNED: a read with learning off moved the reader",
             )
             _fork_unmoved(snap["held"])
+            snap["reader"]["learner"] = None  # just seen to be equal: nothing to put back
         finally:
             self.rollback(snap)
 

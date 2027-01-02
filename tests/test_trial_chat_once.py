@@ -365,6 +365,10 @@ def _holds(tree, plan):
     return any(_holds(x, plan) for x in parts)
 
 
+def _epochs(value):
+    return len(value["factory"]["engine_binding"]["schedule"])
+
+
 def test_a_bind_value_with_another_plan_is_checked_again(ready, monkeypatch):  # noqa: F811
     from snn_data_lake.readout import posed_problem as pp
 
@@ -372,16 +376,61 @@ def test_a_bind_value_with_another_plan_is_checked_again(ready, monkeypatch):  #
     value = {"op": "bind", "problem_id": ONE, "factory": factory}
     checked, real = [], pp.posed_source
     monkeypatch.setattr(pp, "_BOUND", {})
-    monkeypatch.setattr(pp, "posed_source", lambda v: checked.append(1) or real(v))
+    monkeypatch.setattr(pp, "_PLANS", {})
+    monkeypatch.setattr(pp, "posed_source", lambda v: checked.append(_epochs(v)) or real(v))
     pp._bind_checked(value), pp._bind_checked(value)
-    assert len(checked) == 1
+    whole = _epochs(value)
+    assert checked == [whole] and whole > 1
+    other = {**value, "factory": {**factory, "seed": factory["seed"] + 1}}
+    pp._bind_checked(other)  # new content beside a plan that passed: read with its first epoch
+    assert checked == [whole, 1] and _epochs(other) == whole
+    with pytest.raises(PosedRefused, match="an int factory seed"):
+        pp._bind_checked({**value, "factory": {**factory, "seed": "9"}})
+    checked.clear()
     _swapped(factory["engine_binding"])
     pp._bind_checked(value), pp._bind_checked(value)
-    assert len(checked) == 2
-    factory["engine_binding"]["schedule"] = [[["no turn"]]]
-    share_plan(factory)
-    with pytest.raises(PosedRefused, match="typed frozen engine schedule"):
-        pp._bind_checked(value)
+    assert checked == [whole]  # another plan: in full
+    bad = [["no turn"]]
+    for plan in ([bad], [list(factory["engine_binding"]["schedule"][0]), bad]):
+        factory["engine_binding"]["schedule"] = plan
+        share_plan(factory)
+        for _ in range(2):  # a plan that was refused is not known the second time (reviewer E)
+            with pytest.raises(PosedRefused, match="typed frozen engine schedule"):
+                pp._bind_checked(value)
+
+
+def test_a_slice_digest_is_the_full_texts_with_the_plan_written_once(ready, monkeypatch):  # noqa: F811
+    """Its value goes into a commit's open row. One lesson that differs moves it."""
+    import zlib
+
+    actors, population = dict(ready._g9_actors), ready._g9_population
+    bound, packed, real = actors[ONE].factory["engine_binding"], [], zlib.compress
+    plan = bound["schedule"]
+
+    def whole():
+        tree = {p: ready._g9_renamed_state(a, {}) for p, a in actors.items()}
+        tree["__population__"] = None if population is None else population.state()
+        text = json.dumps(tree, sort_keys=True, separators=(",", ":"), default=repr)
+        return hashlib.sha256(text.encode()).hexdigest()
+
+    monkeypatch.setattr(zlib, "compress", lambda x, n: packed.append(x) or real(x, n))
+    ready.__dict__.pop("_g9_slice_texts", None)
+    seen = [ready._g9_slice_digest(actors, population)]
+    assert seen[0] == whole()
+    text = json.dumps(plan, sort_keys=True, separators=(",", ":")).encode()
+    assert packed.count(text) == 1
+    actors[ONE].reader.learner._last_drawn = ["x:0"]
+    seen.append(ready._g9_slice_digest(actors, population))
+    assert seen[1] == whole() and packed.count(text) == 1  # the same plan: not written out again
+    epoch = [*plan[0][:-1], [["a word", *plan[0][-1][0][1:]], *plan[0][-1][1:]]]
+    bound["schedule"] = [epoch, *plan[1:]]
+    share_plan(actors[ONE].factory)
+    seen.append(ready._g9_slice_digest(actors, population))
+    assert seen[2] == whole()
+    bound["schedule"] = plan
+    _swapped(bound)
+    seen.append(ready._g9_slice_digest(actors, population))
+    assert seen[3] == whole() and len(set(seen)) == 4
 
 
 def test_beside_a_bound_plan_every_other_field_is_still_read(ready, monkeypatch):  # noqa: F811

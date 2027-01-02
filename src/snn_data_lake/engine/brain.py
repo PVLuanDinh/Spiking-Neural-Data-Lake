@@ -8868,7 +8868,10 @@ class Brain:
 
     def _rule_pair(self, actor, turns):
         """What the two parts of a group of problems say about this text."""
-        return [self._g9_actors[p].read_held(turns) for p in actor.factory["composite"]["parts"]]
+        from snn_data_lake.readout.posed_problem import part_turns
+
+        asked = zip(actor.factory["composite"]["parts"], part_turns(actor, turns), strict=True)
+        return [self._g9_actors[p].read_held(own) for p, own in asked]
 
     def _rule_probe(self, actor, tried, said, words, new):
         """The questions of a group of recipes' solved mark, which every later check asks: each saved text, most
@@ -10113,10 +10116,11 @@ class Brain:
         """Per episode i of a composite's first teach epoch (n episodes), each part's episode, in the
         composite's parts order. A compose Q (G2 2.19) pairs by its items: `items_in_order(seed,
         "teach", 1)`[i] -> `part_items` -> `part_episode` (every Q episode has the same text, so the
-        item is the only pairing). Any other composite: part i's own first teach epoch at its seed
+        item is the only pairing). A problem of two kinds names each part's episode itself
+        (`TWO_PROBLEMS`). Any other composite: part i's own first teach epoch at its seed
         (`first_round`: the lessons it was bound with), at the same index modulo its length."""
         from snn_data_lake.readout.posed_problem import _need, is_compose
-        from snn_data_lake.readout.taught_problems import PROBLEMS, part_episode
+        from snn_data_lake.readout.taught_problems import PROBLEMS, TWO_PROBLEMS, part_episode
 
         parts = registry[problem_id].factory["composite"]["parts"]
         if is_compose(problem_id):
@@ -10131,6 +10135,10 @@ class Brain:
                 "COMPOSE_PAIRING: part_items order is not the composite's parts order",
             )
             return [[part_episode(p, x) for p, x in row] for row in rows]
+        if two := TWO_PROBLEMS.get(problem_id):
+            actor = registry[problem_id]
+            lessons = actor.first_round()
+            return [two.part_episodes(actor.factory["seed"], ep[-1].text) for ep in lessons]
         part_eps = [registry[p].first_round() for p in parts]
         return [[pe[i % len(pe)] for pe in part_eps] for i in range(n)]
 
@@ -10238,11 +10246,13 @@ class Brain:
         """{group: its held items} for the solved groups of two answers among `pids`, through the limited check
         (`SavedReads.check_groups`, dated 2026-12-29); {} where it is off. A group it can't speak for is
         left out, and then read in full: another kind of composite, a part that is missing, unsolved or
-        a composite itself. `registry` None: the committed one. `read`: what the check just gave for the
+        a composite itself, a problem of two kinds (its parts don't hear its text). `registry` None: the
+        committed one. `read`: what the check just gave for the
         plain problems there. `own`: with what the parts say on the group's own texts (growth's retention
         read), else on their own (`_g9_part_episodes`: the probe). `still`: no stop in practice in pieces."""
         from snn_data_lake.readout.posed_problem import is_pairs, stated_answers
         from snn_data_lake.readout.saved_reads import SavedReadsMissed
+        from snn_data_lake.readout.taught_problems import TWO_PROBLEMS
 
         if getattr(self, "_g9_saved", None) is None:
             return {}
@@ -10258,7 +10268,7 @@ class Brain:
         parts, texts, said = {}, {}, {}
         for p in pids:
             actor = held[p]
-            if not is_pairs(actor.factory) or actor.reader.solved is None:
+            if not is_pairs(actor.factory) or actor.reader.solved is None or p in TWO_PROBLEMS:
                 continue
             comp = actor.factory["composite"]
             if "web" in comp:
@@ -11099,6 +11109,12 @@ class Brain:
                 op != "bind" or self._g9_population_refused is None,
                 "G9_POOL_REFUSED: no new problem while this start refuses the shared pool",
             )
+            # one refused alone: its refusal is saved, and a crash before the next save would leave this bind row
+            # after it, which closes all learning at the next start
+            _need(
+                op != "bind" or not self._g9_port_mode or not self._g9_waiting(),
+                "multi-problem port: a bind waits while a posed actor is refused",
+            )
             _need(
                 (op == "bind" and pid not in self._g9_actors)
                 or (op != "bind" and pid in self._g9_actors),
@@ -11437,16 +11453,12 @@ class Brain:
         return tuple(sorted(p for p, a in self._g9_actors.items() if a.shared))
 
     def _g9_copy_slice(self, pids):
-        """New objects through the actors' own codecs; the copy must equal the original."""
-        from snn_data_lake.readout.posed_problem import (
-            GrownPopulation,
-            PosedActor,
-            _need,
-            fixed_parts,
-        )
+        """New objects through the actors' own codecs; the copy must equal the original. What a codec
+        writes holds no object of the original's but the fixed parts, so it is not copied once more."""
+        from snn_data_lake.readout.posed_problem import GrownPopulation, PosedActor, _need
 
         pop = self._g9_population
-        population = None if pop is None else GrownPopulation.from_state(copy.deepcopy(pop.state()))
+        population = None if pop is None else GrownPopulation.from_state(pop.state())
         if pop is not None and population.units == pop.units:
             population.units = (
                 pop.units
@@ -11456,7 +11468,7 @@ class Brain:
         for pid in pids:
             live = self._g9_actors[pid]
             actors[pid] = PosedActor.restore(
-                copy.deepcopy(live.state_dict(), fixed_parts(live.factory)),
+                live.state_dict(),
                 born,
                 self._reservoir_of,
                 accept_code_change=self._g9_accept_code_change,
@@ -11502,30 +11514,50 @@ class Brain:
     def _g9_slice_digest(self, actors, population, ids=None):
         """sha256 of the slice as sorted JSON. With `ids` (the ops' event ids, in order) they are renamed
         by op ordinal (`_g9_renamed_state`). A trial asks five times and most of the slice stands still,
-        so each part's text is kept, packed, for its last two contents, known by `_g9_sha`. Projections
+        so each part's text is kept, packed, for its last two contents, known by `_g9_sha`. So is the
+        text of each bound lesson plan, nine tenths of its actor's and never edited. Projections
         edited in place are not seen here: the chat learner's states hold the same ones, and a trial
         reads those in full (`_g9_chat_edited`)."""
         from functools import partial
 
         from snn_data_lake.growth.grown_code import once_for
+        from snn_data_lake.readout.posed_problem import plan_by_digest
 
-        def packed(tree):
-            text = json.dumps(tree, sort_keys=True, separators=(",", ":"), default=repr)
-            return zlib.compress(text.encode(), 3)
+        def text_of(tree):
+            return json.dumps(tree, sort_keys=True, separators=(",", ":"), default=repr).encode()
+
+        def pack(text):
+            return zlib.compress(text, 3)
+
+        def packed(tree, plans):
+            """The text of `tree` in one part, or in three where the plan stands."""
+            slim = tree if tree is None else plan_by_digest(tree)
+            if slim is not tree:
+                plan = tree["factory"]["engine_binding"]["schedule"]
+                mark = text_of(slim["factory"]["engine_binding"]["schedule"])
+                around = text_of(slim).split(mark)
+                if len(around) == 2:
+                    whole = once_for(plans, (plan,), lambda: pack(text_of(plan)))
+                    return pack(around[0]), whole, pack(around[1])
+            return (pack(text_of(tree)),)
 
         rename = {} if ids is None else {e: f"#{k}" for k, e in enumerate(ids)}
         kept, now, digest = self.__dict__.setdefault("_g9_slice_texts", {}), {}, hashlib.sha256()
         fixed = {}
-        for name in sorted([*actors, "__population__"]):
+        for k, name in enumerate(sorted([*actors, "__population__"])):
             if name == "__population__":
                 tree = None if population is None else population.state()
             else:
                 tree = self._g9_renamed_state(actors[name], rename)
             now[name] = kept.get(name, [])
+            plans = kept.get(f"{name}'s plan", [])
             key = self._g9_sha(None if tree is None else self._g9_slim(tree, fixed))
-            text = once_for(now[name], (int(key, 16),), partial(packed, tree))
-            digest.update(f"{',' if len(now) > 1 else '{'}{json.dumps(name)}:".encode())
-            digest.update(zlib.decompress(text))
+            text = once_for(now[name], (int(key, 16),), partial(packed, tree, plans))
+            if plans:
+                now[f"{name}'s plan"] = plans
+            digest.update(f"{',' if k else '{'}{json.dumps(name)}:".encode())
+            for part in text:
+                digest.update(zlib.decompress(part))
         self._g9_slice_texts = now
         self._g9_fixed_digests |= fixed
         digest.update(b"}")
@@ -11750,6 +11782,7 @@ class Brain:
         from snn_data_lake.readout.posed_problem import (
             PosedRefused,
             _need,
+            memory_key,
             posed_source,
             short_row,
         )
@@ -11790,9 +11823,10 @@ class Brain:
                     _need(value["op"] == "teach" and value["problem_id"] == pid, "not its lesson")
                     _need(all(value["neuron_mask"]) and all(value["return_mask"]), "a partial mask")
                     _need(not value["return_neutered"], "a neutered return")
-                    row = short_row(value)
-                    sources[lessons[-1]], checked[lessons[-1]] = posed_source(row), value
-                    actor.validate_effect(value)
+                    row = value | memory_key(actor.units, value["turns"])  # as the door adds it
+                    sources[lessons[-1]] = posed_source(short_row(row))
+                    checked[lessons[-1]] = value
+                    actor.validate_effect(row)
                 done = many_brains.attempt(actor, lessons)
                 _need(state() == before, "the chat learner or the pool moved")
             except (many_brains.CoreRefused, PosedRefused) as exc:
@@ -11868,6 +11902,7 @@ class Brain:
         from snn_data_lake.readout.posed_problem import (
             PosedRefused,
             _need,
+            memory_key,
             posed_source,
             short_row,
         )
@@ -11908,9 +11943,10 @@ class Brain:
                     _need(value["op"] == "teach" and value["problem_id"] == pid, "not its lesson")
                     _need(all(value["neuron_mask"]) and all(value["return_mask"]), "a partial mask")
                     _need(not value["return_neutered"], "a neutered return")
-                    row = short_row(value)
-                    sources[lessons[-1]], checked[lessons[-1]] = posed_source(row), value
-                    actor.validate_effect(value)
+                    row = value | memory_key(actor.units, value["turns"])  # as the door adds it
+                    sources[lessons[-1]] = posed_source(short_row(row))
+                    checked[lessons[-1]] = value
+                    actor.validate_effect(row)
                 done = many_brains.attempt(actor, lessons)
             except (many_brains.CoreRefused, PosedRefused) as exc:
                 return str(exc), False

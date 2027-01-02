@@ -1633,9 +1633,11 @@ class Grower:
         """Why `problem_id` may not share this brain with the problems it holds, or None."""
         from snn_data_lake.growth.growth_loop import SHARED_PREFIX, mixed_kind
         from snn_data_lake.readout.posed_problem import COMBINED_BUILD_KIND
-        from snn_data_lake.readout.taught_problems import GS, GS_NEW, solo_home
+        from snn_data_lake.readout.taught_problems import GS, GS_NEW, TWO_PROBLEMS, solo_home
 
         ledger = self.ledger
+        if two := next((p for p in ledger.problem_ids() if p in TWO_PROBLEMS), None):
+            return f"TWO_LAST: {problem_id!r} after {two!r}: no later problem joins such a home ((r)'s line)"
         held = [
             *ledger.problem_ids(),
             *self.problems,

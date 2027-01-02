@@ -1472,10 +1472,12 @@ MEMORY_DRIVE_V2 = 1.1
 #: the closed list a memory source is posed on: 16 fillers (the pool alone holds the cue), 64, 256, and 16 to 64 mixed
 MEMORY_GROWTH_PROBLEMS = ("i.S1C0.f16", "i.S1C0.f64", "i.S1C0.f256", "i.S1C0.mixed")
 #: amendment (r): kind -> its terms, as the marker writes them. A kind is a problem id, or SHARED_PREFIX for `gs.`
-#: Its signed list is written out: a new memory problem is not in it by itself (reviewers E and F)
+#: Its signed list is written out: a new memory problem is not in it by itself (reviewers E and F).
+#: "two.xor" joined by (r)'s line of 2027-01-02
 MIXED_TERMS = {
     SHARED_PREFIX: FLAT_SHARED_RULE,
     **dict.fromkeys(("i.S1C0.f16", "i.S1C0.f64", "i.S1C0.f256", "ii.xor", "c1d"), FLAT_MIXED_RULE),
+    "two.xor": FLAT_MIXED_RULE,
 }
 
 
@@ -2436,7 +2438,12 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
     # `actors`: a posed trial's registry (the adapter's `held_items_of`); None = the committed one
     registry = owner._g9_actors if actors is None else actors
     actor = registry[problem.id]
-    from snn_data_lake.readout.posed_problem import bound_round, pair_reads, stated_answers
+    from snn_data_lake.readout.posed_problem import (
+        bound_round,
+        pair_reads,
+        part_turns,
+        stated_answers,
+    )
     from snn_data_lake.readout.taught_problems import BACK_PROBLEMS
 
     if problem.id in BACK_PROBLEMS:  # one bool per pair; a pair is read on the live reservoir only
@@ -2447,7 +2454,7 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
     comp = actor.factory.get("composite")
     if comp and "web" in comp:  # its lessons state what its two parts say
         said = iter(stated_answers(actor.factory, seed))
-    elif comp:  # a group answers with its parts, which hear the same text
+    elif comp:  # a group answers with its parts; what each hears: `part_turns`
         parts = [registry[p] for p in _held_group_parts(actor)]
     if (epoch := bound_round(actor.factory)) is None:
         (epoch,) = problem.teach_epochs(seed, 1)
@@ -2461,7 +2468,8 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
             if said:
                 own["parts"] = next(said)
             elif parts:
-                own["parts"] = [part.read_held(turns, pool=pool, **kw) for part in parts]
+                asked = zip(parts, part_turns(actor, turns), strict=True)
+                own["parts"] = [part.read_held(heard, pool=pool, **kw) for part, heard in asked]
             answer = actor.read_held(turns, pool=pool, snap=snap, **kw, **own)
             right.append(answer == actor.newest_label(episode))
             practice_rest(owner)

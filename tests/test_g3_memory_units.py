@@ -153,14 +153,23 @@ def test_the_state_starts_with_the_episode_and_steps_once_per_turn(brain, monkey
     others = _asked(lessons[1])
     answers = [actor.read_held(t) for t in (turns, others, turns, others)]
     assert answers[:2] == answers[2:]
-    # the door checks a row's features before it takes them, so an event has two passes, each fresh
-    passes = len(made) // 4
-    assert len(made) == 4 * passes and passes in (1, 2)
-    for k, cells in enumerate(made):
-        asked = (turns, others)[k // passes % 2]
-        assert cells.steps == [(text, role) for text, role, _ in asked]
-        assert cells.state() == made[k // passes % 2 * passes].state()
+    # a lesson asked again needs no cells: who spiked is a function of its turns (`memory_spikes`)
+    assert [cells.steps for cells in made] == [[(t, r) for t, r, _ in x] for x in (turns, others)]
     assert made[0].state() != made[-1].state()
+
+
+def test_the_kept_spikes_are_bounded_by_their_turns(monkeypatch):
+    units = (_unit(words=("jar",)), _unit(uid=7, words=("pen",)))
+    episodes = [[["jar", "context", None], [word, "probe", None]] for word in ("elm", "pen", "ash")]
+    monkeypatch.setattr(gc, "_SPIKES", [])
+    monkeypatch.setattr(gc, "_SPIKE_TURNS", 4)
+    for turns, kept in zip(episodes, (2, 4, 2), strict=True):
+        cells = nz.MemoryCells(units)
+        steps = [cells.step(text, role) for text, role, _ in turns]
+        said = gc.memory_spikes(units, turns)
+        assert [{k: k in now for k in (0, 7)} for now in said] == steps
+        assert gc._SPIKES[0][1]["turns"] == kept
+    assert gc.memory_spikes(units, episodes[2]) is said
 
 
 @pytest.mark.parametrize("kind", nz.MEMORY_KINDS)
@@ -878,6 +887,39 @@ def test_a_removed_kind_on_the_shared_pool_refuses_all_and_loses_nothing(monkeyp
         b = _brain(port=True)
         try:
             assert {p: b._g9_actors[p].held_output(asked) for p in answers} == answers
+        finally:
+            b.close()
+
+
+def test_a_new_problem_waits_while_the_only_one_is_refused(monkeypatch):
+    """Bound then, with a crash before the next save, the next start closed all learning.
+    PLANTED: alif is called removed."""
+    with home.throwaway_home():
+        b = _brain(port=True)
+        problem, kw = _pose(b)
+        kw["factory"]["t_post_g"] = 15.0
+        loop = b.grower.pose_taught(b, problem, **kw)
+        loop._ran = True
+        loop.ledger.open_problem(PID, loop.n_codes)
+        lessons = [e for epoch in kw["teach_schedule"] for e in epoch]
+        _teach(b, PID, lessons[:8])
+        assert loop._grow()
+        asked = [_asked(e) for e in lessons[:4]]
+        answers = b._g9_actors[PID].held_output(asked)
+        b.close()
+        with monkeypatch.context() as m:
+            m.setattr(cascade, "REMOVED_MEMORY_KINDS", ("alif",))
+            b = _brain(port=True)
+            assert set(b._g9_refused) == {PID} and b._flush_interaction_learner()
+            problem, kw = plain._pose(b, "ii.xor", t_post_g=15.0)
+            with pytest.raises(pp.PosedRefused, match="a bind waits"):
+                b.grower.pose_taught(b, problem, **kw)
+            m.setattr(type(b), "_flush_interaction_learner", lambda self, *a, **k: False)  # a crash
+            b.close()
+        b = _brain(port=True)
+        try:
+            assert b._r2_fault is None and not b._g9_refused
+            assert b._g9_actors[PID].held_output(asked) == answers
         finally:
             b.close()
 
