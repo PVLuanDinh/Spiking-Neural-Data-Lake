@@ -122,6 +122,8 @@ _RETIRED = {
     "snn_data_lake.gates.native_ratchet": ("total", "exempt"),
     "snn_data_lake.instruments.g10_selection_s0": ("total", "exempt"),
     "snn_data_lake.instruments.g10_selection_s1": ("total", "exempt"),
+    # 2027-01-01: the copy read of the growth stop, deleted once the stop was decided
+    "snn_data_lake.instruments.growth_stop_copy_read": ("total", "exempt"),
 }
 _KEY = "snap.derived.coverage_{}"
 
