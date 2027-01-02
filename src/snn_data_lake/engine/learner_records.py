@@ -215,13 +215,14 @@ def _bound_plan(factory):
     return bound, None
 
 
-def share_plan(factory, kinds):
-    """Let a factory's plan hold each different lesson once, in place. `kinds` (repr -> lesson) carries
-    them on to the next plan. Nothing edits a plan after the bind, and every list in it is one more
-    object that each run of Python's memory collector walks with all threads halted: a solved problem's
-    plan is 411,201 lists, 1,985 with this."""
+def share_plan(factory):
+    """Let a factory's plan hold each different lesson once, in place. Nothing edits a plan after the bind, and
+    every list in it is one more object that each run of Python's memory collector walks with all threads
+    halted: a solved problem's plan is 411,201 lists, at most 1,985 with this. Two problems share none
+    (reviewers A and B, 2027-01-02): a wrong edit would reach both."""
     bound, plan = _bound_plan(factory)
     if plan is not None:
+        kinds = {}  # repr tells 1, 1.0 and True apart
         bound["schedule"] = [[kinds.setdefault(repr(x), x) for x in epoch] for epoch in plan]
 
 

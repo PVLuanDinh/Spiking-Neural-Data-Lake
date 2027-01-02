@@ -8264,10 +8264,9 @@ class Brain:
             type(saved) is dict and all(type(pid) is str for pid in saved),
             "complete typed registry carrier required",
         )
-        kinds = {}
         for carrier in saved.values():
             if type(carrier) is dict:
-                share_plan(carrier.get("factory"), kinds)
+                share_plan(carrier.get("factory"))
         # no posed carrier to restore is fine (a live home may hold posed events: D-558)
         actors, self._g9_refused = self._g9_restore_carriers(saved, grants)
         context = staged._g9_context
@@ -8411,7 +8410,7 @@ class Brain:
         born = self._g9_birth_records()
         if op == "bind":
             _need(pid not in actors, "duplicate posed binding in eligible prefix")
-            share_plan(value["factory"], {})
+            share_plan(value["factory"])
             # T131 reader_code (lens D fold): a marked bind row reaching the live home by any route
             # (a copied journal, another build) is refused at boot as at apply; before any join
             # write (the whole boot refuses, unlike a carrier, which is refused alone)
@@ -12764,7 +12763,7 @@ class Brain:
         """The sealed old core's preconstructed bind is superseded by admitted typed bind."""
         from snn_data_lake.engine.learner_records import share_plan
 
-        share_plan(factory, {})
+        share_plan(factory)
         return self._g9_apply_source(
             {"op": "bind", "problem_id": factory["problem_id"], "factory": factory}
         )
