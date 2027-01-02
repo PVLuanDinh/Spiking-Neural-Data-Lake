@@ -166,10 +166,14 @@ def run(out):
                 harmed=[a for a, r in res.items() if a[0] != "_" and res["no_prune"].future_ok and not r.future_ok],
                 retention="by construction: no mask of this arm reaches another problem" if k == 0 else "read",
             )
-            if k == 1:  # can the old problem show harm at all? all its own units off, c1d and the chat pairs whole
-                off = {e for e in bound.domain if e[0] != "legacy" and e[1] in others}
-                kept = bound.evaluate(tuple(int(e not in off) for e in bound.domain))[0]
-                lines["old_problem_without_its_units"] = "right" if kept else "wrong"
+            if k == 1:  # can the old problem show harm at all? its own reads alone, all its units on, then off
+                sets = pb.old_task_sets(actors, "c1d")
+                for name, gone in (("with", set()), ("without", {e for e in bound.domain if e[0] != "legacy" and e[1] in others})):
+                    mask = tuple(int(e not in gone) for e in bound.domain)
+                    staged = bound.reader.refit(g.apply_mask(bound.factory, bound.domain, mask), bound._teach)
+                    lines[f"old_problem_{name}_its_units"] = [
+                        sum(bound.reader.route_old(staged, x) for x in part) for part in (sets._select, sets._final)
+                    ] + [len(sets._select), len(sets._final)]
             result[arm] = dict(lines=lines, elements=bound.n, ops=counter.ops, one_cpu=one, search_cpu=cpu() - t, B=res["_B"],
                                verdict=verdict.outcome, why=verdict.words, arms=rows, of_others=strays, **seen)
             say(**result[arm])

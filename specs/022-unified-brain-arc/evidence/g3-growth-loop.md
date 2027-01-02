@@ -1954,7 +1954,8 @@ all-at-start arm takes the same 135 units inside its first draw (plan r4, sectio
 No seed is claimed before both have signed this text.
 
 **Dated line to (o), 2027-01-02, before data.** The opening of (o) may also be used by the driver of G6's part (b), for c1d and gc.easy only, in throwaway homes only, on the seeds 12111-12118 once they are claimed, and on the used seeds 9900-9907 for practice. For this use it ends when parts (b) and (d) of G6 have been read, and on 2027-05-31 at the latest, not with the growth run's verdict. Each problem gets one first budget of 52 and no second draw; a brain that doesn't solve both is refused. Nothing from it sets or checks BETA, and a pass says nothing of the engine's own budget rule. gc.easy is posed without the attempt before growth, for this instrument only.
-Signed: reviewer A, 2027-01-02 14:46Z. Reviewer B: open.
+Signed: reviewer A, 2027-01-02 14:46Z.
+Signed: reviewer B, 2027-01-02 14:55Z.
 Disclosed: sixteen practice brains on 9900-9907 were opened this way on 2027-01-02 before this line stood.
 
 ## Amendment (p), 2026-12-24 (dated, PRE-DATA): the same allowance for every problem of a shared brain (for A and B to sign)

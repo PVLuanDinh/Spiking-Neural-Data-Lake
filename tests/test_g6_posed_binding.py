@@ -426,8 +426,10 @@ def test_a_solved_problem_is_taught_on_its_copy_alone(grown):
     from snn_data_lake.readout.posed_problem import PosedRefused
 
     actors, births = grown
+    actors["ii.twin"].reader.solved = copy.deepcopy(actors["ii.xor"].reader.solved)
     bound = pb.posed_bound(actors, "ii.xor", births)
     staged = _staged(bound)
+    assert staged["ii.twin"].reader.solved is not None, "the other problem's copy stays solved"
     assert staged["ii.xor"].teaches == sum(map(len, bound._teach)) > 0
     assert actors["ii.xor"].reader.solved is not None
     with pytest.raises(PosedRefused, match="G9_SOLVED_FROZEN"):  # the brain's own still refuses
