@@ -22,7 +22,7 @@ The name stays `SHARED_ADMIT_REPLAY_OWNER_REFUSED`.
 If a start has skipped lessons of that kind, it saves once before anything is taught. What is taught next is taught beside
 these weights, and the next start must not take it for a lesson beside the right ones.
 If that save can't be written, learning closes by name at once (`SKIPPED_LESSONS_NOT_SAVED`) and nothing is taught (B).
-**What it costs:** the refused problem's skipped lessons are then behind the save, as after any normal close. If the
+**What it costs:** the skipped lessons of every refused problem of that start, also of one that didn't cause the save (F), are then behind it, as after any normal close. If the
 refusal had a passing cause, an ordinary restart no longer brings the problem back by itself; `relearn_posed` does.
 
 ## 3. Return weights that really moved (E)
@@ -62,3 +62,43 @@ could wait up to about 11 s. **Before any live use (A and B):** learning again r
 stops, as a typed correction does in PR 342; a limit is not enough, for the first stretch grows with the home. To show: during
 the longest stretch, on the largest home at hand, a stop takes hold within 0.1 s. And the journal is read without the lock,
 with only the newer rows taken under it, or chat and lessons wait as long. This is the one thing still open here.
+
+## 6. The journal read, smaller and without the lock (2027-01-02; A and B)
+Live practice already runs a whole piece, relearning included, on its worker, and the daemon looks for a stop every 20 ms.
+So no new worker was needed. What changed is the read (`Brain._posed_rows`, used by `relearn_posed` and `set_aside`):
+- one row at a time; of a bind row's value only what it combines is kept. `relearn_posed` leaves other problems' lessons out;
+  `set_aside` keeps every lesson's number and owner, for PR 355's count of the lessons that came after a save;
+- a direct `relearn_posed` reads without the lock (in pieces the night lets go of it at each stopping place, F), with a stopping place after every 100 rows (F: each one counts as a lesson of the
+  night). If a posed row was written meanwhile, or the lake was rewritten, it reads again, also without the lock (B).
+  Only the mark of the last row is taken under the lock, because a row is marked just before it is saved (E, F). After three
+  times it refuses by name (RELEARN_MOVED), with no row, and a later night tries again.
+
+| | before | now |
+|---|---|---|
+| journal of the 25-rule brain (`brain25/fast27`, 5.6 GB) | killed for lack of memory on 16 GB, other jobs beside it | for `relearn_posed`: 211 s, highest memory 1.5 GB, longest collector pause 0.25 s. For `set_aside` (704,330 rows): 243 s, 1.6 GB, 0.36 s |
+| full-size relearning, three problems | 233 s | 248 s (more jobs beside it), same result: 0 of 288 wrong |
+| its longest stretch without a stopping place | 8.1 s (read), 5.9 s (swap and save) | 6.1 s (swap and save) |
+
+The 25-rule brain opens with today's code, but refuses all 25 problems (its code is older), so no relearning could be measured on it.
+
+**Stops over a whole relearning:** 1,453 pressed, all served, usually in 14 ms, the longest in 217 ms (the first of the process).
+The presses came from a thread that the collector halts too, so few fell into a pause. For a person's press the lengths of the
+pauses count, up to 1.1 s (A).
+**But the 0.1 s of A and B is not met:** Python's memory collector halts all threads, so a press inside a pause waits for its end.
+During relearning there were ten such pauses in 248 s, up to 1.0 s (1.1 s in the run before), and 0.25 s in the whole collection
+forced right after the end. The same home without relearning, only ticking, pauses too: 0.24 to 0.37 s, about once a second.
+`gc.freeze` after the start doesn't help there. So the cause is the engine's, but relearning makes single pauses longer.
+**In place of the 0.1 s (A and B):** relearning owes that no single pause is longer than the same brain has without it, today 1.0
+to 1.1 s against 0.37 s. Live use stays closed until the pauses are solved for the whole engine. Also owed: a whole relearning and
+a whole `set_aside` with 25 problems, on the first such home that today's code opens, before `set_aside` is used on one.
+**Together with PR 356** (the engine's repair for slow ticks), on a quiet machine, one run each: 1,676 presses over a whole relearning,
+all served, usually in 14 ms, the longest in 192 ms (the first of the process). Nine pauses in 281 s, up to 1.23 s. The same home
+without relearning: 16 pauses in 60 s, up to 0.56 s. So the term is still not met.
+**Where the longer pauses come from** (`why.py`, `why2.py`, two more runs, without a claim): no pause waited for a thread to halt (0 ms
+each), so the time is the collection itself. Each one began on the worker, while it was building or copying something large. Four of the eight during the
+second run began while an old answer was checked (`read_held`, which copies the problem's state and puts it back), three of them the
+longest: 1.04, 1.19 and 1.10 s. The others began in the journal read, a replayed lesson, `_relearn_keep` and the flush. The collector then
+looked at 3.7 to 4.9 million objects, against 2.8 million at rest, and in the three longest threw away 0.85 million. At the
+stopping places (`heap.py`) there were only 3.28 million, so the extra ones are mostly short-lived copies. Not tried: whether
+fewer copies make the pauses shorter. That copy is in `posed_problem.py` (`_effect`), which changes only through T131's build.
+Peak memory of the relearning: 2.2 GB (1.6 GB at its start). Programs and rows: `full-size-0101/stop*`, `idle*`, `read25*`, `why*`.

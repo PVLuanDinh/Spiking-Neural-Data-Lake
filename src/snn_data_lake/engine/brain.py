@@ -845,7 +845,7 @@ GRADIENT_CLAIM = {
         "NOT_A_RULE",
         "Learning a refused problem again: digests of what a try rests on; it writes no weight.",
     ),
-    "Brain._relearn_rows": (
+    "Brain._relearn_may": (
         "NOT_A_RULE",
         "Learning a refused problem again: reads the journal's rows; it writes no weight.",
     ),
@@ -9249,7 +9249,7 @@ class Brain:
         hear the problem are asked, then the swap. In practice in pieces there is a stop after each lesson and text. A
         failed check writes a `relearn_failed` row and raises, and the problem stays refused. Any no-forgetting claim
         goes on counting such a problem as lost. Returns the `relearn` row."""
-        from contextlib import nullcontext
+        from contextlib import nullcontext, suppress
         from functools import partial
 
         from snn_data_lake.growth.growth_loop import held_items, level_passed, practice_rest
@@ -9257,13 +9257,30 @@ class Brain:
         from snn_data_lake.readout import posed_problem as pp
         from snn_data_lake.readout.posed_problem import _need
         from snn_data_lake.readout.taught_problems import growth_problem
+        from snn_data_lake.substrate.binlog import LakeChanged
 
         with self._r2_lock:
             _need(
                 not self._g9_on_live_home(),
                 "RELEARN_LIVE: no live caller yet (dormant; the first live use is Luan's)",
             )
-            entry, rows = self._relearn_entry(problem_id), self._relearn_rows(problem_id)
+            entry = self._relearn_entry(problem_id)
+        rows = None
+        for _ in range(3):  # the whole journal, never under the lock: it grows with the home
+            with self._r2_lock:  # a row is marked before it is saved: wait for its end
+                upto = self._g9_posed_last
+            with suppress(LakeChanged):  # the lake was rewritten meanwhile
+                rows = self._posed_rows(problem_id, partial(practice_rest, self))
+                if self._g9_posed_last == upto:
+                    break
+            rows = None
+        with self._r2_lock:
+            _need(
+                rows is not None and self._g9_posed_last == upto,
+                "RELEARN_MOVED: posed rows were added each time the journal was read",
+            )
+            _need(self._relearn_entry(problem_id) is entry, "RELEARN_MOVED: the refusal changed")
+            self._relearn_may(problem_id, rows)
             must, digests = self._relearn_snapshots(problem_id)
             own = [v for _, v in rows if v["problem_id"] == problem_id]
             solved = any(v["op"] == "solved" for v in own)
@@ -9554,26 +9571,49 @@ class Brain:
         }
 
     @staticmethod
-    def _posed_rows():
-        """[(event, value)] of every posed row, without the marks and the brackets that never closed."""
+    def _posed_rows(problem_id=None, rest=None):
+        """[(event, value)] of the posed rows, without the marks and the brackets that never closed. One row at a
+        time, so that a large home's journal is never held at once; `rest` is called after every hundredth. The value of a bind
+        has only what it combines, and that of a lesson only whose it is. With `problem_id`, the lessons of every
+        other problem are left out. Without it, all lessons are there, for a count, but their event has only its
+        `event_id` (`set_aside` tells its owner how many lessons came after a save)."""
         from snn_data_lake.readout import posed_problem as pp
         from snn_data_lake.substrate.learner_events import scan_learner_events
 
-        events = scan_learner_events(("posed_problem",))[0]
-        skip = pp.bracket_scan(events)[0]
-        rows = [(e, json.loads(e["source"])) for e in events]
-        return [
-            (e, v)
-            for e, v in rows
-            if v["op"] not in pp.BRACKET_MARKS and v.get("bracket") not in skip
-        ]
+        scan, whose, n = pp.BracketScan(), {}, 0
 
-    def _relearn_rows(self, problem_id):
-        """`_posed_rows`. A problem whose lessons can't simply be repeated is refused by name."""
+        def keep(event):
+            nonlocal n
+            scan.step(event)
+            n += 1
+            if (
+                rest is not None and n % 100 == 0
+            ):  # in practice in pieces each rest counts as a lesson
+                rest()
+            value = json.loads(event["source"])
+            if value["op"] in pp.BRACKET_MARKS:
+                return None
+            if value["op"] == "teach":
+                if problem_id is None:
+                    event = {"event_id": event["event_id"]}
+                elif value["problem_id"] != problem_id:
+                    return None
+                value = {k: value[k] for k in ("op", "problem_id", "bracket") if k in value}
+                value = whose.setdefault(tuple(value.values()), value)  # one for all alike
+            elif value["op"] == "bind":  # megabytes each
+                factory = value["factory"]
+                value["factory"] = {k: factory[k] for k in ("composite",) if k in factory}
+            return event, value
+
+        rows = scan_learner_events(("posed_problem",), keep=keep)[0]
+        skip = scan.result()[0]
+        return [(e, v) for e, v in rows if v.get("bracket") not in skip]
+
+    def _relearn_may(self, problem_id, rows):
+        """A problem whose lessons can't simply be repeated is refused by name. `rows`: `_posed_rows`."""
         from snn_data_lake.readout import posed_problem as pp
         from snn_data_lake.readout.posed_problem import _need
 
-        rows = self._posed_rows()
         own = [v for _, v in rows if v["problem_id"] == problem_id]
         ops = {v["op"] for v in own}
         groups = [v["factory"] for v in own if v["op"] == "bind" and "composite" in v["factory"]]
@@ -9591,7 +9631,6 @@ class Brain:
         ]
         _need(not away, f"RELEARN_PARTS: {away} not here or not solved; they come first")
         _need("consolidate" not in ops, "RELEARN_INSTALLED: this reader was installed, not taught")
-        return rows
 
     def _relearn_record(self, problem_id, own):
         """What stands on record about the attempts since the problem's last units: (the report of the kept
@@ -10069,7 +10108,7 @@ class Brain:
             return None
         comp, parts = self._relearn_parts(problem_id, rows)
         try:
-            self._relearn_rows(problem_id)
+            self._relearn_may(problem_id, rows)
         except PosedRefused as exc:
             if str(exc).startswith("RELEARN_PARTS:"):
                 away = [p for p in comp["parts"] if p not in self._g9_actors]
@@ -13028,6 +13067,7 @@ class Brain:
         )
 
         self._r2_prefix_digest = EMPTY_PREFIX_DIGEST
+        self._g9_posed_last = None  # the newest posed row that this process wrote
         with self._r2_lock:
             try:
                 live = self.brain._ixn
@@ -13465,6 +13505,8 @@ class Brain:
         ):
             raise ValueError("R2 event does not satisfy its real schema")
         self._r2_seq += 1  # consumed even if append raises after the frame landed
+        if kind == "posed_problem":
+            self._g9_posed_last = event["event_id"]
         if not save_episode(event):
             raise OSError("R2 learner append returned False")
         self._r2_prefix_digest = advance_prefix_digest(self._r2_prefix_digest, event)

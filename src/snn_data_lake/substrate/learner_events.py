@@ -507,6 +507,7 @@ def scan_learner_events(
     return_receipt=False,
     cursor=None,
     observe=None,
+    keep=None,
 ):
     """Compatibility reader (a list), or the strict boot read: PASS 1 streams the lake once into a
     receipt (per-record lists kept as chains + counts, refusals in full) and the events come back as
@@ -514,7 +515,8 @@ def scan_learner_events(
     saved order: the receipt then also carries the prefix digest at it (None if absent), so the
     learner checks its checkpoint without a walk of its own. `observe` (strict only) is called with
     each eligible event of pass 1, in lake order, so a caller's own pre-scan rides that pass instead of
-    a walk of its own (the boot's bracket scan; compose of G3 onto main, A+B ruled 2026-12-10)."""
+    a walk of its own (the boot's bracket scan; compose of G3 onto main, A+B ruled 2026-12-10). `keep`
+    (list only) is called with each event, in lake order: the list holds what it returns, without the Nones."""
     kinds = tuple(kinds)
     if any(k not in KIND_SPECS for k in kinds):
         raise ValueError("no learner-event schema for requested kind")
@@ -532,8 +534,11 @@ def scan_learner_events(
     c = _Classifier(kinds, allow_instrument, strict)
     if not strict:
         events = []
-        for raw in _home.load_episodes(path=path, all_kinds=True):
+        read = _home.load_episodes if keep is None else _home.iter_episodes
+        for raw in read(path=path, all_kinds=True):
             event, _ = c.step(raw)
+            if event is not None and keep is not None:
+                event = keep(event)
             if event is not None:
                 events.append(event)
         if include_sessions is not None:
