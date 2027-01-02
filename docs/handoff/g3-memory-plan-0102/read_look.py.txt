@@ -6,7 +6,7 @@ import numpy as np
 SEEDS, KINDS = range(261746, 261794), ("alif", "autapse", "dendritic")
 CUT = {"alif": "lif", "autapse": "autapse.cut", "dendritic": "dendritic.cut"}
 T1, LESSONS = 1.678, "1600"  # one-sided 95%, 47 df
-OK, HALF, GAIN, JOB = 6, 24, 0.02, 0.10  # wrong of 64 that still counts as solved; half the seeds; the two gaps
+OK, GAIN, JOB = 6, 0.02, 0.10  # wrong of 64 that still counts as solved; the two gaps
 NAMES = ("mixed", "two, xor", "first counts", "far, noise")
 
 
@@ -18,9 +18,9 @@ def low(d):  # the lower one-sided bound of a mean over the seeds
     return d.mean() - T1 * d.std(ddof=1) / len(d) ** 0.5
 
 
-def passes(rows, name, kind, n=LESSONS):
+def passes(rows, name, kind, n=LESSONS, pool="today"):
     """Solved on at least 40 of 48 seeds (both halves), and fewer wrong than no units, its cut partner and its random twin."""
-    mine, pool = get(rows, name, "today", kind, n), "today"
+    mine = get(rows, name, pool, kind, n)
     solved = int((mine <= OK).all(1).sum())
     better = all(low((get(rows, name, pool, a, n) - mine).mean(1)) > 0 for a in ("none", CUT[kind], kind + ".random"))
     return solved >= 40 and better, solved
@@ -40,9 +40,14 @@ def verdict(rows):
             lines.append(f"  {k}: " + (f"stays for {jobs}" if jobs else "goes, no job of its own"))
     gain = (get(rows, "mixed", "today", keep) - get(rows, "mixed", "quarter", keep)) / 64
     stays = [w for w, d in zip(("MIXED", "NEW WORDS"), gain.T) if d.mean() >= GAIN and low(d) > 0]
-    lines.append(f"QUARTER: units and quarter against units alone, fewer wrong by {gain.mean(0).round(3).tolist()}: " + (f"stays for {stays}" if stays else "goes"))
+    lines.append(f"QUARTER: units and quarter against units alone, fewer wrong by {gain.mean(0).round(3).tolist()}: " + (f"stays for {stays}" if stays else "goes, once the kind has passed the counted run"))
+    jobs = [n for n in ("two, xor", "first counts") if passes(rows, n, keep, pool="quarter")[0] and low((get(rows, n, "today", keep) - get(rows, n, "quarter", keep)).mean(1) / 64 - JOB) > 0]
+    if jobs:
+        lines.append(f"QUARTER: units and quarter together have a job on {jobs}: back to A and B before it goes")
     shuffled = int((get(rows, "mixed", "today", keep + ".shuffled") <= OK).all(1).sum())
-    lines.append(f"SHUFFLED TWIN: solved on {shuffled} of 48, limit {HALF}: " + ("the counted run opens" if shuffled <= HALF else "NO counted run on this problem, it can't show that growth picks"))
+    solved = ok[keep]["mixed"][1]
+    opens = "28 seeds" if solved >= 44 and shuffled <= 18 else "more seeds, 0.9 on each of the two, or no run (A and B)" if shuffled <= 24 else "NO on this problem: it holds a word, nothing shows that the answers picked it"
+    lines.append(f"COUNTED RUN: kind {solved} of 48, shuffled twin {shuffled} of 48: {opens}")
     lines.append("LESSONS in the counted run: " + ("480" if passes(rows, "mixed", keep, "480")[0] else LESSONS))
     return lines
 
@@ -66,13 +71,15 @@ def selfcheck():
 
     said = lambda **k: "\n".join(verdict(fake(**k)))
     a = said()
-    assert "alif stays" in a and "autapse: goes" in a and "QUARTER" in a and "goes" in a.split("QUARTER")[1] and "opens" in a and a.endswith("480")
+    assert "alif stays" in a and "autapse: goes" in a and "QUARTER" in a and "goes" in a.split("QUARTER")[1] and "28 seeds" in a and "job on" not in a and a.endswith("480")
     assert "autapse: stays for ['first counts']" in said(**{"first counts|*|alif": 0.2})
     assert "dendritic stays" in said(**{"far, noise|*|alif": 0.4, "far, noise|*|autapse": 0.4})
     assert "KIND: none" in said(**{"mixed|*|alif": 0.3, "mixed|*|autapse": 0.3, "mixed|*|dendritic": 0.3})
     b = said(**{"mixed|today|alif": 0.045, "mixed|quarter|alif": 0.0})
     assert "stays for ['MIXED', 'NEW WORDS']" in b, b
-    assert "NO counted run" in said(**{"mixed|*|alif.shuffled": 0.0})
+    c = said(**{"first counts|today|alif": 0.25})
+    assert "QUARTER: units and quarter together have a job on ['first counts']" in c, c
+    assert "NO on this problem" in said(**{"mixed|*|alif.shuffled": 0.0})
 
 
 if __name__ == "__main__":
