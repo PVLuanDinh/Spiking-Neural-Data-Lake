@@ -70,6 +70,9 @@ Reviewer C's four folds for the code commit, added 2026-12-24:
 - **672000 counts as a real seed.** `g9_arms` treats only 9900-9999 as fixtures, and `g9_recut_run.SEEDS` does not hold it. The tests use the screen's own `pose_for`, add a row marked "tests only", and do not widen `RED_SEEDS`.
 - **Test the stop midway.** A brain at batch 64 gives a VOID row, not "not solved", and writes no birth row.
 
+**DATED 2026-12-28 (reviewer C).** The text above says both "more than 64" and "64 or more". The stricter holds: a plan that could need 64
+batches or more is refused before the first teaching. The code (PR 221, `G9Arm.check_batches`) does that.
+
 Nothing else needs the block: the reader's fixture check (9000-9099 and 9900-9999) and the seed checks of G3, G5 and G10 stay as they are. The random-column arm's own check already takes a block by name.
 
 **A test can only use an exposed seed.** The tests in 5 use grid seeds that are not on the clean list and so are never claimed for a run: 672000, and for the test of two neighbours 674944 and 675008.

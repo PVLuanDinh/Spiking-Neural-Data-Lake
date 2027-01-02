@@ -22,8 +22,8 @@ An instrument, not a mechanism. Three pieces, each owed by the lifting amendment
     arms are `instruments/g9_arms.py` (prereg section 6 item 1, partly).
 
 Seeds: no seed is read before the campaign pre-registration carries it (the retention note). This
-driver accepts two nondeciding fixture seeds (`SEEDS`): make_brain's default 0 and 9900 from
-`growth_campaign.RED_SEEDS` (the real arms need a seed in G3's block); the freeze adds its blocks
+driver accepts three nondeciding seeds and the screen's eight (`SEEDS`): make_brain's default 0, 9900 from
+`growth_campaign.RED_SEEDS` and 672000, G9's own block's test seed; the freeze adds its seeds
 by a dated line, never here by hand.
 
 Bare invocation is the self-check: a born pool passes the width row, the same pool after one real join
@@ -34,11 +34,14 @@ half of `run_row` (scratch NORD_HOME, armed live-home guard; never the live lake
 
 import argparse
 import contextlib
+import errno
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
+import tempfile
 import time
 from unittest import mock
 
@@ -46,8 +49,19 @@ BORN_N = 256  # the joins-off pilot pool (amendment section 4: "born 256 pool")
 SEEDS = {
     0: "make_brain's nondeciding fixture default; no campaign seed before the freeze",
     9900: "first of growth_campaign.RED_SEEDS (9900-9999, constructed reds and fixtures, never "
-    "confirmatory), inside R1.9 C4's 9000-9999: the real arms (instruments/g9_arms) pose on the "
-    "canonical adapter, which refuses seeds outside G3's block",
+    "confirmatory): the real arms (instruments/g9_arms) pose on the canonical adapter, which "
+    "takes G3's block by default and G9's own (`growth_loop.G9_BLOCK`) by name",
+    672000: "tests only: first number of G9's block, not on its clean list, never claimed for a run. "
+    "It is no fixture seed to the arms, so their checks for a counted seed apply",
+    **dict.fromkeys(
+        (672064, 672192, 672256, 672320, 672448, 672512, 672576, 672640),
+        "G9's screen (sign-off text r9, S5 and S9): exposed once, uncounted, only through g9_screen",
+    ),
+    **dict.fromkeys(
+        (672704, 672768, 672832, 672896, 673024, 673088, 673152, 673216, 673280)
+        + (673344, 673408, 673472, 673536, 673600, 673664, 673728, 673792),
+        "G9's pilot (sign-off text r9, S7 and S9): spends no alpha, only through g9_pilot",
+    ),
 }
 ROW_PREFIX = "G9 ERET "
 MODULE = "snn_data_lake.instruments.g9_recut_run"
@@ -67,6 +81,34 @@ class G9RunRefused(ValueError):
     """A G9 re-cut row refused by name (the message starts with the name)."""
 
 
+class G9StoppedOutside(RuntimeError):
+    """The machine stopped this row, so it says nothing about the seed (reviewer F, 2026-12-28)."""
+
+
+def _stopped_outside(code, stderr):
+    """What outside stop ended a child process, or None. A crash (signal 6 or 11) is its own failure."""
+    if code in (-1, -2, -9, -15):
+        return f"signal {-code}"
+    last = (stderr.strip().splitlines() or [""])[-1]
+    if re.match(r"[\w.]*MemoryError\b", last):
+        return "out of memory"
+    return "disk full" if last.startswith("OSError: [Errno 28]") else None
+
+
+def _disk_full(folder):
+    """True when 16 MiB more can't be written there: the brain's saves report a failure, not its cause."""
+    try:
+        with tempfile.TemporaryFile(dir=folder) as f:
+            f.write(bytes(16 << 20))
+            f.flush()
+            os.fsync(f.fileno())
+    except OSError as e:
+        if e.errno != errno.ENOSPC:
+            raise
+        return True
+    return False
+
+
 def pool_width_row(pool):
     """Amendment section 3: the pilot row's pool record; refuses `G9_POOL_WIDTH_CHANGED` unless the
     pool is the born-256 pool with no join."""
@@ -78,10 +120,17 @@ def pool_width_row(pool):
     return row
 
 
+def _inputs(pool):
+    """crc32 of the pool's input rows, which `params_fingerprint` leaves out (reviewer C, 2026-12-28)."""
+    from snn_data_lake.reservoir.recurrent_pool import _crc_arrays
+
+    return None if pool.w_in is None else _crc_arrays({"w_in": pool.w_in})
+
+
 def pool_binding(brain):
-    """What E-RET's fresh process must match: the saved pool's size and params fingerprint."""
+    """What E-RET's fresh process must match: the saved pool's size, params fingerprint and inputs."""
     pool = brain.reservoir
-    return {"n": int(pool.n), "params": int(pool.params_fingerprint())}
+    return {"n": int(pool.n), "params": int(pool.params_fingerprint()), "inputs": _inputs(pool)}
 
 
 def eret_pool_void(saved, brain):
@@ -103,10 +152,10 @@ def _plain(obj):
 
 def learning_digest(brain):
     """sha256 of every posed reader's `state_mark` (its learner, solved stamp and return-port
-    weights), the chat learner's weights and the reservoir's size and params: what a teaching read
+    weights), the chat learner's weights and the reservoir's size, params and inputs: what a teaching read
     would move (a read's own counters, clock and port context are not in it)."""
     state = {
-        "reservoir": [int(brain.reservoir.n), int(brain.reservoir.params_fingerprint())],
+        "reservoir": list(pool_binding(brain).values()),
         "chat": brain.brain._ixn.weights(),
         "posed": {pid: a.reader.state_mark() for pid, a in sorted(brain._g9_actors.items())},
     }
@@ -386,7 +435,7 @@ def state_binding(brain):
     pools = {}
     for pid, actor in sorted(brain._g9_actors.items()):
         pool = actor.reader.drive._pool
-        pools[pid] = [int(pool.n), int(pool.n0), int(pool.params_fingerprint())]
+        pools[pid] = [int(pool.n), int(pool.n0), int(pool.params_fingerprint()), _inputs(pool)]
     return {"learning": learning_digest(brain), "actor_pools": pools}
 
 
@@ -410,6 +459,7 @@ def run_row(order, arm, *, seed=0, timeout=1200, twins=()):
     saved binding, the fresh process's VOID reason (or None) and its reads, first problem first.
     `twins`: read-only controls of A0 (A9, A0-shuf), read last from the same saved brain (`twin_reads`)."""
     from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.growth.growth_loop import G9_BLOCK
     from snn_data_lake.instruments.g9_arms import CONTROL_MODULES
     from snn_data_lake.instruments.growth_confirm import return_signals
     from snn_data_lake.substrate import home
@@ -427,6 +477,8 @@ def run_row(order, arm, *, seed=0, timeout=1200, twins=()):
         brain = make_brain(seed=seed, persist=True)
         try:
             widths = [pool_width_row(brain.reservoir)]
+            if seed >= G9_BLOCK[0]:  # its seeds hold a limited count of batches
+                arm.check_batches(brain, order)
             for pid in order:
                 arm.teach(brain, pid)
                 arm.sleep(brain)
@@ -435,6 +487,10 @@ def run_row(order, arm, *, seed=0, timeout=1200, twins=()):
                 for actor in brain._g9_actors.values():
                     pool_width_row(actor.reader.drive._pool)
             saved = {**pool_binding(brain), **state_binding(brain)}
+        except Exception as e:
+            if _disk_full(private):
+                raise G9StoppedOutside(f"disk full: {type(e).__name__}: {e}") from e
+            raise
         finally:
             brain.close()
         env = dict(os.environ, NORD_HOME=str(private), NORD_PERSIST="1", SNDL_LIVE_HOME_GUARD="1")
@@ -453,7 +509,12 @@ def run_row(order, arm, *, seed=0, timeout=1200, twins=()):
                 child, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout
             )
         except subprocess.TimeoutExpired as e:
+            # the seed's own failure: a read takes seconds, and no one can say from here why it hung
             raise G9RunRefused(f"G9_FRESH_READ_FAILED: timeout after {timeout} s") from e
+        full = _disk_full(private)
+    why = "disk full" if full else _stopped_outside(done.returncode, done.stderr.decode())
+    if why is not None:
+        raise G9StoppedOutside(f"{why}: the fresh process ended with rc {done.returncode}")
     lines = [ln for ln in done.stdout.decode().splitlines() if ln.startswith(ROW_PREFIX)]
     if done.returncode != 0 or len(lines) != 1:
         raise G9RunRefused(
@@ -492,7 +553,7 @@ def fresh_read(order, seed, saved, silence=None, control=None, twins=()):
     try:
         width = pool_width_row(brain.reservoir)
         void = None if brain._r2_fault is None else f"E_RET_VOID_R2: {brain._r2_fault}"
-        void = void or eret_pool_void({k: saved[k] for k in ("n", "params")}, brain)
+        void = void or eret_pool_void({k: saved[k] for k in ("n", "params", "inputs")}, brain)
         if void is None:
             booted = state_binding(brain)
             if booted != {k: saved[k] for k in booted}:

@@ -6,7 +6,7 @@ Constructed arms on make_brain's nondeciding fixture seed 0; no campaign seed is
 import pytest
 import test_module_home_isolation
 from test_g9_posed_actor import _bind, _episode, _teach
-from test_r2_replay_hydration import _private_brain
+from test_r2_replay_hydration import _close_for_restart, _private_brain
 
 _post_test_homes = test_module_home_isolation.post_test_homes
 
@@ -72,6 +72,40 @@ def test_a_fresh_pool_never_passes_the_pool_check():
         assert eret_pool_void(pool_binding(brain), brain).startswith("E_RET_VOID_POOL")
 
 
+@pytest.mark.pool  # restarts a real brain
+@pytest.mark.parametrize("change", ["one value", "two rows exchanged"])
+def test_an_input_row_changed_across_a_restart_voids_the_read(change):
+    """Reviewer C, 2026-12-28: `params_fingerprint` leaves the input rows out."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.instruments import g9_recut_run as g9
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        g9._save(brain)
+        saved, bound = g9.pool_binding(brain), g9.state_binding(brain)
+        _close_for_restart(brain)
+        again = make_brain(seed=0, persist=True)
+        try:
+            assert g9.eret_pool_void(saved, again) is None and g9.state_binding(again) == bound
+            pools = again.reservoir, *(a.reader.drive._pool for a in again._g9_actors.values())
+            for pool in pools:
+                before, rows = pool.w_in, pool.w_in.copy()
+                if change == "one value":
+                    rows[3, 0] += 1.0
+                else:
+                    rows[[3, 4]] = rows[[4, 3]]
+                assert (rows != before).any()
+                pool.w_in = rows
+                assert g9.state_binding(again) != bound
+                if pool is again.reservoir:
+                    assert g9.eret_pool_void(saved, again).startswith("E_RET_VOID_POOL")
+                pool.w_in = before
+            assert g9.state_binding(again) == bound
+        finally:
+            again.close()
+
+
 def test_unregistered_seed_and_bad_order_refuse_before_any_brain():
     from snn_data_lake.instruments.g9_recut_run import G9RunRefused, run_row
 
@@ -116,6 +150,74 @@ def test_run_row_voids_a_fresh_pool_that_differs_from_the_saved_one(monkeypatch)
     monkeypatch.setattr(g9, "pool_binding", lambda b: {**real(b), "params": real(b)["params"] ^ 1})
     row = g9.run_row(("ii.xor",), _Arm())
     assert row["void"].startswith("E_RET_VOID_POOL") and row["reads"] is None
+
+
+def _child_ends(monkeypatch, code, stderr=b""):
+    """The fresh process ends with `code`; everything before it is real."""
+    from snn_data_lake.instruments import g9_recut_run as g9
+
+    real = g9.subprocess.run
+
+    def run(command, **k):
+        if "--read" not in command:
+            return real(command, **k)
+        return g9.subprocess.CompletedProcess(command, code, b"", stderr)
+
+    monkeypatch.setattr(g9.subprocess, "run", run)
+    return g9
+
+
+@pytest.mark.parametrize(
+    "code, stderr, why",
+    [
+        (-9, b"", "signal 9"),
+        (-15, b"", "signal 15"),
+        (1, b"Traceback\nMemoryError\n", "out of memory"),
+        (1, b"numpy._core._exceptions._ArrayMemoryError: Unable to allocate\n", "out of memory"),
+        (1, b"OSError: [Errno 28] No space left on device\n", "disk full"),
+    ],
+)
+def test_a_fresh_process_stopped_from_outside_is_no_result(monkeypatch, code, stderr, why):
+    """Reviewer F, 2026-12-28: it says nothing about the seed, so it is no refusal by name."""
+    g9 = _child_ends(monkeypatch, code, stderr)
+    with pytest.raises(g9.G9StoppedOutside, match=f"^{why}"):
+        g9.run_row(("ii.xor",), _Arm())
+    assert not issubclass(g9.G9StoppedOutside, ValueError)
+
+
+@pytest.mark.parametrize("code, stderr", [(-11, b""), (-6, b""), (1, b"ValueError: MemoryError\n")])
+def test_a_fresh_process_that_crashed_is_the_seeds_own_failure(monkeypatch, code, stderr):
+    g9 = _child_ends(monkeypatch, code, stderr)
+    with pytest.raises(g9.G9RunRefused, match="^G9_FRESH_READ_FAILED"):
+        g9.run_row(("ii.xor",), _Arm())
+
+
+def test_a_save_that_failed_on_a_full_disk_was_stopped_from_outside(monkeypatch):
+    from snn_data_lake.instruments import g9_recut_run as g9
+
+    def unsaved(brain):
+        raise g9.G9RunRefused("G9_SAVE_FAILED: planted")
+
+    monkeypatch.setattr(g9, "_save", unsaved)
+    with pytest.raises(g9.G9RunRefused, match="^G9_SAVE_FAILED"):
+        g9.run_row(("ii.xor",), _Arm())
+    monkeypatch.setattr(g9, "_disk_full", lambda folder: True)
+    with pytest.raises(g9.G9StoppedOutside, match="^disk full"):
+        g9.run_row(("ii.xor",), _Arm())
+
+
+def test_the_disk_probe_writes_and_leaves_nothing(tmp_path, monkeypatch):
+    import errno
+
+    from snn_data_lake.instruments import g9_recut_run as g9
+
+    assert g9._disk_full(tmp_path) is False and not list(tmp_path.glob("*probe*"))
+
+    def full(fd):
+        raise OSError(errno.ENOSPC, "planted")
+
+    monkeypatch.setattr(g9.os, "fsync", full)
+    assert g9._disk_full(tmp_path) is True
 
 
 def test_run_row_refuses_a_join_at_sleep():
