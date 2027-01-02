@@ -2882,3 +2882,12 @@ stop-at-8 deviation, pooled (c) margin and its false cells, NEUTER/RESET base ra
 learning trace, two dw solutions per projection), all folded above. Evidence lens: SIGNED WITH CHANGES (re-ran
 `read_cq_ctl` = READ.json; code sha at 91cfa64a = 76be1009 on header and all 8 seeds; screen = CQ_CTL_SCREENED; 9566
 never ran; every MET clause non-vacuous on all 32 arm-seeds; one wording fix on the dw sentence), folded above.
+
+**Dated line 2027-01-01 (reviewers A and B): PART E IS WITHDRAWN AS A REGISTRATION, NEVER RUN.** No Part E code, pilot or seed exists; 11600-11607 were never spent. It waits on the
+G9 engine and on G9's drift measure (E.8), and neither will exist by its date, 2027-02-28. This is no verdict: whether a readout that reads
+relations keeps its score over sleep, restart and drift stays OPEN. It was asked for by Luan (2026-10-25 and 2026-10-27) and may be asked again only
+by a new plan with its own sample-size section, written for the readers posed problems use by then. Part E may not be run as it stands.
+What did run stays as recorded. Before the P1 amendment (2026-10-24): Parts A and B. After it, each with a fixed 8 or 11 seeds: D1's confirmation (planned 2026-10-10,
+run 2026-12-15, ended NOT MET; its amendments and result are only on the branch of draft PR 25, which stays unmerged) and the D2 blocks of 2026-12-15 in this file (D2-PC',
+D2-CQ, D2-CQ-CTL). No power calculation for these blocks is in this file: they are NOT SIZED, and this line gives them no sample-size section after the fact.
+**This file is closed: nothing new is registered in it.** Part C was never run. Any later part, Part C included, needs a file of its own with its own sample-size section.

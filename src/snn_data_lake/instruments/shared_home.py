@@ -82,7 +82,10 @@ def mark(ledger):
 
 def mark_memory(ledger):
     """G3 amendment (q): a memory problem, ii.xor or c1d on `ledger` opens at the first budget, whatever was
-    solved before it, and draws once. The marker's one writer. No live caller; goes by 2027-02-28."""
+    solved before it, and draws once. The marker's one writer. No live caller. Kept to
+    2027-04-30 (A+B, 2027-01-01): the counted run of 2026-12-29 passed and the next one, in the engine with a shuffled
+    twin, needs them; by then in a signed run, or in a signed plan with a start date in it, or deleted. Goes earlier,
+    in the next batch after 2027-02-14, if that day's plan has no memory problem beside a solved one."""
     _refuse_mark(ledger)
     ledger.mark_flat_memory()
 
@@ -1060,9 +1063,9 @@ def night_practice(
     Throwaway homes only: `mark` and the pose refuse the live one. `piece`: how many lessons or exam texts
     a tick of the night practises before the brain goes on living (`Pieces`); None = the whole problem.
     `picker`: a `curiosity_pick.Picker` names the next problem once no started one is open, or none; the list
-    is then one whose lessons arrive over time. None = the list's order (P3: owner the architecture thread, gone by
-    2027-02-28 unless a list run uses it). `relearn`: a night that finds refused problems teaches one of them its
-    saved lessons again (`Brain.relearn_posed`) and does nothing else (P3: off; gone by 2027-02-28 with it).
+    is then one whose lessons arrive over time. None = the list's order (P3: owner the architecture thread, ends with
+    `curiosity_pick`, dormancy_gate.py). `relearn`: a night that finds refused problems teaches one of them its
+    saved lessons again (`Brain.relearn_posed`) and does nothing else (P3: off; gone by 2027-05-31 unless A and B keep it).
     One that can't be, or fails its check, is no fault: `state()` names it, and the next night takes the next one.
     `combine`: a problem that two solved ones explain gets a group that hears their answers (`combined_skill`),
     before anything is grown for it. `hidden`, with `combine`: a problem that no old answer explains, but two simple
@@ -1071,8 +1074,8 @@ def night_practice(
     problem first gets its own offer of the solved problems' sets (`offer_sets_to`). `own`: the problems whose rule the
     owner said (`readout/own_lessons.py`) go before the listed ones that nobody has begun, each once all its texts
     have an answer. `seals`: before anything new, the night asks old problems whose recipe changed again
-    (`ask_old_answers`; P3: off, owner the thread "Connect all built engine parts", gone by 2027-02-28 unless a list
-    run uses it)."""
+    (`ask_old_answers`; P3: off, owner the thread "Connect all built engine parts"; no live night without it; planted
+    run done 2027-01-01 (one seed, one kind of damage); decided on 2027-05-31 with `night_practice`)."""
     from snn_data_lake.engine.brain import RELEARN_STATE
     from snn_data_lake.instruments import combined_skill, curiosity_pick, hidden_step
     from snn_data_lake.readout import own_lessons

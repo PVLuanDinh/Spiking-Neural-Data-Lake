@@ -241,7 +241,9 @@ ALL_KINDS = SAFE_KINDS + OPTIN_KINDS
 #: G3 memory units (docs/handoff/g3-memory-units-1228/DESIGN-1228.md, A+B 2026-12-28): the cells a grown unit
 #: may name (`GrownUnit.cell`), each class at its own defaults. A kind's partner is the same cell with its
 #: memory cut: beta 0 for alif (which is lif exactly), self-weight 0, the apical input disconnected.
-#: P3 DISPOSITION: no live caller; expires 2027-02-28, then deleted unless a counted run keeps them.
+#: P3 DISPOSITION: no live caller. Kept to 2027-04-30 (A+B, 2027-01-01): the counted run of 2026-12-29 passed and the next one,
+#: in the engine with a shuffled twin, needs them; by then in a signed run, or in a signed plan with a start date
+#: in it, or deleted.
 MEMORY_KINDS = {
     "alif": ALIFNeuron,
     "lif": LIFNeuron,

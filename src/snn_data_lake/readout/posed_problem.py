@@ -126,16 +126,20 @@ QUIET_OPS = ("rest",)
 #: CORRECTION RULE, item step (plan row G5, dated 2026-12-11; docs/handoff/g5-correction-1228/DESIGN-1228.md): a
 #: teacher gives one saved text of a solved problem a new answer. `correct` is the supersede row (only the reader's
 #: own weights move, by its own lesson step); `correct_held` is a correction the trial refused, kept in the journal.
-#: P3 DISPOSITION (2026-12-28): no live caller (CORRECT_LIVE); expires 2027-02-28.
+#: P3 DISPOSITION (2026-12-28): one caller, readout/corrections.py (the owner's line in chat or at the PC); off on the
+#: live home (CORRECT_LIVE) until Luan's own yes. Expires 2027-05-31 (was 2027-02-28; A+B 2027-01-01: the last
+#: renewal; what is owed before live use is done by 2027-04-30; Luan is asked before it goes).
 CORRECT_OPS = ("correct", "correct_held")
 #: the rule step (docs/handoff/rule-correction-1228/DESIGN-1228-r2.md): the teacher names a case by words, and every
 #: saved text of it gets the new answer in one row. Same expiry, same lock.
 RULE_OPS = ("correct_rule", "correct_rule_held", "correct_rule_undo")
 #: LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1229-r7.md): a problem whose saved reader was refused at a restart was
 #: taught its journaled lessons again (`relearn`), or tried and failed its check (`relearn_failed`). Records, not
-#: recipes: boot never repeats the lessons. P3 DISPOSITION (2026-12-28): no live caller (RELEARN_LIVE); expires 2027-02-28.
+#: recipes: boot never repeats the lessons. P3 DISPOSITION (2027-01-01, A + B): no live caller (RELEARN_LIVE); expires
+#: 2027-05-31 (was 2027-02-28). The five items owed before live use (DESIGN-1229-r7 section 7 and its reviews) are done
+#: by 2027-03-31, or A and B decide then; if `night_practice` goes, A and B look at this part by itself.
 #: `aside` (docs/handoff/set-aside-1229/DESIGN-1229-r3.md): the owner said that a lost problem no longer holds up new
-#: ones (`Brain.set_aside`). No live caller either (ASIDE_LIVE); same expiry.
+#: ones (`Brain.set_aside`). No live caller either (ASIDE_LIVE); expires 2027-05-31 with `Brain.set_aside`.
 RELEARN_OPS = ("relearn", "relearn_failed", "aside")
 #: k of the plan row: a rule change rests on at least this many saved texts with the same old and new answer
 RULE_TEXTS = 3
@@ -154,10 +158,11 @@ RANK_RULE = "rank_code v1"
 #: R2 live widening (docs/handoff/R2-LIVE-WIDENING-DESIGN-DRAFT-1217.md r1, lenses A+B 2026-12-17): an
 #: open reader widens by one line per join, ranked in the block form (born block, joined block). HELD
 #: (READOUT-WIDENING-LAW-DESIGN-1205.md R7): while False no reader widens, and join_in_transaction
-#: keeps raising JoinWaits. Back with the reviewers on 2026-12-23, as this line asked (no P9e stage-1 adoption line):
-#: A and B keep the hold, to 2027-02-28. It lifts only by its own ruling, after (1) a named reader is adopted, (2) the
-#: boot replays join and leave rows, with the kill test, (3) there is a rule for open readers with a `reader_code`,
-#: and (4) Luan's yes to the first live join. If the adopted reader does not rank, the block form is retired.
+#: keeps raising JoinWaits. A and B renewed the hold on 2026-12-23 and on 2027-01-01, to 2027-05-31 with a fixed ending
+#: (docs/handoff/JOIN-TEST-BRAIN-DESIGN-1228.md section 11). It lifts only by its own ruling, after (1) a named reader
+#: is adopted, (2) the boot replays join and leave rows, with the kill test: met by PR 223, (3) there is a rule for open
+#: readers with a `reader_code`: built (R2-CODED-READER-WIDENING-1228.md), B's count not run, and (4) Luan's yes to the
+#: first live join. If the adopted reader does not rank, the block form is retired.
 R2_LIVE = False
 #: the rank rule a learner holding a joined line is stamped with (one-way: a v5 carrier)
 BLOCK_RULE = "block_rank v1"
@@ -167,28 +172,28 @@ OWNER_SCHEMA_V5 = "g9.part_d.owner.v5"
 #: R0-1215.md): a bind factory carrying `reader_code` = this reads through readout.event_code's E.S1 learner;
 #: an actor without it keeps the incumbent rank reader. One-way (the bind row is the record); plain actors, and
 #: the pairs.v1 group below (event.v1/raw alone: it has no unit credit and no out vote, which read the rank code).
+#: P2, OPEN (A + B, 2027-01-01): three readers do one job here: the plain rank reader (no `reader_code`), event.v1/raw
+#: and event.v3/vrls160. A and B decide it by name at the first of: G9's and G10's counted reads are both closed;
+#: 2027-05-31. Then one stays, or more than one with a named job each. vrls160 doesn't cover raw today: it refuses the
+#: bind that growth uses, and new texts didn't follow a corrected rule on it (RULE_READER). Owner: the T131 thread.
 READER_CODE_EVENT = "event.v1/raw"
-#: the order-carrying code (POSED-ORDER-CODE-DESIGN-R0-1215.md r1): ticks per read by code
-READER_CODE_TICKS = "event.v2/ticks2"
 #: the online ridge read (ONLINE-RIDGE-READ-R1-DESIGN-1221.md r1): the pool's membrane v after the last turn;
 #: started at P = I/160 (VRLS160-DESIGN-1226.md). The start before it was named event.v3/vrls and is refused
 READER_CODE_VRLS = "event.v3/vrls160"
 #: the longest event on which the slow quarter was read without harm (one turn is one step; PR 311)
 SLOW_QUARTER_TURNS = 80
-READER_CODES = {
-    READER_CODE_EVENT: 1,
-    READER_CODE_TICKS: 2,
-    READER_CODE_VRLS: 1,
-}
+READER_CODES = (READER_CODE_EVENT, READER_CODE_VRLS)
+#: deleted codes, each with its note in docs/handoff/readout-encoding/: TICKS2-OUT-0101.md, TICKS4-OUT-1229.md
+READER_CODES_GONE = ("event.v2/ticks2", "event.v2/ticks4")
 
 
 def _known_codes(code):
-    """The refusal's list of reader codes, and the one it got. ticks4 was deleted on 2026-12-29
-    (docs/handoff/readout-encoding/TICKS4-OUT-1229.md); only the build that saved such a home gives its answers back."""
+    """The refusal's list of reader codes, and the one it got. Only the build that saved a home with a deleted
+    code gives its answers back."""
     gone = (
         " (deleted; open this home with the build that saved it: its lessons stay in its journal)"
     )
-    return f"only {sorted(READER_CODES)}, got {code}{gone if code == 'event.v2/ticks4' else ''}"
+    return f"only {sorted(READER_CODES)}, got {code}{gone if code in READER_CODES_GONE else ''}"
 
 
 def is_compose(problem_id):
@@ -223,15 +228,14 @@ def _reader_learner(labels, seed, code):
     if code is None:
         return cells._learner(labels, cells.PD_H, seed)
     _need(code in READER_CODES, f"reader_code: {_known_codes(code)}")
-    from snn_data_lake.readout.event_code import EventCodeLearner, TickCodeLearner
+    from snn_data_lake.readout.event_code import EventCodeLearner
     from snn_data_lake.readout.online_ridge import VrlsLearner
 
     cls = {
         READER_CODE_EVENT: EventCodeLearner,
-        READER_CODE_TICKS: TickCodeLearner,
         READER_CODE_VRLS: VrlsLearner,
     }[code]
-    return cls(list(labels), cells.PD_H * READER_CODES[code], seed=seed)
+    return cls(list(labels), cells.PD_H, seed=seed)
 
 
 #: the `trial` of a retire on an UNSOLVED owner (retire guard, C+D 2026-12-05 20:56Z): the retire is
@@ -615,7 +619,7 @@ def behaviour_digest(reader):
 
     Two limits, disclosed. The host list carries no numpy or libm version, so a library upgrade
     that moves one float gives a false G9_BEHAVIOUR_CHANGED (fails closed). The twin is built at
-    PD_H (PD_H x K for an order code, by `_reader_learner`): once the learner is built wider or the reader's form changes, every save goes UNBOUND
+    PD_H: once the learner is built wider or the reader's form changes, every save goes UNBOUND
     and every restore raises G9_PROBE_RAISED until this probe is rebuilt (readout encoding row)."""
     import random
 
@@ -623,7 +627,6 @@ def behaviour_digest(reader):
     from snn_data_lake.readout.part_d import PD_OUTCOME
 
     twin = _reader_learner(reader.labels, reader.seed, getattr(reader, "code", None))
-    # PD_H for every one-tick reader (the draws are unchanged); PD_H x K for the order code
     width, k = twin.n_in, 0
     if hasattr(reader.learner, "born"):  # R2 live widening r1: the twin takes the block form too
         from snn_data_lake.readout.block_rank import adopt_block_rank, widen_learner
@@ -791,15 +794,13 @@ class OwnedPartDReader:
             "t_post": float(self.learner.t_post),
             "rule": BLOCK_RULE if joined and self.code is None else rule,
         }
-        if self.ticks > 1:  # order code: the born width per tick and the tick count
-            stamp["ticks"] = self.ticks
         return {**stamp, "digest": _stamp_digest(stamp)}
 
     def widen_for_join(self, unit_id, owner, *, dry=False):
         """R2 live widening r1 (HELD while R2_LIVE is False): unit `unit_id`, grown by problem
         `owner`, joined the pool. An open learner takes one line for it in the block form (born
         lines ranked among born, joined among joined), so no old drive moves for any value of the
-        new line (red W-R5). A coded reader ranks nothing and takes one zero line per tick
+        new line (red W-R5). A coded reader ranks nothing and takes one zero line
         (R2-CODED-READER-WIDENING-1228.md). A solved learner keeps its line set (R1): False. A problem's learner
         takes no line for its own units (R3): recorded in `masked`, False. True when a line was
         added. `dry=True` (build review A1/B1): every refusal, no change; the join site runs it on
@@ -835,7 +836,7 @@ class OwnedPartDReader:
         if owner == self.problem_id:
             self.masked.append(unit_id)
             return False
-        widen_learner(lr, self.ticks)
+        widen_learner(lr, 1)
         self.joined.append([unit_id, "live"])
         return True
 
@@ -907,25 +908,9 @@ class OwnedPartDReader:
         return hashlib.sha256(blob.encode()).hexdigest()
 
     @property
-    def ticks(self):
-        """Per-tick masks one read gives this learner: 1, or the order code's K."""
-        return 1 if self.code is None else READER_CODES[self.code]
-
-    @property
     def born(self):
-        """The pool lines one tick gives this learner: the block form's `born`, else its n_in for
-        every one-tick code."""
-        width = getattr(self.learner, "born", self.learner.n_in)
-        _need(width % self.ticks == 0, "the order code's width is born x ticks")
-        return width // self.ticks
-
-    def tick_lines(self, ticks):
-        """The order code's read: each tick's features cut to the born lines (as `lines`), then
-        concatenated in tick order; then each joined unit's ticks, in join order."""
-        _need(len(ticks) == self.ticks, "the order code reads exactly its own tick count")
-        n, cut = self.born, [self.lines(t) for t in ticks]
-        born = [v for row in cut for v in row[:n]]
-        return born + [row[j] for j in range(n, len(cut[0])) for row in cut]
+        """The pool lines this learner was born with: the block form's `born`, else its n_in."""
+        return getattr(self.learner, "born", self.learner.n_in)
 
     def lines(self, features):
         """`features` (one value per pool unit) cut to this learner's line set. A pool wider than
@@ -1137,7 +1122,7 @@ class OwnedPartDReader:
         if v5:  # the block form, as wide as it was saved, before its weights are restored
             _need(lines["born"] == staged.born, "READOUT_LINE_MAP_MISMATCH: born width")
             if lines["joined"]:
-                widen_learner(staged.learner, len(lines["joined"]) * staged.ticks)
+                widen_learner(staged.learner, len(lines["joined"]))
             staged.joined = copy.deepcopy(lines["joined"])
             staged.masked = list(lines["masked"])
         staged.learner._restore_snapshot(saved["learner"])
@@ -1233,9 +1218,7 @@ class OwnedPartDReader:
             # as rebuilt, with the same digest, read time and rank rule.
             _need(
                 type(solved) is dict
-                and set(solved)
-                == {"born", "joined", "t_post", "rule", "digest"}
-                | ({"ticks"} if staged.ticks > 1 else set())  # order code: line_stamp's own key
+                and set(solved) == {"born", "joined", "t_post", "rule", "digest"}
                 and solved["digest"]
                 == _stamp_digest({k: solved[k] for k in solved if k != "digest"})
                 and solved == staged.line_stamp(),
@@ -2737,20 +2720,11 @@ def held_out_check(brain, problem_id, stored, known_keys=()):
     return HELD_OUT_HELD if compare_held_out(stored, now, known_keys) else HELD_OUT_MOVED
 
 
-#: `held_digest`'s form, written in front of it. Without it: a build before 2026-12-28, whose digest
-#: covered neither the units' pulse nor their scopes
+#: `held_digest`'s form, written in front of it. A stored digest without it is from a build before
+#: 2026-12-28 and covers neither the units' pulse nor their scopes; no build since batch 33 computes
+#: that form. Never compare a stored digest in another form with `==`: it can't say whether anything
+#: was lost since. Ask the problem again and store a new one
 HELD_DIGEST_V = "v2:"
-
-
-def held_digest_check(actor, stored):
-    """Judge a stored `held_digest` against `actor` now: held, moved or unread. An older seal can't
-    say whether a pulse or a scope was lost since, so at best it is unread, never held: ask the
-    problem again and store a new seal. A form this build doesn't know is unread too."""
-    if stored.startswith(HELD_DIGEST_V):
-        return HELD_OUT_HELD if stored == actor.held_digest() else HELD_OUT_MOVED
-    if ":" not in stored and stored != actor.held_digest(old=True):
-        return HELD_OUT_MOVED
-    return HELD_OUT_UNREAD
 
 
 #: What a saved answer's read runs through besides `_source_receipt`'s files: the words' code, the lessons and
@@ -4290,36 +4264,20 @@ class PosedActor:
             # row join_fed_unit gives every other feed (growable.grow_rows)
             feed += [0.0] * (pool.n - len(feed))
 
-            def read(
-                p, text=text, feed=feed, phi=phi, lesson=lesson
-            ):  # the one feed into Q's features (G10 R-FEED)
-                def fed():
-                    return cells.pool_features(p, text, feed=feed).tolist()
+            def fed(text=text, feed=feed):  # the one feed into Q's features (G10 R-FEED)
+                return cells.pool_features(pool, text, feed=feed).tolist()
 
-                path = self._path()
-                if path is None:
-                    return fed()
-                return path.pool_read(self.factory, fed, p, feed, phi, text, lesson)
-
-            raw = read(pool)
+            path = self._path()
+            raw = (
+                fed()
+                if path is None
+                else path.pool_read(self.factory, fed, pool, feed, phi, text, lesson)
+            )
             # vrls r1: the reader's percept is the membrane v after this turn's read (G5 need 1)
             if self.reader.code == READER_CODE_VRLS:
                 raw = pool.v.tolist()
-            features = self.reader.lines(raw) if self.reader.ticks == 1 else None
-        if self.reader.ticks > 1 and turns:  # order code r1: the last turn's later ticks
-            features = self.reader.tick_lines([raw, *self._scratch_ticks(pool, read)])
+            features = self.reader.lines(raw)
         return features, ranks, crossing
-
-    def _scratch_ticks(self, pool, read):
-        """Order code r1 (lenses C+D): ticks 2..K of the last turn, `read` (the last turn's own
-        pool read, same input and feed) on a scratch COPY of the fork; the fork itself advances
-        exactly as for any reader."""
-        _need(pool.t_in == 1, "ORDER_CODE_T_IN: a tick is one pool step only at T_in 1")
-        scratch = copy.deepcopy(pool)
-        _need(
-            scratch.observer is None, "ORDER_CODE_OBSERVER: a pool observer would see scratch ticks"
-        )
-        return [read(scratch) for _ in range(self.reader.ticks - 1)]
 
     def routing_record(self, capture, read):
         """G10 E5.10 (routing-record design r1): which grown units scored read `read` (the served
@@ -5233,12 +5191,11 @@ class PosedActor:
                         fired.add(u.unit_id)
         return sorted(fired)
 
-    def held_digest(self, old=False):
+    def held_digest(self):
         """Posed solve snapshot (A+B 2026-12-06 02:53Z): a digest of everything a held read's answer
         depends on: the reader's state mark (learner weights, solved stamp, return-port weights),
         the units, the feed, how each unit is heard (its pulse and its scope), and the post-reset
-        fingerprint of a fork of THE reservoir (what `read_held` reads through). `old`: the form
-        without pulse and scope, only to read a seal written in it (`held_digest_check`). The held
+        fingerprint of a fork of THE reservoir (what `read_held` reads through). The held
         read's return context is not in it: it is always the reset (empty) context. `read_held`
         rolls everything back, so a held read leaves it unchanged."""
         pool = reservoir_fork(self.reader.reservoir_of())
@@ -5249,14 +5206,12 @@ class PosedActor:
             parts.append(self.out_stats)
         if self._path() is not None:  # a G9 path arm: the read's changed path
             parts.append(self.factory["path"])
-        if not old:  # by unit: a retired unit's number may stay in both, a rebuilt brain lacks it
-            pulse = self.population.equal_pulse
-            scopes = self.population.heard_lists(self.factory["problem_id"])
-            parts.append(
-                [[u.unit_id, u.unit_id in pulse, scopes.get(u.unit_id)] for u in self.units]
-            )
+        # by unit: a retired unit's number may stay in both, a rebuilt brain lacks it
+        pulse = self.population.equal_pulse
+        scopes = self.population.heard_lists(self.factory["problem_id"])
+        parts.append([[u.unit_id, u.unit_id in pulse, scopes.get(u.unit_id)] for u in self.units])
         blob = json.dumps(parts, sort_keys=True)
-        return ("" if old else HELD_DIGEST_V) + hashlib.sha256(blob.encode()).hexdigest()
+        return HELD_DIGEST_V + hashlib.sha256(blob.encode()).hexdigest()
 
     def held_output(self, episodes, parts_list=None):
         """held_out.v1 items: per episode, the held read's answer and every label's drive on that read

@@ -59,6 +59,15 @@ ARM_LABELS = {
 ARM_LABELS.update(
     {n: arm_config.command_for(n, arm_config.DEFAULT_STEP_DEG) for n in arm_config.ROTATABLE}
 )
+#: a person who types one of these words stops the arm, whatever else the line says
+STOP_WORDS = {"stop", "halt", "freeze", "abort", "estop", "emergency"}
+
+
+def has_stop_word(text):
+    """True for "stop," and "EMERGENCY_STOP", not for "nonstop"."""
+    return bool(STOP_WORDS & set(_re.findall("[a-z]+", text.lower())))
+
+
 # English keyword cues -> intent label (first hit wins; safety cues checked first).
 _CUES = [
     (("stop", "halt", "freeze", "emergency", "abort"), "stop"),

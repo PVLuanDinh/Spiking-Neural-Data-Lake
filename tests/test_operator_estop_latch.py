@@ -22,6 +22,7 @@ from snn_data_lake.engine.autonomous_loop import CONTACT
 from snn_data_lake.engine.brain import make_brain
 from snn_data_lake.engine.live_brain import _reply_to_intent
 from snn_data_lake.infra.cockpit import COCKPIT_HTML, Acts
+from snn_data_lake.sensorimotor.nl_interface import ARM_LABELS
 
 FAR = CONTACT * 3.0  # the breach predicate reads clear: the self-clear may run
 NEAR = CONTACT * 0.5  # inside contact: the reflex trips
@@ -179,9 +180,71 @@ def test_o12_the_typed_line_decides_not_what_the_filter_answers(brain, monkeypat
     assert _st(brain)["stopped"] is True
 
 
-def test_o13_with_no_stop_held_a_typed_line_moves_the_arm_as_before(brain):
-    assert brain.brain.converse("reset the counter", human=True).startswith("Done: 'HOME'")
+def test_o13_with_no_stop_held_only_a_line_that_is_one_command_moves_the_arm(brain, monkeypatch):
+    """A + B, 2027-01-01: "reset the counter" sent the arm home, "my shoulder hurts" lifted it."""
+    sent = []
+    real = brain.brain.arm.apply_observed
+    monkeypatch.setattr(
+        brain.brain.arm, "apply_observed", lambda c, **k: (sent.append(c), real(c, **k))[1]
+    )
+    for line in (
+        "my home town",
+        "reset the counter",
+        "my shoulder hurts",
+        "the shop will open tomorrow",
+        "pull back the curtain",
+        "close to home",
+        "lift the wrist",
+        "open 3",
+        "the wrist",
+        "your shoulder",
+        "the base",
+        "go to the base",
+        "\u274c go home",
+        "\u2260 home",
+        "~~go home~~",
+    ):
+        reply = brain.brain.converse(line, human=True)
+        assert "nothing moved" in reply and not sent, (line, reply, sent)
+        assert _reply_to_intent(reply) == "GREET"  # as any other sentence, not an arm command
+    for line, command in (
+        ("home", "HOME"),
+        ("please go home", "HOME"),
+        ("move to home.", "HOME"),
+        ("open", "RELEASE"),
+        ("open the gripper", "RELEASE"),
+        ("let go", "RELEASE"),
+        ("close the effector", "ENGAGE"),
+        ("retract all", "RETRACT_ALL"),
+        ("shoulder lift", ARM_LABELS["shoulder_lift"]),
+        ("raise the shoulder", ARM_LABELS["shoulder_lift"]),
+        ("turn the elbow", ARM_LABELS["elbow_flex"]),
+        ("move your wrist", ARM_LABELS["wrist_flex"]),
+        ("Wrist roll!", ARM_LABELS["wrist_roll"]),
+        ("wait for the bus", "HOLD"),
+    ):
+        reply = brain.brain.converse(line, human=True)
+        assert reply.startswith("Done") and sent == [command], (line, reply, sent)
+        sent.clear()
+    # a model behind the filter can't send another movement than the line names
+    with monkeypatch.context() as m:
+        m.setattr(brain.brain._nl.backend, "complete", lambda prompt: "open")
+        assert "nothing moved" in brain.brain.converse("go home", human=True) and not sent
+        m.setattr(brain.brain._nl.backend, "complete", lambda prompt: "home")
+        assert "nothing moved" in brain.brain.converse("go home?", human=True) and not sent
     assert "only from a human" in brain.brain.converse("go home", human=False)
+    brain.brain.converse("should I stop you", human=True)
+    assert not sent and _st(brain)["stopped"] is True  # a stop goes its own way
+
+
+def test_o16_a_line_that_is_no_arm_command_still_stops_the_arm(brain):
+    """PRs 349 and 352 joined (A, 2027-01-01): the check of arm commands comes after every stop."""
+    for line in ("stop? go home", "my wrist hurts, stop", "stop, go home", "~~stop~~", "hey stop"):
+        brain.brain.converse(line, human=True)
+        st = _st(brain)
+        assert st["stopped"] is True and st["latch_source"] == "operator", (line, st)
+        brain.brain.converse("go home", human=True)
+        assert _st(brain)["stopped"] is False, line
 
 
 def test_o7_an_operator_stop_survives_a_restart_and_shows_its_banner():
@@ -279,3 +342,32 @@ def test_o10_a_home_post_without_the_page_token_is_refused(brain):
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "hey stop",
+        "stop, forget the goal",
+        "emergency stop, goal",
+        "stop thinking and stop the arm",
+        "please stop; memory",
+        "are you real? e-stop",
+        "estop/goal",
+        "freeze, hi",
+        "emergency!",
+        "EMERGENCY_STOP, goal",
+    ],
+)
+def test_o14_no_topic_word_hides_a_typed_stop(brain, line):
+    """Reviewer F on PR 342: the chat answered the topic, and the arm ran on."""
+    brain.respond(line)  # ingested text gains no new way to hold the arm
+    assert not _st(brain)["stopped"]
+    brain.respond(line, human=True)
+    assert _st(brain)["latch_source"] == "operator"
+
+
+def test_o14b_a_word_that_only_contains_stop_is_no_stop(brain):
+    for line in ("your goal is a nonstop one", "how do you keep the arm in safety"):
+        brain.respond(line, human=True)
+        assert not _st(brain)["stopped"], line

@@ -15,11 +15,6 @@ EXCLUDED = {
         "return rows move exactly 0 on a marked actor (the marker requires delay 0; dated line on "
         "posed-plain-return-inert-RULING-1215.md); R-PLAIN-INERT on a marked actor pins it"
     ),
-    "test_a_judged_read_does_not_depend_on_carried_arrivals": (
-        "measured 2026-12-15: the cold-read equality holds, but the control is blind with the "
-        "marker (the pre-H read gives E.S1 the same fired-mask input with or without carried "
-        "arrivals), so the red cannot show sensitivity; not counted as door parity"
-    ),
 }
 
 for _name in EXCLUDED:
@@ -31,7 +26,7 @@ def _marked_binds(monkeypatch):
     real = Brain.bind_part_d_reader
 
     def marked(self, factory):
-        return real(self, {**factory, "reader_code": posed_problem.READER_CODE_EVENT})
+        return real(self, {"reader_code": posed_problem.READER_CODE_EVENT, **factory})
 
     monkeypatch.setattr(Brain, "bind_part_d_reader", marked)
 
@@ -63,6 +58,23 @@ def test_a_learner_that_no_longer_behaves_as_saved_is_refused_with_its_files_unc
             assert "G9_BEHAVIOUR_CHANGED" in again._g9_refused["ii.xor"]["reason"]
         finally:
             again.close()
+
+
+@pytest.mark.pool
+@pytest.mark.parametrize("code", [posed_problem.READER_CODE_EVENT, posed_problem.READER_CODE_VRLS])
+def test_a_judged_read_does_not_depend_on_carried_arrivals(monkeypatch, code):  # noqa: F811
+    """The door's red for every coded reader, with return weights of 1.0. At the door's 0.2 an
+    arrival 12 steps old was too weak to change which pool neurons fire, so event.v1/raw's control
+    saw the same input with and without it (the gap left open on 2026-12-15, closed 2027-01-01)."""
+    bind = Brain.bind_part_d_reader
+
+    def stronger(self, factory):
+        rows = [{**r, "weight": 1.0} for r in factory["attachments"]]
+        arm = {"arm": "RSTDP_D"} if code == posed_problem.READER_CODE_VRLS else {}
+        return bind(self, {**factory, "attachments": rows, "reader_code": code, **arm})
+
+    monkeypatch.setattr(Brain, "bind_part_d_reader", stronger)
+    _door.test_a_judged_read_does_not_depend_on_carried_arrivals(monkeypatch)
 
 
 def test_the_door_module_is_the_one_re_run():

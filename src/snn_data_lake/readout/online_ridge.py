@@ -72,14 +72,14 @@ class VrlsLearner(SpikingInteractionLearner):
     The incumbent's label neurons are kept untouched: the posed emission times its return packet with one of them.
     No R-STDP weight answers for this reader, so `_drive`, `_deposit` and `replay` refuse.
 
-    Dormant (P3, dated 2026-12-22, reviewer D item 1): no src caller binds reader_code event.v3/vrls160, and a live
-    bind is refused (READER_CODE_LIVE). Trigger: the first src caller (the owed pre-registered posed read or G5's
-    live-pool row instrument). Expiry 2027-02-28 (was 2026-12-31; A+B 2026-12-23), or the benchmark verdict if sooner: renewed by a dated line with
-    a reason, or retired. Renewed 2026-12-26 to 2027-02-28 (A+B): the verdict was INCONCLUSIVE, it chose no reader
-    and deletes nothing. 2026-12-27: the cause of the c1d misses was the start P = I; I/160 passed its fresh test
-    (docs/handoff/readout-encoding/VRLS160-FRESH-RESULT-1227.md) and learns i.S1C0.f16 more slowly (after 200 lessons 46
-    of 96 seeds, the old start 86). The expiry stays. The static red test_16 in tests/test_posed_vrls_reader.py pins zero callers, so it and
-    this line fall together when the first caller lands."""
+    P3: its trigger, the first src caller, was met on 2026-12-28 (instruments/g5_part_d2.py) and is closed. It is used on
+    scratch brains only; a live bind is refused (READER_CODE_LIVE) until Luan's own yes. Whether it, event.v1/raw or the
+    rank reader stays is the P2 line beside posed_problem.READER_CODE_EVENT (at the latest 2027-05-31).
+    Its start P = I/160 passed a fresh test (docs/handoff/readout-encoding/VRLS160-FRESH-RESULT-1227.md). What it costs:
+    it learns i.S1C0.f16 more slowly (after 200 lessons 46 of 96 seeds, the start P = I 86) and, below 400 lessons,
+    ii.xor; 6 of 34 used brains needed 1,254 to 6,833 lessons on D2's two parts; and on 2 of 29 practice seeds old
+    lessons outvoted 200 epochs of contradicting new ones. test_16 in tests/test_posed_vrls_reader.py pins who may name
+    or bind it."""
 
     CODE_RULE = CODE_RULE
 
