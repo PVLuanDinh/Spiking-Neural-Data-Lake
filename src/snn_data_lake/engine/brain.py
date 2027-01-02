@@ -8868,7 +8868,10 @@ class Brain:
 
     def _rule_pair(self, actor, turns):
         """What the two parts of a group of problems say about this text."""
-        return [self._g9_actors[p].read_held(turns) for p in actor.factory["composite"]["parts"]]
+        from snn_data_lake.readout.posed_problem import part_turns
+
+        asked = zip(actor.factory["composite"]["parts"], part_turns(actor, turns), strict=True)
+        return [self._g9_actors[p].read_held(own) for p, own in asked]
 
     def _rule_probe(self, actor, tried, said, words, new):
         """The questions of a group of recipes' solved mark, which every later check asks: each saved text, most
@@ -10113,10 +10116,11 @@ class Brain:
         """Per episode i of a composite's first teach epoch (n episodes), each part's episode, in the
         composite's parts order. A compose Q (G2 2.19) pairs by its items: `items_in_order(seed,
         "teach", 1)`[i] -> `part_items` -> `part_episode` (every Q episode has the same text, so the
-        item is the only pairing). Any other composite: part i's own first teach epoch at its seed
+        item is the only pairing). A problem of two kinds names each part's episode itself
+        (`TWO_PROBLEMS`). Any other composite: part i's own first teach epoch at its seed
         (`first_round`: the lessons it was bound with), at the same index modulo its length."""
         from snn_data_lake.readout.posed_problem import _need, is_compose
-        from snn_data_lake.readout.taught_problems import PROBLEMS, part_episode
+        from snn_data_lake.readout.taught_problems import PROBLEMS, TWO_PROBLEMS, part_episode
 
         parts = registry[problem_id].factory["composite"]["parts"]
         if is_compose(problem_id):
@@ -10131,6 +10135,10 @@ class Brain:
                 "COMPOSE_PAIRING: part_items order is not the composite's parts order",
             )
             return [[part_episode(p, x) for p, x in row] for row in rows]
+        if two := TWO_PROBLEMS.get(problem_id):
+            actor = registry[problem_id]
+            lessons = actor.first_round()
+            return [two.part_episodes(actor.factory["seed"], ep[-1].text) for ep in lessons]
         part_eps = [registry[p].first_round() for p in parts]
         return [[pe[i % len(pe)] for pe in part_eps] for i in range(n)]
 
@@ -10238,11 +10246,13 @@ class Brain:
         """{group: its held items} for the solved groups of two answers among `pids`, through the limited check
         (`SavedReads.check_groups`, dated 2026-12-29); {} where it is off. A group it can't speak for is
         left out, and then read in full: another kind of composite, a part that is missing, unsolved or
-        a composite itself. `registry` None: the committed one. `read`: what the check just gave for the
+        a composite itself, a problem of two kinds (its parts don't hear its text). `registry` None: the
+        committed one. `read`: what the check just gave for the
         plain problems there. `own`: with what the parts say on the group's own texts (growth's retention
         read), else on their own (`_g9_part_episodes`: the probe). `still`: no stop in practice in pieces."""
         from snn_data_lake.readout.posed_problem import is_pairs, stated_answers
         from snn_data_lake.readout.saved_reads import SavedReadsMissed
+        from snn_data_lake.readout.taught_problems import TWO_PROBLEMS
 
         if getattr(self, "_g9_saved", None) is None:
             return {}
@@ -10258,7 +10268,7 @@ class Brain:
         parts, texts, said = {}, {}, {}
         for p in pids:
             actor = held[p]
-            if not is_pairs(actor.factory) or actor.reader.solved is None:
+            if not is_pairs(actor.factory) or actor.reader.solved is None or p in TWO_PROBLEMS:
                 continue
             comp = actor.factory["composite"]
             if "web" in comp:

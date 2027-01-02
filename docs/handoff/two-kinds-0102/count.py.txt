@@ -1,0 +1,34 @@
+"""Recount of the practice from its rows: python count.py.txt FOLDER (the .jsonl files)."""
+import json
+import sys
+from pathlib import Path
+
+F64, RULE, TWO = "i.S1C0.f64", "gs.t0.p3.0", "two.xor"
+met = []
+for seed in (9900, 9901):
+    R = [json.loads(r) for p in Path(sys.argv[1]).glob(f"two-{seed}.*.jsonl") for r in p.read_text().splitlines()]
+    pick = lambda **k: [r for r in R if all(r.get(a) == b for a, b in k.items())]  # noqa: E731
+    first = {r["problem"]: r["answers"] for r in pick(what="record")}
+    print(f"\n{seed}")
+    for r in pick(what="taught"):
+        print("  learned", r["problem"], r["passed"], "units", r["units"], "attempts", r["attempts"])
+    (exam,) = pick(what="exam")
+    bar1 = exam["wrong"] <= 2
+    print("  bar 1: wrong", exam["wrong"], "of", exam["of"], exam["wrong_by_case"], bar1)
+    compared = pick(what="compare")
+    for r in compared:
+        assert r["same"] == (r["answers"] == first[r["problem"]])
+    need = {(p, w) for p in (F64, RULE) for w in ("after the birth", "after the group was taught", "opened for check")} | {(TWO, "opened for check")}
+    bar2 = all(r["same"] for r in compared) and need <= {(r["problem"], r["when"]) for r in compared}
+    print("  bar 2:", sum(r["same"] for r in compared), "of", len(compared), "comparisons equal; lessons", {p: first[p]["lessons"] for p in (F64, RULE)}, bar2)
+    shuffled = {r["arm"]: r["wrong"] for r in pick(what="arm") if r["arm"].startswith("shuffled")}
+    bar3 = len(shuffled) == 3 and min(shuffled.values()) >= 32
+    print("  bar 3:", shuffled, bar3)
+    met.append((bar1, bar2, bar3))
+    for r in pick(what="part"):
+        print("  part", r["problem"], r["split"], "wrong", r["wrong"], "of", r["of"])
+    for r in pick(what="arm"):
+        extra = {k: r[k] for k in ("rows_filled_after", "units", "different", "picked_from") if k in r}
+        print("  ", r["arm"], r["problem"], "wrong", r["wrong"], r["wrong_by_case"], extra)
+    print("   core-seconds", {r["step"]: r["cpu_s"] for r in pick(what="done")}, round(sum(r["cpu_s"] for r in pick(what="done"))))
+print("\nall three bars in both brains:", all(all(m) for m in met))

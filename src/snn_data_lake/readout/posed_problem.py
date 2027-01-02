@@ -219,6 +219,23 @@ def compose_bind_check(factory):
         comp is None or not any(is_compose(q) for q in comp["parts"]),
         "COMPOSE_NOT_A_PART: a compose problem is never a composite's part",
     )
+    if two := tp.TWO_PROBLEMS.get(factory["problem_id"]):
+        _need(
+            is_pairs(factory) and tuple(comp["parts"]) == two.parts,
+            f"TWO_GROUP_ONLY: {two.id} binds only as a pairs.v1 group over {list(two.parts)}",
+        )
+
+
+def part_turns(actor, turns):
+    """What each part of the group `actor` is asked for the group's own text `turns`, label-free, in the parts'
+    order: that text, or the part's own episode where the problem is of two kinds (`taught_problems.TWO_PROBLEMS`)."""
+    from snn_data_lake.readout.taught_problems import TWO_PROBLEMS
+
+    two = TWO_PROBLEMS.get(actor.factory.get("problem_id"))
+    if two is None:
+        return [turns] * len(actor.factory["composite"]["parts"])
+    episodes = two.part_episodes(actor.factory["seed"], turns[-1][0])
+    return [[[t.text, t.role, None] for t in episode] for episode in episodes]
 
 
 def _reader_learner(labels, seed, code):
