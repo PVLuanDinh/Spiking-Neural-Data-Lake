@@ -8303,6 +8303,7 @@ class Brain:
         return self.reservoir
 
     def _g9_stage_registry(self, staged, grants):
+        from snn_data_lake.engine.learner_records import share_plan
         from snn_data_lake.readout.posed_problem import _need
 
         saved = staged._g9_carriers
@@ -8310,6 +8311,9 @@ class Brain:
             type(saved) is dict and all(type(pid) is str for pid in saved),
             "complete typed registry carrier required",
         )
+        for carrier in saved.values():
+            if type(carrier) is dict:
+                share_plan(carrier.get("factory"))
         # no posed carrier to restore is fine (a live home may hold posed events: D-558)
         actors, self._g9_refused = self._g9_restore_carriers(saved, grants)
         context = staged._g9_context
@@ -8342,6 +8346,7 @@ class Brain:
         """Uses the SAME effect body, only after hydrate validates its full same-pass receipt (bounded
         boot: the receipt by chain in hydrate's verify walk, under the log lock the brain holds).
         `late` (the boot's list, `_g9_map_late`): the effect's map is owed, not built here."""
+        from snn_data_lake.engine.learner_records import share_plan
         from snn_data_lake.readout.posed_problem import (
             BRACKET_MARKS,
             RELEARN_OPS,
@@ -8453,6 +8458,7 @@ class Brain:
         born = self._g9_birth_records()
         if op == "bind":
             _need(pid not in actors, "duplicate posed binding in eligible prefix")
+            share_plan(value["factory"])
             # T131 reader_code (lens D fold): a marked bind row reaching the live home by any route
             # (a copied journal, another build) is refused at boot as at apply; before any join
             # write (the whole boot refuses, unlike a carrier, which is refused alone)
@@ -12710,6 +12716,9 @@ class Brain:
 
     def bind_part_d_reader(self, factory):
         """The sealed old core's preconstructed bind is superseded by admitted typed bind."""
+        from snn_data_lake.engine.learner_records import share_plan
+
+        share_plan(factory)
         return self._g9_apply_source(
             {"op": "bind", "problem_id": factory["problem_id"], "factory": factory}
         )
@@ -12999,7 +13008,8 @@ class Brain:
                 before = self._r2_snapshot(live)
                 old_actors = self._g9_actors
                 try:
-                    live._restore_snapshot(staged._snapshot())
+                    learner, carriers = self._g9_chat_snapshot(staged)
+                    self._r2_put_back(live, {"learner": learner, "carriers": carriers})
                     self._g9_actors = staged_actors
                     live._hydrated = True
                     live._hydration_count = staged._hydration_count
@@ -14191,14 +14201,13 @@ class Brain:
                 # digest here (binding item 2), in the PAYLOAD only: the live learner is never
                 # assigned, so a checkpoint leaves in-memory state as it was (ruling (a), C+D
                 # 2026-12-06); restore re-derives the digest and compares it with the saved one
-                from snn_data_lake.engine.learner_records import pack_plans
-                from snn_data_lake.readout.interaction_learning import _encode_state
+                from snn_data_lake.engine.learner_records import encode_carriers, pack_plans
 
                 learner = self._g9_chat_snapshot()[0]["state"]  # the carriers go in below, once
                 attrs = learner["tree"]["attrs"]
                 if "_g9_carriers" not in attrs:
                     raise RuntimeError("learner tree lost its posed carrier slot")
-                attrs["_g9_carriers"] = _encode_state(
+                attrs["_g9_carriers"] = encode_carriers(
                     self._answers_guard(self._g9_carrier_map(self._g9_actors, bind=True))
                 )
                 pack_plans(attrs["_g9_carriers"])  # the file only, never a digest
