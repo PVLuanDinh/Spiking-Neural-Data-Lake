@@ -397,14 +397,18 @@ def test_a_kept_save_that_does_not_open_is_left_only_on_its_owner_s_word(nights)
     _night(brain)
     kept = home.load_state(home.KEPT_SAVE)
     saved = home.load_state_at(SAVE, kept["seq"])
-    del saved["tree"]["attrs"]["_g9_carriers"]["items"]["~population"]
+    for gone in ("~population", TWO):  # and from before the second problem was taught
+        del saved["tree"]["attrs"]["_g9_carriers"]["items"][gone]
     home.save_state(SAVE, saved)
     seq = _seqs()[-1]
     home.save_state(home.KEPT_SAVE, {**kept, "seq": seq})
     _turned(brain)
-    pid = _lost(brain)
+    assert (pid := _lost(brain)) == ONE
     said = f"{pid}: I know it may stay lost"
-    with pytest.raises(PosedRefused, match="ASIDE_KEPT_SAVE: .*doesn't open"):
+    later = sum(v["op"] == "teach" for v in _rows(TWO))
+    assert later
+    says = rf"doesn't open.* {later} lessons, and the solved problems \['{TWO}'\]"
+    with pytest.raises(PosedRefused, match=f"ASIDE_KEPT_SAVE: .*{says}"):
         brain.set_aside(pid, said)
     row = brain.set_aside(pid, f"{said}, and the kept save stays unused")
     assert home.load_state(home.KEPT_SAVE)["held"] == {pid: seq} and "unused" in row["last"]
