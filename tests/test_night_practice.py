@@ -336,6 +336,7 @@ def test_a_solved_problem_off_the_list_is_not_left_out_without_a_word():
         problem_ids=lambda: list(states),
         ledger=lambda p: SimpleNamespace(state=states[p]),
         units=lambda: [{"problem_id": ONE}, {"problem_id": "percept"}],
+        mixed_terms=dict,  # no amendment (r) mark
     )
     assert sh._solved(ledger, TWO) == [ONE, "g.old"]
 
