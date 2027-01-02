@@ -8,8 +8,10 @@ families. The last one is the case where the prototype-margin test alone was mea
 fabricate a winner, so it is asserted explicitly.
 """
 
+import tracemalloc
 import zlib
 
+from snn_data_lake.faculties.vsa_reasoning import bind, bundle, cleanup, coincidence, hv, sim
 from snn_data_lake.substrate.episodic_recall import (
     DEFAULT_SLOTS,
     EpisodicRecall,
@@ -261,3 +263,62 @@ def test_default_slots_and_unknown_slots_are_accepted():
 
 def test_selfcheck_main_passes():
     assert main() == 0
+
+
+def test_the_packed_store_answers_as_lists_of_spikes_do():
+    """The store keeps a bit a spike (2027-01-02). The answers of one code at a time."""
+    eps = [
+        {
+            "who": "self",
+            "what": "ab"[i % 2],
+            "where": str(i * i % 7),
+            "when": str(i % 60),
+            "affect": None,
+        }
+        for i in range(90)
+    ]
+    er, book = EpisodicRecall(seed=0), {}
+    traces = []
+    for ep in eps:
+        er.encode(ep)
+        named = {s: v for s, v in ep.items() if v is not None}
+        for s, v in named.items():
+            book.setdefault(s, {}).setdefault(v, hv(f"FILLER|{s}|{v}"))
+        traces.append(bundle([bind(hv(f"ROLE|{s}"), book[s][v]) for s, v in named.items()]))
+    for cue in ({"where": "2"}, {"who": "self"}, {"what": "b", "when": "7"}, {"where": "new"}):
+        code = bundle([bind(hv(f"ROLE|{s}"), hv(f"FILLER|{s}|{v}")) for s, v in cue.items()])
+        rank = sorted(range(len(eps)), key=lambda i: coincidence(code, traces[i]), reverse=True)
+        got = er._retrieve(code, k=5)
+        assert [(r["trace"], s) for r, s in got] == [
+            (traces[i], sim(code, traces[i])) for i in rank[:5]
+        ]
+        want = {s: cleanup(bind(traces[rank[0]], hv(f"ROLE|{s}")), b) for s, b in book.items()}
+        answer = er.complete(cue)
+        assert answer["episode"] == {s: label for s, (label, _) in want.items()}
+        assert answer["slot_conf"] == {s: round(c, 3) for s, (_, c) in want.items()}
+
+
+def test_of_two_equally_near_fillers_the_first_stored_is_named():
+    er = EpisodicRecall(seed=0)
+    first, second = (er._filler_code("what", v, register=True) for v in "ab")
+    apart = [i for i in range(len(first)) if first[i] != second[i]]
+    assert len(apart) % 2 == 0
+    between = list(first)
+    for i in apart[::2]:
+        between[i] = second[i]
+    assert sim(between, first) == sim(between, second)
+    assert er._clean_up(between, "what") == ("a", sim(between, first))
+
+
+def test_an_episode_takes_under_a_kilobyte():
+    """Nothing drops an episode while the brain is awake: at 20 KB each it grew by 0.6 GB a day."""
+    er = EpisodicRecall(seed=0)
+    tracemalloc.start()
+    try:
+        for i in range(3000):
+            er.encode(
+                {"who": "self", "what": "HOLD", "where": "1", "when": f"kb{i}", "affect": "calm"}
+            )
+        assert tracemalloc.get_traced_memory()[0] < 3000 * 1024
+    finally:
+        tracemalloc.stop()

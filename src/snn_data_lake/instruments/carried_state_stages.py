@@ -205,7 +205,7 @@ def variant_tables(table, seeds, forms, *, window, **named):
 # means is the caller's (the primary halts on it).
 # Sites the duplicate-capability hook flagged on twin_rows (read; neither compares two replays):
 # distinct-from: sleep/structural_rewiring.py::StructuralRewiring -- the slow-clock structural pass over a substrate's rows, mutated in place; no replay
-# distinct-from: substrate/episodic_recall.py::_RowStore -- an append-only float32 row buffer with capacity doubling; no replay
+# distinct-from: substrate/episodic_recall.py::_RowStore -- an append-only row buffer with capacity doubling; no replay
 def twin_rows(folder, seeds, paths, table, window):
     jobs, bound = {}, {}
     for form in ps.FIT_FORMS:
