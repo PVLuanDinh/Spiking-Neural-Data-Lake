@@ -14,7 +14,7 @@ PLAN-MEMORY.md r2 (48a958e5fa20) holds, except for what this page names. **Nothi
 The problems, arms, reader, order of the kinds, the rule for a job, the rule for the quarter (read again for the kept kind) and VOID are the first look's.
 
 ## Expected, written before the run
-A's try of 1.1 on 8 other seeds, read directly: every kind solves "far, noise" on 8 of 8. So alif is likely to be kept by the fixed order, with the autapse keeping a job on "two, xor" if alif still misses there. This is a look on used seeds; it proves nothing.
+A's try of 1.1 on 8 other seeds, read directly: every kind solves "far, noise" on 8 of 8. So alif is likely to be kept by the fixed order. On "two, xor" alif was wrong in 0.08 in the first look, so a job there for another kind (more than 0.10 better) is doubtful. This is a look on used seeds; it proves nothing.
 
 ## Said with the result, whatever it is
 - The units of the counted run of December 29 had a drive of 1.0. If the drive changes in the engine, that result speaks of the old units and doesn't carry over.
