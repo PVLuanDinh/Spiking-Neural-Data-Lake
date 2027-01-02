@@ -48,3 +48,7 @@ red on this question, since T2's parking row is prose. Without it a forgotten re
 ## 5. The old name `DENSITY_FIXTURE_PER_MM2`
 41 test files still name it, none under `src` but its own definition. Owner: the G4 thread. The rename comes with the end of this row, 2027-02-28
 (A; B allowed until 2027-03-31). If open pull requests still stand in the way then, the removal line goes and the name stays for tests. Prose only.
+
+**2027-01-02, ending 1 carried out** (A 08:03Z, B 08:02Z, on FEB-REVIEW-G4-r1.md, sha256 f7bf5f8164e1): the review was held early. No placement
+rule has a use of its own, so the row is out of `KNOWN_PROVISIONAL`, the site and centre are a convention without meaning, and the comment above
+`PLACEMENT_SOURCE` says so. The label, every birth row and the lock on readers stay; the lock has no date any more.

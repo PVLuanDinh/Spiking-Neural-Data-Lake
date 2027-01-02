@@ -65,15 +65,16 @@ LEARN_VERBS = (
 # "permanent" = legitimately not on the live tick. "wire"/"retire" are open work and are REPORTED.
 EXEMPT_METHOD = {
     "engine.brain.Brain.consolidate_posed": (
-        "wire",
+        "retire",
         "Posed sleep install (posed-sleep-install-DESIGN-1207.md; Luan approved the BUILD "
         "2026-12-07 21:46Z, live use NOT approved): built DORMANT behind CONSOLIDATE_LIVE. Its "
         "callers today are the dev gate and the unit-source re-cut night driver (tests/), never the "
         "live tick. The live switch-on is an item of the live-restart ask (Luan's own yes). Wire = "
         "the Brain's sleep calls it per night once CONSOLIDATE_LIVE is on, with the counted charge "
         "read; retire = Luan declines. Exemption recorded 2026-12-11 (PR 23 certify refusal found "
-        "from PR 70); A+B confirmed 2026-12-11 14:32Z. EXPIRES 2027-01-31 (was 2026-12-31; A+B 2026-12-23) or at the first "
-        "live-restart decision, whichever comes first; declined -> retire it",
+        "from PR 70); A+B confirmed 2026-12-11 14:32Z. REMOVAL decided 2027-01-01 by A and B ('only learned "
+        "solutions'), carried out with the first batch after 33, at the latest 2027-03-31, after Luan has heard it; "
+        "nothing may start to use it. Owner: the G3 growth thread.",
     ),
     "engine.brain.Brain.learn_part_d_episode": (
         "wire",

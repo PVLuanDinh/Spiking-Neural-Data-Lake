@@ -491,6 +491,9 @@ its pin is not reused (H-R1). Seeds 10400-10499.
   about 690. The engine places every grown batch at one centre and no growth reads a position. Owner: the G4 thread.
   Review by 2027-02-28: without a placement rule that has a use of its own, the map part goes for want of a caller (P3)
   and the owner is told. Seeds 10400-10407 stay untouched. Text: `g4-t2-cascade/t2-h01-1228/T2-DESIGN-r3.md`.
+- **Dated line 2027-01-01 (reviewers A and B): the Part D amendment named above was never frozen.** Its draft
+  (`g4-part-d-amendment-DRAFT-1205.md`) is withdrawn. Part D's four readings are not run and stay open. They need a new
+  amendment with its own Sample size (P1) section. Owner: the G4 thread; looked at together with T2 by 2027-02-28.
 
 ### 3.4 Part E -- T4's wiring half (split agreed with G7, D2)
 

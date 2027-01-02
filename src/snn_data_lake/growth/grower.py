@@ -53,6 +53,8 @@ LEGACY_PROBLEM = "legacy-pre-ledger"
 #: PROVISIONAL placement (record r2 section 6, lock 1), marked in every birth row. Since 2026-12-05 the density
 #: is ADOPTED (placement.DENSITY_ASSUMED_PER_MM2, assumed, not measured); what stays provisional is the site and
 #: centre (the G7 D6 fixture cell) and the no-reader lock on positions.
+#: 2027-01 (A+B): the site and centre are a convention without meaning, one cell for all; they wait for no source any
+#: more. The text stays, so that no birth row moves (g4-partb/PERCEPT-PLACEMENT-DATE-1231.md, ending 1).
 PLACEMENT_SOURCE = "provisional: G7 D6 fixture site; density assumed, not measured"
 PERCEPT_SITE = (0.5 / 14, 1.5 / 4)  # the ('sp', 'alar') cortex cell every fixture caller uses
 PERCEPT_CENTRE_UM = (0.0, 0.0)
@@ -1351,7 +1353,10 @@ class Grower:
         self._running = None  # the held problem whose loop Grower.run is running now
         # G6 (c): told when a grow loop solves its problem, after the save; given to each loop posed without its own
         # (P3, dated 2026-12-28: set by the harness's solve arm only; owner = thread "Let solved problems ask for
-        # sleep"; expires 2027-02-28. A problem marked solved without a loop, as G9's `_g9_apply_source` does, is not told.)
+        # sleep"; kept to 2027-06-30 (A+B 2027-01-01): Luan's P4d rule, that a solve asks the one scheduler for sleep,
+        # stands unbuilt; this is its only producer and feeds the harness's solve arm. Earlier end: if lake replay is
+        # given up, or another carrier fails its test, the sink, `SolveRequests` and the harness's solve arm go with the
+        # next removal; the rule stays in the policies as unbuilt. A problem marked solved without a loop, as G9's `_g9_apply_source` does, is not told.)
         self.solved_sink = None
 
     @classmethod

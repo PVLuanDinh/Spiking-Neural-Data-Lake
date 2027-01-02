@@ -302,8 +302,9 @@ SLEEP_MARK_KIND = "percept_sleep"
 # T4's sign draw (10bd17fc0: each percept unit's placement sign binds the readout) is DORMANT BY
 # DEFAULT. Off = the pre-T4 readout (no signs on the model, the unconstrained solve). Switching it on
 # is a dated step, only after the owed design row (b) (sign by function, or Dale at the population
-# level) passes. P3 DISPOSITION: dormant, owner = PR 23's owner, expires 2027-02-28 unless (b) lands
-# (re-dated once from 2026-12-31 by A+B, 2026-12-23: (b) has no design yet).
+# level) passes. P3 DISPOSITION: dormant, REMOVAL decided 2027-01-01 by A and B, carried out
+# with the first batch after 33, at the latest 2027-03-31: (b) was never written; nothing may start to use it.
+# Owner: the G3 growth thread.
 # PINS THAT MOVE AGAIN IF THIS IS SWITCHED ON (reviewer B, 2026-12-12): memory_diagnostic r1 pool-copy
 # leak_predictions (T4 on at cuts 24/32/38 reads [F, T, F], pinned [T, T, T] off; causality record
 # sec 9); rb6's grower unseen-order reading; the percept PINS (finding-t4-oracle-1212.md).

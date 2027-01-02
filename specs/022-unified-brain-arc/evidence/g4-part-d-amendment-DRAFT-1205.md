@@ -1,5 +1,12 @@
 # DRAFT (NOT FROZEN) -- G4 Part D and T2: the dated pre-data amendment owed by g4-wiring-prior.md 3.3
 
+**CLOSED 2027-01-01 (reviewers A and B): withdrawn. It never froze, was never appended to 3.3, and may not be run as it
+stands.** Its positive control read REFUSED (the two records of 2026-12-05 below). Its replacement is
+`g4-t2-cascade/o2-c1dw-1228/DESIGN-r7.md`, which ran. T2 is parked by the dated line of 2026-12-28 in
+`g4-wiring-prior.md` 3.3. No seed of T2 (10400-10407) or of Part D (10430-10445) was read. Part D's four
+downstream readings (section 4) stay open: a run needs a new amendment with its own Sample size (P1) section. Everything
+below stays as the record; `instruments/g4_part_d.py` and its tests stay.
+
 Status: DRAFT, 2026-12-05, written by the cloud thread "Build the G4 downstream arm" for reviewers A and B. It is
 appended to `g4-wiring-prior.md` (additive, the parent an exact byte prefix) only after both reviewers confirm it.
 Pre-data: no Part D or T2 number exists; seeds 10400-10499 are unspent (grep of src/ and tests/ on 4a5af214: only
