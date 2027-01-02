@@ -30,3 +30,4 @@ Not in the design text:
 
 Limits beside the design's: a group that broke by itself is not asked in the kept save (its steps already start from the last good save); `relearn_posed` may bring a problem
 back too, where it can be learned again.
+After a sleep `_answers_slept` keeps the map it was checked on until the next sleep, so while awake a brain with many problems can hold a second copy of the published state in memory (A).
