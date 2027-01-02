@@ -248,7 +248,10 @@ Signed by A and B at 9b71230a (23:07Z); only an a3'-fewer row fails the copy rea
   (cloud, seeds 0-7: mean distance to the floor -0.009, was -0.034; units 58 in all, was 29; seed 2 alone
   25 on one cloud machine and 4 on another, 3 under the old rule on both). It is a plain test now with
   the same -0.1 guard and a check that each reader works (A and B, 2027-01-02). Its eight accuracies and unit counts from the PC's slow stage are kept.
-- **Before this version lands:** the block that test file asks for after a percept-path change, 96 fresh seeds, a3' against the old rule, lower bound
-  -0.03 (/mnt/project-files/g3/dated-items-0101/ORACLE-BLOCK-PREDATA-0102.md). A miss means version 2.
+- **The block that test file asks for after a percept-path change: MET, 2027-01-02.** 96 fresh seeds (54248-54343, spent), a3' minus the old rule, terms signed
+  by A and B first. Oracle cells: mean +0.0225, one-sided 95% lower bound +0.0134 (needed above -0.03), 37 better, 11 worse, 48 the same, no dead
+  reader; units at the end 8.5 on average (was 5.5), median 4 (was 3), largest 71 (was 64). Real input, printed only: mean +0.0140, lower bound -0.0051,
+  9 seeds lose 0.1 or more; units 3.8 (was 3.0), largest 21 (was 6). One cloud machine. Terms, program and rows:
+  /mnt/project-files/g3/dated-items-0101/ORACLE-BLOCK-RESULT-0102.md.
 - The two tests of the rule itself (a3' never stops where the old rule doesn't; the balanced two-class case) moved here from the copy read's tests, unchanged.
 - If the read fails, Luan says no, or no answer has come by 2027-02-05: version 2 lands instead (a3' removed, history kept here).
