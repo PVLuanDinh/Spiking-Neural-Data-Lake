@@ -1,0 +1,129 @@
+alif: mixed PASS (48 of 48), two, xor no (24 of 48), first counts PASS (46 of 48), far, noise no (0 of 48)
+autapse: mixed PASS (48 of 48), two, xor PASS (48 of 48), first counts PASS (47 of 48), far, noise no (0 of 48)
+dendritic: mixed PASS (48 of 48), two, xor PASS (48 of 48), first counts no (3 of 48), far, noise PASS (48 of 48)
+KIND: dendritic stays
+  alif: stays for ['first counts']
+  autapse: stays for ['first counts']
+QUARTER: units and quarter against units alone, fewer wrong by [0.0, -0.001]: goes, once the kind has passed the counted run
+COUNTED RUN: kind 48 of 48, shuffled twin 3 of 48: 28 seeds
+LESSONS in the counted run: 480
+
+mixed, 480 lessons: share wrong, lessons' words / new words, and seeds solved
+  none                    today 0.460/0.475   0  quarter 0.383/0.415   0
+  alif                    today 0.000/0.000  48  quarter 0.000/0.000  48
+  alif.shuffled           today 0.389/0.374   1  quarter 0.319/0.344   1
+  alif.random             today 0.404/0.415   0  quarter 0.355/0.366   0
+  autapse                 today 0.000/0.000  48  quarter 0.000/0.000  48
+  autapse.shuffled        today 0.112/0.116  33  quarter 0.096/0.101  35
+  autapse.random          today 0.334/0.306   3  quarter 0.251/0.246   6
+  dendritic               today 0.001/0.002  48  quarter 0.002/0.003  47
+  dendritic.shuffled      today 0.378/0.367   3  quarter 0.299/0.305   4
+  dendritic.random        today 0.340/0.317   3  quarter 0.267/0.253   5
+  lif                     today 0.467/0.475   0  quarter 0.380/0.423   0
+  autapse.cut             today 0.467/0.475   0  quarter 0.380/0.423   0
+  dendritic.cut           today 0.464/0.473   0  quarter 0.384/0.415   0
+
+mixed, 1600 lessons: share wrong, lessons' words / new words, and seeds solved
+  none                    today 0.387/0.438   0  quarter 0.238/0.352   0
+  alif                    today 0.000/0.000  48  quarter 0.000/0.000  48
+  alif.shuffled           today 0.308/0.351   1  quarter 0.206/0.305   2
+  alif.random             today 0.345/0.384   0  quarter 0.228/0.315   0
+  autapse                 today 0.000/0.000  48  quarter 0.000/0.000  48
+  autapse.shuffled        today 0.095/0.107  33  quarter 0.061/0.082  35
+  autapse.random          today 0.291/0.299   3  quarter 0.174/0.209  10
+  dendritic               today 0.000/0.001  48  quarter 0.000/0.002  48
+  dendritic.shuffled      today 0.318/0.357   3  quarter 0.210/0.271   8
+  dendritic.random        today 0.288/0.297   4  quarter 0.179/0.219   8
+  lif                     today 0.377/0.446   0  quarter 0.261/0.366   0
+  autapse.cut             today 0.377/0.446   0  quarter 0.261/0.366   0
+  dendritic.cut           today 0.392/0.437   0  quarter 0.244/0.350   0
+
+two, xor, 480 lessons: share wrong, lessons' words / new words, and seeds solved
+  none                    today 0.494/0.492   0  quarter 0.482/0.485   0
+  alif                    today 0.112/0.137   9  quarter 0.125/0.155   5
+  alif.shuffled           today 0.468/0.464   0  quarter 0.464/0.457   0
+  alif.random             today 0.491/0.475   0  quarter 0.476/0.476   0
+  autapse                 today 0.000/0.000  48  quarter 0.000/0.000  48
+  autapse.shuffled        today 0.440/0.436   2  quarter 0.432/0.437   2
+  autapse.random          today 0.438/0.428   0  quarter 0.421/0.422   0
+  dendritic               today 0.000/0.000  48  quarter 0.000/0.000  48
+  dendritic.shuffled      today 0.453/0.456   0  quarter 0.439/0.440   0
+  dendritic.random        today 0.438/0.443   0  quarter 0.431/0.436   0
+  lif                     today 0.497/0.492   0  quarter 0.488/0.489   0
+  autapse.cut             today 0.497/0.492   0  quarter 0.488/0.489   0
+  dendritic.cut           today 0.499/0.500   0  quarter 0.489/0.491   0
+
+two, xor, 1600 lessons: share wrong, lessons' words / new words, and seeds solved
+  none                    today 0.470/0.484   0  quarter 0.461/0.469   0
+  alif                    today 0.055/0.102  24  quarter 0.056/0.117  20
+  alif.shuffled           today 0.431/0.458   0  quarter 0.421/0.445   0
+  alif.random             today 0.470/0.463   0  quarter 0.456/0.473   0
+  autapse                 today 0.000/0.000  48  quarter 0.000/0.000  48
+  autapse.shuffled        today 0.408/0.407   4  quarter 0.407/0.408   4
+  autapse.random          today 0.408/0.398   0  quarter 0.392/0.379   0
+  dendritic               today 0.000/0.000  48  quarter 0.000/0.000  48
+  dendritic.shuffled      today 0.420/0.428   0  quarter 0.400/0.423   0
+  dendritic.random        today 0.403/0.415   0  quarter 0.389/0.405   0
+  lif                     today 0.477/0.471   0  quarter 0.455/0.462   0
+  autapse.cut             today 0.477/0.471   0  quarter 0.455/0.462   0
+  dendritic.cut           today 0.468/0.488   0  quarter 0.461/0.471   0
+
+first counts, 480 lessons: share wrong, lessons' words / new words, and seeds solved
+  none                    today 0.431/0.458   0  quarter 0.350/0.366   0
+  alif                    today 0.031/0.056  43  quarter 0.030/0.052  42
+  alif.shuffled           today 0.394/0.403   0  quarter 0.340/0.342   0
+  alif.random             today 0.370/0.382   0  quarter 0.299/0.313   0
+  autapse                 today 0.020/0.026  48  quarter 0.009/0.014  48
+  autapse.shuffled        today 0.416/0.415   0  quarter 0.346/0.353   3
+  autapse.random          today 0.254/0.246   2  quarter 0.196/0.195  10
+  dendritic               today 0.316/0.315   1  quarter 0.243/0.252   9
+  dendritic.shuffled      today 0.398/0.380   1  quarter 0.308/0.331   4
+  dendritic.random        today 0.275/0.268   1  quarter 0.222/0.207   5
+  lif                     today 0.455/0.443   0  quarter 0.353/0.350   0
+  autapse.cut             today 0.455/0.443   0  quarter 0.353/0.350   0
+  dendritic.cut           today 0.428/0.459   0  quarter 0.352/0.369   0
+
+first counts, 1600 lessons: share wrong, lessons' words / new words, and seeds solved
+  none                    today 0.407/0.425   0  quarter 0.246/0.306   0
+  alif                    today 0.005/0.039  46  quarter 0.005/0.035  46
+  alif.shuffled           today 0.350/0.364   0  quarter 0.223/0.280   0
+  alif.random             today 0.308/0.337   0  quarter 0.190/0.257   1
+  autapse                 today 0.004/0.021  47  quarter 0.002/0.008  48
+  autapse.shuffled        today 0.381/0.393   3  quarter 0.267/0.303   4
+  autapse.random          today 0.176/0.201   9  quarter 0.110/0.148  19
+  dendritic               today 0.267/0.286   3  quarter 0.169/0.193  15
+  dendritic.shuffled      today 0.356/0.354   2  quarter 0.229/0.275   5
+  dendritic.random        today 0.214/0.220   5  quarter 0.136/0.155  10
+  lif                     today 0.412/0.418   0  quarter 0.240/0.295   0
+  autapse.cut             today 0.412/0.418   0  quarter 0.240/0.295   0
+  dendritic.cut           today 0.414/0.424   0  quarter 0.245/0.296   0
+
+far, noise, 480 lessons: share wrong, lessons' words / new words, and seeds solved
+  none                    today 0.507/0.504   0
+  alif                    today 0.294/0.315   0
+  alif.shuffled           today 0.486/0.480   0
+  alif.random             today 0.499/0.492   0
+  autapse                 today 0.505/0.497   0
+  autapse.shuffled        today 0.505/0.501   0
+  autapse.random          today 0.498/0.498   0
+  dendritic               today 0.000/0.000  48
+  dendritic.shuffled      today 0.456/0.461   0
+  dendritic.random        today 0.467/0.457   2
+  lif                     today 0.507/0.510   0
+  autapse.cut             today 0.511/0.518   0
+  dendritic.cut           today 0.507/0.498   0
+
+far, noise, 1600 lessons: share wrong, lessons' words / new words, and seeds solved
+  none                    today 0.496/0.499   0
+  alif                    today 0.271/0.303   0
+  alif.shuffled           today 0.489/0.468   0
+  alif.random             today 0.489/0.490   0
+  autapse                 today 0.506/0.492   0
+  autapse.shuffled        today 0.510/0.497   0
+  autapse.random          today 0.491/0.503   0
+  dendritic               today 0.000/0.000  48
+  dendritic.shuffled      today 0.427/0.450   0
+  dendritic.random        today 0.445/0.450   2
+  lif                     today 0.506/0.504   0
+  autapse.cut             today 0.513/0.496   0
+  dendritic.cut           today 0.500/0.491   0

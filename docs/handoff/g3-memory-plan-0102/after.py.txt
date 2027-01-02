@@ -1,0 +1,45 @@
+"""AFTER THE READ, not part of the signed look: why alif and the autapse fail "far, noise" and the dendritic kind doesn't.
+after.py SEED. Every word alone drives a unit to exactly its threshold (1.0 on 1.0). look.py's noise goes to the soma only, so the
+dendritic unit's memory compartment got none."""
+import json, sys
+import numpy as np
+import look as K
+from snn_data_lake.growth import neuron_zoo as nz
+
+S = int(sys.argv[1]); assert S in K.SEEDS[:8]
+
+
+def noisy(kind, W, text, sd, rng, gain=1.0, back=1.0, apical=True):
+    """look.spikes with noise in BOTH dendritic compartments, `gain` on the words and `back` on the autapse."""
+    ids = {t: i for i, t in enumerate(dict.fromkeys(t for e in text for t in e))}
+    C = gain * (np.array([K.nz_features(t) for t in ids]) @ W.T)
+    turn = np.array([[ids[t] for t in e] for e in text]); shape = (len(text), len(W)); T = turn.shape[1]
+    jog = lambda v: v + sd * rng.standard_normal(shape)
+    v, a, pl, s = np.zeros(shape), np.zeros(shape), np.zeros(shape, int), np.zeros(shape, bool)
+    o = nz.MEMORY_KINDS[kind](); out = np.zeros((T, *shape), bool)
+    for k in range(T):
+        x = C[turn[:, k]]
+        if kind == "alif":
+            a = a * o.rho; v = jog(v * o.decay + x); s = v >= o.v_threshold + o.beta * a; a = a + s
+        elif kind == "autapse":
+            v = jog(v * o.lif.decay + x + back * s); s = v >= o.lif.v_threshold
+        else:
+            last = k == T - 1
+            a = a * o.decay_a + (0.0 if last else x); a = jog(a) if apical else a
+            on = pl > 0; pl = pl - on; lit = (pl <= 0) & (a >= o.ca_thresh); pl[lit] = o.plateau_dur
+            v = jog(v * o.decay_s + (x if last else 0.0) + o.plateau_boost * (on | lit)); s = v >= o.v_thresh; a = a + o.bp_bump * s
+        v = np.where(s, 0.0, v); out[k] = s
+    return out
+
+
+text, y, sd = K.problem(S, "far, noise")
+p = K.make_reservoir(S)
+F = np.array([K.ordinal_law_column(p, S, "memory.far, noise", j, K.BATCH, K.JOIN_LAW_ORDINAL_V3) for j in range(K.BATCH)]).T
+units = {k: np.array([u.w_in for u in K.sources(S, "memory.far, noise", text, y, k, ("",))[""]]) for k in K.KINDS}
+arms = {"dendritic, as in the look": ("dendritic", dict(apical=False)), "dendritic, noise in both parts": ("dendritic", {}),
+        "dendritic, both parts, words 2": ("dendritic", dict(gain=2.0)), "alif, words 2": ("alif", dict(gain=2.0)),
+        "autapse, words 2 and self 2": ("autapse", dict(gain=2.0, back=2.0))}
+row = {}
+for name, (k, kw) in arms.items():
+    row[name] = K.wrong(K.charges(p, text, noisy(k, units[k], text, sd, np.random.default_rng([S, 1]), **kw), F, sd, S), y)[1600]
+print(json.dumps({"seed": S, **row}))
