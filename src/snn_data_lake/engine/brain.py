@@ -13199,7 +13199,7 @@ class Brain:
         }
 
     @staticmethod
-    def _r2_restore_learner(ixn, snapshot):
+    def _r2_put_back(ixn, snapshot):
         ixn._restore_snapshot(snapshot["learner"])
         ixn._g9_carriers = snapshot["carriers"]
 
@@ -13214,7 +13214,7 @@ class Brain:
         if carrier is not None:
             staged = StructuralRewiring(seed=self._seed)
             staged.load_state_dict(carrier)
-        self._r2_restore_learner(ixn, snapshot)
+        self._r2_put_back(ixn, snapshot)
         if carrier is None:
             self._rewirer = None
         elif self._rewirer is None:
@@ -13856,7 +13856,7 @@ class Brain:
                     preview.stack = PlasticityRuleStack(
                         n_neurons=len(ixn.responses), seed=self._seed
                     )
-                self._r2_restore_learner(preview, snapshot)
+                self._r2_put_back(preview, snapshot)
                 expected_report = learner_bout(preview, stages, rng_seed)
                 expected = {
                     **sleep_digests(preview, self._rewirer),
