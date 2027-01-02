@@ -894,9 +894,11 @@ retention endpoint (E-RET), the 2026-12-14 tie rule (presized twin = A5 / leg L2
    or no placement rule by what a unit listens to (point 6), planned by 2027-02-28, they are deleted, and the row still says
    "not tested" (reworded 2026-12-28, signed by A and B). Attachment of units to the pool is a different question, near A2,
    and would need its own row and name.
-   - **When and how** (A and B, 2027-01-01): decided on February 1 if G4's text of that day gives placement up, otherwise on
-     February 28 together with T2. The removal is carried out with the first batch after 33, at the latest 2027-03-31.
-     Nothing may start to use the arms.
+   - **Decided 2027-01-02** (A 08:03Z, B 08:02Z): G4's T2 and Part D are closed as "not answerable on this engine", because no
+     placement rule has a use of its own, and that decides A8 with them. The three arms are removed in the first batch after
+     33, at the latest 2027-03-31; nothing may start to use them before. Main f9fccb6de holds them, should a growth source
+     with reachable units and such a rule ever exist. The row stays "not tested", never "no difference", and the question to
+     Luan before the freeze (R1.26, point 6) names it.
 6. **Places on the sheet say nothing about what a unit hears** (added 2026-12-28, signed by A and B that day; put in here
    2027-01-01). The two coordinates that a link's distance uses come from the seed and the unit's number alone; depth and
    layer do follow its sign (`g9_wiring_freeze._plan`, `placement.place_labeled`). On seed 9900 the 135 places are the same
