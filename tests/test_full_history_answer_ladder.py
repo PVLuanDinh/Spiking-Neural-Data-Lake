@@ -3,7 +3,7 @@ as built 2026-12-15 (reviewers A code-as-built + B never-forget; owner's standin
 
 INVARIANT (narrowed by A+B 2026-12-15): for every archived pair that the model in service before
 the refit answers CORRECTLY (answer == label), the answer of the refit's FINAL model (W/b after the
-prune, beta after the full-history solve, same signs) is unchanged; a change to an abstention counts
+prune, beta after the full-history solve) is unchanged; a change to an abstention counts
 as a change, and a wrong or abstaining answer may change. It is checked before admission("post")
 and before any durable write; a refit that cannot meet it adopts nothing (rung c, "answer_flip").
 
@@ -12,23 +12,14 @@ service when the refit itself starts; the commit's own change is measured apart.
 
 import hashlib
 import random
-import sys
 
 import pytest
 import torch
 from test_full_history_refit import _engine, _Lake, _teach
 
 from snn_data_lake.growth import grower as GR
-from snn_data_lake.growth import neurogenesis_engine as NE_MOD
 from snn_data_lake.growth.neurogenesis_engine import NeurogenesisSelfImprove as NE
 from snn_data_lake.growth.neurogenesis_engine import unpack_percept
-
-
-@pytest.fixture(autouse=True)
-def _t4_signed_on(monkeypatch):
-    """As tests/test_full_history_refit.py: the subject is the SIGNED path; test-only switch."""
-    monkeypatch.setattr(NE_MOD, "T4_SIGN_LIVE", True)
-
 
 #: the abstention marker of these tests: never a class (labels are beta columns, >= 0)
 ABSTAIN = -1
@@ -69,7 +60,7 @@ def _moves(before, after, labels):
     return out
 
 
-def _sweep_one(eseed, monkeypatch, chunks=5):
+def _sweep_one(eseed, monkeypatch, chunks=5, first=80):
     """The R-MONO stream (stream seed 3) on engine seed `eseed`: answers over the archived pairs
     from the model in service at each refit's start, against the model after it. Returns the summed
     `_moves` of the adopted refits (and, under `commit_changed`, of the T5 commits), the number of
@@ -97,8 +88,10 @@ def _sweep_one(eseed, monkeypatch, chunks=5):
     e.tick()
     tot = {"changed": 0, "corrected": 0, "wrong_to_wrong": 0, "abstain_to_wrong": 0}
     compared, history = 0, []
-    for _ in range(chunks):
-        prev = _teach(e, [2, 3], 20, rng, prev)
+    for chunk in range(chunks):
+        # 2027-01-02: 80 first, not 20, so pairs of a class not learned yet are evicted (wrong,
+        # then corrected). On the signed readout they were abstentions of its silent units.
+        prev = _teach(e, [2, 3], 20 if chunk else first, rng, prev)
         snap.clear()
         e.tick()
         if snap and e._model is not snap["model"]:
@@ -129,37 +122,16 @@ def _sweep(monkeypatch):
 
 
 #: The sweep's counts are values of ONE platform, keyed by `trace_compare.platform_key()` (the
-#: pin rule; an unknown key FAILS). Linux: measured 2026-12-15 on the narrowed rule (R-MONO
-#: stream, engine seeds 1..20, 100 refits), rungs a/b/c: 61/34/5 (before the narrowing
-#: 59/31/10: seeds 5: 3, 8: 2, 16: 5 refused); all 39 corrected were abstentions (seeds 2, 5,
-#: 13, 16).
-#: re-pinned 2026-12-15 win32 key 23899e6d3eb6 on fd7255c2a (refit_seed, oracle fix row step 3):
-#: Luan's PC (c2_pins.txt, CPython 3.15.3t, torch 2.15.0+cu132), from the test's own printed
-#: line "refused={} corrected=39 wrong_to_wrong=0 abstain_to_wrong=12 compared=100" (changed and
-#: commit_changed 0: the only red was the refusals). CROSS-PLATFORM FINDING, not absorbed: no
-#: refit is refused on win32 (linux refuses 5), and 12 abstentions move to a wrong answer there
-#: (0 on linux); see test_rung_c_refuses_and_writes_nothing.
+#: pin rule; an unknown key FAILS). Linux: measured 2027-01-02 on the unsigned readout with the
+#: 80-pair first chunk (20 engine seeds, 100 refits, 78 adopted). The earlier values, of the signed
+#: readout removed that day, are in this file's history; the win32 value is owed, from this test's
+#: own printed line on the PC, before the battery of the batch that carries this change.
 SWEEP_PINS = {
-    # carried 2026-12-16 to the build key 9928c813e5e4 (ORACLE ROUTE R3): the sweep runs the
-    # landing row (landing_growth_live), where the build key reads the 23899e6d3eb6 values (the
-    # d1893bdd1 re-key capture on landing flags equalled them: flag-off shas and goldens).
-    "win32|build:9928c813e5e4|blas:scipy-openblas 0.3.34.237.2": {
-        "REFUSED": {},
-        "CORRECTED": 39,
-        "WRONG_TO_WRONG": 0,
-        "ABSTAIN_TO_WRONG": 12,
-    },
     "linux|native:62bb43d42ca5|blas:scipy-openblas 0.3.34.237.2": {
-        "REFUSED": {5: 3, 8: 2},
-        "CORRECTED": 39,  # wrong or abstaining -> correct
+        "REFUSED": {3: 5, 6: 2, 7: 1, 8: 5, 12: 4, 15: 1, 16: 2, 19: 2},
+        "CORRECTED": 418,  # wrong -> correct
         "WRONG_TO_WRONG": 0,
         "ABSTAIN_TO_WRONG": 0,
-    },
-    "win32|native:23899e6d3eb6|blas:scipy-openblas 0.3.34.237.2": {
-        "REFUSED": {},
-        "CORRECTED": 39,
-        "WRONG_TO_WRONG": 0,
-        "ABSTAIN_TO_WRONG": 12,
     },
 }
 
@@ -220,7 +192,10 @@ def test_planted_mutant_without_the_mask_fails_the_sweep(monkeypatch):
 
 @pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_planted_mutant_masking_the_wrong_answers_fails_the_sweep(monkeypatch):
-    red = _mutant_mask(monkeypatch, lambda a, y: a != y)
+    # on the 20-pair stream (0 changed without the mutant, 2027-01-02): with 80, protecting the
+    # wrong answers refuses nearly every refit, so no correct one gets the chance to change
+    monkeypatch.setattr(NE, "_decision2_rows", staticmethod(lambda a, y: a != y))
+    red = _sweep_red({s: _sweep_one(s, monkeypatch, first=20) for s in range(1, 21)})
     assert "a correct archived answer changed at a refit" in red, red
 
 
@@ -365,40 +340,31 @@ def test_correct_to_abstain_is_refused():
 #: re-pinned 2026-12-15 win32 key 23899e6d3eb6 on fd7255c2a (refit_seed, oracle fix row step 3):
 #: Luan's PC (c2_pins.txt, CPython 3.15.3t, torch 2.15.0+cu132), each sha the full "+" value of
 #: its own test id's failure.
-FLAG_OFF_CASES = [(1, False), (1, True), (2, False), (2, True), (3, False), (3, True)]
+#: 2027-01-02: the T4-signed cases left with the sign draw; the values below are unchanged.
+FLAG_OFF_CASES = [1, 2, 3]
 FLAG_OFF_PINS = {
     # re-pinned 2026-12-16 win32 build key 9928c813e5e4 on bf01e2b4f (ORACLE ROUTE R3; the
     # flag-off path is production's, so all six move): tests/capture_win32_pins_1215.py, both lanes.
     "win32|build:9928c813e5e4|blas:scipy-openblas 0.3.34.237.2": {
-        (1, False): "1c8eb5cfe4f222ece42cbc5ca8cc804982eeaab408fcfe481bb690301e4d664e",
-        (1, True): "aa17b4fa9993864a90236f7f998fc94100a7435c59ad2e1a58a81c1806fe374f",
-        (2, False): "e8251bfb0ebc003144ea9de7696b77d51aa0d753b85d4697f1c3cd4b4265c1b7",
-        (2, True): "b8fd5cb5902e258270c815e0cb5faca5b9958c6ac8374d4a97691b1bdbf6f4ed",
-        (3, False): "2ddd7adf9022c75e1dcb26bd66b299ebce7c6b659f764f2f53059a8193002381",
-        (3, True): "b8faff894ce561499f6904e13449c3c93cd772675c3c354c18e1bfd900d90789",
+        1: "1c8eb5cfe4f222ece42cbc5ca8cc804982eeaab408fcfe481bb690301e4d664e",
+        2: "e8251bfb0ebc003144ea9de7696b77d51aa0d753b85d4697f1c3cd4b4265c1b7",
+        3: "2ddd7adf9022c75e1dcb26bd66b299ebce7c6b659f764f2f53059a8193002381",
     },
     "linux|native:62bb43d42ca5|blas:scipy-openblas 0.3.34.237.2": {
-        (1, False): "9d0f045995373f24eeb601d9ebe9ece533f6b08942a96c41f3a7375a60e5c0db",
-        (1, True): "d26208059b76680a13c3c464e8da014eb8b9e61eb4554e32ca448adcb1f63d3c",
-        (2, False): "6d0b11ac9e271e3aaeaebd664eb697eb2d7798b9f5817c9154e5da862ba41617",
-        (2, True): "67b570c640b7db491595c1a59aa6b349e08483f7d6d44db97d4cfa68e70af235",
-        (3, False): "f02b36e829641bcc4fca09d42aabaf165149c75e1f552569a23c6185e881bfae",
-        (3, True): "a728ed9bf6a6466c74532b05b9a52f774268e9713bd3dc28f89c42462b26f43c",
+        1: "9d0f045995373f24eeb601d9ebe9ece533f6b08942a96c41f3a7375a60e5c0db",
+        2: "6d0b11ac9e271e3aaeaebd664eb697eb2d7798b9f5817c9154e5da862ba41617",
+        3: "f02b36e829641bcc4fca09d42aabaf165149c75e1f552569a23c6185e881bfae",
     },
     "win32|native:23899e6d3eb6|blas:scipy-openblas 0.3.34.237.2": {
-        (1, False): "3baa6ee2c39ab4cbbbec7909d3b87967e9c9e5495270678bfccf2583984c6511",
-        (1, True): "50f11d958cbee2a8dda9de85c16ca52928337de6074e2f8695cf941801840ff5",
-        (2, False): "0290a03316f9608d4a65ab9d8180cdd023e4026b59f56cf9fc20d7df4d2e5506",
-        (2, True): "139726c10bb205155408dff12b19764a4bdff4719afff79be031c8752d9ceb52",
-        (3, False): "83f43bd073ae0bac9d8159d72009d96c7f603c74d3caa2b3c403d83de9908371",
-        (3, True): "abcb736c77700c2fcf403e643a4c7b549545a3136b5861aac2b3ca1c06b48127",
+        1: "3baa6ee2c39ab4cbbbec7909d3b87967e9c9e5495270678bfccf2583984c6511",
+        2: "0290a03316f9608d4a65ab9d8180cdd023e4026b59f56cf9fc20d7df4d2e5506",
+        3: "83f43bd073ae0bac9d8159d72009d96c7f603c74d3caa2b3c403d83de9908371",
     },
 }
 
 
-def flag_off_digest(eseed, signed, monkeypatch):
+def flag_off_digest(eseed):
     """The flag-off sha the pin compares (shared with tests/capture_win32_pins_1215.py)."""
-    monkeypatch.setattr(NE_MOD, "T4_SIGN_LIVE", signed)
     rng, lake = random.Random(eseed + 100), _Lake()
     e = _engine(60, False, eseed, lake)
     prev = _teach(e, [0, 1], 50, rng, None)
@@ -412,12 +378,12 @@ def flag_off_digest(eseed, signed, monkeypatch):
     return h.hexdigest()
 
 
-@pytest.mark.parametrize(("eseed", "signed"), FLAG_OFF_CASES)
-def test_flag_off_growth_state_and_trajectory_are_byte_identical(eseed, signed, monkeypatch):
+@pytest.mark.parametrize("eseed", FLAG_OFF_CASES)
+def test_flag_off_growth_state_and_trajectory_are_byte_identical(eseed):
     from trace_compare import keyed_pin
 
-    want = keyed_pin(FLAG_OFF_PINS, (eseed, signed))
-    assert flag_off_digest(eseed, signed, monkeypatch) == want
+    want = keyed_pin(FLAG_OFF_PINS, eseed)
+    assert flag_off_digest(eseed) == want
 
 
 # ---- rung c: even the no-prune candidate flips an archived answer: the refit adopts nothing ----
@@ -425,32 +391,21 @@ def _model_bytes(m):
     return b"".join(t.detach().cpu().numpy().tobytes() for t in (m.W, m.b, m.beta))
 
 
-@pytest.mark.xfail(
-    sys.platform == "win32",
-    strict=True,
-    reason="CROSS-PLATFORM FINDING (2026-12-15, a1d2f9ee8; again landing-batch-r3-1216): "
-    "the natural fixture (engine seed 5, fourth refit) has no rung c on win32 (rung b keeps "
-    "every archived answer: calls [True, False]); rung c is exercised on linux. A win32 "
-    "fixture is owed with the full_history row",
-)
 @pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_rung_c_refuses_and_writes_nothing(tmp_path, monkeypatch):
-    """Natural fixture (measured 2026-12-15, decision 2 as narrowed): engine seed 5 on the R-MONO
-    stream, its fourth refit (third [2, 3] chunk). Every candidate (rung a pruned, rung b every
-    inherited row kept) changes an archived answer the model in service gives correctly, so the
-    refit is refused. (Seed 16, the fixture before the narrowing, only moved wrong answers.)"""
+    """Natural fixture (measured 2027-01-02 on the unsigned readout): engine seed 3 on the sweep's
+    stream, its second refit (the 80-pair [2, 3] chunk). Every candidate (rung a pruned, rung b
+    every inherited row kept) changes an archived answer the model in service gives correctly, so
+    the refit is refused. Not run on win32 yet (the old fixture had no rung c there)."""
     from snn_data_lake.growth.growth_loop import Ledger
 
     rng, lake = random.Random(3), _Lake()
-    e = _engine(60, True, 5, lake)
+    e = _engine(60, True, 3, lake)
     e.unit_ledger = Ledger(str(tmp_path / "ledger.bin"), None)
     prev = _teach(e, [0, 1], 50, rng, None)
     e.tick()
-    for _ in range(2):
-        prev = _teach(e, [2, 3], 20, rng, prev)
-        e.tick()
     assert e.answer_rungs["c"] == 0
-    _teach(e, [2, 3], 20, rng, prev)
+    _teach(e, [2, 3], 80, rng, prev)
     calls, real_flips = [], NE._answer_flips
 
     in_ladder, real_ladder = {"on": False}, NE._answer_ladder

@@ -15,20 +15,10 @@ from snn_data_lake.growth.neurogenesis_engine import (
     pack_percept,
     unpack_percept,
 )
-from snn_data_lake.growth.ng_snn import _bounded_solve, marginal_holdout, refit_holdout
+from snn_data_lake.growth.ng_snn import marginal_holdout, refit_holdout
 
 # ORACLE ROUTE R3 (2026-12-16): these rows are dormant in production; tested switched on
 pytestmark = pytest.mark.usefixtures("landing_growth_live")
-
-
-@pytest.fixture(autouse=True)
-def _t4_signed_on(monkeypatch):
-    """DATED 2026-12-12 (FINDING T4-ORACLE, A+B): the T4 sign draw is dormant by default
-    (neurogenesis_engine.T4_SIGN_LIVE = False). These reds' subject is the SIGNED path (the bounded
-    solve and what rides on it), so they switch it on for the test only; never a live setting."""
-    from snn_data_lake.growth import neurogenesis_engine as _ne
-
-    monkeypatch.setattr(_ne, "T4_SIGN_LIVE", True)
 
 
 WIDTH = 32
@@ -84,7 +74,14 @@ def _acc(e, k, rng, n=40):
     return float((m.decide(rates) == k).float().mean())
 
 
-def _two_phase(cap, full_history, seed=3, eseed=3, n1=50, n2=80):
+#: 2027-01-02: seed 3 -> 5 when T4's sign draw was removed. These fixtures ran on the signed
+#: readout; on the unsigned one the answer ladder refuses seed 3's second refit, so it reached
+#: nothing below.
+#: On linux 16 of the seeds 1..20 have that refit adopted.
+SEED = 5
+
+
+def _two_phase(cap, full_history, seed=SEED, eseed=SEED, n1=50, n2=80):
     rng, lake = random.Random(seed), _Lake()
     e = _engine(cap, full_history, eseed, lake)
     prev = _teach(e, [0, 1], n1, rng, None)
@@ -106,7 +103,7 @@ def _window_train_tensors(e):
 
 
 def _direct_reference(e, lake, drop=0):
-    """sign_resolve's objective over every evicted pair + the window's training rows, from rows."""
+    """The ridge objective over every evicted pair + the window's training rows, from rows."""
     m = e._model
     ev = lake.pairs(e._n_evicted)[drop:]
     xs = torch.tensor([unpack_percept(t) for t, _ in ev] + _window_train(e)[0].tolist())
@@ -115,7 +112,9 @@ def _direct_reference(e, lake, drop=0):
     Y = torch.zeros(len(ys), int(m.beta.shape[1]), dtype=torch.float64)
     Y[torch.arange(len(ys)), torch.tensor(ys)] = 1.0
     gamma = m.c1 * torch.exp(-m.k * S.mean(dim=0)) + m.c0
-    beta = _bounded_solve(S, Y, gamma, list(m.signs)).numpy()
+    rows = torch.cat([S, torch.diag(torch.sqrt(gamma))])
+    beta = torch.linalg.lstsq(rows, torch.cat([Y, torch.zeros(len(gamma), Y.shape[1])])).solution
+    beta = beta.numpy()
     G = (S.T @ S).numpy() + np.diag(gamma.numpy())
     return beta, G, (S.T @ Y).numpy()
 
@@ -128,8 +127,6 @@ def _objective(beta, A, H):
 
 def _stats_beta(e):
     """The engine's own float64 statistics solve (archive + window), before the float32 cast."""
-    from snn_data_lake.growth.ng_snn import bounded_solve_gram
-
     m, a = e._model, e._arch
     xt, yt = _window_train(e)
     S = m._rates(xt, m.W, m.b).double().numpy()
@@ -139,7 +136,7 @@ def _stats_beta(e):
         H[:, c] += S[np.array(yt) == c].sum(axis=0)
     mu = (a["u"] + S.sum(axis=0)) / (a["n"] + len(yt))
     gamma = m.c1 * np.exp(-m.k * mu) + m.c0
-    return bounded_solve_gram(a["G"] + S.T @ S, H, gamma, list(m.signs))
+    return np.linalg.solve(a["G"] + S.T @ S + np.diag(gamma), H)
 
 
 def test_r_f1_capped_full_history_keeps_old_classes():
@@ -249,8 +246,8 @@ def test_r_grow_mid_stream_growth_and_a_class_first_seen_after_evictions():
 def _three_sleeps(full_history, probe=None, guard=None):
     """Sleep 1 grows units for classes 0 and 1 (PENDING, T5); sleep 2 widens to 2 and 3; sleep 3's
     T5 commit judges the sleep-1 units on post-birth rows, which hold only classes 2 and 3."""
-    rng = random.Random(3)
-    e = _engine(60, full_history, 3, _Lake())
+    rng = random.Random(SEED)
+    e = _engine(60, full_history, SEED, _Lake())
     prev = _teach(e, [0, 1], 50, rng, None)
     e.tick()
     prev = _teach(e, [2, 3], 80, rng, prev)
@@ -291,7 +288,7 @@ def test_r_seed_refit_seed_sequence_is_unchanged(monkeypatch):
 def test_r_restart_statistics_round_trip_byte_exact():
     e, lake, _, _ = _two_phase(60, True)
     blob = e.growth_state_bytes()
-    r = _engine(60, True, 3, lake)
+    r = _engine(60, True, SEED, lake)
     assert r.restore_growth_state(blob)
     for k in ("G", "H", "u"):
         assert r._arch[k].tobytes() == e._arch[k].tobytes()
@@ -302,7 +299,7 @@ def test_r_restart_statistics_round_trip_byte_exact():
     )
     assert r._n_evicted == e._n_evicted
     # a flag-off restore refuses a blob that carries an archive (the archive is never dropped)
-    assert not _engine(60, False, 3, lake).restore_growth_state(blob)
+    assert not _engine(60, False, SEED, lake).restore_growth_state(blob)
 
 
 def test_r_off_flag_off_writes_no_archive_and_holds_the_buffer_as_today():

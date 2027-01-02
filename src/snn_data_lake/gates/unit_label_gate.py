@@ -506,9 +506,7 @@ SCAN_FALSE_POSITIVES = {
 #: Reviewed FALSE POSITIVES of the label-creation scan: a function that calls placement.place /
 #: place_labeled but builds NO unit label (no unit id, no record that reaches an admission). Not debt
 #: (nothing to retire): printed every run; a row whose function stops calling placement reds as stale.
-CREATION_SCAN_FALSE_POSITIVES = {
-    "snn_data_lake/growth/neurogenesis_engine.py::NeurogenesisSelfImprove._final_signs": "A+B 2026-12-15: A -- calls place(n_new, seed=label_percept's seed, region='cortex') and keeps ONLY the sign of each (depth, layer, sign) draw for the answer ladder's solve; no unit id, no record, no cursor or engine RNG touched. B -- the admitted signs still come from label_percept's gated admission and _full_history_solve raises if they differ from these, so no unit enters unlabeled and no map position or region is read (lock 3 untouched)",
-}
+CREATION_SCAN_FALSE_POSITIVES = {}
 
 _GATE_CALLS = frozenset({"require_admissible", "check_admission"})
 

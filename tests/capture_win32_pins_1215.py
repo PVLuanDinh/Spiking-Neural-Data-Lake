@@ -86,10 +86,9 @@ def full_history_flag_off():
     import test_full_history_answer_ladder as fh
 
     out = {}
-    for eseed, signed in fh.FLAG_OFF_CASES:
-        with pytest.MonkeyPatch.context() as m:
-            _fresh_home()
-            out[f"{eseed}-{signed}"] = fh.flag_off_digest(eseed, signed, m)
+    for eseed in fh.FLAG_OFF_CASES:
+        _fresh_home()
+        out[str(eseed)] = fh.flag_off_digest(eseed)
     return out
 
 
