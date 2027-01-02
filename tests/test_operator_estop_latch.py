@@ -293,6 +293,7 @@ def test_o10_a_home_post_without_the_page_token_is_refused(brain):
         "estop/goal",
         "freeze, hi",
         "emergency!",
+        "EMERGENCY_STOP, goal",
     ],
 )
 def test_o14_no_topic_word_hides_a_typed_stop(brain, line):

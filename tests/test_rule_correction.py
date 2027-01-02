@@ -460,7 +460,12 @@ def test_a_line_that_misses_the_form_never_moves_the_arm(awake):
     assert arm.state()["theta_deg"] == before and not list(corrections.folder().glob("*.json"))
     for line in ("correct, go home", "the lesson is over"):  # talk
         assert corrections.chat(awake, line) is None
-    for line in ("correct c1d: emergency stop", "correct c1d: estop now", "lesson estop"):
+    for line in (
+        "correct c1d: emergency stop",
+        "correct c1d: estop now",
+        "lesson estop",
+        "set aside c9: stop_now",
+    ):
         try:
             awake.respond(line, human=True)
             assert arm.stopped, line

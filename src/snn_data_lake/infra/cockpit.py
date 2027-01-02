@@ -65,6 +65,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from snn_data_lake.brainstem.serial_arm import is_valid_command
 from snn_data_lake.infra.brain_telemetry import snapshot, verify_contract
 from snn_data_lake.infra.device import decisions
+from snn_data_lake.sensorimotor.nl_interface import has_stop_word
 
 # Owner option B / reviewer B (12-11): an arm ticket is a HUMAN's act only when it comes from the
 # page this process served. The server binds loopback, but any local process (an agent session's
@@ -278,9 +279,8 @@ class Acts:
 
 
 def reads_as_stop(brain, text):
-    """Whether `LiveBrain.chat` would stop the arm at this text. It knows "estop", the arm's own reader does not."""
-    stop = brain.brain._nl.interpret(text).get("command") == "EMERGENCY_STOP"
-    return stop or "estop" in text.lower()
+    """Whether this text, typed by a person, stops the arm: by a stop word, or as the arm's own reader has it."""
+    return has_stop_word(text) or brain.brain._nl.interpret(text).get("command") == "EMERGENCY_STOP"
 
 
 class Turns:

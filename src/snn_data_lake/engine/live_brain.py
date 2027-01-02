@@ -17,14 +17,12 @@ trips the reflex E-STOP before any action, and every motor command flows through
   set PYTHONUTF8=1 & set PYTHONPATH=src & python -m snn_data_lake.engine.live_brain
 """
 
-import re
-
 from snn_data_lake.engine.autonomous_loop import ACTIONS, AutonomousArm
 from snn_data_lake.faculties.prefrontal_executive import PrefrontalExecutive
 from snn_data_lake.readout import _IXN_INTENTS
 from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner, text_features
 from snn_data_lake.readout.predictive_coding import PredictiveCodingNetwork
-from snn_data_lake.sensorimotor.nl_interface import NLInterface
+from snn_data_lake.sensorimotor.nl_interface import NLInterface, has_stop_word
 
 _ROUTE_CUES = {
     "GOAL": ("what is your goal", "goal"),
@@ -468,8 +466,7 @@ class LiveBrain:
             return "Say something -- try 'hello', 'what is your goal', 'what do you remember', or 'close the effector'."
         # A person's stop comes before every topic: "hey stop" got a greeting, "stop, forget the goal" the goal.
         # "emergency" counts too (A and B, 2027-01-01); "safety" alone keeps its report.
-        stops = {"stop", "halt", "freeze", "abort", "estop", "emergency"}
-        if human and stops & set(re.findall("[a-z]+", t)):
+        if human and has_stop_word(t):
             return self._stop_reply(human)
         words = set(t.replace("?", " ").replace("!", " ").replace(".", " ").split())
         g = self.goal
