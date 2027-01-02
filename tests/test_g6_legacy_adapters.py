@@ -216,3 +216,16 @@ def test_the_night_flush_writes_nothing_while_a_grid_overlay_is_open(tmp_path, m
         assert brain._flush_grid_held() is True
     finally:
         brain.close()
+
+
+def test_a_mask_with_legacy_units_is_judged_under_its_own_prepared_row():
+    """The second arm freezes each winner as a prepared row: the row alone gives the mask back. The
+    save step applies a row to the born population only: a domain with legacy units is refused."""
+    bound, _ = _bound_with_toy()
+    full = jms._full(bound.n)
+    mask = (*full[:-2], 0, 1)  # one legacy unit off
+    row = g.prepared_row(bound.domain, mask, "g6b:test", 0)
+    assert g.mask_from_prepared(bound.domain, row) == mask
+    assert row["mask_digest"] != g.prepared_row(bound.domain, full, "g6b:test", 0)["mask_digest"]
+    with pytest.raises(g.MaskRefused, match="born population"):
+        g.MaskedNetwork(bound.factory, bound.domain)

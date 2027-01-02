@@ -1428,12 +1428,15 @@ G10_BOARD_CLAIM = {
     "time": "2026-12-15T14:38:27Z",
     "sha256": "3ff8fad7aaf714694b3badb3cb068e296102e47782763bef7661df9a89c2d5d6",
 }
+#: DATED 2027-01-02 (reviewer A): G6's own block (g6-sleep-durable-memory.md 2.12). Part (b)'s counted brains
+#: are grown on 12111-12118; accepted only where a caller names it, as G10's is, at the admission too.
+G6_BLOCK = (12000, 13000)
 
 
 def seed_block(allowed_block=SEED_BLOCK):
-    """The [lo, hi) block a seed guard checks: G3's, or G10's run block, by name. Anything else is
+    """The [lo, hi) block a seed guard checks: G3's, or G10's run block or G6's, by name. Anything else is
     refused (the join contrast's block 772000-772063 closed unspent, 2026-12-23)."""
-    if allowed_block not in (SEED_BLOCK, G10_RUN_BLOCK):
+    if allowed_block not in (SEED_BLOCK, G10_RUN_BLOCK, G6_BLOCK):
         raise ValueError(f"REFUSED: {allowed_block!r} is not a registered seed block")
     return allowed_block
 

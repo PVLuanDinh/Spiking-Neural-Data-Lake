@@ -674,7 +674,8 @@ def run_bound_instance(bound, seed, log, *, tick=0):
 # ================================================================================================
 def _ref(e):
     """One domain synapse as A12's (kind, pre, post): feed pool->unit, readout unit->label, return
-    source->unit. Unit ids are spelled as `prepare` spells them (str)."""
+    source->unit. Unit ids are spelled as `prepare` spells them (str). A legacy unit is no synapse and has
+    no birth row, so it gets no verdict: it stands here as (legacy, owner path, its adapter's key)."""
     kind, uid = e[0], str(e[1])
     if kind == "feed":
         return ("feed", f"pool{e[2]}", uid)
@@ -682,14 +683,14 @@ def _ref(e):
         return ("readout", uid, f"label{e[2]}")
     if kind == "return":
         return ("return", str(e[2]), uid)
-    raise MaskRefused(
-        f"{kind} elements have no A12 synapse spelling yet (legacy adapters are owed)"
-    )
+    if kind == "legacy":
+        return ("legacy", uid, str(e[2]))
+    raise MaskRefused(f"{kind} elements have no A12 synapse spelling")
 
 
 def _effective(domain, mask):
     on, units_on = _active(domain, mask)
-    return {e: (e in on and e[1] in units_on) for e in domain}
+    return {e: (e in on and (e[0] == "legacy" or e[1] in units_on)) for e in domain}
 
 
 def prepared_row(domain, mask, sleep_id, tick):
@@ -742,6 +743,10 @@ class MaskedNetwork:
     shape `restore_mask` reads, `checkpoint()` the learner checkpoint step 4 stores."""
 
     def __init__(self, factory, domain):
+        _need(
+            all(e[0] != "legacy" for e in domain),
+            "the save step applies a mask to the born population only; the domain has legacy units",
+        )
         self.base, self.domain = copy.deepcopy(factory), tuple(domain)
         self.factory = copy.deepcopy(factory)
         self.mask = jms._full(len(self.domain))
