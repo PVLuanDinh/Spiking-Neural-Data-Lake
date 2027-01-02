@@ -490,7 +490,11 @@ def test_l1_answers_and_the_held_set_never_see_the_truth():
     assert run(truths, leak=True)[:2] != run(scrambled, leak=True)[:2]  # a truth-fed runner: caught
 
 
-@pytest.mark.parametrize("rule", [_recolour, _copy])
+def _tile(g):
+    return [row + row for row in g]
+
+
+@pytest.mark.parametrize("rule", [_recolour, _copy, _tile])
 def test_l2_each_answer_depends_on_its_own_test_input_only(pool, rule):
     demos, tests, _ = _tasks3(rule, 9)
     together, _ = ga.answer_grid_task(copy.deepcopy(pool), demos, tests)
@@ -498,6 +502,7 @@ def test_l2_each_answer_depends_on_its_own_test_input_only(pool, rule):
     for k, t in enumerate(tests):
         (alone,), _ = ga.answer_grid_task(copy.deepcopy(pool), demos, [t])
         assert together[k] == alone == reverse[len(tests) - 1 - k], k
+        assert len(alone["attempts"][0][0]) == len(demos[0][1][0])  # answered, at its output size
 
 
 SWAP_CHILD = r"""
