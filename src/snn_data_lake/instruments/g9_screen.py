@@ -26,6 +26,7 @@ import contextlib
 import errno
 import glob
 import hashlib
+import importlib.util
 import json
 import os
 import platform
@@ -290,10 +291,9 @@ def _processor():
 def code_named():
     """The code of a row: `growth_confirm.code_identity`, the native build's own bytes, and what else
     could move a number: the processor, the math library's settings and the perception files."""
-    from snn_data_lake import _native
     from snn_data_lake.instruments.growth_confirm import code_identity
 
-    with open(_native.__file__, "rb") as f:
+    with open(importlib.util.find_spec("snn_data_lake._native").origin, "rb") as f:
         native = hashlib.sha256(f.read()).hexdigest()
     return {
         **code_identity(),
