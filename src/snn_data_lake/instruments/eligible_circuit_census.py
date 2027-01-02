@@ -1377,6 +1377,13 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
     (
         "PASSING",
         "",
+        "which published answers the save guard last checked before a sleep: none after a start, so "
+        "the first sleep is checked again",
+        "_answers_slept",
+    ),
+    (
+        "PASSING",
+        "",
         "past answers a composite's event may name: a missing one is refused by name, and the live "
         "home does not take that form",
         "_g9_answers",
