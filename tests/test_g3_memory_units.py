@@ -882,6 +882,39 @@ def test_a_removed_kind_on_the_shared_pool_refuses_all_and_loses_nothing(monkeyp
             b.close()
 
 
+def test_a_new_problem_waits_while_the_only_one_is_refused(monkeypatch):
+    """Bound then, with a crash before the next save, the next start closed all learning.
+    PLANTED: alif is called removed."""
+    with home.throwaway_home():
+        b = _brain(port=True)
+        problem, kw = _pose(b)
+        kw["factory"]["t_post_g"] = 15.0
+        loop = b.grower.pose_taught(b, problem, **kw)
+        loop._ran = True
+        loop.ledger.open_problem(PID, loop.n_codes)
+        lessons = [e for epoch in kw["teach_schedule"] for e in epoch]
+        _teach(b, PID, lessons[:8])
+        assert loop._grow()
+        asked = [_asked(e) for e in lessons[:4]]
+        answers = b._g9_actors[PID].held_output(asked)
+        b.close()
+        with monkeypatch.context() as m:
+            m.setattr(cascade, "REMOVED_MEMORY_KINDS", ("alif",))
+            b = _brain(port=True)
+            assert set(b._g9_refused) == {PID} and b._flush_interaction_learner()
+            problem, kw = plain._pose(b, "ii.xor", t_post_g=15.0)
+            with pytest.raises(pp.PosedRefused, match="a bind waits"):
+                b.grower.pose_taught(b, problem, **kw)
+            m.setattr(type(b), "_flush_interaction_learner", lambda self, *a, **k: False)  # a crash
+            b.close()
+        b = _brain(port=True)
+        try:
+            assert b._r2_fault is None and not b._g9_refused
+            assert b._g9_actors[PID].held_output(asked) == answers
+        finally:
+            b.close()
+
+
 @pytest.mark.parametrize(
     "how, name",
     [
