@@ -1,5 +1,7 @@
 # Per-unit decay as a kernel input (2026-12-21)
 
+**Removed 2027-01-02, with the slow quarter, its only use: not needed beside grown memory units (G5-LEAK-MASK-OWED-1224.md). Main f9fccb6de still holds the code.**
+
 The G5 leak-mix row (PR 25 e6c4f10a, section 22; reviewers A+B) found that a seeded random quarter
 of pool units at leak 0.99 let a graded reader recover a cue after 64 filler turns. That was at
 fixture level and nothing was adopted. The next row needs per-unit decay as a real kernel input.

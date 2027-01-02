@@ -256,7 +256,7 @@ def _cold_codes(monkeypatch, actor, eps):
     for ep in eps:
         actor.read_held([[text, role, None] for text, role in ep])
     monkeypatch.undo()
-    return seen[0::2]  # respond runs twice per read event, same features
+    return seen  # respond runs once per held read
 
 
 def test_as_built_a_taught_episodes_queue_does_not_move_the_key_off_the_cold_code(monkeypatch):

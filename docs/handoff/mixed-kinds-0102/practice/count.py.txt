@@ -1,0 +1,18 @@
+"""Recount of the practice: python count.py.txt FOLDER (the folder with the ten .jsonl files)."""
+import json, sys
+from pathlib import Path
+F64, KEYS = "i.S1C0.f64", ("lessons", "never_taught", "lessons_right", "lessons_digest", "never_taught_right", "never_taught_digest")
+rows = {p.stem: [json.loads(r) for r in p.read_text().splitlines()] for p in Path(sys.argv[1]).glob("*.jsonl")}
+for name in ("mixed-9900", "mixed-9901"):
+    R = rows[name]
+    taught = [r for r in R if r["what"] == "taught"]
+    rec = {r["problem"]: [r[k] for k in KEYS] for r in R if r["what"] == "record"}
+    cmp = [r for r in R if r["what"] == "compare"]
+    order = [r["problem"] for r in taught]
+    later = [r for r in taught[order.index(F64) + 1:] if r["passed"] and r["plain"] >= 9]
+    alone = {p: next(r for r in rows[f"alone-{name[6:]}-{p}"] if r["what"] == "record") for p in order}
+    print(name, order)
+    print("  passed", sum(r["passed"] for r in taught), "of 4; f64", next(r["passed"] for r in taught if r["problem"] == F64))
+    print("  plain problems learned after f64 with new plain units:", [(r["problem"], r["plain"]) for r in later])
+    print("  comparisons", len(cmp), "equal", sum([r[k] for k in KEYS] == rec[r["problem"]] for r in cmp), "after the last restart", sum(r["when"] == "opened for check" for r in cmp))
+    print("  same answers and drives as alone:", [p for p in order if [alone[p][k] for k in KEYS] == rec[p]])

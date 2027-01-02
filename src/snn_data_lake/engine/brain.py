@@ -49,6 +49,7 @@ import marshal
 import math
 import re
 import time
+import zlib
 
 from snn_data_lake.brainstem.arm_config import CONTACT
 from snn_data_lake.engine.live_brain import (
@@ -129,7 +130,7 @@ RESERVOIR_STATE = "reservoir_pool.json"
 #: the save guard's faults: one entry per solved problem whose learner had changed without an act at a save
 PUT_BACK_STATE = "answers_put_back.json"
 LEARNER_STATE = "interaction_learner.json"
-#: G5: the mark a home made with the slow quarter carries from its birth (`_slow_quarter_home`)
+#: G5: the mark of a home made with the slow quarter, removed 2027-01-02: such a home is refused
 SLOW_QUARTER_STATE = "slow_quarter.json"
 #: CI-IN (T128): the input map's record (sensorimotor/eprop_shd.EncoderInput.record()), written
 #: only by a brain built with one; a default brain neither writes nor needs it.
@@ -181,27 +182,17 @@ def reservoir_recording_seed(brain_seed):
     return RESERVOIR_SEED_BASE + brain_seed
 
 
-#: G5: the one mix read against today's pool (signed MET 2026-12-29, PR 311): a quarter of the units leak at 0.99
-SLOW_QUARTER = {"frac": 0.25, "decay": 0.99}
-
-
-def make_reservoir(seed, n=None, neuron_models=None, *, slow_units=None):
+def make_reservoir(seed, n=None, neuron_models=None):
     """The brain's one liquid reservoir pool (P4d, D14): Part D's tuned g1 LSM through the one pool
     factory the posed-problem readers use, form "carried", window 0, recording seed
     `reservoir_recording_seed(seed)`. `n` is the born size (None: make_pool's N = 256, the size
     Part D tuned at); the pool grows past it by joins, and its record carries both.
     `neuron_models` (D4 Phase B, A22.3): the pool's NeuronSpec, None = pure LIF (byte-identical to
-    the K pool).
-    `slow_units` (G5 leak-mix row, 2026-12-21): None (the live brain's, unchanged), or
-    {"frac", "decay"}: SLOW_RULE's units run at `decay` instead of lambda. Live use is a separate
-    decision. The one src caller is a Brain made with `slow_quarter=True` (SLOW_QUARTER; red
-    test_the_only_src_caller_of_slow_units_is_the_brains_switch), which holds the expiry."""
+    the K pool)."""
     from snn_data_lake.readout.part_d import PD_POOL_CONFIG
     from snn_data_lake.reservoir.recurrent_pool import N_IN, N, make_pool
 
     host = {} if neuron_models is None else {"neuron_models": neuron_models}
-    if slow_units is not None:
-        host["slow_units"] = slow_units
     if neuron_models is not None:
         from snn_data_lake.growth.neuron_zoo import refuse_unchecked
 
@@ -236,9 +227,6 @@ def _reservoir_binding(pool, seed):
     }
     if pool.n0 != N:  # a pool born at 256 keeps the record it always had
         binding["born"] = pool.n0
-    slow = pool.slow_record()
-    if slow is not None:  # a pool with no slow units keeps the record it always had
-        binding["slow"] = slow
     return binding
 
 
@@ -631,7 +619,7 @@ def learner_digest(snapshot):
     return out.hexdigest()
 
 
-def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None, slow_units=None):
+def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None):
     """(pool, ticks) from `rec`. Two sources of a grown pool's structure, never mixed silently:
 
     * the record's own join rows (PR 79, P4b), when the journal rows given hold no structure row of
@@ -690,11 +678,8 @@ def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None,
         )
     if joins and pool_tag is None:
         raise ValueError("REFUSED: join rows given without the reservoir's pool tag")
-    if ("slow" in rec) != (slow_units is not None):  # per-unit decay (2026-12-21), named
-        raise ValueError(
-            "REFUSED: the reservoir record and this restore disagree on slow units "
-            f"(record {'has' if 'slow' in rec else 'has none'}; restore gives {slow_units})"
-        )
+    if "slow" in rec:  # per-unit decay, removed 2027-01-02, named
+        raise ValueError("REFUSED: the reservoir record has slow units; commit f9fccb6de reads it")
     born, carried = rec.get("born", N), rec.get("joins", [])
     if type(born) is not int or born < 1 or ("born" in rec and born == N):
         raise ValueError("REFUSED: malformed reservoir born size")
@@ -725,11 +710,11 @@ def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None,
         if foreign:  # named before any pool is built or any join replayed
             raise ValueError(f"REFUSED: reservoir record bound to another {foreign}")
         plan = reservoir_record_plan(rec, joins, pool_tag=pool_tag)
-        pool = make_reservoir(seed, born, neuron_models=neuron_models, slow_units=slow_units)
+        pool = make_reservoir(seed, born, neuron_models=neuron_models)
         _replay_record_joins(pool, carried, leaves)
         later = []
     else:  # PR 31/80: the journal's rows of pool_tag rebuild it (a record without join rows)
-        pool = make_reservoir(seed, born, neuron_models=neuron_models, slow_units=slow_units)
+        pool = make_reservoir(seed, born, neuron_models=neuron_models)
         plan = reservoir_record_plan(rec, joins, pool_tag=pool_tag)
         point = {k: plan[k] for k in ("until_n", "until_rows") if k in plan}
         later = pool.replay_structure(joins, pool_tag=pool_tag, **point)
@@ -1169,17 +1154,9 @@ class Brain:
         class_vocab=None,
         night_practice=None,
         practice_live=False,
-        slow_quarter=False,
         web_chat=None,
     ):
         self._seed = int(seed)
-        # G5 slow quarter: SLOW_QUARTER for this brain's reservoir, or None (today's pool). Only for a home
-        # made new with it, read only by event.v3/vrls160, over at most 80 turns from rest (readout/
-        # posed_problem.py refuses the rest); the limits are those of the signed read, PR 311. P3 DISPOSITION, dated
-        # 2026-12-29: no live caller; owner = the G5 thread; expires 2027-04-30 (was 2027-02-28; A+B 2027-01-01: the
-        # last renewal, for the comparison with memory units; gone on 2027-02-28 if neither G3's plan nor the memory
-        # plan names it). Adopted = Luan's own yes for new brains; else this argument and its refusals are removed.
-        self._slow_units = SLOW_QUARTER if slow_quarter else None
         # Called with this brain at the end of each night's first tick; None = no practice. The caller hands
         # it in (instruments/shared_home.py::night_practice), so the engine imports no instrument. P3
         # DISPOSITION, dated 2026-12-27, renewed 2027-01-01 (A + B): used by practice lists in throwaway homes, no
@@ -1194,6 +1171,7 @@ class Brain:
         self._relearn_moved, self._relearn_refused = {}, {}
         self._answers_unjudged = []  # solved problems last night's look found no solve record of
         self._practice_bytes = 0  # what this night's practice wrote (`_practice_wrote`)
+        self._correct_bytes = 0  # what corrections wrote since the night began (`_correct_apply`)
         # `practice_live`: the three rules a living brain's practice needs (`_practice_start`): limits on what
         # it writes, pieces only, and a thread of its own, so the tick returns at once. P3 DISPOSITION, dated
         # 2026-12-28: no live caller, and it opens nothing on the live home (every refusal there stands);
@@ -1337,7 +1315,7 @@ class Brain:
                 "MULTI_PROBLEM_PORT_LIVE: the multi-problem port is for scratch and instrument homes "
                 "only; live adoption is Luan's own yes"
             )
-        self._slow_quarter_home()
+        self._refuse_slow_quarter_home()
 
         # ---- the full live brain: PROVEN self-improve config ----
         # jepa=True is REQUIRED or the spiking curiosity yields no intrinsic reward.
@@ -1419,9 +1397,7 @@ class Brain:
                 # R2 flip owed (lens A, 2026-12-21): the lake's record is restored BEFORE the boot
                 # replay, so the posed actors restore (and their leaves replay) against THE
                 # reservoir as it was saved, joins and leaves included, not a fresh pool
-                self.reservoir = make_reservoir(
-                    self._seed, neuron_models=self._neuron_models, slow_units=self._slow_units
-                )
+                self.reservoir = make_reservoir(self._seed, neuron_models=self._neuron_models)
                 self._boot_reservoir()
                 self._r2_boot()
                 self._g9_refuse_live_feed_columns()
@@ -1725,9 +1701,7 @@ class Brain:
         # `_wake_tick` drives it with each wake percept; its output is NOT consumed yet (the
         # readout return is the next step).
         if not hasattr(self, "reservoir"):  # built and restored early when the R2 boot ran (F32)
-            self.reservoir = make_reservoir(
-                self._seed, neuron_models=self._neuron_models, slow_units=self._slow_units
-            )
+            self.reservoir = make_reservoir(self._seed, neuron_models=self._neuron_models)
             self._boot_reservoir()
         self._grid_held_note = self._restore_grid_held()  # GD: after the reservoir it is bound to
         # its encoder changes only through a journaled swap (growth/feed_readout.journal_swap)
@@ -5244,6 +5218,7 @@ class Brain:
         night_begins = asleep and not self._was_asleep
         if night_begins:
             self._night_onset = self._step
+            self._correct_bytes = 0
             self._enter_sleep()
         elif (not asleep) and self._was_asleep:
             self._enter_wake()
@@ -5760,6 +5735,8 @@ class Brain:
                     "night_bytes": self._practice_bytes,
                     "total_bytes": self._practice_total,
                 }
+        if self._correct_bytes:
+            out["corrections"] = {"night_bytes": self._correct_bytes, "waits": self.correct_full()}
         return out
 
     _BENEVOLENCE_CUES = (
@@ -7261,51 +7238,27 @@ class Brain:
             self._circadian_flush_failed += 1
             return False
 
-    def _slow_quarter_home(self):
-        """A home's reservoir has the slow quarter from its birth or never: a reader taught on one pool
-        answers wrongly on the other. Refused by name, before the boot writes anything. The home's own
-        mark says which it is, not the reservoir's record, which can be lost (reviewer D, PR 313); a
-        record that says slow refuses the plain boot too: the mark can be damaged (reviewers E, F)."""
-        if self._slow_units and self._g9_on_live_home():
-            raise RuntimeError(
-                "SLOW_QUARTER_LIVE: the slow quarter has no live caller yet; the first live use is Luan's"
-            )
+    def _refuse_slow_quarter_home(self):
+        """A home made with the slow quarter (a part removed 2027-01-02) is refused by name before the
+        boot writes anything: its reader was taught on that pool and answers wrongly on this one. Its
+        mark or its reservoir's record says so; one that can't be read leaves the other (D, E, F, PR 313)."""
         if not self._persist:
             return
-        from snn_data_lake.substrate.home import (
-            KnowledgeLog,
-            load_named_state,
-            load_state,
-            save_state,
-        )
+        from snn_data_lake.substrate.home import load_named_state, load_state
 
-        if not self._slow_units:
-            for says_slow in (
-                lambda: load_named_state(SLOW_QUARTER_STATE) is not None,  # its bytes: never judged
-                lambda: "slow" in (load_state(RESERVOIR_STATE) or {}),
-            ):
-                try:
-                    slow = says_slow()
-                except Exception:
-                    continue  # one that can't be read: the other is asked, the restore steps name it
-                if slow:
-                    raise RuntimeError(
-                        "SLOW_QUARTER_HOME: this home was made with the slow quarter"
-                    )
-            return
-        if load_named_state(SLOW_QUARTER_STATE) is None:
-            if KnowledgeLog()._bin.count():
-                raise RuntimeError("SLOW_QUARTER_HOME: only a new, empty home can be made with it")
-            if not save_state(SLOW_QUARTER_STATE, SLOW_QUARTER):
-                raise RuntimeError("SLOW_QUARTER_HOME: the new home's mark did not save")
-
-    def _grid_pool(self):
-        """A copy of THE reservoir for the grid readers, which have no no-harm read on the slow quarter."""
-        from snn_data_lake.readout.grid_answer import GridRefused
-
-        if self._slow_units:
-            raise GridRefused("REFUSED: SLOW_QUARTER_READER: no grid reader on the slow quarter")
-        return copy.deepcopy(self.reservoir)
+        for says_slow in (
+            lambda: load_named_state(SLOW_QUARTER_STATE) is not None,  # its bytes: never judged
+            lambda: "slow" in (load_state(RESERVOIR_STATE) or {}),
+        ):
+            try:
+                slow = says_slow()
+            except Exception:
+                continue  # the restore steps name it
+            if slow:
+                raise RuntimeError(
+                    "SLOW_QUARTER_HOME: this home was made with the slow quarter, a part that was "
+                    "removed (not needed beside the units); commit f9fccb6de opens it"
+                )
 
     def _boot_reservoir(self):
         """The reservoir's boot counters, then its lake record restored (`_restore_reservoir`)."""
@@ -7375,10 +7328,6 @@ class Brain:
                 raise RuntimeError(
                     "RESERVOIR_CHANGE_LIVE: no reservoir join or leave on the live home yet"
                 )
-            if self._slow_units:
-                raise RuntimeError(
-                    "SLOW_QUARTER_JOIN: the slow quarter was read with no joined unit"
-                )
             if self._g9_trial is not None or not self._flush_interaction_learner():
                 raise RuntimeError("REFUSED: an open posed trial, or the checkpoint did not save")
             try:
@@ -7426,7 +7375,7 @@ class Brain:
             return "absent: fresh pool (the lake holds no reservoir record)"
         try:
             self.reservoir, self._reservoir_ticks = restore_reservoir(
-                rec, self._seed, neuron_models=self._neuron_models, slow_units=self._slow_units
+                rec, self._seed, neuron_models=self._neuron_models
             )
             # a replayed leave whose dropped-charge digest differs is logged, never refused
             # (AUTAPSE-DELAYS Decided (b)); it reaches state() here, not only the pool's memory
@@ -7553,7 +7502,7 @@ class Brain:
             held = self._grid_held
             binding = self._grid_binding()
         results, frames = answer_grid_task(
-            self._grid_pool(),
+            copy.deepcopy(self.reservoir),
             demos,
             tests,
             arm,
@@ -7585,7 +7534,9 @@ class Brain:
 
         if self._grid_held is None:
             return None
-        report, frames = rebind(self._grid_held, self._grid_pool(), self._grid_binding(), limit)
+        report, frames = rebind(
+            self._grid_held, copy.deepcopy(self.reservoir), self._grid_binding(), limit
+        )
         self._grid_percepts += frames
         self._grid_held_rebind = report
         return report
@@ -7951,6 +7902,7 @@ class Brain:
     # Step 2d-i P1: the ONE shared population carrier, beside the ledger under its own reserved
     # key, written only once a second problem has joined (a flag-off or one-actor map is unchanged)
     _G9_POPULATION = "~population"
+    _g9_population_refused = None  # that carrier exactly as saved, when this start refused it
 
     def _g9_carrier_map(self, actors, bind=False):
         """Every posed carrier a checkpoint must hold: each live actor's state, each REFUSED
@@ -7962,6 +7914,9 @@ class Brain:
         carriers = dict(sorted(carriers.items()))
         if self._g9_population is not None:
             carriers[self._G9_POPULATION] = self._g9_population.state()
+        elif self._g9_refused and self._g9_population_refused is not None:
+            # the refused actors' units and weights stand in it alone
+            carriers[self._G9_POPULATION] = copy.deepcopy(self._g9_population_refused)
         if self._g9_refused:
             carriers[self._G9_LEDGER] = {
                 pid: {k: copy.deepcopy(v) for k, v in entry.items() if k != "carrier"}
@@ -8002,7 +7957,9 @@ class Brain:
         # refused by name, carriers kept); whole = each actor attaches, a damaged actor alone
         population_state = saved.pop(self._G9_POPULATION, None)
         population, whole = None, None
+        self._g9_population_refused = None
         if population_state is not None:
+            kept = copy.deepcopy(population_state)  # before any restore code can touch it
             try:
                 _need(self._g9_port_mode, "population carrier on a Brain built without the port")
                 population = GrownPopulation.from_state(population_state)
@@ -8011,7 +7968,7 @@ class Brain:
             except (MemoryError, OSError):
                 raise
             except Exception as exc:
-                population = None
+                population, self._g9_population_refused = None, kept
                 whole = f"population carrier refused: {type(exc).__name__}: {exc}"
         self._g9_population = population
         _need(
@@ -8857,12 +8814,26 @@ class Brain:
 
         return actor, trial
 
+    #: what corrections may write from one night's begin to the next. Asked before each one, so the last may pass it.
+    #: Measured 2027-01-02 (used full-size brains): a corrected rule writes a 3 KB row, and its undo needs a copy of about
+    #: 175 KB. Four times what twenty rules in one night write; builder's figure for reviewers A and B.
+    CORRECT_NIGHT_BYTES = 16 * 2**20
+
+    def correct_full(self):
+        """Whether corrections wrote all they may until the next night begins: a line then waits. A restart begins
+        the count again, as practice's count of a night does."""
+        return self._correct_bytes >= self.CORRECT_NIGHT_BYTES
+
     def _correct_apply(self, value):
-        self._g9_correct_pass = value["problem_id"]
+        self._g9_correct_pass, lake = value["problem_id"], self._lake_bytes()
         try:
             self._g9_apply_source(value)
         finally:
             del self._g9_correct_pass
+            self._correct_bytes += max(0, self._lake_bytes() - lake)
+        if value["op"] == "correct_rule":  # the copy its undo needs: the next save writes it
+            undo = self._g9_actors[value["problem_id"]].factory["rule_undo"]
+            self._correct_bytes += len(undo["learner"])
         return value
 
     def rule_said(self, problem_id):
@@ -9650,7 +9621,7 @@ class Brain:
 
     def _relearn_keep(self, problem_id, carrier):
         """The refused carrier, as it stands, as its own lake record, read back. Returns its sha256."""
-        from snn_data_lake.readout.interaction_learning import _encode_state
+        from snn_data_lake.engine.learner_records import encode_carriers
         from snn_data_lake.readout.posed_problem import _need
         from snn_data_lake.substrate.home import load_state, save_state
 
@@ -9660,7 +9631,7 @@ class Brain:
         def sha(tree):
             return hashlib.sha256(json.dumps(tree, sort_keys=True).encode()).hexdigest()
 
-        tree = _encode_state(carrier)
+        tree = encode_carriers({problem_id: carrier})["items"][problem_id]
         name = f"posed_replaced.{problem_id}.{sha(tree)}.json"
         save_state(name, tree)  # False when this very record is there already
         _need(
@@ -10746,9 +10717,9 @@ class Brain:
                     pop.scopes, [u.unit_id for u in pop.units], pop.learned.factory["attachments"]
                 )
             scopes = pop.unit_scopes()
-            rows = scoped_feed(actor.feed, scopes, pid)
-            for j, scope in enumerate(scopes):
-                if scope is not None and pid not in scope and any(r[j] for r in rows):
+            heard = map(any, zip(*scoped_feed(actor.feed, scopes, pid), strict=True))
+            for j, (scope, hears) in enumerate(zip(scopes, heard, strict=True)):
+                if hears and scope is not None and pid not in scope:
                     raise PosedRefused(
                         f"G9_SCOPE_LEAK: {pid} reads unit {pop.units[j].unit_id} outside {scope}"
                     )
@@ -11123,6 +11094,11 @@ class Brain:
                 f"G9_ACTOR_REFUSED: {pid} was refused at restore"
                 f" ({entry and entry['reason']}); its saved carrier is kept",
             )
+            # the next start would refuse the new problem too, and its carrier fits no pool that opens later
+            _need(
+                op != "bind" or self._g9_population_refused is None,
+                "G9_POOL_REFUSED: no new problem while this start refuses the shared pool",
+            )
             _need(
                 (op == "bind" and pid not in self._g9_actors)
                 or (op != "bind" and pid in self._g9_actors),
@@ -11471,6 +11447,10 @@ class Brain:
 
         pop = self._g9_population
         population = None if pop is None else GrownPopulation.from_state(copy.deepcopy(pop.state()))
+        if pop is not None and population.units == pop.units:
+            population.units = (
+                pop.units
+            )  # frozen units in a tuple: what was timed on it still holds
         born = self._g9_birth_records()
         actors = {}
         for pid in pids:
@@ -11519,17 +11499,37 @@ class Brain:
             attrs["_last_drawn"] = [r(e) for e in attrs["_last_drawn"]]
         return st
 
-    @classmethod
-    def _g9_slice_digest(cls, actors, population, ids=None):
-        """sha256 of the slice. With `ids` (the ops' event ids, in order) they are renamed by op
-        ordinal (`_g9_renamed_state`)."""
+    def _g9_slice_digest(self, actors, population, ids=None):
+        """sha256 of the slice as sorted JSON. With `ids` (the ops' event ids, in order) they are renamed
+        by op ordinal (`_g9_renamed_state`). A trial asks five times and most of the slice stands still,
+        so each part's text is kept, packed, for its last two contents, known by `_g9_sha`. Projections
+        edited in place are not seen here: the chat learner's states hold the same ones, and a trial
+        reads those in full (`_g9_chat_edited`)."""
+        from functools import partial
+
+        from snn_data_lake.growth.grown_code import once_for
+
+        def packed(tree):
+            text = json.dumps(tree, sort_keys=True, separators=(",", ":"), default=repr)
+            return zlib.compress(text.encode(), 3)
+
         rename = {} if ids is None else {e: f"#{k}" for k, e in enumerate(ids)}
-        tree = {}
-        for pid, actor in sorted(actors.items()):
-            tree[pid] = cls._g9_renamed_state(actor, rename)
-        tree["__population__"] = None if population is None else population.state()
-        blob = json.dumps(tree, sort_keys=True, separators=(",", ":"), default=repr)
-        return hashlib.sha256(blob.encode()).hexdigest()
+        kept, now, digest = self.__dict__.setdefault("_g9_slice_texts", {}), {}, hashlib.sha256()
+        fixed = {}
+        for name in sorted([*actors, "__population__"]):
+            if name == "__population__":
+                tree = None if population is None else population.state()
+            else:
+                tree = self._g9_renamed_state(actors[name], rename)
+            now[name] = kept.get(name, [])
+            key = self._g9_sha(None if tree is None else self._g9_slim(tree, fixed))
+            text = once_for(now[name], (int(key, 16),), partial(packed, tree))
+            digest.update(f"{',' if len(now) > 1 else '{'}{json.dumps(name)}:".encode())
+            digest.update(zlib.decompress(text))
+        self._g9_slice_texts = now
+        self._g9_fixed_digests |= fixed
+        digest.update(b"}")
+        return digest.hexdigest()
 
     def _g9_pool_structure(self):
         """The post-reset fork fingerprint of THE reservoir (what a posed op reads through, as
@@ -11553,30 +11553,38 @@ class Brain:
             blob = json.dumps(tree, sort_keys=True, default=repr).encode()
         return hashlib.sha256(blob).hexdigest()
 
+    def _g9_slim(self, carrier, now):
+        """A posed carrier with its bound schedule and projections as digests: the schedule's own, and the
+        projections' taken once for each object: nothing edits them after the bind
+        (`PosedActor._factory_copy`). `now` takes the digests used: {id: (the object, its digest)}."""
+        from snn_data_lake.readout.posed_problem import plan_by_digest
+
+        carrier = plan_by_digest(carrier)
+        fixed = self.__dict__.setdefault("_g9_fixed_digests", {})
+        bound = (carrier.get("factory") or {}).get("engine_binding")
+        if type(bound) is not dict:
+            return carrier
+        slim = dict(bound)
+        for name in ("schedule", "projections"):
+            part = bound.get(name)
+            if type(part) not in (list, dict):
+                continue
+            # holds the object, so its id is not given out again
+            now[id(part)] = fixed.get(id(part)) or (part, self._g9_sha(part))
+            slim[name] = now[id(part)][1]
+        return {**carrier, "factory": {**carrier["factory"], "engine_binding": slim}}
+
     def _g9_chat_digest(self, states=True):
         """sha256 of the chat learner's whole snapshot, compared in memory only. A posed carrier is a
-        saved state already (plain JSON), so it goes in as its own digest, and its bound schedule and
-        projections as a digest taken once for each object: nothing edits them after the bind
-        (`PosedActor._factory_copy`). Without `states` the carriers stay out: a trial takes that one
+        saved state already (plain JSON), so it goes in as its own digest (`_g9_slim`). Without `states` the carriers stay out: a trial takes that one
         twice for every lesson, and `_g9_trial_check_states` answers for them."""
         ixn = copy.copy(self.brain._ixn)  # the live learner's attributes are never swapped
         if not states:
             ixn._g9_carriers = {}
             return self._g9_sha(ixn._snapshot())
-        fixed, now, carriers = self.__dict__.setdefault("_g9_fixed_digests", {}), {}, {}
+        now, carriers = {}, {}
         for pid, carrier in (ixn._g9_carriers or {}).items():
-            bound = (carrier.get("factory") or {}).get("engine_binding")
-            if type(bound) is dict:
-                slim = dict(bound)
-                for name in ("schedule", "projections"):
-                    part = bound.get(name)
-                    if type(part) not in (list, tuple, dict):
-                        continue
-                    # holds the object, so its id is not given out again
-                    now[id(part)] = fixed.get(id(part)) or (part, self._g9_sha(part))
-                    slim[name] = now[id(part)][1]
-                carrier = {**carrier, "factory": {**carrier["factory"], "engine_binding": slim}}
-            carriers[pid] = self._g9_sha(carrier)
+            carriers[pid] = self._g9_sha(self._g9_slim(carrier, now))
         self._g9_fixed_digests = now
         ixn._g9_carriers = carriers
         return self._g9_sha(ixn._snapshot())
@@ -11586,7 +11594,15 @@ class Brain:
         none can be given out again, the digest of each one's whole contents, and the kinds of op after
         which they were read."""
         held = dict(self.brain._ixn._g9_carriers or {})
-        return {"held": held, "was": {p: self._g9_sha(s) for p, s in held.items()}, "ops": set()}
+        return {"held": held, "was": self._g9_contents(held), "ops": set()}
+
+    def _g9_contents(self, held):
+        """{problem: the digest of its saved state's whole contents, its lesson plan by the plan's own}."""
+        from snn_data_lake.readout.posed_problem import plan_by_digest
+
+        return {
+            p: self._g9_sha(plan_by_digest(s) if type(s) is dict else s) for p, s in held.items()
+        }
 
     def _g9_chat_replaced(self, held):
         """Whether the chat learner holds other saved states than these objects. A chat lesson, a publish
@@ -11596,7 +11612,7 @@ class Brain:
 
     def _g9_chat_edited(self, chat):
         """Whether the contents of a saved state that a trial's reference holds have changed."""
-        return any(self._g9_sha(s) != chat["was"][p] for p, s in chat["held"].items())
+        return self._g9_contents(chat["held"]) != chat["was"]
 
     def _g9_trial_void(self, why):
         from snn_data_lake.readout.posed_problem import PosedRefused
@@ -11666,6 +11682,7 @@ class Brain:
             moved = self._g9_marked_groups_moved(pids, {})
             _need(moved is None, moved)  # broken before the trial: no try is spent on it
             actors, population = self._g9_copy_slice(pids)
+            self._g9_fixed_digests = {}  # projections edited since the last trial are read again
             committed = {p: self._g9_actors[p] for p in pids}
             self._g9_trial = {
                 "problem_id": problem_id,
@@ -11962,11 +11979,12 @@ class Brain:
         with self._r2_lock:
             try:
                 said = many_brains.answers(actor, texts)
-                for text in again:
-                    _need(
-                        actor.read_held([[text, "probe", None]]) == said[text],
-                        f"the engine answers {text!r} otherwise than the core",
-                    )
+                with actor.many_reads() as snap:
+                    for text in again:
+                        _need(
+                            actor.read_held([[text, "probe", None]], snap=snap) == said[text],
+                            f"the engine answers {text!r} otherwise than the core",
+                        )
             except many_brains.CoreRefused as exc:
                 return None, str(exc)
             except BaseException as exc:
@@ -14072,9 +14090,7 @@ class Brain:
         same = actor["reader"]["source_receipt"] == pp._source_receipt()
         day = time.strftime("%Y-%m-%d", time.gmtime(kept["time"]))
         try:
-            pool = make_reservoir(
-                self._seed, neuron_models=self._neuron_models, slow_units=self._slow_units
-            )
+            pool = make_reservoir(self._seed, neuron_models=self._neuron_models)
             rows = unsaved_structure_rows(pool, self._g9_store.events())
             pool.replay_structure(rows, pool_tag=RESERVOIR_POOL_TAG, batch=False)
             units = pp.GrownPopulation.from_state(_merge_state(None, saved[self._G9_POPULATION]))

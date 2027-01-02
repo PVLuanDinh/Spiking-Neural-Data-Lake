@@ -239,7 +239,10 @@ def canonical_digest(obj):
 def state_digest(b):
     """PreSleepDigest: the learner's whole G0(c) continuation state (weights, ring, rng, the plasticity stack
     it carries) plus `_rewirer is None` (2.2)."""
-    return canonical_digest({"ixn": b.brain._ixn.state_dict(), "rewirer_none": b._rewirer is None})
+    from snn_data_lake.engine.learner_records import chat_snapshot
+
+    ixn = chat_snapshot(b.brain._ixn)["state"]
+    return canonical_digest({"ixn": ixn, "rewirer_none": b._rewirer is None})
 
 
 # distinct-from: faculties/quality_diversity.py -- run() is a QD search loop; also read:

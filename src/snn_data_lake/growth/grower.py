@@ -1066,14 +1066,29 @@ class Held:
     item: tuple | None = None  # (problem id, seed), where the limited check can read it (row G11)
 
 
-def _held_fillers(ledger, problem_id, held):
+def _every_turn_judged(actor, held):
+    """Amendment (r) 4: are a PLAIN unit's two judges, the grower's (`held.texts`) and the door's (`first_round`),
+    asked about every turn text of every lesson this problem was bound with? Such a unit fires by the text of one
+    turn, whatever its role and the turns before (`PosedActor._turn_features`), so it is then judged on every
+    whole lesson, in any order of turns."""
+    bound = (actor.factory.get("engine_binding") or {}).get("schedule") or ()
+    texts = {text for epoch in bound for lesson in epoch for text, *_ in lesson}
+    door = {turn.text for lesson in actor.first_round() for turn in lesson}
+    return bool(texts) and texts <= door and texts <= set(held.texts)
+
+
+def _held_fillers(ledger, problem_id, held, actors=None):
     """G3 memory units, 2026-12-28 (A and B, joint): why `problem_id` may not grow PLAIN units now, or None.
-    One is judged on the first epoch only, and a problem with fillers draws new texts in every one."""
+    One is judged on the first epoch only, and a problem with fillers draws new texts in every one. On an
+    amendment (r) ledger `actors` (the brain's) and `held` may show that this one drew none."""
     from snn_data_lake.readout.taught_problems import MEMORY_PROBLEMS, PROBLEMS
 
+    held, mixed = held or {}, (actors or {}) if ledger.mixed_terms() else {}
     solved = (p for p in ledger.problem_ids() if ledger.ledger(p).state == "SOLVED")
-    for pid in sorted({*(held or {}), *solved} - {problem_id}):
-        if getattr({**PROBLEMS, **MEMORY_PROBLEMS}.get(pid), "kind", None) == "if":
+    for pid in sorted({*held, *solved} - {problem_id}):
+        if getattr({**PROBLEMS, **MEMORY_PROBLEMS}.get(pid), "kind", None) == "if" and not (
+            pid in mixed and pid in held and _every_turn_judged(mixed[pid], held[pid])
+        ):
             return (
                 f"HELD_FILLERS: {problem_id!r} grows plain units, which are not judged on every "
                 f"lesson of {pid!r}"
@@ -1091,12 +1106,12 @@ def _held_lessons_refusal(ledger, owner, problem, growth_fix, held):
     if problem.id in ledger.problem_ids() and ledger.ledger(problem.id).state == "SOLVED":
         return None
     source = growth_fix.get("source") if type(growth_fix) is dict else None
-    if MEMORY_SOURCES.get(source, ("static",))[0] == "static":
-        return _held_fillers(ledger, problem.id, held)
+    if source not in MEMORY_SOURCES:
+        return _held_fillers(ledger, problem.id, held, getattr(owner, "_g9_actors", None))
     for pid in held or {}:
         factory = owner._g9_actors[pid].factory
         bound = (factory.get("engine_binding") or {}).get("schedule")
-        lessons = type(bound) is list and [
+        lessons = isinstance(bound, list) and [
             [[[t.text, t.role, t.label] for t in episode] for episode in epoch]
             for epoch in growth_problem(pid).teach_epochs(factory["seed"], len(bound))
         ]
@@ -1256,9 +1271,9 @@ class Grower:
             raise AdmissionRefused(
                 "a values change needs a ledger, its dated amendment note and the amendment's record"
             )
-        if ledger.flat_first():  # G3 amendments (n), (p), (q): beta never enters a marked ledger
+        if ledger.flat_first():  # G3 amendments (n), (p), (r): beta never enters a marked ledger
             raise AdmissionRefused(
-                f"no values change on a {ledger.flat_rule()} ledger ((n), (p), (q))"
+                f"no values change on a {ledger.flat_rule()} ledger ((n), (p), (r))"
             )
         self._refuse_live_home()
         rows = [r for r in ledger.events() if r.get("kind") in (POSE_KIND, VALUES_KIND)]
@@ -1528,7 +1543,12 @@ class Grower:
             if closed is not None:
                 raise TaughtRefused(closed)
             if any(not getattr(u, "cell", "") for u in args[0]):
-                why = _held_fillers(ledger, problem_id, held)  # one may be solved since the pose
+                owner = (getattr(learner, "_engine_binding", None) or {}).get("owner")
+                # a unit that hears another one is not judged by its own turn's text: no exception for it
+                linked = any(u.pre and not u.cell for u in args[0])
+                actors = None if linked else getattr(owner, "_g9_actors", None)
+                # one may be solved since the pose
+                why = _held_fillers(ledger, problem_id, held, actors)
                 if why is not None:
                     raise TaughtRefused(why)
             if problem_id in self._held:
@@ -1611,6 +1631,7 @@ class Grower:
 
     def solo_refusal(self, owner, problem_id):
         """Why `problem_id` may not share this brain with the problems it holds, or None."""
+        from snn_data_lake.growth.growth_loop import SHARED_PREFIX, mixed_kind
         from snn_data_lake.readout.posed_problem import COMBINED_BUILD_KIND
         from snn_data_lake.readout.taught_problems import GS, GS_NEW, solo_home
 
@@ -1635,6 +1656,9 @@ class Grower:
             for r in (ledger.events() if gone else ())
             if r.get("kind") == COMBINED_BUILD_KIND and r["problem_id"] in gone
         ]
+        if mixed_kind(problem_id) in ledger.mixed_terms():  # (r) 3: `gs.` ids judge only each other
+            gs = mixed_kind(problem_id) == SHARED_PREFIX
+            held = [pid for pid in held if pid.startswith(SHARED_PREFIX) == gs]
         return solo_home([pid for pid in held if pid != "percept"], problem_id, marked)
 
     def pose_taught(
@@ -1694,6 +1718,8 @@ class Grower:
             GS_PROBLEMS,
         )
 
+        if pick_sets is not None and ledger.mixed_terms():
+            raise AdmissionRefused("MIXED_SETS: on an (r) ledger no problem hears another's units")
         why = self.solo_refusal(owner, problem.id)
         if why is not None:
             raise AdmissionRefused(why)
@@ -1717,7 +1743,7 @@ class Grower:
         if fit is not None and fit != loop.get("epochs"):  # before the binding, so nothing is held
             raise AdmissionRefused(f"EXAM_FIT: fit_epochs {fit!r} is one attempt's epochs")
         if (
-            fit is None and ledger.flat_rule() == FLAT_SHARED_RULE
+            fit is None and ledger.rule_for(problem.id) == FLAT_SHARED_RULE
         ):  # amendment (p) 3, before the binding
             raise AdmissionRefused(f"SHARED_NO_EXAM: {problem.id!r} is posed only with an exam (p)")
         if fit is not None and loop.get("held") and problem.id not in GS_PROBLEMS:

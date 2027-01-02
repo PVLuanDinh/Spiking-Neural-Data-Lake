@@ -16,11 +16,12 @@ from test_one_grower_t6b import _admission
 
 from snn_data_lake.growth import feed_readout as fr
 from snn_data_lake.growth import grower as gr
+from snn_data_lake.growth import grown_cascade as cascade
 from snn_data_lake.growth import grown_code as gc
 from snn_data_lake.growth import growth_loop as gl
 from snn_data_lake.growth import neuron_zoo as nz
 from snn_data_lake.growth.grown_cascade import Link, check_snapshot, unit_from_birth_row
-from snn_data_lake.instruments.shared_home import mark_memory
+from snn_data_lake.instruments.shared_home import mark_mixed
 from snn_data_lake.readout import inseparable_problem as ip
 from snn_data_lake.readout import posed_problem as pp
 from snn_data_lake.readout import taught_problems as tp
@@ -28,7 +29,6 @@ from snn_data_lake.substrate import home
 from snn_data_lake.substrate.binlog import unpack_episode
 
 PID = "i.S1C0.f64"
-KINDS = {"alif": "lif", "autapse": "autapse.cut", "dendritic": "dendritic.cut"}
 JAR = [("jar", "context"), ("elm", "context"), ("fig", "context"), ("which kept", "probe")]
 
 
@@ -78,7 +78,7 @@ def _pose(brain, kind="alif", pid=PID, law=V3, fix=None, **loop):
         "attempt_first": True,
         "admission": _admission(SEED),
         "feed_law": block,
-        "growth_fix": {"source": f"memory.{kind}.v1", "restart": "start_weights.v1"}
+        "growth_fix": {"source": f"memory.{kind}.v2", "restart": "start_weights.v1"}
         if fix is None
         else fix,
         **loop,
@@ -123,7 +123,7 @@ def _rows(pid=PID):
 # ---- what the units do ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("kind", [*KINDS, *KINDS.values()])
+@pytest.mark.parametrize("kind", ["alif", "lif"])
 def test_the_posed_brain_holds_the_cue_with_each_kind_and_not_with_its_partner(brain, kind):
     _, actor, lessons = _grown(brain, kind)
     assert [u.cell for u in actor.units] == [kind] * 9
@@ -131,7 +131,7 @@ def test_the_posed_brain_holds_the_cue_with_each_kind_and_not_with_its_partner(b
     _teach(brain, PID, lessons[:16])
     episodes = tuple(tp.resolve(PID).episodes(SEED, "future"))[:16]
     right = sum(actor.read_held(_asked(e)) == e[-1].label for e in episodes)
-    assert right == 16 if kind in KINDS else right <= 12
+    assert right == 16 if kind == "alif" else right <= 12
 
 
 def test_the_state_starts_with_the_episode_and_steps_once_per_turn(brain, monkeypatch):
@@ -170,13 +170,7 @@ def test_a_cell_is_its_neuron_zoo_class_stepped_by_the_words_of_the_turn(kind):
     turns = [("jar pen which", "context"), ("elm", "context"), ("which kept", "probe")]
     cells, alone = nz.MemoryCells((unit,)), nz.MEMORY_KINDS[kind]()
     for (text, role), current in zip(turns, (3.0, 0.0, 1.0), strict=True):
-        if kind == "dendritic":
-            spike = alone.step(*((0.0, current) if role == "context" else (current, 0.0)))
-        elif kind == "dendritic.cut":
-            spike = alone.step(0.0 if role == "context" else current, 0.0)
-        else:
-            spike = alone.step(current)
-        assert cells.step(text, role) == {0: bool(spike)}
+        assert cells.step(text, role) == {0: bool(alone.step(current))}
     silent = nz.MemoryCells((_unit(kind, words=("jar",), active=False),))
     assert not any(silent.step("jar", "probe")[0] for _ in range(3))
 
@@ -198,30 +192,98 @@ def _taught(n=16):
 
 def test_the_source_reads_the_taught_episodes_and_their_labels_only():
     episodes, labels = _taught()
-    kept, evals = gl.memory_batch(episodes, labels, SEED, PID, 0, 9, "memory.autapse.v1", 9, 5)
+    kept, evals = gl.memory_batch(episodes, labels, SEED, PID, 0, 9, "memory.alif.v2", 9, 5)
     assert [u.unit_id for u in kept] == list(range(5, 14)) and evals
-    assert gl.memory_batch(episodes, labels, SEED, PID, 0, 9, "memory.autapse.v1", 9, 5)[0] == kept
+    assert gl.memory_batch(episodes, labels, SEED, PID, 0, 9, "memory.alif.v2", 9, 5)[0] == kept
     met = {ip._bucket(w) for e in episodes for t, _ in e for w in t.split()}
     for u in kept:
         on = {i for i, w in enumerate(u.w_in) if w}
-        assert 1 <= len(on) <= gl.MEMORY_WORDS and on <= met and set(u.w_in) <= {0.0, 1.0}
+        assert (
+            1 <= len(on) <= gl.MEMORY_WORDS
+            and on <= met
+            and set(u.w_in) <= {0.0, gl.MEMORY_DRIVE_V2}
+        )
     flipped = [labels[0] if y != labels[0] else "other" for y in labels]
 
     def sets(kind, y):
         return [u.w_in for u in gl.memory_batch(episodes, y, SEED, PID, 0, 9, kind, 9)[0]]
 
-    mixed = labels[8:] + labels[:8]
-    assert sets("memory.autapse.random.v1", labels) == sets("memory.autapse.random.v1", mixed)
-    assert sets("memory.autapse.v1", labels) != sets("memory.autapse.shuffled.v1", labels)
-    assert sets("memory.autapse.v1", labels) != sets("memory.autapse.random.v1", labels)
-    assert sets("memory.autapse.v1", labels) == sets("memory.autapse.v1", flipped)
+    assert sets("memory.alif.v2", labels) != sets("memory.alif.shuffled.v2", labels)
+    assert sets("memory.alif.v2", labels) == sets("memory.alif.v2", flipped)
 
 
-def test_every_arm_gives_nine_units_and_static_gives_todays_kind():
+def test_every_arm_gives_nine_units_of_its_cell():
     episodes, labels = _taught(8)
     for kind, (cell, _) in gl.MEMORY_SOURCES.items():
         units, _ = gl.memory_batch(episodes, labels, SEED, PID, 0, 9, kind, 9)
-        assert len(units) == 9 and {u.cell for u in units} == {"" if cell == "static" else cell}
+        assert len(units) == 9 and {u.cell for u in units} == {cell}
+
+
+@pytest.mark.parametrize("name", ["alif", "alif.shuffled", "lif"])
+def test_a_v2_unit_is_driven_a_tenth_over_its_threshold_and_v1_stays(name):
+    episodes, labels = _taught()
+    units, _ = gl.memory_batch(episodes, labels, SEED, PID, 0, 9, f"memory.{name}.v2", 9)
+    assert {w for u in units for w in u.w_in} == {0.0, 1.1}
+    old, _ = gl.memory_batch(episodes, labels, SEED, PID, 0, 9, "memory.alif.v1", 9)
+    assert {w for u in old for w in u.w_in} == {0.0, 1.0}
+    alone = nz.MEMORY_KINDS[units[0].cell]()
+    assert alone.v_threshold == 1.0 and alone.step(1.1) == 1
+
+
+def _mixed_texts(part):
+    return [" ".join(t.text for t in e) for e in part]
+
+
+def test_the_mixed_problem_draws_the_looks_own_texts():
+    """The same lessons and questions as the cue_texts.py that both looks used."""
+    import types
+    from pathlib import Path
+
+    root = Path(__file__).parents[1]
+    look = types.ModuleType("cue_texts")
+    source = root / "docs/handoff/d2/slow_quarter_1229/cue_texts.py.txt"
+    exec(source.read_text(encoding="utf-8"), look.__dict__)
+    problem = tp.resolve("i.S1C0.mixed")
+    texts, ys = look.texts(SEED, 1, (16, 64), 32, 64)
+    mine = [e for epoch in problem.teach_epochs(SEED, 4) for e in epoch]
+    mine += problem.episodes(SEED, "future")
+    assert _mixed_texts(mine) == [" ".join(t for t in e if t is not None) for e in texts]
+    assert [e[-1].label for e in mine] == [tp.LABELS[y] for y in ys["cue"]]
+
+
+def test_the_mixed_problem_gives_its_answer_by_the_cue_alone_and_new_words_last():
+    problem = tp.resolve("i.S1C0.mixed")
+    lessons = [e for epoch in problem.teach_epochs(SEED, 60) for e in epoch]
+    exam, asked = problem.episodes(SEED, "validation"), problem.episodes(SEED, "future")
+    assert (len(lessons), len(exam), len(asked)) == (480, 32, 128)
+    assert [problem.presentations(SEED, s) for s in ("validation", "future")] == [32, 128]
+    for part in (lessons, exam, asked[:64], asked[64:]):
+        by = {}
+        for e in part:
+            by.setdefault(tuple(t.text for t in e[1:]), []).append((e[0].text, e[-1].label))
+            assert 18 <= len(e) <= 66 and [t.role for t in e[:-1]] == ["context"] * (len(e) - 1)
+        assert all(len(set(v)) == 2 and len({y for _, y in v}) == 2 for v in by.values())
+    words = [{t.text for e in p for t in e[1:-1]} for p in (lessons, exam, asked[:64], asked[64:])]
+    assert len(words[0]) == tp.MIXED_TAUGHT and words[1] <= words[0] and words[2] <= words[0]
+    assert 6 <= len(words[3] - words[0]) <= tp.MIXED_NEW
+    assert not set(_mixed_texts(exam)) & set(_mixed_texts(asked))
+
+
+def test_the_mixed_problem_grows_v2_units_in_a_brain(brain):
+    fix = {"source": "memory.alif.v2", "restart": "start_weights.v1"}
+    problem, kw = _pose(brain, pid="i.S1C0.mixed", fix=fix)
+    loop = brain.grower.pose_taught(brain, problem, **kw)
+    loop._ran = True
+    loop.ledger.open_problem(problem.id, loop.n_codes)
+    _teach(brain, problem.id, [e for epoch in kw["teach_schedule"] for e in epoch][:3])
+    assert loop._grow()
+    units = brain._g9_actors[problem.id].units
+    assert len(units) == 9 and {u.cell for u in units} == {"alif"}
+    assert {w for u in units for w in u.w_in} == {0.0, 1.1}
+    (right,) = brain._g9_actors[problem.id].held_output(
+        [_asked(problem.episodes(SEED, "future")[0])]
+    )
+    assert right[0] in tp.LABELS
 
 
 def test_the_source_reads_no_more_than_was_taught(brain, monkeypatch):
@@ -259,11 +321,10 @@ def _live_state(monkeypatch, brain, episode):
     return got[-1].state()
 
 
-@pytest.mark.parametrize("kind", KINDS)
-def test_the_state_is_rebuilt_from_its_row_alone_also_after_a_restart(monkeypatch, kind):
+def test_the_state_is_rebuilt_from_its_row_alone_also_after_a_restart(monkeypatch):
     with home.throwaway_home():
         b = _brain()
-        _, actor, lessons = _grown(b, kind)
+        _, actor, lessons = _grown(b)
         assert all("memory" not in r for r in _rows())  # taught before a memory unit was there
         live = _live_state(monkeypatch, b, lessons[0])
         turns = _asked(lessons[1])
@@ -330,8 +391,7 @@ def test_the_chat_write_back_refuses_another_memory(brain):
         pp.sync_actor_context(ixn, brain._g9_actors)
 
 
-@pytest.mark.parametrize("kind", ["alif", "dendritic"])
-def test_another_problem_on_the_shared_pool_and_a_restart(kind):
+def test_another_problem_on_the_shared_pool_and_a_restart():
     """Reviewer E's probe: c1d grows plain units, then f16 memory units beside them. c1d's rows name
     their digest from that admission on; both answer the same after a restart, and rows rebuild."""
     pid = "i.S1C0.f16"
@@ -344,7 +404,7 @@ def test_another_problem_on_the_shared_pool_and_a_restart(kind):
         assert first._grow()
         other = [e for epoch in kw["teach_schedule"] for e in epoch]
         _teach(b, "c1d", other[:4])
-        problem, kw = _pose(b, kind, pid)
+        problem, kw = _pose(b, pid=pid)
         kw["factory"]["t_post_g"] = 15.0
         loop = b.grower.pose_taught(b, problem, **kw)
         loop._ran = True
@@ -372,7 +432,7 @@ def test_what_fires_on_the_taught_texts_is_read_with_the_memory(brain):
     """The cue word fires a unit; a word of no episode never does; no bound changes it."""
     _, actor, _ = _grown(brain)
     cue = next(iter(tp.resolve(PID).teach_epochs(SEED, 1)))[0][0].text.split()[0]
-    units = [_unit("autapse", 90, (cue,)), _unit("autapse", 91, ("zzz",))]
+    units = [_unit("alif", 90, (cue,)), _unit("alif", 91, ("zzz",))]
     assert actor.fires_on_taught(units) == [90]
     assert actor.may_fire_on_taught(units, {90: 5.0, 91: 5.0}) == [90]
 
@@ -397,12 +457,12 @@ def test_a_memory_unit_is_judged_on_every_lesson_a_problem_was_taught(brain):
 
 def _beside_solved(b, plant, kind, verdicts=(False, True)):
     """ii.xor solved by the grower with nine plain units, then f16 posed holding it. PLANTED: the
-    attempts' verdicts (ii.xor passes, f16 as named). The ledger carries amendment (q)'s marker.
+    attempts' verdicts (ii.xor passes, f16 as named). The ledger carries amendment (r)'s marker.
     Lessons, growth, both silence checks and all reads are real."""
     from test_posed_trial_grower import _args
 
     plant.setattr(tp, "solved", lambda *a, **k: True)
-    mark_memory(b.grower.ledger)
+    mark_mixed(b.grower.ledger)
     problem, kw = _args(b, "ii.xor")
     b.grower.pose_taught(b, problem, **kw)
     assert b.grower.run("ii.xor").state == "SOLVED"
@@ -421,19 +481,18 @@ def _pose_holding(b, kind):
     return kw["teach_schedule"]
 
 
-@pytest.mark.parametrize("kind", KINDS)
-def test_memory_units_grow_in_a_brain_that_solved_another_problem(monkeypatch, kind):
+def test_memory_units_grow_in_a_brain_that_solved_another_problem(monkeypatch):
     """The first attempt runs without units, the second with nine memory units, all through
     `Grower.run` while ii.xor is held: each of its answers keeps its bits, also after a restart."""
     pid = "i.S1C0.f16"
     xor = [_asked(e) for epoch in tp.resolve("ii.xor").teach_epochs(SEED, 1) for e in epoch]
     with home.throwaway_home():
         b = _brain(port=True)
-        lessons = _beside_solved(b, monkeypatch, kind)
+        lessons = _beside_solved(b, monkeypatch, "alif")
         kept = b._g9_actors["ii.xor"].held_output(xor)
         rec = b.grower.run(pid)
         assert (rec.state, rec.attempts, rec.spend_units) == ("SOLVED", 2, 9)
-        assert [u.cell for u in b._g9_actors[pid].segment_units()] == [kind] * 9
+        assert [u.cell for u in b._g9_actors[pid].segment_units()] == ["alif"] * 9
         commits = [r for r in b.grower.ledger.events() if r.get("kind") == gr.COMMIT_KIND]
         assert [len(r["unit_ids"]) for r in commits] == [0, 9]
         assert b._g9_actors["ii.xor"].held_output(xor) == kept
@@ -521,17 +580,18 @@ def test_a_pose_beside_lessons_that_silence_cannot_judge_is_refused_by_name(brai
     xor, f16, f64 = (tp.resolve(p) for p in ("ii.xor", "i.S1C0.f16", "i.S1C0.f64"))
     ask = lambda *a: gr._held_lessons_refusal(ledger, brain, *a)  # noqa: E731
     assert "HELD_FILLERS" in ask(xor, None, {f16.id: None})
-    assert "HELD_FILLERS" in ask(f64, {"source": "memory.static.v1"}, {f16.id: None})
+    assert "HELD_FILLERS" in ask(f64, None, {f16.id: None})
     assert ask(f64, None, {xor.id: None}) is None
     problem, kw = _args(brain, "ii.xor")
     with pytest.raises(gr.AdmissionRefused, match="HELD_FILLERS"):
         brain.grower.pose_taught(brain, problem, **kw, held={f16.id: None})
     brain.grower.pose_taught(brain, problem, **kw)
     assert ask(f16, fix, {xor.id: None}) is None
-    bound = brain._g9_actors["ii.xor"].factory["engine_binding"]["schedule"]
-    bound[0].reverse()
+    bound = brain._g9_actors["ii.xor"].factory["engine_binding"]
+    first, *rest = bound["schedule"]
+    bound["schedule"] = [first[::-1], *rest]
     assert "HELD_SCHEDULE" in ask(f16, fix, {xor.id: None})
-    bound.clear()
+    bound["schedule"] = []
     assert "HELD_SCHEDULE" in ask(f16, fix, {xor.id: None})
 
 
@@ -599,19 +659,19 @@ def _solved_with_units(ledger, pid="ii.xor"):
 
 
 def test_a_marked_ledger_opens_the_closed_list_at_the_first_budget_and_draws_once(tmp_path):
-    """Amendment (q), points 1, 2 and 4."""
+    """Amendment (r), points 1 and 2, for the kinds that amendment (q) opened."""
     ledger = _ledger(tmp_path)
-    mark_memory(ledger)
+    mark_mixed(ledger)
     _solved_with_units(ledger)
-    for pid, n in (*((p, 8) for p in gl.MEMORY_GROWTH_PROBLEMS), ("c1d", 32)):
+    for pid, n in (*((p, 8) for p in gl.MEMORY_GROWTH_PROBLEMS[:3]), ("c1d", 32)):
         rec = ledger.open_problem(pid, n)
         assert (rec.budget, rec.baseline_at_open) == (tp.FIRST_BUDGET, None)
     opened = [r for r in ledger.rows() if r.get("op") == "open"]
-    assert {r["budget_rule"] for r in opened} == {"flat budget (q), not beta"} and len(opened) == 5
+    assert {r["budget_rule"] for r in opened} == {"flat budget (r), not beta"} and len(opened) == 5
     before = list(ledger.rows())
     with pytest.raises(gl.LedgerError, match="FLAT_ONE_DRAW"):
         ledger.new_teaching(PID)
-    for pid in ("ii.twin", "gs.t0.p3.0", "gen.cap4d.v1.w0.i0", "gf.easy"):
+    for pid in ("i.S1C0.mixed", "ii.twin", "gen.cap4d.v1.w0.i0", "gf.easy"):
         with pytest.raises(gl.LedgerError, match="FLAT_FIRST_SCOPE"):
             ledger.open_problem(pid, 8, exam=True)
     with pytest.raises(gl.LedgerError, match="FLAT_FIRST_NOT_A_G3_READ"):
@@ -621,7 +681,7 @@ def test_a_marked_ledger_opens_the_closed_list_at_the_first_budget_and_draws_onc
 
 def test_a_budget_below_the_taught_texts_is_still_refused_under_the_marker(tmp_path):
     ledger = _ledger(tmp_path)
-    mark_memory(ledger)
+    mark_mixed(ledger)
     with pytest.raises(gl.LedgerError, match="starved"):
         ledger.open_problem("c1d", tp.FIRST_BUDGET + 1)
 
@@ -640,12 +700,12 @@ def test_the_marker_is_first_alone_and_never_on_the_live_home(tmp_path, monkeypa
 
     ledger = _ledger(tmp_path)
     with pytest.raises(gl.LedgerError, match="FLAT_FIRST_WRITER"):
-        ledger.mark_flat_memory()
-    mark_memory(ledger)
-    for again in (mark_memory, shared_home.mark, engine_generation.mark_flat_first):
+        ledger.mark_flat_mixed()
+    mark_mixed(ledger)
+    for again in (mark_mixed, shared_home.mark, engine_generation.mark_flat_first):
         with pytest.raises(gl.LedgerError, match="FLAT_FIRST_ORDER"):
             again(ledger)
-    ledger._append_raw({"kind": gl.BUDGET_RULE_KIND, "rule": gl.FLAT_MEMORY_RULE})  # forced in
+    ledger._append_raw({"kind": gl.BUDGET_RULE_KIND, "rule": gl.FLAT_MIXED_RULE})  # forced in
     with pytest.raises(gl.LedgerError, match="FLAT_FIRST_LATE"):
         ledger.flat_rule()
     late = _ledger(tmp_path, "late.bin")
@@ -654,7 +714,7 @@ def test_the_marker_is_first_alone_and_never_on_the_live_home(tmp_path, monkeypa
     confirm.record_event({"kind": BUDGET_KIND})
     for taken in (late, confirm):
         with pytest.raises(gl.LedgerError, match="FLAT_FIRST_ORDER"):
-            mark_memory(taken)
+            mark_mixed(taken)
 
     def live(_path):
         raise home.LiveHomeRefused("planted")
@@ -662,17 +722,17 @@ def test_the_marker_is_first_alone_and_never_on_the_live_home(tmp_path, monkeypa
     fresh = _ledger(tmp_path, "fresh.bin")
     monkeypatch.setattr(home, "assert_not_live_home", live)
     with pytest.raises(home.LiveHomeRefused, match="planted"):
-        mark_memory(fresh)
+        mark_mixed(fresh)
     assert not list(fresh.rows())
 
 
-@pytest.mark.parametrize("which", ["(n)", "(q)"])
+@pytest.mark.parametrize("which", ["(n)", "(r)"])
 def test_night_practice_opens_no_problem_on_another_marks_home(tmp_path, which):
     """Reviewer C: its first listed problem would end "brain lost" for good."""
     from snn_data_lake.instruments import engine_generation, shared_home
 
     ledger = _ledger(tmp_path)
-    (engine_generation.mark_flat_first if which == "(n)" else mark_memory)(ledger)
+    (engine_generation.mark_flat_first if which == "(n)" else mark_mixed)(ledger)
     before = list(ledger.rows())
     brain = SimpleNamespace(
         _g9_port_mode=True,
@@ -774,6 +834,54 @@ def test_a_memory_unit_stands_alone_at_its_kinds_own_constants(bad):
         check_snapshot([*segment, unit])
 
 
+@pytest.mark.parametrize("kind", ["autapse", "autapse.cut", "dendritic", "dendritic.cut"])
+def test_a_saved_unit_of_a_removed_kind_is_refused_by_name_with_its_commit(kind):
+    with pytest.raises(pp.PosedRefused, match="MEMORY_KIND_REMOVED.*f9fccb6de"):
+        pp.units_from_rows(pp.unit_rows([_unit(kind)]), 1)
+
+
+def test_a_removed_kind_on_the_shared_pool_refuses_all_and_loses_nothing(monkeypatch):
+    """Reviewers E and F: one pool's units are read as one. PLANTED: alif is called removed."""
+    pid = "i.S1C0.f16"
+    with home.throwaway_home():
+        b = _brain(port=True)
+        problem, kw = plain._pose(b, "c1d", t_post_g=15.0)
+        first = b.grower.pose_taught(b, problem, **kw)
+        first._ran = True
+        first.ledger.open_problem("c1d", first.n_codes)
+        assert first._grow()
+        _teach(b, "c1d", [e for epoch in kw["teach_schedule"] for e in epoch][:4])
+        problem, kw = _pose(b, pid=pid)
+        kw["factory"]["t_post_g"] = 15.0
+        loop = b.grower.pose_taught(b, problem, **kw)
+        loop._ran = True
+        loop.ledger.open_problem(pid, loop.n_codes)
+        lessons = [e for epoch in kw["teach_schedule"] for e in epoch]
+        _teach(b, pid, lessons[:8])
+        assert loop._grow()
+        asked = [_asked(e) for e in lessons[:4]]
+        answers = {p: b._g9_actors[p].held_output(asked) for p in (pid, "c1d")}
+        b.close()
+        with monkeypatch.context() as m:
+            m.setattr(cascade, "REMOVED_MEMORY_KINDS", ("alif",))
+            for _ in range(2):
+                b = _brain(port=True)
+                try:
+                    assert not b._g9_actors and set(b._g9_refused) == set(answers)
+                    reasons = [e["reason"] for e in b._g9_refused.values()]
+                    assert all("MEMORY_KIND_REMOVED" in r for r in reasons)
+                    problem, kw = plain._pose(b, "ii.xor", t_post_g=15.0)
+                    with pytest.raises(pp.PosedRefused, match="G9_POOL_REFUSED"):
+                        b.grower.pose_taught(b, problem, **kw)
+                finally:
+                    b.close()
+        b = _brain(port=True)
+        try:
+            assert {p: b._g9_actors[p].held_output(asked) for p in answers} == answers
+        finally:
+            b.close()
+
+
 @pytest.mark.parametrize(
     "how, name",
     [
@@ -826,5 +934,5 @@ def test_no_module_in_src_names_a_memory_source():
     from pathlib import Path
 
     code = [p.read_text(encoding="utf-8") for p in Path(gl.__file__).parents[1].rglob("*.py")]
-    assert len(gl.MEMORY_SOURCES) == 13
+    assert len(gl.MEMORY_SOURCES) == 4
     assert not [name for name in gl.MEMORY_SOURCES for text in code if name in text]

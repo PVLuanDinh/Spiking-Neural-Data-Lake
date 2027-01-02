@@ -1,0 +1,53 @@
+"""Before the count: does the built memory.alif.v2, its shuffled twin and its cut partner do in a whole Brain what the second look did
+offline? usage: python equal.py.txt SEED OUT (used seeds; OUT = the folder of `run.py.txt SEED OUT --check`; no score is printed)
+Needs look2nd.py and its modules on PYTHONPATH. Compared: the nine units, which of them fired at each of the 128 questions, and the
+128 answers; the cells of MemoryCells turn by turn; and the twin grown in a copy against one in a Brain from nothing."""
+
+import json
+import sys
+from pathlib import Path
+
+import look2nd as K
+import numpy as np
+from snn_data_lake.growth import growth_loop as gl, neuron_zoo as nz
+from snn_data_lake.readout import taught_problems as tp
+
+S, out = int(sys.argv[1]), Path(sys.argv[2])
+assert S in (*K.TRIAL, 832000)
+PID = "i.S1C0.mixed"
+rows = {r["arm"]: r for r in map(json.loads, (out / f"{S}.jsonl").read_text().splitlines())}
+text, y, _ = K.problem(S, "mixed")
+pool = K.make_reservoir(S)
+F = np.array([K.ordinal_law_column(pool, S, PID, j, 9, K.JOIN_LAW_ORDINAL_V3) for j in range(9)]).T
+mine = K.sources(S, PID, text, y, "alif", ("", ".shuffled")) | {"lif": K.sources(S, PID, text, y, "lif", ("",))[""]}
+turns = [[(t, "context") for t in e[:-1]] + [(e[-1], "probe")] for e in ([t for t in e if t is not None] for e in text)]
+
+
+def answers(charge, where):
+    said = K.answers(charge, y, slice(480, 960), slice(K.N, None))
+    assert "".join(map(str, said)) == where["said"], "other answers"
+
+
+for how, arm in (("", "alif"), (".shuffled", "alif.shuffled"), ("lif", "lif")):
+    units, row, cell = mine[how], rows[arm], arm.split(".")[0]
+    assert [[u.unit_id, u.cell, u.sign, [i for i, w in enumerate(u.w_in) if w]] for u in units] == row["units"], "other units"
+    fired = K.spikes(cell, K.DRIVE * np.array([u.w_in for u in units]), text)
+    last = ["".join(str(int(v)) for v in q) for q in fired[-1, K.N :]]
+    assert last == row["fired"] and len(last) == 128, "other spikes at a question"
+    built, _ = gl.memory_batch(turns[:64], [tp.LABELS[v] for v in y[:64]], S, PID, 0, 9, f"memory.{arm}.v2", 2)
+    assert {w for u in built for w in u.w_in} == {0.0, K.DRIVE}
+    for i in (*range(8), *range(K.N, K.N + 8)):  # every turn, not the question alone
+        cells = nz.MemoryCells(built)
+        for k, (t, role) in enumerate(turns[i]):
+            assert list(cells.step(t, role).values()) == fired[fired.shape[0] - len(turns[i]) + k, i].tolist(), (arm, i, k)
+    answers(K.charges(pool, text, fired, F), row)
+    print("equal", S, arm, flush=True)
+charge = K.charges(pool, text)
+answers(charge, rows["none"])
+said = K.answers(charge, y, slice(0, 480), slice(K.N, None))
+assert "".join(map(str, said)) == rows["first"]["said"], "other answers after the first 480"
+if alone := rows.get("check.alone.alif.shuffled"):
+    twin = rows["alif.shuffled"]
+    assert all(alone[k] == twin[k] for k in alone if k not in ("arm", "cpu")), "a copy differs from a Brain from nothing"
+    print("equal", S, "the twin in a copy and from nothing")
+print("EQUAL ok", S)

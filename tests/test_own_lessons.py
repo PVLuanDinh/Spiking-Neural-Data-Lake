@@ -475,7 +475,7 @@ def test_a_night_that_is_refused_closes_no_problem(opened, monkeypatch, why):
     if why == "COMBINED_BEGUN":
         monkeypatch.setattr(cs, "begun", lambda ledger: ["gs.t1.p0.1"])
     else:
-        sh.mark_memory(brain.grower.ledger)
+        sh.mark_mixed(brain.grower.ledger)
     _night(brain)
     assert why in brain.state()["night_practice"]["fault"]
     assert own.CLOSED_KIND not in [r["kind"] for r in brain.grower.ledger.events()]

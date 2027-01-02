@@ -16,6 +16,7 @@ the code that builds it calls `built(name)`.
 """
 
 import base64
+import copy
 import hashlib
 import json
 from array import array
@@ -135,6 +136,39 @@ def table_of(rows):
     return out
 
 
+class FixedList(list):
+    """A list that is never edited, so its copies are itself. It equals, and prints as, the plain list."""
+
+    __slots__ = ()
+
+    def _refuse(self, *args, **kwargs):
+        raise TypeError("a bound lesson plan is never edited: bind another one")
+
+    append = extend = insert = remove = pop = clear = sort = reverse = _refuse
+    __setitem__ = __delitem__ = __iadd__ = __imul__ = _refuse
+
+    def __copy__(self):
+        return self
+
+    def __deepcopy__(self, memo):
+        return self
+
+    def __reduce_ex__(self, protocol):  # pickled as the plain list
+        return list, (list(self),)
+
+
+class LessonPlan(FixedList):
+    """A bound lesson plan (`share_plan`) with the sha256 of its content, taken once."""
+
+    __slots__ = ("digest",)
+
+    def __init__(self, epochs, digest):
+        super().__init__(epochs)
+        object.__setattr__(self, "digest", digest)
+
+    __setattr__ = __delattr__ = FixedList._refuse
+
+
 def digest(state):
     return hashlib.sha256(json.dumps(state, sort_keys=True).encode("ascii")).hexdigest()
 
@@ -210,24 +244,39 @@ def _bound_plan(factory):
     """(the bound settings, their lesson plan) of a posed factory; the plan is None when there is none."""
     bound = factory.get("engine_binding") if type(factory) is dict else None
     plan = bound.get("schedule") if type(bound) is dict else None
-    if type(plan) is list and all(type(epoch) is list for epoch in plan):
+    if isinstance(plan, list) and all(isinstance(epoch, list) for epoch in plan):
         return bound, plan
     return bound, None
 
 
 def share_plan(factory):
-    """Let a factory's plan hold each different lesson once, in place. Nothing edits a plan after the bind, and
+    """Let a factory's plan hold each different lesson once and refuse every edit, with its digest beside it, in
+    place: no later check reads it again (`posed_problem.plan_by_digest`). Nothing edits a plan after the bind, and
     every list in it is one more object that each run of Python's memory collector walks with all threads
     halted: a solved problem's plan is 411,201 lists, at most 1,985 with this. Two problems share none
     (reviewers A and B, 2027-01-02): a wrong edit would reach both."""
     bound, plan = _bound_plan(factory)
-    if plan is not None:
-        kinds = {}  # repr tells 1, 1.0 and True apart
-        bound["schedule"] = [[kinds.setdefault(repr(x), x) for x in epoch] for epoch in plan]
+    if plan is not None and type(plan) is not LessonPlan:
+        # repr tells 1, 1.0 and True apart
+        digest, kinds = hashlib.sha256(repr(plan).encode()).hexdigest(), {}
+
+        def once(lesson):
+            key = repr(lesson)
+            if key not in kinds:
+                kinds[key] = _nest(FixedList, lesson)
+            return kinds[key]
+
+        bound["schedule"] = LessonPlan((FixedList(map(once, epoch)) for epoch in plan), digest)
+
+
+def _nest(kind, x):
+    """`x` with every list in it as a `kind`."""
+    return kind(_nest(kind, v) for v in x) if isinstance(x, list) else x
 
 
 def encode_carriers(carriers):
-    """`_encode_state(carriers)`, with each lesson object of the bound plans encoded once."""
+    """`_encode_state(carriers)`, with each lesson object of the bound plans encoded once. That function refuses a
+    `LessonPlan`, and its file is pinned by the capacity table: saved readers are written out here."""
     from snn_data_lake.readout.interaction_learning import _encode_state
 
     slim, plans = dict(carriers), {}
@@ -244,13 +293,22 @@ def encode_carriers(carriers):
 
     def once(lesson):
         if id(lesson) not in done:  # the carriers hold it, so its id is not given out again
-            done[id(lesson)] = _encode_state(lesson)
+            done[id(lesson)] = _encode_state(_nest(list, lesson))
         return done[id(lesson)]
 
     for pid, home in zip(slim, _plan_homes(encoded), strict=True):
         if pid in plans:
             home["schedule"] = [[once(x) for x in epoch] for epoch in plans[pid]]
     return encoded
+
+
+def chat_snapshot(ixn):
+    """The chat learner's `_snapshot()`, its saved readers written out too. ["state"] is its `state_dict()`."""
+    bare = copy.copy(ixn)  # the live learner's attributes are never swapped
+    bare._g9_carriers = {}
+    snap = bare._snapshot()
+    snap["state"]["tree"]["attrs"]["_g9_carriers"] = encode_carriers(ixn._g9_carriers)
+    return snap
 
 
 class LearnerRecords:

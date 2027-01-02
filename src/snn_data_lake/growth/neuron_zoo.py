@@ -239,19 +239,15 @@ OPTIN_KINDS = ("izhikevich",)  # biophysical ODEs: opt-in only, NaN-guarded, exc
 ALL_KINDS = SAFE_KINDS + OPTIN_KINDS
 
 #: G3 memory units (docs/handoff/g3-memory-units-1228/DESIGN-1228.md, A+B 2026-12-28): the cells a grown unit
-#: may name (`GrownUnit.cell`), each class at its own defaults. A kind's partner is the same cell with its
-#: memory cut: beta 0 for alif (which is lif exactly), self-weight 0, the apical input disconnected.
-#: P3 DISPOSITION: no live caller. Kept to 2027-04-30 (A+B, 2027-01-01): the counted run of 2026-12-29 passed and the next one,
-#: in the engine with a shuffled twin, needs them; by then in a signed run, or in a signed plan with a start date
-#: in it, or deleted.
+#: may name (`GrownUnit.cell`), each class at its own defaults. lif is alif with its memory cut (beta 0).
+#: P3 DISPOSITION: no live caller; kept to 2027-06-30 with growth_loop.MEMORY_SOURCES (A+B, 2027-01-02).
 MEMORY_KINDS = {
     "alif": ALIFNeuron,
     "lif": LIFNeuron,
-    "autapse": functools.partial(AutapseNeuron, (1,), (1.0,)),
-    "autapse.cut": functools.partial(AutapseNeuron, (1,), (0.0,)),
-    "dendritic": DendriticNeuron,
-    "dendritic.cut": DendriticNeuron,
 }
+#: Removed as memory cells (A+B 2027-01-02, docs/handoff/g3-memory-plan-0102/REMOVAL.md): a saved brain that holds
+#: one is refused by name. Their neuron models stay, for their other users
+REMOVED_MEMORY_KINDS = ("autapse", "autapse.cut", "dendritic", "dendritic.cut")
 
 
 class MemoryCells:
@@ -265,8 +261,7 @@ class MemoryCells:
 
     def step(self, text, role):
         """One turn: {unit_id: did it spike}. The current is the sum of a unit's input weights over the words
-        the turn holds. The dendritic kinds take a context turn on the apical input ("dendritic.cut" not at
-        all) and the probe turn on the basal one. A silenced unit keeps its state but never spikes."""
+        the turn holds; no cell reads the turn's `role`. A silenced unit keeps its state but never spikes."""
         from snn_data_lake.readout.interaction_learning import text_features
 
         if not self.units:
@@ -274,13 +269,7 @@ class MemoryCells:
         on = [i for i, v in enumerate(text_features(text, len(self.units[0].w_in))) if v]
         fired = {}
         for u in self.units:
-            cell, current = self.cells[u.unit_id], sum(u.w_in[i] for i in on)
-            if not u.cell.startswith("dendritic"):
-                spike = cell.step(current)
-            elif role == "context":
-                spike = cell.step(0.0, current if u.cell == "dendritic" else 0.0)
-            else:
-                spike = cell.step(current, 0.0)
+            spike = self.cells[u.unit_id].step(sum(u.w_in[i] for i in on))
             fired[u.unit_id] = bool(spike) and u.active
         return fired
 

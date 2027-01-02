@@ -3,7 +3,10 @@ states it holds around every op, and the saved states' CONTENTS after the first 
 an admission, before the exam, and before a commit or a discard. Constructed fixtures only."""
 
 import copy
+import hashlib
 import json
+import marshal
+from types import SimpleNamespace
 
 import pytest
 import test_core_wiring as cw
@@ -15,6 +18,9 @@ from test_g9_posed_actor import _bind
 from test_g9_trial_door import _commit_body, _posed_events, _teach_value
 from test_r2_replay_hydration import _private_brain
 
+from snn_data_lake.engine import brain as brain_module
+from snn_data_lake.engine.learner_records import chat_snapshot, share_plan
+from snn_data_lake.instruments import replay_hydration
 from snn_data_lake.readout.posed_problem import PosedRefused
 
 pytestmark = pytest.mark.pool
@@ -272,8 +278,6 @@ def test_no_writer_edits_a_saved_state_in_place(ready, monkeypatch):  # noqa: F8
 
 
 def test_a_void_discard_still_settles_the_held_ticket(monkeypatch):
-    from types import SimpleNamespace
-
     from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter as Adapter
 
     def void():
@@ -287,3 +291,154 @@ def test_a_void_discard_still_settles_the_held_ticket(monkeypatch):
     with pytest.raises(PosedRefused, match="planted"):
         adapter.trial_discard()
     assert adapter._trial is None and settled == [1]
+
+
+def _swapped(bound):
+    """Another plan in the place of the bound one, which refuses an edit: two epochs swapped."""
+    plan = bound["schedule"]
+    with pytest.raises(TypeError, match="never edited"):
+        plan[0], plan[1] = plan[1], plan[0]
+    bound["schedule"] = [list(plan[1]), list(plan[0]), *plan[2:]]
+    share_plan({"engine_binding": bound})
+    assert type(bound["schedule"]) is type(plan) and bound["schedule"] != plan
+
+
+@pytest.mark.parametrize("change", ["plan saved", "plan live", "projections"])
+def test_another_plan_or_an_edited_projection_voids_the_trial(ready, change):  # noqa: F811
+    """The chat learner holds the live actor's own plan and projections, and a trial looks at them
+    there: at the plan by the digest it carries, at everything else in full."""
+    brain = ready
+    brain._g9_trial_open(ONE)
+    live = brain._g9_actors[ONE].factory["engine_binding"]
+    saved = brain.brain._ixn._g9_carriers[ONE]["factory"]["engine_binding"]
+    assert saved["schedule"] is live["schedule"] and saved["projections"] is live["projections"]
+    brain._g9_trial_check_states()
+    if change == "projections":
+        live["projections"].update(probe=1)
+    else:
+        _swapped(saved if change == "plan saved" else live)
+    with pytest.raises(PosedRefused, match="G9_TRIAL"):
+        brain._g9_trial_commit(_commit_body(ONE))
+
+
+def test_no_check_of_a_trial_reads_a_bound_plan_again(ready, monkeypatch):  # noqa: F811
+    """Each remembered problem's plan is over nine tenths of its saved state (2027-01-02)."""
+    from snn_data_lake.readout import posed_problem as pp
+
+    brain, real, sizes = ready, marshal.dumps, []
+    plan = brain._g9_actors[ONE].factory["engine_binding"]["schedule"]
+    assert plan.digest == hashlib.sha256(repr(json.loads(json.dumps(plan))).encode()).hexdigest()
+    found = []
+
+    def dumps(tree, *version):
+        found.append(_holds(tree, plan))
+        sizes.append(1)
+        return real(tree, *version)
+
+    for module in (brain_module, pp):
+        monkeypatch.setattr(module, "marshal", SimpleNamespace(dumps=dumps))
+    brain._g9_trial_open(ONE)
+    brain._g9_trial_check_states()
+    brain._g9_trial_discard()
+    assert len(sizes) > 5 and not any(found)
+
+
+def test_the_chat_learner_goes_back_in_a_brain_that_holds_a_bound_plan(ready):  # noqa: F811
+    brain = ready
+    chat = brain.brain._ixn
+    plan = chat._g9_carriers[ONE]["factory"]["engine_binding"]["schedule"]
+    was, before = json.dumps(chat_snapshot(chat)), brain._r2_snapshot(chat)
+    brain.brain.teach("a chat lesson", "GREET")
+    assert json.dumps(chat_snapshot(chat)) != was
+    brain._r2_restore(chat, before)
+    assert json.dumps(chat_snapshot(brain.brain._ixn)) == was
+    back = brain.brain._ixn._g9_carriers[ONE]["factory"]["engine_binding"]["schedule"]
+    assert back is plan is brain._g9_actors[ONE].factory["engine_binding"]["schedule"]
+    probe = replay_hydration._bout_probe(brain)  # a bout's witness reads such a learner too
+    assert replay_hydration._bout_check(brain, probe, None)["cache_equal"]
+
+
+def _holds(tree, plan):
+    if tree is plan:
+        return True
+    parts = tree.values() if type(tree) is dict else tree if type(tree) in (list, tuple) else ()
+    return any(_holds(x, plan) for x in parts)
+
+
+def test_a_bind_value_with_another_plan_is_checked_again(ready, monkeypatch):  # noqa: F811
+    from snn_data_lake.readout import posed_problem as pp
+
+    factory = copy.deepcopy(ready._g9_actors[ONE].factory)
+    value = {"op": "bind", "problem_id": ONE, "factory": factory}
+    checked, real = [], pp.posed_source
+    monkeypatch.setattr(pp, "_BOUND", {})
+    monkeypatch.setattr(pp, "posed_source", lambda v: checked.append(1) or real(v))
+    pp._bind_checked(value), pp._bind_checked(value)
+    assert len(checked) == 1
+    _swapped(factory["engine_binding"])
+    pp._bind_checked(value), pp._bind_checked(value)
+    assert len(checked) == 2
+    factory["engine_binding"]["schedule"] = [[["no turn"]]]
+    share_plan(factory)
+    with pytest.raises(PosedRefused, match="typed frozen engine schedule"):
+        pp._bind_checked(value)
+
+
+def test_beside_a_bound_plan_every_other_field_is_still_read(ready, monkeypatch):  # noqa: F811
+    from snn_data_lake.readout import posed_problem as pp
+
+    saved = ready.brain._ixn._g9_carriers[ONE]
+    chat, checked = ready._g9_chat_reference(), []
+    monkeypatch.setattr(pp, "_BOUND", {})
+    monkeypatch.setattr(pp, "posed_source", lambda v: checked.append(1))
+    pp._bind_checked(saved), pp._bind_checked(saved)
+    assert len(checked) == 1 and not ready._g9_chat_edited(chat)
+    for n, (holder, name) in enumerate(((saved["factory"], "seed"), (saved, "clock")), 2):
+        with monkeypatch.context() as m:
+            m.setitem(holder, name, holder[name] + 1)
+            pp._bind_checked(saved)
+            assert len(checked) == n and ready._g9_chat_edited(chat), name
+        assert not ready._g9_chat_edited(chat)
+
+
+@pytest.mark.parametrize("part", ["schedule", "projections"])
+def test_a_part_changed_between_two_trials_is_in_the_next_trials_digest(ready, part):  # noqa: F811
+    """A commit's row never gives an older plan or projection."""
+    brain = ready
+
+    def opened_digest():
+        brain._g9_trial_open(ONE)
+        pids = brain._g9_trial["slice"]
+        tree = {p: brain._g9_renamed_state(brain._g9_actors[p], {}) for p in pids}
+        tree["__population__"] = brain._g9_population and brain._g9_population.state()
+        text = json.dumps(tree, sort_keys=True, separators=(",", ":"), default=repr)
+        assert brain._g9_trial["open_digest"] == hashlib.sha256(text.encode()).hexdigest()
+        digest = brain._g9_trial["open_digest"]
+        brain._g9_trial = None
+        return digest
+
+    before = opened_digest()
+    bound = brain._g9_actors[ONE].factory["engine_binding"]
+    _swapped(bound) if part == "schedule" else bound[part].update(probe=1)
+    assert opened_digest() != before
+
+
+def test_after_a_reopening_reader_and_saved_state_hold_one_plan(ready):  # noqa: F811
+    """So the first trial of a new process sees another one too."""
+    from test_r2_replay_hydration import _close_for_restart
+
+    from snn_data_lake.instruments import growth_confirm as gc
+
+    _close_for_restart(ready)
+    brain = gc.make(SEED)
+    try:
+        for part in ("schedule", "projections"):
+            live = brain._g9_actors[ONE].factory["engine_binding"][part]
+            assert brain.brain._ixn._g9_carriers[ONE]["factory"]["engine_binding"][part] is live
+        brain._g9_trial_open(ONE)
+        brain._g9_trial_check_states()
+        _swapped(brain.brain._ixn._g9_carriers[ONE]["factory"]["engine_binding"])
+        with pytest.raises(PosedRefused, match="G9_TRIAL_VOID"):
+            brain._g9_trial_commit(_commit_body(ONE))
+    finally:
+        _close_for_restart(brain)

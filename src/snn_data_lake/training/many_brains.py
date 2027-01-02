@@ -521,13 +521,16 @@ def install(actor, lessons_, ids, done):
         learner._remember(heard[text][0], label, text, ids[s])
     delay = max((r["delay"] for r in port.rows), default=0) if port else 0
     lasts = max(float(learner.t_post) + delay, max((u.window for u in actor.units), default=0))
+    last_at = {}  # text -> the clock at its last lesson: a row keeps its unit's last crossing only
     for text, _ in lessons_:
-        if port is not None:
-            for k, row in enumerate(port.rows):
-                if (t := heard[text][1][row["target"]]) is not None:
-                    port.post[k] = actor.clock + t
+        last_at.pop(text, None)
+        last_at[text] = actor.clock
         actor.clock = actor.clock + lasts + 1.0
     if port is not None:
+        for text, clock in last_at.items():
+            for k, row in enumerate(port.rows):
+                if (t := heard[text][1][row["target"]]) is not None:
+                    port.post[k] = clock + t
         port.eligibility.clear()
         port.clock, port.last_event_id = actor.clock, ids[-1]
     _hear(actor, actor.reader.drive._pool, lessons_[-1][0])  # the pool as the last lesson leaves it

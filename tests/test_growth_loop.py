@@ -9,6 +9,8 @@ by the test), because the taught learner's port lands after R2's P1; the loop's 
 what these tests pin. Every lake is pytest's tmp_path.
 """
 
+import contextlib
+
 import pytest
 
 from snn_data_lake.gates.unit_label_gate import UnitLabelRefused
@@ -1371,9 +1373,10 @@ def test_held_items_reads_each_taught_episode_through_the_given_pool_copy():
     class Actor:
         factory = {}  # an ordinary problem, not a group
 
-        def snapshot(self):
+        @contextlib.contextmanager
+        def many_reads(self):
             snaps.append(object())
-            return snaps[-1]
+            yield snaps[-1]
 
         def newest_label(self, episode):  # 2026-12-28, G5: no correction, so the taught label
             return episode[-1].label
@@ -1419,18 +1422,22 @@ def test_held_items_reads_each_taught_episode_through_the_given_pool_copy():
         def newest_label(self, episode):
             return episode[-1].label
 
-        def snapshot(self):
-            return "its own"
+        @contextlib.contextmanager
+        def many_reads(self):
+            yield "its own"
 
         def read_held(self, turns, *, pool=None, left_units=(), parts=None, snap=None):
-            assert snap == "its own"  # the parts read without it: they are other actors
-            heard.append((left_units, parts))
+            heard.append((left_units, parts, snap))
 
     left.clear()
     Owner._g9_actors = {problem.id: Group(), "one": Part(), "two": Part()}
     gl.held_items(Owner(), problem, seed, pool=pool, left_units=[7])
     assert left == [(7,)] * 2 * len(epoch)
-    assert heard == [((7,), ["yes", "yes"])] * len(epoch)
+    assert heard == [((7,), ["yes", "yes"], None)] * len(epoch)  # a unit left: each read copies
+    heard.clear()
+    gl.held_items(Owner(), problem, seed, pool=pool)
+    # one copy for all its reads; the parts read without it: they are other actors
+    assert heard == [((), ["yes", "yes"], "its own")] * len(epoch)
 
 
 def test_no_growth_side_code_writes_a_posed_readers_line_set_at_an_admit():

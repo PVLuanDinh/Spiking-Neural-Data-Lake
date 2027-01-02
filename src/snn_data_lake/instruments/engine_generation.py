@@ -184,7 +184,9 @@ def learner_digest(ixn):
     """sha256 of the learner's whole learned/RNG state and lake-derived caches (its R2 snapshot), as
     key-sorted JSON: a restored snapshot rebuilds its dicts in another key order (measured), so a pickle
     digest differs on equal state."""
-    return _digest(ixn._snapshot())
+    from snn_data_lake.engine.learner_records import chat_snapshot
+
+    return _digest(chat_snapshot(ixn))
 
 
 #: the run's saved harness sha (C+D, rule D's first production caller): written once under the

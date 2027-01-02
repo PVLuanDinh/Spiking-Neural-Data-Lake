@@ -278,6 +278,11 @@ def test_a_damaged_population_carrier_refuses_the_whole_port_by_name():
         assert actors == {} and set(refused) == {"ii.xor", "ii.twin"}
         assert all("population carrier refused" in e["reason"] for e in refused.values())
         assert brain._g9_population is None
+        brain._g9_actors, brain._g9_refused = actors, refused
+        again = brain._g9_carrier_map(actors)  # the next save holds every carrier as it was
+        assert {p: again[p] for p in carriers} == carriers and set(again) - set(carriers) == {
+            "~refused"
+        }
 
 
 def test_split_a_damaged_actor_is_refused_alone_and_its_units_stay_frozen(monkeypatch):
@@ -514,3 +519,37 @@ def test_replay_population_in_a_damaged_carrier_with_units_admitted_before_the_s
         assert actors == {} and set(brain._g9_refused) == {"ii.xor", "ii.twin"}
         assert "held by a refused carrier: ii.xor" in brain._g9_refused["ii.twin"]["reason"]
         assert brain._g9_restore_carriers(brain._g9_carrier_map(actors))[0] == {}
+
+
+def test_a_rollback_keeps_only_the_rows_with_activity_and_brings_back_every_bit():
+    """A question's undo holds only the return rows with activity, not every row."""
+    with _port_brain() as (brain, _):
+        _, a, b = _two(brain)
+        _teach(brain, b, _twin_episode())
+        before, snap = json.dumps(b.state_dict(), sort_keys=True, default=repr), b.snapshot()
+        active = len(b.port.pre.items)
+        assert snap["port"]["pre"].items == b.port.pre.items and active < len(b.port.rows)
+        for _ in range(2):  # the same snapshot serves many reads in a row
+            b.port.reset_context()
+            b.port.pre[len(b.port.rows) - 1] = 3.0
+            b.port.pending.append((0, 9.0))
+            b.rollback(snap)
+            assert json.dumps(b.state_dict(), sort_keys=True, default=repr) == before
+        snap["port"]["pre"].n += 1  # a snapshot of another population
+        with pytest.raises(ValueError, match="row the population lacks"):
+            b.rollback(snap)
+
+
+def test_a_trial_copy_hands_on_the_frozen_units_and_nothing_that_moves():
+    """What was timed on a tuple of units holds for its copy; a lesson there puts in new units."""
+    with _port_brain() as (brain, _):
+        a, _ = _two(brain)[1:]
+        live = brain._g9_population
+        before = copy.deepcopy(live.state())
+        actors, staged = brain._g9_copy_slice([a.factory["problem_id"]])
+        (twin,) = actors.values()
+        assert staged.units is live.units and twin.units is live.units
+        assert staged.feed is not live.feed and staged.learned is not live.learned
+        staged.units = tuple(u.silenced() for u in staged.units)
+        staged.feed[0][0] += 1.0
+        assert live.state() == before

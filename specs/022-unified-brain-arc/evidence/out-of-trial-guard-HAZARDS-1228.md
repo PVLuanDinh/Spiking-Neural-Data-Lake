@@ -70,6 +70,8 @@ restored copy of a solved problem.
   weight changes, so the guard lets it through. It names its units in `Brain._g9_silenced_here`,
   which only it sets; any other switched-off unit of a SOLVED problem still refuses the next live event
   (`OUT_OF_TRIAL_SILENCED`). Cases: tests/test_g10_train_pose.py and tests/test_g3_n39_served_port.py.
+- `Brain._g9_copy_slice` (cost per problem, 2027-01-02): a trial's copy of the population takes the live one's tuple of units when
+  both are equal. The units are frozen, so a write on the copy makes a new tuple there and the live one stays (path 6's case).
 
 ## A legitimate correction (G5's correction rule)
 Agreed with its thread (2026-12-28 02:40Z): it changes only the solved problem's reader weights, tried on a copy and then

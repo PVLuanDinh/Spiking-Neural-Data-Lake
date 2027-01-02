@@ -31,6 +31,8 @@ from contextlib import contextmanager
 
 import pytest
 
+from snn_data_lake.engine.learner_records import chat_snapshot
+
 KINDS = ("teach", "turn")
 ANCHOR_SEQ = 2  # the anchor's identity is 1-2, so 1-1 is a regression and 1-2 again is a duplicate
 ANCHOR_SOURCE = "hello private r2"  # canonical utterances: hydrate refuses a non-canonical source
@@ -160,7 +162,7 @@ def test_heldout_row_never_trains_the_restarted_learner(kind):
     heldout = _row(kind, 3, PLANT_SOURCE, "GOAL", split="heldout")
     with _lake_then_brain([_anchor(kind)]) as twin:
         assert twin._r2_fault is None and twin.brain._ixn._hydration_count == 1
-        twin_state = twin.brain._ixn.state_dict()
+        twin_state = chat_snapshot(twin.brain._ixn)["state"]
         twin_cursor = twin.brain._ixn._cursor
     with _lake_then_brain([_anchor(kind), heldout]) as brain:
         events, refusals, proof = _scan()
@@ -174,7 +176,9 @@ def test_heldout_row_never_trains_the_restarted_learner(kind):
         ixn = brain.brain._ixn
         assert brain._r2_fault is None and ixn._hydration_count == 1
         assert ixn._cursor == twin_cursor == (1, ANCHOR_SEQ), "the heldout row moved the cursor"
-        assert ixn.state_dict() == twin_state, "the heldout row changed the learner (leak)"
+        assert chat_snapshot(ixn)["state"] == twin_state, (
+            "the heldout row changed the learner (leak)"
+        )
         assert ixn.provenance(PLANT_SOURCE) == "self"
         assert PLANT_SOURCE not in ixn._authority
         assert home.load_episodes(kinds=(kind,))[-1]["split"] == "heldout", "plant must be on disk"
@@ -191,7 +195,7 @@ def test_positive_control_the_same_plant_as_train_is_hydrated_and_changes_the_le
     train = _row(kind, 3, PLANT_SOURCE, "GOAL", split="train")
     with _lake_then_brain([_anchor(kind)]) as twin:
         assert twin._r2_fault is None and twin.brain._ixn._hydration_count == 1
-        twin_state = twin.brain._ixn.state_dict()
+        twin_state = chat_snapshot(twin.brain._ixn)["state"]
     with _lake_then_brain([_anchor(kind), train]) as brain:
         events, refusals, proof = _scan()
         assert refusals == {}, refusals
@@ -200,7 +204,7 @@ def test_positive_control_the_same_plant_as_train_is_hydrated_and_changes_the_le
         ixn = brain.brain._ixn
         assert brain._r2_fault is None and ixn._hydration_count == 1
         assert ixn._cursor == (1, 3), "the train row must be hydrated"
-        assert ixn.state_dict() != twin_state, "the train row left the learner unchanged"
+        assert chat_snapshot(ixn)["state"] != twin_state, "the train row left the learner unchanged"
         if kind == "teach":
             assert ixn._authority == {ANCHOR_SOURCE: "GREET", PLANT_SOURCE: "GOAL"}
 

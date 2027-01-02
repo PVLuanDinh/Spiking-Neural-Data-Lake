@@ -1,0 +1,140 @@
+"""Reads the counted run's folder ONCE and applies the pass mark (COUNT.md). usage: python read.py.txt OUT | --planted
+Refuses (no verdict, no scores) before DONE, while a seed or an arm is missing, where the starts did not all run the same clean
+code, or where a stopped run's rows differ from the rows of the run that replaced it. --planted: made-up rows, no run."""
+
+import hashlib
+import json
+import sys
+from math import comb
+from pathlib import Path
+
+SEEDS = (870528, 870592, 870656, 870720, 870784, 870848, 870912, 871040, 871104, 871168, 871296, 871360, 871424, 871488, 871552, 871616, 871680, 871744, 871808, 871872, 871936, 872064, 872192, 872256, 872320, 872448, 872512, 872576)  # as in run.py
+KIND, TWIN, CUT, NONE = "alif", "alif.shuffled", "lif", "none"
+ARMS, LINE = (KIND, TWIN, CUT, NONE), 58  # solved: at most 6 of 64 wrong in both halves
+
+
+def sign(a, b):
+    """Exact one-sided sign test on solved seeds: a solved where b did not, against the other way round."""
+    up = sum(x and not y for x, y in zip(a, b, strict=True))
+    n = up + sum(y and not x for x, y in zip(a, b, strict=True))
+    return sum(comb(n, k) for k in range(up, n + 1)) / 2**n
+
+
+def same_code(out):
+    envs = [json.loads(p.read_text()) for p in sorted(out.glob("ENV.*.json"))]
+    assert envs and all(e["clean"] for e in envs), "REFUSED: no ENV file, or a tree that was not clean"
+    code = [{k: v for k, v in e.items() if k != "processor"} for e in envs]
+    assert all(c == code[0] for c in code), "REFUSED: two starts differ in more than the processor"
+    here = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    assert here == code[0]["read.py"], "REFUSED: this is not the reader of the run's commit"
+    print(f"commit {code[0]['commit']}, {len(envs)} starts, processors: {sorted({e['processor'] for e in envs})}")
+
+
+def load(out):
+    assert (out / "DONE").exists(), "REFUSED: the run is not done"
+    same_code(out)
+    rows = {}
+    for path in sorted(out.glob("*.jsonl")):
+        for line in path.read_text().splitlines():
+            r = json.loads(line)
+            assert (r["seed"], r["arm"]) not in rows, f"REFUSED: {r['seed']} {r['arm']} twice"
+            rows[r["seed"], r["arm"]] = r
+    for path in sorted(out.glob("*.stopped.*")):  # a run the machine stopped, run again from nothing
+        for line in path.read_text().splitlines(keepends=True):
+            if line.endswith("\n"):
+                r = json.loads(line)
+                same = {**rows.get((r["seed"], r["arm"]), {}), "cpu": 0} == {**r, "cpu": 0}
+                assert same, f"REFUSED: {path.name}: {r['arm']} came out differently the second time"
+    return rows
+
+
+def verdict(rows):
+    """-> (the verdict's name, lines to print). A seed that passed its first exam grew nothing: its row `first` stands for every arm."""
+    assert {s for s, _ in rows} == set(SEEDS), "REFUSED: not the 28 claimed seeds"
+    got = {}
+    for arm in ARMS:
+        got[arm] = []
+        for s in SEEDS:
+            r = rows[s, "first"] if rows[s, "first"]["first"] else rows.get((s, arm))
+            assert r is not None and len(r["said"]) == 128, f"REFUSED: seed {s} has no whole row for {arm}"
+            got[arm].append(r["right"])
+    solved = {a: [min(r) >= LINE for r in v] for a, v in got.items()}
+    n = {a: sum(v) for a, v in solved.items()}
+    mean = {a: [sum(r[h] for r in v) / (64 * 28) for h in (0, 1)] for a, v in got.items()}
+    p = {a: sign(solved[KIND], solved[a]) for a in (TWIN, CUT, NONE)}
+    itself = n[KIND] >= 23 and min(mean[KIND]) >= 0.90 and p[CUT] < 0.05 and p[NONE] < 0.05
+    picked = n[TWIN] <= 14 and p[TWIN] < 0.05
+    name = "PASS" if itself and picked else "ONLY THE TWIN SPOILS IT" if itself else "FAIL"
+    say = {
+        "PASS": "PASS: grown alif units hold one word over 16 to 64 turns without noise, and growth picked them, for this problem.",
+        "ONLY THE TWIN SPOILS IT": "It holds a word; nothing shows that the answers picked it. A and B decide on the kind by 2027-04-30.",
+        "FAIL": "FAIL: the kind goes by 2027-04-30.",
+    }[name]
+    lines = [say]
+    for a in ARMS:
+        beat = f"  alif against it: p {p[a]:.2g}" if a in p else ""
+        lines.append(f"{a:14s} solved {n[a]:2d} of 28  mean {mean[a][0]:.3f} / new words {mean[a][1]:.3f}{beat}")
+        lines.append(f"    {got[a]}")
+    early = [s for s in SEEDS if rows[s, "first"]["first"]]
+    lines.append(f"passed the first exam, so nothing grew and every arm counts the same: {len(early)} {early}")
+    lines.append("seed: first exam of 32, then for alif and its twin: budget, attempts, units paid, unit steps searched, exam after growth")
+    for s in SEEDS:
+        cells = [
+            f"{a} {r['budget']:g} {r['attempts']} {r['units_paid']} {r['unit_steps_searched']} {r['exam']}{' passed' if r['second'] else ''}"
+            for a in (KIND, TWIN)
+            if (r := rows.get((s, a)))
+        ]
+        lines.append(f"  {s}: {rows[s, 'first']['exam']} | " + " | ".join(cells))
+    lines.append(f"core-hours: {sum(r['cpu'] for r in rows.values()) / 3600:.2f}")
+    lines += [
+        "Beside it: no noise here. The noise row is a look on used seeds; with noise on alif's raised threshold 9 of 48 solved it. Whoever adds such noise to the engine measures alif again.",
+        "A plain count over the 64 lessons names the cue words too, and a program that stores one word solves this problem.",
+    ]
+    return name, lines
+
+
+def planted():
+    def rows(**right):
+        out = {}
+        for i, s in enumerate(SEEDS):
+            base = {"said": "0" * 128, "exam": 16, "second": False, "cpu": 1.0, "budget": 52.0, "attempts": 2, "units_paid": 9, "unit_steps_searched": 1}
+            out[s, "first"] = {**base, "first": False, "right": [32, 32]}
+            for a in ARMS:
+                out[s, a] = {**base, "first": False, "right": list(right.get(a.replace("alif.", ""), lambda i: (36, 32))(i))}
+        return out
+
+    good, bad = (64, 64), (36, 32)
+    cases = [
+        ("PASS", rows(alif=lambda i: good)),
+        ("PASS", rows(alif=lambda i: good if i < 23 else (50, 50))),
+        ("FAIL", rows(alif=lambda i: good if i < 22 else (57, 64))),
+        ("FAIL", rows(alif=lambda i: (64, 58) if i < 24 else (64, 20))),  # mean under 0.90 with new words
+        ("PASS", rows(alif=lambda i: good, shuffled=lambda i: good if i < 14 else bad)),
+        ("ONLY THE TWIN SPOILS IT", rows(alif=lambda i: good, shuffled=lambda i: good if i < 15 else bad)),
+        ("FAIL", rows(alif=lambda i: good, lif=lambda i: good if i < 24 else bad)),  # 4 to 0: p 0.06
+        ("PASS", rows(alif=lambda i: good, lif=lambda i: good if i < 23 else bad)),  # 5 to 0: p 0.03
+        ("FAIL", rows(alif=lambda i: good, none=lambda i: good)),
+    ]
+    first = rows(alif=lambda i: good)
+    for s in SEEDS[:24]:  # 24 seeds that never grew: every arm solved there
+        first[s, "first"] |= {"first": True, "right": [64, 64]}
+        for a in ARMS:
+            del first[s, a]
+    cases.append(("FAIL", first))
+    for want, r in cases:
+        assert verdict(r)[0] == want, (want, verdict(r)[1][:9])
+    broken = rows(alif=lambda i: good)
+    del broken[SEEDS[3], TWIN]
+    try:
+        verdict(broken)
+    except AssertionError as e:
+        assert "REFUSED" in str(e)
+    else:
+        raise AssertionError("a missing arm was read")
+    print(f"planted cases ok: {len(cases) + 1}")
+
+
+if sys.argv[1] == "--planted":
+    planted()
+else:
+    print(*verdict(load(Path(sys.argv[1])))[1], sep="\n")

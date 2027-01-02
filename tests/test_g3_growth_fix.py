@@ -228,13 +228,17 @@ def test_a_lesson_never_writes_out_the_bound_lesson_plan_again(brain, monkeypatc
     """The copy that a live lesson, or a trial's commit, takes for its rollback holds each posed
     carrier by reference: a carrier is a saved state already. At 1,600 epochs the lesson plan alone
     took nine tenths of a lesson (G10's thread, 2026-12-25)."""
+    from snn_data_lake.engine import learner_records as records
     from snn_data_lake.readout import interaction_learning as il
 
     _, actor = _grown(brain)
     plan = actor.factory["engine_binding"]["schedule"]
-    written, real = [], il._encode_state
+    written, real, carriers = [], il._encode_state, records.encode_carriers
     monkeypatch.setattr(
         il, "_encode_state", lambda obj: (written.append(obj == plan), real(obj))[1]
+    )
+    monkeypatch.setattr(
+        records, "encode_carriers", lambda c: (written.append("c1d" in c), carriers(c))[1]
     )
     _teach(brain, n=1)
     learner = brain._g9_actors["c1d"].reader.learner
@@ -255,7 +259,7 @@ def test_a_lesson_never_writes_out_the_bound_lesson_plan_again(brain, monkeypatc
     brain._g9_trial_commit({**body, "held_gained": {}, "held_gained_then_lost": {}})
     assert brain._g9_actors["c1d"].teaches == 2
     assert written and not any(written)
-    brain.brain._ixn.state_dict()  # a checkpoint still writes it
+    records.chat_snapshot(brain.brain._ixn)  # a checkpoint still writes it
     assert sum(written) == 1
 
 
@@ -781,16 +785,14 @@ def test_a_presized_arm_attempts_as_often_as_a_grown_one(brain, monkeypatch):
 
 
 def test_v3_refuses_a_pool_of_another_kind():
-    """The gain is read off the plain pool's threshold: slow units and other kinds are refused."""
+    """The gain is read off the plain pool's threshold: other kinds are refused."""
     from snn_data_lake.engine.brain import make_reservoir
     from snn_data_lake.growth.neuron_zoo import NeuronSpec
 
     assert fl.ordinal_gain(make_reservoir(SEED)) == 8.0
-    slow = make_reservoir(SEED, slow_units={"frac": 0.25, "decay": 0.99})
     mixed = make_reservoir(SEED, neuron_models=NeuronSpec(("lif", "alif"), "mixed_r"))
-    for pool in (slow, mixed):
-        with pytest.raises(ValueError, match="plain KernelLsmPool"):
-            fl.ordinal_gain(pool)
+    with pytest.raises(ValueError, match="plain KernelLsmPool"):
+        fl.ordinal_gain(mixed)
 
 
 def test_a_growth_fix_pose_never_boots_as_the_live_home(brain, monkeypatch):

@@ -72,7 +72,7 @@ def test_the_engine_reads_some_texts_and_the_whole_fourth_exam(brain, ends, monk
 
     def exam(self, actor, texts, again):
         held, seen = actor.read_held, []
-        actor.read_held = lambda t: seen.append(t[0][0]) or held(t)
+        actor.read_held = lambda t, **kw: seen.append(t[0][0]) or held(t, **kw)
         said = real(self, actor, texts, again)
         del actor.read_held
         drawn.add(tuple(again))
