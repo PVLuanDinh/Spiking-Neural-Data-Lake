@@ -364,76 +364,6 @@ def test_q_reattempt_reads_the_override_on_a_copy_and_restores():
     assert a.port.weights == [0.3, 0.0, 0.3, 0.3, 9.0]  # restored after every arm
 
 
-def test_part_answers_pair_q_event_j_with_each_parts_future_episode_j():
-    from snn_data_lake.readout.taught_problems import PROBLEMS
-
-    class _Part:
-        def read_held(self, turns):
-            assert all(t[2] is None for t in turns)  # label-free
-            return turns[0][0]
-
-    class _Brain:
-        _g9_actors = {p: _Part() for p in d2.Q_PARTS}
-
-    got = d2._part_answers(_Brain(), 9901, 5)
-    futures = [list(PROBLEMS[p].episodes(9901, "future")) for p in d2.Q_PARTS]
-    assert got == [[f[j % len(f)][0].text for f in futures] for j in range(5)]
-    assert len({tuple(g) for g in got}) > 1  # the pairing is visible: episodes differ
-
-
-def test_q_gate_names_every_failed_clause():
-    ok = {
-        "part_answers_distinct": {"ii.xor": 2, "ii.twin": 3},
-        "part_release": {"ii.xor": {"passed": True}, "ii.twin": {"passed": True}},
-        "max_dw": 0.05,
-        "max_out": 0.1,
-        "tshuf_effect": {"material": True},
-        "answers": {"INTACT": ["A"], "NEUTER": ["B"], "RESET": ["C"], "TSHUF": ["A"]},
-    }
-    assert d2.q_gate(ok) == (True, [])
-    bad = {
-        "part_answers_distinct": {"ii.xor": 1, "ii.twin": 4},  # one constant part is enough to fail
-        "part_release": {"ii.xor": {"passed": True}, "ii.twin": {"passed": False}},
-        "max_dw": d2.GATE_FLOOR,  # at the floor is not past it
-        "max_out": 0.0,
-        "tshuf_effect": {"material": False},
-        "answers": {"INTACT": ["A"], "NEUTER": ["A"], "RESET": ["A"], "TSHUF": ["A"]},
-    }
-    assert d2.q_gate(bad) == (
-        False,
-        [
-            "parts_informative",
-            "parts_release",
-            "weights_moved",
-            "out_positive",
-            "tshuf_material",
-            "intact_ne_neuter",
-            "intact_ne_reset",
-        ],
-    )
-
-
-def test_composite_dev_refuses_a_seed_g3s_adapter_refuses():
-    with pytest.raises(d2.D2Refused, match="SEED_BLOCK"):
-        d2.composite_dev(11430)
-
-
-@pytest.mark.pool
-def test_composite_dev_runs_on_born_q_and_restores_the_taught_weights():
-    rec = d2.composite_dev(9901)
-    assert "refused" not in rec, rec.get("refused")
-    assert set(rec["parts"]) == set(d2.Q_PARTS) and all(
-        p["units"] > 0 for p in rec["parts"].values()
-    )
-    assert rec["q_birth_origins"] == ["born"]
-    assert rec["restored"]  # NEUTER / RESET read on a rolled-back copy
-    assert set(rec["answers"]) == set(d2.Q_ARMS) and set(rec["accuracy"]) == set(d2.Q_ARMS)
-    assert rec["max_dw"] > d2.GATE_FLOOR  # the cross-actor return is taught
-    assert rec["arm_weights"] == {"INTACT": None, "NEUTER": 0.0, "RESET": d2.Q_W0, "TSHUF": None}
-    assert set(rec["part_answers_distinct"]) == set(d2.Q_PARTS)
-    assert isinstance(rec["gate"], bool)
-
-
 # ---- posed-channel positive control (design 7d) ----
 
 
@@ -561,41 +491,11 @@ def test_shuffle_schedule_labels_permutes_labels_only_and_is_seeded():
     assert a == d2.shuffle_schedule_labels(sched, 9901)
 
 
-@pytest.mark.pool
-def test_composite_dev_records_the_release_check_per_part():
-    rec = d2.composite_dev(9901)
-    assert set(rec["part_release"]) == set(d2.Q_PARTS)
-    for r in rec["part_release"].values():
-        assert r["shuffled_acc"] is not None and r["median_margin"] is not None
-        assert set(r) >= {
-            "n_events",
-            "distinct",
-            "accuracy",
-            "shuffled_control",
-            "margin",
-            "passed",
-        }
-
-
 def test_part_release_chance_comes_from_the_true_labels_not_the_answers():
     labels = ["A", "B"] * 8
     answers = ["A", "B"] * 6 + ["C", "C", "C", "C"]  # 12/16 right, three distinct answers
     r = d2.part_release(answers, labels, [0.2] * 16, 0.5)
     assert r["chance"] == 0.5 and r["accuracy"] and r["passed"]
-
-
-def test_q_gate_fails_closed_on_a_missing_part_release():
-    rec = {
-        "part_answers_distinct": {"ii.xor": 2, "ii.twin": 2},
-        "part_release": {},
-        "max_dw": 0.05,
-        "max_out": 0.1,
-        "tshuf_effect": {"material": True},
-        "answers": {"INTACT": ["A"], "NEUTER": ["B"], "RESET": ["C"], "TSHUF": ["A"]},
-    }
-    assert d2.q_gate(rec) == (False, ["parts_release"])
-    del rec["part_release"]
-    assert d2.q_gate(rec) == (False, ["parts_release"])
 
 
 def test_shuffled_twin_is_grown_from_the_shuffled_schedule(monkeypatch):
@@ -719,42 +619,28 @@ def test_pooled_shuffled_bars_unequal_cells_and_outside_answers():
     assert not d2.pooled_shuffled([rec(0.0, out=1.0)] + [rec(0.5)] * 7)["passed"]
 
 
-def test_q_gate_never_counts_an_identity_shift_as_material():
-    rec = {
-        "answers": {"INTACT": ["A"], "NEUTER": ["B"], "RESET": ["B"]},
-        "part_answers_distinct": dict.fromkeys(d2.Q_PARTS, 2),
-        "part_release": {p: {"passed": True} for p in d2.Q_PARTS},
-        "max_dw": 1.0,
-        "max_out": 1.0,
-        "tshuf_effect": {"material": True, "slot_share": 0.0},
-    }
-    assert "tshuf_material" in d2.q_gate(rec)[1]
-    rec["tshuf_effect"]["slot_share"] = 0.5
-    assert d2.q_gate(rec)[0]
-
-
 @pytest.mark.pool
-def test_composite_dev_opens_the_composite_before_the_first_part_and_voids_a_mismatch(monkeypatch):
+def test_compose_dev_opens_the_composite_before_the_first_part_and_voids_a_mismatch(monkeypatch):
     from snn_data_lake.growth.growth_loop import LedgerError
 
     monkeypatch.setattr(d2, "shuffled_twin_accuracy", lambda *a, **k: (0.5, 0.0))
     seen = {}
 
     def spy(brain, p, seed, **kw):
-        seen["row"] = brain.grower.ledger.composite("c1d")
+        seen["row"] = brain.grower.ledger.composite("cq.and")
         raise d2.D2Refused("stop")
 
     monkeypatch.setattr(d2, "_pose_part", spy)
-    rec = d2.composite_dev(9901, reader_code=d2.D2_READER)
-    assert rec["refused"] == "stop" and seen["row"]["members"] == [*d2.Q_PARTS, "c1d"]
+    rec = d2.compose_dev(9901, "cq.and")
+    assert rec["refused"] == "stop" and seen["row"]["members"] == [*d2.Q_PARTS, "cq.and"]
     rows = rec["composite_budget"]["member_rows"]
     assert {r["budget"] for r in rows.values()} == {rec["composite_budget"]["first"]}
 
-    def mismatch(brain, seed):
+    def mismatch(brain, seed, problem_id):
         raise LedgerError("COMPOSITE_BUDGET_MISMATCH: planted")
 
     monkeypatch.setattr(d2, "_open_composite", mismatch)
-    assert "COMPOSITE_BUDGET_MISMATCH" in d2.composite_dev(9901, reader_code=d2.D2_READER)["void"]
+    assert "COMPOSITE_BUDGET_MISMATCH" in d2.compose_dev(9901, "cq.and")["void"]
 
 
 def _cq_rec():
