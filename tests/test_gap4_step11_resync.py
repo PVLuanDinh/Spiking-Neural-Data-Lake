@@ -279,7 +279,7 @@ def test_every_fold_of_the_ledger_ignores_a_resync_row(tmp_path):
     )
     row = led.rows()[-1]
     assert row["kind"] == RESYNC_KIND and row in led.events()
-    assert not GR.is_percept_ledger_row(row)  # the legacy migration's order check does not see it
+    assert not GR.is_percept_ledger_row(row)
     assert (
         led.ledger(GR.PERCEPT_PROBLEM),
         led.units(),

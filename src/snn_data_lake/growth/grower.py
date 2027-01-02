@@ -483,7 +483,7 @@ def is_percept_ledger_row(row):
 
 def fold_percept_journal(ledger, upto=None):
     """The ledger's percept state over `rows[:upto]` (all rows when None): ({unit_id: digest} of the
-    units ACTIVE at that point -- births minus retirements), {unit_id: birth row}). Refuses a ledger
+    units ACTIVE at that point -- births minus retirements), {unit_id: birth row}. Refuses a ledger
     with migrated rows: only trial copies ever ran that migration, and f9fccb6de still opens them."""
     rows = ledger.rows()
     if any(r.get("kind") in LEGACY_KINDS for r in rows):

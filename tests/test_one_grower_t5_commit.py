@@ -212,7 +212,7 @@ def test_pending_candidates_restore_exactly_across_sleeps_and_the_watermark(ledg
         }
     )
     dst = _engine(ledger)
-    assert dst.restore_growth_state(eng.growth_state_bytes(), position=None)
+    assert dst.restore_growth_state(eng.growth_state_bytes())
     assert u in dst._pending and dst._sleep_n >= 999
 
 
