@@ -153,7 +153,6 @@ def test_unknown_kind_and_bad_scope_refuse_before_any_read():
 
 def test_guard_sites_are_honest_only_join_and_leave_are_wired():
     assert fr.guard_unwired() == [
-        "consolidate",
         "feeding",
         "prune",
         "re_teach",

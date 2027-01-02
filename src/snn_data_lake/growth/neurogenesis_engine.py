@@ -56,7 +56,6 @@ import base64
 import random
 import re
 import struct
-import time
 import zlib
 from collections import Counter
 
@@ -298,17 +297,6 @@ RESYNC_KIND = "percept_resync"
 #: one row per sleep begun with a ledger bound (grower-restart-state-DESIGN-1211.md sec 9.1)
 SLEEP_MARK_KIND = "percept_sleep"
 
-# FINDING T4-ORACLE (reviewers A+B, 2026-12-12; record evidence/finding-t4-oracle-1212.md): one-grower
-# T4's sign draw (10bd17fc0: each percept unit's placement sign binds the readout) is DORMANT BY
-# DEFAULT. Off = the pre-T4 readout (no signs on the model, the unconstrained solve). Switching it on
-# is a dated step, only after the owed design row (b) (sign by function, or Dale at the population
-# level) passes. P3 DISPOSITION: dormant, REMOVAL decided 2027-01-01 by A and B, carried out
-# with the first batch after 33, at the latest 2027-03-31: (b) was never written; nothing may start to use it.
-# Owner: the G3 growth thread.
-# PINS THAT MOVE AGAIN IF THIS IS SWITCHED ON (reviewer B, 2026-12-12): memory_diagnostic r1 pool-copy
-# leak_predictions (T4 on at cuts 24/32/38 reads [F, T, F], pinned [T, T, T] off; causality record
-# sec 9); rb6's grower unseen-order reading; the percept PINS (finding-t4-oracle-1212.md).
-T4_SIGN_LIVE = False
 # ORACLE ROUTE R3 (A+B 2026-12-16; ORACLE-ROUTE-R3-1216.md): the landing batch's percept oracle loss
 # is carried by T5's commit prune AND bf9ca4581's tie order, with the refit seed mattering only in
 # combination; all three off reproduce main 697c0961b byte for byte (win32 16/16, cloud 48/48). Until
@@ -397,8 +385,6 @@ ENGINE_STATE = {
     "refit_every": ("process", _CONFIG),
     "buffer_cap": ("process", _CONFIG),
     "full_history": ("process", _CONFIG),
-    "gram_refit": ("process", _CONFIG),
-    "_signed": ("process", _CONFIG),
     "_main_parity": ("process", _CONFIG),
     "_t5_live": ("process", _CONFIG),
     "_eps_tol": ("process", _CONFIG),
@@ -439,8 +425,6 @@ ENGINE_STATE = {
     "slot_cause": ("process", _REPORT),
     "_commit_pruned": ("process", _REPORT),
     "_pruned": ("process", _REPORT),
-    "_zero_rows": ("process", _REPORT),
-    "_sign_solve_s": ("process", _REPORT),
     "refit_abandoned": ("process", _REPORT),
     "rescue_refused": ("process", _REPORT),
     "_yield_snap": ("process", _REPORT + " (live only inside a yielding refit)"),
@@ -822,8 +806,6 @@ class NeurogenesisSelfImprove:
         # every pair ever buffered (sufficient statistics of evicted pairs + the window), and prune keeps
         # any unit an archived answer needs. False (default): today's window refit, byte-identical.
         full_history=False,
-        # grower-gram-bvls-DESIGN-1211.md r1: the refit's signed solve in Gram form (default off, byte-identical)
-        gram_refit=False,
     ):
         if not isinstance(scoped_refit, bool):
             raise ValueError(f"scoped_refit must be a bool, got {scoped_refit!r}")
@@ -871,7 +853,6 @@ class NeurogenesisSelfImprove:
             # a scoped refit keeps past class columns byte-identical (commit 5). The two were never
             # designed together, so the combination is refused until A+B rule on it.
             raise ValueError("full_history is not composed with task_scope / scoped_refit")
-        self.gram_refit = bool(gram_refit)
         #: grower-refit-estop-yield-DESIGN-1211.md r1: a zero-argument callable (None = never yield) the refit
         #: threads into its solves while they are abortable; true abandons the refit before its next durable
         #: write and the engine keeps what it had (the daemon wires a queued E-STOP here)
@@ -1023,12 +1004,8 @@ class NeurogenesisSelfImprove:
         #: reindexed by the model's `last_keep`), because a placement that stops tracking its unit
         #: is worse than no placement: it looks like structure and describes a different neuron.
         self._placement = []
-        # one-grower T4 (record one-grower-t4-sign-1205.md): Dale signs bind the readout when True.
-        # DORMANT BY DEFAULT since 2026-12-12 (FINDING T4-ORACLE, A+B): read from T4_SIGN_LIVE
-        self._signed = bool(T4_SIGN_LIVE)
-        self._main_parity = bool(PERCEPT_MAIN_PARITY)  # R3: read once, as T4_SIGN_LIVE
+        self._main_parity = bool(PERCEPT_MAIN_PARITY)  # R3: read once
         self._t5_live = bool(T5_COMMIT_LIVE)
-        self._zero_rows, self._sign_solve_s = 0, 0.0  # T4: the last adoption's all-zero rows, cost
         self.trajectory = []  # (tick, n_units, acc) per refit
 
     # ---- the percept stream (WAKE) and the sleep step ----------------------------------------
@@ -1341,7 +1318,7 @@ class NeurogenesisSelfImprove:
     def _refit(self):
         """`_refit_once`, abandoned cleanly when the yield check fires (grower-refit-estop-yield r1): two
         abortable halves (the commit's judging; fit + prune after the commit), each rolled back to its own
-        start; every write and the tail (admission, label, admit, T4 deposit) run unarmed."""
+        start; every write and the tail (admission, label, admit) run unarmed."""
         if self.abort_check is None:
             return self._refit_once()
         from snn_data_lake.growth.ng_snn import RefitAbandoned
@@ -1533,7 +1510,6 @@ class NeurogenesisSelfImprove:
                 if self._main_parity
                 else refit_seed(self.seed, self._batch_cursor(), self.ticks)
             ),
-            gram_refit=self.gram_refit,
             admit_order="legacy" if self._main_parity else "lex",
         )
         if self._yield_snap is not None:  # half 2: fit and prune are abortable
@@ -1546,8 +1522,6 @@ class NeurogenesisSelfImprove:
         prev = self._model
         seed_W = prev.W if (prev is not None and prev.W is not None) else None
         seed_b = prev.b if (prev is not None and prev.b is not None) else None
-        if seed_W is not None and self._signed:  # T4: inherited rows keep their Dale signs in fit
-            model.signs = [int(p[2]) for p in self._placement[: int(seed_W.shape[0])]]
         presized = bool(self._presize) and prev is None
         # CI0 commit 5 (variant (a)): with a scope set, the readout is as wide as the vocabulary
         m_vocab = (
@@ -1558,9 +1532,8 @@ class NeurogenesisSelfImprove:
         ):  # CI0 1b: the first refit is seeded with L drawn units (the ONE seeded-start path)
             seed_W, seed_b = self._presize_draw(model, int(x_tr.shape[1]))
         model.fit(x_tr, y_tr, init_W=seed_W, init_b=seed_b, m=m_vocab)
-        frozen = None  # the columns T4's sign_resolve keeps as constants (A+B 2026-12-10)
         if self._scoped_refit and self._scope is not None:
-            frozen = self._freeze_past_columns(model, prev, set(buf_y))
+            self._freeze_past_columns(model, prev, set(buf_y))
         if presized:
             S = model._rates(
                 x_tr.to(model.device).float(), model.W[: self._presize], model.b[: self._presize]
@@ -1588,9 +1561,9 @@ class NeurogenesisSelfImprove:
         protect = [i for i, u in enumerate(self._unit_ids[:inherited]) if u in self._pending]
         ladder = None
         if self.full_history and prev is not None and prev.beta is not None and self._n_evicted:
-            # decision 2 (A+B 2026-12-15): the FINAL model (pruned W/b, full-history beta, final signs)
+            # decision 2 (A+B 2026-12-15): the FINAL model (pruned W/b, full-history beta)
             # keeps every archived answer `prev` gives correctly, judged before admission and any write
-            ladder = self._answer_ladder(model, prev, x_tr, y_tr, inherited, n_before, protect)
+            ladder = self._answer_ladder(model, prev, x_tr, y_tr, inherited, protect)
             if (
                 ladder is None
             ):  # rung c: no candidate keeps every correct archived answer; adopt nothing
@@ -1606,7 +1579,7 @@ class NeurogenesisSelfImprove:
             self._pruned = model.prune_unearned(x_tr, y_tr, protect=protect)
         else:
             self._pruned = 0
-        model.yield_check = None  # the admission, label, admit and T4 deposit below run unarmed
+        model.yield_check = None  # the admission, label and admit below run unarmed
         keep = getattr(model, "last_keep", None) if self._prune else None
         survivors = list(keep) if keep is not None else list(range(n_after_fit))
         if self.admission is not None:
@@ -1640,14 +1613,6 @@ class NeurogenesisSelfImprove:
             inherited=inherited,
             placed=list(self._placement),
         )
-        if (
-            self._signed
-        ):  # T4 (design D C3): the DEPOSIT -- every row signed, readout re-solved, checked
-            t0 = time.perf_counter()
-            self._zero_rows = model.sign_resolve(
-                x_tr, y_tr, [int(p[2]) for p in self._placement], frozen=frozen
-            )
-            self._sign_solve_s = time.perf_counter() - t0
         if self.full_history:
             self._full_history_solve(model, x_tr, y_tr, ladder=ladder)
         pred = model.predict(x_te)
@@ -1823,31 +1788,10 @@ class NeurogenesisSelfImprove:
         out["stale"] = stale
         return out
 
-    def _final_signs(self, n_rows, inherited, n_before):
-        """The Dale sign every fitted row will carry once admitted (None unsigned): inherited rows keep
-        their placement sign, new rows take `label_percept`'s draw (place_labeled, roles=None, is
-        exactly `place` with the same seed). Pure: no batch cursor, no unit id, no engine RNG."""
-        if not self._signed:
-            return None
-        from snn_data_lake.growth.placement import place
-
-        signs = [int(p[2]) for p in self._placement[:inherited]]
-        n_new = n_rows - inherited
-        if n_new > 0:
-            drawn = place(n_new, seed=(self.seed * 1_000_003) + n_before, region="cortex")
-            signs += [int(s) for _, _, s in drawn]
-        return signs
-
-    def _solve_from_stats(self, stats, keep, model, x_tr, y_tr, signs):
+    def _solve_from_stats(self, stats, keep, model, x_tr, y_tr):
         """The full-history readout (archive rows `keep` + the window's training rows under `model`,
         whose rows ARE `keep`). Pure: no `_arch` write. Returns (float32 beta on device, m_out)."""
         import numpy as np
-
-        from snn_data_lake.growth.ng_snn import (
-            bounded_solve_gram,
-            check_signed_rows,
-            project_to_signs,
-        )
 
         keep = list(keep)
         L = len(keep)
@@ -1864,10 +1808,7 @@ class NeurogenesisSelfImprove:
         Gt = G + S_tr.T @ S_tr
         mu = (u + S_tr.sum(axis=0)) / (stats["n"] + len(yt))
         gamma = model.c1 * np.exp(-model.k * mu) + model.c0
-        beta = torch.tensor(bounded_solve_gram(Gt, Ht, gamma, signs), dtype=torch.float32)
-        if signs is not None:
-            beta = project_to_signs(beta, signs)
-            check_signed_rows(beta, signs)
+        beta = torch.tensor(np.linalg.solve(Gt + np.diag(gamma), Ht), dtype=torch.float32)
         return beta.to(model.device), m_tot
 
     @staticmethod
@@ -1919,16 +1860,12 @@ class NeurogenesisSelfImprove:
 
     @staticmethod
     def _candidate(model):
-        """A copy of the fitted model for one ladder rung: the prune rebinds W, b, beta, signs and
-        last_keep (never in place), so a shallow copy with its own signs list and solve counters
-        leaves `model` untouched. No RNG is drawn or copied (the generator is shared, never used by
-        the prune)."""
+        """A copy of the fitted model for one ladder rung: the prune rebinds W, b, beta and
+        last_keep (never in place), so a shallow copy leaves `model` untouched. No RNG is drawn or
+        copied (the generator is shared, never used by the prune)."""
         import copy
 
-        cand = copy.copy(model)
-        cand.signs = None if model.signs is None else list(model.signs)
-        cand.gram_counts = dict(model.gram_counts)
-        return cand
+        return copy.copy(model)
 
     def _commit_flips(self, m, drop):
         """True when dropping the units `drop` together (the T5 commit's install: kept rows of W, b,
@@ -1939,11 +1876,9 @@ class NeurogenesisSelfImprove:
         rows = [i for i, u in enumerate(self._unit_ids) if u not in set(drop)]
         cand = self._candidate(m)
         cand.W, cand.b = m.W[rows], m.b[rows]
-        if cand.signs is not None:
-            cand.signs = [cand.signs[i] for i in rows]
         return self._answer_flips(m, cand, m.beta[rows])
 
-    def _answer_ladder(self, model, prev, x_tr, y_tr, inherited, n_before, protect):
+    def _answer_ladder(self, model, prev, x_tr, y_tr, inherited, protect):
         """Decision 2 (no CORRECT archived answer may change; narrowed by A+B 2026-12-15, see
         `_answer_flips`), A+B 2026-12-15. Rung a: the prune as today
         (pending protected); rung b: every inherited row protected too; each candidate's final beta is
@@ -1952,7 +1887,6 @@ class NeurogenesisSelfImprove:
         refit adopts nothing). Writes nothing (abortable: runs while the yield check is armed)."""
         stats = self._archive_stats(model, inherited)
         L0 = int(model.W.shape[0])
-        signs_all = self._final_signs(L0, inherited, n_before)
         rungs = [("a", protect)]
         if self._prune:
             rungs.append(("b", sorted(set(protect) | set(range(inherited)))))
@@ -1961,8 +1895,7 @@ class NeurogenesisSelfImprove:
             pruned = cand.prune_unearned(x_tr, y_tr, protect=prot) if self._prune else 0
             keep = getattr(cand, "last_keep", None) if self._prune else None
             keep = list(range(L0)) if keep is None else list(keep)
-            signs = None if signs_all is None else [signs_all[i] for i in keep]
-            beta, m_out = self._solve_from_stats(stats, keep, cand, x_tr, y_tr, signs)
+            beta, m_out = self._solve_from_stats(stats, keep, cand, x_tr, y_tr)
             if not self._answer_flips(prev, cand, beta):
                 self.answer_rungs[rung] += 1
                 return {
@@ -1970,7 +1903,6 @@ class NeurogenesisSelfImprove:
                     "pruned": pruned,
                     "stats": stats,
                     "keep": keep,
-                    "signs": signs,
                     "beta": beta,
                     "m": m_out,
                 }
@@ -1988,10 +1920,7 @@ class NeurogenesisSelfImprove:
         if len(ids) != L:
             raise RuntimeError("full_history: unit ids do not match the model's rows")
         crc = [self._unit_crc(model, i) for i in range(L)]
-        signs = list(model.signs) if (self._signed and model.signs is not None) else None
         if ladder is not None:
-            if signs != ladder["signs"]:
-                raise RuntimeError("full_history: admitted signs differ from the ones checked")
             import numpy as np
 
             st, keep = ladder["stats"], ladder["keep"]
@@ -2018,7 +1947,7 @@ class NeurogenesisSelfImprove:
             a = self._stats_pass(model)
         a["ids"], a["crc"] = ids, crc
         self._arch, self._arch_dirty = a, False
-        model.beta, model.m = self._solve_from_stats(a, range(L), model, x_tr, y_tr, signs)
+        model.beta, model.m = self._solve_from_stats(a, range(L), model, x_tr, y_tr)
 
     def backfill_archive(self, n_evicted):
         """Switch-on (design r1.1 section 7): the lake holds `n_evicted` pairs older than the buffer;
@@ -2046,9 +1975,6 @@ class NeurogenesisSelfImprove:
                 "held": 0 if self._model is None else int(self._model.W.shape[0]),
                 # reviewer A (3): how long candidates wait, in sleeps (a closed gate is one cause);
                 # the field the OD-1 per-turnover trace reads once it is built
-                # T4 (reviewers A+B): adopted rows all-zero after the signed re-solve, and its cost
-                "zero_rows": int(self._zero_rows) if replaced else 0,
-                "sign_solve_s": float(self._sign_solve_s) if replaced else 0.0,
                 "pending": len(self._pending),
                 "pending_max_age": max(
                     (int(self._sleep_n) - int(p["sleep"]) for p in self._pending.values()),
@@ -2081,10 +2007,8 @@ class NeurogenesisSelfImprove:
         """CI0 commit 5, R-6b: every column of a class NOT in the current scope's buffer is restored
         to its value before this refit on the inherited unit rows (the leading rows, grow-on-top) and
         is 0 on the rows this refit added. The ridge solve is column-wise independent, so this equals
-        solving the current columns only. Requires prune off (no row remap). Returns the frozen
-        column indices (T4's sign_resolve keeps them fixed)."""
+        solving the current columns only. Requires prune off (no row remap)."""
         beta = model.beta
-        frozen = []
         n0 = int(prev.W.shape[0]) if prev is not None and prev.W is not None else 0
         old = prev.beta if prev is not None and prev.beta is not None else None
         for c in sorted(self._categories - current):
@@ -2093,8 +2017,6 @@ class NeurogenesisSelfImprove:
             beta[:, c] = 0.0
             if old is not None and c < int(old.shape[1]) and n0:
                 beta[:n0, c] = old[:n0, c].to(beta.device)
-            frozen.append(c)
-        return frozen
 
     def _presize_draw(self, model, d):
         """CI0 1b: `presize` units from the grower's own candidate distribution (uniform in
@@ -2242,11 +2164,8 @@ class NeurogenesisSelfImprove:
         if self.unit_ledger is not None:
             extra["ledger_watermark"] = np.array(len(self.unit_ledger.rows()), dtype=np.int64)
         extra["next_batch"] = np.array(int(self._next_batch), dtype=np.int64)
-        # T4: the blob's format (4 = written by T4 or later; absent = pre-T4), and whether this beta
-        # was solved under its signs. A format-4 blob without beta_signed on a signed engine is refused
+        # the blob's format (4 = one-grower T4 or later; absent = older)
         extra["blob_format"] = np.array(4, dtype=np.int64)
-        if getattr(m, "signs", None) is not None:
-            extra["beta_signed"] = np.array(1, dtype=np.int64)
         if (
             self.full_history
         ):  # design r1.1: the archive is grower state (P4b), only when the flag is on
@@ -2403,10 +2322,15 @@ class NeurogenesisSelfImprove:
                 z_ids = z["unit_ids"] if "unit_ids" in z else None  # absent before the T3 cutover
                 z_wm = z["ledger_watermark"] if "ledger_watermark" in z else None
                 z_nb = z["next_batch"] if "next_batch" in z else None
-                z_names = set(z.files)  # T4: which optional members the blob carries
+                signed = "beta_signed" in z  # written only under T4's sign draw, removed 2027-01-02
                 z_arch = {k: z[k] for k in z.files if k.startswith("arch_")}
         except Exception:
             return False
+        if signed:  # raised before the install: the wrapper closes growth and names it
+            raise ValueError(
+                "BETA_SIGNED_RETIRED: this growth blob's readout was solved under one-grower T4's "
+                "signs (beta_signed); the sign draw was removed on 2027-01-02"
+            )
         if z_arch and not self.full_history:
             return False  # a full-history archive is never dropped by a flag-off restore
         if W.ndim != 2 or beta.ndim != 2 or b.ndim != 1:
@@ -2422,7 +2346,6 @@ class NeurogenesisSelfImprove:
             T=self._T,
             device=self.device,
             seed=self.seed,
-            gram_refit=self.gram_refit,
         )
         model.W = torch.tensor(W, dtype=torch.float32, device=model.device)
         model.b = torch.tensor(b, dtype=torch.float32, device=model.device)
@@ -2490,21 +2413,6 @@ class NeurogenesisSelfImprove:
             ledger_start=ledger_start,
         ):
             return False
-        # T4 (record section 1 item 5): a T4 blob's readout must be on its Dale sides (a violation is
-        # REFUSED: the wrapper fails closed); a pre-T4 blob's unconstrained readout is projected once
-        if self._signed and self._model is not None:
-            from snn_data_lake.growth.ng_snn import check_signed_rows, project_to_signs
-
-            signs = [int(p[2]) for p in self._placement]
-            if "beta_signed" in z_names:
-                check_signed_rows(self._model.beta, signs)
-            elif "blob_format" in z_names:  # written by T4, yet its readout is not marked signed
-                raise ValueError("T4: a format-4 growth blob lost its beta_signed member")
-            else:  # pre-T4 (no format member): the one-time projection (owner's go on the live lake)
-                self._model.beta = project_to_signs(self._model.beta, signs)
-                if self._batch_beta is not None:
-                    self._batch_beta = project_to_signs(self._batch_beta, signs)
-            self._model.signs = signs
         # rows after the ledger watermark may have been dropped or reinstalled (one-grower T2): the
         # count is the installed model's; `acc` is the blob model's until the next refit (disclosed)
         self._n_units = int(self._model.W.shape[0])

@@ -396,7 +396,7 @@ EXEMPT = {
         "permanent",
         "G5 / T113 Part D D1's cell runner (a governed benchmark instrument; record evidence/g5-readout-variants.md D.1-D.5). "
         "Until GAP7 commit 8 (2026-12-31) the engine reached it only by importing shared parts from the g5_* instruments; those parts are readout/part_d now. "
-        "Consumers: g5_part_d_reading's records, instruments/retention_fresh_block.py and tests/test_g5_part_d_cells.py. "
+        "Consumers: g5_part_d_reading's records and tests/test_g5_part_d_cells.py. "
         "D1's counted read was made on 2026-12-15, NOT MET, on PR 25 (its campaign file is not on main); "
         "never on a tick",
     ),
@@ -1637,12 +1637,6 @@ EXEMPT = {
     "g3_learnability_classify": (
         "permanent",
         "the G3 learnability look's classifier (g3-learnability-look-1208.md, plan r3): classifies a replay log's stuck teaching codes C1/C2/C4/MOVING (`python -m snn_data_lake.instruments.g3_learnability_classify LOG.jsonl`; bare invocation runs its three reds). RETIRE CONDITION: the filtered-births row (g3-filtered-births-DESIGN-1208.md) is closed; then the module is deleted. Promoted 2026-12-10 under P4c (A+B compose ruling); an operator/evidence tool, never on the live tick (P3).",
-    ),
-    "retention_fresh_block": (
-        "permanent",
-        "the retention fresh-block plan's driver (g3-retention-fresh-block-PLAN-DRAFT-1205.md r2, A+B): refuses the block 9440-9447 without the written go (growth_campaign.preflight); smoke on 9900-9999 only. Bare invocation is its self-check; reds in tests/test_one_grower_retention.py. RETIRE CONDITION: the block's rows are read and recorded, or the plan is withdrawn; then the module is deleted with its reds. Promoted 2026-12-10 under P4c (A+B compose ruling); an operator/evidence tool, never on the live tick (P3). "
-        "MET 2027-01-01: the plan is withdrawn (A+B). Module and tests go with the first batch after 33, at the latest "
-        "2027-03-31. Owner: the G3 growth thread.",
     ),
     "widening_runs": (
         "permanent",

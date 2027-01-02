@@ -387,9 +387,7 @@ class G9Arm:
         self.slept.append({**row, "faults": faults})
         if faults:
             raise G9ArmRefused(f"G9_SLEEP_FAULTED: {self.id} {faults}")
-        if (
-            _posed_marks(brain) != posed0
-        ):  # joins off, consolidate_posed dormant: checked, not assumed
+        if _posed_marks(brain) != posed0:  # joins off: checked, not assumed
             raise G9ArmRefused(f"G9_SLEEP_MOVED_POSED: {self.id} a sleep moved a posed learner")
         if self.id == "A10" and row["asleep_ticks"]:
             raise G9ArmRefused(f"G9_A10_SLEPT: {row}")

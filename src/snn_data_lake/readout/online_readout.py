@@ -109,15 +109,6 @@ class OnlineReadout:
             if frozen:  # CI0 commit 6 (R-6e): past class columns do not move; None = today's rule
                 dbeta[:, [c for c in frozen if c < int(beta.shape[1])]] = 0.0
             beta += dbeta
-            signs = getattr(model, "signs", None)
-            if (
-                signs is not None
-            ):  # one-grower T4: a deposit keeps every signed row on its Dale side
-                from snn_data_lake.growth.ng_snn import project_to_signs
-
-                if not bool(torch.isfinite(beta).all()):
-                    raise ValueError("T4: a readout weight is not finite (refused, never clipped)")
-                beta.copy_(project_to_signs(beta, signs))
             d = float(dbeta.abs().sum())
         if d > 0.0:
             self.steps += 1
@@ -190,12 +181,10 @@ def _run(seed, readout, gate=None, n=600, flip_every=100):
     return eng
 
 
-# ---- L1c Amendment 5 and one-grower T4: the registered measurement runners --------------------------
-# (l1c-online-readout.md section 7; one-grower-t4-sign-1205.md sections 2-3). Governed here rather than
+# ---- L1c Amendment 5: the registered measurement runner ----------------------------------------------
+# (l1c-online-readout.md section 7). Governed here rather than
 # parked under tools/ (P4c). A row is appended per seed; a seed that errors is a miss, never dropped.
 A5_SEEDS = (3000, 3080)  # L1c Amendment 5's 80 seeds
-T4_SEEDS = (4000, 4040)  # T4's 40 paired seeds
-T4_TICKS, T4_LAST, T4_MARGIN = 1200, 10, -0.02
 
 
 def _provenance():
@@ -282,46 +271,6 @@ def margin_summary(out, lo=A5_SEEDS[0], hi=A5_SEEDS[1]):
     return {**v, "errors": errors, "outcome": outcome}
 
 
-def sign_ab(out, lo, hi):
-    """T4's A/B per seed: the Dale-signed readout against its unconstrained twin on the same stream,
-    both with the online readout on; score = mean held-out accuracy of the last 10 trajectory rows."""
-    from snn_data_lake.growth.neurogenesis_engine import (
-        NeurogenesisSelfImprove,
-        SyntheticPerceptStream,
-    )
-
-    def score(seed, signed):
-        eng = NeurogenesisSelfImprove(
-            seed=seed, device="cpu", online_readout=OnlineReadout("delta")
-        )
-        eng._signed = signed
-        stream = SyntheticPerceptStream(seed=seed)
-        for _ in range(T4_TICKS):
-            eng.observe(*stream.next())
-            eng.tick()
-        accs = [a for _t, _u, a in eng.trajectory][-T4_LAST:]
-        zero = sum(r.get("zero_rows", 0) for r in eng.refit_records)
-        return (sum(accs) / len(accs) if accs else 0.0), len(eng.trajectory), zero
-
-    def one(seed):
-        s, ns, zero = score(seed, True)
-        t, nt, _ = score(seed, False)
-        return {"signed": s, "twin": t, "d": s - t, "rows": [ns, nt], "zero": zero}
-
-    _campaign(out, lo, hi, one, {"d": -1.0})
-
-
-def sign_ab_summary(out, lo=T4_SEEDS[0], hi=T4_SEEDS[1], margin=T4_MARGIN):
-    """T4's fixed verdict over the recorded paired differences d = SIGNED - TWIN."""
-    rows = _rows(out)
-    v = _bounds([rows[s]["d"] if s in rows else -1.0 for s in range(lo, hi)])
-    if v["L"] > margin:
-        outcome = "NO REGRESSION"
-    else:
-        outcome = "REGRESSION" if v["U"] < 0 and v["mde"] <= abs(margin) else "INCONCLUSIVE"
-    return {**v, "margin": margin, "outcome": outcome}
-
-
 def main():
     torch.set_num_threads(1)
     # (1) beta held stale under a closed gate: the rule beats the batch-only twin; the sign flip reads below
@@ -387,8 +336,6 @@ if __name__ == "__main__":
     _RUNNERS = {
         "margin": margin_campaign,
         "margin-summary": margin_summary,
-        "sign-ab": sign_ab,
-        "sign-ab-summary": sign_ab_summary,
     }
     if len(sys.argv) > 1 and sys.argv[1] in _RUNNERS:
         got = _RUNNERS[sys.argv[1]](sys.argv[2], *map(int, sys.argv[3:]))

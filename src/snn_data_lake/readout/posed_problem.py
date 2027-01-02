@@ -38,18 +38,6 @@ GRADIENT_CLAIM = {
         "NOT_A_RULE",
         "Correction rule: a digest of the reader's own learner, compared before an undo; it reads the weights and writes none.",
     ),
-    "consolidate_certificate": (
-        "NOT_A_RULE",
-        "Sleep install: computes a fresh branch K certificate (an LP over the actor's posed keys) and returns the diagnosis and record; it reads the reader's weights for digests and writes none. The write is Brain.consolidate_posed's (declared DIRECT_SOLVE).",
-    ),
-    "PosedActor._consolidate": (
-        "NOT_A_RULE",
-        "Applies the RECORDED rows of a journaled consolidate event to the reader (replay applies, never re-solves); the solve is consolidate_certificate's.",
-    ),
-    "PosedActor.consolidate_check": (
-        "NOT_A_RULE",
-        "Guard: refuses by name unless the reader is plain, unsolved, not installed and at its teach cap; changes nothing.",
-    ),
     "PosedActor.stale_trace_learner": (
         "NOT_A_RULE",
         "Predicate: whether a port actor's return rows learn without the per_event trace marker; returns a bool, changes nothing.",
@@ -1392,6 +1380,8 @@ def posed_source(value):
         need(type(value.get("problem_id")) is str and value["problem_id"], "problem identity")
         need(_relearn_ok(value), f"{value['op']} fields")
         return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    if type(value) is dict:
+        need(value.get("op") != "consolidate" and "provenance" not in value, INSTALL_RETIRED)
     need(
         type(value) is dict
         and value.get("op")
@@ -1404,7 +1394,6 @@ def posed_source(value):
             "retire",
             *LINE_SET_OPS,
             *TRACE_OPS,
-            *CONSOLIDATE_OPS,
             *QUIET_OPS,
             "grant",
             *CORRECT_OPS,
@@ -1412,12 +1401,6 @@ def posed_source(value):
         },
         "unknown typed posed operation",
     )
-    if value["op"] == "solved" and "provenance" in value:
-        # POSED SLEEP INSTALL (r2, A 21:15Z): an installed reader's solve row names its provenance;
-        # the row is otherwise the plain solve row (one-way door: older builds refuse the field)
-        need(value["provenance"] == INSTALLED_PROVENANCE, "solve row provenance")
-        posed_source({k: v for k, v in value.items() if k != "provenance"})
-        return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
     op = value["op"]
     common = {"op", "problem_id"}
     need(type(value.get("problem_id")) is str and value["problem_id"], "problem identity")
@@ -1950,34 +1933,6 @@ def posed_source(value):
             and frozen == sorted(set(frozen)),
             "solve row freeze set: sorted distinct unit ids",
         )
-    elif op == "consolidate":  # POSED SLEEP INSTALL r2: the night's install, applied by replay
-        rows, cert, guards, over = (
-            value.get("rows"),
-            value.get("certificate"),
-            value.get("guards"),
-            value.get("overwritten"),
-        )
-        need(
-            set(value)
-            == common | {"consolidate_v", "night", "rows", "certificate", "guards", "overwritten"}
-            and value["consolidate_v"] == CONSOLIDATE_V
-            and type(value["night"]) is int
-            and value["night"] >= 0
-            and type(rows) is list
-            and rows
-            and all(
-                type(r) is list and r and all(type(v) is float and math.isfinite(v) for v in r)
-                for r in rows
-            )
-            and type(cert) is dict
-            and cert.get("kind") == "SEPARABLE_IN_CONE"
-            and type(guards) is dict
-            and type(over) is dict
-            and set(over) == {"digest", "replay_position"}
-            and type(over["digest"]) is str
-            and (over["replay_position"] is None or type(over["replay_position"]) is str),
-            "consolidate fields",
-        )
     elif op == "trace":  # eligibility row r1 (B MEDIUM): the marker row, before a first teach
         need(
             set(value) == common | {"trace"} and value["trace"] == TRACE_PER_EVENT,
@@ -2257,24 +2212,16 @@ READER_TEACH_GATED = (READER_TEACH, READER_TEACH_MARGIN, READER_TEACH_RULE, READ
 #: (a teach deposits on its item's cold held-read features) and the teach row's version field
 TEACH_KEY_COLD = "cold_v1"
 COLD_TEACH_V = 2
-#: POSED SLEEP INSTALL (DESIGN posed-sleep-install-DESIGN-1207.md r0 + B sec 9 + A sec 10; Luan's
-#: yes to the build 2026-12-07 21:46Z): at sleep, an unsolved reader at its teach cap whose fresh
-#: certificate is exactly SEPARABLE_IN_CONE (its 14 signed perturbed reads too), margin >= T, in band, gets the
-#: certificate's separator INSTALLED, never learned; dormant (CONSOLIDATE_LIVE)
-CONSOLIDATE_OPS = ("consolidate",)
-CONSOLIDATE_V = "certificate_install_v1"
 #: a night's combined skill (`instruments/combined_skill.py`): the ledger row of a try that passed, with what
 #: `grow_pairs` needs, before the first birth; and how many of the 128 exam texts may be wrong
 COMBINED_BUILD_KIND, COMBINED_WRONG = "combined_build", 2
-INSTALLED_PROVENANCE = "certificate-installed, not learned"
-SOLVED_INSTALLED = "SOLVED-INSTALLED"
-SOLVED_LEARNED = "SOLVED-LEARNED"
-#: Q4 (A+B): one install per night until a timing row sizes it
-CONSOLIDATE_PER_NIGHT = 1
+INSTALL_RETIRED = (
+    "POSED_INSTALL_RETIRED: an answer that sleep wrote into a reader instead of the reader learning "
+    "it; the sleep install was removed on 2027-01-02"
+)
 #: factory entries written by rows AFTER the bind (never bind fields)
 POST_BIND_MARKS = (
     "composite_solved",
-    "installed",
     "corrections",
     "rule_undo",
     "rule_probe",
@@ -2497,55 +2444,9 @@ def bound_reader_lr(actor):
 
 
 def reader_weights_digest(neurons):
-    """sha256 of the reader's weights, exact bits (float.hex), row by row (sleep install F3)."""
+    """sha256 of the reader's weights, exact bits (float.hex), row by row."""
     blob = json.dumps([[float(v).hex() for v in n.w] for n in neurons], separators=(",", ":"))
     return hashlib.sha256(blob.encode()).hexdigest()
-
-
-def consolidate_certificate(actor, episodes, labels):
-    """Sleep install: a FRESH branch K certificate on the actor's current state (its own posed keys,
-    digests, arm and rule; every label neuron taught), decided with its own signed sensitivity rule.
-    Returns (diagnosis, record); the record is what the consolidate row carries."""
-    from snn_data_lake.growth import capacity_certificate as cc
-
-    learner = actor.reader.learner
-    r = actor.posed_keys(episodes)
-    d = cc.diagnose_posed(
-        learner,
-        r["keys"],
-        r["turns"],
-        tuple(labels),
-        units=tuple(actor.units),
-        digests=r["digests"],
-        arm=actor.reader.arm,
-        teach_mask=[True] * len(learner.neurons),
-        reader_teach=actor.factory.get("reader_teach"),
-    )
-    log = d.log or {}
-    record = {
-        "kind": d.kind,
-        "margin": None if log.get("margin") is None else float(log["margin"]),
-        "threshold": None if log.get("threshold") is None else float(log["threshold"]),
-        "w_max": canonical_out_w_max(len(learner.neurons), learner.seed),
-        "digests": dict(r["digests"]),
-        "at_resolution": "merged" if d.kind == "CAPACITY_AT_RESOLUTION" else "not merged",
-        # A 22:10Z fold: the licence is capacity_certificate's OWN decision (PR 58 exact core: base
-        # read + the 14 signed perturbations, weakest kind, any side-crossing UNRESOLVED-SENSITIVE),
-        # so one rule decides both growth and install; recorded as that decision reported it
-        **{
-            k: copy.deepcopy(log[k])
-            for k in (
-                "why",
-                "base_kind",
-                "sensitivity_verdict",
-                "sensitivity_split",
-                "sensitivity_reads_run",
-                "exact_seconds",
-            )
-            if k in log
-        },
-    }
-    return d, record
 
 
 def margin_counted(learner, features, tgt, m_r):
@@ -3502,13 +3403,14 @@ class PosedActor:
         from snn_data_lake.readout import _IXN_INTENTS
         from snn_data_lake.readout import taught_problems as tp
 
+        _need("installed" not in factory, INSTALL_RETIRED)
         _bind_checked(
             {
                 "op": "bind",
                 "problem_id": factory["problem_id"],
                 # a carrier's factory may hold the marks its later rows wrote (a composite's solve
-                # row, a sleep install); the bind check reads the bind fields only (sleep install
-                # dev-gate finding 2026-12-07: a restore or codec copy of a marked actor refused)
+                # row); the bind check reads the bind fields only (dev-gate finding 2026-12-07: a
+                # restore or codec copy of a marked actor refused)
                 "factory": {k: v for k, v in factory.items() if k not in POST_BIND_MARKS},
             }
             # step 3: the marker is written only by a port Brain's door, whose journaled bind value
@@ -4066,25 +3968,6 @@ class PosedActor:
                 "READOUT_LINE_MAP_MISMATCH: already solved at another line set",
             )
             return
-        if value["op"] == "consolidate":
-            self.consolidate_check()
-            rows = value["rows"]
-            learner = self.reader.learner
-            _need(
-                len(rows) == len(learner.neurons) and all(len(r) == learner.n_in for r in rows),
-                "consolidate rows: one row per label neuron, n_in each",
-            )
-            band = canonical_out_w_max(len(learner.neurons), learner.seed)
-            _need(
-                max(abs(v) for r in rows for v in r) <= band,
-                f"INSTALL_OUT_OF_BAND: an installed weight exceeds w_max {band} (never clipped)",
-            )
-            _need(
-                reader_weights_digest(learner.neurons) == value["overwritten"]["digest"]
-                and self.last_event_id == value["overwritten"]["replay_position"],
-                "CONSOLIDATE_STALE: the reader is not in the state the row was certified on",
-            )
-            return
         if value["op"] == "trace":
             _need(
                 self.port is not None
@@ -4502,45 +4385,11 @@ class PosedActor:
         every other event goes to `_effect` unchanged. The owner path and replay call this."""
         if type(value) is dict and value.get("op") == "teach" and "teach_v" in value:
             return self._cold_teach(value, event_id=event_id)
-        if type(value) is dict and value.get("op") == "consolidate":
-            return self._consolidate(value, event_id=event_id)
         if type(value) is dict and value.get("op") in CORRECT_OPS:
             return self._correct(value, event_id=event_id)
         if type(value) is dict and value.get("op") in RULE_OPS:
             return self._correct_rule(value, event_id=event_id)
         return self._effect(value, event_id=event_id, percept_checked=percept_checked)
-
-    def consolidate_check(self):
-        """Sleep install sec 2 conditions 1-2, by name: unsolved, plain, not installed, at its cap."""
-        f = self.factory
-        _need(
-            "composite" not in f and "answer" not in f, "CONSOLIDATE_COMPOSITE: plain actors only"
-        )
-        _need(self.reader.solved is None, "CONSOLIDATE_SOLVED: the reader is solved")
-        _need("installed" not in f, "CONSOLIDATE_INSTALLED: this reader was installed already")
-        _need(
-            "teach_cap" in f and self.teaches >= f["teach_cap"],
-            "CONSOLIDATE_BELOW_CAP: the learned path first (the reader must reach its teach_cap)",
-        )
-
-    def _consolidate(self, value, *, event_id):
-        """Sleep install sec 3-4: the recorded rows are written into the reader, nothing else; the
-        provenance rides on the factory (carried by state_dict). Replay applies, never re-solves."""
-        posed_source(value)
-        _need(event_id != self.last_event_id, "duplicate actor event")
-        self.validate_effect(value)
-        for n, row in zip(self.reader.learner.neurons, value["rows"], strict=True):
-            n.w = [float(v) for v in row]
-        self.factory = {
-            **self.factory,
-            "installed": {
-                "night": value["night"],
-                "provenance": INSTALLED_PROVENANCE,
-                "consolidate_v": value["consolidate_v"],
-            },
-        }
-        self.last_event_id = event_id
-        return None
 
     def first_round(self):
         """This problem's first teach epoch at the actor's seed, as lessons (`Turn`s), in teach order: the one it

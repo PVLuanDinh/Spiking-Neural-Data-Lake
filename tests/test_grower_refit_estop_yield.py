@@ -30,16 +30,6 @@ QUIET = 260
 
 
 @pytest.fixture(autouse=True)
-def _t4_signed_on(monkeypatch):
-    """DATED 2026-12-12 (FINDING T4-ORACLE, A+B): the T4 sign draw is dormant by default
-    (neurogenesis_engine.T4_SIGN_LIVE = False). These reds' yield points sit in the SIGNED solve's
-    BVLS column loop, so they switch it on for the test only; never a live setting."""
-    from snn_data_lake.growth import neurogenesis_engine as _ne
-
-    monkeypatch.setattr(_ne, "T4_SIGN_LIVE", True)
-
-
-@pytest.fixture(autouse=True)
 def _unsolved(monkeypatch):
     real = GR.percept_reading
     monkeypatch.setattr(
