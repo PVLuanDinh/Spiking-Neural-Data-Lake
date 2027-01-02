@@ -48,7 +48,7 @@ was the smallest step of its test; and the SD of 2.9 points, of the old score, w
 It does not move after the practice. If the practice asks for too many seeds, the margin is not widened.
 
 It is fair only if the grown model's answers are worth clearly more than that. So the practice prints, for live alone,
-its right answers per 100 wake rows minus the better of two simple guesses on the same rows: the category just seen
+its right answers per 100 wake rows (all seeds together) minus the better of two simple guesses on the same rows: the category just seen
 (`live_persist`) and the commonest category so far. **If that gain is under two margins (1.67 points), nothing is
 opened** and P-EY closes as "can't be measured on this brain".
 
@@ -91,7 +91,8 @@ This replaces amendment M's "any mismatch with live refuses the seed" for reads 
   printed beside it and decides nothing.
 - **R3, no harm.** In both readings live minus OFF plus the margin is above 0 (one-sided t, .05 each; both must pass, so
   no correction is due). Then, with R2 met: **NO HARM FOUND, loss below 1 answer in 120**, with both means and 95%
-  intervals. If a mean is also significantly below 0, the words are "a loss, smaller than the margin".
+  intervals. If a mean is also significantly below 0, the words are "a loss, smaller than the margin". These words
+  also stand when R2 is not met or the other reading leaves the verdict INCONCLUSIVE; both readings are then printed.
 - **Otherwise INCONCLUSIVE**, with the interval reached and the seeds it would need. Not a null (P8 item 4).
 
 KEEP still needs what it always did besides no harm: a benefit or measured work saved (reading E, from live's and OFF's
@@ -106,7 +107,8 @@ differs. The runs are in the cloud, on the brain the repository builds by defaul
 
 ## 6. Practice first, on exposed seeds
 
-Seeds 12201-12208 and 12011-12018 (spent by other G6 reads, outside 12001-12008), live, OFF and TWIN, 48 runs.
+Seeds 12201-12208 and 12011-12018 (spent by other G6 reads, outside 12001-12008), live, OFF and TWIN, and
+live once more with the copies attached (R0 compares the two): 64 runs.
 It prints only:
 
 - R0: yes or no; reading 1's twin matched at every cut: yes or no; reading 2's shortfalls with their reasons;
@@ -169,7 +171,7 @@ Cost, from the 24 runs of 2026-12-28 (under 27 minutes, so at most about 67 seco
 
 | step | runs | one at a time | three at a time (a guess) |
 |---|---|---|---|
-| practice | 48 | about 1 hour | about 20 minutes |
+| practice | 64 | about 1.2 hours | about 30 minutes |
 | counted, 153 seeds | 459 | about 8.5 hours | about 3 hours |
 | counted, at the cap of 300 | 900 | about 17 hours | about 6 hours |
 
