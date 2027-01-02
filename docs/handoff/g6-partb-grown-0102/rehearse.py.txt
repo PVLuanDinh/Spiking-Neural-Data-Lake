@@ -1,0 +1,192 @@
+"""G6 part (b): one rehearsal on a grown brain (docs/handoff/G6-PARTB-GROWN-0102.md, section 5). Practice, not a result.
+
+  rehearse.py grow SEED HOME            a throwaway brain with c1d, then ii.xor, both grown and solved
+  rehearse.py run SEED HOME OUT [short] controls, the wake period, both arms, and what stayed the same
+"""
+import hashlib, itertools, json, os, shutil, statistics, sys, tempfile, time
+from pathlib import Path
+
+job, seed, home = sys.argv[1], int(sys.argv[2]), Path(sys.argv[3])
+assert 9900 <= seed <= 9907, "used practice seeds only"
+tmp = None
+if job == "run":  # always on a copy: the grown home stays as it was saved
+    tmp = Path(tempfile.mkdtemp(dir=home.parent))
+    shutil.copytree(home, tmp / "h")
+    shutil.copytree(home, tmp / "day")
+os.environ.update(NORD_HOME=str(tmp / "h" if tmp else home), SNDL_LIVE_HOME_GUARD="1")
+if job == "grow":
+    home.mkdir(parents=True)
+
+from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
+from snn_data_lake.instruments import (
+    g6_legacy_adapters as la, g6_mask_binding as g, g6_posed_binding as pb,
+    growth_confirm as gc, joint_mask_search as jms, shared_home as sh, sleep_pruner_census as census,
+)
+
+cpu = time.process_time
+OLD = os.environ.get("OLD", "gc.easy")
+say = lambda **row: print(json.dumps(row, default=str), flush=True)
+
+
+def taught(brain):
+    """The chat learner's four pairs, in rounds until all are answered right."""
+    for rounds in range(1, 33):
+        census._teach(brain)
+        pairs = la.legacy_tasks(brain)["ixn"]
+        if all(brain.brain._ixn.respond(x) == y for _, x, y in pairs):
+            return rounds, len(pairs)
+    raise SystemExit("the chat learner's pairs are not learned in 32 rounds")
+
+
+def grow():
+    brain, L = gc.make(seed), None
+    try:
+        L = brain.grower.ledger
+        if OLD == "gc.easy":  # not a kind of the (r) ledger: the growth confirmation's own opening
+            gc.open_first(brain, seed, ["c1d", OLD])
+        else:
+            sh.mark_mixed(L)
+        for pid in ("c1d", OLD):
+            t = cpu()
+            problem, kw = gc.pose(brain, pid, seed, "learned", gc.EPOCHS)
+            if pid.startswith("ii"):  # the four refits are for word combinations only
+                kw["growth_fix"].pop("check")
+            if pid == OLD:  # no attempt without units first, so that it has units of its own
+                kw.pop("attempt_first")
+            if OLD != "gc.easy" and (solved := sh._solved(L, pid)):
+                kw["held"] = sh._held(brain, solved, seed)
+                kw["report"] = lambda solved=solved: {"held": len(solved)}
+            brain.grower.pose_taught(brain, problem, **kw)
+            rec = brain.grower.run(pid)
+            say(problem=pid, state=rec.state, attempts=rec.attempts,
+                units=len(brain._g9_actors[pid].segment_ids()), cpu=round(cpu() - t, 1))
+            if rec.state != "SOLVED":
+                raise SystemExit(f"{pid} is not solved: this read is refused")
+        say(chat_rounds=taught(brain))
+    finally:
+        brain.close()
+
+
+def wake_period():
+    """H: the median awake run of 300 ticks, on a copy of its own."""
+    os.environ["NORD_HOME"] = str(tmp / "day")
+    brain = gc.make(seed)
+    try:
+        modes = [brain.tick() for _ in range(300)]
+        runs = [(m, len(list(v))) for m, v in itertools.groupby(modes)][1:-1]
+        return statistics.median(n for m, n in runs if m == "awake")
+    finally:
+        brain.close()
+        os.environ["NORD_HOME"] = str(tmp / "h")
+
+
+def short(meter, n, feasibility=True):
+    """Driver check only: six evaluations in place of a whole greedy search."""
+    mask = jms._full(n)
+    for i in range(6):
+        nxt = tuple(0 if j == i else x for j, x in enumerate(mask))
+        if meter.evaluate(nxt, feasibility=feasibility)[0]:
+            mask = nxt
+    return mask
+
+
+def run(out):
+    if sys.argv[5:] == ["short"]:
+        jms.arm_greedy = jms.arm_incumbent = short
+    H = wake_period()
+    say(wake_period=H)
+    brain, result = gc.make(seed), {"seed": seed, "H": H}
+    log = g.FinalJudgmentLog(Ledger(tmp / "judgments.bin", BudgetValues(52, None)))
+    try:
+        L = brain.grower.ledger
+        births, actors = L.birth_records(), brain._g9_actors
+        others = {u for u, r in births.items() if r["problem_id"] != "c1d"}
+        population = brain._g9_population
+        lake = tmp / "h" / "brain_lake.bin"
+
+        def same():
+            return {
+                "population": g.state_digest(population.state()),
+                "actors": g.state_digest({p: a.state_dict() for p, a in actors.items()}),
+                "older": {p: a.digest() for p, a in la.adapters_for(brain).items()},
+                "lake": hashlib.sha256(lake.read_bytes()).hexdigest(),
+            }
+
+        before, real, seen = same(), pb._impose, {"masks": 0, "others_hit": 0}
+        other_feed = lambda p: [[row[j] for row in p.feed] for j, u in enumerate(p.units) if u.unit_id in others]
+        whole = other_feed(population)
+
+        def watched(staged, masked):
+            real(staged, masked)
+            on = {u.unit_id: u.active for u in staged.units}
+            seen["masks"] += 1
+            seen["others_hit"] += not all(on[u] for u in others) or other_feed(staged) != whole
+
+        pb._impose = watched
+        binds = {
+            "solved problem": lambda s: pb.posed_bound(actors, "c1d", births),
+            "eligible and judged": lambda s: pb.eligible_judged_bound(brain, "c1d", births),
+        }
+        for k, (arm, make) in enumerate(binds.items()):
+            seen.update(masks=0, others_hit=0)
+            t = cpu()
+            bound = make(seed)
+            counter = g.WorkCounter()
+            with counter.installed():
+                start = bound.evaluate(jms._full(bound.n))
+            one = cpu() - t
+            strays = sum(
+                1 for e in bound.domain
+                if (e[0] == "unit" and e[1] in others) or (e[0] in ("feed", "return", "readout") and others & set(e[1:2]))
+            )
+            say(arm=arm, elements=bound.n, unpruned=start, ops=counter.ops, cpu=round(one, 2), of_others=strays,
+                left_out=bound.excluded.get("left_out"))
+            t = cpu()
+            # one seed: decide_b refuses by construction; each arm keeps its own judgment rows
+            verdict, runs = g.campaign_b(
+                lambda s: bound, [seed], _Arm(log, k), horizon=H, eval_cost=counter.ops, restart_cost=counter.ops
+            )
+            res = runs[0]
+            rows = {
+                a: dict(cost=r.cost, evaluations=r.evaluations, future=r.future_ok, retention=r.retention_ok,
+                        work=r.work_per_tick, units_on=sum(x for x, e in zip(r.mask, bound.domain) if e[0] == "unit"),
+                        net=jms.net_savings(r, res["no_prune"], horizon=H, eval_cost=counter.ops, restart_cost=counter.ops),
+                        H_star=jms.break_even_horizon(r, res["no_prune"], eval_cost=counter.ops, restart_cost=counter.ops))
+                for a, r in res.items() if a[0] != "_"
+            }
+            whole_work = res["no_prune"].work_per_tick
+            lines = dict(
+                most_that_could_be_saved=whole_work * H,  # the born units' work, as the meter counts (A11)
+                one_evaluation=counter.ops,
+                unpruned_future=res["no_prune"].future_ok,
+                harmed=[a for a, r in res.items() if a[0] != "_" and res["no_prune"].future_ok and not r.future_ok],
+                retention="by construction: no mask of this arm reaches another problem" if k == 0 else "read",
+            )
+            result[arm] = dict(lines=lines, elements=bound.n, ops=counter.ops, one_cpu=one, search_cpu=cpu() - t, B=res["_B"],
+                               verdict=verdict.outcome, why=verdict.words, arms=rows, of_others=strays, **seen)
+            say(**result[arm])
+        pb._impose = real
+        after = same()
+        result["same"] = {k: before[k] == after[k] for k in before}
+        result["judgments"] = len(log.ledger.events())
+        result["cpu"] = cpu()
+        say(same=result["same"], fault=brain._r2_fault, judgments=result["judgments"], cpu=round(cpu()))
+        Path(out).write_text(json.dumps(result, indent=1, default=str))
+    finally:
+        brain.close()
+        shutil.rmtree(tmp)
+
+
+class _Arm(g.FinalJudgmentLog):
+    """The log refuses a second read of (seed, arm); the two staged arms are two reads."""
+
+    def __init__(self, log, k):
+        super().__init__(log.ledger)
+        self.k = k
+
+    def consume(self, seed, arm, *rest):
+        return super().consume(seed, f"{self.k}:{arm}", *rest)
+
+
+if __name__ == "__main__":
+    grow() if job == "grow" else run(sys.argv[4])

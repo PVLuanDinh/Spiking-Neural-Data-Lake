@@ -1,10 +1,13 @@
-# G6 part (b) on a grown brain with one shared population: text r1, 2027-01-02
+# G6 part (b) on a grown brain with one shared population: text r2, 2027-01-02
 
 **For reviewers A and B, before the rehearsal. Nothing counted is read here; seeds 12101-12138 stay unread, and `gc.m1`, `gc.u`, `gc.m1x6` aren't used.**
 It adds to `specs/022-unified-brain-arc/evidence/g6-sleep-durable-memory.md` (2.4, A3, A4, A13, A14) and `G6-AMENDMENTS-1205.md`. No registered rule changes.
 
+**r2:** A and B said yes to r1 (14:28Z and 14:30Z), K in section 4; their lines are in, marked "(A)" and "(B)". Two things are new and need their yes: **the second problem is now `gc.easy` instead of ii.xor** (section 2),
+and a fourth stop, found by a short run of the driver, is repaired (section 1, last point).
+
 **In short.** The repair is small and the search then runs on a grown brain in about four minutes. But by the registered rules its end is already fixed: **no pruner can pass**, because one wake
-period is far too short to pay for a search. I ask for three things: yes to how a shared population is masked (1), yes to the counted brain (2), and a ruling on what to do with a test whose end is known (4).
+period is far too short to pay for a search. The counted read is run once all the same (4).
 
 ## 1. How a mask works when every reader hears one population
 Since port step 2d-i all problems of a brain share one population. Three places still expected one population for each problem:
@@ -19,17 +22,27 @@ What follows from it:
   If it was born for another problem it isn't masked, although the solved problem hears it. A unit given to a second reader by a grant is treated in the same way.
 - **Frozen return rows stay frozen in the refit,** as in the brain: a solved problem's own return weights don't learn again. Here the return rows come from a label that nobody teaches (`EXPLORE`), so all of them are dead weight and any search drops them.
 - **Memory units** aren't covered: the engine refuses them here by name (`MEMORY_ROW`).
-- The second arm ("eligible and judged") masks the born units of every problem and the chat learner's units, as registered. It needs taught pairs that are answered right: the four `TEACH` pairs, in rounds until all are (two rounds on the practice brain).
+- **In the first arm "retention kept" shows nothing (B):** the solved problem's units are heard by its own reader alone, so no mask can reach the old problem. The page says so beside each such number. Retention can fail only in the second arm.
+- The second arm ("eligible and judged") masks the born units of every problem and the chat learner's units, as registered. It needs taught pairs that are answered right: the four `TEACH` pairs, in rounds until all are (one or two rounds on the practice brains).
+- **The second arm could never finish.** A winner is frozen as a prepared row (A12), and a chat learner's unit had no spelling there ("owed"), so the first winner was refused after its whole search. It now stands in the row as (legacy, owner path, key), and the row gives the mask back.
+  It gets no verdict, because it has no birth row. The save step of (d) applies a row to the born population only, so it refuses such a mask by name.
 
 ## 2. The counted brain, fixed before the growth verdict is read
-- **One brain for each seed of 12111-12118,** a throwaway home with amendment (r)'s mark, holding two solved problems in this order: **c1d**, then **ii.xor**. Both are in `tp.PROBLEMS`, both grow units of their own, and both have the reader `RSTDP_BRAIN` on `event.v1/raw` with `label_margin_v1`.
-- **Posed as the growth confirmation's `learned` arm:** `column.v1`, `join_law_ordinal.v3`, `start_weights.v1`, batches of nine, each unit heard by its own problem. c1d with `four_refits.v1`. ii.xor can't have that check (it is for word combinations only), and passes by its taught texts, as registered for (ii).
-- **The masked problem is c1d,** A4's primary problem. ii.xor is the old problem: its validation split selects, its future split judges.
+- **One brain for each seed of 12111-12118,** a throwaway home that holds two solved problems in this order: **c1d**, then **`gc.easy`**. Both are in `tp.PROBLEMS`, both with the reader `RSTDP_BRAIN` on `event.v1/raw` with `label_margin_v1`.
+- **Why not ii.xor, as r1 said.** I grew the r1 brain on all eight used seeds 9900-9907. c1d was solved on eight of eight, ii.xor on three of eight (five attempts and 45 units each time it failed). With S = 8 and no reserve, the read would almost surely be refused. c1d with `gc.easy` was solved on **eight of eight**, nine units each for `gc.easy`.
+- **Posed as the growth confirmation's `learned` arm:** its own opening (amendment (o): one flat first budget for both), `column.v1`, `join_law_ordinal.v3`, `start_weights.v1`, batches of nine, `four_refits.v1`, each unit heard by its own problem.
+  One difference: `gc.easy` is posed without the attempt that comes before growth. It would pass that attempt and have no units, and then the second arm would have no units of a second problem. The page says that its units weren't needed.
+- **What this choice costs.** `gc.easy` uses c1d's texts and split with another rule, so the two old-task sets of section 1 are other answers to the same sentences. It is an easy old problem. In the first arm that changes nothing, in the second it is the weaker witness of harm; the chat pairs are judged beside it.
+  Amendment (r) and its last day aren't needed any more, so B's line on it falls away.
+- **The masked problem is c1d,** A4's primary problem. The old problem's validation split selects, its future split judges.
 - **Not `gc.m1`.** It is the verdict's own problem and may take 135 units, which makes the second arm ten times as large. What the verdict gives this test is the licence of the unit source, and that is the same here.
-- **If the verdict fails,** this read doesn't take place. If on a seed either problem isn't solved, the read is refused (S = 8, 2.2's rule); it isn't filled up from the reserve.
+- **If a brain doesn't solve both problems (B):** the read is refused, no reserve seed is used, and (b) closes by the arithmetic of section 4, worked out on the brains that stand. That closes (b) only; (d) then needs a dated line of its own (A).
+- **If the growth verdict fails (B):** the read doesn't take place, and A and B close or re-date (b) within two weeks.
 
 ## 3. What the practice brains showed (used seeds 9900 and 9901, in scratch, not a result)
-| | 9900, c1d + ii.xor | 9901, c1d + gc.easy |
+Made before section 2 changed; 9901 already had the new pair.
+
+| | 9900, c1d + ii.xor | 9901, c1d + `gc.easy` |
 |---|---|---|
 | mask elements (9 units, feed, returns) | 96 | 102 |
 | one evaluation | 0.5 s, 9,728 kernel operations | 0.5 s, 9,242 |
@@ -44,30 +57,31 @@ What follows from it:
 I also ran both brains with every grown unit of c1d off. The units are needed for the future combinations on 9900 (36 of 48 right without them, 48 with them), but the two validation combinations don't show it (32 of 32 both ways after the refit).
 
 ## 4. The end of the counted read is known beforehand
-- **Gate (iii), savings after costs, can't be passed by anybody.** H is one measured wake period, as Luan decided on October 4, 2026. That is 12 ticks (median of a 300-tick run of the practice brain). A mask that saved everything would save 61 operations a tick, so at most about 730.
+- **Gate (iii), savings after costs, can't be passed by anybody.** H is one measured wake period, as Luan decided on October 4, 2026. That is 12 ticks (median of a 300-tick run of the practice brain). A mask that saved everything would save 61 operations a tick, so at most 732.
   One single evaluation costs more than 9,000, and each pruner needs about a hundred. More units don't help: the cost grows with the number of elements times the work, the saving only with the work.
 - **Gate (i), future, would fail too.** It asks all eight seeds, and a grown c1d isn't always right on its future combinations even unpruned (9901). And the search removes what validation doesn't see.
-- So `decide_b` gives **UNBUILT**: simulated annealing is deleted, greedy isn't adopted, and grown neurons have no prune step. The question put to Luan in October said it in advance: "H decides whether any pruning at today's scale can pay for its search."
+- **This gate is known, not tested (B),** and the result says so. The meter counts the born units' work only (A11). So in the second arm the gate fails "as the meter counts"; the page doesn't say there that nothing could be saved (A).
+- So `decide_b` gives **UNBUILT**: no pruner is taken into use, and grown neurons have no prune step. Simulated annealing is "not taken into use, because no search pays here". It isn't deleted for having lost, for it was never compared, and its code stays with the instrument (A and B). The question put to Luan in October said it in advance: "H decides whether any pruning at today's scale can pay for its search."
 
-**The ways on:**
-| | For | Against |
-|---|---|---|
-| **K. Run the registered read once, unchanged, after the verdict (recommended)** | Part (b) closes by its own rule, with the prediction written down first. About 2 core-hours. Nothing is tuned after a look | Eight seeds are spent on a known end |
-| R. Close it now by the arithmetic, without the counted seeds | Cheapest. The sum is exact and holds for every seed | A registered read is replaced by a calculation on two practice brains |
-| N. Change the rules first: feasible only if c1d's four refits pass too, and a longer H | Could find a pruner worth having | New gates after I have seen how the old ones fail. H is Luan's decision. 11 s more for each evaluation, about 30 core-hours. And no need: nobody asks today for fewer grown units |
+**Ruled, A and B jointly: K, run the registered read once, unchanged, after the growth verdict.** Gate (i) is a real reading, and (d) needs the same brains. Rejected: closing it now by the arithmetic alone, and new rules first (a longer H is Luan's decision).
 
-**What the end would say, and no more:** "this search, with these checks, doesn't pay within a wake period and takes away neurons that new questions need; grown neurons are kept". It would not say that pruning grown neurons can never work.
-**Two questions to A and B with it:** does (d), which saves (b)'s winner, then save the unpruned network? I propose yes, for otherwise (d) has nothing to read. And is a later pruner a new row, with a text of its own that starts from the two reasons above? I propose yes.
+**Printed for each seed and arm:** the most that could be saved in one wake period beside the cost of one evaluation, with H from a copy of that seed's own brain (B); H* beside H (A); the unpruned brain's future answers beside the pruned ones, and harm is counted only where the unpruned brain is right (B).
+
+**(d) when (b) has no winner: a dated change of A5** (2027-01-02, A and B). (d) saves the unpruned network, every unit with the verdict "kept". The restarted brain is compared with its twin that went on running. A seed whose twin is itself wrong on `future_d` says nothing about saving: it is named, and isn't counted as a failure of the save.
+**A later pruner is a new row** with its own text. It starts from the two reasons above, and it also says how a solved reader that may not learn takes over the refit weights: today only the staged copy learns again (B).
+
+**What Luan is told (A's wording):** "Removing grown neurons costs far more than it saves before the brain's next sleep, which comes after about 12 steps, and in practice it took away neurons that new questions need. So the brain keeps them all." The second half stays only if the counted read shows it too. The prune step stays unbuilt; it isn't struck out.
 
 ## 5. The rehearsal
-One brain on used seed 9902, made as in section 2. Saved, closed, opened. `controls_b`, then both arms from start to end through `campaign_b`, each with a judgment log of its own in a throwaway file, so the brain's lake isn't written. With one seed `decide_b` refuses (S = 8), so there is no verdict by construction.
-- **Shown:** every control fires; no unit of ii.xor is in the first arm's domain, and all its units are active in every mask; population, actors, chat learner, every older population and the lake file are the same bytes afterwards.
-- **Prices:** H by ticking the brain afterwards, one evaluation and one refit in kernel operations, core-seconds for each part. The page then names the counted read's cost. My estimate: 2 core-hours for eight seeds with both arms; this rehearsal about 20 core-minutes.
-- No number of it is a result.
+One brain on used seed 9902, made as in section 2. Saved, closed, and a copy opened. It reads c1d's validation and future splits only; `future_d` of 9900-9907 stays closed (A). `controls_b`, then both arms from start to end through `campaign_b`, each with a judgment log of its own in a throwaway file, so the brain's lake isn't written. With one seed `decide_b` refuses (S = 8), so there is no verdict by construction.
+- **Shown:** every control fires; no unit of `gc.easy` is in the first arm's domain, and all its units are active in every mask; population, actors, chat learner, every older population and the lake file are the same bytes afterwards.
+- **Prices:** H by ticking a copy of the brain, one evaluation and one refit in kernel operations, core-seconds for each part. The page then names the counted read's cost. My estimate: 2 core-hours for eight seeds with both arms; this rehearsal about 20 core-minutes.
+- **The driver** (`docs/handoff/g6-partb-grown-0102/rehearse.py.txt`) ran from start to end in a short form on 9903, six evaluations for each pruner: controls fired, both arms were judged, everything was the same afterwards.
+- It starts once C and D have read the code. No number of it is a result.
 
 ## 6. The LEFT_OUT list, read again on batch 37's head (7ba673e52)
 The census is consistent there. On a grown practice brain the seven listed populations hold: attractor 24 elements, episode consolidator 256, the other five none. All seven stay out for the reasons written there: no old task reads them, and neither the attractor's nor the percept network's read has changed since December 26.
-`Brain._grid_held` is empty and stays unlisted: a brain that holds grid readers is refused by name. No population that learns has come since. The date stays February 28 and lapses on purpose, as signed; the new one goes in with part (b)'s pin.
+`Brain._grid_held` is empty and stays unlisted: a brain that holds grid readers is refused by name. No population that learns has come since. A and B agree: all seven stay out. If the read comes after February 28, the list is read again first. The date stays February 28 and lapses on purpose, as signed; the new one goes in with part (b)'s pin.
 
 ## Build
-Branch `claude/g6-partb-shared-0102` on batch 37's head. `g6_posed_binding.py` only, and six tests that fail on the old code. No change to the brain, the search or its rules.
+Draft PR 376, branch `claude/g6-partb-shared-0102` on batch 37's head: `g6_posed_binding.py` with six tests, `g6_mask_binding.py` (the prepared row) with one. All seven fail on the old code. Seeds 12111-12118 are claimed on the board before the read (B). No change to the brain, the search or its rules.
