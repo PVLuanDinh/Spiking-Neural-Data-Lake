@@ -163,7 +163,7 @@ def test_a_group_with_all_its_lessons_is_bound_as_before(ready):
     assert set(start["composite"]) == {"parts", "offsets"}
 
 
-def test_a_night_builds_the_skill_from_two_old_ones_and_the_next_night_goes_on(ready):
+def test_a_night_builds_the_skill_from_two_old_ones_and_the_next_night_goes_on(ready, monkeypatch):
     brain = again(ready, sh.night_practice([ONE, TWO, NEW, AFTER], SEED, combine=True, **OLD))
     before = [brain.held_output_record(p) for p in (ONE, TWO)]
     _night(brain)
@@ -175,6 +175,21 @@ def test_a_night_builds_the_skill_from_two_old_ones_and_the_next_night_goes_on(r
     assert actor.factory["composite_solved"] and all(right(brain))
     # what it had right at its solve is on record, as for a grown problem (`lift_void` reads it)
     assert brain.grower._solve_snapshots()[NEW] == (True,) * 8
+    read, real = [], pp.relearn_check
+    for wrong in (pp.COMBINED_WRONG, pp.COMBINED_WRONG + 1):  # its exam: two answers may be wrong
+
+        def check(*a, wrong=wrong):
+            read.append(real(*a)[0])
+            return read[-1], wrong
+
+        with monkeypatch.context() as m:
+            m.setattr(pp, "relearn_check", check)
+            why = growth_loop._check_failed(brain, NEW)
+        assert why == ("" if wrong == 2 else f"3 of the {read[-1]} texts of its exam are wrong")
+    assert read[0] > 0
+    with monkeypatch.context() as m:
+        m.setattr(brain, "_g9_marked_groups_moved", lambda *a: "moved")
+        assert growth_loop._check_failed(brain, NEW) == "moved"
     assert [brain.held_output_record(p) for p in (ONE, TWO)] == before
     assert AFTER not in brain.grower.ledger.problem_ids()  # one problem a night
     sh.offer_sets(brain)  # a group has no set to give (reviewer D), and need not be left out
