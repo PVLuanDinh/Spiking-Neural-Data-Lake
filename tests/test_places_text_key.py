@@ -1,8 +1,8 @@
 """New units get their places from a text key (seed, problem, batch), not from seed + batch number.
 
-Ruled by reviewers A and B, 2027-01-02 (the seed block's ruling of 2026-12-28): the sum repeats after
-the block's width, and is the same for batch 1 of every problem under the per-problem count. Off
-unless named. Two groups of one brain: test_pairs_group.py. Nothing measured."""
+Ruled by reviewers A and B, 2027-01-02 (the seed block's ruling of 2026-12-28): the sum repeats
+after the block's width, and is the same for batch 1 of every problem under the per-problem count.
+Off unless named. Two groups of one brain: test_pairs_group.py. Nothing measured."""
 
 import pytest
 from test_g3_n39_admission_stream import S, _adm, _call, _grow, seeds  # noqa: F401
@@ -16,14 +16,14 @@ PINNED = 6712322698604613057  # sha256 of "g3:place:9950:p:7", its first 8 bytes
 
 
 def drawn(adm, problem, batch):
-    """What a batch's place is: (offsets across the column, depth, layer) of each unit. The first two
-    come from `place_labeled`'s second draw, the other two from its first."""
+    """What a batch's place is: (offsets across the column, depth, layer) of each unit. The
+    offsets come from `place_labeled`'s second draw, the other two from its first."""
     labels, _ticket = _call(adm, problem, batch)
     return [(r["position"][2:4], r["position"][4], r["layer"]) for r in labels]
 
 
 def apart(one, two):
-    """No unit of the one shares an offset or a depth with its twin, and the layers differ somewhere."""
+    """No unit of the one shares an offset or a depth with its twin, and some layer differs."""
     return all(a[0] != b[0] and a[1] != b[1] for a, b in zip(one, two, strict=True)) and [
         a[2] for a in one
     ] != [b[2] for b in two]
@@ -46,7 +46,7 @@ def test_no_two_of_5000_batches_share_a_number_in_either_draw(monkeypatch):
 
 
 def test_the_same_batch_gets_the_same_places_after_a_restart(seeds):  # noqa: F811
-    """The number is pinned: Python's own `hash` of a text changes at each start, a digest doesn't."""
+    """The number is pinned: Python's `hash` of a text changes at each start, a digest doesn't."""
     assert drawn(_adm(places=KEY), "p", 7) == drawn(_adm(places=KEY), "p", 7)
     assert gl.place_stream_key(S, "p", 7) == "g3:place:9950:p:7"
     assert {n for _p, n in seeds} == {PINNED}

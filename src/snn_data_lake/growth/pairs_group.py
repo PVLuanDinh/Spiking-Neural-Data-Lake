@@ -103,9 +103,9 @@ def pairs_factory(brain, start, first=0):
     }
 
 
-def grow_pairs(brain, start, seed):
+def grow_pairs(brain, start, seed, places=None):
     """Grow the group for `start`'s problem, which is open on the brain's ledger and not bound yet, and bind
-    it. `seed` places the units (make_admission's, 9000 to 9999). Returns the bound actor."""
+    it. `seed` (9000 to 9999) and `places` are make_admission's. Returns the bound actor."""
     from snn_data_lake.growth.batch_reconciler import reconcile_batches
     from snn_data_lake.growth.grower import _held_fillers
     from snn_data_lake.growth.growth_loop import Ledger, composite_bind_check, make_admission
@@ -117,6 +117,7 @@ def grow_pairs(brain, start, seed):
         centre_um=(0.0, 0.0),
         density_per_mm2=DENSITY_ASSUMED_PER_MM2,
         seed=seed,
+        places=places,
     )
     with brain._r2_lock:
         _need(not brain._g9_on_live_home(), "PAIRS_LIVE: no such group in the living brain")
