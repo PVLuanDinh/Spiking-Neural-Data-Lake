@@ -1448,11 +1448,19 @@ MEMORY_SOURCES = {
         **dict.fromkeys(("lif", "autapse.cut", "dendritic.cut", "static"), ("",)),
     }.items()
     for how in hows
+} | {
+    # the memory plan of 2027-01-02 (docs/handoff/g3-memory-plan-0102, A+B): alif, its shuffled twin and its
+    # cut partner at MEMORY_DRIVE_V2. P3 DISPOSITION: no live caller; owner: the memory units thread; expires
+    # 2027-04-30 unless its counted run keeps them.
+    f"memory.{cell}{how and '.' + how}.v2": (cell, how)
+    for cell, how in (("alif", ""), ("alif", "shuffled"), ("lif", ""))
 }
-#: the closed list a memory source is posed on: 16 fillers (the pool alone holds the cue), 64 and 256
-MEMORY_GROWTH_PROBLEMS = ("i.S1C0.f16", "i.S1C0.f64", "i.S1C0.f256")
-#: amendment (q)'s closed list: the memory problems and the plain ones beside them
-FLAT_MEMORY_PROBLEMS = (*MEMORY_GROWTH_PROBLEMS, "ii.xor", "c1d")
+#: a word drives a v1 unit to exactly its threshold, so any noise decides; a v2 unit gets a tenth more
+MEMORY_DRIVE_V2 = 1.1
+#: the closed list a memory source is posed on: 16 fillers (the pool alone holds the cue), 64, 256, and 16 to 64 mixed
+MEMORY_GROWTH_PROBLEMS = ("i.S1C0.f16", "i.S1C0.f64", "i.S1C0.f256", "i.S1C0.mixed")
+#: amendment (q)'s closed list: its three memory problems and the plain ones beside them
+FLAT_MEMORY_PROBLEMS = ("i.S1C0.f16", "i.S1C0.f64", "i.S1C0.f256", "ii.xor", "c1d")
 MEMORY_TAUGHT = 64  # the source reads the problem's first 64 taught episodes
 MEMORY_WORDS = 3  # and tries every set of one to three of their words
 #: G3 growth fix (2026-12-23, plan r2 section 10): the pose settings, each off unless named.
@@ -1689,8 +1697,8 @@ def column_batch(texts, labels, seed, problem_id, ordinal, count, kind, n_out, f
 
 def memory_batch(episodes, labels, seed, problem_id, ordinal, count, kind, n_out, first_id=0):
     """G3 memory units: one batch of `count` units of `kind` (MEMORY_SOURCES). The candidates are every set of
-    one to MEMORY_WORDS words of the taught `episodes`, each a unit with weight 1 on its words. A candidate's
-    score is the Eq. 6 contribution of its spike at the last turn to the centred labels, `column_batch`'s. The
+    one to MEMORY_WORDS words of the taught `episodes`, each a unit with weight 1 on its words (v2:
+    MEMORY_DRIVE_V2). A candidate's score is the Eq. 6 contribution of its spike at the last turn to the centred labels, `column_batch`'s. The
     `count` best are kept, ties in a seeded order; the last one is inhibitory. Returns (units, unit steps)."""
     from snn_data_lake.growth.candidate_lifecycle import contribution
     from snn_data_lake.growth.grown_code import GrownUnit, MemoryCell, latency
@@ -1698,6 +1706,7 @@ def memory_batch(episodes, labels, seed, problem_id, ordinal, count, kind, n_out
     from snn_data_lake.readout import inseparable_problem as ip
 
     cell, how = MEMORY_SOURCES[kind]
+    drive = MEMORY_DRIVE_V2 if kind.endswith(".v2") else 1.0
     words = sorted({w for turns in episodes for text, _ in turns for w in text.split()})
     sets = [c for k in range(1, MEMORY_WORDS + 1) for c in itertools.combinations(words, k)]
     key = candidate_stream_key(seed, problem_id, ordinal)
@@ -1710,7 +1719,7 @@ def memory_batch(episodes, labels, seed, problem_id, ordinal, count, kind, n_out
         ):  # as they stand in a turn that holds them all, else in one of their own
             turn = (t for turns in episodes for t, _ in turns if set(chosen) <= set(t.split()))
             return column_unit(on, ip.ranks(next(turn, " ".join(chosen))), uid, sign, n_out)
-        w_in = tuple(float(i in on) for i in range(ip.N_IN))
+        w_in = tuple(drive * (i in on) for i in range(ip.N_IN))
         return GrownUnit(uid, w_in, 1.0, 1, sign, (0.0,) * n_out, True, (MemoryCell(cell),), 1, 1)
 
     evals = 0

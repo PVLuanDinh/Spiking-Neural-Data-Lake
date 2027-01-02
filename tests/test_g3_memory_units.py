@@ -224,6 +224,73 @@ def test_every_arm_gives_nine_units_and_static_gives_todays_kind():
         assert len(units) == 9 and {u.cell for u in units} == {"" if cell == "static" else cell}
 
 
+@pytest.mark.parametrize("name", ["alif", "alif.shuffled", "lif"])
+def test_a_v2_unit_is_driven_a_tenth_over_its_threshold_and_v1_stays(name):
+    episodes, labels = _taught()
+    units, _ = gl.memory_batch(episodes, labels, SEED, PID, 0, 9, f"memory.{name}.v2", 9)
+    assert {w for u in units for w in u.w_in} == {0.0, 1.1}
+    old, _ = gl.memory_batch(episodes, labels, SEED, PID, 0, 9, f"memory.{name}.v1", 9)
+    assert {w for u in old for w in u.w_in} == {0.0, 1.0}
+    alone = nz.MEMORY_KINDS[units[0].cell]()
+    assert alone.v_threshold == 1.0 and alone.step(1.1) == 1
+
+
+def _mixed_texts(part):
+    return [" ".join(t.text for t in e) for e in part]
+
+
+def test_the_mixed_problem_draws_the_looks_own_texts():
+    """The same lessons and questions as the cue_texts.py that both looks used."""
+    import types
+    from pathlib import Path
+
+    root = Path(__file__).parents[1]
+    look = types.ModuleType("cue_texts")
+    source = root / "docs/handoff/d2/slow_quarter_1229/cue_texts.py.txt"
+    exec(source.read_text(encoding="utf-8"), look.__dict__)
+    problem = tp.resolve("i.S1C0.mixed")
+    texts, ys = look.texts(SEED, 1, (16, 64), 32, 64)
+    mine = [e for epoch in problem.teach_epochs(SEED, 4) for e in epoch]
+    mine += problem.episodes(SEED, "future")
+    assert _mixed_texts(mine) == [" ".join(t for t in e if t is not None) for e in texts]
+    assert [e[-1].label for e in mine] == [tp.LABELS[y] for y in ys["cue"]]
+
+
+def test_the_mixed_problem_gives_its_answer_by_the_cue_alone_and_new_words_last():
+    problem = tp.resolve("i.S1C0.mixed")
+    lessons = [e for epoch in problem.teach_epochs(SEED, 60) for e in epoch]
+    exam, asked = problem.episodes(SEED, "validation"), problem.episodes(SEED, "future")
+    assert (len(lessons), len(exam), len(asked)) == (480, 32, 128)
+    assert [problem.presentations(SEED, s) for s in ("validation", "future")] == [32, 128]
+    for part in (lessons, exam, asked[:64], asked[64:]):
+        by = {}
+        for e in part:
+            by.setdefault(tuple(t.text for t in e[1:]), []).append((e[0].text, e[-1].label))
+            assert 18 <= len(e) <= 66 and [t.role for t in e[:-1]] == ["context"] * (len(e) - 1)
+        assert all(len(set(v)) == 2 and len({y for _, y in v}) == 2 for v in by.values())
+    words = [{t.text for e in p for t in e[1:-1]} for p in (lessons, exam, asked[:64], asked[64:])]
+    assert len(words[0]) == tp.MIXED_TAUGHT and words[1] <= words[0] and words[2] <= words[0]
+    assert 6 <= len(words[3] - words[0]) <= tp.MIXED_NEW
+    assert not set(_mixed_texts(exam)) & set(_mixed_texts(asked))
+
+
+def test_the_mixed_problem_grows_v2_units_in_a_brain(brain):
+    fix = {"source": "memory.alif.v2", "restart": "start_weights.v1"}
+    problem, kw = _pose(brain, pid="i.S1C0.mixed", fix=fix)
+    loop = brain.grower.pose_taught(brain, problem, **kw)
+    loop._ran = True
+    loop.ledger.open_problem(problem.id, loop.n_codes)
+    _teach(brain, problem.id, [e for epoch in kw["teach_schedule"] for e in epoch][:3])
+    assert loop._grow()
+    units = brain._g9_actors[problem.id].units
+    assert len(units) == 9 and {u.cell for u in units} == {"alif"}
+    assert {w for u in units for w in u.w_in} == {0.0, 1.1}
+    (right,) = brain._g9_actors[problem.id].held_output(
+        [_asked(problem.episodes(SEED, "future")[0])]
+    )
+    assert right[0] in tp.LABELS
+
+
 def test_the_source_reads_no_more_than_was_taught(brain, monkeypatch):
     seen, real = [], gl.memory_batch
     monkeypatch.setattr(
@@ -603,7 +670,7 @@ def test_a_marked_ledger_opens_the_closed_list_at_the_first_budget_and_draws_onc
     ledger = _ledger(tmp_path)
     mark_memory(ledger)
     _solved_with_units(ledger)
-    for pid, n in (*((p, 8) for p in gl.MEMORY_GROWTH_PROBLEMS), ("c1d", 32)):
+    for pid, n in (*((p, 8) for p in gl.FLAT_MEMORY_PROBLEMS[:3]), ("c1d", 32)):
         rec = ledger.open_problem(pid, n)
         assert (rec.budget, rec.baseline_at_open) == (tp.FIRST_BUDGET, None)
     opened = [r for r in ledger.rows() if r.get("op") == "open"]
@@ -611,7 +678,7 @@ def test_a_marked_ledger_opens_the_closed_list_at_the_first_budget_and_draws_onc
     before = list(ledger.rows())
     with pytest.raises(gl.LedgerError, match="FLAT_ONE_DRAW"):
         ledger.new_teaching(PID)
-    for pid in ("ii.twin", "gs.t0.p3.0", "gen.cap4d.v1.w0.i0", "gf.easy"):
+    for pid in ("i.S1C0.mixed", "ii.twin", "gs.t0.p3.0", "gen.cap4d.v1.w0.i0", "gf.easy"):
         with pytest.raises(gl.LedgerError, match="FLAT_FIRST_SCOPE"):
             ledger.open_problem(pid, 8, exam=True)
     with pytest.raises(gl.LedgerError, match="FLAT_FIRST_NOT_A_G3_READ"):
@@ -826,5 +893,5 @@ def test_no_module_in_src_names_a_memory_source():
     from pathlib import Path
 
     code = [p.read_text(encoding="utf-8") for p in Path(gl.__file__).parents[1].rglob("*.py")]
-    assert len(gl.MEMORY_SOURCES) == 13
+    assert len(gl.MEMORY_SOURCES) == 16
     assert not [name for name in gl.MEMORY_SOURCES for text in code if name in text]

@@ -1,4 +1,5 @@
-# Result of the second look (r1, 2027-01-02, for A and B)
+# Result of the second look (r2, 2027-01-02)
+Signed on r1 (217ef2da4e71) by B (12:11Z) and, with the line on lessons below, by A (12:12Z). Both recounted the rows.
 **Alif stays. The slow quarter isn't needed beside it. The counted run opens on MIXED, 480 lessons, 28 seeds.**
 
 PLAN-SECOND.md r2 3e6cb31677a6, signed by A (11:44Z) and B (11:44Z). 48 used seeds, 9354-9378 and 9568-9590, 11:45Z to 12:10Z, 48 of 48 rows, none failed or repeated, 1.64 core-hours, read once (`second-READ.txt`,
@@ -22,6 +23,9 @@ Share wrong after 1,600 lessons, lessons' words / new words, and seeds solved of
 ## Said with it
 - **The order chose alif, not the scores.** The autapse solves all four problems and alif misses "two, xor" on 29 of 48. But the gap there is 0.08, under the 0.10 that the plan asks for a job. The autapse holds until the
   episode ends, which the living brain doesn't have, and on MIXED and "far, noise" its shuffled twin does as well as it in most or all seeds.
+- **The verdict on a job depends on the number of lessons (A).** At 1,600, the signed rule, the gap on "two, xor" is 0.083 (lower bound 0.072). At 480, the number that the counted run uses, it is 0.123 (0.112) for the autapse
+  and 0.122 for the dendritic kind, over the 0.10. The rule stands, but this line must lie beside the two kinds when they are about to be deleted.
+- **For their removal record (B):** "Removed because the order fixed beforehand chose alif and they had no job of their own, not because they failed. On 'two, xor' both solve 48 of 48 where alif solves 19, with shuffled twins at 2 and 0."
 - **Limit of alif:** with noise on its raised threshold too, only 9 of 48 solve "far, noise" (0.112 wrong). Its reach is about 540 turns for one word at this drive, less under noise (A).
 - The 48 seeds weren't blank for alif: on December 29 the same search held a cue word in all nine sets on 48 of 48. New here are the margin, the noise and the other two kinds (B).
 - MIXED, "two, xor" and "first counts" run without noise; only "far, noise" has it, with one cue. So nothing here says that a kind solves "two, xor" under noise (B).
