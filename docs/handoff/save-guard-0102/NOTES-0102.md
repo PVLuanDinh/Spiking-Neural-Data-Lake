@@ -24,6 +24,8 @@ Not in the design text:
     beside the brain's 4.3 GB, so no program of its own. What doesn't fit is older: `set_aside` reads the whole posed journal (5.6 GB there), and on a machine with 16 GB that ran
     out of memory. `_posed_rows` holds every decoded row at once; the relearn thread was asked to keep them as text and decode only what is needed, one repair for both
     callers. Until it is in and measured on that brain, `set_aside` isn't used on a home of that size: the process would be killed without a save (A, B).
+11. After a put-back the published map (`_ixn._g9_carriers`) is made again: another problem's lesson may have published the damaged learner there, a sleep step makes its digest from it,
+    and after a crash the start would redo that sleep to another digest and close learning (C).
 
 Limits beside the design's: a group that broke by itself is not asked in the kept save (its steps already start from the last good save); `relearn_posed` may bring a problem
 back too, where it can be learned again.

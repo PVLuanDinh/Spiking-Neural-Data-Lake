@@ -14099,6 +14099,8 @@ class Brain:
         for pid in moved:
             if learner_digest(carriers[pid]["reader"]["learner"]) != self._answer_marks[pid]:
                 raise RuntimeError(f"{said}; {pid} was put back and is not as it was saved")
+        # the published map may hold the damaged one, and a sleep's digest reads it
+        self.brain._ixn._g9_carriers = self._g9_carrier_map(self._g9_actors)
         return carriers
 
     def keep_answers(self):

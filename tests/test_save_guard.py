@@ -8,7 +8,7 @@ import pytest
 from test_g3_shared_home import ONE, SEED, TWO, _exams, _small
 from test_g5_correction import FLIP, OTHER, PID, WHO, _answers, _solved
 from test_night_practice import OLD, PASSES, _made, _night
-from test_r2_replay_hydration import _private_brain
+from test_r2_replay_hydration import _close_for_restart, _private_brain
 from test_relearn_posed import A, _again, _plant, _rows, two  # noqa: F401
 from test_rule_correction import RULE, _new
 from test_set_aside import _tried
@@ -76,6 +76,22 @@ def nights(monkeypatch):
 
 def _practice(*more):
     return sh.night_practice([ONE, TWO, *more], SEED, seals=True, **OLD)
+
+
+def test_a_sleep_after_a_put_back_is_redone_at_the_start_after_a_crash(one):
+    """Another problem's lesson published the damaged learner; the sleep's digest must not read it."""
+    actor = one._g9_actors[PID]
+    good = _says(actor)
+    assert one._flush_interaction_learner()
+    _damage(actor)
+    _solved(one, OTHER, actor.reader.code, first=10)
+    assert one._flush_interaction_learner() and one.state()["answers_put_back"]
+    one._r2_sleep_learning()
+    one._r2_close("killed", RuntimeError("killed"))
+    _close_for_restart(one)
+    brain = _again(one)
+    assert brain._r2_fault is None and _says(brain._g9_actors[PID]) == good
+    brain.close()
 
 
 def test_damage_before_a_stop_is_not_in_the_next_start(one):
