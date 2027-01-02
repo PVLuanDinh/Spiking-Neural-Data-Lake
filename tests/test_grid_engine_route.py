@@ -369,23 +369,20 @@ def test_lake_refuses_a_replaced_reader_and_carries_a_corrupt_record(tmp_path):
     assert len(after["kept_refused"]) == 1 and after["answers"][0]["kept"] == 0
 
 
-#: Callers allowed to carry or augment through answer_grid_task (reviewer C on PR 108, P3
-#: disposition dated 2026-12-22 in Brain.answer_grid_task; reviewer D lows: positional arguments,
-#: and `held` not None as the module-level form of carrying): the module's own self-checks and the
-#: two forwards (the Brain method handing its held set and `augment` to the module function, and
-#: the views path handing its held set on). The first live caller (the exam's carried arm, or a
-#: pre-registered views arm) adds itself here under its own design.
-CARRY_AUGMENT_CALLERS = {
-    "src/snn_data_lake/readout/grid_answer.py::_views_self_check",
+#: Callers allowed to carry through answer_grid_task (reviewer C on PR 108, P3 disposition dated
+#: 2026-12-22 in Brain.answer_grid_task; reviewer D lows: positional arguments, and `held` not None
+#: as the module-level form of carrying): the module's own self-check and the Brain method handing
+#: its held set to the module function. The first live caller (the exam's carried arm) adds itself
+#: here under its own design.
+CARRY_CALLERS = {
     "src/snn_data_lake/readout/grid_answer.py::main",
-    "src/snn_data_lake/readout/grid_answer.py::_answer_with_views",
     "src/snn_data_lake/engine/brain.py::answer_grid_task",
 }
-#: The flagged parameters by position: the module function (pool, demos, tests, arm, held, binding,
-#: augment, ...) called by name or through the module; the Brain method (demos, tests, arm, carry,
-#: augment, ...) called on a brain.
-_MODULE_POS = {4: "held", 6: "augment"}
-_METHOD_POS = {3: "carry", 4: "augment"}
+#: The flagged parameters by position: the module function (pool, demos, tests, arm, held, ...)
+#: called by name or through the module; the Brain method (demos, tests, arm, carry, ...) called on
+#: a brain.
+_MODULE_POS = {4: "held"}
+_METHOD_POS = {3: "carry"}
 _MODULE_NAMES = {"ga", "grid_answer"}
 
 
@@ -393,7 +390,7 @@ def _off(value):
     return isinstance(value, ast.Constant) and value.value in (False, None)
 
 
-def test_carry_and_augment_have_no_live_caller():
+def test_carry_has_no_live_caller():
     import pathlib
 
     root = pathlib.Path(__file__).resolve().parents[1]
@@ -416,10 +413,139 @@ def test_carry_and_augment_have_no_live_caller():
                     continue
                 flagged = [a for i, a in enumerate(node.args) if i in pos and not _off(a)]
                 flagged += [
-                    k
-                    for k in node.keywords
-                    if k.arg in ("carry", "augment", "held") and not _off(k.value)
+                    k for k in node.keywords if k.arg in ("carry", "held") and not _off(k.value)
                 ]
                 if flagged:
                     found.add(f"{path.relative_to(root).as_posix()}::{fn.name}")
-    assert found == CARRY_AUGMENT_CALLERS
+    assert found == CARRY_CALLERS
+
+
+def test_the_removed_keywords_are_refused_by_name():
+    """`augment` and `vote` went on A and B's word of 2027-01-01 (no caller): a call that still
+    asks for one is an error, never an answer without it."""
+    from snn_data_lake.engine.brain import Brain
+
+    demos, t, _ = _task(_recolour, 0)
+    for call in (ga.answer_grid_task, Brain.answer_grid_task):
+        for gone in ("augment", "vote"):
+            with pytest.raises(TypeError, match=gone):
+                call(None, demos, [t], **{gone: True})
+
+
+# L1-L4: the demo-swap leak reds of grid-augment-DESIGN-1221.md, kept when its views went
+# (2027-01-02): they guard every answer, not only the views'.
+
+
+def _copy(g):
+    return [list(row) for row in g]
+
+
+def _tasks3(rule, seed):
+    """Three demos and three tests on 3 x 3 grids, with the truths."""
+    rnd = random.Random(seed)
+    demos = [(g, rule(g)) for g in (_grid(rnd, 3, 3) for _ in range(3))]
+    ts = [_grid(rnd, 3, 3) for _ in range(3)]
+    return demos, ts, [rule(t) for t in ts]
+
+
+def _arc(demos, test, truth):
+    return {
+        "train": [{"input": i, "output": o} for i, o in demos],
+        "test": [{"input": test, "output": truth}],
+    }
+
+
+def test_l1_answers_and_the_held_set_never_see_the_truth():
+    """A carried sequence scored by arc_bench.score_task. The truths are scrambled, or permuted
+    among the tasks: every answer and the held record stay byte-identical while the scores move.
+    Positive control: a planted runner that hands each scored truth to the next task as a demo is
+    caught. The last task's test input is one of its demo inputs, so it is answered exactly."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.reasoning.arc_bench import score_task
+
+    a, b, c = _tasks3(_recolour, 6), _tasks3(_copy, 7), _tasks3(_recolour, 8)
+    tasks = [_arc(a[0], a[1][0], a[2][0]), _arc(b[0], b[1][0], b[2][0])]
+    tasks += [_arc(c[0], c[1][0], c[2][0]), _arc(c[0], *c[0][1])]
+    truths = [t["test"][0]["output"] for t in tasks]
+
+    def run(given, leak=False):
+        brain, answers, scores, extra = make_brain(seed=0, persist=False, device="cpu"), [], [], []
+
+        def solver(train, test_input, attempts=2):
+            (res,) = brain.answer_grid_task(train + extra, [test_input], carry=True, source=SCORED)
+            answers.append(res.get("attempts"))
+            return res.get("attempts", [])[:attempts]
+
+        for task, truth in zip(tasks, given, strict=True):
+            scored = dict(task, test=[{"input": task["test"][0]["input"], "output": truth}])
+            scores.append(score_task(solver, scored))
+            if leak:  # PLANTED (the leak T4 guards): the scorer's truth becomes the next demo
+                extra[:] = [(task["test"][0]["input"], truth)]
+        return answers, json.dumps(brain._grid_held.record()), scores
+
+    scrambled = [[[(v + 1) % 10 for v in row] for row in g] for g in truths]
+    base, other, permuted = run(truths), run(scrambled), run(truths[1:] + truths[:1])
+    assert other[:2] == base[:2] and permuted[:2] == base[:2]
+    assert base[2][-1] is True and other[2] != base[2] and permuted[2] != base[2]
+    assert run(truths, leak=True)[:2] != run(scrambled, leak=True)[:2]  # a truth-fed runner: caught
+
+
+@pytest.mark.parametrize("rule", [_recolour, _copy])
+def test_l2_each_answer_depends_on_its_own_test_input_only(pool, rule):
+    demos, tests, _ = _tasks3(rule, 9)
+    together, _ = ga.answer_grid_task(copy.deepcopy(pool), demos, tests)
+    reverse, _ = ga.answer_grid_task(copy.deepcopy(pool), demos, tests[::-1])
+    for k, t in enumerate(tests):
+        (alone,), _ = ga.answer_grid_task(copy.deepcopy(pool), demos, [t])
+        assert together[k] == alone == reverse[len(tests) - 1 - k], k
+
+
+SWAP_CHILD = r"""
+import json, sys
+from snn_data_lake.engine.brain import make_brain
+demos, test = json.loads(sys.argv[1])
+(r,) = make_brain(seed=0, persist=False, device="cpu").answer_grid_task(demos, [test])
+print("@@" + json.dumps(r))
+"""
+
+
+def _swap_child(home, demos, test):
+    env = dict(
+        os.environ, NORD_HOME=str(home), SNDL_LIVE_HOME_GUARD="1", PYTHONPATH=SRC, PYTHONUTF8="1"
+    )
+    out = subprocess.run(  # noqa: S603 - our interpreter, our literal source
+        [sys.executable, "-c", SWAP_CHILD, json.dumps([demos, test])],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=SUBPROCESS_TIMEOUT,
+    )
+    assert out.returncode == 0, out.stderr[-2000:]
+    return json.loads([x for x in out.stdout.splitlines() if x.startswith("@@")][-1][2:])
+
+
+@pytest.mark.slow
+@pytest.mark.pool
+def test_l3_a_swapped_pair_is_answered_as_a_fresh_brain_in_a_fresh_process_answers_it(tmp_path):
+    """Task A's demos with task B's test input, asked after a brain has answered A and B (carry
+    off): the answer a brain that never saw anything gives the same pair, in another process
+    (so no state of this one can reach it). It follows A's rule, not B's."""
+    from snn_data_lake.engine.brain import make_brain
+
+    a, b = _tasks3(_copy, 10), _tasks3(_recolour, 11)
+    brain = make_brain(seed=0, persist=False, device="cpu")
+    own = [brain.answer_grid_task(d, [t[0]])[0] for d, t, _ in (a, b)]
+    (swapped,) = brain.answer_grid_task(a[0], [b[1][0]])
+    assert json.loads(json.dumps(swapped)) == _swap_child(tmp_path, a[0], b[1][0])
+    assert swapped["attempts"][0] != own[1]["attempts"][0] and swapped["attempts"][0] != b[2][0]
+    assert brain._grid_held is None  # carry off: nothing held
+
+
+def test_l4_what_is_kept_depends_on_the_demos_only(pool):
+    a, b = _tasks3(_recolour, 12), _tasks3(_copy, 13)
+    kept = []
+    for t in (a[1][0], b[1][0]):
+        held = ga.HeldSet()
+        (r,), _ = ga.answer_grid_task(copy.deepcopy(pool), a[0], [t], held=held, binding=BIND)
+        kept.append((r["kept"], json.dumps(held.record())))
+    assert kept[0] == kept[1] and kept[0][0] == 0

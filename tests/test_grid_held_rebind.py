@@ -764,9 +764,8 @@ def test_rb26_a_dev_draw_is_never_carried():
     before, frames = json.dumps(brain._grid_held.record()), brain._grid_percepts
     dev = dict(SCORED, stream="dev")
     for d, t, _ in (a, b):  # a held task and a new one: neither moves the set
-        for augment in (False, True):
-            with pytest.raises(ga.GridRefused, match="scored"):
-                brain.answer_grid_task(d, [t], carry=True, source=dev, augment=augment)
+        with pytest.raises(ga.GridRefused, match="scored"):
+            brain.answer_grid_task(d, [t], carry=True, source=dev)
     assert json.dumps(brain._grid_held.record()) == before and brain._grid_percepts == frames
     assert brain.answer_grid_task(b[0], [b[1]], source=dev)[0]["start"] == "zero"  # no carry
     assert json.dumps(brain._grid_held.record()) == before

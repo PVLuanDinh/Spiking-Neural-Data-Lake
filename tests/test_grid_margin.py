@@ -2,7 +2,7 @@
 
 Design: specs/022-unified-brain-arc/evidence/grid-margin-DESIGN-1221.md section 7. A demo cell is
 reproduced when its taught colour leads every other colour by MARGIN = ln(COLOURS - 1) (at float32);
-select, refine, keep, short, the rebind and the views read that one predicate; the plateau reads the
+select, refine, keep, short and the rebind read that one predicate; the plateau reads the
 summed shortfall below MARGIN (the margin deficit) against its own running best, PATIENCE
 unchanged.
 
@@ -145,7 +145,7 @@ def test_g1_a_copier_answers_every_cell_and_reproduces_none_below_the_margin():
         assert got["attempts"][0] == demos[0][1]  # answering is unchanged: the argmax
 
 
-# --- G2 and G6: one predicate for select, keep, short, rebind, views; old readers stay bound -----
+# --- G2 and G6: one predicate for select, keep, short, rebind; old readers stay bound ------------
 
 
 @pytest.mark.parametrize("lead, selected", [(1.0, False), (3.0, True)])
@@ -219,54 +219,6 @@ def test_g2_rebind_covers_and_keeps_only_at_the_margin(pools, lead, covered):
     else:
         assert report["covered"] == [] and report["rebound"] == [[0, 2]]
         assert min(_leads(ga._reader_from(held.readers[2]), rows)) >= ga.MARGIN
-
-
-def _crop():
-    """The views self-check's crop: 9 demos (a Latin square of block colours), its test."""
-    crop = []
-    for a, b, c, d in [tuple((k + j) % 9 + 1 for j in range(4)) for k in range(9)]:
-        g = [[0] * 4 for _ in range(4)]
-        g[2][2], g[2][3], g[3][2], g[3][3] = a, b, c, d
-        crop.append((g, [[a, b], [c, d]]))
-    return crop
-
-
-def test_g2_a_view_is_admitted_only_at_the_margin(monkeypatch):
-    crop = _crop()
-    (on,), _ = ga.answer_grid_task(None, crop, [crop[0][0]], arm="percept", augment=True)
-    assert on["augment"]["views"] == ["rot180", "anti_transpose"]  # admitted at the margin
-    taught = ga._view_readers(None, _checked(crop), "percept", {}, [2, 7])
-    passes = min(p for _, _, _, p, _ in taught)
-    for v, reader, rule, _, stop in taught:  # each admitted reader leads by MARGIN on its demos
-        seen = [(ga._view(v, i), ga._view(v, o)) for i, o in _checked(crop)]
-        assert stop == "solved"
-        assert min(_leads(reader, ga._demo_rows(None, seen, "percept", {}, rule))) >= ga.MARGIN
-    cut = next(
-        p
-        for p in range(1, passes)
-        if all(
-            _argmax_count(r, rows) == len(rows) > ga._reproduced(r, rows)
-            for r, rows in _taught_for(crop, p)
-        )
-    )
-    monkeypatch.setattr(ga, "MAX_PASSES", cut)  # the views' readers right at argmax, short of it
-    (low,), _ = ga.answer_grid_task(None, crop, [crop[0][0]], arm="percept", augment=True)
-    assert low["augment"]["views"] == [] and low["augment"]["chosen"] == "original"
-    assert set(low["augment"]["excluded"]) >= {"rot180", "anti_transpose"}
-
-
-def _taught_for(crop, passes):
-    """rot180's and anti_transpose's readers taught `passes` passes from zero, with their rows."""
-    out = []
-    for v in (2, 7):
-        seen = [(ga._view(v, i), ga._view(v, o)) for i, o in _checked(crop)]
-        rows = ga._demo_rows(None, seen, "percept", {}, ga.size_rule(seen))
-        reader = ga.GridReader(ga.WIDTH)
-        for _ in range(passes):
-            for s, colour in rows:
-                reader.learn(s, colour)
-        out.append((reader, rows))
-    return out
 
 
 # --- G3: the finer plateau ------------------------------------------------------------------------
