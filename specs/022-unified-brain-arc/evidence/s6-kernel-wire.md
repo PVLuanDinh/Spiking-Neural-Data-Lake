@@ -1000,11 +1000,30 @@ controls run twice in a full battery: once in the self-check `gates.amdahl_gate`
 - The three: 2026-12-24 (sham +0.0651, band 0.00547 to 0.16302, a NOISE REFUSAL by 3.9), 2026-12-25 (sham -0.0523,
   batch 10), 2026-12-28 (repeatability, bands 0.0474 to 0.0751 and 0.0315 to 0.0468, batch 21). In each the other of the
   two places passed in the same battery. No cause was found for the last two.
+- A lean, asked for by the reviewers on 2026-12-28: the first of the two repeatability readings lies above the second on
+  average, by 0.0056 on main (55 cloud runs) and 0.0034 on batch 21 (56), so the two aren't quite the same measurement.
+  That is a likely part of the repeatability reds. The three red self-checks whose readings the PC's list prints lean the
+  same way; they are an example, not a rate.
 - Two more self-checks exited red for other reasons (2026-12-13, a Python with its GIL on; 2026-12-23, `census_agrees`).
   Their three controls passed, so they count as passes here.
 - Limits: some code ran in more than one battery, the host's load differed, and most batteries predate 2026-12-25, so these
   are not independent draws from one rate. The "2 of 34" above can't be matched: which 34 were meant isn't recorded.
 - The battery kept a check's readings only when it failed. From this commit on a passed `gates.amdahl_gate` keeps its
   output in the self-check log, and both tests print their line, so a drift toward a bar can be seen.
-- NOT changed: the instrument, `SHAM_NOISE_BAND`, `TOLERANCE`, `W_TICKS`, `RED_TICKS`. What a further such red means is for
-  the reviewers to rule; this entry gives them the rate only.
+- NOT changed: the instrument, `SHAM_NOISE_BAND`, `TOLERANCE`, `W_TICKS`, `RED_TICKS`.
+
+The rule for the next such red, reviewer B's words, agreed word for word by reviewer A:
+
+> **What a further red of gates.amdahl_gate means (reviewers A and B, 2027-01-02).** It is read as chance only if all
+> of this holds: the red is one of the three constructed controls; the same control passed at its other place in the
+> same battery; the four files this check runs (amdahl_gate.py, perf_baseline.py, lif_neuron.py, basic_components.py)
+> are the same as on main; nothing else is red because of it. Then: the red run stays RED and its readings are
+> recorded. First come 20 + 20 alternating rounds on the PC, main against the tree. If the tree fails at least 5
+> rounds more than main, it stops there and is an ordinary red (C's rule of 2026-12-28). Else ONE complete new battery
+> on the same head may count, every stage from the start, nothing carried over, check and bar unchanged. If ANY of the
+> three controls fails in that one, there is no third run: A, B, C and D judge, and Luan is told. If one of the
+> conditions doesn't hold, it is an ordinary red. This rule serves two such reds, or until 2027-06-30, whichever comes
+> first. After that the control itself is repaired, with its own review, before another red is excused.
+
+A red that calls itself NOISE REFUSAL (3.9) goes by the same rule: 3.9's "re-run on a quiet host" means the one complete
+new battery and never a repeated stage.
