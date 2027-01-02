@@ -328,14 +328,15 @@ def test_a_kept_save_that_does_not_open_is_left_only_on_its_owner_s_word(nights)
     saved = home.load_state_at(SAVE, kept["seq"])
     del saved["tree"]["attrs"]["_g9_carriers"]["items"]["~population"]
     home.save_state(SAVE, saved)
-    home.save_state(home.KEPT_SAVE, {**kept, "seq": _seqs()[-1]})
+    seq = _seqs()[-1]
+    home.save_state(home.KEPT_SAVE, {**kept, "seq": seq})
     _turned(brain)
     pid = _lost(brain)
     said = f"{pid}: I know it may stay lost"
     with pytest.raises(PosedRefused, match="ASIDE_KEPT_SAVE: .*doesn't open"):
         brain.set_aside(pid, said)
     row = brain.set_aside(pid, f"{said}, and the kept save stays unused")
-    assert home.load_state(home.KEPT_SAVE)["held"] == {pid: _seqs()[-1]} and "unused" in row["last"]
+    assert home.load_state(home.KEPT_SAVE)["held"] == {pid: seq} and "unused" in row["last"]
 
 
 @pytest.mark.parametrize("none", [True, False])
