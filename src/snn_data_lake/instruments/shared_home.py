@@ -1040,6 +1040,7 @@ def ask_old_answers(brain, seed, code):
         raise RuntimeError("; ".join(faults))
     kept["nights"] += 1
     save_state(SEALS_STATE, kept)
+    brain.keep_answers()
 
 
 def night_practice(
