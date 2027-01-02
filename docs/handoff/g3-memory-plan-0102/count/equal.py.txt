@@ -13,7 +13,7 @@ from snn_data_lake.growth import growth_loop as gl, neuron_zoo as nz
 from snn_data_lake.readout import taught_problems as tp
 
 S, out = int(sys.argv[1]), Path(sys.argv[2])
-assert S in K.TRIAL
+assert S in (*K.TRIAL, 832000)
 PID = "i.S1C0.mixed"
 rows = {r["arm"]: r for r in map(json.loads, (out / f"{S}.jsonl").read_text().splitlines())}
 text, y, _ = K.problem(S, "mixed")

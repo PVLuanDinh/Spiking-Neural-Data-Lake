@@ -10,6 +10,7 @@ is taught the next 480. `none` is a scratch PosedActor that starts over too, wit
 the program of the counted run of 2026-12-29."""
 
 import argparse
+import functools
 import hashlib
 import json
 import os
@@ -24,9 +25,11 @@ for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
 HERE = Path(__file__).parent
 OLD = HERE.parents[1] / "g3-memory-units-1228" / "run.py.txt"
 OLD_SHA = "7f2c3c5cafbe9dea6e8fd35b0fa5b07bc5d11465ecb5fb3c1421303d95cf10b1"
-SEEDS = (*range(9630, 9645), *range(9665, 9678))  # 28, in this order
+# 28, in this order: the last of G3's share of the growth tests' block (seed-lists-1228.txt)
+SEEDS = (870528, 870592, 870656, 870720, 870784, 870848, 870912, 871040, 871104, 871168, 871296, 871360, 871424, 871488, 871552, 871616, 871680, 871744, 871808, 871872, 871936, 872064, 872192, 872256, 872320, 872448, 872512, 872576)
 CLAIM = HERE / "CLAIMED"  # holds the board's line; without it only used seeds run
-SPENT = (9900, 9901)
+SPENT = (9900, 9901, 832000)
+BLOCK = (832000, 880000)  # every 64th number; the engine learns its name with PR 306, until then `open_block` does it
 PID, ARMS = "i.S1C0.mixed", ("alif", "alif.shuffled", "lif")
 
 code = OLD.read_bytes()
@@ -35,6 +38,16 @@ R = type(sys)("run_1229")
 R.__file__ = str(OLD)
 exec(compile(code.decode().removesuffix("main()\n"), str(OLD), "exec"), R.__dict__)
 gl, nz, tp, home = R.gl, R.nz, R.tp, R.home
+
+
+def open_block():
+    """In this process only: the engine's seed checks take BLOCK, as PR 306 (confirmed, lands after the growth run) makes them."""
+    from snn_data_lake.growth.grower import Grower
+
+    known = gl.seed_block
+    gl.seed_block = lambda block=gl.SEED_BLOCK: block if block == BLOCK else known(block)
+    gl.make_admission = functools.partial(gl.make_admission, allowed_block=BLOCK)
+    Grower.pose_taught = functools.partialmethod(Grower.pose_taught, allowed_block=BLOCK)
 
 
 def judged(problem, seed, actor):
@@ -88,6 +101,9 @@ def main():
     seed, problem = args.seed, tp.resolve(PID)
     assert seed in SPENT or (seed in SEEDS and CLAIM.exists()), "a used seed, or a claimed one"
     assert not args.check or seed in SPENT, "the check is for used seeds"
+    if seed >= BLOCK[0]:
+        assert not (seed - BLOCK[0]) % 64, "every 64th number"
+        open_block()
     done = args.out / f"{seed}.jsonl"
     part = done.with_suffix(".part")
     assert not done.exists() and not part.exists(), f"{done} or its part is there: never run twice"

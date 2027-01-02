@@ -8,7 +8,7 @@ import sys
 from math import comb
 from pathlib import Path
 
-SEEDS = (*range(9630, 9645), *range(9665, 9678))  # as in run.py
+SEEDS = (870528, 870592, 870656, 870720, 870784, 870848, 870912, 871040, 871104, 871168, 871296, 871360, 871424, 871488, 871552, 871616, 871680, 871744, 871808, 871872, 871936, 872064, 872192, 872256, 872320, 872448, 872512, 872576)  # as in run.py
 KIND, TWIN, CUT, NONE = "alif", "alif.shuffled", "lif", "none"
 ARMS, LINE = (KIND, TWIN, CUT, NONE), 58  # solved: at most 6 of 64 wrong in both halves
 

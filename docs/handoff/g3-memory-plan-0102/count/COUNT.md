@@ -1,5 +1,5 @@
-# The counted run: does a brain grow the memory neurons that it needs? (r2, 2027-01-02)
-r1 (67097443f54b) signed by B (12:58Z) and A (12:59Z) with the sentences that the outcome table now holds.
+# The counted run: does a brain grow the memory neurons that it needs? (r3, 2027-01-02)
+r1 (67097443f54b) signed by B (12:58Z) and A (12:59Z) with the sentences that the outcome table now holds. r3 changes only the seeds, and the few lines of the programs that they need.
 Opened by RESULT-SECOND.md (signed by A and B). Nothing has run on a fresh seed, and no seed is claimed. Terms of PLAN-MEMORY.md section 4, with one kind, alif.
 
 ## What runs
@@ -32,11 +32,11 @@ In the second look alif solved 48 of 48 at 480 lessons and the twin 0.
   The twin searches the same sets with the answers shuffled. The nine best are kept.
 - So a pass says that the engine, on its own failure, searches and grows the right units. That this search finds the cue word was already seen twice on used seeds.
 
-## Checked before the freeze, on used seeds 9900 and 9901 (`equal.py.txt`)
+## Checked before the freeze, on used seeds 9900, 9901 and 832000 (`equal.py.txt`; 832000 lies in the new block and is a test-only number)
 - In a whole Brain, all three grown arms have the same nine units as look2nd, the same units fire at each of the 128 questions, and the 128 answers are the same. No units: the same answers after the first and after the second 480 lessons.
 - The built cells fire as look2nd's at 1.1 on every turn of 16 texts per arm.
-- The twin grown in a copy of the Brain equals a twin grown in a Brain from nothing: units, reader weights and answers (9900).
-- The whole program run twice on both seeds gives the same rows to the bit, times aside.
+- The twin grown in a copy of the Brain equals a twin grown in a Brain from nothing: units, reader weights and answers (9900 and 832000).
+- The whole program run twice on 9900 and 9901 gives the same rows to the bit, times aside.
 - The reader passes 11 planted cases. The start script was tried with a stand-in program: a seed stopped from outside, a seed that failed, a tree that isn't clean, no claim.
 
 ## Said with any result
@@ -47,12 +47,16 @@ In the second look alif solved 48 of 48 at 480 lessons and the twin 0.
 
 ## Cost and order
 - **Cost: about 4.3 core-hours** (546 and 553 CPU seconds a seed on 9901 and 9900, 28 seeds), about 1.2 hours on four cores. Nothing new starts once 7.5 are used, so it ends below 9.
-- **Seeds, not claimed: 9630-9644 and 9665-9677, in this order.** Searched today on all 575 branch heads (18,039 text files): no run, plan or test names them as a seed of a brain. What names them: RIW's first plan (9610-9699, never started), a board hold for the 20-brain test
-  (9610-9679; it used 9610-9629 and holds 9645-9664, which I leave alone), a refused proposal (9640-9647), and one test that uses 9640 as a wrong number. The keeper checks the board and the PC.
-  Curiosity, sleep and replay draw from a seed plus 1 to 13. This run never ticks, sleeps or replays, so the neighbours 9645-9657 and 9678-9690 aren't touched.
+- **Seeds, not claimed: the last 28 of G3's 547 clean numbers in the growth tests' block 832000-879999** (seed-lists-1228.txt, board lines 281 and 283), every 64th number, from 870528 to 872576; the list stands in run.py.txt. G10's share (872640 on) isn't touched.
+  - *Why not 9000-9999:* the first proposal (9630-9644, 9665-9677) is held by the 20-brain test. 9854-9899 lies between G10's exam claim, which can reach 9868, and the practice seeds 9900-9907. No other clean 28 are left there.
+  - *Reach, measured on 9901* (every random stream of the process was watched from birth to the last answer, and the answers stayed the same): one brain draws from its own number and from 1, 2, 7 and 10 to 13 more, never further. Neurons are placed with its own number
+    alone, because there is one batch. So each brain stays inside its 64 numbers, and nothing overlaps in either direction.
+  - *The engine on main refuses this block until PR 306 lands, which waits for the growth run.* `open_block` in run.py.txt opens it for its own process only, at PR 306's three places (`seed_block`, `make_admission`, `pose_taught`), copied from its head a67457523. Nothing in `src/` changes.
+  - *The block's conditions:* one seed per brain; one batch, so never near 64; test brains in throwaway homes only. Its owner ("Build the G3 growth runners") agreed at 13:15Z and keeps the first 519.
+  - *Searched again today,* each number with its next 63: all 575 branch heads and 4,145 text files of the shared folder written since December 28 (the sealed 20-brain folders left closed). Only the block's own lists and its first search name them.
 - **Order:** E (12:53Z) and F (12:43Z) have confirmed the source at 4e9f959f9; A and B sign this; the coordinator gets cost and seeds; the keeper claims; a commit adds only `CLAIMED`; then `run.sh.txt` starts. Start by 2027-02-15, read by 2027-03-15, last day 2027-04-30.
 - **Stops:** as on December 29. Stopped from outside = again from nothing, and the rows it had must come out the same. Failed by the program's own error = not started again, to A and B without scores. Nothing is read before `DONE`, and it is read once.
 
 ## Pins
-run c2f4e35ad796, start script 1fbf06aff11a, reader ef52365b3546, equal 5f5575732d2d. `run.sh.txt` needs PY = the Python to use. run.py.txt takes its Brain, pose and copies from docs/handoff/g3-memory-units-1228/run.py.txt and refuses another sha of it. Source 4e9f959f9 (main f9fccb6de plus PR 370).
+run 58c3a202f190, start script 1fbf06aff11a, reader 0ce6c6197dc5, equal 3944da66816e. `run.sh.txt` needs PY = the Python to use. run.py.txt takes its Brain, pose and copies from docs/handoff/g3-memory-units-1228/run.py.txt and refuses another sha of it. Source 4e9f959f9 (main f9fccb6de plus PR 370).
 If source under `src/` changes before the start, `equal.py.txt` runs again on the new commit first.
