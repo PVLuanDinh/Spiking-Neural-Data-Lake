@@ -6,7 +6,7 @@ import pathlib
 
 import pytest
 
-import snn_data_lake.readout.interaction_learning as il
+import snn_data_lake.engine.learner_records as records
 import snn_data_lake.substrate.learner_events as le
 from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
 
@@ -40,13 +40,13 @@ def test_the_digest_is_the_whole_states_own(learner):
 
 
 def test_the_carriers_are_written_out_once_per_map(learner, monkeypatch):
-    seen, real = [], il._encode_state
+    seen, real = [], records.encode_carriers
 
     def encode(obj):
         seen.append(obj is learner._g9_carriers)
         return real(obj)
 
-    monkeypatch.setattr(il, "_encode_state", encode)
+    monkeypatch.setattr(records, "encode_carriers", encode)
     for _ in range(3):
         le.sleep_digests(learner, None)
     assert sum(seen) == 1
