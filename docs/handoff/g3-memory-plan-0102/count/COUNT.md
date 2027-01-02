@@ -1,4 +1,5 @@
-# The counted run: does a brain grow the memory neurons that it needs? (r1, 2027-01-02, for A and B)
+# The counted run: does a brain grow the memory neurons that it needs? (r2, 2027-01-02)
+r1 (67097443f54b) signed by B (12:58Z) and A (12:59Z) with the sentences that the outcome table now holds.
 Opened by RESULT-SECOND.md (signed by A and B). Nothing has run on a fresh seed, and no seed is claimed. Terms of PLAN-MEMORY.md section 4, with one kind, alif.
 
 ## What runs
@@ -15,10 +16,13 @@ Opened by RESULT-SECOND.md (signed by A and B). Nothing has run on a fresh seed,
 | Outcome | What is said and done |
 |---|---|
 | all three hold | "Grown alif units hold one word over 16 to 64 turns without noise, and growth picked them, for this problem." The slow quarter, the autapse and the dendritic kind go, by 2027-04-30 at the latest, with the lines that RESULT-SECOND.md keeps for them |
-| 1 fails, or alif isn't better than its partner or no units | alif goes by 2027-04-30 |
-| only the twin spoils it | "It holds a word; nothing shows that the answers picked it." A and B decide on alif by 2027-04-30 |
+| alif beats all three controls, but solves under 23 or has a mean under 0.90 | Not a null. A and B decide on alif by 2027-04-30 |
+| alif isn't better than its partner or no units | A null. Alif goes off every path at once with its NULL-RECORD line, and its code is deleted only as P8 in docs/POLICIES.md says (one re-test about ten times larger first) |
+| only the twin spoils it | "It holds a word; nothing shows that the answers picked it." If alif still beats the twin, that is said beside it, with both counts. A and B decide on alif by 2027-04-30 |
 
-A seed that passes its first exam grew nothing. It counts the same for every arm and is named. Chances: if alif truly solves 95% of seeds, 1's count holds with 0.998 (0.945 at 90%, 0.765 at 85%). If the twin truly solves 30%, it stays at 14 or under with 0.992 (0.57 at 50%).
+**If alif doesn't pass, nothing goes on this text but alif.** Any case that no row names goes to A and B. The reader prints "the kind goes" for rows 2 and 3; this table's words hold over that line. A and B decide on the other kinds and the quarter by 2027-04-30.
+
+A seed that passes its first exam grew nothing. It counts the same for every arm and is named. If many do, the result says that the problem needs no memory unit, which isn't a verdict on alif. Chances: if alif truly solves 95% of seeds, 1's count holds with 0.998 (0.945 at 90%, 0.765 at 85%). If the twin truly solves 30%, it stays at 14 or under with 0.992 (0.57 at 50%).
 In the second look alif solved 48 of 48 at 480 lessons and the twin 0.
 
 ## Growth gate, budget and tries (B's point 3), the same for every seed and printed per seed
