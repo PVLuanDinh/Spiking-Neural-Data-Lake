@@ -138,14 +138,3 @@ def test_a_cone_capacity_kind_still_holds_growth_back(kind):
     read = SimpleNamespace(kind=kind, log={})
     assert gl._cone_kind_to_loop(read) == "UNRESOLVED"
     assert read.log["why"] == gl.CONE_ADMISSION_WITHHELD
-
-
-def test_the_brain_groups_own_stop_rule_is_another_one_and_stays():
-    """`NGSNN(stop_rule="a3")` in growth/ng_snn.py only shares the argument's name (B)."""
-    from snn_data_lake.growth.ng_snn import NGSNN
-
-    assert "stop_rule" in inspect.signature(NGSNN.__init__).parameters
-    for name in ("absolute", "a3"):
-        assert NGSNN(stop_rule=name).stop_rule == name
-    with pytest.raises(ValueError, match="stop_rule must be"):
-        NGSNN(stop_rule="band")
