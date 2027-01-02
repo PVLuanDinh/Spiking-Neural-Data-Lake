@@ -1467,9 +1467,10 @@ MEMORY_SOURCES = {
 #: the closed list a memory source is posed on: 16 fillers (the pool alone holds the cue), 64 and 256
 MEMORY_GROWTH_PROBLEMS = ("i.S1C0.f16", "i.S1C0.f64", "i.S1C0.f256")
 #: amendment (r): kind -> its terms, as the marker writes them. A kind is a problem id, or SHARED_PREFIX for `gs.`
+#: Its signed list is written out: a new memory problem is not in it by itself (reviewers E and F)
 MIXED_TERMS = {
     SHARED_PREFIX: FLAT_SHARED_RULE,
-    **dict.fromkeys((*MEMORY_GROWTH_PROBLEMS, "ii.xor", "c1d"), FLAT_MIXED_RULE),
+    **dict.fromkeys(("i.S1C0.f16", "i.S1C0.f64", "i.S1C0.f256", "ii.xor", "c1d"), FLAT_MIXED_RULE),
 }
 
 

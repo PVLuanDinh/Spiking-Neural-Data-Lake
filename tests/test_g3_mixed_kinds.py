@@ -350,10 +350,26 @@ def test_c1ds_check_runs_in_a_brain_with_memory_units(solved_f16):
     assert loop.learner.four_refits([lessons[:3]], folds=[fold])[0] in (0, 1)
 
 
-def test_a_gs_problem_is_posed_beside_a_memory_problem(solved_f16):
+def test_teach_runs_a_gs_problem_beside_a_memory_problem_under_its_own_retry_rule(
+    solved_f16, monkeypatch
+):
+    """PLANTED: the first attempt ends the run, so nothing is taught."""
+
+    class Reached(Exception):
+        pass
+
+    seen = {}
+
+    def attempt(self):
+        seen[self.problem_id] = self.shared
+        raise Reached
+
+    monkeypatch.setattr(gl.GrowthLoop, "_attempt", attempt)
     b = solved_f16
-    sh.pose(b, GS, SEED)
+    with pytest.raises(Reached):
+        sh.teach(b, GS, SEED, exam="exam.v2", source="column.v2")
     assert set(b.grower._held[GS]["held"]) == {F16}
+    assert seen == {GS: True}  # (p) 9
 
 
 def test_no_problem_is_offered_another_ones_units(solved_f16):
