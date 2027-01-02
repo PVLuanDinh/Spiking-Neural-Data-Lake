@@ -49,6 +49,8 @@ in the cloud. No screen row is ever pooled with PC rows (B).
 - **The setup follows the use (A, B).** The pilot and the campaign that take their size from here run on the same build, math settings and
   perception files. On the PC or another build, the rates and the spread are measured again there.
 - **Cost stop:** at 10 core-hours for the whole screen, stop and ask (B; A's line was 20).
+  **2027-01-02, A and B: 30 core-hours in place of 10.** After the first seed, eight times its core-seconds may not pass 30 core-hours; before each later group of seeds,
+  the total and the dearest seed so far may not either. Every start counts, a repeated one too. A pause is no verdict, and nobody looks at an answer before all eight are whole.
 - **Stopped from outside is a closed list:** signal 1, 2, 9 or 15, out of memory, disk full, container lost. A crash (signal 6 or 11) is
   not on it. The driver can't see the signal that ended it, so whoever starts a seed logs its exit status beside it. Such a seed is repeated whole
   (`--again REASON`). The cut file is kept in `parts/`, the new file names the reason and the start's number, and the reading refuses if a
@@ -62,6 +64,7 @@ in the cloud. No screen row is ever pooled with PC rows (B).
   rows hold the real seconds. An arm's time limit is at least three times the estimate (1,500 s; a seed's four arms 6,000 s). If the
   first seed's four arms take longer than that, pause once that seed is complete and report only the seconds, nothing about the outcome.
   Once the growth confirmation's verdict is agreed, its own M1 seconds may replace the estimate.
+  **2027-01-02, C and D: the 6,000 s pause is replaced by the cost check after the first seed.** Its seconds are still reported, nothing about the outcome.
 
 ## 2. The blanks, and who fills them
 
@@ -147,27 +150,29 @@ Script: `g9-verdict-sizes-1228.py.txt` (the size functions of `g9-need-sizes-r7-
 
 A pilot can also lower A0's plan (S7), never raise it. This is arithmetic on the signed rules. It forecasts no result.
 
-## 5. The screen's own frozen tree (2027-01-02, for C and D to sign with S2's dated line)
+## 5. The screen's own frozen tree (2027-01-02, signed by C and D with S2's dated line)
 
-**The tree.** Branch `claude/g9-screen-tree-0102`: batch 36's joined head 9e88f0003 (PR 368) and, merged on it, PR 239's head e8690e1b3, which holds PRs 221 and 230.
+**The tree.** Commit 84201da55c8505179b6cf964d337c3e157886ec4 of branch `claude/g9-screen-tree-0102` (PR 377): batch 36's joined head 9e88f0003 (PR 368) and, merged on it,
+PR 239's head 83be78c9f, which holds PRs 221 and 230. Later commits change only text, and then the blanks.
 One file needed a hand: `tests/test_g8_move_gate.py`, a count of modules (430 to 431, for `g9_pilot`). The branch never lands; its parts land by their own pull
 requests, 221 not before the growth run's last seed, 230 and 239 not before its verdict. The return path's leg (L6, PR 371) is not in it: it belongs to the campaign.
 
 **Where "landed tree" stood** in sections 1 to 3, the screen alone now uses this tree. After landing, the files below are compared with main. If one differs, the
 fixture and S2's check run again there before the pilot takes a size from the screen, and the fixture must give the same numbers on main; if not, the result speaks
-of this tree only (B). Pilot and campaign stay on a landed tree. Compared: everything under `src/`, `native/` and `Cargo.toml`, and the four perception files by hash.
+of this tree only (B). Pilot and campaign stay on a landed tree. The driver's
+rows of seed 9900 at 25 epochs (D) are compared whole too: `/mnt/project-files/g9/screen-kit-0102/c1d-9900-25-epochs-frozen.jsonl`. Compared: everything under `src/`, `native/` and `Cargo.toml`, and the four perception files by hash.
 
-**What was checked on it:** the fixture's hash (equal), S2's five rows (equal, section 3), the concerned tests and the three gates (named on the pull request).
+**What was checked on it:** the fixture's hash (equal, also in C's and D's containers), S2's five rows (equal, section 3), the concerned tests and the gates. C found `import_manifest`
+red: the driver named the native build in a way the gate can't follow. Repaired in PR 230 on 2027-01-02; no number moves.
 
 **How it starts.** `/mnt/project-files/g9/screen-kit-0102/` holds `prepare.sh` (makes this tree in a container, with the native build and the two `.pt` files, by hash),
-`start_screen.py` (one command: the eight seeds, the log of exit codes, the two pauses), `backup.sh` and the table of what is open. The start script refuses a tree that
-isn't the commit it is given. It never prints an outcome. It repeats no seed by itself.
+`start_screen.py` (one command: the eight seeds, the log of exit codes, the cost pauses), `backup.sh` and the table of what is open. The start script refuses a tree that
+isn't the commit it is given, and a container with another Python, numpy or torch than the one it names (D). It never prints an outcome. It repeats no seed by itself.
 
 **Three notes for whoever runs it (reviewer E, 2026-12-28).**
 - A run killed before its seed file's first line leaves a file that `--again` can't read. Move it to `parts/` by hand and write that down.
 - `compare` may refuse when the finished file made first answers void that the cut run still held. Read its reason before anything else.
 - An error of the reader inside `drive_lines`' slicing marks the seed as failed. Look at the row first.
 
-**Open: the time.** Section 1's 500 s an arm comes from c1d. The sign-off text's own cost paragraph gives 2.3 to 3 core-hours a seed on M1, from the confirmation's
-rehearsal: 18 to 24 for the screen, and over 6,000 s for a seed's four arms. So the pause after the first seed and the stop at 10 core-hours are both likely. Whoever
-may raise them should say so before the start; until then the script pauses.
+**The time.** Section 1's 500 s an arm comes from c1d. The sign-off text's own cost paragraph gives 2.3 to 3 core-hours a seed on M1, from the confirmation's
+rehearsal: 18 to 24 for the screen. So A, B, C and D moved the limits before the start (section 1, lines of 2027-01-02).
