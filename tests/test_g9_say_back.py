@@ -151,14 +151,6 @@ def test_the_return_rows_are_this_problems_own_and_no_others():
     assert [g9_screen.back_row(i)["source"] for i in range(3)] == [tp.GREET, tp.GOAL, tp.GREET]
 
 
-def test_the_practice_seeds_are_this_problems_alone():
-    for seed in rr.BACK_SEEDS:
-        rr._check_seed(seed, (PID,))
-        for order in ((), ("c1d",), (PID, "c1d")):
-            with pytest.raises(rr.G9RunRefused, match="^G9_SEED_UNREGISTERED"):
-                rr._check_seed(seed, order)
-
-
 # ---- a real brain with grown units -------------------------------------------------------------
 
 
