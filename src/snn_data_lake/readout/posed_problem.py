@@ -2647,8 +2647,6 @@ SEAL_FILES = (
     "snn_data_lake.growth.neuron_zoo",
     "snn_data_lake.growth.lif_neuron",
     "snn_data_lake.growth.alif_neuron",
-    "snn_data_lake.growth.autapse_neuron",
-    "snn_data_lake.growth.dendritic_neuron",
     "snn_data_lake.reservoir.kernel_tick",
     "snn_data_lake.reservoir.kernel_state",
     "snn_data_lake.readout.problem_generator_pure",

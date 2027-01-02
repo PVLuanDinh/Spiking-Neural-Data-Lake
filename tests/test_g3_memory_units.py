@@ -28,7 +28,6 @@ from snn_data_lake.substrate import home
 from snn_data_lake.substrate.binlog import unpack_episode
 
 PID = "i.S1C0.f64"
-KINDS = {"alif": "lif", "autapse": "autapse.cut", "dendritic": "dendritic.cut"}
 JAR = [("jar", "context"), ("elm", "context"), ("fig", "context"), ("which kept", "probe")]
 
 
@@ -78,7 +77,7 @@ def _pose(brain, kind="alif", pid=PID, law=V3, fix=None, **loop):
         "attempt_first": True,
         "admission": _admission(SEED),
         "feed_law": block,
-        "growth_fix": {"source": f"memory.{kind}.v1", "restart": "start_weights.v1"}
+        "growth_fix": {"source": f"memory.{kind}.v2", "restart": "start_weights.v1"}
         if fix is None
         else fix,
         **loop,
@@ -123,7 +122,7 @@ def _rows(pid=PID):
 # ---- what the units do ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("kind", [*KINDS, *KINDS.values()])
+@pytest.mark.parametrize("kind", ["alif", "lif"])
 def test_the_posed_brain_holds_the_cue_with_each_kind_and_not_with_its_partner(brain, kind):
     _, actor, lessons = _grown(brain, kind)
     assert [u.cell for u in actor.units] == [kind] * 9
@@ -131,7 +130,7 @@ def test_the_posed_brain_holds_the_cue_with_each_kind_and_not_with_its_partner(b
     _teach(brain, PID, lessons[:16])
     episodes = tuple(tp.resolve(PID).episodes(SEED, "future"))[:16]
     right = sum(actor.read_held(_asked(e)) == e[-1].label for e in episodes)
-    assert right == 16 if kind in KINDS else right <= 12
+    assert right == 16 if kind == "alif" else right <= 12
 
 
 def test_the_state_starts_with_the_episode_and_steps_once_per_turn(brain, monkeypatch):
@@ -170,13 +169,7 @@ def test_a_cell_is_its_neuron_zoo_class_stepped_by_the_words_of_the_turn(kind):
     turns = [("jar pen which", "context"), ("elm", "context"), ("which kept", "probe")]
     cells, alone = nz.MemoryCells((unit,)), nz.MEMORY_KINDS[kind]()
     for (text, role), current in zip(turns, (3.0, 0.0, 1.0), strict=True):
-        if kind == "dendritic":
-            spike = alone.step(*((0.0, current) if role == "context" else (current, 0.0)))
-        elif kind == "dendritic.cut":
-            spike = alone.step(0.0 if role == "context" else current, 0.0)
-        else:
-            spike = alone.step(current)
-        assert cells.step(text, role) == {0: bool(spike)}
+        assert cells.step(text, role) == {0: bool(alone.step(current))}
     silent = nz.MemoryCells((_unit(kind, words=("jar",), active=False),))
     assert not any(silent.step("jar", "probe")[0] for _ in range(3))
 
@@ -198,30 +191,31 @@ def _taught(n=16):
 
 def test_the_source_reads_the_taught_episodes_and_their_labels_only():
     episodes, labels = _taught()
-    kept, evals = gl.memory_batch(episodes, labels, SEED, PID, 0, 9, "memory.autapse.v1", 9, 5)
+    kept, evals = gl.memory_batch(episodes, labels, SEED, PID, 0, 9, "memory.alif.v2", 9, 5)
     assert [u.unit_id for u in kept] == list(range(5, 14)) and evals
-    assert gl.memory_batch(episodes, labels, SEED, PID, 0, 9, "memory.autapse.v1", 9, 5)[0] == kept
+    assert gl.memory_batch(episodes, labels, SEED, PID, 0, 9, "memory.alif.v2", 9, 5)[0] == kept
     met = {ip._bucket(w) for e in episodes for t, _ in e for w in t.split()}
     for u in kept:
         on = {i for i, w in enumerate(u.w_in) if w}
-        assert 1 <= len(on) <= gl.MEMORY_WORDS and on <= met and set(u.w_in) <= {0.0, 1.0}
+        assert (
+            1 <= len(on) <= gl.MEMORY_WORDS
+            and on <= met
+            and set(u.w_in) <= {0.0, gl.MEMORY_DRIVE_V2}
+        )
     flipped = [labels[0] if y != labels[0] else "other" for y in labels]
 
     def sets(kind, y):
         return [u.w_in for u in gl.memory_batch(episodes, y, SEED, PID, 0, 9, kind, 9)[0]]
 
-    mixed = labels[8:] + labels[:8]
-    assert sets("memory.autapse.random.v1", labels) == sets("memory.autapse.random.v1", mixed)
-    assert sets("memory.autapse.v1", labels) != sets("memory.autapse.shuffled.v1", labels)
-    assert sets("memory.autapse.v1", labels) != sets("memory.autapse.random.v1", labels)
-    assert sets("memory.autapse.v1", labels) == sets("memory.autapse.v1", flipped)
+    assert sets("memory.alif.v2", labels) != sets("memory.alif.shuffled.v2", labels)
+    assert sets("memory.alif.v2", labels) == sets("memory.alif.v2", flipped)
 
 
-def test_every_arm_gives_nine_units_and_static_gives_todays_kind():
+def test_every_arm_gives_nine_units_of_its_cell():
     episodes, labels = _taught(8)
     for kind, (cell, _) in gl.MEMORY_SOURCES.items():
         units, _ = gl.memory_batch(episodes, labels, SEED, PID, 0, 9, kind, 9)
-        assert len(units) == 9 and {u.cell for u in units} == {"" if cell == "static" else cell}
+        assert len(units) == 9 and {u.cell for u in units} == {cell}
 
 
 @pytest.mark.parametrize("name", ["alif", "alif.shuffled", "lif"])
@@ -229,7 +223,7 @@ def test_a_v2_unit_is_driven_a_tenth_over_its_threshold_and_v1_stays(name):
     episodes, labels = _taught()
     units, _ = gl.memory_batch(episodes, labels, SEED, PID, 0, 9, f"memory.{name}.v2", 9)
     assert {w for u in units for w in u.w_in} == {0.0, 1.1}
-    old, _ = gl.memory_batch(episodes, labels, SEED, PID, 0, 9, f"memory.{name}.v1", 9)
+    old, _ = gl.memory_batch(episodes, labels, SEED, PID, 0, 9, "memory.alif.v1", 9)
     assert {w for u in old for w in u.w_in} == {0.0, 1.0}
     alone = nz.MEMORY_KINDS[units[0].cell]()
     assert alone.v_threshold == 1.0 and alone.step(1.1) == 1
@@ -326,11 +320,10 @@ def _live_state(monkeypatch, brain, episode):
     return got[-1].state()
 
 
-@pytest.mark.parametrize("kind", KINDS)
-def test_the_state_is_rebuilt_from_its_row_alone_also_after_a_restart(monkeypatch, kind):
+def test_the_state_is_rebuilt_from_its_row_alone_also_after_a_restart(monkeypatch):
     with home.throwaway_home():
         b = _brain()
-        _, actor, lessons = _grown(b, kind)
+        _, actor, lessons = _grown(b)
         assert all("memory" not in r for r in _rows())  # taught before a memory unit was there
         live = _live_state(monkeypatch, b, lessons[0])
         turns = _asked(lessons[1])
@@ -397,8 +390,7 @@ def test_the_chat_write_back_refuses_another_memory(brain):
         pp.sync_actor_context(ixn, brain._g9_actors)
 
 
-@pytest.mark.parametrize("kind", ["alif", "dendritic"])
-def test_another_problem_on_the_shared_pool_and_a_restart(kind):
+def test_another_problem_on_the_shared_pool_and_a_restart():
     """Reviewer E's probe: c1d grows plain units, then f16 memory units beside them. c1d's rows name
     their digest from that admission on; both answer the same after a restart, and rows rebuild."""
     pid = "i.S1C0.f16"
@@ -411,7 +403,7 @@ def test_another_problem_on_the_shared_pool_and_a_restart(kind):
         assert first._grow()
         other = [e for epoch in kw["teach_schedule"] for e in epoch]
         _teach(b, "c1d", other[:4])
-        problem, kw = _pose(b, kind, pid)
+        problem, kw = _pose(b, pid=pid)
         kw["factory"]["t_post_g"] = 15.0
         loop = b.grower.pose_taught(b, problem, **kw)
         loop._ran = True
@@ -439,7 +431,7 @@ def test_what_fires_on_the_taught_texts_is_read_with_the_memory(brain):
     """The cue word fires a unit; a word of no episode never does; no bound changes it."""
     _, actor, _ = _grown(brain)
     cue = next(iter(tp.resolve(PID).teach_epochs(SEED, 1)))[0][0].text.split()[0]
-    units = [_unit("autapse", 90, (cue,)), _unit("autapse", 91, ("zzz",))]
+    units = [_unit("alif", 90, (cue,)), _unit("alif", 91, ("zzz",))]
     assert actor.fires_on_taught(units) == [90]
     assert actor.may_fire_on_taught(units, {90: 5.0, 91: 5.0}) == [90]
 
@@ -488,19 +480,18 @@ def _pose_holding(b, kind):
     return kw["teach_schedule"]
 
 
-@pytest.mark.parametrize("kind", KINDS)
-def test_memory_units_grow_in_a_brain_that_solved_another_problem(monkeypatch, kind):
+def test_memory_units_grow_in_a_brain_that_solved_another_problem(monkeypatch):
     """The first attempt runs without units, the second with nine memory units, all through
     `Grower.run` while ii.xor is held: each of its answers keeps its bits, also after a restart."""
     pid = "i.S1C0.f16"
     xor = [_asked(e) for epoch in tp.resolve("ii.xor").teach_epochs(SEED, 1) for e in epoch]
     with home.throwaway_home():
         b = _brain(port=True)
-        lessons = _beside_solved(b, monkeypatch, kind)
+        lessons = _beside_solved(b, monkeypatch, "alif")
         kept = b._g9_actors["ii.xor"].held_output(xor)
         rec = b.grower.run(pid)
         assert (rec.state, rec.attempts, rec.spend_units) == ("SOLVED", 2, 9)
-        assert [u.cell for u in b._g9_actors[pid].segment_units()] == [kind] * 9
+        assert [u.cell for u in b._g9_actors[pid].segment_units()] == ["alif"] * 9
         commits = [r for r in b.grower.ledger.events() if r.get("kind") == gr.COMMIT_KIND]
         assert [len(r["unit_ids"]) for r in commits] == [0, 9]
         assert b._g9_actors["ii.xor"].held_output(xor) == kept
@@ -588,7 +579,7 @@ def test_a_pose_beside_lessons_that_silence_cannot_judge_is_refused_by_name(brai
     xor, f16, f64 = (tp.resolve(p) for p in ("ii.xor", "i.S1C0.f16", "i.S1C0.f64"))
     ask = lambda *a: gr._held_lessons_refusal(ledger, brain, *a)  # noqa: E731
     assert "HELD_FILLERS" in ask(xor, None, {f16.id: None})
-    assert "HELD_FILLERS" in ask(f64, {"source": "memory.static.v1"}, {f16.id: None})
+    assert "HELD_FILLERS" in ask(f64, None, {f16.id: None})
     assert ask(f64, None, {xor.id: None}) is None
     problem, kw = _args(brain, "ii.xor")
     with pytest.raises(gr.AdmissionRefused, match="HELD_FILLERS"):
@@ -841,6 +832,12 @@ def test_a_memory_unit_stands_alone_at_its_kinds_own_constants(bad):
         check_snapshot([*segment, unit])
 
 
+@pytest.mark.parametrize("kind", nz.REMOVED_MEMORY_KINDS)
+def test_a_saved_unit_of_a_removed_kind_is_refused_by_name_with_its_commit(kind):
+    with pytest.raises(pp.PosedRefused, match="MEMORY_KIND_REMOVED.*f9fccb6de"):
+        pp.units_from_rows(pp.unit_rows([_unit(kind)]), 1)
+
+
 @pytest.mark.parametrize(
     "how, name",
     [
@@ -893,5 +890,5 @@ def test_no_module_in_src_names_a_memory_source():
     from pathlib import Path
 
     code = [p.read_text(encoding="utf-8") for p in Path(gl.__file__).parents[1].rglob("*.py")]
-    assert len(gl.MEMORY_SOURCES) == 16
+    assert len(gl.MEMORY_SOURCES) == 4
     assert not [name for name in gl.MEMORY_SOURCES for text in code if name in text]

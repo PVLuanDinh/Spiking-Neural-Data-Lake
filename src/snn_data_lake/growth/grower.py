@@ -1106,7 +1106,7 @@ def _held_lessons_refusal(ledger, owner, problem, growth_fix, held):
     if problem.id in ledger.problem_ids() and ledger.ledger(problem.id).state == "SOLVED":
         return None
     source = growth_fix.get("source") if type(growth_fix) is dict else None
-    if MEMORY_SOURCES.get(source, ("static",))[0] == "static":
+    if source not in MEMORY_SOURCES:
         return _held_fillers(ledger, problem.id, held, getattr(owner, "_g9_actors", None))
     for pid in held or {}:
         factory = owner._g9_actors[pid].factory
