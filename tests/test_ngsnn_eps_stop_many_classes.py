@@ -4,9 +4,9 @@ the EMPTY predictor (no unit, output zero) already scores sqrt(1 / K), which is 
 default eps_tol 0.28 from K = 13 up, so the fit ends before one unit is grown.
 
 CLOSED by version 1 of growth-stop-eps-design-1205.md section 15: the standard stop is now a3'
-(`ng_snn.STOP_RULE`), which cannot end a fit on the empty predictor. The strict expected-fail and its
-date (2027-02-15) went with the fault; the test itself is unchanged. The old rule stays selectable, for
-the tests that compare with numbers saved under it."""
+(`ng_snn.STOP_RULE`), which cannot end a fit on the empty predictor. The strict expected-fail and
+its date (2027-02-15) went with the fault; the test itself is unchanged. The old rule stays
+selectable, for the tests that compare with numbers saved under it."""
 
 import math
 
@@ -46,8 +46,9 @@ def test_thirteen_separable_classes_grow_at_least_one_unit():
 
 
 def test_the_engine_grows_useful_units_at_fifteen_columns():
-    """The living brain's newest record has 15 category columns (RESULT-STEP-C-1230.md: 721 fits there, no
-    birth). Births alone prove nothing, so the units must also answer better than the commonest category."""
+    """The living brain's newest record has 15 category columns (RESULT-STEP-C-1230.md: 721 fits
+    there, no birth). Births alone prove nothing, so the units must also answer better than the
+    commonest category."""
     from snn_data_lake.growth.neurogenesis_engine import NeurogenesisSelfImprove
 
     x, y = _separable(3)
