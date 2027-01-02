@@ -1,4 +1,4 @@
-# The second look: the same question, with a margin (r1, 2027-01-02, for A and B)
+# The second look: the same question, with a margin (r2, 2027-01-02, for A and B; r2 adds "How the kind is decided", nothing else)
 PLAN-MEMORY.md r2 (48a958e5fa20) holds, except for what this page names. **Nothing has run but checks and times on the trial seeds 9900 and 9901; no score was printed.**
 **START DATE: 2027-01-03, or as soon as both have signed and the cost is settled. About 1.6 core-hours, stop at 3.** Used seeds 9354-9378 and 9568-9590, 48, spent by the practice of December 29.
 
@@ -12,6 +12,11 @@ PLAN-MEMORY.md r2 (48a958e5fa20) holds, except for what this page names. **Nothi
    these and 40 and 24, A and B decide. If it is "two, xor", the kept kind also takes MIXED on the same seeds, without a twin, and must solve at least 23 of 28. **Only a pass on MIXED releases the quarter.**
 
 The problems, arms, reader, order of the kinds, the rule for a job, the rule for the quarter (read again for the kept kind) and VOID are the first look's.
+
+## How the kind is decided, either way
+The first of alif, autapse, dendritic that passes both MIXED and "far, noise" stays (passes = solves at least 40 of 48 and is wrong less often than no units, its cut partner and its random twin). Another kind stays only with a job.
+**If none passes, no kind is kept on this evidence:** no counted run, and units and quarter go back to A and B by 2027-04-30. There is no third look unless A and B name a new reason (the coordinator, 11:43Z).
+The first look and its unfair noise row stay in the record as they are.
 
 ## Expected, written before the run
 A's try of 1.1 on 8 other seeds, read directly: every kind solves "far, noise" on 8 of 8. So alif is likely to be kept by the fixed order. On "two, xor" alif was wrong in 0.08 in the first look, so a job there for another kind (more than 0.10 better) is doubtful. This is a look on used seeds; it proves nothing.
