@@ -1,0 +1,168 @@
+{
+ "seed": 9902,
+ "H": 12.0,
+ "solved problem": {
+  "lines": {
+   "most_that_could_be_saved": 786.0,
+   "one_evaluation": 9616,
+   "unpruned_future": true,
+   "harmed": [
+    "incumbent",
+    "SA"
+   ],
+   "retention": "by construction: no mask of this arm reaches another problem"
+  },
+  "elements": 89,
+  "ops": 9616,
+  "one_cpu": 0.7904868880000038,
+  "search_cpu": 191.899668694,
+  "B": 91,
+  "verdict": "REFUSED",
+  "why": "1 seeds read; the bar is the S = 8 one",
+  "arms": {
+   "greedy": {
+    "cost": 89,
+    "evaluations": 91,
+    "future": true,
+    "retention": true,
+    "work": 65.5,
+    "units_on": 9,
+    "net": -884672.0,
+    "H_star": Infinity
+   },
+   "incumbent": {
+    "cost": 1,
+    "evaluations": 90,
+    "future": false,
+    "retention": true,
+    "work": 61.5,
+    "units_on": 1,
+    "net": -875008.0,
+    "H_star": 218764.0
+   },
+   "random": {
+    "cost": 89,
+    "evaluations": 91,
+    "future": true,
+    "retention": true,
+    "work": 65.5,
+    "units_on": 9,
+    "net": -884672.0,
+    "H_star": Infinity
+   },
+   "SA": {
+    "cost": 20,
+    "evaluations": 91,
+    "future": false,
+    "retention": true,
+    "work": 63.5,
+    "units_on": 5,
+    "net": -884648.0,
+    "H_star": 442336.0
+   },
+   "no_prune": {
+    "cost": 89,
+    "evaluations": 0,
+    "future": true,
+    "retention": true,
+    "work": 65.5,
+    "units_on": 9,
+    "net": -9616.0,
+    "H_star": Infinity
+   }
+  },
+  "of_others": 0,
+  "masks": 374,
+  "others_hit": 0
+ },
+ "eligible and judged": {
+  "lines": {
+   "most_that_could_be_saved": 786.0,
+   "one_evaluation": 9616,
+   "unpruned_future": true,
+   "harmed": [
+    "incumbent",
+    "SA"
+   ],
+   "retention": "read",
+   "old_problem_with_its_units": [
+    32,
+    48,
+    32,
+    48
+   ],
+   "old_problem_without_its_units": [
+    32,
+    48,
+    32,
+    48
+   ]
+  },
+  "elements": 193,
+  "ops": 9616,
+  "one_cpu": 0.6690931320000004,
+  "search_cpu": 450.19760034800004,
+  "B": 195,
+  "verdict": "REFUSED",
+  "why": "1 seeds read; the bar is the S = 8 one",
+  "arms": {
+   "greedy": {
+    "cost": 661,
+    "evaluations": 195,
+    "future": true,
+    "retention": true,
+    "work": 65.5,
+    "units_on": 18,
+    "net": -1884736.0,
+    "H_star": Infinity
+   },
+   "incumbent": {
+    "cost": 106,
+    "evaluations": 194,
+    "future": false,
+    "retention": false,
+    "work": 52.0,
+    "units_on": 0,
+    "net": -1874958.0,
+    "H_star": 138897.77777777778
+   },
+   "random": {
+    "cost": 661,
+    "evaluations": 195,
+    "future": true,
+    "retention": true,
+    "work": 65.5,
+    "units_on": 18,
+    "net": -1884736.0,
+    "H_star": Infinity
+   },
+   "SA": {
+    "cost": 251,
+    "evaluations": 195,
+    "future": false,
+    "retention": false,
+    "work": 58.5,
+    "units_on": 8,
+    "net": -1884652.0,
+    "H_star": 269248.0
+   },
+   "no_prune": {
+    "cost": 661,
+    "evaluations": 0,
+    "future": true,
+    "retention": true,
+    "work": 65.5,
+    "units_on": 18,
+    "net": -9616.0,
+    "H_star": Infinity
+   }
+  },
+  "of_others": 95,
+  "masks": 792,
+  "others_hit": 389
+ },
+ "values_compared": 200679,
+ "moved": [],
+ "judgments": 20,
+ "cpu": 677.823857896
+}

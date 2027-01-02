@@ -1,4 +1,4 @@
-# G6 part (b) on a grown brain with one shared population: text r3, 2027-01-02
+# G6 part (b) on a grown brain with one shared population: text r5, 2027-01-02, with the rehearsal (section 7)
 
 **For reviewers A and B, before the rehearsal. Nothing counted is read here; seeds 12101-12138 stay unread, and `gc.m1`, `gc.u`, `gc.m1x6` aren't used.**
 It adds to `specs/022-unified-brain-arc/evidence/g6-sleep-durable-memory.md` (2.4, A3, A4, A13, A14) and `G6-AMENDMENTS-1205.md`. No registered rule changes.
@@ -84,7 +84,7 @@ One brain on used seed 9902, made as in section 2. Saved, closed, and a copy ope
 - **Shown:** every control fires; no unit of `gc.easy` is in the first arm's domain, and all its units are active in every mask; population, actors, chat learner, every older population and the lake file are the same bytes afterwards.
 - **Prices:** H by ticking a copy of the brain, one evaluation and one refit in kernel operations, core-seconds for each part. The page then names the counted read's cost. My estimate: 2 core-hours for eight seeds with both arms; this rehearsal about 20 core-minutes.
 - **The driver** (`docs/handoff/g6-partb-grown-0102/rehearse.py.txt`) ran from start to end in a short form on 9903, six evaluations for each pruner: controls fired, both arms were judged, everything was the same afterwards.
-- It starts once C and D have read the code. No number of it is a result.
+- It started after C and D had read the code. No number of it is a result.
 
 ## 6. The LEFT_OUT list, read again on batch 37's head (7ba673e52)
 The census is consistent there. On a grown practice brain the seven listed populations hold: attractor 24 elements, episode consolidator 256, the other five none. All seven stay out for the reasons written there: no old task reads them, and neither the attractor's nor the percept network's read has changed since December 26.
@@ -93,3 +93,29 @@ The census is consistent there. On a grown practice brain the seven listed popul
 ## Build
 Draft PR 376, branch `claude/g6-partb-shared-0102` on batch 37's head: `g6_posed_binding.py` with six tests, `g6_mask_binding.py` (the prepared row) with one, and the seed block in `growth_loop.py` and `growth_confirm.pose` with two. They fail on the old code. Seeds 12111-12118 are claimed on the board before the read (B). `growth_confirm.pose` has PR 221's exact form, so that the two join on the list of blocks alone.
 **Not to land before the growth run's last seed:** it changes `growth_loop.py` and `growth_confirm.py`, which are that run's own code (D). No change to the brain, the search or its rules.
+
+## 7. The rehearsal, January 2, 15:03 to 15:16Z, seed 9902 (no number here is a result)
+Code and driver: ddf35cbbd. Values: `g6-partb-grown-0102/rehearsal-9902.json`. Both problems solved at the first attempt, nine units each, one budget each; the chat pairs right after two rounds.
+
+**What it was for, all shown:**
+- **Both arms ran from start to end.** The built controls (C7 to C10, C22, C26) fired before each. Each arm stopped with REFUSED, "1 seeds read; the bar is the S = 8 one", as built in.
+- **Units of the other problem were never masked in the first arm:** 0 of its 89 elements are theirs, and in 374 masked copies none of their states, outputs, feeds or returns differed.
+- **The brain is the same, bit for bit:** 200,679 values reached from the brain, and every file of its home, compared before and after (reviewer C's way). A planted change of 1e-9 was seen first.
+- The controls of the gates: gates (i) and (ii) can fail. In both arms two pruners lost future answers, and in the second two also lost older ones.
+
+| | solved problem | eligible and judged |
+|---|---|---|
+| mask elements | 89 | 193 |
+| evaluations for each pruner (B) | 91 | 195 |
+| most that could be saved in a wake period (H = 12 ticks) | 786 operations | 786, as the meter counts |
+| one evaluation | 9,616 operations | 9,616 |
+| unpruned brain on the future set | right | right |
+| future lost by | incumbent, SA | incumbent, SA |
+| older answers | kept by construction | lost by incumbent, SA |
+| smallest H* of any pruner | 218,764 ticks | 138,898 ticks |
+| core-seconds for the search with its judgments | 192 | 450 |
+
+**`gc.easy` without its nine units stays fully right** (32 of 32, 48 of 48), as on 9903. So the older answers lost in the second arm are the chat pairs, by masks that took the chat learner's own units.
+
+**Price of the counted read: about 1.7 core-hours** (678 core-seconds for the run and about 60 to grow the brain, times eight), about 30 minutes at four jobs. A c1d that needs two batches, as on 9904, has twice the elements and costs up to four times as much; with two such seeds it is about 3 core-hours.
+**Before it starts:** the growth verdict; PR 376 on main; the board's line for 12111-12118 in the driver; the LEFT_OUT list read again and its new date in the pin.
