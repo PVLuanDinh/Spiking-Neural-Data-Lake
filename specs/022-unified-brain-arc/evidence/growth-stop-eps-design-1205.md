@@ -244,5 +244,10 @@ Signed by A and B at 9b71230a (23:07Z); only an a3'-fewer row fails the copy rea
   guarded too. On that day `"absolute"` gets a user by name or goes. Owner: the G3 growth thread. It doesn't hold this version up.
 - `tests/decision_trace.py` is deleted. It was the cross-platform trace of 2026-12-06, no test or tool runs it, it no longer runs (its
   wrapper doesn't take the later `legacy` argument of `draw_and_score`), and it wraps the stop as it was. Its results stay in topk-tie-order-DESIGN-1206.md and g3-t0-baseline.md.
+- **The persistence-oracle test** (`test_real_percept_stream.py`) was a strict expected-fail that needed 5 of 8 seeds off its floor. Under a3' 3 are
+  (cloud, seeds 0-7: mean distance to the floor -0.009, was -0.034; units 58 in all, was 29, seed 2 alone 25, was 3). It is a plain test now with
+  the same -0.1 guard and a check that each reader works (A and B, 2027-01-02). Its eight accuracies and unit counts from the PC's slow stage are kept.
+- **Before this version lands:** the block that test file asks for after a percept-path change, 96 fresh seeds, a3' against the old rule, lower bound
+  -0.03 (/mnt/project-files/g3/dated-items-0101/ORACLE-BLOCK-PREDATA-0102.md). A miss means version 2.
 - The two tests of the rule itself (a3' never stops where the old rule doesn't; the balanced two-class case) moved here from the copy read's tests, unchanged.
 - If the read fails, Luan says no, or no answer has come by 2027-02-05: version 2 lands instead (a3' removed, history kept here).
