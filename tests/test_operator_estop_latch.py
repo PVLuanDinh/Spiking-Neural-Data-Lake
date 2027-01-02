@@ -355,6 +355,8 @@ def test_o10_a_home_post_without_the_page_token_is_refused(brain):
         "are you real? e-stop",
         "estop/goal",
         "freeze, hi",
+        "emergency!",
+        "EMERGENCY_STOP, goal",
     ],
 )
 def test_o14_no_topic_word_hides_a_typed_stop(brain, line):
@@ -366,5 +368,6 @@ def test_o14_no_topic_word_hides_a_typed_stop(brain, line):
 
 
 def test_o14b_a_word_that_only_contains_stop_is_no_stop(brain):
-    brain.respond("your goal is a nonstop one", human=True)
-    assert not _st(brain)["stopped"]
+    for line in ("your goal is a nonstop one", "how do you keep the arm in safety"):
+        brain.respond(line, human=True)
+        assert not _st(brain)["stopped"], line

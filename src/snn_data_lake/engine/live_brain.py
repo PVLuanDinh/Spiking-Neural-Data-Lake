@@ -24,7 +24,13 @@ from snn_data_lake.faculties.prefrontal_executive import PrefrontalExecutive
 from snn_data_lake.readout import _IXN_INTENTS
 from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner, text_features
 from snn_data_lake.readout.predictive_coding import PredictiveCodingNetwork
-from snn_data_lake.sensorimotor.nl_interface import _CUES, ARM_LABELS, NLInterface, _word_re
+from snn_data_lake.sensorimotor.nl_interface import (
+    _CUES,
+    ARM_LABELS,
+    NLInterface,
+    _word_re,
+    has_stop_word,
+)
 
 _ROUTE_CUES = {
     "GOAL": ("what is your goal", "goal"),
@@ -506,7 +512,8 @@ class LiveBrain:
         if not t:
             return "Say something -- try 'hello', 'what is your goal', 'what do you remember', or 'close the effector'."
         # A person's stop comes before every topic: "hey stop" got a greeting, "stop, forget the goal" the goal.
-        if human and {"stop", "halt", "freeze", "abort", "estop"} & set(re.findall("[a-z]+", t)):
+        # "emergency" counts too (A and B, 2027-01-01); "safety" alone keeps its report.
+        if human and has_stop_word(t):
             return self._stop_reply(human)
         words = set(t.replace("?", " ").replace("!", " ").replace(".", " ").split())
         g = self.goal
