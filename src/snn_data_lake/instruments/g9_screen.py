@@ -126,8 +126,6 @@ def hold():
 
 def check_run(seed, problem_id, epochs):
     """Refuse what this run may not touch, before anything is built."""
-    from snn_data_lake.instruments.growth_confirm import code_identity
-
     if seed == REHEARSAL_SEED:
         _need(
             problem_id == REHEARSAL_PROBLEM,
@@ -137,6 +135,13 @@ def check_run(seed, problem_id, epochs):
     why = hold()
     _need(why is None, f"HOLD: {why}")
     _need(seed in SEEDS, f"SEED: {seed!r} is not claimed for the screen")
+    check_claimed(problem_id, epochs)
+
+
+def check_claimed(problem_id, epochs):
+    """What every claimed seed needs, the screen's and the pilot's (`g9_pilot`)."""
+    from snn_data_lake.instruments.growth_confirm import code_identity
+
     _need(problem_id == PROBLEM, f"PROBLEM: {problem_id!r}")
     _need(epochs == EPOCHS, f"EPOCHS: a claimed seed runs {EPOCHS}")
     _need(code_identity()["clean"], "CODE: a claimed seed runs on committed code only")
@@ -304,17 +309,17 @@ def code_named():
     }
 
 
-def run_seed(seed, problem_id, epochs, keep):
-    """All four arms of one seed; `keep(row)` saves each as it finishes. A5 needs A0's size, so it is
+def run_seed(seed, problem_id, epochs, keep, arms=ARMS, check=check_run):
+    """All arms of one seed; `keep(row)` saves each as it finishes. A5 needs A0's size, so it is
     void when A0's run fell short."""
     from snn_data_lake.instruments.growth_confirm import _same_code, code_identity
 
-    check_run(seed, problem_id, epochs)
+    check(seed, problem_id, epochs)
     code, named, rows = code_identity(), code_named(), []
-    for arm_id in ARMS:
+    for arm_id in arms:
         size = None
         if arm_id == "A5":
-            a0 = rows[ARMS.index("A0")]
+            a0 = rows[arms.index("A0")]
             if "taught" not in a0:
                 keep({**a0, "arm": "A5", "void": "G9_A5_UNSIZED: A0's run fell short"})
                 continue
@@ -325,15 +330,15 @@ def run_seed(seed, problem_id, epochs, keep):
         keep(rows[-1])
 
 
-def load(path):
-    """One seed's four rows from its file. An arm the driver never finished is a VOID row, by name."""
+def load(path, arms=ARMS):
+    """One seed's rows from its file. An arm the driver never finished is a VOID row, by name."""
     with open(path, encoding="utf-8") as f:
         head, *lines = f.read().split("\n")
     done = [json.loads(line) for line in lines[:-1]]  # the last piece is empty or cut off
     rows = {r["arm"]: r for r in done if "arm" in r}
     why = next((r["failed"] for r in done if "failed" in r), "the driver stopped before its row")
     lost = {**json.loads(head), "void": f"G9_ARM_LOST: {why}"}
-    return void_first_attempts([rows.get(a, {**lost, "arm": a}) for a in ARMS])
+    return void_first_attempts([rows.get(a, {**lost, "arm": a}) for a in arms])
 
 
 def _parts(path):
@@ -343,13 +348,13 @@ def _parts(path):
     )
 
 
-def set_aside(path):
+def set_aside(path, arms=ARMS):
     """Move a cut seed's file to `parts/` before its repeat, and return the number of the new start."""
     start = len(_parts(path)) + 1
     if start > 1 and not os.path.exists(path):  # a repeat that stopped before its file
         return start
     _need(os.path.exists(path), f"AGAIN: {path} was never started")
-    rows = load(path)
+    rows = load(path, arms)
     with open(path, encoding="utf-8") as f:
         failed = [json.loads(x)["failed"] for x in f.read().split("\n")[1:-1] if '"failed": ' in x]
     _need(not failed, f"FAILED: {''.join(failed)}; a seed's own error is never repeated")
@@ -370,12 +375,12 @@ def _timeless(value):
     return [_timeless(v) for v in value] if isinstance(value, list) else value
 
 
-def compare(path):
+def compare(path, arms=ARMS):
     """Every whole row of a seed's cut runs equals the finished file's, clocks aside."""
     name = os.path.basename(path)
-    now = {r["arm"]: _timeless(r) for r in load(path)}
+    now = {r["arm"]: _timeless(r) for r in load(path, arms)}
     for part in _parts(path):
-        for row in load(part):
+        for row in load(part, arms):
             if not str(row["void"]).startswith("G9_ARM_LOST"):
                 same = _timeless(row) == now[row["arm"]]
                 _need(same, f"REPEAT: {part} and {name} differ on {row['arm']}")
@@ -406,15 +411,12 @@ def _reached(row):
     return row["silenced"]["right"] < row["read"]["right"]
 
 
-def reading(rows):
-    """S5's reading of the whole screen: the first rule that applies. No stop is a null about growth."""
-    table = {(r["seed"], r["arm"]): r for r in rows}
-    seeds = sorted({r["seed"] for r in rows})
+def check_rows(rows, seeds, arms_of):
+    """`rows` hold each arm of each claimed seed once, on the registered problem, from one build."""
+    want = {(s, a) for s in seeds for a in arms_of(s)}
     _need(
-        len(rows) == len(table) == SEEDS_WANTED * len(ARMS)
-        and set(table) == {(s, a) for s in seeds for a in ARMS}
-        and tuple(seeds) == tuple(sorted(SEEDS)),
-        f"ROWS: want one row for each arm {ARMS} on each of the {SEEDS_WANTED} claimed seeds",
+        len(rows) == len(want) and {(r["seed"], r["arm"]) for r in rows} == want,
+        f"ROWS: want one row for each arm {ARMS} on each of the {len(seeds)} claimed seeds",
     )
     # containers may differ between seeds, never within one (C, 2026-12-28); the code never
     own = {"machine": None, "processor": None}
@@ -427,6 +429,13 @@ def reading(rows):
         and all(r["epochs"] == EPOCHS and not r["rehearsal"] for r in rows),
         f"ROWS: want the registered problem, one committed code version, {EPOCHS} epochs, no rehearsal",
     )
+
+
+def reading(rows):
+    """S5's reading of the whole screen: the first rule that applies. No stop is a null about growth."""
+    table = {(r["seed"], r["arm"]): r for r in rows}
+    seeds = sorted(SEEDS)
+    check_rows(rows, seeds, lambda seed: ARMS)
     valid = {a: [table[s, a] for s in seeds if table[s, a]["void"] is None] for a in ARMS}
     solved = {a: sum(r["solved"] for r in valid[a]) for a in ARMS}
     reach = sum(r["solved"] and _reached(r) for r in valid["A0"])
@@ -481,6 +490,45 @@ def self_check():
     return 0 if all(checks.values()) else 1
 
 
+def start_seed(args, problem_id, out, arms, run):
+    """One seed into its own new file, through `run(seed, problem_id, epochs, keep)`."""
+    _need(
+        args.seed == REHEARSAL_SEED or os.path.abspath(args.out) == out,
+        f"OUT: a claimed seed's file goes to {out}",
+    )
+    path = os.path.join(args.out, f"{problem_id}-{args.seed}.jsonl")
+    if args.seed != REHEARSAL_SEED:
+        _need(
+            fixture_digest() == FIXTURE, "FIXTURE: seed 9900 reads differently here; A and B first"
+        )
+    start = 1 if args.again is None else set_aside(path, arms)
+    _need(not os.path.exists(path), f"DONE: {path} exists; a seed is read once")
+    _need(args.again or not _parts(path), f"DONE: {path} was started before; see --again")
+
+    head = {"seed": args.seed, "problem": problem_id, "epochs": args.epochs}
+    head.update(rehearsal=args.seed == REHEARSAL_SEED, code=code_named())
+    head.update(start=start, again=args.again)
+    with open(path, "x", encoding="utf-8") as f:  # a run that broke off: see `set_aside`
+
+        def keep(row):
+            f.write(json.dumps(row) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+            if "arm" in row:
+                print(json.dumps({k: row[k] for k in ("seed", "arm", "void")}), flush=True)
+
+        keep(head)
+        try:
+            run(args.seed, problem_id, args.epochs, keep)
+        except G9StoppedOutside as e:
+            keep({"outside": str(e)})
+            raise
+        except Exception as e:
+            if not isinstance(e, MemoryError) and getattr(e, "errno", None) != errno.ENOSPC:
+                keep({"failed": f"{type(e).__name__}: {e}"})
+            raise
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--seed", type=int)
@@ -502,41 +550,7 @@ def main(argv=None):
         ap.error("--seed needs --out")
     problem_id = REHEARSAL_PROBLEM if args.seed == REHEARSAL_SEED else PROBLEM
     check_run(args.seed, problem_id, args.epochs)
-    _need(
-        args.seed == REHEARSAL_SEED or os.path.abspath(args.out) == OUT,
-        f"OUT: a claimed seed's file goes to {OUT}",
-    )
-    path = os.path.join(args.out, f"{problem_id}-{args.seed}.jsonl")
-    if args.seed != REHEARSAL_SEED:
-        _need(
-            fixture_digest() == FIXTURE, "FIXTURE: seed 9900 reads differently here; A and B first"
-        )
-    start = 1 if args.again is None else set_aside(path)
-    _need(not os.path.exists(path), f"DONE: {path} exists; a seed is read once")
-    _need(args.again or not _parts(path), f"DONE: {path} was started before; see --again")
-
-    head = {"seed": args.seed, "problem": problem_id, "epochs": args.epochs}
-    head.update(rehearsal=args.seed == REHEARSAL_SEED, code=code_named())
-    head.update(start=start, again=args.again)
-    with open(path, "x", encoding="utf-8") as f:  # a run that broke off: see `set_aside`
-
-        def keep(row):
-            f.write(json.dumps(row) + "\n")
-            f.flush()
-            os.fsync(f.fileno())
-            if "arm" in row:
-                print(json.dumps({k: row[k] for k in ("seed", "arm", "void")}), flush=True)
-
-        keep(head)
-        try:
-            run_seed(args.seed, problem_id, args.epochs, keep)
-        except G9StoppedOutside as e:
-            keep({"outside": str(e)})
-            raise
-        except Exception as e:
-            if not isinstance(e, MemoryError) and getattr(e, "errno", None) != errno.ENOSPC:
-                keep({"failed": f"{type(e).__name__}: {e}"})
-            raise
+    start_seed(args, problem_id, OUT, ARMS, run_seed)
     return 0
 
 
