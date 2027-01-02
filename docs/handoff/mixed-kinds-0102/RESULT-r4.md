@@ -1,8 +1,8 @@
-# Practice of amendment (r): different kinds of problems in one brain. Result r3, 2027-01-02
+# Practice of amendment (r): different kinds of problems in one brain. Result r4, 2027-01-02
 
-**Correction, 2027-01-02, 13:55Z. r1 and r2 said "The training core refused nothing". That was wrong.** It refused every attempt of every `gs.` problem that came after f64, 36 of 36, and the engine taught and read them alone.
+**Correction, 2027-01-02, about 13:50Z. r1 and r2 said "The training core refused nothing". That was wrong.** It refused every attempt of every `gs.` problem that came after f64, 36 of 36, and the engine taught and read them alone.
 I had concluded it from the program not stopping and hadn't read the brain's journal. The architecture thread found it on a copy of 9901; I then read `taught_by` and `read_by` in all ten homes. The list that (r) asks for is under "Who did the teaching".
-The answers, attempts and units stand. The price has another main cause than r2 named.
+The answers, attempts and units stand. The price probably has another main cause than r2 named. A and B confirmed this correction (r3, 88b5dab9c59a), 13:53Z; r4 changes only its time and the word "probably", twice.
 
 **SIGNED by A and B, joint, on r1 (9f12e70465ed), 13:10Z and 13:11Z; each recounted it with their own program.** r2 added the lines they asked for: the exam's spare texts, and the price.
 
@@ -47,7 +47,7 @@ The never-taught answers and drives didn't change either, in all 32 comparisons.
 "Never taught" holds as it stands: none of the 96 questions of `gs.t1.q3.1` was a lesson of `gs.t0.p3.0`, on either seed (A's check). Only its exam's spare texts were, 72 on 9900 and 68 on 9901, and 0 alone.
 
 **The price is time.** A `gs.` problem that comes after f64 cost four to five times what it costs alone (903 against 185, 1,624 against 407, 1,028 against 196). The others cost more in company too: f64 as third 2.3 times, c1d as third 2.7 times and as second 1.3 times.
-The main reason, by the journal: for a `gs.` problem after f64 the fast training core refused and the slower engine did all the work, while alone the core did it. How much of the gap that explains isn't measured. f64 and c1d never use the core, so their extra time has another cause. The limited check of saved answers was off throughout.
+Probably the main reason, by the journal: for a `gs.` problem after f64 the fast training core refused and the slower engine did all the work, while alone the core did it. How much of the gap that explains isn't measured. f64 and c1d never use the core, so their extra time has another cause. The limited check of saved answers was off throughout.
 Runs shared four cores, so single figures can be off; the gap is far larger than that.
 
 ## Who did the teaching
