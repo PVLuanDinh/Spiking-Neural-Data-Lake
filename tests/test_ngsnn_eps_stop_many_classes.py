@@ -3,9 +3,10 @@ train-RMSE stop is the RMS error over ALL output elements. With one-hot targets 
 the EMPTY predictor (no unit, output zero) already scores sqrt(1 / K), which is below the engine's
 default eps_tol 0.28 from K = 13 up, so the fit ends before one unit is grown.
 
-This is a stated LIMIT, not an owed repair (2027-01-01, growth-stop-eps-design-1205.md section 16): the
-opt-in rule a3' that lifted it was not adopted and is removed, with its history kept there and in git. Below 13
-categories a weaker form stays: the stop can also end a fit whose only unit answers the same on every row."""
+This is a stated LIMIT, not an owed repair (2027-01-01, growth-stop-eps-design-1205.md section 16):
+the opt-in rule a3' that lifted it was not adopted and is removed, with its history kept there and
+in git. Below 13 categories a weaker form stays: the stop can also end a fit whose only unit answers
+the same on every row."""
 
 import math
 
