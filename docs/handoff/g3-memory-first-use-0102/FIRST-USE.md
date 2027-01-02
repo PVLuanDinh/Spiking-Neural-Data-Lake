@@ -1,5 +1,5 @@
-# The first use of memory neurons: one brain that learns different kinds of problems, counted (r1, 2027-01-02)
-Owner: thread "Grow neurons that have memory", with "Mix different kinds of problems in one brain", whose run this is. It names the first use that RESULT-COUNT.md asks for by 2027-03-31.
+# The first use of memory neurons: one brain that learns different kinds of problems, counted (r2, 2027-01-02)
+Owner: thread "Grow neurons that have memory", with "Mix different kinds of problems in one brain", whose run this is and who agreed to this text (20:06Z; r2 holds its four small changes). It names the first use that RESULT-COUNT.md asks for by 2027-03-31.
 **Nothing here has run on a fresh seed and no seed is claimed.** It is the plan of its own that amendment (r), point 10, asks for before a counted run.
 
 ## Two dated lines for amendment (r), signed with this text
@@ -46,9 +46,10 @@ c1d is taught, held and compared, but its passes are only reported. **They are n
 | 1 and 2 hold, 3 doesn't | "Held side by side", and "nothing shows that the memory units were needed here". It isn't the first use. A and B decide on alif by 2027-06-30, and Luan is asked before the units go |
 | 2 fails | The page leads with it: which brain, which answer, after which problem. That is a fault of holding, whatever 1 and 3 say. Nothing mixed goes further until it is explained |
 | 1 fails | The page says which problem failed and in how many brains, never "growth cannot solve this". If the memory problem passed in at least 11 and mark 3 holds, that is said beside it. No second order, seed or setting for the same claim |
+| 1 and 2 both fail | Row "2 fails" leads, row "1 fails" is said beside it |
 | anything else | A and B, before any further run |
 
-**Void, not failed, and named:** a fault of the training core (`CORE_VOID`), or a brain that asks for a batch past its seed's 64 numbers. It isn't replaced and the mark stays 11, so a void brain can't help. With more than three void there is no verdict and A and B decide.
+**Void, not failed, and named:** a fault of the training core (`CORE_VOID`), or a brain that asks for a batch past its seed's 64 numbers. It isn't replaced and the mark stays 11, so a void brain can't help. The comparisons it did make still count for mark 2. With more than three void there is no verdict and A and B decide.
 By the budgets no brain can reach 64: 15 batches for each `gs.` problem, five each for c1d and the memory problem, at most 40.
 
 ## Said with any result
@@ -64,6 +65,7 @@ By the budgets no brain can reach 64: 15 batches for each `gs.` problem, five ea
 - **Starts only after all of this:** A and B have read the growth confirmation's verdict; if it changes `column.v2` or the feed, the practice is repeated first ((r) 10). PR 306, which opens the seed block, is on the frozen head. So are the two lines above.
   The program gives the practice's rows for 9900 and 9901 on that head. The keeper's claim stands in `CLAIMED`.
 - **The faster training core** of the mixing thread is used if A, B, E and F have confirmed it by the freeze, and both used seeds then give the same attempts, units and answers with it. Otherwise the run goes without it. It is decided at the freeze, never during the run.
+  A `gs.` attempt that falls back to the engine with it is named and is no reason to stop. The limited check of saved answers (`saved`) stays off: it isn't needed here and wasn't measured with this problem.
 - **Dates:** start by 2027-03-15, read by 2027-03-31, last day 2027-04-30, (r)'s own. If the growth verdict isn't in by 2027-03-15, this thread tells A and B that day, and they set the date or end it.
 - **Stops.** Stopped from outside: the brain starts again from nothing, and the rows it had must come out the same. Ended by the program's own error: not started again, counts as not passed, and goes to A and B without scores. Nothing is read before `DONE`, and `read.py.txt` runs once.
 
@@ -78,4 +80,4 @@ By the budgets no brain can reach 64: 15 batches for each `gs.` problem, five ea
 - **The problem was changed after this practice and before any counted seed.** The table above is the reason.
 
 ## Pins
-run.py eb3d760263f6, run.sh bd06ed6bfab9, read.py af56b1c0e75b. `run.sh.txt` needs PY = the Python to use. If `src/` changes before the start, both used seeds run again on the frozen head and must give the rows of `practice/`, times aside.
+run.py eb3d760263f6, run.sh bd06ed6bfab9, read.py af56b1c0e75b. `run.sh.txt` needs PY = the Python to use. If `src/` changes before the start, both used seeds run again on the frozen head and must give the rows of `practice/`, times and who taught (`by`) aside.
