@@ -13198,6 +13198,11 @@ class Brain:
             "posed": self._g9_carrier_map(self._g9_actors),
         }
 
+    @staticmethod
+    def _r2_restore_learner(ixn, snapshot):
+        ixn._restore_snapshot(snapshot["learner"])
+        ixn._g9_carriers = snapshot["carriers"]
+
     def _r2_restore(self, ixn, snapshot):
         from snn_data_lake.readout.interaction_learning import _merge_state
         from snn_data_lake.sleep.structural_rewiring import StructuralRewiring
@@ -13209,8 +13214,7 @@ class Brain:
         if carrier is not None:
             staged = StructuralRewiring(seed=self._seed)
             staged.load_state_dict(carrier)
-        ixn._restore_snapshot(snapshot["learner"])
-        ixn._g9_carriers = snapshot["carriers"]
+        self._r2_restore_learner(ixn, snapshot)
         if carrier is None:
             self._rewirer = None
         elif self._rewirer is None:
@@ -13825,6 +13829,7 @@ class Brain:
         )
         from snn_data_lake.readout.interaction_learning import (
             SpikingInteractionLearner,
+            _encode_state,
             _event_order,
         )
         from snn_data_lake.substrate.learner_events import sleep_digests
@@ -13851,8 +13856,7 @@ class Brain:
                     preview.stack = PlasticityRuleStack(
                         n_neurons=len(ixn.responses), seed=self._seed
                     )
-                preview._restore_snapshot(snapshot["learner"])
-                preview._g9_carriers = snapshot["carriers"]
+                self._r2_restore_learner(preview, snapshot)
                 expected_report = learner_bout(preview, stages, rng_seed)
                 expected = {
                     **sleep_digests(preview, self._rewirer),
@@ -13870,7 +13874,8 @@ class Brain:
                 finally:
                     ixn._effect_depth -= 1
                 actual = {**sleep_digests(ixn, self._rewirer), **bout_progress(report)}
-                if self._g9_chat_snapshot()[0]["cache"] != snapshot["learner"]["cache"]:
+                cache = _encode_state((ixn._replay, ixn._replay_ids, ixn._authority))
+                if cache != snapshot["learner"]["cache"]:
                     raise ValueError("R2 sleep_bout ring/authority mutation refused")
                 if actual != expected:
                     raise ValueError("R2 sleep_bout digest/progress mismatch")
