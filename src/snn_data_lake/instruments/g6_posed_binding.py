@@ -50,26 +50,33 @@ _EVENT_EPOCH = 10**12
 
 
 def carrier(actors):
-    """The mask-search population of a whole registry at its CURRENT learned state: every actor's units
-    (unit_id order, one feed column each), eligibility, and return attachments at the port's learned
-    weights. Unit ids come from one ledger, so they are distinct across actors (refused otherwise)."""
+    """The mask-search population of a whole registry at its CURRENT learned state: every actor's OWN
+    units (its segment; unit_id order, one feed column each), eligibility, and return attachments at the
+    port's learned weights. In a grown brain every actor reads one shared population; a unit is listed once,
+    under the problem it was born for. Two actors owning one unit is refused, and so is a unit nobody owns."""
     from snn_data_lake.readout.posed_problem import unit_rows
 
     cols, attachments = {}, []
     for _pid, actor in sorted(actors.items()):
-        for j, row in enumerate(unit_rows(actor.units)):
+        own = actor.segment_units()
+        feed = actor.segment_feed()
+        for j, row in enumerate(unit_rows(own)):
             g._need(row["unit_id"] not in cols, f"unit {row['unit_id']} is in two posed actors")
             cols[row["unit_id"]] = (
                 row,
-                [feed_row[j] for feed_row in actor.feed],
+                [feed_row[j] for feed_row in feed],
                 list(actor.factory["out_eligible"][j]),
             )
         if actor.port is not None:
+            mine = {u.unit_id for u in own}
             attachments += [
                 {**row, "weight": float(w)}
                 for row, w in zip(actor.port.rows, actor.port.weights, strict=True)
+                if row["target"] in mine
             ]
     ids = sorted(cols)
+    stray = sorted({u.unit_id for a in actors.values() for u in a.units} - set(ids))
+    g._need(not stray, f"units {stray} stand in the population and belong to no posed actor here")
     pool = {len(c[1]) for c in cols.values()}
     g._need(len(pool) == 1, "every posed actor must feed a pool of the same width")
     return {
@@ -78,6 +85,31 @@ def carrier(actors):
         "out_eligible": [cols[u][2] for u in ids],
         "attachments": attachments,
     }
+
+
+def _impose(population, masked):
+    """A masked carrier's units, feed and return weights written into one STAGED population: whoever reads
+    it meets the mask. The population's ids and return rows must be the carrier's, for the units it holds."""
+    from snn_data_lake.readout.posed_problem import units_from_rows
+
+    col = {r["unit_id"]: j for j, r in enumerate(masked["units"])}
+    mine = [u.unit_id for u in population.units]
+    if not mine:
+        return
+    rows = [copy.deepcopy(masked["units"][col[u]]) for u in mine]
+    population.units = units_from_rows(rows, len(rows[0]["out"]))
+    population.feed = [[feed_row[col[u]] for u in mine] for feed_row in masked["w_feed"]]
+    weight = {
+        (a["target"], a["source"]): float(a["weight"])
+        for a in masked["attachments"]
+        if a["target"] in set(mine)
+    }
+    keys = [(r["target"], r["source"]) for r in population.learned.rows]
+    g._need(
+        sorted(keys) == sorted(weight), "the masked carrier's attachments are not the port's rows"
+    )
+    # in place: the learned half (step 2a)
+    population.learned.weights[:] = [weight[k] for k in keys]
 
 
 def _read(actor, turns, n):
@@ -115,6 +147,14 @@ class PosedReader:
         )
         self.problem_id, self.birth_records = problem_id, birth_records
         self._saved = {pid: a.state_dict() for pid, a in sorted(actors.items())}
+        # since port step 2d-i the actors of a brain read ONE population: it is staged once, beside them
+        shared = {id(a.population): a.population for a in actors.values() if a.shared}
+        g._need(
+            len(shared) == (1 if any(a.shared for a in actors.values()) else 0)
+            and len({a.shared for a in actors.values()}) == 1,
+            "the actors of one brain read one population, or each its own",
+        )
+        self._population = next((p.state() for p in shared.values()), None)
         # F32: each staged copy forks the SAME reservoir the brain's actor reads (never the live pool)
         self._reservoir_of = {pid: a.reader.reservoir_of for pid, a in actors.items()}
         self.base = carrier(actors)
@@ -128,41 +168,37 @@ class PosedReader:
         self._events += 1
         return self._events
 
-    def _stage(self, pid, masked):
-        """One actor restored from its frozen state with the mask imposed; returns (actor, eligible)."""
-        from snn_data_lake.readout.posed_problem import PosedActor, units_from_rows
+    def _stage(self, masked):
+        """Every actor restored from its frozen state with the mask imposed: {problem_id: actor}. Actors
+        that share a population share the staged one too, so a masked unit is off for every reader that
+        hears it. The solved problem's reader is opened again on its copy: a solved one takes no lesson."""
+        from snn_data_lake.readout.posed_problem import GrownPopulation, PosedActor
 
-        staged = PosedActor.restore(
-            copy.deepcopy(self._saved[pid]), self.birth_records, self._reservoir_of[pid]
-        )
+        shared = None if self._population is None else GrownPopulation.from_state(self._population)
         col = {r["unit_id"]: j for j, r in enumerate(masked["units"])}
-        mine = [u.unit_id for u in staged.units]
-        rows = [copy.deepcopy(masked["units"][col[u]]) for u in mine]
-        staged.units = units_from_rows(rows, len(staged.reader.labels))
-        staged.factory["units"] = rows
-        staged.feed = [[feed_row[col[u]] for u in mine] for feed_row in masked["w_feed"]]
-        staged.factory["w_feed"] = copy.deepcopy(staged.feed)
-        staged.factory["out_eligible"] = [list(masked["out_eligible"][col[u]]) for u in mine]
-        port = staged.port
-        port.validate_population(staged.units)
-        keys = [(r["target"], r["source"]) for r in port.rows]
-        atts = [a for a in masked["attachments"] if a["target"] in set(mine)]
-        g._need(
-            keys == [(a["target"], a["source"]) for a in atts],
-            f"{pid}: the masked carrier's attachments are not the port's rows",
-        )
-        off = {tuple(k) for k in masked["masked_returns"]}
-        port.weights[:] = [float(a["weight"]) for a in atts]  # in place: the learned half (step 2a)
-        return staged, [k not in off for k in keys]
+        out = {
+            pid: PosedActor.restore(
+                copy.deepcopy(saved), self.birth_records, self._reservoir_of[pid], population=shared
+            )
+            for pid, saved in self._saved.items()
+        }
+        for population in {id(a.population): a.population for a in out.values()}.values():
+            _impose(population, masked)
+        for actor in out.values():
+            mine = actor.segment_ids()
+            actor.factory["units"] = [copy.deepcopy(masked["units"][col[u]]) for u in mine]
+            actor.factory["w_feed"] = actor.segment_feed()
+            actor.factory["out_eligible"] = [list(masked["out_eligible"][col[u]]) for u in mine]
+            actor.port.validate_population(actor.units)
+        out[self.problem_id].reader.solved = None
+        return out
 
     def refit(self, masked, teach_epochs):
         self.refits += 1
-        out, eligible = {}, None
-        for pid in self._saved:
-            out[pid], elig = self._stage(pid, masked)
-            if pid == self.problem_id:
-                eligible = elig
+        out = self._stage(masked)
         staged = out[self.problem_id]
+        off = {tuple(k) for k in masked["masked_returns"]}
+        eligible = [(r["target"], r["source"]) not in off for r in staged.port.rows]
         for epoch in teach_epochs:
             for episode in epoch:
                 staged._effect(

@@ -347,3 +347,141 @@ def test_a_taught_pair_read_goes_through_the_masked_grown_context(registry):
     bound.evaluate(mask)
     assert seen and all(row == [True, False] for row in seen), "the read saw the MASKED units"
     assert ixn._g9_context is live, "the live grown context is put back after every read"
+
+
+# ---- a grown brain: every posed actor reads ONE population (port step 2d-i)
+@pytest.fixture
+def grown(registry):
+    """The registry's two problems on one population, joined as `Brain._g9_port_join` joins them.
+    Each unit is heard by its own problem alone, as every grown unit is today, and ii.xor is
+    solved and frozen."""
+    from snn_data_lake.readout.posed_problem import PosedActor
+
+    apart, births, _ = registry
+    first = apart["ii.xor"]
+    reservoir = first.reader.reservoir_of
+    second = PosedActor(apart["ii.twin"].factory, births, reservoir, first.population)
+    first.shared = True
+    first.grow_view()
+    people = first.population
+    people.scopes = {u: ("ii.xor",) if u < 2 else ("ii.twin",) for u in range(4)}
+    people.freeze("ii.xor", [0, 1])
+    first.reader.solved = first.reader.line_stamp()
+    return {"ii.xor": first, "ii.twin": second}, births
+
+
+def _staged(bound, *off):
+    mask = list(jms._full(bound.n))
+    for element in off:
+        mask[bound.domain.index(element)] = False
+    return bound.reader.refit(g.apply_mask(bound.factory, bound.domain, mask), bound._teach)
+
+
+def test_a_shared_population_lists_each_unit_once_as_separate_ones_did(registry, grown):
+    apart, births, _ = registry
+    actors, _ = grown
+    assert [len(a.units) for a in actors.values()] == [4, 4], "both actors read all four units"
+    # `apart`'s ii.twin never joined: its own segment is what the shared carrier must hold for it
+    alone, both = pb.carrier({"ii.twin": apart["ii.twin"]}), pb.carrier(actors)
+    assert [r["unit_id"] for r in both["units"]] == [0, 1, 2, 3]
+    assert both["units"][2:] == alone["units"]
+    assert [row[2:] for row in both["w_feed"]] == alone["w_feed"]
+    assert [a for a in both["attachments"] if a["target"] > 1] == alone["attachments"]
+    assert len(both["attachments"]) == 8
+    bound = pb.posed_bound(actors, "ii.xor", births)
+    assert {e[1] for e in bound.domain} == {0, 1}, "the other problem's units are never masked"
+
+
+def test_a_unit_that_no_posed_actor_owns_is_refused(grown):
+    actors, _ = grown
+    with pytest.raises(g.MaskRefused, match=r"units \[2, 3\] stand in the population"):
+        pb.carrier({"ii.xor": actors["ii.xor"]})
+
+
+def test_staged_actors_share_one_masked_population_and_the_brains_own_is_untouched(grown):
+    actors, births = grown
+    people = actors["ii.xor"].population
+
+    def state():
+        return copy.deepcopy([people.state(), {p: a.state_dict() for p, a in actors.items()}])
+
+    before = state()
+    bound = pb.posed_bound(actors, "ii.xor", births)
+    source = next(e[2] for e in bound.domain if e[:2] == ("return", 0))
+    staged = _staged(bound, ("unit", 1), ("return", 0, source))
+    xor, twin = staged["ii.xor"], staged["ii.twin"]
+    assert xor.population is twin.population is not people
+    assert [u.active for u in twin.units] == [True, False, True, True]
+    weight = {
+        (r["target"], r["source"]): w for r, w in zip(xor.port.rows, xor.port.weights, strict=True)
+    }
+    assert [k for k, w in weight.items() if w == 0.0 and k[0] != 1] == [(0, source)]
+    assert all(weight[k] != 0.0 for k in weight if k[0] > 1), "the other problem's returns stay"
+    bound.evaluate(jms._full(bound.n))
+    assert state() == before and people.judged is False
+    bound.check_reversible()
+
+
+def test_a_solved_problem_is_taught_on_its_copy_alone(grown):
+    from snn_data_lake.readout.posed_problem import PosedRefused
+
+    actors, births = grown
+    bound = pb.posed_bound(actors, "ii.xor", births)
+    staged = _staged(bound)
+    assert staged["ii.xor"].teaches == sum(map(len, bound._teach)) > 0
+    assert actors["ii.xor"].reader.solved is not None
+    with pytest.raises(PosedRefused, match="G9_SOLVED_FROZEN"):  # the brain's own still refuses
+        actors["ii.xor"]._effect(
+            {
+                "op": "teach",
+                "problem_id": "ii.xor",
+                "turns": [[t.text, t.role, t.label] for t in bound._teach[0][0]],
+                "shifted_label": None,
+                "neuron_mask": [True] * len(actors["ii.xor"].reader.learner.neurons),
+                "return_mask": [True] * 8,
+                "return_neutered": False,
+            },
+            event_id=f"{pb._EVENT_EPOCH}-0",
+        )
+
+
+def test_a_unit_without_a_scope_is_missed_by_every_reader_that_hears_it(grown):
+    """It stays its own problem's unit; the other problem's retention read meets the mask through
+    the one population. A unit with a scope reaches its own reader alone."""
+    actors, births = grown
+    people = actors["ii.xor"].population
+    turns = [(t.text, t.role, None) for t in pb.old_task_sets(actors, "ii.xor")._select[0][1]]
+
+    def heard(*off):
+        twin, got = _staged(pb.posed_bound(actors, "ii.xor", births), *off)["ii.twin"], []
+        from snn_data_lake.readout import part_d as cells
+
+        real = cells.pool_features
+        cells.pool_features = lambda pool, text, feed: (
+            got.append(feed),
+            real(pool, text, feed=feed),
+        )[1]
+        try:
+            pb._read(twin, [type("T", (), {"text": t, "role": r}) for t, r, _ in turns], 1)
+        finally:
+            cells.pool_features = real
+        return got
+
+    off = (("unit", 0), ("unit", 1))
+    assert heard() == heard(*off), "scoped to ii.xor: ii.twin never heard it"
+    people.scopes = {u: s for u, s in people.scopes.items() if u > 1}
+    assert heard() != heard(*off), "without a scope everybody hears it, so its loss is judged"
+
+
+def test_the_second_arm_masks_both_problems_units_on_a_shared_population(grown, monkeypatch):
+    from snn_data_lake.instruments import g6_legacy_adapters as la
+
+    actors, births = grown
+    ads, _ = _toy_adapters(la, ["Brain.brain._ixn"])
+    monkeypatch.setattr(la, "adapters_for", lambda b: ads)
+    bound = pb.eligible_judged_bound(_stub_brain(actors), "ii.xor", births, today="2026-12-05")
+    assert {e[1] for e in bound.domain if e[0] == "unit"} == {0, 1, 2, 3}
+    off = list(jms._full(bound.n))
+    off[bound.domain.index(("unit", 2))] = False
+    bound.evaluate(off)
+    bound.check_reversible()
