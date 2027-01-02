@@ -2327,6 +2327,9 @@ Unparks amendment 2026-10-06 (f)'s memory hook for the posed path, as test arms 
 - **What a pass may say.** Practice showed that shuffled labels do not remove the gain. Any result carries: "grown units with
   memory solve it; nothing here shows that growth picked them."
 
+*(2027-01-02, A+B: the autapse and dendritic cells left the memory units, and version 1 with them except `memory.alif.v1`.
+No cell reads a turn's role any more. See `docs/handoff/g3-memory-plan-0102/REMOVAL.md`.)*
+
 ### Addition 2026-12-28: memory units while solved problems are held (throwaway homes only)
 
 - **Silence.** One text cannot say whether a memory unit fires. The grower's check and the door's step new cells through every

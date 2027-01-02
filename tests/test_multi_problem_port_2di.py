@@ -278,6 +278,11 @@ def test_a_damaged_population_carrier_refuses_the_whole_port_by_name():
         assert actors == {} and set(refused) == {"ii.xor", "ii.twin"}
         assert all("population carrier refused" in e["reason"] for e in refused.values())
         assert brain._g9_population is None
+        brain._g9_actors, brain._g9_refused = actors, refused
+        again = brain._g9_carrier_map(actors)  # the next save holds every carrier as it was
+        assert {p: again[p] for p in carriers} == carriers and set(again) - set(carriers) == {
+            "~refused"
+        }
 
 
 def test_split_a_damaged_actor_is_refused_alone_and_its_units_stay_frozen(monkeypatch):

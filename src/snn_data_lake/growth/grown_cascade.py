@@ -29,7 +29,7 @@ import time
 from dataclasses import dataclass
 
 from snn_data_lake.growth.grown_code import GrownUnit, MemoryCell, column_latencies, latency
-from snn_data_lake.growth.neuron_zoo import MEMORY_KINDS
+from snn_data_lake.growth.neuron_zoo import MEMORY_KINDS, REMOVED_MEMORY_KINDS
 
 GRADIENT_CLAIM = {
     "fit_linked": (
@@ -102,6 +102,11 @@ def check_links(unit, by_id, *, snapshot=False):
         v = getattr(unit, name)
         if isinstance(v, bool) or not isinstance(v, int):
             raise ValueError(f"unit {uid}: {name} must be an int, got {v!r}")
+    if unit.cell in REMOVED_MEMORY_KINDS:
+        raise ValueError(
+            f"MEMORY_KIND_REMOVED: unit {uid}: the cell {unit.cell!r} was removed on 2027-01-02; "
+            "commit f9fccb6de of main still has it"
+        )
     if unit.cell:
         # the cell's own constants decide: another threshold, window, depth or chain would say otherwise
         stored = (len(unit.pre), unit.depth, unit.chain, unit.threshold, unit.window)

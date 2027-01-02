@@ -1453,24 +1453,19 @@ def candidate_stream_key(seed, problem_id, ordinal):
 MACHINE_ERRNO = (errno.ENOSPC, errno.EDQUOT, errno.ENOMEM)
 
 #: G3 memory units (docs/handoff/g3-memory-units-1228/DESIGN-1228.md, signed by A and B 2026-12-28): source name ->
-#: (the cell its units name, how the batch is chosen). "static" is today's stateless unit. "shuffled" scores
-#: against shuffled labels and "random" reads none; both are reported arms, never a null (its section 5).
-#: P3 DISPOSITION (2026-12-28): no live caller. Kept to 2027-04-30 (A+B, 2027-01-01): the counted run of 2026-12-29 passed and the next one,
-#: in the engine with a shuffled twin, needs them; by then in a signed run, or in a signed plan with a start date
-#: in it, or deleted.
+#: (the cell its units name, how the batch is chosen). "shuffled" scores against shuffled labels.
+#: P3 DISPOSITION: no live caller; owner: the memory units thread. v2 is alif, its shuffled twin and its cut partner
+#: at MEMORY_DRIVE_V2 (docs/handoff/g3-memory-plan-0102). Kept to 2027-06-30 (A+B, 2027-01-02: the counted run
+#: passed, RESULT-COUNT.md); a first use is named by 2027-03-31. v1 is kept to 2027-04-30 (A+B, 2027-01-01) and only
+#: for amendment (r), which names it (docs/handoff/mixed-kinds-0102).
 MEMORY_SOURCES = {
-    f"memory.{cell}{how and '.' + how}.v1": (cell, how)
-    for cell, hows in {
-        **dict.fromkeys(("alif", "autapse", "dendritic"), ("", "shuffled", "random")),
-        **dict.fromkeys(("lif", "autapse.cut", "dendritic.cut", "static"), ("",)),
-    }.items()
-    for how in hows
-} | {
-    # the memory plan of 2027-01-02 (docs/handoff/g3-memory-plan-0102, A+B): alif, its shuffled twin and its
-    # cut partner at MEMORY_DRIVE_V2. P3 DISPOSITION: no live caller; owner: the memory units thread. Kept to
-    # 2027-06-30 (A+B, 2027-01-02: the counted run passed, RESULT-COUNT.md); a first use is named by 2027-03-31.
-    f"memory.{cell}{how and '.' + how}.v2": (cell, how)
-    for cell, how in (("alif", ""), ("alif", "shuffled"), ("lif", ""))
+    f"memory.{cell}{how and '.' + how}.{version}": (cell, how)
+    for cell, how, version in (
+        ("alif", "", "v1"),
+        ("alif", "", "v2"),
+        ("alif", "shuffled", "v2"),
+        ("lif", "", "v2"),
+    )
 }
 #: a word drives a v1 unit to exactly its threshold, so any noise decides; a v2 unit gets a tenth more
 MEMORY_DRIVE_V2 = 1.1
@@ -1731,7 +1726,7 @@ def memory_batch(episodes, labels, seed, problem_id, ordinal, count, kind, n_out
     labels, `column_batch`'s. The
     `count` best are kept, ties in a seeded order; the last one is inhibitory. Returns (units, unit steps)."""
     from snn_data_lake.growth.candidate_lifecycle import contribution
-    from snn_data_lake.growth.grown_code import GrownUnit, MemoryCell, latency
+    from snn_data_lake.growth.grown_code import GrownUnit, MemoryCell
     from snn_data_lake.growth.neuron_zoo import MemoryCells
     from snn_data_lake.readout import inseparable_problem as ip
 
@@ -1744,37 +1739,26 @@ def memory_batch(episodes, labels, seed, problem_id, ordinal, count, kind, n_out
 
     def unit(chosen, uid, sign):
         on = [ip._bucket(w) for w in chosen]
-        if (
-            cell == "static"
-        ):  # as they stand in a turn that holds them all, else in one of their own
-            turn = (t for turns in episodes for t, _ in turns if set(chosen) <= set(t.split()))
-            return column_unit(on, ip.ranks(next(turn, " ".join(chosen))), uid, sign, n_out)
         w_in = tuple(drive * (i in on) for i in range(ip.N_IN))
         return GrownUnit(uid, w_in, 1.0, 1, sign, (0.0,) * n_out, True, (MemoryCell(cell),), 1, 1)
 
     evals = 0
-    if how != "random":
-        candidates = [unit(c, k, 1) for k, c in enumerate(sets)]
-        fired = [[] for _ in sets]
-        for turns in episodes:
-            if cell == "static":
-                ranks = ip.ranks(turns[-1][0])
-                spikes = {u.unit_id: latency(u, ranks, COLUMN_TAU) is not None for u in candidates}
-                evals += len(sets)
-            else:
-                cells = MemoryCells(candidates)
-                for text, role in turns:
-                    spikes = cells.step(text, role)
-                evals += len(sets) * len(turns)
-            for k, row in enumerate(fired):
-                row.append(float(spikes[k]))
-        y = list(labels)
-        if how == "shuffled":
-            y = random.Random(f"shuf:{key}").sample(y, len(y))
-        names = sorted(set(y))
-        residual = [[float(v == c) - y.count(c) / len(y) for c in names] for v in y]
-        score = [contribution(row, residual) for row in fired]
-        sets = [sets[k] for k in sorted(range(len(sets)), key=lambda k: -score[k])]
+    candidates = [unit(c, k, 1) for k, c in enumerate(sets)]
+    fired = [[] for _ in sets]
+    for turns in episodes:
+        cells = MemoryCells(candidates)
+        for text, role in turns:
+            spikes = cells.step(text, role)
+        evals += len(sets) * len(turns)
+        for k, row in enumerate(fired):
+            row.append(float(spikes[k]))
+    y = list(labels)
+    if how == "shuffled":
+        y = random.Random(f"shuf:{key}").sample(y, len(y))
+    names = sorted(set(y))
+    residual = [[float(v == c) - y.count(c) / len(y) for c in names] for v in y]
+    score = [contribution(row, residual) for row in fired]
+    sets = [sets[k] for k in sorted(range(len(sets)), key=lambda k: -score[k])]
     return [
         unit(c, first_id + k, 1 if k < count - 1 else -1) for k, c in enumerate(sets[:count])
     ], evals
