@@ -12,6 +12,7 @@ import pytest
 from test_g9_posed_actor import _bind, _episode, _read_source, _teach
 from test_r2_replay_hydration import _close_for_restart, _private_brain, _restart, _semantic
 
+from snn_data_lake.engine.learner_records import chat_snapshot
 from snn_data_lake.readout import posed_problem
 from snn_data_lake.readout.posed_problem import PosedRefused, bracket_scan
 
@@ -262,13 +263,13 @@ def test_a_failed_live_lesson_puts_the_whole_chat_learner_back(monkeypatch, when
         _, _, actor = _bind(brain)
         _teach(brain, actor)
         chat = brain.brain._ixn
-        before, publish, moved = json.dumps(chat._snapshot()), brain._g9_publish_context, []
+        before, publish, moved = json.dumps(chat_snapshot(chat)), brain._g9_publish_context, []
         assert '"ii.xor"' in before
 
         def fail(*a, **kw):
             if when == "after the publish":
                 publish(*a, **kw)
-                moved.append(json.dumps(chat._snapshot()) != before)
+                moved.append(json.dumps(chat_snapshot(chat)) != before)
             chat.neurons[0].w[0] += 1.0
             raise RuntimeError("constructed op failure")
 
@@ -279,7 +280,7 @@ def test_a_failed_live_lesson_puts_the_whole_chat_learner_back(monkeypatch, when
         with pytest.raises(RuntimeError, match="constructed op failure"):
             _teach(brain, brain._g9_actors["ii.xor"])
         assert all(moved) and len(moved) == (when == "after the publish")
-        assert json.dumps(chat._snapshot()) == before
+        assert json.dumps(chat_snapshot(chat)) == before
 
 
 def test_a_failed_commit_closes_the_latch_before_it_puts_the_chat_learner_back(monkeypatch):

@@ -120,6 +120,7 @@ def test_a_restart_gets_the_plan_back_and_an_old_file_still_opens(monkeypatch):
         _grown(b)
         _teach(b)
         before, plan = look(b), b._g9_actors["c1d"].factory["engine_binding"]["schedule"]
+        plan = json.loads(json.dumps(plan))  # a plain list: `_encode_state` refuses a bound one
         with monkeypatch.context() as older:
             older.setattr(learner_records, "pack_plans", lambda carriers: None)
             assert b._flush_interaction_learner()

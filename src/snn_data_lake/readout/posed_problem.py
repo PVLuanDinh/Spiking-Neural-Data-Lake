@@ -1336,20 +1336,35 @@ def correct_teacher(teacher):
     )
 
 
+def plan_by_digest(holder):
+    """`holder` (a bind value or a saved state) for hashing: its lesson plan by its own digest, in a tuple, which
+    no such value holds elsewhere. A plan that can still be edited stays in full."""
+    from snn_data_lake.engine.learner_records import LessonPlan
+
+    factory = holder.get("factory")
+    bound = factory.get("engine_binding") if type(factory) is dict else None
+    plan = bound.get("schedule") if type(bound) is dict else None
+    if type(plan) is not LessonPlan:
+        return holder
+    slim = {**bound, "schedule": ("plan", plan.digest)}
+    return {**holder, "factory": {**factory, "engine_binding": slim}}
+
+
 _BOUND = {}  # `_bind_checked`: sha256 of each bind value that passed, the last 256
 
 
 def _bind_checked(value):
     """`posed_source` for a bind value, once for equal contents. Every trial and every admission copies
     every actor of the brain, and the bind check writes the whole factory out as text for each copy. The
-    contents are hashed at every call, so a factory edited in place is checked again. The check rests on
+    contents are hashed at every call, the lesson plan by the digest it carries (nothing can edit it), so a
+    factory edited in place is checked again. The check rests on
     the contents and on tables fixed in a process, but for one: `teach_cap` is held against the
     problem's lessons as they are now, and a picker that narrows them (`Picker._narrow`) lowers it. A
     copy made after that is not refused for its old cap. The door reads every bind row in full, and a
     new process starts with nothing kept (reviewer D, 2026-12-29)."""
     try:
         # version 2: no references, so equal contents give equal bytes (an int, a float and a bool differ)
-        seen = hashlib.sha256(marshal.dumps(value, 2)).digest()
+        seen = hashlib.sha256(marshal.dumps(plan_by_digest(value), 2)).digest()
     except ValueError:  # not plain values
         seen = None
     if seen is None or seen not in _BOUND:
@@ -2336,16 +2351,16 @@ def check_engine_binding(config):
         "complete engine binding carrier",
     )
     _need(
-        type(config["schedule"]) is list
+        isinstance(config["schedule"], list)
         and config["schedule"]
         and all(
-            type(epoch) is list
+            isinstance(epoch, list)
             and epoch
             and all(
-                type(episode) is list
+                isinstance(episode, list)
                 and episode
                 and all(
-                    type(t) is list
+                    isinstance(t, list)
                     and len(t) == 3
                     and type(t[0]) is str
                     and t[1] in {"context", "probe"}
@@ -2725,7 +2740,7 @@ def bound_round(factory):
 
     schedule = (factory.get("engine_binding") or {}).get("schedule")
     kept = (factory.get("composite") or {}).get("lessons")  # a group's own
-    if not kept and type(schedule) is not list:
+    if not kept and not isinstance(schedule, list):
         return None
     return [[Turn(*turn) for turn in ep] for ep in kept or schedule[0]]
 

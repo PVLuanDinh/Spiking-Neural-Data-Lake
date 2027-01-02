@@ -5,6 +5,7 @@ start left six copies of 411,201 lists for three problems."""
 
 import copy
 import json
+import pickle
 
 import pytest
 from test_curiosity_pick import ONE, SEED, TWO, small  # noqa: F401
@@ -15,9 +16,9 @@ from test_r2_replay_hydration import _close_for_restart
 from test_relearn_posed import _plant
 
 from snn_data_lake.engine.brain import Brain
-from snn_data_lake.engine.learner_records import encode_carriers, share_plan
+from snn_data_lake.engine.learner_records import chat_snapshot, encode_carriers, share_plan
 from snn_data_lake.instruments import shared_home as sh
-from snn_data_lake.readout.interaction_learning import _encode_state
+from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner, _encode_state
 from snn_data_lake.substrate import home
 
 KINDS = [
@@ -62,6 +63,42 @@ def test_what_holds_no_plan_is_left_alone(factory):
         assert encode_carriers(carriers) == _encode_state(carriers)
 
 
+def test_a_bound_plan_refuses_every_edit_and_names_its_content():
+    one, two = _factory(), _factory()
+    plain = copy.deepcopy(one["engine_binding"]["schedule"])
+    share_plan(one), share_plan(two)
+    plan = one["engine_binding"]["schedule"]
+    for part in (plan, plan[0], plan[0][0], plan[0][0][0]):
+        for edit in (
+            lambda x: x.append(1),
+            lambda x: x.extend([1]),
+            lambda x: x.insert(0, 1),
+            lambda x: x.remove(x[0]),
+            lambda x: x.pop(),
+            lambda x: x.clear(),
+            lambda x: x.sort(key=repr),
+            lambda x: x.reverse(),
+            lambda x: x.__setitem__(0, 1),
+            lambda x: x.__setitem__(slice(0, 1), []),
+            lambda x: x.__delitem__(0),
+            lambda x: x.__iadd__([1]),
+            lambda x: x.__imul__(2),
+        ):
+            with pytest.raises(TypeError, match="never edited"):
+                edit(part)
+        assert copy.deepcopy(part) is part and copy.copy(part) is part
+    with pytest.raises(TypeError, match="never edited"):
+        plan.digest = "0" * 64
+    assert plan == plain and plan.digest == two["engine_binding"]["schedule"].digest
+    share_plan(one)
+    assert one["engine_binding"]["schedule"] is plan  # not made again
+    for kind in KINDS[1:]:  # 1, 1.0 and True are equal, their digests are not
+        other = _factory()
+        other["engine_binding"]["schedule"][0][0] = copy.deepcopy(kind)
+        share_plan(other)
+        assert other["engine_binding"]["schedule"].digest != plan.digest
+
+
 @pytest.mark.parametrize("shared", [False, True])
 def test_the_saved_text_of_the_carriers_is_the_same_to_the_byte(shared):
     carriers = {
@@ -69,13 +106,34 @@ def test_the_saved_text_of_the_carriers_is_the_same_to_the_byte(shared):
         "b": None,
         "c": {"factory": _factory(3)},
     }
+    plain = json.dumps(_encode_state(carriers))
     if shared:
         for c in ("a", "c"):
             share_plan(carriers[c]["factory"])
     was = copy.deepcopy(carriers)
     got = encode_carriers(carriers)
-    assert json.dumps(got) == json.dumps(_encode_state(carriers))  # the order of the keys too
+    assert json.dumps(got) == plain  # the order of the keys too
     assert repr(carriers) == repr(was)
+
+
+def test_a_plan_is_pickled_as_the_plain_list():
+    factory = _factory()
+    share_plan(factory)
+    plan = pickle.loads(pickle.dumps(factory))["engine_binding"]["schedule"]
+    assert type(plan) is list and repr(plan) == repr(_factory()["engine_binding"]["schedule"])
+
+
+def test_the_chat_learner_is_written_out_as_before_with_a_bound_plan_in_it():
+    chat = SpikingInteractionLearner(["A", "B"], 4)
+    chat._g9_carriers = {"a": {"factory": _factory(), "clock": 1.5}, "b": None}
+    was = json.dumps(chat._snapshot())  # the plans can still be edited: the learner's own way
+    assert json.dumps(chat_snapshot(chat)) == was
+    share_plan(chat._g9_carriers["a"]["factory"])
+    held = chat._g9_carriers
+    with pytest.raises(ValueError, match="unsupported checkpoint value"):  # never left out unsaid
+        chat.state_dict()
+    assert json.dumps(chat_snapshot(chat)) == was and chat._g9_carriers is held
+    assert json.dumps(chat_snapshot(chat)["state"]) == json.dumps(json.loads(was)["state"])
 
 
 def test_a_bad_number_in_a_plan_is_still_refused():

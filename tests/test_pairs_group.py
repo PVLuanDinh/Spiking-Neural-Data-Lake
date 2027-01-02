@@ -22,6 +22,7 @@ from test_two_answers import RULES, ask, learned, teach, texts
 from test_web_records import BORN, HEIGHT
 from test_web_think import RULE, SENTENCE, WEB, fact, teach_at_the_door, teach_stated, think
 
+from snn_data_lake.engine.learner_records import chat_snapshot
 from snn_data_lake.gates.unit_label_gate import AdmissionTicket, UnitLabelRefused
 from snn_data_lake.growth import growth_loop, pairs_group
 from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, LedgerError
@@ -106,7 +107,7 @@ def whole(brain):
         "population": None if population is None else population.state(),
         "actors": {pid: actor.state_dict() for pid, actor in brain._g9_actors.items()},
         "frozen": {pid: actor.population.state() for pid, actor in brain._g9_actors.items()},
-        "chat": brain.brain._ixn._snapshot(),
+        "chat": chat_snapshot(brain.brain._ixn),
         "counts": brain._g9_port_counts,
         "percepts": brain._r2_pseq,
     }

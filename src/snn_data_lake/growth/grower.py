@@ -1111,7 +1111,7 @@ def _held_lessons_refusal(ledger, owner, problem, growth_fix, held):
     for pid in held or {}:
         factory = owner._g9_actors[pid].factory
         bound = (factory.get("engine_binding") or {}).get("schedule")
-        lessons = type(bound) is list and [
+        lessons = isinstance(bound, list) and [
             [[[t.text, t.role, t.label] for t in episode] for episode in epoch]
             for epoch in growth_problem(pid).teach_epochs(factory["seed"], len(bound))
         ]

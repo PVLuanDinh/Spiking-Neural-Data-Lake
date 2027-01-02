@@ -9669,7 +9669,7 @@ class Brain:
 
     def _relearn_keep(self, problem_id, carrier):
         """The refused carrier, as it stands, as its own lake record, read back. Returns its sha256."""
-        from snn_data_lake.readout.interaction_learning import _encode_state
+        from snn_data_lake.engine.learner_records import encode_carriers
         from snn_data_lake.readout.posed_problem import _need
         from snn_data_lake.substrate.home import load_state, save_state
 
@@ -9679,7 +9679,7 @@ class Brain:
         def sha(tree):
             return hashlib.sha256(json.dumps(tree, sort_keys=True).encode()).hexdigest()
 
-        tree = _encode_state(carrier)
+        tree = encode_carriers({problem_id: carrier})["items"][problem_id]
         name = f"posed_replaced.{problem_id}.{sha(tree)}.json"
         save_state(name, tree)  # False when this very record is there already
         _need(
@@ -11545,9 +11545,9 @@ class Brain:
     def _g9_slice_digest(self, actors, population, ids=None):
         """sha256 of the slice as sorted JSON. With `ids` (the ops' event ids, in order) they are renamed
         by op ordinal (`_g9_renamed_state`). A trial asks five times and most of the slice stands still,
-        so each part's text is kept, packed, for its last two contents, known by `_g9_sha`. A plan edited
-        in place is not seen here: the chat learner's states hold the same plans, and a trial reads
-        those in full (`_g9_chat_edited`)."""
+        so each part's text is kept, packed, for its last two contents, known by `_g9_sha`. Projections
+        edited in place are not seen here: the chat learner's states hold the same ones, and a trial
+        reads those in full (`_g9_chat_edited`)."""
         from functools import partial
 
         from snn_data_lake.growth.grown_code import once_for
@@ -11597,9 +11597,12 @@ class Brain:
         return hashlib.sha256(blob).hexdigest()
 
     def _g9_slim(self, carrier, now):
-        """A posed carrier with its bound schedule and projections as digests, each taken once for each
-        object: nothing edits them after the bind (`PosedActor._factory_copy`). `now` takes the digests
-        used: {id: (the object, its digest)}."""
+        """A posed carrier with its bound schedule and projections as digests: the schedule's own, and the
+        projections' taken once for each object: nothing edits them after the bind
+        (`PosedActor._factory_copy`). `now` takes the digests used: {id: (the object, its digest)}."""
+        from snn_data_lake.readout.posed_problem import plan_by_digest
+
+        carrier = plan_by_digest(carrier)
         fixed = self.__dict__.setdefault("_g9_fixed_digests", {})
         bound = (carrier.get("factory") or {}).get("engine_binding")
         if type(bound) is not dict:
@@ -11607,7 +11610,7 @@ class Brain:
         slim = dict(bound)
         for name in ("schedule", "projections"):
             part = bound.get(name)
-            if type(part) not in (list, tuple, dict):
+            if type(part) not in (list, dict):
                 continue
             # holds the object, so its id is not given out again
             now[id(part)] = fixed.get(id(part)) or (part, self._g9_sha(part))
@@ -11634,7 +11637,15 @@ class Brain:
         none can be given out again, the digest of each one's whole contents, and the kinds of op after
         which they were read."""
         held = dict(self.brain._ixn._g9_carriers or {})
-        return {"held": held, "was": {p: self._g9_sha(s) for p, s in held.items()}, "ops": set()}
+        return {"held": held, "was": self._g9_contents(held), "ops": set()}
+
+    def _g9_contents(self, held):
+        """{problem: the digest of its saved state's whole contents, its lesson plan by the plan's own}."""
+        from snn_data_lake.readout.posed_problem import plan_by_digest
+
+        return {
+            p: self._g9_sha(plan_by_digest(s) if type(s) is dict else s) for p, s in held.items()
+        }
 
     def _g9_chat_replaced(self, held):
         """Whether the chat learner holds other saved states than these objects. A chat lesson, a publish
@@ -11644,7 +11655,7 @@ class Brain:
 
     def _g9_chat_edited(self, chat):
         """Whether the contents of a saved state that a trial's reference holds have changed."""
-        return any(self._g9_sha(s) != chat["was"][p] for p, s in chat["held"].items())
+        return self._g9_contents(chat["held"]) != chat["was"]
 
     def _g9_trial_void(self, why):
         from snn_data_lake.readout.posed_problem import PosedRefused
@@ -11714,7 +11725,7 @@ class Brain:
             moved = self._g9_marked_groups_moved(pids, {})
             _need(moved is None, moved)  # broken before the trial: no try is spent on it
             actors, population = self._g9_copy_slice(pids)
-            self._g9_fixed_digests = {}  # a plan edited since the last trial is read again
+            self._g9_fixed_digests = {}  # projections edited since the last trial are read again
             committed = {p: self._g9_actors[p] for p in pids}
             self._g9_trial = {
                 "problem_id": problem_id,

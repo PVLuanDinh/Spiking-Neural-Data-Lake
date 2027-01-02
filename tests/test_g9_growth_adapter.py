@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 import test_module_home_isolation
 
+from snn_data_lake.engine.learner_records import chat_snapshot
 from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
 
 SEED = 9900
@@ -214,11 +215,11 @@ def test_retention_consumer_restores_complete_state_and_forbids_early_or_repeat_
         old_adapter.attempt(1)
         adapter = _bind(brain)
         old = brain._g9_actors["ii.twin"]
-        before, chat = old.state_dict(), brain.brain._ixn._snapshot()
+        before, chat = old.state_dict(), chat_snapshot(brain.brain._ixn)
         lake = Path(home.knowledge_path()).read_bytes()
         selected = adapter.read_retention("ii.twin")
         assert selected and old.state_dict() == before
-        assert brain.brain._ixn._snapshot() == chat
+        assert chat_snapshot(brain.brain._ixn) == chat
         assert Path(home.knowledge_path()).read_bytes() == lake
         real_read = adapter._retention_read
 
@@ -231,7 +232,7 @@ def test_retention_consumer_restores_complete_state_and_forbids_early_or_repeat_
             with pytest.raises(RuntimeError, match="retention interruption"):
                 adapter.read_retention("ii.twin")
         assert old.state_dict() == before
-        assert brain.brain._ixn._snapshot() == chat
+        assert chat_snapshot(brain.brain._ixn) == chat
         assert Path(home.knowledge_path()).read_bytes() == lake
         meter = Meter(object())
         with pytest.raises(SelectionLeak, match="before the winner"):
