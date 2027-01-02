@@ -1,0 +1,54 @@
+# The counted run: does a brain grow the memory neurons that it needs? (r1, 2027-01-02, for A and B)
+Opened by RESULT-SECOND.md (signed by A and B). Nothing has run on a fresh seed, and no seed is claimed. Terms of PLAN-MEMORY.md section 4, with one kind, alif.
+
+## What runs
+- **Problem:** `i.S1C0.mixed` (MIXED and NEW WORDS). One cue word, 16 to 64 of 24 filler words, a question. No noise.
+- **Per seed, in one whole Brain in a throwaway home:** 480 lessons without units, then the exam: 32 texts of its own. A failed exam opens growth. Then one batch of nine units, the reader starts over, and the next 480 lessons.
+- **Four arms on each seed,** all from that same Brain: `memory.alif.v2`; `memory.alif.shuffled.v2`, its shuffled twin, grown through the engine's own path; `memory.lif.v2`, its cut partner at the same drive; no units.
+- **Judged, learning off:** 64 questions with the lessons' filler words and 64 that also hold 12 new ones. Solved = at most 6 of 64 wrong in both halves.
+
+## Pass mark (28 seeds)
+1. alif solves at least 23 of 28, and its mean is at least 0.90 in both halves.
+2. Its shuffled twin solves at most 14 of 28.
+3. alif beats the twin, the partner and no units: exact one-sided sign test on solved seeds, p below 0.05 each, all three needed.
+
+| Outcome | What is said and done |
+|---|---|
+| all three hold | "Grown alif units hold one word over 16 to 64 turns without noise, and growth picked them, for this problem." The slow quarter, the autapse and the dendritic kind go, by 2027-04-30 at the latest, with the lines that RESULT-SECOND.md keeps for them |
+| 1 fails, or alif isn't better than its partner or no units | alif goes by 2027-04-30 |
+| only the twin spoils it | "It holds a word; nothing shows that the answers picked it." A and B decide on alif by 2027-04-30 |
+
+A seed that passes its first exam grew nothing. It counts the same for every arm and is named. Chances: if alif truly solves 95% of seeds, 1's count holds with 0.998 (0.945 at 90%, 0.765 at 85%). If the twin truly solves 30%, it stays at 14 or under with 0.992 (0.57 at 50%).
+In the second look alif solved 48 of 48 at 480 lessons and the twin 0.
+
+## Growth gate, budget and tries (B's point 3), the same for every seed and printed per seed
+- **Gate:** a failed exam, and nothing else. The exam is passed only with 32 of 32. The engine's own diagnosis is off (`diagnosis=False`), as on December 29.
+- **Budget:** 52 units, drawn once. One batch of nine is used, then the run stops growth by itself. So 43 units stay unused, and no seed gets a second batch.
+- **Tries:** two exams, one before and one after growth. The search is over every set of one to three of the 30 words in the first 64 lessons, 4,525 sets, each run over those 64 lessons (11.5 to 12.7 million unit steps on the trial seeds).
+  The twin searches the same sets with the answers shuffled. The nine best are kept.
+- So a pass says that the engine, on its own failure, searches and grows the right units. That this search finds the cue word was already seen twice on used seeds.
+
+## Checked before the freeze, on used seeds 9900 and 9901 (`equal.py.txt`)
+- In a whole Brain, all three grown arms have the same nine units as look2nd, the same units fire at each of the 128 questions, and the 128 answers are the same. No units: the same answers after the first and after the second 480 lessons.
+- The built cells fire as look2nd's at 1.1 on every turn of 16 texts per arm.
+- The twin grown in a copy of the Brain equals a twin grown in a Brain from nothing: units, reader weights and answers (9900).
+- The whole program run twice on both seeds gives the same rows to the bit, times aside.
+- The reader passes 11 planted cases. The start script was tried with a stand-in program: a seed stopped from outside, a seed that failed, a tree that isn't clean, no claim.
+
+## Said with any result
+- It holds **one word over 16 to 64 turns without noise.** The noise row is a look on used seeds, and with noise on alif's raised threshold only 9 of 48 solved it. Whoever adds such noise to the engine must measure alif again.
+- A plain count over the 64 lessons names the cue words too, and a program that stores one word solves this problem.
+- The search misses an odd number of three cues, which of two words came first, and the first of several cues. At "two, xor" alif solved 19 of 48.
+- Texts from rest, made-up sentences. Nothing live: a pass turns nothing on. `memory.alif.v1`, the unit of December 29, stays beside v2 and can be rebuilt.
+
+## Cost and order
+- **Cost: about 4.3 core-hours** (546 and 553 CPU seconds a seed on 9901 and 9900, 28 seeds), about 1.2 hours on four cores. Nothing new starts once 7.5 are used, so it ends below 9.
+- **Seeds, not claimed: 9630-9644 and 9665-9677, in this order.** Searched today on all 575 branch heads (18,039 text files): no run, plan or test names them as a seed of a brain. What names them: RIW's first plan (9610-9699, never started), a board hold for the 20-brain test
+  (9610-9679; it used 9610-9629 and holds 9645-9664, which I leave alone), a refused proposal (9640-9647), and one test that uses 9640 as a wrong number. The keeper checks the board and the PC.
+  Curiosity, sleep and replay draw from a seed plus 1 to 13. This run never ticks, sleeps or replays, so the neighbours 9645-9657 and 9678-9690 aren't touched.
+- **Order:** E (12:53Z) and F (12:43Z) have confirmed the source at 4e9f959f9; A and B sign this; the coordinator gets cost and seeds; the keeper claims; a commit adds only `CLAIMED`; then `run.sh.txt` starts. Start by 2027-02-15, read by 2027-03-15, last day 2027-04-30.
+- **Stops:** as on December 29. Stopped from outside = again from nothing, and the rows it had must come out the same. Failed by the program's own error = not started again, to A and B without scores. Nothing is read before `DONE`, and it is read once.
+
+## Pins
+run c2f4e35ad796, start script 1fbf06aff11a, reader ef52365b3546, equal 5f5575732d2d. `run.sh.txt` needs PY = the Python to use. run.py.txt takes its Brain, pose and copies from docs/handoff/g3-memory-units-1228/run.py.txt and refuses another sha of it. Source 4e9f959f9 (main f9fccb6de plus PR 370).
+If source under `src/` changes before the start, `equal.py.txt` runs again on the new commit first.
