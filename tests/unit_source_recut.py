@@ -448,7 +448,7 @@ def admit(brain, ledger, cand, col):
 
     from snn_data_lake.growth import growth_loop as gl
     from snn_data_lake.growth.growth_loop import make_admission
-    from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+    from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
     from snn_data_lake.readout.posed_problem import PosedRefused, unit_rows
 
     actor = brain._g9_actors[P]
@@ -456,7 +456,7 @@ def admit(brain, ledger, cand, col):
     admission = make_admission(
         site=(0.5 / 14, 1.5 / 4),
         centre_um=(0.0, 0.0),
-        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        density_per_mm2=DENSITY_ASSUMED_PER_MM2,
         seed=9000,
     )
     batch = ledger.next_batch_id()

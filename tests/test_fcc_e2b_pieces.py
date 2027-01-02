@@ -29,7 +29,7 @@ from pathlib import Path
 import pytest
 
 from snn_data_lake.growth import growth_loop
-from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
 
 SEED = 9900
 
@@ -112,7 +112,7 @@ def _batch(brain, adapter, *, birth=True):
     admission = make_admission(
         site=(0.5 / 14, 1.5 / 4),
         centre_um=(0.0, 0.0),
-        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        density_per_mm2=DENSITY_ASSUMED_PER_MM2,
         seed=SEED,
     )
     rows, ticket = admission(
@@ -188,7 +188,7 @@ def test_the_loop_grows_trace_trained_candidates_through_the_bound_adapter():
             admission=make_admission(
                 site=(0.5 / 14, 1.5 / 4),
                 centre_um=(0.0, 0.0),
-                density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+                density_per_mm2=DENSITY_ASSUMED_PER_MM2,
                 seed=SEED,
             ),
             resolve_problem=lambda p: p == adapter.problem.id,

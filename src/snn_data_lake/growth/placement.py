@@ -458,12 +458,9 @@ DENSITY_ASSUMED_SOURCE = (
     "assumed, not measured: Pakkenberg & Gundersen 1997 neocortical neurons (21e9, sex midpoint) / "
     "Van Essen et al. 2012 midthickness area (2 x 973 cm^2); A+B 2026-12-05; range 0.8-1.2e5 (report only)"
 )
-#: DEPRECATED, TESTS ONLY (A+B 2026-12-05): the retired fixture's NAME, kept so about 30 test importers merge
-#: cleanly; no src file may use it (red: tests/test_one_grower_admission.py). DATED REMOVAL LINE: removed by a
-#: rename of the test importers by the G4 thread, with the end of label_percept's provisional row, 2027-02-28
-#: (prose; A+B 2026-12-31). If open PRs still stand in the way then, this line goes and the name stays for tests.
+#: the old name, for one file only: the frozen driver tests/alpha_retention_port.py, whose bytes
+#: tests/test_unit_source_row.py holds to its recorded commit. No src file may use it (red: test_one_grower_admission.py)
 DENSITY_FIXTURE_PER_MM2 = DENSITY_ASSUMED_PER_MM2
-DENSITY_FIXTURE_SOURCE = DENSITY_ASSUMED_SOURCE
 
 
 # distinct-from: growth/neurogenesis_engine.py -- its `placement` property RETURNS the stored
