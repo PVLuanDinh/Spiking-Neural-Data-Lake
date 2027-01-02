@@ -406,10 +406,7 @@ GROWN_SEGMENTS = {
         "snn_data_lake/growth/ng_snn.py",
         "NGSNN.W rows, adopted by NeurogenesisSelfImprove._refit through the one grower's admission",
         "G3/T111",
-        (
-            "snn_data_lake/growth/grower.py::label_percept",
-            "snn_data_lake/growth/grower.py::migrate_legacy_percept",
-        ),
+        ("snn_data_lake/growth/grower.py::migrate_legacy_percept",),
         # one-grower T3: the percept admission spends its ticket first, then journals and installs
         "snn_data_lake/growth/grower.py::admit_percept",
     ),
@@ -461,18 +458,6 @@ CANDIDATE_COMPUTATION = {
 
 #: Dated, shrink-only debt (record r2/r3): owner, what it is, the date past which the gate reds.
 KNOWN_PROVISIONAL = {
-    "snn_data_lake/growth/grower.py::label_percept": (
-        "G4 thread",
-        "percept units are placed at the G7 D6 FIXTURE site at the ADOPTED density (2026-12-05, "
-        "placement.DENSITY_ASSUMED_PER_MM2, assumed, not measured; G4 Part B ended REFUSED), marked "
-        "in every birth row; still provisional: the site and centre, and no reader of their map "
-        "position or region is allowed until the owner's yes to a live read. The density trigger "
-        "of the 2026-12-05 dated line FIRED, so no runtime growth stop applies. Re-dated 2026-12-31 "
-        "(A+B), second and LAST move, decided with G4 T2's parking row; if that is moved or undecided "
-        "on this date, the site becomes a convention without meaning and this row goes "
-        "(g4-partb/PERCEPT-PLACEMENT-DATE-1231.md)",
-        "2027-02-28",
-    ),
     "snn_data_lake/growth/grower.py::migrate_legacy_percept": (
         "one-grower T2",
         "the one-time migration of pre-ledger percept growth (owner's go + lake backup first); "

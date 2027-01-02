@@ -51,8 +51,12 @@ G0, G1, G2, G4, G7 and G8 are ticked. G1, G2 and G4 still have parts parked or o
 | 2027-01-31 | batch 32 on `main`. From February 1 four places turn every battery red without it: `unit_label_gate` (two rows), `test_import_manifest_posed_counts`, `test_grown_output_band` and the newborn-window row of `sample_size_gate` |
 | 2027-01-31 | T147 (G10 rung C reader; owner: the G10 thread) and the live retire in `brain.py` (owner: the G3 thread). These dates turn nothing red |
 | 2027-02-15 | From February 16 these turn every battery red, and batch 32 touches none of them: `D4-A22-DRAFT.md` (owner: the Phase B thread) and `g4-part-d-amendment-DRAFT-1205.md` (owner: the G4 thread) in `sample_size_gate`, and the expiry in `test_ngsnn_eps_stop_many_classes.py` (owner: the one-grower thread; no second move), which guards the stop repair that the living brain needs before it can grow |
-| 2027-02-28 | G6's owed sleep measure; G4's T2 on H01 and G5's relational readouts come up again. Many more parts must be used by then or removed: search the source for the date |
+| 2027-02-28 | G6's owed sleep measure; G5's relational readouts come up again. Many more parts must be used by then or removed: search the source for the date |
 | 2027-03-31 | the saved-growth migration row (moved there by PR 329, in batch 32) |
+
+No date: G4's T2 on H01 and Part D are closed as "not answerable on this engine", neither passed nor failed (reviewers A
+and B, 2027-01-02). The first thread that plans a brain with about 40 problems or 4,000 grown units, or a placement rule
+with a use of its own, asks A and B about G4's T2 again.
 
 ## Reading the old plan
 
