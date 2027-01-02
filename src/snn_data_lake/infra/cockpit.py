@@ -110,7 +110,7 @@ class Acts:
        tripped clears on HOME from anyone, and the daemon's NORD_ESTOP_SELF_CLEAR applies HOME on
        its own. So the pump applies the earliest queued EMERGENCY_STOP first, DROPS every entry
        queued before it, folds later stops in as no-ops, and, when a stop it has seen clears,
-       DROPS everything still queued (submitted while stopped). A dropped entry never reaches
+       DROPS everything still queued but a stop. A dropped entry never reaches
        `apply_observed`, and its ticket says why. The pump sees every stop because the daemon
        pumps every tick and a self-clear needs a later tick than the stop it clears.
     """
@@ -175,7 +175,7 @@ class Acts:
             return self._epoch
 
     def observe(self, brain):
-        """Track the arm's latch on the tick thread; at a clear, drop everything still queued.
+        """Track the arm's latch on the tick thread; at a clear, drop everything still queued but a stop.
 
         The daemon calls this right after `b.tick()` and before the chat turn (r1.2), so a stop the
         tick set is seen even when the chat turn clears it in the same tick."""
@@ -190,7 +190,9 @@ class Acts:
         self._in_stop = False
         with self._lock:
             self._epoch += 1
-            stale, self._q = list(self._q), collections.deque()
+            # never a stop: it may have been pressed after this clear, and a stop too many is the safe side
+            stale = [e for e in self._q if e[1] != "EMERGENCY_STOP"]
+            self._q = collections.deque(e for e in self._q if e[1] == "EMERGENCY_STOP")
         for t, c in stale:
             self._record(
                 t,

@@ -330,3 +330,37 @@ def test_r14_apply_observed_callers_are_pinned():
         f"apply_observed callers changed: {sorted(found ^ _APPLY_OBSERVED_CALLERS)} -- re-argue "
         "that Turns._respond_without_motion's swap is single-threaded before updating this pin"
     )
+
+
+@pytest.mark.parametrize("way", ["during a chat HOME", "slow teaching after a self-clear"])
+def test_a_stop_pressed_after_a_clear_is_never_dropped(brain, way):
+    """A clear that no pump made is seen only at the next pump. A stop pressed in between is newer
+    than the clear, and dropping it would leave the arm free. Queued motion is still dropped."""
+    from snn_data_lake.engine.learn_daemon import _pump_cockpit, _stops_while
+    from snn_data_lake.infra.cockpit import Turns
+
+    acts = Acts()
+    arm = brain.brain.arm.arm
+    if way == "during a chat HOME":
+        acts.submit("EMERGENCY_STOP")
+        _pump_cockpit(brain, Turns(acts), acts)
+        turns, real = Turns(acts), brain.respond
+
+        def respond(text, **kw):
+            out = real(text, **kw)
+            assert not arm.stopped
+            pressed.extend([acts.submit(MOVE_A)[0], acts.submit("EMERGENCY_STOP")[0]])
+            return out
+
+        pressed, brain.respond = [], respond
+        turns.submit("home")
+        _pump_cockpit(brain, turns, acts)
+    else:
+        arm.apply("EMERGENCY_STOP")  # a reflex trip
+        _pump_cockpit(brain, _Quiet(), acts)
+        _self_clear(brain)  # the next tick's self-clear; the same tick starts slow teaching
+        pressed = [acts.submit(MOVE_A)[0], acts.submit("EMERGENCY_STOP")[0]]
+        looks = iter([True, True, False])
+        _stops_while(brain, Turns(acts), acts, lambda seconds: next(looks))
+    assert arm.stopped and arm.latch_source == "operator", acts.result(pressed[1])
+    assert not acts.result(pressed[0])["applied"] and acts.result(pressed[1])["applied"]
