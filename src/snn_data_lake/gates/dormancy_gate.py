@@ -272,22 +272,25 @@ EXEMPT = {
         "wire",
         "Curiosity's picker (curiosity-pick-DESIGN-1228-r3.md, signed by A and B 2026-12-28): which unsolved problem of a "
         "list night practice teaches next, after the web questions that are due. Off by default, throwaway homes only; its one caller, shared_home.night_practice, "
-        "is itself never reached from a live root. Consumers: tests/test_curiosity_pick.py and run_selfchecks. Goes by "
-        "2027-02-28 unless a list run uses it.",
+        "is itself never reached from a live root. Consumers: tests/test_curiosity_pick.py and run_selfchecks. A list run used "
+        "it on 2026-12-29 (five practice brains). The owner is asked by 2027-05-15 whether list nights may run on the living "
+        "brain, also if growth is still closed there; goes by 2027-05-31 on a no, or when A and B find something that does "
+        "the job better (P2). Without an answer it stays off, and A and B set the next look.",
     ),
     "combined_skill": (
         "wire",
         "Combined skills by night: when the answers of exactly one pair of solved problems explain a new problem's lessons, "
         "the brain gets the group that hears them (growth/pairs_group.py). Off by default, throwaway homes only; its one "
         "caller, shared_home.night_practice, is itself never reached from a live root. Consumers: "
-        "tests/test_combined_skill.py and run_selfchecks. Goes by 2027-02-28 unless a list run uses it.",
+        "tests/test_combined_skill.py and run_selfchecks. Used and ends like curiosity_pick above (asked by 2027-05-15).",
     ),
     "hidden_step": (
         "wire",
         "Hidden steps by night (hidden-step-DESIGN-1229.md): when no old answer explains a new problem, but one rule made of "
         "two simple steps does, night practice teaches these first and then combines them. A counting program finds them. Off "
         "by default, throwaway homes only; its one caller, shared_home.night_practice, is itself never reached from a live "
-        "root. Consumers: tests/test_hidden_step.py and run_selfchecks. Goes by 2027-02-28 unless a list run uses it.",
+        "root. Consumers: tests/test_hidden_step.py and run_selfchecks. Used and ends like curiosity_pick above (asked by "
+        "2027-05-15).",
     ),
     "problem_overlap": (
         "permanent",
@@ -1318,9 +1321,10 @@ EXEMPT = {
         "(evidence/web-lookup-ROW-1227.md, section 3; its record type and inbox have no entry since "
         "2026-12-28: the brain's teach door asks web_records whether a web group may be taught). The signed "
         "source table's rules, given pages by a caller. No live caller by design. Consumers "
-        "today: run_selfchecks and tests/test_web_lookup.py. OWNER: the web lookup row. RETIRE CONDITION: "
-        "the fetching process imports it, or the row is withdrawn and the module and its tests are "
-        "deleted. Decided by 2027-02-28.",
+        "today: web_fetch, run_selfchecks and tests/test_web_lookup.py. OWNER: the web lookup row, whose own test passed "
+        "on 2026-12-28 (one brain). RETIRE CONDITION: the owner is asked by 2027-05-15 whether the lookup may be switched "
+        "on; on a no, or when A and B find something that does the job better (P2), the row is withdrawn and the module "
+        "and its tests are deleted by 2027-05-31. Without an answer it stays off, and A and B set the next look.",
     ),
     "web_fetch": (
         "wire",
@@ -1329,15 +1333,15 @@ EXEMPT = {
         "lookup: nothing starts it before the row's test has passed and the owner says yes. Consumers "
         "today: run_selfchecks and tests/test_web_fetch.py. OWNER: the web lookup row. RETIRE CONDITION: "
         "a start script names it as a process entry point, or the row is withdrawn and the module and its "
-        "tests are deleted. Decided by 2027-02-28.",
+        "tests are deleted. Decided with web_lookup.",
     ),
     "pairs_group": (
         "wire",
         "the brain grows the group of neurons that web_think thinks with, 2026-12-27, same row as "
         "web_lookup (which see; evidence/pairs-group-born-DESIGN-1227.md). No live caller by design: it "
-        "refuses the living brain. Consumer today: tests/test_pairs_group.py. OWNER: the web lookup row. "
-        "RETIRE CONDITION: grow_pairs is called by the run of the old-answers test or of the row's own "
-        "test, or the row is withdrawn and the module and its tests are deleted. Decided by 2027-02-28.",
+        "refuses the living brain. Consumers today: combined_skill, in scratch homes only, and "
+        "tests/test_pairs_group.py; the row's own test used it on 2026-12-28. OWNER: the web lookup row. RETIRE "
+        "CONDITION: it goes on the day when combined_skill and web_think are both gone.",
     ),
     "web_think": (
         "wire",
@@ -1347,7 +1351,8 @@ EXEMPT = {
         "design: the living brain refuses such a group. Consumers today: run_selfchecks and "
         "tests/test_web_think.py. OWNER: the web lookup row. RETIRE CONDITION: work_out and look_again are called from a "
         "live path after the row's test and the owner's yes, or the row is withdrawn and the module and its "
-        "tests are deleted. Decided by 2027-02-28.",
+        "tests are deleted. Decided like web_lookup, by a second question to the owner: may such a group be grown on the "
+        "living brain?",
     ),
     "everyday_battery": (
         "wire",

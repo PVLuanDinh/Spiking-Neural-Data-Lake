@@ -1060,14 +1060,14 @@ def night_practice(
     Throwaway homes only: `mark` and the pose refuse the live one. `piece`: how many lessons or exam texts
     a tick of the night practises before the brain goes on living (`Pieces`); None = the whole problem.
     `picker`: a `curiosity_pick.Picker` names the next problem once no started one is open, or none; the list
-    is then one whose lessons arrive over time. None = the list's order (P3: owner the architecture thread, gone by
-    2027-02-28 unless a list run uses it). `relearn`: a night that finds refused problems teaches one of them its
+    is then one whose lessons arrive over time. None = the list's order (P3: owner the architecture thread, ends with
+    `curiosity_pick`, dormancy_gate.py). `relearn`: a night that finds refused problems teaches one of them its
     saved lessons again (`Brain.relearn_posed`) and does nothing else (P3: off; gone by 2027-02-28 with it).
     One that can't be, or fails its check, is no fault: `state()` names it, and the next night takes the next one.
     `combine`: a problem that two solved ones explain gets a group that hears their answers (`combined_skill`),
     before anything is grown for it. `hidden`, with `combine`: a problem that no old answer explains, but two simple
     steps do, has these taught first, one a night, and is combined out of them (`hidden_step`); with a
-    `Picker(apart=48)` from so many lessons on, else once it holds all of them. With `pick_sets` each new
+    `picker` from `curiosity_pick.APART` lessons on, else once it holds all of them. With `pick_sets` each new
     problem first gets its own offer of the solved problems' sets (`offer_sets_to`). `own`: the problems whose rule the
     owner said (`readout/own_lessons.py`) go before the listed ones that nobody has begun, each once all its texts
     have an answer. `seals`: before anything new, the night asks old problems whose recipe changed again
@@ -1167,7 +1167,7 @@ def night_practice(
             elif step := hidden and hidden_step.due(brain, problems):
                 picker.web_first(brain)  # web questions wait for no step (B 2026-12-29)
                 yield step
-            elif pid := picker.pick(brain, problems, seed):
+            elif pid := picker.pick(brain, problems, seed, hidden):
                 yield pid
 
         for pid in in_turn():
@@ -1178,7 +1178,7 @@ def night_practice(
             if combine and fresh and (pid in started or pid in problems):  # not for a step
                 if combined_skill.combine(brain, pid, seed):
                     return
-                if hidden and hidden_step.waits(brain, pid, seed):
+                if hidden_step.waits(brain, pid, seed):
                     return
                 if hidden:
                     pid = hidden_step.next_step(brain, pid, seed, problems) or pid
@@ -1200,8 +1200,6 @@ def night_practice(
         raise ValueError("practice in pieces is taught by the engine alone, not by `core`")
     if hidden and not combine:
         raise ValueError("HIDDEN_ALONE: the steps are learned to be combined, say combine=True")
-    if getattr(picker, "apart", None) is not None and not hidden:
-        raise ValueError("APART_ALONE: a problem is taken apart by hidden=True")
     if (
         settings.get("pick_sets") == PICK_EVERY_SET
     ):  # the bind would end the problem "brain lost" for good

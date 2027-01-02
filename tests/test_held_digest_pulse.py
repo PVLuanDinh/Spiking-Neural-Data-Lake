@@ -59,7 +59,6 @@ def test_a_changed_or_lost_path_moves_the_digest(placed):
     plain, seen = actor.factory, {actor.held_digest()}
     for change in ("removed", "sham"):
         actor.factory = {**plain, "path": {"hook": "reservoir", "change": change}}
-        assert pp.held_digest_check(actor, actor.held_digest()) == pp.HELD_OUT_HELD
         seen.add(actor.held_digest())
     assert len(seen) == 3
 
@@ -105,29 +104,12 @@ def test_a_unit_that_is_gone_is_not_in_the_digest(placed):
     assert actor.held_digest() == before
 
 
-def test_a_new_seal_says_held_or_moved(placed):
-    brain, actor = placed
-    seal = actor.held_digest()
-    assert seal.startswith(pp.HELD_DIGEST_V)
-    assert pp.held_digest_check(actor, seal) == "held"
-    assert pp.held_digest_check(_restarted(brain, actor), seal) == "moved"
-
-
-def test_an_old_seal_is_never_a_silent_pass_and_never_a_false_alarm(placed):
-    """An old seal can't say whether the pulse was there when it was written. All else the same:
-    "unread", with the pulse and without it. Anything else changed: "moved", as before."""
-    brain, actor = placed
-    seal = _old_digest(actor)
-    assert pp.held_digest_check(actor, seal) == "unread"
-    assert pp.held_digest_check(_restarted(brain, actor), seal) == "unread"
-    assert pp.held_digest_check(actor, "0" * 64) == "moved"
-    actor.feed = [[2 * v for v in row] for row in actor.feed]
-    assert pp.held_digest_check(actor, seal) == "moved"
-
-
-def test_a_seal_of_a_later_build_is_unread(placed):
+def test_the_digest_names_its_form_and_the_old_form_is_gone(placed):
+    """A digest stored before 2026-12-28 can't say whether a pulse was there."""
     _, actor = placed
-    assert pp.held_digest_check(actor, "v3:" + "0" * 64) == "unread"
+    assert actor.held_digest().startswith(pp.HELD_DIGEST_V) and ":" not in _old_digest(actor)
+    with pytest.raises(TypeError):
+        actor.held_digest(old=True)
 
 
 def test_born_units_keep_their_pulse_and_their_seal_over_a_restart():
@@ -139,20 +121,18 @@ def test_born_units_keep_their_pulse_and_their_seal_over_a_restart():
         brain = _brain()
         _, actor = _grown(brain, batches=1)
         assert actor.population.equal_pulse
-        new, old = actor.held_digest(), _old_digest(actor)
+        seal = actor.held_digest()
         brain.close()
         brain = _brain()
         try:
-            again = brain._g9_actors["c1d"]
-            assert pp.held_digest_check(again, new) == "held"
-            assert pp.held_digest_check(again, old) == "unread"
+            assert brain._g9_actors["c1d"].held_digest() == seal
         finally:
             brain.close()
 
 
 @pytest.mark.pool
 @pytest.mark.parametrize("old", [True, False])
-def test_a_brain_saved_with_an_old_solve_row_opens_and_its_seals_read(monkeypatch, old):
+def test_a_brain_saved_with_an_old_solve_row_opens(monkeypatch, old):
     """The lake keeps the row as it was written, with its outputs record."""
     from snn_data_lake.engine.brain import make_brain
 
@@ -174,8 +154,7 @@ def test_a_brain_saved_with_an_old_solve_row_opens_and_its_seals_read(monkeypatc
             for p in PARTS:
                 seal = row["parts"][p]["digest"]
                 assert (":" in seal) is not old
-                got = pp.held_digest_check(again._g9_actors[p], seal)
-                assert got == ("unread" if old else "held")
+                assert old or again._g9_actors[p].held_digest() == seal
                 stored = row["held_out_records"][row["parts"][p]["held_out"]]
                 assert pp.held_out_check(again, p, stored) == "held"
         finally:
