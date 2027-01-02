@@ -490,7 +490,7 @@ def _pose_part(
     attempts=8,
 ):
     """Grow `problem_id` through G3's own taught path (Grower.pose_taught -> GrowthLoop ->
-    CanonicalGrowthAdapter) on `brain` -> the loop's final state. Shared by grow_dev and composite_dev.
+    CanonicalGrowthAdapter) on `brain` -> the loop's final state. Shared by grow_dev and compose_dev.
     `shuffle_labels`: teach the shuffled-label control's schedule (release check (c)). `reader_code`: the
     part's posed reader marker (None = the incumbent R; "event.v1/raw" = T131's E.S1, PR 93, dormant on the
     live home). `attempts`: how many attempts of `epochs` the schedule holds."""
@@ -627,7 +627,6 @@ def grow_dev(seed, problem_id="ii.xor", *, units=135, epochs=1):
 # posed re-attempt is the only channel (a composite is never published to chat). Every value below is a
 # DEV value: the counted D2 amendment freezes w0, m_out, the parts' epochs and the teach count before 9520.
 Q_PARTS = ("ii.xor", "ii.twin")
-Q_ARMS = ("INTACT", "NEUTER", "RESET", "TSHUF")
 Q_W_IN = 0.0  # Q sees no text (cq.and design r1 item 3, lens B: 0.1 on all 52 lines = the same drive on every text)
 Q_W0 = (
     0.3  # reader B's probe: Q learns only from a nonzero start (|dw| 0.053 at 0.3 over 40 teaches)
@@ -643,12 +642,6 @@ CQ_TEACHES = 240  # Q's effort bound (a label_1a Q has no teach_cap, m_r or band
 CQ_BORN_OUT = 0.3  # on GREET: role planted NOT_AND
 CQ_OUT_STEP = 2.0  # PR 98 key: x2 the reader neuron's lr x d in Q's out deposit (x1 = key absent)
 CQ_READER_TEACH = "label_1a"
-
-
-def _label_free(ep):
-    from snn_data_lake.readout.taught_problems import Turn
-
-    return tuple(Turn(t.text, t.role, None) for t in ep)
 
 
 def _open_composite(brain, seed, problem_id=D2_PROBLEM):
@@ -809,42 +802,6 @@ def _keyed(actor):
         (k, r["source"], r["target"])
         for k, r in enumerate(actor.port.rows)
         if SOURCE_SEP in r["source"]
-    ]
-
-
-def teach_q(brain, seed, n=Q_TEACHES):
-    """Teach Q `n` episodes of c1d's first teach epoch, each with the parts' label-free teach episodes
-    paired by index (the door fills `delivered` from the parts' cold held reads)."""
-    from snn_data_lake.readout.taught_problems import PROBLEMS
-
-    (qe,) = PROBLEMS[D2_PROBLEM].teach_epochs(seed, 1)
-    parts = [next(iter(PROBLEMS[p].teach_epochs(seed, 1))) for p in Q_PARTS]
-    for i in range(n):
-        q = brain._g9_actors[D2_PROBLEM]
-        brain.learn_part_d_episode(
-            D2_PROBLEM,
-            qe[i % len(qe)],
-            neuron_mask=[True] * len(q.reader.learner.neurons),
-            return_mask=[True] * len(q.port.rows),
-            return_neutered=False,
-            part_turns=[_label_free(ep[i % len(ep)]) for ep in parts],
-        )
-        _no_fault(brain, seed, "teach Q")
-    return brain._g9_actors[D2_PROBLEM]
-
-
-def _part_answers(brain, seed, n_q):
-    """-> for each of Q's `n_q` future episodes, the parts' cold held answers on their own future episode
-    of the same index (the pinned pairing), and the episode count of each part's future split."""
-    from snn_data_lake.readout.taught_problems import PROBLEMS
-
-    futures = [list(PROBLEMS[p].episodes(seed, "future")) for p in Q_PARTS]
-    return [
-        [
-            brain._g9_actors[p].read_held([tuple(t) for t in _label_free(f[j % len(f)])])
-            for p, f in zip(Q_PARTS, futures, strict=True)
-        ]
-        for j in range(n_q)
     ]
 
 
@@ -1084,133 +1041,6 @@ def shuffled_twin_accuracy(seed, problem_id, *, units=135, epochs=1, reader_code
     # REPORTED (review fold): a twin answering outside the task's labels scores 0 and passes (c) trivially
     outside = sum(a not in set(labels) for a in answers) / len(labels)
     return acc, outside
-
-
-def q_gate(rec):
-    """7a's dev gate (+ the plan lens's parts_informative clause, 7c, and T131's stricter per-part release
-    check `part_release`, r1 2026-12-15): -> (passed, [failed clause names]).
-    Each part gives at least two distinct answers over Q's read events and passes part_release on its own
-    held events, Q's keyed weights moved past GATE_FLOOR from
-    w0, some unit's out is above 0, TSHUF is material by the effect rule, and on the posed re-attempt the
-    INTACT answers differ from NEUTER's and from RESET's."""
-    ans = rec["answers"]
-    clauses = {
-        "parts_informative": all(n >= 2 for n in rec["part_answers_distinct"].values()),
-        "parts_release": set(rec.get("part_release", {})) == set(Q_PARTS)
-        and all(r["passed"] for r in rec["part_release"].values()),
-        "weights_moved": rec["max_dw"] > GATE_FLOOR,
-        "out_positive": rec["max_out"] > 0.0,
-        # an identity shift (no delivered pair changes) is never material (code-lens fold 1)
-        "tshuf_material": rec["tshuf_effect"]["material"]
-        and rec["tshuf_effect"].get("slot_share") != 0,
-        "intact_ne_neuter": ans["INTACT"] != ans["NEUTER"],
-        "intact_ne_reset": ans["INTACT"] != ans["RESET"],
-    }
-    failed = [k for k, ok in clauses.items() if not ok]
-    return not failed, failed
-
-
-def composite_dev(
-    seed, *, units=135, epochs=1, w0=Q_W0, teaches=Q_TEACHES, n_units=Q_UNITS, reader_code=None
-):
-    """DEV ONLY (7a r1): grow the parts through G3's taught path, bind Q with born units at w0, teach Q
-    through `part_turns`, then read the four arms on the posed re-attempt -> a record with the gate's
-    verdict and wall times. Refuses when G3's adapter refuses the seed. No D2 claim. `reader_code` marks
-    the PARTS' posed reader (and their shuffled twins'); Q keeps the incumbent (a composite refuses it)."""
-    import gc
-    import time
-
-    from snn_data_lake.engine.brain import make_brain
-    from snn_data_lake.growth.growth_loop import LedgerError
-    from snn_data_lake.readout.taught_problems import PROBLEMS
-    from snn_data_lake.substrate import home
-
-    why = [w for p in Q_PARTS for w in counted_d2_blockers(p, (seed,))]
-    if why:
-        raise D2Refused("; ".join(why))
-    rec = {
-        "seed": seed,
-        "problem_id": D2_PROBLEM,
-        "kind": "composite-dev",
-        "w0": w0,
-        "teaches": teaches,
-        "q_units": n_units,
-        "part_epochs": epochs,
-        "part_reader_code": reader_code,
-    }
-    t0 = time.monotonic()
-    # release check (c): each part's shuffled-label twin on its OWN throwaway Brain, run before this
-    # seed's own home opens (throwaway homes are never nested)
-    twins = {
-        p: shuffled_twin_accuracy(seed, p, units=units, epochs=epochs, reader_code=reader_code)
-        for p in Q_PARTS
-    }
-    with home.throwaway_home():
-        home.require_isolated_home()
-        brain = make_brain(seed=seed, persist=True)
-        try:
-            rec["composite_budget"] = _open_composite(brain, seed)
-            rec["parts"] = {}
-            for p in Q_PARTS:
-                state = _pose_part(
-                    brain, p, seed, units=units, epochs=epochs, reader_code=reader_code
-                )
-                a = brain._g9_actors[p]
-                rec["parts"][p] = {
-                    "state": state.state,
-                    "units": len(a.units),
-                    "solved": a.reader.solved is not None,
-                }
-            rec["part_release"] = {}
-            for p in Q_PARTS:
-                answers, labels, margins = _part_held(brain, seed, p)
-                rec["part_release"][p] = part_release(answers, labels, margins, twins[p][0])
-                rec["part_release"][p]["shuffled_outside_share"] = twins[p][1]
-            rec["grow_s"] = round(time.monotonic() - t0, 1)
-            q = _bind_q(brain, seed, w0=w0, n_units=n_units)
-            w_bind = [q.port.weights[k] for k, _s, _t in _keyed(q)]
-            q = teach_q(brain, seed, teaches)
-            rec["teach_s"] = round(time.monotonic() - t0 - rec["grow_s"], 1)
-            rec["max_dw"] = max(
-                abs(q.port.weights[k] - w) for (k, _s, _t), w in zip(_keyed(q), w_bind)
-            )
-            rec["max_out"] = max(max(u.out) for u in q.units)
-            n_q = len(list(PROBLEMS[D2_PROBLEM].episodes(seed, "future")))
-            intact = _part_answers(brain, seed, n_q)
-            shuffled = shuffled_delivery(intact)
-            rec["part_answers_distinct"] = {
-                p: len({a[i] for a in intact}) for i, p in enumerate(Q_PARTS)
-            }
-            rec["tshuf_effect"] = delivery_effect(q, intact, shuffled, q.reader.learner.tau)
-            taught = [q.port.weights[k] for k, _s, _t in _keyed(q)]
-            acc, ans = {}, {}
-            arms = (
-                ("INTACT", intact, None),
-                ("NEUTER", intact, 0.0),
-                ("RESET", intact, w0),
-                ("TSHUF", shuffled, None),
-            )
-            rec["arm_weights"] = {arm: weights for arm, _a, weights in arms}
-            for arm, answers, weights in arms:
-                acc[arm], ans[arm] = q_reattempt(brain, q, seed, answers, weights=weights)
-            _no_fault(brain, seed, "read Q")
-            rec["restored"] = [q.port.weights[k] for k, _s, _t in _keyed(q)] == taught
-            rec["q_birth_origins"] = sorted(
-                {r["origin"] for r in brain.grower.ledger.units() if r["problem_id"] == D2_PROBLEM}
-            )
-            rec["accuracy"], rec["answers"] = acc, ans
-            rec["gate"], rec["gate_failed"] = q_gate(rec)
-            rec["composite_budget_end"] = _composite_record(brain.grower.ledger)
-        except D2Refused as exc:
-            rec["refused"] = str(exc)
-        except LedgerError as exc:  # COMPOSITE_BUDGET_MISMATCH / a refused open: the seed is VOID
-            rec["void"] = str(exc)
-        finally:
-            brain.close()
-            del brain
-            gc.collect()
-    rec["wall_s"] = round(time.monotonic() - t0, 1)
-    return rec
 
 
 # ---- the compose driver (cq.and / cq.null; G2 2.19, G10 design r2): items paired by `items_in_order` -------
