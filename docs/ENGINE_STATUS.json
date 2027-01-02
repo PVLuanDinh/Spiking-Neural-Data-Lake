@@ -94,8 +94,8 @@
       "name": "sleep",
       "tasks": ["T114"],
       "tasks_checked": false,
-      "state": "part (a) counted read done (2026-12-26, seeds 12011-12018): the grower's sleep pruner INCONCLUSIVE; the lifelong learner's pruning did harm on the instrument's set and Luan had it switched off (PR 200, on main); the third pruner, P-EY, closed INCONCLUSIVE after its practice run in the cloud, harm not measured (2026-12-28)",
-      "blocker": "P-EY's owed row (another measure, due 2027-02-28, G6-BATTERY-OWED.md); part (b), sleep on a solved problem, needs a solved posed population from G3",
+      "state": "part (a) counted read done (2026-12-26, seeds 12011-12018): the grower's sleep pruner INCONCLUSIVE; the lifelong learner's pruning did harm on the instrument's set and Luan had it switched off (PR 200, on main); the third pruner, P-EY, INCONCLUSIVE, closed on this workload after a second measure's practice, harm not measured (2027-01-02); it opens again with growth on the living brain, last day 2027-05-31 (G6-BATTERY-OWED.md)",
+      "blocker": "part (b), sleep on a solved problem, needs a solved posed population from G3",
       "evidence": [
         "specs/022-unified-brain-arc/evidence/g6-sleep-durable-memory.md",
         "docs/handoff/G6-AMENDMENTS-1205.md"

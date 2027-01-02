@@ -1,6 +1,7 @@
 # G6, P-EY: does the growth engine's own sleep pruning do harm? Pre-registration DRAFT r1 (2027-01-02)
 
-Status: DRAFT. Nothing has run and nothing is built. It answers the P-EY row in `G6-BATTERY-OWED.md` (due 2027-02-28),
+Status: practice done 2027-01-02, its gate did not open; no counted seed was read (see the last section). The instrument
+and its tests are at 59907117c (PR 369), not on main. This text answers the P-EY row in `G6-BATTERY-OWED.md` (due 2027-02-28),
 which asks for another measure with its own text, margin and seeds, and a rule for a twin that cannot match live's
 cuts. r1 folds the joint list of reviewers A and B (2027-01-02 10:59Z), who sign on those changes without another
 look. 12021-12028 stays shut.
@@ -48,7 +49,7 @@ was the smallest step of its test; and the SD of 2.9 points, of the old score, w
 It does not move after the practice. If the practice asks for too many seeds, the margin is not widened.
 
 It is fair only if the grown model's answers are worth clearly more than that. So the practice prints, for live alone,
-its right answers per 100 wake rows minus the better of two simple guesses on the same rows: the category just seen
+its right answers per 100 wake rows (all seeds together) minus the better of two simple guesses on the same rows: the category just seen
 (`live_persist`) and the commonest category so far. **If that gain is under two margins (1.67 points), nothing is
 opened** and P-EY closes as "can't be measured on this brain".
 
@@ -91,7 +92,8 @@ This replaces amendment M's "any mismatch with live refuses the seed" for reads 
   printed beside it and decides nothing.
 - **R3, no harm.** In both readings live minus OFF plus the margin is above 0 (one-sided t, .05 each; both must pass, so
   no correction is due). Then, with R2 met: **NO HARM FOUND, loss below 1 answer in 120**, with both means and 95%
-  intervals. If a mean is also significantly below 0, the words are "a loss, smaller than the margin".
+  intervals. If a mean is also significantly below 0, the words are "a loss, smaller than the margin". These words
+  also stand when R2 is not met or the other reading leaves the verdict INCONCLUSIVE; both readings are then printed.
 - **Otherwise INCONCLUSIVE**, with the interval reached and the seeds it would need. Not a null (P8 item 4).
 
 KEEP still needs what it always did besides no harm: a benefit or measured work saved (reading E, from live's and OFF's
@@ -106,7 +108,8 @@ differs. The runs are in the cloud, on the brain the repository builds by defaul
 
 ## 6. Practice first, on exposed seeds
 
-Seeds 12201-12208 and 12011-12018 (spent by other G6 reads, outside 12001-12008), live, OFF and TWIN, 48 runs.
+Seeds 12201-12208 and 12011-12018 (spent by other G6 reads, outside 12001-12008), live, OFF and TWIN, and
+live once more with the copies attached (R0 compares the two): 64 runs.
 It prints only:
 
 - R0: yes or no; reading 1's twin matched at every cut: yes or no; reading 2's shortfalls with their reasons;
@@ -169,8 +172,31 @@ Cost, from the 24 runs of 2026-12-28 (under 27 minutes, so at most about 67 seco
 
 | step | runs | one at a time | three at a time (a guess) |
 |---|---|---|---|
-| practice | 48 | about 1 hour | about 20 minutes |
+| practice | 64 | about 1.2 hours | about 30 minutes |
 | counted, 153 seeds | 459 | about 8.5 hours | about 3 hours |
 | counted, at the cap of 300 | 900 | about 17 hours | about 6 hours |
 
 The copies add a few refits per run (not measured; the practice prints it). No PC time. No risk to the living brain.
+
+## Result of the practice (2027-01-02): nothing is opened, P-EY closes as "can't be measured on this brain"
+
+64 runs at dd86d8d41 in one container, records in `g6-pey-0102/practice/`. The first start (7b2ebc430) stopped after 12
+runs on a fault in the driver and was thrown away unread; all 64 ran again. At the end the driver failed once more, only
+while saving its result (a number type that JSON refuses); that line was fixed and the same records were read.
+
+| gate | result | needed |
+|---|---|---|
+| R0 and the twin rule | hold; no fault | hold |
+| OFF beats TWIN at the cut | yes | yes |
+| live's gain over the better simple guess | **-8.0 points** | at least +1.67 |
+| seeds needed, reading 1 and reading 2 | **976 and 851** (SD 7.4 and 6.9 points) | at most 300 |
+
+- Two of the four gates fail. 12601-12900 stays unread and goes back to the board.
+- The gain is from live alone, 6,636 wake rows: the grown model is right on 87.0 of 100, "same category again" on 95.1, the
+  commonest category so far on 57.4. "Same again" is ahead on all 16 seeds. So by section 3 this score is worth too little
+  here to judge a cut by. It is this workload and this brain of 900 ticks, in the cloud; no claim beyond that.
+- The whole-run twin fell short on one seed (12011, 3 cuts at grower tick 100, too few units). At the cut it always matched.
+- No mean, sign or score of live minus OFF was printed or worked out.
+- It says "harm not measured". It does not say that the pruning is harmless, or that it should be switched off.
+- A and B recounted the records and confirmed it (2027-01-02, 11:55Z and 11:56Z). How the row ends and when it opens again
+  stands in `G6-BATTERY-OWED.md`. In their words: no third measure on this workload.
