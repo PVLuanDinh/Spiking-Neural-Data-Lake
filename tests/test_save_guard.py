@@ -81,7 +81,14 @@ def _practice(*more):
 
 
 @pytest.mark.parametrize(
-    "sleep", ["after the save", "before it", "in stages", "after a second damage"]
+    "sleep",
+    [
+        "after the save",
+        "before it",
+        "in stages",
+        "after the damage is undone",
+        "after a second damage",
+    ],
 )
 def test_a_sleep_near_damage_is_redone_at_the_start_after_a_crash(one, sleep):
     """Another problem's lesson published the damaged learner; a sleep's digest mustn't read it."""
@@ -93,6 +100,8 @@ def test_a_sleep_near_damage_is_redone_at_the_start_after_a_crash(one, sleep):
         assert one._flush_interaction_learner()
         _damage(actor)
     _solved(one, OTHER, actor.reader.code, first=10)
+    if sleep == "after the damage is undone":  # in the learner, not in what was published
+        _damage(actor)
     if sleep == "after the save":
         assert one._flush_interaction_learner()
     if sleep == "after a second damage":  # learning closes before the sleep is in the journal
@@ -190,9 +199,10 @@ def _corrected(brain):
 
 
 def _keeps(brain, pid, boot):
-    """What an act made is saved as it is, and the next start has it."""
+    """What an act made is slept on and saved as it is, and the next start has it."""
     actor = brain._g9_actors[pid]
     mark = actor._learner_mark()
+    assert brain._r2_sleep_learning()
     assert brain._flush_interaction_learner() and actor._learner_mark() == mark
     _stop(brain)
     after = boot()

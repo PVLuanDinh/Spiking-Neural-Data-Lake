@@ -14049,7 +14049,7 @@ class Brain:
         """A sleep's row holds a digest of the published map, and a start after a crash must redo it from the last
         save: so the guard looks first, once a published map."""
         if ixn._g9_carriers is not self._answers_slept:
-            self._answers_guard(self._g9_carrier_map(self._g9_actors, bind=True))
+            self._answers_guard(ixn._g9_carriers)
             self._answers_slept = ixn._g9_carriers
 
     def _answers_guard(self, carriers):

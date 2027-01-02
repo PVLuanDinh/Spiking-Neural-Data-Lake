@@ -25,7 +25,7 @@ Not in the design text:
     out of memory. `_posed_rows` holds every decoded row at once; the relearn thread was asked to keep them as text and decode only what is needed, one repair for both
     callers. Until it is in and measured on that brain, `set_aside` isn't used on a home of that size: the process would be killed without a save (A, B).
 11. After a put-back the published map (`_ixn._g9_carriers`) is made again: another problem's lesson may have published the damaged learner there, a sleep step makes its digest from it,
-    and after a crash the start would redo that sleep to another digest and close learning (C). For the same reason the first sleep on a newly published map, a step or one in stages, asks the guard first (F): damage is then
+    and after a crash the start would redo that sleep to another digest and close learning (C). For the same reason the first sleep on a newly published map, a step or one in stages, has the guard look at that map first (F, C): damage is then
     put back, or learning closes, before the sleep's row is in the journal. That is one more look (0.05 s with 25 problems) a published map, not a sleep step.
 
 Limits beside the design's: a group that broke by itself is not asked in the kept save (its steps already start from the last good save); `relearn_posed` may bring a problem
