@@ -971,3 +971,42 @@ names it.
    the wiring between grown units named as not tested? Until Luan says yes, a campaign in which every tested leg crosses
    reads TESTED LEGS PASSED, which is not MET, and T117 stays open. If Luan says yes, it reads MET, and the sentence names
    both untested parts in plain words.
+
+### R1.27 L6 comes back, read on `say.back` alone, dated 2027-01-02 (pre-data; SIGNED by reviewers A and B, with their changes in)
+
+R1.26 point 2 took L6 out until there is a problem where an earlier answer matters to a later judged one. `say.back` is that
+problem (`/mnt/project-files/g9/return-problem-1228/DESIGN-1228-r4.md`, signed by A and B). Practice on used seeds prompted
+this line; no counted seed has been read.
+
+1. **What practice showed** (2027-01-02, commit ca4953095, rows in `/mnt/project-files/g9/say-back-run-0102/`). A0 had 8 of 8
+   pairs right on all four used seeds (9528 to 9531), read in a fresh process; its rule asked for 7 or 8 on three of four. On
+   fixture seed 9900 A0 had 8, A4 4 and A4-shuf 4. The controls were not run on the four seeds. Practice, never evidence.
+2. **L6 is read on `say.back` alone, in a brain that holds no other problem.** It is two contrasts that must both pass:
+   A0 > A4-shuf, which decides, and A0 > A4 beside it. A4 and A4-shuf can get at most 4 of 8 by construction, so a control
+   above 4 voids the leg. Learned means 7 or 8 of 8. This A0 has its own return rows (GREET and GOAL in turn, weight 1.0,
+   delay 0), so it is never compared with the A0 of another leg, and no result here is said of the EXPLORE row.
+3. **Order and sizes.** The order is L1, L2, L3, L4, L6, L8, so K = 6 legs. L2 and L6 are two contrasts each, so p* is worked
+   out from eight: .8^(1/8) = .9725. The strictest leg (transport, at .0151982) then has the multiplier 16.68 where R1.26
+   had 15.66. n0, the seed cap and the section 4.4 simulation are worked out from these before the freeze. L6 adds three
+   brains per seed, about 0.24 core-hours. **For the freeze:** L6's SD may be 0, so it isn't sized by the SD. A and B suggest
+   an exact sign test over the seeds at .0303964 for each contrast, which needs at least six seeds that all agree. The
+   smallest effect that counts is named before the pilot; 3 pairs is what "learned" means here (7 against 4).
+4. **The price of its place.** L6 stands before transport. If L6 is missed or void, L8 is NOT TESTED (section 4.1b). So one
+   control above 4 on one seed closes transport as well.
+5. **If L6 is missed.** Both controls are capped, so a miss can only come from A0, and it can't tell "not learned" from "the
+   return is useless". L6 counts as NOT CROSSED and carries no verdict and no NULL-RECORD, nothing is deleted, and L8 is NOT
+   TESTED. The campaign reads INCONCLUSIVE, as with a VOID leg in section 4.1b, unless a powered failure came before. The
+   words are "this problem was not learned", never "the return makes no difference". L6 can't leave the order afterwards
+   (R1.26 point 1).
+   - A0 counts as not learned when under three quarters of the seeds have 7 or 8 of 8. The freeze may set another share,
+     before any counted seed.
+   - A seed that A0 doesn't learn stays in both contrasts with its score. It is never dropped or replaced.
+6. **`say.back` enters nothing else:** not G-a, L1 to L4, L8, the damage checks or another problem's score.
+7. **The claim, if L6 crosses:** in this problem the grown units used the brain's own last answer. Both controls are at most 4
+   by construction, so the two contrasts say one thing, that A0 got above half, and aren't two independent findings. The claim
+   names the limits: eight pairs, all taught; words chosen so that growth can find them; each pair begins from a reset; taught
+   with the taught answer coming back and judged with the brain's own. It doesn't say that the return helps chat or other
+   problems, nor that the return weights learned (none moved in practice).
+8. **The question of R1.26 point 6 to Luan** then names only the wiring between grown units as not tested. It says in the same
+   breath: the return path was tested on one small problem made for it, with stronger rows; in the other problems the return
+   row carried nothing. The MET sentence says the same.
