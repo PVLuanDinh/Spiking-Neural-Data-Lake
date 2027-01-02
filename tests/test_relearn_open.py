@@ -10,18 +10,23 @@ from test_combined_skill import OLD as NIGHT
 from test_combined_skill import again as opened
 from test_combined_skill import ready, right  # noqa: F401
 from test_g3_shared_home import ONE, SEED, TWO, Stop
-from test_g9_posed_actor import _tamper_behaviour
+from test_g9_posed_actor import _tamper_behaviour, _teach
+from test_g10_feed_path import Q, _bound, _gg, _marked, _private_brain, _teach_gg
 from test_g10_set_grant import THREE
 from test_g10_set_steps import brain, start  # noqa: F401
+from test_multi_problem_port_2b import _port_brain
+from test_multi_problem_port_2di import _twin_episode, _two
 from test_night_practice import _made, _night
 from test_r2_replay_hydration import _close_for_restart
 from test_relearn_posed import _ops, _rows
 
-from snn_data_lake.engine.brain import Brain
+from snn_data_lake.engine.brain import Brain, make_brain
 from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter as Adapter
 from snn_data_lake.instruments import growth_confirm as gc
 from snn_data_lake.instruments import shared_home as sh
 from snn_data_lake.readout import posed_problem as pp
+from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.readout.taught_problems import PROBLEMS
 from snn_data_lake.substrate import home
 
 NEW = sets.NEW
@@ -61,8 +66,9 @@ def _state(actor):
 
 
 def _tuned(monkeypatch):
-    """Eight lessons leave the return weights at their start, so each lesson moves its problem's own
-    ones here by a fixed step."""
+    """The teaching rule of these problems never moves a return weight, so each lesson moves its
+    problem's own ones here by a fixed step."""
+    monkeypatch.setattr(Brain, "_g9_return_learns", staticmethod(lambda factory: True))
     real = pp.PosedActor.effect
 
     def effect(self, value, **kw):
@@ -75,6 +81,31 @@ def _tuned(monkeypatch):
         return out
 
     monkeypatch.setattr(pp.PosedActor, "effect", effect)
+
+
+def _lesson(made, pid):
+    """One lesson of `pid` straight into its reader, without a trial."""
+    actor = made._g9_actors[pid]
+    made.learn_part_d_episode(
+        pid,
+        next(iter(tp.GS_PROBLEMS[pid].teach_epochs(SEED, 1)))[0],
+        neuron_mask=[True] * len(actor.reader.learner.neurons),
+        return_mask=actor.open_rows(),
+        return_neutered=False,
+    )
+
+
+def _heard_by_three(monkeypatch):
+    """The units that TWO grows drive THREE's reader too."""
+    real = Adapter.birth_extra
+
+    def extra(self, units):
+        rows = real(self, units)
+        if self.problem.id == TWO:
+            rows = {u: {**row, "scope": sorted({*row["scope"], THREE})} for u, row in rows.items()}
+        return rows
+
+    monkeypatch.setattr(Adapter, "birth_extra", extra)
 
 
 def _end(made, pid):
@@ -254,14 +285,18 @@ def _back(made, kept, pid):
     """The process dies, the older save `kept` is what is left, and `pid`'s reader fails in it."""
     made._r2_close("killed", RuntimeError("killed"))
     _close_for_restart(made)
-    assert home.save_state("interaction_learner.json", kept)
+    name = "interaction_learner.json"  # unchanged if nothing was saved since
+    assert home.save_state(name, kept) or home.load_state(name) == kept
     _tamper_behaviour(pid)
 
 
-@pytest.mark.parametrize("then", ["nothing", "more units", "another lesson", "a recorded refusal"])
+@pytest.mark.parametrize(
+    "then",
+    ["nothing", "more units", "another lesson", "a lesson without them", "a recorded refusal"],
+)
 def test_an_old_save_from_before_the_units_and_the_solve(monkeypatch, then):
     """Reviewer B: the solved problem's own return weights are in no save, so they come from its
-    lessons. Another problem that was taught beside those units still stops the whole start."""
+    lessons. Another problem that hears those units and was taught later stops the whole start."""
     small._small(monkeypatch)
     _tuned(monkeypatch)
     with home.throwaway_home():
@@ -275,6 +310,8 @@ def test_an_old_save_from_before_the_units_and_the_solve(monkeypatch, then):
                 _exams(m, {ONE: 9, TWO: units, THREE: 9})
                 sh.teach(made, ONE, SEED)
                 if then == "another lesson":
+                    _heard_by_three(m)
+                if then in ("another lesson", "a lesson without them"):
                     sh.pose(made, THREE, SEED)
                 with m.context() as at, pytest.raises(Stop):
                     small._stop(at, "in a trial", TWO, 8 * 2 + 3)
@@ -286,7 +323,7 @@ def test_an_old_save_from_before_the_units_and_the_solve(monkeypatch, then):
                 assert sh.teach(made, TWO, SEED).state == "SOLVED"
                 people = made._g9_population.state()
                 was = made._g9_actors[TWO]._learner_mark()
-                if then == "another lesson":
+                if then in ("another lesson", "a lesson without them"):
                     with m.context() as at, pytest.raises(Stop):
                         small._stop(at, "in a trial", THREE, 8 + 3)
                         sh.teach(made, THREE, SEED)
@@ -313,7 +350,66 @@ def test_an_old_save_from_before_the_units_and_the_solve(monkeypatch, then):
                 assert _ops(TWO).count("admit") == units // 9
                 assert "open" not in row and row["same_as_solved"] and row["not_asked"] == []
                 assert made._g9_actors[TWO]._learner_mark() == was
-                assert made._g9_population.state() == people
+                assert then == "a lesson without them" or made._g9_population.state() == people
+        finally:
+            made.close()
+
+
+@pytest.mark.parametrize("then", ["taught before", "taught after this start", "not saved"])
+def test_skipped_lessons_without_an_admission_stop_it_too(monkeypatch, then):
+    """Reviewers A, B, E: an unsolved problem's units are in the save, its later lessons are not.
+    The lessons of another that hears those units and was taught later can't be repeated. D: what is
+    taught after such a start is taught beside the old weights. They were saved, so the next start
+    repeats nothing. B: if they can't be saved, nothing is taught."""
+    small._small(monkeypatch)
+    _tuned(monkeypatch)
+    with home.throwaway_home():
+        made = gc.make(SEED)
+        sh.mark(made.grower.ledger)
+        try:
+            with monkeypatch.context() as m:
+                _exams(m, {ONE: 9, TWO: 18, THREE: 9})
+                _heard_by_three(m)
+                sh.teach(made, ONE, SEED)
+                sh.pose(made, THREE, SEED)
+                with m.context() as at, pytest.raises(Stop):
+                    small._stop(at, "before the row", TWO, 4)
+                    sh.teach(made, TWO, SEED)
+                assert "admit" in _ops(TWO) and made._flush_interaction_learner()
+                _close_for_restart(made)
+                kept, admits = home.load_state("interaction_learner.json"), _ops(TWO).count("admit")
+                made = gc.make(SEED)
+                with m.context() as at, pytest.raises(Stop):
+                    small._stop(at, "before the row", TWO, 1)
+                    sh.teach(made, TWO, SEED)
+                assert _ops(TWO).count("admit") == admits
+                if then == "taught before":
+                    with m.context() as at, pytest.raises(Stop):
+                        small._stop(at, "in a trial", THREE, 8 + 3)
+                        sh.teach(made, THREE, SEED)
+                _back(made, kept, TWO)
+                if then == "not saved":
+                    m.setattr(Brain, "_flush_interaction_learner", lambda self: False)
+                made = gc.make(SEED)
+                if then == "taught before":
+                    assert "SHARED_ADMIT_REPLAY_OWNER_REFUSED" in str(made._r2_fault)
+                    return
+                if then == "not saved":
+                    assert "SKIPPED_LESSONS_NOT_SAVED" in str(made._r2_fault)
+                    rows = len(_ops(THREE))
+                    with pytest.raises(pp.PosedRefused, match="latch is closed"):
+                        _lesson(made, THREE)
+                    assert len(_ops(THREE)) == rows
+                    return
+                assert made._r2_fault is None and list(made._g9_refused) == [TWO]
+                assert set(made._g9_unlearned) == {TWO}
+                _lesson(made, THREE)
+                was = _state(made._g9_actors[THREE])
+                made._r2_close("killed", RuntimeError("killed"))
+                _close_for_restart(made)
+                made = gc.make(SEED)
+                assert made._r2_fault is None and not made._g9_unlearned
+                assert _state(made._g9_actors[THREE]) == was
         finally:
             made.close()
 
@@ -328,6 +424,7 @@ def test_a_save_from_before_new_return_weights_stops_when_another_was_taught(mon
         try:
             with monkeypatch.context() as m:
                 _exams(m, {ONE: 9, TWO: 18, THREE: 9})
+                _heard_by_three(m)
                 sh.teach(made, ONE, SEED)
                 sh.pose(made, THREE, SEED)
                 with m.context() as at, pytest.raises(Stop):
@@ -469,3 +566,56 @@ def test_a_group_that_a_night_was_still_teaching_comes_back(ready, monkeypatch):
     assert made.state()["night_practice"] == {"fault": None}
     assert made.grower.ledger.ledger(BOTH).state == "SOLVED" and all(right(made))
     assert made._g9_actors[BOTH].teaches == 25 * 8
+    # neither a grown problem's lessons nor those of a group that a night built move a return weight
+    assert not any(Brain._g9_return_learns(made._g9_bound_factory(p)) for p in (ONE, BOTH))
+
+
+@pytest.mark.parametrize("then", ["nothing", "another lesson"])
+def test_return_weights_that_learned_for_real_come_back(then):
+    """Reviewer E: under the older reward rule a lesson does move return weights. Nothing is set by
+    the test: six lessons are in the save, six are not, and the weights come out to the bit."""
+    with _port_brain() as (made, _):
+        _two(made, solve=False)
+        assert Brain._g9_return_learns(made._g9_bound_factory("ii.xor"))
+        lessons = [ep for epoch in PROBLEMS["ii.xor"].teach_epochs(0, 3) for ep in epoch]
+        start = list(made._g9_population.learned.weights)
+        for ep in lessons[:6]:
+            _teach(made, made._g9_actors["ii.xor"], ep)
+        assert made._flush_interaction_learner()
+        middle = list(made._g9_population.learned.weights)
+        for ep in lessons[6:12]:
+            _teach(made, made._g9_actors["ii.xor"], ep)
+        people = made._g9_population.state()
+        assert len({tuple(start), tuple(middle), tuple(people["learned"]["weights"])}) == 3
+        was = _state(made._g9_actors["ii.xor"])
+        if then == "another lesson":
+            _teach(made, made._g9_actors["ii.twin"], _twin_episode())
+        made._r2_close("killed", RuntimeError("killed"))
+        _close_for_restart(made)
+        _tamper_behaviour("ii.xor")
+        made = make_brain(seed=0, persist=True, multi_problem_port=True)
+        try:
+            if then == "another lesson":
+                assert "SHARED_ADMIT_REPLAY_OWNER_REFUSED" in str(made._r2_fault)
+                return
+            assert made._r2_fault is None and list(made._g9_refused) == ["ii.xor"]
+            assert made._g9_population.learned.weights == middle
+            row = made.relearn_posed("ii.xor")
+            assert row["open"] == [0, 0, False] and row["not_asked"] == []
+            assert made._g9_population.state() == people
+            assert _state(made._g9_actors["ii.xor"]) == was
+        finally:
+            made.close()
+
+
+def test_a_group_with_unit_credit_moves_return_weights_under_a_gated_rule():
+    """Reviewers A and E: the group has the credit mark and no `answer`."""
+    with _private_brain() as (made, _):
+        a, b, group = _bound(made, _marked(made, w_target=0.8))
+        factory = made._g9_bound_factory(Q)
+        assert factory["reader_teach"] in pp.READER_TEACH_GATED and "answer" not in factory
+        _gg(a, b)
+        was = list(group.port._learned.weights)
+        for _ in range(6):
+            _teach_gg(made, group)
+        assert group.port._learned.weights != was and Brain._g9_return_learns(factory)
