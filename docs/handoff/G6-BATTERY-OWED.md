@@ -176,6 +176,7 @@ taught-trial retire.
   - **Pruning stays on** because it is the incumbent; switching it off would be a change with no evidence either.
   - **As shipped, a cut is not checked against earlier correct answers** (that check needs `full_history`, which is off);
     harm to them is not measured either.
+    Switching `full_history` on is no ready fix: see the dated line at the end of `FULL-HISTORY-REFIT-BUILD-1211.md` (PR 367).
   - **It opens again** when growth on the living brain is prepared: before the owner is asked, the planned short life with
     growth open prints `live_correct`, `live_persist` and the commonest category so far. The first two start at zero with
     each program start, so that life is one session or its counts are added up. Ahead of both guesses by 1.67 points or
