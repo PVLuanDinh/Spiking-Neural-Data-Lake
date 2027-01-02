@@ -41,3 +41,25 @@ def test_a_home_whose_reservoir_record_says_slow_is_refused_even_if_its_mark_can
         _refused()
         monkeypatch.setattr(home, "load_named_state", fails)
         _refused()
+
+
+def test_a_slow_reservoir_record_and_a_snapshot_with_per_unit_decay_are_refused():
+    """The mask under the quarter is gone too: what was saved with it is never run without it."""
+    import io
+
+    import numpy as np
+
+    from snn_data_lake.engine.brain import make_reservoir, reservoir_carrier, restore_reservoir
+    from snn_data_lake.gates.replay_gate import SnapshotRefused, capture, restore
+
+    pool = make_reservoir(3)
+    rec = reservoir_carrier(pool, 3, 0)
+    restore_reservoir(rec, 3)
+    with pytest.raises(ValueError, match="slow units.*f9fccb6de"):
+        restore_reservoir(dict(rec, slow=SLOW), 3)
+    with np.load(io.BytesIO(capture(pool._kt, {}))) as z:
+        arrays = {k: z[k] for k in z.files}
+    buf = io.BytesIO()
+    np.savez(buf, unit_decay_crc=np.array(1), **arrays)
+    with pytest.raises(SnapshotRefused, match="per-unit decay.*f9fccb6de"):
+        restore(buf.getvalue(), pool._kt)

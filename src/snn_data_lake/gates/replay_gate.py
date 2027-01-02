@@ -65,12 +65,6 @@ class SnapshotRefused(RuntimeError):
 #: SNAPSHOT_VERSION bumped and the synapse table's provenance.
 
 
-def _decay_crc(unit_decay):
-    import zlib
-
-    return zlib.crc32(unit_decay.astype("<f4").tobytes())
-
-
 def capture(kt, rng_streams):
     """One snapshot blob from a live KernelTick + its named RNG streams
     ({name: np.random.Generator}). Positions are the bit-generator state dicts, verbatim."""
@@ -85,10 +79,6 @@ def capture(kt, rng_streams):
     # only when it is not the canonical LIF one, so a LIF kernel's snapshot gains no member.
     if kt.model_fp != lif_fingerprint():
         arrays["model_fp"] = np.array(int(kt.model_fp), dtype=np.int64)
-    # per-unit decay (2026-12-21): its crc, a top-level optional key only when the kernel has one,
-    # so a scalar-decay snapshot gains no member
-    if kt.unit_decay is not None:
-        arrays["unit_decay_crc"] = np.array(_decay_crc(kt.unit_decay), dtype=np.int64)
     np.savez(
         buf,
         version=np.array(SNAPSHOT_VERSION),
@@ -142,6 +132,11 @@ def restore(blob, kt):
                     "and a re-seeded continuation silently walks a different trajectory (G5's "
                     "whole point). Refused whole."
                 )
+            if "unit_decay_crc" in names:  # per-unit decay, removed 2027-01-02
+                raise SnapshotRefused(
+                    "snapshot of a kernel with per-unit decay: the same state under other leaks is a "
+                    "different brain; commit f9fccb6de reads it"
+                )
             params = json.loads(str(z["params"]))
             state_blob = z["state_blob"].tobytes()
             tick_index = int(z["tick_index"])
@@ -150,7 +145,6 @@ def restore(blob, kt):
             acc = {p: z[f"acc_{p}"].copy() for p in range(params["p_parts"])}
             # absent = a pre-D4 or a LIF kernel's snapshot: the canonical LIF step (A2.N-5)
             snap_fp = int(z["model_fp"]) if "model_fp" in names else lif_fingerprint()
-            snap_decay = int(z["unit_decay_crc"]) if "unit_decay_crc" in names else None
     except SnapshotRefused:
         raise
     except Exception as exc:
@@ -177,12 +171,6 @@ def restore(blob, kt):
             "different brain (D4 A1.B5/A8: a same-name plug-in that differs ON THE PROBE is "
             "caught here; one that branches on state outside the probe is not -- the byte "
             "compares on real trains are the second line)"
-        )
-    have_decay = None if kt.unit_decay is None else _decay_crc(kt.unit_decay)
-    if snap_decay != have_decay:
-        raise SnapshotRefused(
-            f"per-unit decay mismatch: snapshot {snap_decay} vs kernel {have_decay} (None = the "
-            "scalar decay) -- the same state under other leaks is a different brain"
         )
     state = KernelState.from_blob(state_blob)
     if state is None:

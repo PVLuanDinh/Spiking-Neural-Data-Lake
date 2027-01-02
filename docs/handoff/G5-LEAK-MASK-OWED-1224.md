@@ -1,5 +1,16 @@
 # Owed for the slow-leak mask on the brain's reservoir (G5, dated 2026-12-24)
 
+## 2027-01-02: the slow quarter is removed. Not needed beside the units
+The comparison that was to decide it is done: docs/handoff/g3-memory-plan-0102/ (PR 370), RESULT-SECOND.md, signed by A and B, and the counted run in count/RESULT-COUNT.md, signed by A and B (15:06Z, PASS). Alif units alone and
+alif units with the quarter both made no mistake (offline, 48 used seeds, MIXED and NEW WORDS); the counted run then passed with grown alif units alone (28 of 28). So the quarter is **not needed beside the units**. It didn't fail: its own reads (row 3 and PR 311) stay signed MET. No feed made for slow
+neurons was tried.
+- Removed: `make_brain(slow_quarter=)`, its mark and its refusals, and then the mask under them (`slow_units`, `slow_unit_mask`, the kernel's `unit_decay`), which had no other use.
+- **The last commit on main that holds them when this was written is f9fccb6de.** The evidence scripts below and beside PRs 150, 251, 311 and 370 run there, not here.
+- A saved home that was made with the quarter is refused by name at its start (SLOW_QUARTER_HOME), before anything is written; that commit opens it. No live home ever had it.
+- Row 1 (a no-harm read of R on that pool) is closed NOT TESTED: the pool it asks about is gone. It is not "met" and not a null result.
+
+Everything below is the record as it stood before.
+
 The mask gives a quarter of the pool's units a decay of 0.99 (`slow_units` in engine/brain.py). It is OFF: no
 brain is made with it. The evidence and both reviewers' rulings (A and B) are in
 specs/022-unified-brain-arc/evidence/g5-leak-live-pool-DESIGN-DRAFT-1221.md, sections 16 to 20, with the scripts and rows in
