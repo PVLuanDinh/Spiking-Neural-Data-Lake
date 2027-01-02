@@ -1,0 +1,55 @@
+"""Reads the run of FIRST-USE.md once, after DONE. usage: python read.py.txt HOMES"""
+
+import json
+import math
+import sys
+from pathlib import Path
+
+HOMES, MEMORY = Path(sys.argv[1]), "i.S1C0.mixed"
+MUST = (MEMORY, "gs.t0.p3.0", "gs.t1.q3.1")
+assert (HOMES / "DONE").exists(), "not read before DONE"
+
+
+def tail(k, n):
+    return sum(math.comb(n, i) for i in range(k, n + 1)) / 2**n
+
+
+brains, changed, void, failed, only, neither, cpu = {}, [], [], [], [0, 0], 0, 0
+for path in sorted(HOMES.glob("8?????.jsonl")):
+    seed = path.stem
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    cpu += sum(r["s"] for r in rows if r["what"] == "cpu")
+    changed += [(r["brain"], r["when"], r["problem"]) for r in rows if r["what"] == "compare" and not r["same"]]
+    taught = {(r["brain"] == seed, r["problem"]): r for r in rows if r["what"] == "taught"}
+    for (own, pid), r in taught.items():
+        by = sorted({str(b) for b in r["by"]})
+        print(seed, "" if own else "PARTNER", pid, "passed" if r["passed"] else f"NOT PASSED ({r['reason']})", r["attempts"], "attempts",
+              r["plain"], "plain", r["memory"], "memory", r["cpu_s"], "s", by if pid.startswith("gs.") else "")  # fmt: skip
+    for r in rows:
+        if r["what"] == "record":
+            print(seed, r["brain"], r["problem"], "lessons", r["lessons_right"], "/", r["lessons"], "never taught", r["never_taught_right"], "/", r["never_taught"])
+    log = (HOMES / f"{seed}.log").read_text()
+    if any(str(r["reason"]).startswith("void") for r in taught.values()) or "SeedBlockSpent" in log:
+        void.append(seed)
+    elif (HOMES / f"{seed}.failed").exists():
+        failed.append(seed)
+    brains[seed] = all((True, p) in taught and taught[True, p]["passed"] for p in MUST)
+    if (True, MEMORY) in taught and (False, MEMORY) in taught:
+        mine, partner = taught[True, MEMORY]["passed"], taught[False, MEMORY]["passed"]
+        if mine != partner:
+            only[partner] += 1
+        else:
+            neither += 1
+
+for path in sorted((HOMES / "stopped").glob("*/8?????.jsonl")):  # stopped from outside: the rows it had must come out the same
+    strip = [[{k: v for k, v in json.loads(x).items() if k not in ("cpu_s", "s")} for x in f.read_text().splitlines() if x.endswith("}")]
+             for f in (path, HOMES / path.name)]  # fmt: skip
+    print("stopped and started again", path.stem, "same rows" if strip[1][: len(strip[0])] == strip[0] else "ROWS DIFFER")
+
+good = sum(ok for s, ok in brains.items() if s not in void)
+print("void", void, "stopped by an error of the program", failed, "core-hours", round(cpu / 3600, 2))
+print("1. brains that passed the memory problem and both gs. problems:", good, "of 14, mark 11:", "MET" if good >= 11 else "NOT MET")
+print("2. changed answers or drives:", changed or "none", "MET" if not changed else "NOT MET")
+p = tail(only[0], sum(only)) if sum(only) else 1.0
+print("3. only the memory units solved it:", only[0], "only the partner:", only[1], "the same:", neither, f"p {p:.2g}", "MET" if p < 0.05 else "NOT MET")
+print("c1d, reported only:", "see the rows above")

@@ -1,0 +1,150 @@
+"""The first use of memory neurons (FIRST-USE.md): one problem of one brain, in a process of its own.
+
+usage: python run.py.txt HOMES SEED PROBLEM     teach PROBLEM in the brain HOMES/SEED
+       python run.py.txt HOMES SEED partner     teach the memory problem with units that have no memory, in HOMES/SEED.partner,
+                                                a copy of the closed home from before the memory problem
+       python run.py.txt HOMES SEED check       open the brain once more and compare
+
+HOMES/SEED.before-PROBLEM is the closed home before that pose, HOMES/SEED.jsonl the brain's rows. Before a problem and after
+it, every solved problem answers every distinct lesson it was taught and its never-taught questions; answers and drives are
+compared bit for bit with those taken at its solve. Derived from practice.py.txt of amendment (r)."""
+
+import hashlib
+import json
+import math
+import os
+import shutil
+import sys
+import time
+from pathlib import Path
+
+for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ[name] = "1"
+
+HOMES, SEED, PROBLEM = Path(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
+MEMORY, USED = "i.S1C0.mixed", (9900, 9901)
+# the last 14 of G3's share of the growth tests' block (seed-lists-1228.txt); the first seven take FIRST, the others SECOND
+SEEDS = (869504, 869568, 869632, 869696, 869760, 869824, 869888, 870080, 870144, 870208, 870272, 870336, 870400, 870464)
+FIRST, SECOND = ("gs.t0.p3.0", "c1d", MEMORY, "gs.t1.q3.1"), (MEMORY, "gs.t0.p3.0", "c1d", "gs.t1.q3.1")
+CLAIM = Path(__file__).parent / "CLAIMED"  # holds the board's line; without it only used seeds run
+assert SEED in USED or (SEED in SEEDS and CLAIM.exists()), "a used seed, or a claimed one"
+PARTNER = PROBLEM == "partner"
+NAME, SOURCE = f"{SEED}.partner" if PARTNER else str(SEED), f"memory.{'lif' if PARTNER else 'alif'}.v2"
+PROBLEM = MEMORY if PARTNER else PROBLEM
+HOME, ROWS = HOMES / NAME, HOMES / f"{SEED}.jsonl"
+os.environ["NORD_HOME"], os.environ["SNDL_LIVE_HOME_GUARD"] = str(HOME), "1"
+
+from snn_data_lake.growth import feed_readout as fr
+from snn_data_lake.growth import growth_loop as gl
+from snn_data_lake.instruments import growth_confirm as gc
+from snn_data_lake.instruments import shared_home as sh
+from snn_data_lake.readout import posed_problem as pp
+from snn_data_lake.readout import taught_problems as tp
+
+EPOCHS, ATTEMPTS = 60, 6  # a memory problem's attempt is 480 lessons, as in its counted run; one draw holds six
+READER = ("reader_teach", "m_r", "teach_cap", "reader_band")  # c1d's reader's own fields
+
+
+def pose(brain, pid):
+    """c1d as the growth confirmation's `learned` arm, a memory problem as the counted memory run's alif arm (at the
+    shared port's t_post 15.0, not 13.0), each holding every problem the brain has solved."""
+    _, kw = gc.pose(brain, "c1d", SEED, "learned", gc.EPOCHS, **({"allowed_block": gl.GROWTH_BLOCK} if SEED in SEEDS else {}))
+    problem = tp.growth_problem(pid)
+    if pid != "c1d":
+        factory = {k: v for k, v in kw["factory"].items() if k not in READER}
+        kw["factory"] = {**factory, "problem_id": pid, "arm": "RSTDP_D", "reader_code": pp.READER_CODE_VRLS}
+        epochs = problem.teach_epochs(SEED, ATTEMPTS * EPOCHS)
+        kw["teach_schedule"] = tuple(tuple(tuple(e) for e in epoch) for epoch in epochs)
+        kw["projections"], kw["feed_law"] = fr.apply_feed_law(
+            brain.reservoir, SEED, pid, gc.BATCH, kw["projections"], name="join_law_ordinal.v3"
+        )
+        kw["growth_fix"] = {"source": SOURCE, "restart": "start_weights.v1"}
+        kw["scope"] = {"train": [pid], "served": []}
+        kw["epochs"], kw["attempt_first"] = EPOCHS, True
+    if solved := sh._solved(brain.grower.ledger, pid):
+        kw["held"] = sh._held(brain, solved, SEED)
+        kw["report"] = lambda: {"held": len(solved)}
+    return brain.grower.pose_taught(brain, problem, **kw)
+
+
+def answers(brain, pid):
+    """Every distinct lesson `pid` was taught and its never-taught questions: how many are right, and a digest of
+    each answer and drive."""
+    actor, problem = brain._g9_actors[pid], tp.growth_problem(pid)
+    bound = actor.factory["engine_binding"]["schedule"]
+    taught = bound[: math.ceil(actor.teaches / len(bound[0]))]
+    lessons = list(dict.fromkeys(tuple(map(tuple, e)) for epoch in taught for e in epoch))
+    if pid.startswith("i."):
+        new = [tuple((t.text, t.role, t.label) for t in e) for e in problem.episodes(SEED, "future")]
+    else:
+        new = [((tp.combo_text(problem.family, i), "probe", problem.label(SEED, i)),) for i in problem.items(SEED, "future")]
+    out = {"lessons": len(lessons), "never_taught": len(new)}
+    for name, asked in (("lessons", lessons), ("never_taught", new)):
+        said = actor.held_output([[[text, role, None] for text, role, _ in e] for e in asked])
+        out[f"{name}_right"] = sum(a == e[-1][2] for (a, _), e in zip(said, asked, strict=True))
+        out[f"{name}_digest"] = hashlib.sha256(json.dumps(said).encode()).hexdigest()
+    return out
+
+
+def write(row):
+    with open(ROWS, "a", encoding="utf-8") as f:
+        f.write(json.dumps({"brain": NAME, "seed": SEED, **row}) + "\n")
+
+
+def compare(brain, when, kept):
+    """Each solved problem against its own record at the solve. Returns the solved ones."""
+    ledger = brain.grower.ledger
+    solved = [p for p in ledger.problem_ids() if ledger.ledger(p).state == "SOLVED"]
+    for pid in solved:
+        now = answers(brain, pid)
+        if pid not in kept:
+            kept[pid] = now
+            write({"what": "record", "problem": pid, **now})
+        else:
+            write({"what": "compare", "when": when, "problem": pid, "same": now == kept[pid], **now})
+    return solved
+
+
+def main():
+    HOMES.mkdir(parents=True, exist_ok=True)
+    before = HOMES / f"{SEED}.before-{MEMORY}"
+    if PARTNER and before.exists():
+        shutil.copytree(before, HOME)  # refused if it is there: a second try
+    new = not HOME.exists()
+    assert not (PARTNER and new) or SEED in SEEDS[7:] or SEED == 9901, "no home from before the memory problem"
+    HOME.mkdir(exist_ok=True)
+    rows = [json.loads(r) for r in ROWS.read_text().splitlines()] if ROWS.exists() else []
+    kept = {r["problem"]: {k: v for k, v in r.items() if k not in ("brain", "seed", "what", "problem")}
+            for r in rows if r["what"] == "record" and r["brain"] == str(SEED) and not (PARTNER and r["problem"] == MEMORY)}  # fmt: skip
+    if PROBLEM != "check" and not new and not PARTNER:
+        shutil.copytree(HOME, HOMES / f"{NAME}.before-{PROBLEM}")  # refused if it is there: a second try
+    brain = gc.make(SEED)
+    ledger = brain.grower.ledger
+    try:
+        if new:
+            sh.mark_mixed(ledger)
+        compare(brain, f"opened for {PROBLEM}", kept)
+        if PROBLEM == "check":
+            return
+        start, older = time.process_time(), {r["unit_id"] for r in ledger.units()}
+        if PROBLEM.startswith("gs."):
+            rec = sh.teach(brain, PROBLEM, SEED, exam="exam.v2", source="column.v2", floor="floor99.v1", core="many_brains.v3", **({"block": gl.GROWTH_BLOCK} if SEED in SEEDS else {}))
+            more = sh.outcome(brain, PROBLEM)
+        else:
+            pose(brain, PROBLEM)
+            rec, more = brain.grower.run(PROBLEM), {}
+        checks = [a.get("check") or {} for a in ledger.rows() if a.get("op") == "attempt" and a["problem_id"] == PROBLEM]
+        by = [[c.get("taught_by"), c.get("read_by")] for c in checks]  # a silent fall back to the engine is named
+        own = [u for u in brain._g9_actors[PROBLEM].segment_units() if u.unit_id not in older]
+        write({"what": "taught", "problem": PROBLEM, "source": SOURCE if PROBLEM == MEMORY else None, "passed": rec.state == "SOLVED", "reason": rec.reason, "attempts": rec.attempts,
+               "units_spent": rec.spend_units, "plain": sum(not u.cell for u in own), "memory": sum(bool(u.cell) for u in own),
+               "older_units": len(older), "cpu_s": round(time.process_time() - start, 1), "by": by, "outcome": more})  # fmt: skip
+        compare(brain, f"after {PROBLEM}", kept)
+        assert brain._r2_fault is None, brain._r2_fault
+    finally:
+        brain.close()
+        write({"what": "cpu", "problem": PROBLEM, "s": round(time.process_time(), 1)})
+
+
+if __name__ == "__main__":
+    main()

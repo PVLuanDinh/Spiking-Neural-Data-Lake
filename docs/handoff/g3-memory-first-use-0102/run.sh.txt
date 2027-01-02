@@ -1,0 +1,33 @@
+#!/bin/bash
+# The counted run of FIRST-USE.md. usage, from a clean checkout of the claim commit: PY=its python bash run.sh.txt HOMES
+# Four brains at a time. Each problem in a process of its own; the partner last, from the home before the memory problem.
+# Started again after a stop from outside: a brain that isn't done starts again from nothing, its rows set aside.
+set -u
+mkdir -p "$1"; H=$(cd "$1" && pwd); HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(git -C "$HERE" rev-parse --show-toplevel); M=i.S1C0.mixed
+[ -s "$HERE/CLAIMED" ] || { echo "REFUSED: no file CLAIMED with the board's line"; exit 1; }
+[ -z "$(git -C "$ROOT" status --porcelain)" ] || { echo "REFUSED: the tree is not clean"; exit 1; }
+case "$H/" in "$ROOT"/*) echo "REFUSED: HOMES lies in the tree"; exit 1;; esac
+exec 9> "$H/LOCK"; flock -n 9 || { echo "REFUSED: a start, or a leftover of one, still works"; exit 1; }  # every child holds it
+export PYTHONPATH="$ROOT/src"
+{ git -C "$ROOT" rev-parse HEAD HEAD:src; sha256sum "$HERE"/r*.txt; "$PY" --version; grep -m1 "model name" /proc/cpuinfo; } > "$H/ENV.$(date +%s)"
+A="869504 869568 869632 869696 869760 869824 869888"; B="870080 870144 870208 870272 870336 870400 870464"
+brain() {
+  s=$1; shift
+  [ -e "$H/$s.done" ] || [ -e "$H/$s.failed" ] && return
+  [ -e "$H/$s" ] && { old="$H/stopped/$(date +%s%N)"; mkdir -p "$old"; mv "$H"/$s* "$old/"; }
+  for p in "$@" check partner; do
+    "$PY" "$HERE/run.py.txt" "$H" "$s" "$p" >> "$H/$s.log" 2>&1
+    r=$?
+    [ $r -gt 128 ] && return                       # stopped from outside: again from nothing at the next start
+    [ $r -ne 0 ] && { echo "$p" > "$H/$s.failed"; return; }  # the program's own error: never started again
+  done
+  touch "$H/$s.done"
+}
+for s in $A $B; do
+  while [ "$(jobs -rp | wc -l)" -ge 4 ]; do wait -n; done
+  used=$(cat "$H"/*.jsonl "$H"/stopped/*/*.jsonl 2>/dev/null | "$PY" -c "import json,sys; print(int(sum(r['s'] for r in map(json.loads, sys.stdin) if r['what'] == 'cpu')))")
+  [ "$used" -ge 64800 ] && { echo "nothing new starts: $used core-seconds" >> "$H/STOP"; break; }
+  case " $A " in *" $s "*) brain $s gs.t0.p3.0 c1d $M gs.t1.q3.1 & ;; *) brain $s $M gs.t0.p3.0 c1d gs.t1.q3.1 & ;; esac
+done
+wait
+[ "$(ls "$H"/*.done "$H"/*.failed 2>/dev/null | wc -l)" -eq 14 ] && touch "$H/DONE"

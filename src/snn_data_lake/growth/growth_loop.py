@@ -1473,9 +1473,13 @@ MEMORY_DRIVE_V2 = 1.1
 MEMORY_GROWTH_PROBLEMS = ("i.S1C0.f16", "i.S1C0.f64", "i.S1C0.f256", "i.S1C0.mixed")
 #: amendment (r): kind -> its terms, as the marker writes them. A kind is a problem id, or SHARED_PREFIX for `gs.`
 #: Its signed list is written out: a new memory problem is not in it by itself (reviewers E and F)
+#: `i.S1C0.mixed` joined by the dated line of 2027-01-02 (docs/handoff/g3-memory-first-use-0102/FIRST-USE.md)
 MIXED_TERMS = {
     SHARED_PREFIX: FLAT_SHARED_RULE,
-    **dict.fromkeys(("i.S1C0.f16", "i.S1C0.f64", "i.S1C0.f256", "ii.xor", "c1d"), FLAT_MIXED_RULE),
+    **dict.fromkeys(
+        ("i.S1C0.f16", "i.S1C0.f64", "i.S1C0.f256", "i.S1C0.mixed", "ii.xor", "c1d"),
+        FLAT_MIXED_RULE,
+    ),
 }
 
 

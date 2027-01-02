@@ -291,7 +291,8 @@ def test_both_judges_and_the_lessons_hold_the_same_turn_texts(pid):
     door = pp.PosedActor.first_round(SimpleNamespace(factory=factory))
     held = gl.held_problem(problem, SEED, door)
     texts = {t.text for e in lessons for t in e}
-    assert set(held.texts) == {t.text for e in door for t in e} == texts and len(texts) == 10
+    assert set(held.texts) == {t.text for e in door for t in e} == texts
+    assert len(texts) == (30 if pid == "i.S1C0.mixed" else 10)  # it has 24 fillers, the others four
 
 
 def test_a_linked_plain_unit_is_refused_beside_a_filler_problem(solved_f16, monkeypatch):
