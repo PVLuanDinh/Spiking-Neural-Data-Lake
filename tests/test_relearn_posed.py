@@ -5,6 +5,7 @@ its readers solved after a few lessons, so the check is planted there; the singl
 learned and judged for real."""
 
 import json
+import threading
 
 import pytest
 from test_curiosity_pick import TWO, _arrive, _made, _nightly, small  # noqa: F401
@@ -233,12 +234,13 @@ def test_what_can_not_simply_be_repeated_is_refused_by_name(one, monkeypatch):
 
     scan, n = learner_events.scan_learner_events, len(_ops(PID))
 
-    def other(kinds):
+    def other(kinds, keep):
         events, *rest = scan(kinds)
         last = json.loads(events[-1]["source"])
         assert last["op"] == "solved"
         source = json.dumps({**last, "op": "consolidate"})
-        return [*events, {**events[-1], "source": source}], *rest
+        rows = map(keep, [*events, {**events[-1], "source": source}])
+        return [r for r in rows if r is not None], *rest
 
     with monkeypatch.context() as patch:
         patch.setattr(learner_events, "scan_learner_events", other)
@@ -257,6 +259,110 @@ def test_a_missing_shared_population_and_a_missing_carrier(two, monkeypatch):
     brain._g9_population = population
     brain._g9_refused[A]["carrier"] = None  # the first carrier held the units, so none was kept
     assert brain.relearn_posed(A)["was"] is None and A in brain._g9_actors
+
+
+def test_a_row_that_is_being_saved_while_the_journal_is_read_is_not_missed(two, monkeypatch):
+    """E and F, 2027-01-02: a row is marked just before it is saved. A read that starts between the
+    two must not take the mark for a row that it has seen."""
+    from snn_data_lake.substrate import home
+
+    brain, _ = two
+    _plant(monkeypatch, wrong=1)
+    with pytest.raises(PosedRefused, match="RELEARN_FAILED"):
+        brain.relearn_posed(A)
+    failed = _rows(A)[-1]
+    _plant(monkeypatch)
+    monkeypatch.setattr(pp, "_source_receipt", lambda: {"another": "build"})
+    save, real, reads = home.save_episode, brain._posed_rows, []
+    marked, go = threading.Event(), threading.Event()
+
+    def slow(*args, **kwargs):
+        if threading.current_thread() is writer:
+            marked.set()
+            go.wait(3)
+        return save(*args, **kwargs)
+
+    def write():
+        with brain._r2_lock:  # as every writer does
+            brain._g9_mark_append({**failed, "problem_id": B})
+
+    writer = threading.Thread(target=write)
+
+    def posed_rows(*args):
+        reads.append(len(real(*args)))
+        if len(reads) == 1:
+            writer.start()
+            assert marked.wait(60)
+        else:
+            go.set()
+        return real(*args)
+
+    monkeypatch.setattr(home, "save_episode", slow)
+    monkeypatch.setattr(brain, "_posed_rows", posed_rows)
+    brain.relearn_posed(A)
+    writer.join()
+    assert reads == [reads[0], reads[0] + 1]
+
+
+@pytest.mark.parametrize("grows", [1, 3])
+def test_the_journal_is_read_row_by_row_without_the_lock(two, monkeypatch, grows):
+    """A and B, 2027-01-02: what the rows keep. A posed row that came while the journal was read
+    means that it is read again, never under the lock, and after three times it is given up."""
+    from snn_data_lake.substrate import learner_events
+
+    brain, _ = two
+    for pid, other in ((A, B), (B, A)):
+        rows = brain._posed_rows(pid)
+        assert [json.loads(e["source"]) for e, v in rows if v["problem_id"] == pid] == _rows(pid)
+        left = [v for _, v in rows if v["problem_id"] == other]
+        kept = [v for v in _rows(other) if v["op"] != "teach"]
+        assert [{**v, "factory": {}} if v["op"] == "bind" else v for v in kept] == left
+        assert len(kept) < len(_rows(other))
+    rests = []
+    with monkeypatch.context() as patch:  # 250 rows
+        row = {"event_id": "9-9", "kind": "posed_problem"}
+        row["source"] = json.dumps({"op": "relearn_failed", "problem_id": "x"})
+        patch.setattr(
+            learner_events,
+            "scan_learner_events",
+            lambda kinds, keep: ([keep(row) for _ in range(250)],),
+        )
+        brain._posed_rows(A, lambda: rests.append(1))
+    assert len(rests) == 2  # a stopping place at every hundredth row
+    every = brain._posed_rows()  # without a name every lesson counts
+    for pid in (A, B):
+        assert [v["op"] for _, v in every if v["problem_id"] == pid] == _ops(pid)
+    assert all(set(e) == {"event_id"} for e, v in every if v["op"] == "teach")
+    _plant(monkeypatch, wrong=1)
+    with pytest.raises(PosedRefused, match="RELEARN_FAILED"):
+        brain.relearn_posed(A)
+    failed = _rows(A)[-1]
+    _plant(monkeypatch)
+    monkeypatch.setattr(pp, "_source_receipt", lambda: {"another": "build"})
+    real, reads, free = brain._posed_rows, [], []
+
+    def try_lock():
+        free.append(brain._r2_lock.acquire(blocking=False))
+        if free[-1]:
+            brain._r2_lock.release()
+
+    def posed_rows(*args):
+        other = threading.Thread(target=try_lock)
+        other.start()
+        other.join()
+        reads.append(len(real(*args)))
+        if len(reads) <= grows:
+            brain._g9_mark_append({**failed, "problem_id": B})
+        return real(*args)
+
+    monkeypatch.setattr(brain, "_posed_rows", posed_rows)
+    if grows == 3:
+        with pytest.raises(PosedRefused, match="RELEARN_MOVED"):
+            brain.relearn_posed(A)
+        assert _rows(A)[-1] == failed and list(brain._g9_refused) == [A]
+    else:
+        assert brain.relearn_posed(A)["check"] == [0, 32]
+    assert free == [True] * len(reads) and reads == [reads[0] + k for k in range(min(grows + 1, 3))]
 
 
 def test_the_live_home_refuses(one, monkeypatch):
@@ -385,7 +491,7 @@ def test_the_second_problem_hears_the_first_as_it_was(monkeypatch):
         brain._g9_apply_source({"op": "solved", "problem_id": B})
         was = b._learner_mark()
         brain = _refused(brain, B, multi_problem_port=True)
-        rows, today = brain._relearn_rows(B), brain._g9_population.state()
+        rows, today = brain._posed_rows(B), brain._g9_population.state()
         got = []
         for given in (today, None):  # None: the control, start weights
             stand = brain._relearn_stand_in(brain._g9_birth_records())
