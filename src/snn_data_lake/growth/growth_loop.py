@@ -1434,6 +1434,14 @@ def candidate_stream_key(seed, problem_id, ordinal):
     return f"g9:candidate:{seed}:{problem_id}:{ordinal}"
 
 
+PLACES_TEXT = "text.v1"
+
+
+def place_stream_key(seed, problem_id, batch):
+    """The text one batch's places are drawn from, as `candidate_stream_key` is for its units."""
+    return f"g3:place:{seed}:{problem_id}:{batch}"
+
+
 #: with MemoryError the closed list of a full machine: a fault of the machine, not of the brain
 MACHINE_ERRNO = (errno.ENOSPC, errno.EDQUOT, errno.ENOMEM)
 
@@ -1745,7 +1753,14 @@ def memory_batch(episodes, labels, seed, problem_id, ordinal, count, kind, n_out
 
 
 def make_admission(
-    *, site, centre_um, density_per_mm2, seed, allowed_block=SEED_BLOCK, per_problem_ledger=None
+    *,
+    site,
+    centre_um,
+    density_per_mm2,
+    seed,
+    allowed_block=SEED_BLOCK,
+    per_problem_ledger=None,
+    places=None,
 ):
     """The admission a GrowthLoop needs: G7's `place_labeled` with the campaign's site, centre and density (no
     defaults here: G4's Part B measures the density), each unit's role read off its Dale sign (E +1, I -1) so a
@@ -1756,17 +1771,26 @@ def make_admission(
     never leaves the block (a default 0 + batch 300 once reached a protected seed). With `per_problem_ledger`
     (G10 N39 B4) the offset is the problem's own batch ordinal on that ledger instead of the ledger-global
     batch id, so one admission seed gives one stream on any two ledgers (N37.2's common random numbers); the
-    default keeps the global offset."""
+    default keeps the global offset. `places`: "text.v1" draws each batch's places from a text key of seed,
+    problem and batch (A + B 2027-01-02) instead of the sum, which repeats after the block's width and, counted
+    per problem, is the same for two problems; None the sum. `seed` stays in its block either way."""
+    if places not in (None, PLACES_TEXT):
+        raise ValueError(f"places {places!r} is not {PLACES_TEXT!r}")
     if allowed_block == G10_RUN_BLOCK:  # N39 B2 (lens A): run seeds boot; admission seeds never
         raise ValueError("REFUSED: the admission seed stays in SEED_BLOCK, never the G10 run block")
     lo, hi = seed_block(allowed_block)
     if isinstance(seed, bool) or not isinstance(seed, int) or not lo <= seed < hi:
         raise ValueError(f"seed {seed!r} is outside the allowed block {lo}-{hi - 1}")
 
-    def offset(problem_id, batch_id):
-        if per_problem_ledger is None:
-            return batch_id
-        return per_problem_ledger.problem_batches(problem_id)
+    def place_seed(problem_id, batch_id):
+        batch = batch_id
+        if per_problem_ledger is not None:
+            batch = per_problem_ledger.problem_batches(problem_id)
+        if places is None:
+            return lo + (seed - lo + batch) % (hi - lo)
+        # a fixed digest: `hash` changes at each start; `place_labeled`'s second draw takes the low 32 bits
+        key = place_stream_key(seed, problem_id, batch)
+        return int.from_bytes(hashlib.sha256(key.encode()).digest()[:8], "big")
 
     def admission(units, problem_id, batch_id, *, resolve_problem, known_unit):
         labels = place_labeled(
@@ -1776,7 +1800,7 @@ def make_admission(
             site=site,
             problem_id=problem_id,
             batch_id=batch_id,
-            seed=lo + (seed - lo + offset(problem_id, batch_id)) % (hi - lo),
+            seed=place_seed(problem_id, batch_id),
             roles=["E" if u.sign > 0 else "I" for u in units],
             centre_um=centre_um,
             density_per_mm2=density_per_mm2,

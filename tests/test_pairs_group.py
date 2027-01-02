@@ -505,6 +505,21 @@ def wrong_by(actor, rule):
     return sum(ask(actor, *row) != LABELS[RULES[rule](*row[1])] for row in texts()[1])
 
 
+@pytest.mark.parametrize("places", [None, "text.v1"])
+def test_two_groups_of_one_brain_get_different_places_only_with_the_text_key(shared, places):
+    """Night practice takes the batch's number off the seed before it is added again
+    (combined_skill.py), so without the key every group of one brain lands on the same places."""
+    brain, drawn = shared, {}
+    kw = {} if places is None else {"places": places}
+    for problem in (GROUP, SECOND):
+        grow_pairs(brain, start(brain, problem), 9900 - ledger().next_batch_id(), **kw)
+        rows = [r for r in births(brain).values() if r["problem_id"] == problem]
+        drawn[problem] = [(*r["position"][2:], r["layer"]) for r in rows]
+        assert len(rows) == PAIRS_UNITS
+    same = [a == b for a, b in zip(drawn[GROUP], drawn[SECOND], strict=True)]
+    assert all(same) if places is None else not any(same)
+
+
 def test_two_groups_on_the_same_parts_learn_two_rules_and_neither_moves_the_other(shared):
     brain, held = shared, (small.ONE, small.TWO, *PARTS, GROUP)
     grow(brain, GROUP)
