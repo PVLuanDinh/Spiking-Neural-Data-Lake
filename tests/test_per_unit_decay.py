@@ -543,7 +543,8 @@ def test_the_only_src_caller_of_slow_units_is_the_brains_switch():
                 continue
             if not forwards and not (isinstance(value, ast.Constant) and value.value is None):
                 callers.append(f"{path.relative_to(root)}:{node.lineno}")
-    assert callers == [] and switch == 3, (callers, switch)
+    # the fourth: the save guard builds the brain's own pool again, to ask a kept save on it
+    assert callers == [] and switch == 4, (callers, switch)
 
 
 @pytest.mark.parametrize(
