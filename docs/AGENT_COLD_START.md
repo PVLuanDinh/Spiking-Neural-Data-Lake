@@ -360,10 +360,8 @@ The project lands work in ARCS. The operator's rhythm (plan A.4, with the owner'
    the battery. A claim that survives becomes a stacked commit. (Owner rule 2026-09-10, visible in the arc
    records, for example `specs/022-unified-brain-arc/evidence/t077-metacognition.md`; not in plan A.4.)
 6. **Battery.** Run detached, on the stacked head:
-   - The rule is POLICIES' 2026-09-02 amendment: one full battery per pushed arc.
-   - The operator currently batches two to four arcs per battery, under an owner chat rule of 2026-09-10
-     that is not yet recorded in POLICIES.md (an opening the operator owns). Batteries are the operator's
-     job, so neither text changes what you do.
+   - The rule is in POLICIES.md: a test-selection battery on the exact head, with up to six related builds.
+     Only the owner orders a full run. Batteries are the operator's job.
    - It opens with `policy_manifest --assert` and halts on red.
    - Then: certify, ruff, format, `run_selfchecks.py` (which prints `N/N` and `7/7 tools gates`), pytest,
      and the substrate gates.
