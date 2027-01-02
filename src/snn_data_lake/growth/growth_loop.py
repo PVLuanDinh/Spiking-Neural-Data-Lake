@@ -2502,7 +2502,8 @@ def lift_void(brain, said):
     (`_check_failed`). A rule that the owner corrected can change exam answers on purpose: then this refuses too, as
     VOID_CORRECTED. Owed before the training core may teach in a brain in use: judge by the corrected answer (B). A
     solved problem without a record of its solve is refused by name. A problem that had begun stays ended; one that
-    ended void before its first start may be taught (`never_begun`). The training core stays off in this home from
+    ended void before its first start may be taught (`never_begun`), by `teach` or a night's list: a picker
+    passes over every problem the ledger knows. The training core stays off in this home from
     here on (`void_lifted`, A+B 2026-12-28). The home may practise again, but never counts
     for a measured claim (reviewer F, 2026-12-28): what the faulty core taught earlier can answer right from
     another state; the row says so. Caller: the owner's line `lift void: <why>`
@@ -2539,9 +2540,9 @@ def lift_void(brain, said):
                 if any(a.factory.get("corrections") for a in actors):  # B 2027-01-01
                     raise LedgerError(
                         f"VOID_CORRECTED: {pid!r}: {why}. It was corrected, or a problem it asks was, and this "
-                        "check can't tell a corrected answer from a lost one. This home stays void until the "
-                        "corrected rule is taken back (`correct <problem>: undo`, the newest one only); then lift, "
-                        "and correct it again"
+                        "check can't tell a corrected answer from a lost one. This home stays void. After a "
+                        "corrected rule (`every ...`) there is a way out: take the newest one back (`correct "
+                        "<problem>: undo`), lift, and correct it again. One corrected text can't be taken back"
                     )
                 raise LedgerError(f"VOID_LOST: {pid!r}: {why}; this home stays void")
             checked[pid] = sum(map(bool, now))
