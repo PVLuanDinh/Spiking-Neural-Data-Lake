@@ -1780,9 +1780,6 @@ def test_every_persisting_brain_caller_is_listed_with_its_campaign_disposition()
         # copy of one saved brain and reads its answers, so run_arm calls void_on_crossing
         s + "instruments/growth_confirm.py": ("true", True),
         s + "instruments/replay_hydration.py": ("true", False),
-        # G6 night-length arms (landing batch 19): run_process() on a scratch home of its own
-        # (require_scratch_home), a second process goes on with the night; no G9 campaign numbers
-        s + "instruments/sleep_length_arms.py": ("env", False),
         s + "instruments/sleep_plasticity_ab.py": ("env", False),
         s + "instruments/sleep_pressure.py": ("env", False),
         s + "instruments/sleep_pruner_census.py": ("env", False),
