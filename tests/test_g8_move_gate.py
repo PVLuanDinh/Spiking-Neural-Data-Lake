@@ -445,7 +445,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-28 (G4 Part B2): + instruments.h01_partb2_shared, measured by import: 433 on batch 27.
     # 2026-12-31 (commit 8): + readout.part_d, measured by import: 434.
     # 2026-12-31: - instruments.g10_selection_s0, _s1 (output limit retired), by import: 432.
-    assert len(S._MOVED) == 432 and "claustrum" not in S._MOVED
+    # 2027-01-01 (growth stop decided): - instruments.growth_stop_copy_read, by import: 431.
+    assert len(S._MOVED) == 431 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

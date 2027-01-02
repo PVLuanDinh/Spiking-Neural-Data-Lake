@@ -312,6 +312,7 @@ def _stream(seed, ticks):
     return eng
 
 
+@pytest.mark.usefixtures("absolute_growth_stop")
 @pytest.mark.parametrize("seed,ticks", sorted(STREAM))
 def test_percept_consumer_is_byte_identical(seed, ticks):
     eng = _stream(seed, ticks)
@@ -319,6 +320,7 @@ def test_percept_consumer_is_byte_identical(seed, ticks):
     assert _traj(eng) == current("TRAJ", (seed, ticks))
 
 
+@pytest.mark.usefixtures("absolute_growth_stop")
 @pytest.mark.parametrize("seed,name", sorted(ONLINE))
 def test_online_readout_engines_are_byte_identical(seed, name):
     from snn_data_lake.readout.online_readout import ClosingGate, OnlineReadout, _run
@@ -332,6 +334,7 @@ def test_online_readout_engines_are_byte_identical(seed, name):
     )
 
 
+@pytest.mark.usefixtures("absolute_growth_stop")
 def test_reversed_admission_tie_break_changes_the_fingerprint(monkeypatch):
     # C6's red: the equivalence check must be able to see a changed admission order
     original = candidate_lifecycle.select_block

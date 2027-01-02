@@ -54,6 +54,7 @@ def _seen(eng, *, online=False):
     return (growth_fingerprint(eng), int(eng.grown_units), _traj(eng))
 
 
+@pytest.mark.usefixtures("absolute_growth_stop")
 @pytest.mark.parametrize("seed,ticks", sorted(STREAM))
 def test_percept_via_grower_is_byte_identical(seed, ticks):
     eng = _drive(seed, ticks).percept.engine
@@ -62,6 +63,7 @@ def test_percept_via_grower_is_byte_identical(seed, ticks):
     assert _traj(eng) == current("TRAJ", (seed, ticks))
 
 
+@pytest.mark.usefixtures("absolute_growth_stop")
 @pytest.mark.parametrize("seed,name", sorted(ONLINE))
 def test_online_engines_via_grower_are_byte_identical(seed, name):
     from snn_data_lake.readout.online_readout import (
@@ -122,6 +124,8 @@ _RETIRED = {
     "snn_data_lake.gates.native_ratchet": ("total", "exempt"),
     "snn_data_lake.instruments.g10_selection_s0": ("total", "exempt"),
     "snn_data_lake.instruments.g10_selection_s1": ("total", "exempt"),
+    # 2027-01-01: the copy read of the growth stop, deleted once the stop was decided
+    "snn_data_lake.instruments.growth_stop_copy_read": ("total", "exempt"),
 }
 _KEY = "snap.derived.coverage_{}"
 
@@ -471,6 +475,7 @@ def test_every_view_key_added_since_t0_is_declared():
 
 @pytest.mark.slow
 @_needs_t0
+@pytest.mark.usefixtures("absolute_growth_stop")
 def test_brain_five_arm_matches_t0(tmp_path):
     """Re-run T0's driver on the wrapped tree; every arm equals the committed capture, with only
     T0's own wall-clock key (snap.t) and wall_s excluded. The red arms must still MOVE the same
@@ -501,6 +506,7 @@ def test_brain_five_arm_matches_t0(tmp_path):
     assert v_old == v_new
 
 
+@pytest.mark.usefixtures("absolute_growth_stop")
 def test_reversed_admission_tie_break_changes_grower_fingerprint(monkeypatch):
     original = candidate_lifecycle.select_block
 

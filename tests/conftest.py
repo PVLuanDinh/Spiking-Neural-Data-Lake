@@ -138,6 +138,15 @@ def landing_growth_live(monkeypatch):
     monkeypatch.setattr(ne, "T5_COMMIT_LIVE", True)
 
 
+@pytest.fixture
+def absolute_growth_stop(monkeypatch):
+    """Tests that compare with numbers saved before a3' became the standard stop
+    (growth-stop-eps-design-1205.md section 15) run the old rule they were saved under."""
+    from snn_data_lake.growth import ng_snn
+
+    monkeypatch.setattr(ng_snn, "STOP_RULE", "absolute")
+
+
 @pytest.fixture(autouse=True)
 def _hermetic_home(tmp_path, monkeypatch):
     """Every test gets its own NORD_HOME. Re-applied per test, never once.

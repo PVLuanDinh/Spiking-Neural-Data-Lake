@@ -151,7 +151,7 @@ def test_removing_one_pool_marker_from_the_real_module_is_caught():
     mutant = src[:first] + src[first:].replace("@pytest.mark.pool", "", 1)
     tests, bad = pool_census(mutant)
     assert len(tests) == 4  # the floors test was deleted at 3f7ddd5be
-    assert bad == ["test_the_persistence_oracle_clears_its_own_floor_under_the_admission_window"]
+    assert bad == ["test_the_persistence_oracle_reaches_but_does_not_clear_its_own_floor"]
 
 
 def test_removing_one_procpool_marker_from_the_real_module_is_caught():
@@ -160,4 +160,4 @@ def test_removing_one_procpool_marker_from_the_real_module_is_caught():
     src = (TESTS / "test_real_percept_stream.py").read_text(encoding="utf-8")
     tests, bad = pool_census(src.replace("@pytest.mark.procpool\n", "", 1))
     assert len(tests) == 4
-    assert bad == ["test_the_persistence_oracle_clears_its_own_floor_under_the_admission_window"]
+    assert bad == ["test_the_persistence_oracle_reaches_but_does_not_clear_its_own_floor"]

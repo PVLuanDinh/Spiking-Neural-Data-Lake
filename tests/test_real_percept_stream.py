@@ -289,36 +289,37 @@ def _require_the_live_packs(res):
 @pytest.mark.pool
 @pytest.mark.procpool
 @pytest.mark.slow
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "L-R1's STANDING RED (evidence/l-parallel-arms.md section 3.2): under L1a's window the "
-        "oracle sits AT its persistence floor (mean -0.021, at the floor to 1e-8 on 2 of 8, within "
-        "0.022 on 5 of 8; the incumbent window read -0.428) and does not EXCEED it -- the live "
-        "stream's transitions are persistence-only; strict so a change that clears the bar must "
-        "update the record"
-    ),
-)
-def test_the_persistence_oracle_clears_its_own_floor_under_the_admission_window():
-    """L-R1 (plan Part F): the oracle -- handed exactly the information persistence uses -- must
-    beat its own persistence floor, paired over 8 seeds at the plan's bar. RED before L1a (s2 v2:
-    -0.345, t -3.53): the recency window let no unit earn its place for a rarer category."""
+def test_the_persistence_oracle_reaches_but_does_not_clear_its_own_floor():
+    """L-R1 (plan Part F): the oracle -- handed exactly the information persistence uses -- against
+    its own persistence floor, paired over 8 seeds. It was RED before L1a (s2 v2: -0.345, t -3.53):
+    the recency window let no unit earn its place for a rarer category. Since L1a it sits AT the
+    floor and does not exceed it: the live stream's transitions are persistence-only
+    (evidence/l-parallel-arms.md section 3.2).
+
+    DATED 2027-01-02 (reviewers A+B; growth-stop-eps-design-1205.md section 15). Until the a3' stop
+    this was a strict expected-fail of "clears its floor" that also needed 5 of 8 seeds OFF the
+    floor, so that a broken run could not pass as the known result. Under a3' more seeds reach the
+    floor (3 of 8 off it, 5 under the old stop; cloud), and a reader that reaches the floor is not
+    broken. So that question is asked directly: every seed's reader must beat the commonest
+    category's share. Kept: the -0.1 guard, and clearing the floor must update the record."""
     res = _run_arms(["ORACLE_PREVCAT"])
     _require_the_live_packs(res)
-    d = [res[(s, "ORACLE_PREVCAT")]["acc"] - res[(s, "ORACLE_PREVCAT")]["pers"] for s in L_SEEDS]
+    rows = [res[(s, "ORACLE_PREVCAT")] for s in L_SEEDS]
+    d = [r["acc"] - r["pers"] for r in rows]
     clears, t, p, non_tied = _paired(d)
-    reach = sum(1 for x in d if x >= -TIE_TOL)
-    if non_tied < 5:  # a degenerate run must never masquerade as the standing red
-        pytest.fail(f"DEGENERATE-TIES: {non_tied} non-tied seeds ({d})", pytrace=False)
-    mean_d = sum(d) / len(d)
-    if (
-        mean_d < -0.1
-    ):  # a REGRESSION of the window (the oracle back near -0.43) is not the standing red
-        pytest.fail(f"the oracle fell far below its floor again (mean {mean_d:.3f})", pytrace=False)
-    assert clears, (
-        f"the persistence oracle must clear its own floor at the bar: t={t:.3f} p={p:.4f} "
-        f"reaches the floor on {reach}/8 (diffs {[round(x, 3) for x in d]})"
+    print(
+        f"oracle per seed (acc, units, acc - persistence): "
+        f"{[(round(r['acc'], 4), r['units'], round(x, 4)) for r, x in zip(rows, d, strict=True)]} "
+        f"mean {_st.fmean(d):.4f} t={t:.3f} p={p:.4f} off the floor {non_tied}/8"
+    )
+    idle = [r["seed"] for r in rows if r["acc"] - r["maj"] <= TIE_TOL]
+    assert not idle, f"the reader answers no better than the commonest category at seeds {idle}"
+    silent = [r["seed"] for r in rows if r["abstentions"] >= r["heldout_n"]]
+    assert not silent, f"the fallback answered every held-out row at seeds {silent}"
+    assert _st.fmean(d) >= -0.1, f"the oracle fell far below its floor again (diffs {d})"
+    assert not clears, (
+        f"the oracle clears its floor (t={t:.3f} p={p:.4f}): L-R1's finding no longer holds, "
+        "update the record (evidence/l-parallel-arms.md section 3.2)"
     )
 
 
