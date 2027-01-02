@@ -136,13 +136,13 @@ def old_whole(brain, alone):
 def _solved(ledger, problem_id):
     """The other problems this brain has solved. A brain that lives also holds its own percept neurons in
     this ledger: they are no unit set. (Its percept problem is never SOLVED: `set_state` refuses it.)"""
-    from snn_data_lake.growth.growth_loop import MIXED_TERMS
     from snn_data_lake.readout.taught_problems import GS_PROBLEMS
 
     solved = [
         p for p in ledger.problem_ids() if p != problem_id and ledger.ledger(p).state == "SOLVED"
     ]
-    taught = any(r["problem_id"] in {*GS_PROBLEMS, *MIXED_TERMS} for r in ledger.units())
+    sets = {*GS_PROBLEMS, *ledger.mixed_terms()}  # amendment (r) 7: there, units of any kind
+    taught = any(r["problem_id"] in sets for r in ledger.units())
     if solved and not taught:  # N39 B3, F8: no reader joins a brain without units
         raise LedgerError("NO_UNIT_SET: no unit set, this brain is not usable as a start")
     return solved

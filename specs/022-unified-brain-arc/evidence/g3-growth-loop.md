@@ -2429,6 +2429,8 @@ that brings (r), their tests move to an (r) ledger, and (q)'s terms stand here a
    - On every other ledger, and for a group's own units (`grow_pairs`), `HELD_FILLERS` stays as it is.
    - A unit whose scope leaves the held problem out is not judged, as today: its feed to that reader is zero. Here every unit has its own problem's scope, so this is the usual case. The check guards a unit without one.
 5. **Memory units** keep the addition of 2026-12-28 whole: judged on every lesson taught, `HELD_SCHEDULE`, one attempt without units first. Source: `memory.alif.v1` on today's pool. If the memory plan keeps another kind, this changes by a dated line.
+   Today's alif: one word drives it to exactly its threshold (1.0 on 1.0), and nothing here has noise. The memory thread is trying a drive of 1.1. If the units change, a dated line here names the new source and what the practice says of f64 is repeated with it; what it says of the guard and of
+   answers held side by side doesn't depend on that.
 6. **A fault this met, and its repair.** c1d's check (`four_refits.v1`) teaches scratch copies. In a brain that holds memory units each lesson's row must name the digest of its turns, and that one place did not: it crashed with `MEMORY_ROW`.
    Repair: the same key as everywhere else (`memory_key`). Without a memory unit in the brain it adds nothing, so every older row and result keeps its bytes.
 7. **No unit set.** "No reader joins a brain without units" (N39 B3) counts units of any kind in the list, not only of `gs.` problems.

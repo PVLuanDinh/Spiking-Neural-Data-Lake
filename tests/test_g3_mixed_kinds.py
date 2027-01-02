@@ -114,6 +114,19 @@ def test_the_mark_is_first_alone_and_never_on_the_live_home(tmp_path, monkeypatc
     assert not list(fresh.rows())
 
 
+def test_units_of_any_kind_make_a_start_under_the_mark_only(tmp_path):
+    """(r) 7, and reviewer A: on every other ledger only units of a `gs.` problem do, as before."""
+    mixed, unmarked = _ledger(tmp_path), _ledger(tmp_path, "plain.bin")
+    sh.mark_mixed(mixed)
+    for ledger in (mixed, unmarked):
+        _solved_with_units(ledger)
+        unit = {"kind": "unit", "problem_id": "ii.xor", "unit_id": 0}
+        ledger.units = lambda unit=unit: [unit]
+    assert sh._solved(mixed, GS) == ["ii.xor"]
+    with pytest.raises(gl.LedgerError, match="NO_UNIT_SET"):
+        sh._solved(unmarked, GS)
+
+
 def test_night_practice_refuses_a_mixed_home(tmp_path):
     ledger = _ledger(tmp_path)
     sh.mark_mixed(ledger)
