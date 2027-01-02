@@ -11437,16 +11437,12 @@ class Brain:
         return tuple(sorted(p for p, a in self._g9_actors.items() if a.shared))
 
     def _g9_copy_slice(self, pids):
-        """New objects through the actors' own codecs; the copy must equal the original."""
-        from snn_data_lake.readout.posed_problem import (
-            GrownPopulation,
-            PosedActor,
-            _need,
-            fixed_parts,
-        )
+        """New objects through the actors' own codecs; the copy must equal the original. What a codec
+        writes holds no object of the original's but the fixed parts, so it is not copied once more."""
+        from snn_data_lake.readout.posed_problem import GrownPopulation, PosedActor, _need
 
         pop = self._g9_population
-        population = None if pop is None else GrownPopulation.from_state(copy.deepcopy(pop.state()))
+        population = None if pop is None else GrownPopulation.from_state(pop.state())
         if pop is not None and population.units == pop.units:
             population.units = (
                 pop.units
@@ -11456,7 +11452,7 @@ class Brain:
         for pid in pids:
             live = self._g9_actors[pid]
             actors[pid] = PosedActor.restore(
-                copy.deepcopy(live.state_dict(), fixed_parts(live.factory)),
+                live.state_dict(),
                 born,
                 self._reservoir_of,
                 accept_code_change=self._g9_accept_code_change,
@@ -11502,30 +11498,50 @@ class Brain:
     def _g9_slice_digest(self, actors, population, ids=None):
         """sha256 of the slice as sorted JSON. With `ids` (the ops' event ids, in order) they are renamed
         by op ordinal (`_g9_renamed_state`). A trial asks five times and most of the slice stands still,
-        so each part's text is kept, packed, for its last two contents, known by `_g9_sha`. Projections
+        so each part's text is kept, packed, for its last two contents, known by `_g9_sha`. So is the
+        text of each bound lesson plan, nine tenths of its actor's and never edited. Projections
         edited in place are not seen here: the chat learner's states hold the same ones, and a trial
         reads those in full (`_g9_chat_edited`)."""
         from functools import partial
 
         from snn_data_lake.growth.grown_code import once_for
+        from snn_data_lake.readout.posed_problem import plan_by_digest
 
-        def packed(tree):
-            text = json.dumps(tree, sort_keys=True, separators=(",", ":"), default=repr)
-            return zlib.compress(text.encode(), 3)
+        def text_of(tree):
+            return json.dumps(tree, sort_keys=True, separators=(",", ":"), default=repr).encode()
+
+        def pack(text):
+            return zlib.compress(text, 3)
+
+        def packed(tree, plans):
+            """The text of `tree` in one part, or in three where the plan stands."""
+            slim = tree if tree is None else plan_by_digest(tree)
+            if slim is not tree:
+                plan = tree["factory"]["engine_binding"]["schedule"]
+                mark = text_of(slim["factory"]["engine_binding"]["schedule"])
+                around = text_of(slim).split(mark)
+                if len(around) == 2:
+                    whole = once_for(plans, (plan,), lambda: pack(text_of(plan)))
+                    return pack(around[0]), whole, pack(around[1])
+            return (pack(text_of(tree)),)
 
         rename = {} if ids is None else {e: f"#{k}" for k, e in enumerate(ids)}
         kept, now, digest = self.__dict__.setdefault("_g9_slice_texts", {}), {}, hashlib.sha256()
         fixed = {}
-        for name in sorted([*actors, "__population__"]):
+        for k, name in enumerate(sorted([*actors, "__population__"])):
             if name == "__population__":
                 tree = None if population is None else population.state()
             else:
                 tree = self._g9_renamed_state(actors[name], rename)
             now[name] = kept.get(name, [])
+            plans = kept.get(f"{name}'s plan", [])
             key = self._g9_sha(None if tree is None else self._g9_slim(tree, fixed))
-            text = once_for(now[name], (int(key, 16),), partial(packed, tree))
-            digest.update(f"{',' if len(now) > 1 else '{'}{json.dumps(name)}:".encode())
-            digest.update(zlib.decompress(text))
+            text = once_for(now[name], (int(key, 16),), partial(packed, tree, plans))
+            if plans:
+                now[f"{name}'s plan"] = plans
+            digest.update(f"{',' if k else '{'}{json.dumps(name)}:".encode())
+            for part in text:
+                digest.update(zlib.decompress(part))
         self._g9_slice_texts = now
         self._g9_fixed_digests |= fixed
         digest.update(b"}")
@@ -11750,6 +11766,7 @@ class Brain:
         from snn_data_lake.readout.posed_problem import (
             PosedRefused,
             _need,
+            memory_key,
             posed_source,
             short_row,
         )
@@ -11790,9 +11807,10 @@ class Brain:
                     _need(value["op"] == "teach" and value["problem_id"] == pid, "not its lesson")
                     _need(all(value["neuron_mask"]) and all(value["return_mask"]), "a partial mask")
                     _need(not value["return_neutered"], "a neutered return")
-                    row = short_row(value)
-                    sources[lessons[-1]], checked[lessons[-1]] = posed_source(row), value
-                    actor.validate_effect(value)
+                    row = value | memory_key(actor.units, value["turns"])  # as the door adds it
+                    sources[lessons[-1]] = posed_source(short_row(row))
+                    checked[lessons[-1]] = value
+                    actor.validate_effect(row)
                 done = many_brains.attempt(actor, lessons)
                 _need(state() == before, "the chat learner or the pool moved")
             except (many_brains.CoreRefused, PosedRefused) as exc:
@@ -11868,6 +11886,7 @@ class Brain:
         from snn_data_lake.readout.posed_problem import (
             PosedRefused,
             _need,
+            memory_key,
             posed_source,
             short_row,
         )
@@ -11908,9 +11927,10 @@ class Brain:
                     _need(value["op"] == "teach" and value["problem_id"] == pid, "not its lesson")
                     _need(all(value["neuron_mask"]) and all(value["return_mask"]), "a partial mask")
                     _need(not value["return_neutered"], "a neutered return")
-                    row = short_row(value)
-                    sources[lessons[-1]], checked[lessons[-1]] = posed_source(row), value
-                    actor.validate_effect(value)
+                    row = value | memory_key(actor.units, value["turns"])  # as the door adds it
+                    sources[lessons[-1]] = posed_source(short_row(row))
+                    checked[lessons[-1]] = value
+                    actor.validate_effect(row)
                 done = many_brains.attempt(actor, lessons)
             except (many_brains.CoreRefused, PosedRefused) as exc:
                 return str(exc), False

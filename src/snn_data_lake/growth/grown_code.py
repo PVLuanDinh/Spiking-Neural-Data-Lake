@@ -107,8 +107,11 @@ def once_for(memo, key, make):
 
 
 _QUIET = []  # `kept_latencies`: {ranks: the answer with no arrival}, of the last two unit tuples
+_PLAIN = []  # `plain_units`: of the last two unit tuples
+_SPIKES = []  # `memory_spikes`: {the turns: the ids that spiked at each}, of the last two unit tuples
 _CHECKED = []  # `validate_population`: {unit id: unit}, of the last two checked populations
 _QUIET_ENTRIES = 4_000_000  # texts times units kept for one unit tuple (8 bytes each)
+_SPIKE_TURNS = 1_000_000  # turns kept for one unit tuple (8 bytes and the turn's text each)
 
 
 def _drive(unit, ranks, tau, t, *, afferents=None):
@@ -215,6 +218,39 @@ def kept_latencies(units, ranks, tau, *, afferents=None):
             quiet.clear()
         quiet[text] = tuple(_latencies(units, ranks, tau, afferents))
     return list(quiet[text])
+
+
+def plain_units(units):
+    """`units` without its memory units: one tuple for one tuple, so that `kept_latencies` knows it again."""
+
+    def make():
+        plain = [u for u in units if not u.cell]
+        return units if len(plain) == len(units) else type(units)(plain)
+
+    return once_for(_PLAIN, (units,), make) if type(units) is tuple else make()
+
+
+def memory_spikes(units, turns):
+    """Per turn of an episode: the ids of the memory units that spiked. The cells are new at its start, so this
+    is a function of (units, texts and roles) alone, computed once for each on a tuple of units: every
+    reader's lesson steps every memory unit of the brain, heard or not.
+
+    This holds while a memory unit draws nothing at random. If noise is ever put on these units, both
+    lapse: the limited check (`readout/saved_reads.py`) then reads in full and no spikes are kept (A)."""
+    from snn_data_lake.growth.neuron_zoo import MemoryCells
+
+    kept = once_for(_SPIKES, (units,), dict) if type(units) is tuple else {}
+    key = json.dumps([(text, role) for text, role, _ in turns])
+    if key not in kept:
+        count = kept.get("turns", 0) + len(turns)  # no key of an episode: that one is a JSON list
+        if count > _SPIKE_TURNS:
+            kept.clear()
+            count = len(turns)
+        cells = MemoryCells(units)
+        steps = [cells.step(text, role) for text, role, _ in turns]
+        kept[key] = tuple(tuple(k for k, spike in step.items() if spike) for step in steps)
+        kept["turns"] = count
+    return kept[key]
 
 
 def _latencies(units, ranks, tau, afferents):

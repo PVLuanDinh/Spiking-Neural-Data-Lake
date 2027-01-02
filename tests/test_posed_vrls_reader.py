@@ -277,6 +277,36 @@ def test_7_a_checkpoint_round_trips_rolls_back_and_a_malformed_block_is_refused_
         fresh._restore_snapshot(no_block)
 
 
+def test_7_the_rows_copied_whole_are_what_the_incumbents_codec_writes_and_refuses():
+    from snn_data_lake.readout.interaction_learning import _encode_state
+
+    xs, ys = _stream()
+    lr = _taught(xs[:60], ys[:60])
+    saved = lr.state_dict()
+    assert json.dumps(saved) == json.dumps({"schema": "r2.v1", "tree": _encode_state(lr)})
+    kept = json.dumps(saved)
+    fresh = VrlsLearner(LABELS, len(xs[0]), seed=0)
+    fresh.load_state_dict(saved)
+    assert json.dumps(fresh.state_dict()) == kept
+    fresh.interact(xs[60], ys[60])
+    fresh._vrls["p"][0][0] = fresh._vrls["taught"][0] = 7  # neither holds a row of the other's
+    assert json.dumps(saved) == kept == json.dumps(lr.state_dict())
+    for bad in (float("inf"), float("nan"), np.float64(0.5)):
+        sick = _taught(xs[:60], ys[:60])
+        sick._vrls["w"][1][2] = bad
+        with pytest.raises(ValueError, match="checkpoint"):
+            sick.state_dict()
+        broken = copy.deepcopy(saved)
+        broken["tree"]["attrs"]["_vrls"]["items"]["w"][1][2] = bad
+        with pytest.raises(ValueError, match="VRLS_STATE"):
+            lr.load_state_dict(broken)
+    wrapped = copy.deepcopy(saved)
+    wrapped["tree"]["attrs"]["_vrls"]["__kind__"] = "tuple"
+    with pytest.raises(ValueError, match="VRLS_STATE"):
+        lr.load_state_dict(wrapped)
+    assert json.dumps(lr.state_dict()) == kept
+
+
 def test_17_the_solve_is_the_ridge_of_160_over_the_standardized_teaches():
     """W equals the closed-form ridge solve W (Z'Z + 160 I) = Y'Z over the running-z sequence; the
     same solve with ridge 1 (the start before 2026-12-26) does not."""

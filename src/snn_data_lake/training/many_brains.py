@@ -344,7 +344,7 @@ def from_actor(actor, lessons_, more=()):
     from snn_data_lake.reservoir.recurrent_pool import N_IN, drive
 
     actor = _at_next_lesson(actor, len(lessons_))
-    f, reader, pool, units = actor.factory, actor.reader, actor.reader.drive._pool, actor.units
+    f, reader, pool = actor.factory, actor.reader, actor.reader.drive._pool
     learner, people = reader.learner, actor.population
     _need(reader.code == pp.READER_CODE_EVENT, f"READER: {reader.code!r}")
     _need(f.get("reader_teach") == pp.READER_TEACH_RULE, f"READER_TEACH: {f.get('reader_teach')!r}")
@@ -367,6 +367,11 @@ def from_actor(actor, lessons_, more=()):
         "POOL: unit kinds or left units",
     )
     _need(reader.born == pool.n, "POOL: wider than the reader")
+    # a unit whose scope leaves this problem out, a memory unit too, adds exactly 0.0 to its feed
+    scopes = people.unit_scopes() if people.scopes else [None] * len(actor.units)
+    hears = [j for j, s in enumerate(scopes) if s is None or f["problem_id"] in s]
+    units = [actor.units[j] for j in hears]
+    _need(not any(u.cell for u in units), "UNITS: a memory unit is heard")
     _need(all(u.active and not u.pre for u in units), "UNITS: linked or silenced")
     ids = [u.unit_id for u in units]
     _need(ids == sorted(ids), "UNITS: not in unit id order")
@@ -389,12 +394,9 @@ def from_actor(actor, lessons_, more=()):
         "RETURN: the heard label is taught",
     )
     at = {t: i for i, t in enumerate(texts)}
-    rows = (
-        pp.scoped_feed(actor.feed, people.unit_scopes(), f["problem_id"])
-        if people.scopes
-        else actor.feed
-    )
-    feed = [(j, i, float(v)) for i, r in enumerate(rows) for j, v in enumerate(r) if v]
+    feed = [
+        (k, i, float(r[j])) for i, r in enumerate(actor.feed) for k, j in enumerate(hears) if r[j]
+    ]
 
     def base(text):
         code = im.code(text)

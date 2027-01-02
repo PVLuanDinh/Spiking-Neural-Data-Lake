@@ -234,7 +234,7 @@ cannot change the rounding.
 - **Joined with PR 220 on batch 21** (c6e4d07a): the judge takes a plain problem's outputs from the limited check where it is on. As with
   the full check, an actor that the last judge of the trial staged is held against that judge's record, so one that moved between two
   admissions is refused by both checks (C). A commit now reads the old problems once and not twice, so there are fewer checks than counted above,
-  with either check. A memory unit (G3) counts as a unit that hears a unit: rule 3 (d), read all.
+  with either check. A memory unit (G3) counts as a unit that hears a unit: rule 3 (d), read all. (Until 2027-01-02; since then section 9.)
 - **The seconds and hours above were measured before PR 220, which makes a full read cheaper too.** On the join a third whole
   growth was held against full reads (seed 9900, second problem, 8cc794aa): 63 checks, 23 after a change of units, 0
   differences; 158 s in full, 13 s limited. A full read took about 19 ms per text at 99 to 189 units, before about 80 ms at
@@ -351,3 +351,25 @@ own units leave the brain's kept latencies in place, which the next lesson needs
 
 **Answered by A and B** (17:49Z and 17:52Z, for practice homes only): (i) a read on the units a problem hears is good enough for rule (f), with
 points 3 and 6 as they stand now; (ii) the third time without a stop is right in practice, not on the live brain.
+
+## 9. Beside memory units (2027-01-02; for A and B to read)
+
+Rule 3 (d) reads, from this date: **another order of the units, or a PLAIN unit that hears another unit: read all.** The line in section 7
+that counts a memory unit as a unit that hears a unit no longer holds.
+
+Why it may: a memory unit (G3) hears no other unit. What it remembers starts new at every episode, so whether it spikes is
+a function of the unit and of the texts and roles of that episode alone, in their order. A changed memory unit can therefore change
+an old answer only on an item in which it spikes, as it was or as it is now. Three things are done for it:
+
+1. **The item is asked as a whole and not turn by turn**: an earlier turn can make a memory unit spike on a later one. The question goes to the
+   engine's own cells (`MemoryCells`), so there is no second copy of the memory's rule, and no slack is needed.
+2. **Its kind** (`cell`) is one of the fields of rule (c). All the others were there.
+3. A read on own units leaves out memory units too that the problem does not hear. A leak out of a scope still shows only in a read on all units
+   (rules (e) and (f)), and the text chosen for it is now also one on which a memory unit spikes.
+
+Unchanged: rules (a), (b), (e) and (f), the 25 checks side by side at a start, every planted case, and a plain unit that hears a unit, which is read in full.
+Planted for it in `tests/test_g3_mixed_kinds.py`, each on a memory unit: a changed weight, a unit switched off, one gone, a changed feed column, a scope
+widened to the problem, and the text that rule (e) picks for a unit that the problem does not hear.
+
+**This holds while a memory unit draws nothing at random. If noise is ever put on these units, both lapse: the limited check then reads in full
+and no spikes are kept** (A). The second is `grown_code.memory_spikes`, which keeps for each episode which units spiked.

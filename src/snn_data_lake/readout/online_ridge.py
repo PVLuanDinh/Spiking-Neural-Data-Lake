@@ -18,12 +18,13 @@ learner stays the incumbent. Refused on the live home (READER_CODE_LIVE) until a
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.readout.online_ridge
 """
 
+import copy
 import math
 
 import numpy as np
 
 from snn_data_lake.readout.block_rank import append_zero_lines
-from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner, _merge_state
+from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
 GRADIENT_CLAIM = {
@@ -60,6 +61,10 @@ EPS = 1e-9
 def _dot(a, b):
     """The correctly rounded dot product: fsum of the elementwise products."""
     return math.fsum((a * b).tolist())
+
+
+def _rows_copied(block):
+    return {k: [x[:] if type(x) is list else x for x in v] for k, v in block.items()}
 
 
 # distinct-from: instruments/memory_diagnostic.py::ReferenceReadout -- the G1B instrument's batch ridge, solved by
@@ -211,20 +216,44 @@ class VrlsLearner(SpikingInteractionLearner):
     def replay(self, k=8):
         raise ValueError("VRLS_NO_REPLAY: re-teaching a recorded percept would count it twice")
 
+    def state_dict(self):
+        """What the incumbent's codec writes, with the vrls block's rows copied whole: that codec takes its 27,000
+        numbers one at a time, and every trial copies every reader of the brain. What it refuses it still refuses."""
+        v = self._vrls
+        for row in (v["mean"], v["m2"], *v["p"], *v["w"]):
+            if set(map(type, row)) != {float} or not all(map(math.isfinite, row)):
+                return super().state_dict()
+        bare = copy.copy(self)
+        bare._vrls = {}
+        d = SpikingInteractionLearner.state_dict(bare)
+        d["tree"]["attrs"]["_vrls"]["items"] = _rows_copied(v)
+        return d
+
     def load_state_dict(self, d):
-        """The incumbent's codec, with the vrls block decoded and checked first, so a refused block changes nothing."""
+        """The incumbent's codec, with the vrls block checked first, so a refused block changes nothing. Only the
+        dict itself is wrapped in the saved form: its rows are the rows, copied whole as in `state_dict`."""
         try:
-            block = _merge_state(None, d["tree"]["attrs"]["_vrls"])
+            wrapped = d["tree"]["attrs"]["_vrls"]
+            block = wrapped["items"] if wrapped["__kind__"] == "dict" else None
         except (KeyError, TypeError) as exc:
             raise ValueError("VRLS_STATE: the checkpoint carries no vrls block") from exc
         self._check_block(block)
-        return super().load_state_dict(d)
+        tree = d["tree"]
+        slim = {**tree["attrs"], "_vrls": {"__kind__": "dict", "items": {}}}
+        report = super().load_state_dict({**d, "tree": {**tree, "attrs": slim}})
+        self._vrls = _rows_copied(block)
+        return report
 
     def _check_block(self, b):
         n, k = self.n_in, len(self.responses)
 
         def floats(x, size):
-            return type(x) is list and len(x) == size and all(type(f) is float for f in x)
+            return (
+                type(x) is list
+                and len(x) == size
+                and set(map(type, x)) == {float}
+                and all(map(math.isfinite, x))
+            )
 
         ok = (
             type(b) is dict
