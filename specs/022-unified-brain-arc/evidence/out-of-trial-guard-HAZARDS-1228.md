@@ -82,3 +82,7 @@ repeated as its own journaled operation. It never writes a grown unit, so the gu
 - Chat is refused before its row (B). An install that forgets the guard is refused by name (A).
 - Links, depth and chain are held too (A), and a guarded unit left switched off is refused (B): `OUT_OF_TRIAL_SILENCED`.
 - After a refusal the brain restarts with the same weights (B): tested on paths 1, 2 and 6. The others write no row.
+
+## Added 2027-01-02
+- `Brain._g9_copy_slice` (batch 37, cost per remembered problem): the copy a trial works on takes the live population's own
+  tuple of units, only when the two are equal. The live population isn't written. Path 13, a restored copy.

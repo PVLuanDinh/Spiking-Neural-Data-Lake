@@ -484,6 +484,8 @@ LISTED = {
         "sync_actor_context",  # 1
         "grown_out_deposit",  # 1, 2: returns units, its two callers write them
     },
+    # 13: the trial's copy takes the live population's tuple, and only when both are equal
+    "engine/brain.py": {"Brain._g9_copy_slice"},
     # 13: a staged unit appended for one read and taken off again
     "growth/growth_loop.py": {"witness_column", "staged_pair_dphi"},
     # not a population: unit values before an admission
