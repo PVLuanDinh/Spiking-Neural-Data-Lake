@@ -32,7 +32,7 @@ def one(freeze, out, seed, name):
     sched = None
     if name == "twin":
         live = json.loads((out / f"live_{seed}.json").read_text())
-        sched = [[t, n] for _, t, n in live["ey_cuts"]]
+        sched = [[t, n] for _, t, n in live["run"]["ey_cuts"]]
     start = time.monotonic()
     with throwaway_home():
         run = spc.run_arm(seed, ARMS[name], schedule=sched, copies=name == "copies")

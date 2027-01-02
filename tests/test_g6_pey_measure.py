@@ -167,3 +167,28 @@ def test_the_practice_opens_the_counted_read_only_when_every_gate_holds():
     ):
         assert not read(bad)["counted_read_may_open"]
     assert good["counted_read_may_open"] == (max(good["seeds_needed"]) <= 300)
+
+
+def test_the_driver_hands_the_twin_the_schedule_it_saved_from_live(monkeypatch, tmp_path):
+    import json
+
+    drv, calls = _driver(), []
+    monkeypatch.setattr(spc, "landing_pin", lambda **_: {k: 1 for k in spc.FREEZE_KEYS})
+
+    def run_arm(seed, arm, **kw):
+        calls.append((arm, kw["schedule"], kw["copies"]))
+        return spc.ArmRun(seed=seed, arm=arm, ticks=900, ey_cuts=[[44, 20, 2]])
+
+    monkeypatch.setattr(spc, "run_arm", run_arm)
+    freeze = tmp_path / "freeze.json"
+    freeze.write_text(json.dumps({k: 1 for k in spc.FREEZE_KEYS}))
+    for name in drv.ARMS:
+        drv.one(freeze, tmp_path, 1, name)
+    assert calls == [
+        ("live", None, False),
+        ("live", None, True),
+        ("ey_neuter", None, False),
+        ("ey_sabotage", [[20, 2]], False),
+    ]
+    rows = {n: json.loads((tmp_path / f"{n}_1.json").read_text()) for n in drv.ARMS}
+    assert rows["twin"]["run"]["seed"] == 1 and "seconds" in rows["twin"]
