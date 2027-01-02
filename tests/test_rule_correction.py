@@ -489,7 +489,10 @@ def test_over_the_nights_write_limit_corrections_wait_and_an_undo_does_not(awake
     changed = _answers(brain, PID)
     monkeypatch.setattr(type(brain), "CORRECT_NIGHT_BYTES", wrote)
     assert brain.state()["corrections"] == {"night_bytes": wrote, "waits": True}
-    corrections.say(f"correct {PID}: undo")
+    with monkeypatch.context() as m:  # an undo can wait too, but never for the limit
+        m.setattr(brain, "_practising", True)
+        reply = brain.respond(f"correct {PID}: undo", human=True)["reply"]
+        assert "it waits" in reply and "this night" not in reply
     assert next(iter(corrections.step(brain).values())).startswith("done: ")
     assert _answers(brain, PID) == before != changed and brain._correct_bytes > wrote
     line = f"correct {PID}: {text} = {FLIP[before[0]]}"

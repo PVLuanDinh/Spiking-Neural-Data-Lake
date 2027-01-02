@@ -458,7 +458,8 @@ def chat(brain, message):
         texts = None
     name = say(message, TEACHERS[0]).name
     came = step(brain).get(name)
-    if came is None and brain.correct_full() and (brain._asleep or "words" not in said):
+    full = "new" in said and brain.correct_full()  # the limit never stops an undo
+    if came is None and full and (brain._asleep or "words" not in said):
         came = "Corrections wrote all they may for this night. It waits, and I will try it when my next night begins."
     return came or (
         f"This would change {len(texts)} saved answers of {said['problem']} from {old}. I will try it on a copy when I "
