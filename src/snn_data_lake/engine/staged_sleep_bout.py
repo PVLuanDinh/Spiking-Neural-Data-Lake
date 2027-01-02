@@ -50,7 +50,6 @@ section 2.7 (the runner, its carriers, G6's own (e) instruments), 2.11 (C16, C17
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.engine.staged_sleep_bout   (self-check, brain-free)
 """
 
-import copy
 import json
 import random
 from dataclasses import asdict, dataclass, field
@@ -307,85 +306,6 @@ def run_bout(brain, stages, *, rng_seed, validate=None, wake_request=None, extra
         wake_request=wake_request,
         extra_populations=extra_populations,
     )
-
-
-PART_SEEDS = 1000  # a night's part i runs on seed rng_seed * PART_SEEDS + i
-
-
-class NightRefused(Exception):
-    """This night can't go on from what the lake and the learner hold: NIGHT_TAUGHT_INTO, NIGHT_OUT_OF_ORDER,
-    or NIGHT_MOVED (the learner is not as the last part left it)."""
-
-
-def night_parts(stages, rng_seed):
-    """[(stages, seed)]: the stage list cut before each `flat` and where another stage follows a `rem`. Each part
-    is one ordinary bout: a night can stop between two, and `rem` recombines what its own part replayed."""
-    parts = [[]]
-    for stage in stages:
-        after_rem = parts[-1] and parts[-1][-1][0] == "rem" and stage[0] != "rem"
-        if after_rem or parts[-1] and stage[0] == "flat":
-            parts.append([])
-        parts[-1].append(stage)
-    if len(parts) > PART_SEEDS:
-        raise ValueError(f"a night has at most {PART_SEEDS} parts, not {len(parts)}")
-    return [(part, rng_seed * PART_SEEDS + i) for i, part in enumerate(parts)]
-
-
-def _night_state(brain, cursor=None):
-    """The learner's state digests with its place in the journal set to `cursor`: a bout's saved digests hold
-    the place before it, and events that teach nothing (a percept) move that place."""
-    from snn_data_lake.substrate.learner_events import sleep_digests
-
-    learner = copy.copy(brain.brain._ixn)
-    learner._cursor = cursor
-    return sleep_digests(learner, brain._rewirer)
-
-
-def _parts_done(brain, parts):
-    """How many of the night's parts the lake holds: its first ones, in order, with no lesson in between, the
-    learner still as the last of them left it."""
-    from snn_data_lake.readout.interaction_learning import event_order
-    from snn_data_lake.substrate.home import iter_episodes
-    from snn_data_lake.substrate.learner_events import KIND_SPECS
-
-    plan = [bout_payload(stages, seed) for stages, seed in parts]
-    done, before, last = 0, None, None
-    for event in iter_episodes(kinds=set(KIND_SPECS) - {"ctxread"}):
-        open_night = 0 < done < len(plan)
-        if event["kind"] in ("teach", "turn") and open_night:
-            raise NightRefused("NIGHT_TAUGHT_INTO: a lesson came after this night's first part")
-        if event["kind"] == "sleep_bout":
-            if event["bout"] in plan[done:][:1]:
-                done, last = done + 1, (event, before)
-            elif event["bout"] in plan or open_night:
-                raise NightRefused("NIGHT_OUT_OF_ORDER: a bout is saved out of its place")
-        before = event_order(event["event_id"])
-    if 0 < done < len(plan):
-        event, cursor = last
-        if any(event[k] != v for k, v in _night_state(brain, cursor).items()):
-            raise NightRefused("NIGHT_MOVED: the learner is not as this night's last part left it")
-    return done
-
-
-def run_night(brain, stages, *, rng_seed, stop=None):
-    """G6 (e), docs/handoff/G6-SOLVE-SLEEP-DESIGN-1228.md: a longer sleep as saved parts. `stop()` is asked
-    before each part. The same call in a later process does the parts the lake does not hold yet, so a stopped
-    night ends as the uninterrupted one; a night already whole does nothing. Returns (reports of the parts
-    run now, parts done, parts in all). A saving brain only. P3 DISPOSITION, dated 2026-12-28 (reviewer B): no live
-    caller, only `sleep_length_arms`; owner = thread "Let solved problems ask for sleep"; removed in the
-    first batch after 33, at the latest 2027-03-31. Removal agreed by A and B on 2027-01-01; nothing uses it."""
-    if not getattr(brain, "_persist", False):
-        raise ValueError("run_night needs a saving brain: the lake holds how far the night got")
-    parts = night_parts(stages, rng_seed)
-    done, reports, left = _parts_done(brain, parts), [], None
-    for part, seed in parts[done:]:
-        if stop is not None and stop():
-            break
-        if left is not None and _night_state(brain) != left:
-            raise NightRefused("NIGHT_MOVED: the learner is not as this night's last part left it")
-        reports.append(run_bout(brain, part, rng_seed=seed))
-        left = _night_state(brain)
-    return reports, done + len(reports), len(parts)
 
 
 def _run_bout(brain, stages, *, rng_seed, validate=None, wake_request=None, extra_populations=None):

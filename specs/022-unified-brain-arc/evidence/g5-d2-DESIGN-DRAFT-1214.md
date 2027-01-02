@@ -434,6 +434,8 @@ If any fails, STOP and amend.
 
 ## 7b. Composite driver built; dev finding: the gate cannot pass today (2026-12-15, fixture seeds 9901-9903)
 
+*(2027-01-01, G5, A + B: `composite_dev`, `teach_q`, `_part_answers`, `q_gate` and `_label_free` are deleted. Its gate let a part pass with 12 of 16 right. The counted D2, `compose_dev`, has the same release bar but also needs every item of both parts right, before the lessons and at the read (`parts_exact`), else the seed is NOT READ. Main before the first batch after 33 has the code.)*
+
 **Built** in `g5_part_d2.py`, DEV ONLY: `composite_dev(seed)`.
 - The parts ii.xor and ii.twin are grown through G3's taught path (`_pose_part`, the code grow_dev used).
 - Q (c1d) is bound with units BORN through the admission door. The birth rows are in the grower's ledger, and the

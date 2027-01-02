@@ -15,11 +15,10 @@ step's exam shows only that its neurons learned that step; only the problem's ow
 A step is never counted as a solved problem of a list. A later list must leave out the slots that the ledger
 holds: one slot, one problem.
 
-`Picker(apart=48)`: a listed problem is taken apart from so many lessons on (`early`), when neither step is known yet.
-It stays on the list meanwhile and gets more lessons; its group is built like any pair of old answers, on the lessons
-that came by then. When a step or the group fails, it waits for all its lessons and is grown whole then.
-`Picker(apart=48, one_new=True)`: also when an old answer is one of the two steps, instead of growing the whole. Then
-only the other step is learned.
+With a picker a listed problem is taken apart from `curiosity_pick.APART` lessons on (`early`). When an old answer is
+one of the two steps, only the other one is learned. The problem stays on the list meanwhile and gets more lessons; its
+group is built like any pair of old answers, on the lessons that came by then. When a step or the group fails, it waits
+for all its lessons, the group is tried on them, and then it is grown whole.
 
 Off by default, throwaway homes only: `shared_home.night_practice(..., combine=True, hidden=True)`.
 Ends: dormancy_gate.py. Design: hidden-step-DESIGN-1229.md."""
@@ -28,7 +27,6 @@ import itertools
 import math
 
 from snn_data_lake.instruments.combined_skill import (
-    BUILD_KIND,
     FOUND_KIND,
     TRY_KIND,
     _heard,
@@ -145,26 +143,6 @@ def _second_try(ledger, row, missed, listed):
     return row
 
 
-def missed(ledger):
-    """What came of each second try and of its problem. Only tests call it: it goes in the first batch after 33, by
-    2027-03-31 (B); the rows stay on the ledger. A share of learned steps counts first tries only (B)."""
-    known = ledger.problem_ids()
-    built = {r["problem_id"] for r in ledger.events() if r.get("kind") == BUILD_KIND}
-    state = {p: ledger.ledger(p).state for p in known}
-    return [
-        {
-            "problem": pid,
-            "missed": first,
-            "second": second,
-            "learned": state.get(second) == "SOLVED",
-            "group": pid in built,
-            "state": state.get(pid),
-        }
-        for pid, row in _latest(ledger).items()
-        for first, second in row.get("again", {}).items()
-    ]
-
-
 def _next(brain, row, listed):
     """The step of `row` to teach next, or None: one was missed twice or can't be learned, or both are."""
     ledger = brain.grower.ledger
@@ -195,16 +173,13 @@ def next_step(brain, problem_id, seed, listed):
     return _next(brain, row, listed)
 
 
-def early(lessons, said, one_new=False):
-    """The two steps to learn first for a problem that has only part of its lessons, or None. `said`: the solved problems'
-    answers to them. No old answer may help to explain them, and none may be one of the steps, in any pair that
-    is left. `one_new`: an old answer may be one of the steps, and then that pair is taken."""
-    if beyond_luck(lessons, said, math.inf if one_new else 0, 0) is not None:
+def early(lessons, said):
+    """The two steps to learn first for a problem that may have only part of its lessons, or None. `said`: the solved
+    problems' answers to them. None when two of these explain them; a pair that holds one of them goes first."""
+    if beyond_luck(lessons, said, math.inf, 0) is not None:
         return None
     pairs = find(lessons)
     old = [p for p in pairs if any([says(step, i) for i, _ in lessons] in said for step in p)]
-    if old and not one_new:
-        return None
     return next(iter(old or pairs), None)
 
 

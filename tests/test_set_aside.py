@@ -295,7 +295,7 @@ def test_nights_go_on_past_it_and_without_the_row_they_do_not(ready, monkeypatch
 
         class Names:
             hold = staticmethod(lambda brain, problems, seed: [ONE])
-            pick = staticmethod(lambda brain, problems, seed: AFTER)
+            pick = staticmethod(lambda brain, problems, seed, hidden: AFTER)
 
         plan["picker"] = Names()
     night = sh.night_practice(names, SEED, **plan)

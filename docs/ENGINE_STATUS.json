@@ -129,7 +129,7 @@
       "name": "engine end to end",
       "tasks": ["T117", "T117a"],
       "tasks_checked": false,
-      "state": "arms A0, A5, A7, A10 and the screen's driver on main, locked (2026-12-24, batch 7); the control arms for feed, reservoir, return and wiring on main, off (2026-12-29, PRs 226, 229, 235, 246), of which A4 can't be read on the first problem, the transport arms (A0c, A3c, A0a, A3a, A3a-rand) refuse on a new brain, and A8 is not tested; the first counted run's text is signed (r9, 2026-12-23); no counted run has started",
+      "state": "arms A0, A5, A7, A10 and the screen's driver on main, locked (2026-12-24, batch 7); the control arms for feed, reservoir, return and wiring on main, off (2026-12-29, PRs 226, 229, 235, 246), of which A4 can't be read on the first problem, the transport arms (A0c, A3c, A0a, A3a, A3a-rand) refuse on a new brain, and A8 is not tested (its arms were removed 2027-01-02, A + B); the first counted run's text is signed (r9, 2026-12-23); no counted run has started",
       "blocker": "the screen waits for G3's growth confirmation; the live join (T117a) waits for its own conditions",
       "evidence": [
         "specs/022-unified-brain-arc/evidence/g9-campaign-prereg-DRAFT.md",

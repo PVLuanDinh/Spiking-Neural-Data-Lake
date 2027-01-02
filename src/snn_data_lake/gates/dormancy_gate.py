@@ -220,10 +220,9 @@ EXEMPT = {
     ),
     "g9_wiring_freeze": (
         "permanent",
-        "G9 controls (g9-campaign-prereg-DRAFT.md 2.1, 2.3): A11 (whole-engine freeze), A11-planted, A8-imp, A8-rand and "
-        "the drawn reference A8-rule, run by g9_arms.G9Arm in scratch homes only; the three wiring arms are off (WIRING is "
-        "None). A governed measurement instrument, not a mechanism, never reached from a live root. Consumers: "
-        "tests/test_g9_wiring_freeze.py and run_selfchecks.",
+        "G9 controls (g9-campaign-prereg-DRAFT.md 2.1, 2.3): A11 (whole-engine freeze) and A11-planted, run by "
+        "g9_arms.G9Arm in scratch homes only. A governed measurement instrument, not a mechanism, never reached from a live "
+        "root. Consumers: tests/test_g9_wiring_freeze.py and run_selfchecks.",
     ),
     "g9_feed_controls": (
         "permanent",
@@ -1397,14 +1396,6 @@ EXEMPT = {
         "the gate answered from a plan). Retires at G6's P4: the pressure input lands in "
         "sleep/circadian_clock.py + Brain.tick after the deciding test (C13), or the input is deleted "
         "on its null and this harness with it",
-    ),
-    "sleep_length_arms": (
-        "retire",
-        "specs/022 G6 (T114) part (e), docs/handoff/G6-SOLVE-SLEEP-DESIGN-1228.md section 3, dated 2026-12-28: "
-        "the PRACTICE harness for longer sleep in stages (equal-work arms on R3's exposed seeds, each arm its own "
-        "scratch home and processes), run by hand, never on a tick. Owner = the thread 'Let solved problems ask "
-        "for sleep'; removed in the first batch after 33, at the latest 2027-03-31. Removal agreed by A and B on "
-        "2027-01-01; nothing uses it",
     ),
     "g5_part_d2": (
         "permanent",

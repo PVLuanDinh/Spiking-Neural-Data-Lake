@@ -1166,7 +1166,6 @@ class Brain:
         device="cuda",
         self_history_path=None,
         persist=None,
-        migrate_legacy_growth=False,
         neuron_models=None,
         posed_code_crossing=False,
         multi_problem_port=False,
@@ -1259,12 +1258,6 @@ class Brain:
         self._g9_saved_started = (
             False  # this process has read everything once (`saved_reads_settle`)
         )
-        # one-grower T2 (record one-grower-t2t3-admission-1205.md r3, section 7): the owner's explicit
-        # go for the ONE-TIME migration of pre-ledger percept growth into the lake. HARD STOP: it writes
-        # permanent rows once; the first live-lake run needs the owner's go-ahead and a backup of
-        # brain_lake.bin first. Default False: a ledger-bound restart that finds pre-ledger growth
-        # fails safe (no grown model, growth closed, named in neuro state) and the lake is untouched.
-        self._migrate_legacy_growth = bool(migrate_legacy_growth)
         # Posed carrier binding: a saved posed actor whose receipt files changed is refused by
         # default. True keeps it on an equal behaviour probe and counts the crossing in its
         # carrier. A static test pins every call site that passes True.
@@ -2753,19 +2746,7 @@ class Brain:
                 try:
                     from snn_data_lake.substrate.home import load_growth
 
-                    blob, position = load_growth(with_position=True)
-                    start = None
-                    if self._migrate_legacy_growth:  # the legacy path's lake-order check only
-                        from snn_data_lake.growth.grower import is_percept_ledger_row
-                        from snn_data_lake.substrate.home import first_goal_row_position
-
-                        start = first_goal_row_position(is_percept_ledger_row)
-                    eng.restore_growth_state(
-                        blob,
-                        position=position,
-                        migrate_legacy=self._migrate_legacy_growth,
-                        ledger_start=start,
-                    )
+                    eng.restore_growth_state(load_growth())
                 except Exception:  # a broken or absent record must never block brain construction
                     # ...but a load fault must not leave growth open beside active ledger units
                     # (reviewer A, C1 leftover): the no-blob restore closes growth in that case
@@ -7514,9 +7495,7 @@ class Brain:
             self._input_map.reset()
         self._grower_target = None
 
-    def answer_grid_task(
-        self, demos, tests, arm="reservoir", carry=False, augment=False, source=None, vote=False
-    ):
+    def answer_grid_task(self, demos, tests, arm="reservoir", carry=False, source=None):
         """GA/GB (T143/T144): read colour grids and answer with grids (readout/grid_answer.py; design
         grid-io-DESIGN-1215.md r2, and the 1221 designs grid-reading / grid-size). `demos` = [(in, out),
         ...], `tests` = [grid, ...]; one result per test grid, {"attempts": [g1, g2], "confidence",
@@ -7526,15 +7505,6 @@ class Brain:
         (demo cells the answer does not reproduce at the stop), "start", ...} or {"refused":
         reason}. Learning is off on the tests. The sweep runs on a deep copy of this brain's one
         reservoir, so the live reservoir, its wake counters and its fingerprint are left unchanged.
-        `augment` (default off; grid-augment-DESIGN-1221.md): a task whose own reader does not reproduce
-        its demos is answered, test by test, by the product of its admitted symmetric views whose
-        size rules give that test the original's shape (then `demo_solved` True, `short` 0), on the
-        same reservoir copy; the views are never kept (with `carry`, the held set sees the original
-        reader only).
-        `vote` (default off; grid-vote-DESIGN-1221.md): report only; every answered result gains
-        "vote", the Hedge-weighted vote of the held readers select could pick (with `carry`; a
-        carry-off call reads none) and the task's own reader, weighted by their demo cells not
-        reproduced on this task. The answer, the held set and the percept count are unchanged.
         GD (T146, grid-engine-route-DESIGN-1215.md r1): on the reservoir arm with `carry`, the task goes
         through the brain's held readers (select one that reproduces every demo cell, else refine a copy of
         the best, keep the new reader if it reproduces the demos); on a persisted brain they reach the lake
@@ -7553,17 +7523,16 @@ class Brain:
         never rebinds: a set a reservoir change left owed is reported at
         `state()["grid_held_pending"]` and restored outside the sitting (`rebind_grid_held`).
         P3 DISPOSITION, dated 2026-12-22 (reviewer C on PR 108): no non-test caller passes
-        `carry=True` or `augment=True` (tools/arc_score.py --engine passes carry=False and no augment);
-        the static red tests/test_grid_engine_route.py::test_carry_and_augment_have_no_live_caller
-        lists the callers allowed. Trigger for `carry`: the exam thread's carried (practised) A-level
-        arm under its prereg (ruling Dec 15 22:14Z, clean first, practised beside); for `augment`: a
-        scorer arm pre-registered there. Either caller arrives under its own design and adds itself to
-        the red. `carry` stays: it is the practised arm's only way in, and the only way this brain keeps
-        what it learned from a grid task. Reviewed within 30 days of the counted A1 read; backstop
-        2027-06-30, when A and B look for a start date of the grid-path fix and, without one, Luan is
-        asked once whether the arm is still wanted. It is never removed by a lapsed date. `augment` and
-        `vote` are removed in the first batch after 33, by 2027-03-31, because nothing uses them, not
-        because they failed (A+B 2027-01-01)."""
+        `carry=True` (tools/arc_score.py --engine passes carry=False); the static red
+        tests/test_grid_engine_route.py::test_carry_has_no_live_caller lists the callers allowed.
+        Trigger: the exam thread's carried (practised) A-level arm under its prereg (ruling Dec 15
+        22:14Z, clean first, practised beside), which arrives under its own design and adds itself
+        to the red. `carry` is that arm's only way in, and the only way this brain keeps what it
+        learned from a grid task. Reviewed within 30 days of the counted A1 read; backstop
+        2027-06-30, when A and B look for a start date of the grid-path fix and, without one, Luan
+        is asked once whether the arm is still wanted. Never removed by a lapsed date (A+B
+        2027-01-01). The `augment` and `vote` keywords went for want of a use, not because they
+        failed: grid-augment-DESIGN-1221.md and grid-vote-DESIGN-1221.md, last sections."""
         from snn_data_lake.readout.grid_answer import (
             SCORED,
             GridRefused,
@@ -7598,9 +7567,7 @@ class Brain:
             arm,
             held,
             binding,
-            augment=augment,
             source=source,
-            vote=vote,
         )
         self._grid_percepts += frames
         return results

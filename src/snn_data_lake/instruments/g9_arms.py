@@ -94,6 +94,12 @@ GRADIENT_CLAIM = {
 #: The plan's arms (sections 2.1-2.3) this module does not build, and what each lacks on the posed path.
 UNBUILT = {
     "O3-sham": "the two workspaces' shams: neither workspace is on the posed path",
+    # built 2026-12-28, removed by reviewers A's and B's ruling of 2027-01-02 (prereg R1.24; code: f9fccb6de)
+    **dict.fromkeys(
+        ("A8-imp", "A8-rand"),
+        "wiring between grown units is not tested: no link reaches S1's units in time, and no placement "
+        "rule puts a unit where its inputs say",
+    ),
 }
 
 
@@ -103,7 +109,7 @@ CONTROL_MODULES = {
     for module, arm_ids in {
         "g9_path_arms": ("A0a", "A0c", "A1", "A3a", "A3a-rand", "A3c", "A4", "A4-shuf"),
         "g9_feed_controls": ("A2", "A6", "A9", "A0-shuf"),
-        "g9_wiring_freeze": ("A8-imp", "A8-rand", "A8-rule", "A11", "A11-planted"),
+        "g9_wiring_freeze": ("A11", "A11-planted"),
         "g9_shams": [
             f"{a}-{k}" for a in ("A1", "A2", "A3a", "A3c", "A4") for k in ("sham", "planted")
         ],
