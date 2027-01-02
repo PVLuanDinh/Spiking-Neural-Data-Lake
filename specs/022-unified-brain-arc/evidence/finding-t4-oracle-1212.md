@@ -100,3 +100,6 @@ composition and belongs to PR 23 itself.
   values stand (they are what the tree reads); their cause line is corrected here, and any re-pin
   names this bisect. Asked A+B whether rb6 becomes a reported cell with its own read on the 48-seed
   block (the driver already prints it per side, report-only).
+
+**Dated line 2027-01-02 (owner G3): CLOSED by removal.** The sign draw left the code; see the dated line in
+one-grower-t4-sign-1205.md.

@@ -1027,42 +1027,6 @@ def test_the_backstop_and_the_source_wrapper_call_the_one_crossing_test(tmp_path
     assert row["unit_id"] == 3 and row["held"] == HELD.id and arm.fork.trial is None
 
 
-def _driver():
-    from snn_data_lake.instruments import retention_fresh_block  # promoted 2026-12-10 (P4c)
-
-    return retention_fresh_block
-
-
-def test_the_fixture_readout_switch_is_on_one_learner_and_on_its_trial_copy_never_on_the_class():
-    """A+B 18:08Z: a plain learner built AFTER a switched one behaves exactly as one built before;
-    the switch is active on the trial copy; the runner's switch check reads the same on both."""
-    digest, driver = gc.TrialFork.digest, _driver()
-    before, arm = _taught()
-    arm.attempt(3)
-    switched, s_arm = _taught()
-    base = type(switched)
-    driver.own_lines(switched)
-    assert type(switched) is not base and type(before) is base
-    assert not hasattr(base, gc.OWN_LINES_ATTR) and getattr(switched, gc.OWN_LINES_ATTR) is True
-    after, a_arm = _taught()
-    a_arm.attempt(3)
-    assert type(after) is base and digest(after) == digest(before)
-
-    s_arm.trial_open()  # the pose-time probe passes too: the copy equals under the codec
-    trial = s_arm.fork.trial
-    assert type(trial) is type(switched) and getattr(trial, gc.OWN_LINES_ATTR) is True
-    assert getattr(trial, gc.OWN_LINES_ATTR) == getattr(s_arm.fork.committed, gc.OWN_LINES_ATTR)
-    s_arm.attempt(3)
-    assert s_arm.fork.fault() is None
-    assert digest(trial) != digest(before)  # the switched deposit, not the plain rule
-    in_place, i_arm = _taught()
-    driver.own_lines(in_place)
-    i_arm.attempt(3)
-    assert digest(trial) == digest(in_place)
-    s_arm.trial_commit()
-    assert digest(switched) == digest(in_place) and type(switched).__name__ == base.__name__
-
-
 def test_the_silent_check_is_switched_off_only_by_name_and_the_pose_row_records_it(tmp_path):
     """A+B 18:22Z: an empty text list never switches the backstop off; the pose row carries, per
     held problem, whether the assertion is in force; a re-pose may not change it."""
@@ -1113,46 +1077,3 @@ def test_gained_items_are_rebuilt_at_the_pose_and_a_run_that_raised_mid_trial_ne
     assert len(_rows(g.ledger, grower.TRIAL_KIND)) == 1  # the raised trial, finished at this pose
     fresh.run("p")
     assert _rows(g.ledger, grower.COMMIT_KIND)[-1]["held_gained_then_lost"] == {"old": [1]}
-
-
-def test_the_driver_writes_a_crashed_row_and_never_runs_that_seed_and_cell_again(
-    tmp_path, monkeypatch
-):
-    """Plan 8a (h), B 18:28Z: a run that raises is a crashed row, not a silent re-run at relaunch.
-    The runs are stubbed: no seed of the block is run here."""
-    import json
-
-    driver, calls, smoke, broken = _driver(), [], [], []
-    seeds = list(gc.RETENTION_SEEDS)[:2]
-
-    def run(seed, cell, epochs=None, claimed=False):
-        assert claimed  # 38b: block seeds and the preflight run claimed (snapshot required)
-        if seed not in seeds:  # the preflight smoke (plan 8a (i)): outside the block, no row
-            assert (seed, cell, epochs) == driver.PREFLIGHT
-            smoke.append(1)
-            if broken:
-                raise OSError("disk")
-            return {}
-        calls.append((seed, cell))
-        if (seed, cell) == (seeds[0], "C1"):
-            raise grower.TaughtRefused("trial fork: the trial changed uncoded attributes")
-        return {"seed": seed, "cell": cell}
-
-    monkeypatch.setattr(driver, "run", run)
-    monkeypatch.setattr(driver, "CELLS", ("C1", "F"))
-    monkeypatch.setattr(gc, "RETENTION_SEEDS", seeds)
-    monkeypatch.setattr(gc, "preflight", lambda *a, **k: None)
-    out = tmp_path / "rows.jsonl"
-    driver.main([str(out), "--go", "stub"])
-    rows = [json.loads(line) for line in out.read_text().splitlines()]
-    assert len(rows) == 4 == len(calls)
-    (crashed,) = [r for r in rows if r.get("crashed")]
-    assert (crashed["seed"], crashed["cell"]) == (seeds[0], "C1")
-    assert crashed["reason"].startswith("TaughtRefused: trial fork") and "unread" in crashed
-    driver.main([str(out), "--go", "stub"])  # a relaunch runs nothing again
-    assert len(calls) == 4 and len(out.read_text().splitlines()) == 4 and len(smoke) == 2
-    broken.append(1)  # a machine fault at the preflight: no block seed is run, no row is written
-    fresh = tmp_path / "fresh.jsonl"
-    with pytest.raises(SystemExit, match="preflight smoke.*no block seed was run"):
-        driver.main([str(fresh), "--go", "stub"])
-    assert len(calls) == 4 and not fresh.exists()

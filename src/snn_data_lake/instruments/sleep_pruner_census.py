@@ -790,14 +790,14 @@ def _ey_sabotage(schedule, rec):
     """Remove the count the live arm's ADOPTED prune cut at the same refit: the units whose removal costs
     the most TRAINING-row RMSE (A8 -- never the held-out rows that are the outcome), sparing the
     protected ones and at least one unit. Only the choice is replaced: the real `prune_unearned` keeps
-    its own bookkeeping (guard, survivor mask, signs, re-solve). `run_arm` counts any mismatch."""
+    its own bookkeeping (guard, survivor mask, re-solve). `run_arm` counts any mismatch."""
     from snn_data_lake.growth import candidate_lifecycle as lc
     from snn_data_lake.growth.ng_snn import NGSNN, marginal_holdout
 
     counts = {int(t): int(n) for t, n in schedule}
     real = NGSNN.prune_unearned
 
-    def costliest(S, Y, y_list, solve_beta, tol=0.0, eligible=None, signs=None):
+    def costliest(S, Y, y_list, solve_beta, tol=0.0, eligible=None):
         import torch
 
         L = int(S.shape[1])
@@ -809,8 +809,7 @@ def _ey_sabotage(schedule, rec):
             return lc.PruneResult(None, 0, tr)
 
         def tr_rmse(cols):
-            kw = {} if signs is None else {"signs": [signs[c] for c in cols]}
-            beta = solve_beta(S[tr][:, cols], Y[tr], **kw)
+            beta = solve_beta(S[tr][:, cols], Y[tr])
             return (Y[tr] - S[tr][:, cols] @ beta).pow(2).mean().sqrt().item()
 
         cost = {j: tr_rmse([c for c in range(L) if c != j]) for j in may}

@@ -443,7 +443,6 @@ def attempt(actor, lessons_):
     _need("_g9_key_capture" not in learner.__dict__, "CAPTURE: the reader's keys are recorded")
     _need(actor._g10_routing_capture is None, "CAPTURE: the routing is recorded")
     _need(not actor._quiet(), "QUIET: an early end is not covered yet")
-    _need("installed" not in actor.factory, "SLEPT: a reader that sleep has written")
     _need(port is None or actor.factory.get("trace") == pp.TRACE_PER_EVENT, "TRACE: a stale one")
     b, texts = from_actor(actor, lessons_)
     w, trace = lessons(b, forward(b))
@@ -462,7 +461,6 @@ def answers(actor, texts):
     learner = actor.reader.learner
     _need("_g9_key_capture" not in learner.__dict__, "CAPTURE: the reader's keys are recorded")
     _need(actor._g10_routing_capture is None, "CAPTURE: the routing is recorded")
-    _need("installed" not in actor.factory, "SLEPT: a reader that sleep has written")
     drive, taught_on = actor.reader.drive, actor.reader.drive._pool
     try:  # as `read_held`: THE reservoir now, not the fork the lessons were heard on
         drive._pool = reservoir_fork(actor.reader.reservoir_of())

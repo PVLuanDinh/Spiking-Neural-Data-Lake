@@ -143,15 +143,3 @@ def test_the_instrument_keeps_its_own_width_when_a_new_category_came_after_the_l
     _feed(fresh, tail, 300)
     _feed(fresh_twin, tail, 300)
     assert [r[2] for r in fresh.trajectory] == [r[2] for r in fresh_twin.trajectory]
-
-
-def test_t4_sign_ab_reads_no_regression_on_the_recorded_pairs():
-    """One-grower T4's A/B (one-grower-t4-sign-1205.md): the recorded 40 paired seeds through the
-    fixed summary step (an evidence check; it does not re-run the seeds)."""
-    import pathlib
-
-    from snn_data_lake.readout.online_readout import sign_ab_summary
-
-    root = pathlib.Path(__file__).resolve().parents[1]
-    verdict = sign_ab_summary(str(root / "specs/022-unified-brain-arc/evidence/t4-ab/ab.jsonl"))
-    assert verdict["n"] == 40 and verdict["outcome"] == "NO REGRESSION", verdict

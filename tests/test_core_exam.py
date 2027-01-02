@@ -117,7 +117,7 @@ def test_a_full_memory_is_a_machine_fault(brain, ends, monkeypatch):
     assert row["cause"] == sh.MACHINE_FAULT
 
 
-@pytest.mark.parametrize("why", ["CAPTURE", "SLEPT", "TEXT"])
+@pytest.mark.parametrize("why", ["CAPTURE", "TEXT"])
 def test_a_refusal_leaves_the_exam_to_the_engine(brain, ends, monkeypatch, why):
     real = mb.answers
 
@@ -125,8 +125,6 @@ def test_a_refusal_leaves_the_exam_to_the_engine(brain, ends, monkeypatch, why):
         with monkeypatch.context() as m:
             if why == "CAPTURE":
                 m.setattr(actor, "_g10_routing_capture", [])
-            elif why == "SLEPT":
-                m.setitem(actor.factory, "installed", {})
             else:
                 forward = mb.forward
                 m.setattr(mb, "forward", lambda b: forward(b) & False)

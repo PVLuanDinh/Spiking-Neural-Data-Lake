@@ -146,7 +146,6 @@ class _Twin:
         other = copy.copy(model)
         other.g = torch.Generator(device="cpu")
         other.g.set_state(model.g.get_state())
-        other.signs = None if model.signs is None else list(model.signs)
         other.stop_rule = "a3"
         other._copy_read_twin = True
         return other

@@ -229,22 +229,7 @@ def test_what_can_not_simply_be_repeated_is_refused_by_name(one, monkeypatch):
         with pytest.raises(PosedRefused, match="RELEARN_CHAT_HELD"):
             brain.relearn_posed(PID)
     brain._g9_refused = real
-    from snn_data_lake.substrate import learner_events
-
-    scan, n = learner_events.scan_learner_events, len(_ops(PID))
-
-    def other(kinds):
-        events, *rest = scan(kinds)
-        last = json.loads(events[-1]["source"])
-        assert last["op"] == "solved"
-        source = json.dumps({**last, "op": "consolidate"})
-        return [*events, {**events[-1], "source": source}], *rest
-
-    with monkeypatch.context() as patch:
-        patch.setattr(learner_events, "scan_learner_events", other)
-        with pytest.raises(PosedRefused, match="RELEARN_INSTALLED"):
-            brain.relearn_posed(PID)
-    assert len(_ops(PID)) == n and list(brain._g9_refused) == [PID]
+    assert list(brain._g9_refused) == [PID]
 
 
 def test_a_missing_shared_population_and_a_missing_carrier(two, monkeypatch):

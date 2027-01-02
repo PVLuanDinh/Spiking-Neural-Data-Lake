@@ -111,3 +111,6 @@ eps x cond(A), with eps = 2.2e-16, so the 1e-9 bar needs cond(A) <= 1e-9 / 2.2e-
 - C1 (B). C1 already asserts the section 3 bars (`_bars`) on the near-cap fixture, beside the path check.
 - Timing owed (A): report the gate's share. np.linalg.cond is a full SVD and S'S is formed twice; a Cholesky-based
   estimate is the lever if the share matters.
+
+**Dated line 2027-01-02 (owner G3): REMOVED with the signed solve it sped up** (`gram_refit`, `COND_CAP`); see the dated
+line in one-grower-t4-sign-1205.md.

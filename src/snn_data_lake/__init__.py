@@ -377,7 +377,6 @@ REGIONS = {
         # each one's self-check
         "growth_stop_copy_read",
         "g3_learnability_classify",
-        "retention_fresh_block",
         "widening_runs",
         "g3_births_power_sim",
         # G10 rung 1 (DRAFT amendment 2026-12-05): the generation stream and its fresh-start (AMNESIC) twin over G3's arm adapter; scaffolding, no campaign calls it yet
