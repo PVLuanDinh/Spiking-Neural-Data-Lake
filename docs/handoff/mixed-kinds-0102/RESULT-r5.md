@@ -1,4 +1,4 @@
-# Practice of amendment (r): different kinds of problems in one brain. Result r4, 2027-01-02
+# Practice of amendment (r): different kinds of problems in one brain. Result r5, 2027-01-02
 
 **Correction, 2027-01-02, about 13:50Z. r1 and r2 said "The training core refused nothing". That was wrong.** It refused every attempt of every `gs.` problem that came after f64, 36 of 36, and the engine taught and read them alone.
 I had concluded it from the program not stopping and hadn't read the brain's journal. The architecture thread found it on a copy of 9901; I then read `taught_by` and `read_by` in all ten homes. The list that (r) asks for is under "Who did the teaching".
@@ -72,6 +72,8 @@ So for these three problems "bit for bit as alone" also compares the engine with
 - Rows: `practice/*.jsonl`. Recount: `python practice/count.py.txt practice`.
 
 ## What is next
+**Homes kept with amendment (q)'s mark (`flat_memory_v1`, the run of 2026-12-29):** from batch 37 on they refuse to open, and the message calls them corrupt. They aren't corrupt. They still open with main f9fccb6de and with any batch up to 36 (9e88f0003). Added at C's and D's request, after the signatures.
+
 **Owed before the second half is signed (2027-03-31, A):** one `gs.` problem after f64 with `saved=True`, on a head that holds the cost-per-problem build, or the name of the refusal if the limited check can't be used beside a memory problem. The cost thread's answer, from reading its r3, not from a run: it isn't refused there, but every check is a full read.
 
 PR 372 waits for a batch seat; it stays off, without a live caller. At the join with PR 370 the list of kinds stays at (r)'s three memory problems. The second half of (p) 6 (live brain, limit for the whole brain, BETA) is the growth thread's, by 2027-03-31.
