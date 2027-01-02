@@ -1213,6 +1213,7 @@ class Brain:
         # the save guard: {solved problem: its learner's digest, as its last act left it}, the faults of this home's
         # life, and the problems put back in this run
         self._answer_marks, self._answers_put_back, self._put_back_now = {}, [], set()
+        self._answers_slept = None  # the published map that the last sleep was checked on
         self._practice_disturbed = None  # in pieces: why this night teaches no more (set_steps.py)
         # while a trial op works on the trial registry: the committed (actors, population) set aside,
         # and the chat learner's digest (None: not checked), see `_g9_rest_inside`
@@ -13810,6 +13811,7 @@ class Brain:
             if self._r2_fault is not None:
                 raise RuntimeError("R2 sleep_bout refused by latch until restart")
             try:
+                self._answers_before_sleep(ixn)
                 self._r2_supported(ixn)
                 snapshot = self._r2_snapshot(ixn)
             except Exception as exc:
@@ -13902,6 +13904,7 @@ class Brain:
                 )
                 return False
             try:
+                self._answers_before_sleep(ixn)
                 self._r2_supported(ixn)
                 snapshot = self._r2_snapshot(ixn)
             except Exception as exc:
@@ -13954,9 +13957,16 @@ class Brain:
             if reader.solved is not None:
                 self._answer_marks[pid] = learner_digest(reader.learner._snapshot())
 
+    def _answers_before_sleep(self, ixn):
+        """A sleep's row holds a digest of the published map, and a start after a crash must redo it from the last
+        save: so the guard looks first, once a published map."""
+        if ixn._g9_carriers is not self._answers_slept:
+            self._answers_guard(ixn._g9_carriers)
+            self._answers_slept = ixn._g9_carriers
+
     def _answers_guard(self, carriers):
         """THE SAVE GUARD (docs/handoff/save-guard-0102/DESIGN-r2.md): a solved problem's learner changes only by an
-        act (`_answers_mark`). One that is otherwise in `carriers`, about to be saved, is put back from the last
+        act (`_answers_mark`). One that is otherwise in `carriers`, about to be saved or slept on, is put back from the last
         save, in the live brain too, and named in PUT_BACK_STATE and `state()`; night practice then stops until the
         next start. Raises, and so closes learning and leaves the last save as it is, if that save doesn't have the
         good one either, or if the problem was put back once in this run. Returns the carriers to save. On for every

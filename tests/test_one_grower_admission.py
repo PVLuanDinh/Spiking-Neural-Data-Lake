@@ -532,10 +532,14 @@ def test_density_literal_red_and_the_real_tree(tmp_path):
     assert G.density_literal_findings(src_root=root) == []
 
 
+#: the real table may be empty; the expiry rule is tested on this row
+PLANTED_DEBT = {"snn_data_lake/growth/grower.py::label_percept": ("o", "w", "2026-12-31")}
+
+
 def test_provisional_debt_reds_past_its_date_and_when_stale():
     assert G.provisional_findings(today="2026-12-05") == []
-    # each row by its own date: quiet on it, red the day after
-    for key, row in G.KNOWN_PROVISIONAL.items():
+    # each row by its own date, and a planted one: quiet on it, red the day after
+    for key, row in {**G.KNOWN_PROVISIONAL, **PLANTED_DEBT}.items():
         last = date.fromisoformat(row[2])
         assert G.provisional_findings(today=str(last), table={key: row}) == []
         late = G.provisional_findings(today=str(last + timedelta(days=1)), table={key: row})
@@ -547,10 +551,10 @@ def test_provisional_debt_reds_past_its_date_and_when_stale():
 
 
 def test_the_battery_goes_red_after_the_provisional_expiry(monkeypatch, capsys):
-    first = "2026-12-31"  # a planted row: the table is empty since the migration went (2027-01-02)
-    row = {"snn_data_lake/growth/grower.py::admit_percept": ("o", "w", first)}
-    monkeypatch.setattr(G, "KNOWN_PROVISIONAL", row)
-    monkeypatch.setattr(G, "_today", lambda: first)
+    assert G.main(["--assert"]) == 0
+    monkeypatch.setattr(G, "KNOWN_PROVISIONAL", PLANTED_DEBT)
+    first = min(row[2] for row in PLANTED_DEBT.values())
+    monkeypatch.setattr(G, "_today", lambda: str(date.fromisoformat(first)))
     assert G.main(["--assert"]) == 0
     monkeypatch.setattr(G, "_today", lambda: str(date.fromisoformat(first) + timedelta(days=1)))
     assert G.main(["--assert"]) == 1
