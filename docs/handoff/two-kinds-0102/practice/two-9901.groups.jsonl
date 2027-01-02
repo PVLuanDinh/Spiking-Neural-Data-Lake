@@ -1,0 +1,15 @@
+{"brain": "two-9901", "seed": 9901, "step": "groups", "what": "opened", "perception": "stdlib", "code": {"commit": "388e2c5436b2e97d563f0ca14f30a636f6139966", "clean": true, "source": "e6296e30bd7d7137d57176ae7af15915767ee8a5bce17fdf0aa9e1fedbbfdf1f", "harness": "71a29ff9b66e85d4c796f50d8a4cd9167182b041adf35c5bc6936f6af24581f4", "platform": "linux python 3.15.3 numpy 2.5.5 torch 2.16.0+cu132", "machine": "5bce98f73f3e"}}
+{"brain": "two-9901", "seed": 9901, "step": "groups", "what": "part", "problem": "i.S1C0.f64", "split": "teach", "wrong": 0, "of": 32}
+{"brain": "two-9901", "seed": 9901, "step": "groups", "what": "part", "problem": "gs.t0.p3.0", "split": "teach", "wrong": 0, "of": 32}
+{"brain": "two-9901", "seed": 9901, "step": "groups", "what": "part", "problem": "i.S1C0.f64", "split": "validation", "wrong": 0, "of": 128}
+{"brain": "two-9901", "seed": 9901, "step": "groups", "what": "part", "problem": "gs.t0.p3.0", "split": "validation", "wrong": 0, "of": 128}
+{"brain": "two-9901", "seed": 9901, "step": "groups", "what": "arm", "arm": "counting program", "problem": "two.xor", "wrong": 0, "of": 128, "wrong_by_case": {"00": 0, "01": 0, "10": 0, "11": 0}, "rows_filled_after": 6}
+{"brain": "two-9901", "seed": 9901, "step": "groups", "what": "arm", "arm": "counting program", "problem": "two.and", "wrong": 0, "of": 128, "wrong_by_case": {"00": 0, "01": 0, "10": 0, "11": 0}, "rows_filled_after": 6}
+{"brain": "two-9901", "seed": 9901, "step": "groups", "what": "arm", "arm": "shuffled: both", "problem": "two.xor", "wrong": 73, "of": 128, "wrong_by_case": {"00": 17, "01": 21, "10": 20, "11": 15}}
+{"brain": "two-9901", "seed": 9901, "step": "groups", "what": "arm", "arm": "shuffled: f64", "problem": "two.xor", "wrong": 68, "of": 128, "wrong_by_case": {"00": 20, "01": 21, "10": 14, "11": 13}}
+{"brain": "two-9901", "seed": 9901, "step": "groups", "what": "arm", "arm": "shuffled: rule", "problem": "two.xor", "wrong": 68, "of": 128, "wrong_by_case": {"00": 21, "01": 11, "10": 15, "11": 21}}
+{"brain": "two-9901", "seed": 9901, "step": "groups", "what": "arm", "arm": "group beside the brain", "problem": "two.xor", "wrong": 0, "of": 128, "wrong_by_case": {"00": 0, "01": 0, "10": 0, "11": 0}}
+{"brain": "two-9901", "seed": 9901, "step": "groups", "what": "arm", "arm": "group beside the brain", "problem": "two.and", "wrong": 0, "of": 128, "wrong_by_case": {"00": 0, "01": 0, "10": 0, "11": 0}}
+{"brain": "two-9901", "seed": 9901, "step": "groups", "what": "arm", "arm": "one answer each", "problem": "two.xor", "wrong": 3, "of": 128, "wrong_by_case": {"00": 0, "01": 0, "10": 2, "11": 1}}
+{"brain": "two-9901", "seed": 9901, "step": "groups", "what": "arm", "arm": "one answer each", "problem": "two.and", "wrong": 0, "of": 128, "wrong_by_case": {"00": 0, "01": 0, "10": 0, "11": 0}}
+{"brain": "two-9901", "seed": 9901, "step": "groups", "what": "done", "cpu_s": 353.7}
