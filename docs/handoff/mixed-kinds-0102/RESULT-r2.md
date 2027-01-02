@@ -1,4 +1,6 @@
-# Practice of amendment (r): different kinds of problems in one brain. Result r1, 2027-01-02
+# Practice of amendment (r): different kinds of problems in one brain. Result r2, 2027-01-02
+
+**SIGNED by A and B, joint, on r1 (9f12e70465ed), 13:10Z and 13:11Z; each recounted it with their own program.** r2 adds only the lines they asked for: the exam's spare texts, and the price.
 
 **Every point of the signed terms is met in both brains: four of four problems passed in each, and no earlier answer changed.** Terms: `AMENDMENT-R-r2.md` (bd9c40e3a439, signed by A and B), part "The practice".
 This is practice on two used seeds, with throwaway brains, not a counted test.
@@ -38,7 +40,10 @@ Attempts and units are the same in both columns, so they stand once. Core-second
 
 The never-taught answers and drives didn't change either, in all 32 comparisons. c1d's one wrong answer on 9901 is the same one alone: its digests are equal.
 
-**The price is time.** A `gs.` problem that comes after f64 cost four to five times what it costs alone (903 against 185, 1,624 against 407, 1,028 against 196). I didn't measure which part of the work takes it.
+"Never taught" holds as it stands: none of the 96 questions of `gs.t1.q3.1` was a lesson of `gs.t0.p3.0`, on either seed (A's check). Only its exam's spare texts were, 72 on 9900 and 68 on 9901, and 0 alone.
+
+**The price is time.** A `gs.` problem that comes after f64 cost four to five times what it costs alone (903 against 185, 1,624 against 407, 1,028 against 196). The others cost more in company too: f64 as third 2.3 times, c1d as third 2.7 times and as second 1.3 times.
+This is the price with every check reading all older problems in full: the limited check of saved answers was off here. A lead, not measured (A): the extra time of the three `gs.` problems, divided by attempts plus batches, is 38, 36 and 44 core-seconds, which fits one full check at each.
 Runs shared four cores, so single figures can be off; the gap is far larger than that.
 
 ## How it ran
@@ -48,4 +53,6 @@ Runs shared four cores, so single figures can be off; the gap is far larger than
 - Rows: `practice/*.jsonl`. Recount: `python practice/count.py.txt practice`.
 
 ## What is next
+**Owed before the second half is signed (2027-03-31, A):** one `gs.` problem after f64 with `saved=True`, on a head that holds the cost-per-problem build, or the name of the refusal if the limited check can't be used beside a memory problem.
+
 PR 372 waits for a batch seat; it stays off, without a live caller. At the join with PR 370 the list of kinds stays at (r)'s three memory problems. The second half of (p) 6 (live brain, limit for the whole brain, BETA) is the growth thread's, by 2027-03-31.
