@@ -592,7 +592,7 @@ def test_density_literal_red_and_the_real_tree(tmp_path):
     for i, lit in enumerate(["2.7e4", "27000.0", "2.7e+4", "27_000", "-(1.0)", "3 * 9000"]):
         root = _tree(tmp_path / f"t{i}", {"m.py": f"f(density_per_mm2={lit})\n"})
         assert G.density_literal_findings(src_root=root) == ["m.py:1"], lit
-    root = _tree(tmp_path / "ok", {"m.py": "f(density_per_mm2=DENSITY_FIXTURE_PER_MM2)\n"})
+    root = _tree(tmp_path / "ok", {"m.py": "f(density_per_mm2=DENSITY_ASSUMED_PER_MM2)\n"})
     assert G.density_literal_findings(src_root=root) == []
 
 
@@ -699,7 +699,7 @@ def test_no_src_file_uses_the_deprecated_fixture_name():
         for p in src.rglob("*.py")
         if "DENSITY_FIXTURE" in p.read_text(encoding="utf-8")
     ]
-    assert hits == ["growth/placement.py"]  # the alias's own definition
+    assert hits == []  # the old name went in 2027-01 (A+B)
 
 
 # ---- oracle FIX ROW step 3 (ORACLE-BLOCK-RESULT-1212.md): refit candidate streams ----------------

@@ -14,10 +14,10 @@ import math
 import pytest
 
 from snn_data_lake.growth import placement as P
-from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
 
 # per mm^2 -- a FIXTURE value (G4's projection, 2.7); G4's Part B supplies the real one
-FIXTURE_DENSITY = DENSITY_FIXTURE_PER_MM2
+FIXTURE_DENSITY = DENSITY_ASSUMED_PER_MM2
 SITE = (0.5 / 14, 1.5 / 4)  # ('sp', 'alar'): the cortex cell
 
 

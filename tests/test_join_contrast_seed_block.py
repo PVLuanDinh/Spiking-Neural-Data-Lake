@@ -11,13 +11,13 @@ from snn_data_lake.growth import feed_readout as fr
 from snn_data_lake.growth import growth_loop as gl
 from snn_data_lake.growth.grown_code import GrownUnit
 from snn_data_lake.growth.grown_feed import random_feed
-from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
 
 CLOSED = (772000, 772064)
 KW = {
     "site": (0.5 / 14, 1.5 / 4),
     "centre_um": (0.0, 0.0),
-    "density_per_mm2": DENSITY_FIXTURE_PER_MM2,
+    "density_per_mm2": DENSITY_ASSUMED_PER_MM2,
 }
 UNITS = (GrownUnit(0, (0.0,), 1.0, 12, 1, (0.0,)),)
 FEED = np.ones((3, 1))

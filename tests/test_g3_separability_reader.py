@@ -183,13 +183,13 @@ def _capped(tmp_path, name, reader=None):
     # one-grower T6c (2026-12-05): the grower's guard 2 refuses a segment with no birth rows, so the
     # fixture's installed witness is journaled the way an admitted batch is (births, then its spend)
     from snn_data_lake.growth.growth_loop import make_admission
-    from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+    from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
 
     pid, units = arm.problem.id, list(arm.segment)
     labels, _ticket = make_admission(
         site=(0.5 / 14, 1.5 / 4),
         centre_um=(0.0, 0.0),
-        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        density_per_mm2=DENSITY_ASSUMED_PER_MM2,
         seed=arm.seed,
     )(units, pid, 0, resolve_problem=lambda p: p == pid, known_unit=ledger.known_unit)
     ledger.open_problem(pid, arm.problem.n_teach_codes(arm.seed))
