@@ -46,11 +46,12 @@ from snn_data_lake.readout.posed_problem import (
     _reader_learner,
     compose_bind_check,
     composite_sources,
+    pairs_check,
     reader_d1,
     teach_cap_for,
     units_from_rows,
 )
-from snn_data_lake.readout.taught_problems import LABELS, growth_refusal
+from snn_data_lake.readout.taught_problems import LABELS, TWO_PROBLEMS, growth_refusal
 from snn_data_lake.sensorimotor.web_records import ready
 
 #: Nine units for each of the four pairs, every ninth unit inhibitory. Fixed: no stop rule, nothing to tune.
@@ -155,13 +156,16 @@ def grow_pairs(brain, start, seed):
             rec = ledger.ledger(problem)
             left = rec.budget - rec.spend_since_teach
             _need(rec.open and left >= PAIRS_UNITS, f"PAIRS_BUDGET: {left} left, {rec.state}")
-            why = _held_fillers(ledger, problem, None)  # these units are plain ones (reviewer D)
-            _need(why is None, why)
+            # these units are plain ones (reviewer D); a problem of two kinds has `_two_kinds_check` instead
+            if not (problem in TWO_PROBLEMS and ledger.mixed_terms()):
+                why = _held_fillers(ledger, problem, None)
+                _need(why is None, why)
             held = [u.unit_id for actor in actors.values() for u in actor.units]
             first = max(ledger.next_unit_id(), *(uid + 1 for uid in held), 0)
         factory = pairs_factory(brain, start, first) | {"population_origin": "born"}
         composite_bind_check(ledger, problem, factory)
         if born:
+            _two_kinds_check(factory, born)
             _try_join(brain, factory | {"birth_rows": born})
         else:
             units = units_from_rows(factory["units"], len(start["labels"]))
@@ -178,6 +182,7 @@ def grow_pairs(brain, start, seed):
                 ledger._birth_row(unit, label, problem, batch) | scope
                 for unit, label in zip(units, labels, strict=True)
             ]
+            _two_kinds_check(factory, rows)
             _try_join(brain, factory | {"birth_rows": rows})
             extra = {unit.unit_id: scope for unit in units}
             ledger.record_units(units, labels, problem, batch, extra=extra)
@@ -186,6 +191,20 @@ def grow_pairs(brain, start, seed):
             ticket.consume(born)
         brain.bind_part_d_reader(factory | {"birth_rows": born})
         return brain._g9_actors[problem]
+
+
+def _two_kinds_check(factory, rows):
+    """A problem of two kinds stands beside one with fillers, where no plain unit that hears words may be born. Its
+    units hear none, and each has its own problem's scope, so the join compares every earlier answer exactly
+    (amendment (r), its line of 2027-01-02)."""
+    problem = factory["problem_id"]
+    if problem in TWO_PROBLEMS:
+        why = pairs_check(factory)
+        _need(why is None, f"COMPOSITE_PAIRS: {why}")
+        _need(
+            all(r.get("scope") == [problem] for r in rows),
+            f"TWO_SCOPE: each unit of {problem} is born for it alone, on a shared population",
+        )
 
 
 def _try_join(brain, factory):

@@ -667,6 +667,9 @@ class Problem:
             return combo_items(chosen)
         if self.kind in ("i", "u", "us", "if"):
             return ITEMS_I
+        if self.kind == "two":
+            items = two_deal(seed)[split]
+            return items[:TWO_LESSONS] if split == "teach" else items
         if self.kind == "stated":
             return self.lessons
         if self.kind == "back":  # the 8 pairs: (first text, 0 = say it again, 1 = say the other)
@@ -693,6 +696,8 @@ class Problem:
             return (Turn(item[0], "probe", label),)
         if self.kind == "compose":
             return (Turn(CQ_CUE, "probe", label),)  # constant: Q's text never carries its label
+        if self.kind == "two":
+            return (Turn(combo_text(GS, item[0]), "probe", label),)
         texts = TEXTS_AII if self.kind == "aii" else im.TEXTS
         return (Turn(texts[item], "probe", label),)
 
@@ -723,6 +728,8 @@ class Problem:
             return self.labelling(seed, item)
         if self.kind == "stated":
             return item[3]
+        if self.kind == "two":
+            return LABELS[self.labelling(*(LABELS.index(y) for y in self.part_labels(seed, item)))]
         return self.labelling(*item)
 
     # ---- compose only (2.19.1, 2.19.7 item 5): how a driver pairs a Q episode with its part episodes ---------
@@ -731,6 +738,21 @@ class Problem:
         if self.kind != "compose":
             raise ValueError(f"{self.id} is not a compose problem")
         return tuple(zip(self.parts, item, strict=True))
+
+    # ---- two only: a question of two kinds, and what each of its parts is asked -------------------------
+    def part_labels(self, seed, item):
+        """The true answers of the two parts, in the parts' order."""
+        sentence, asked = item[0], item[1]
+        memory, rule = self.parts
+        return PROBLEMS[memory].label(seed, asked), EXAM_PROBLEMS[rule].label(seed, sentence)
+
+    def part_episodes(self, seed, text):
+        """The label-free episode of each part for the question whose sentence is `text`: a conversation with a
+        cue for the memory problem, the sentence itself for the word rule."""
+        sentence, asked, stream, j = two_by_text(seed)[text]
+        memory, rule = (resolve(p) for p in self.parts)
+        fillers = filler_draw(memory.delay_turns, seed, stream, asked, j)
+        return memory._episode(asked, None, fillers), rule._episode(sentence, None)
 
     def items_in_order(self, seed, split, epochs=None):
         """The items in the exact order `teach_epochs(seed, epochs)` (split "teach") or `episodes(seed, split)`
@@ -792,7 +814,7 @@ class Problem:
         if self.kind != "combo" and split == "future_d":
             raise ValueError(f"{self.id} has no future_d split")
         rng = random.Random(seed + SPLIT_OFFSETS[split])
-        own = split if self.kind == "combo" or self.id == HX_ID else "teach"
+        own = split if self.kind in ("combo", "two") or self.id == HX_ID else "teach"
         items = self._items(seed, own, purpose)
         out, presentation = [], 0
         us = us_labels(seed, split, read_index, PASSES * len(items)) if self.kind == "us" else None
@@ -818,7 +840,7 @@ class Problem:
         return out
 
     def presentations(self, seed, split):
-        own = self.kind == "combo" or self.id == HX_ID
+        own = self.kind in ("combo", "two") or self.id == HX_ID
         # a count only: no item leaves this method
         return PASSES * len(self._items(seed, split if own else "teach", "construction_check"))
 
@@ -937,8 +959,47 @@ MEMORY_PROBLEMS = {"i.S1C0.f256": Problem("i.S1C0.f256", "if", cell="S1C0", dela
 #: users are G9's arms A4 and A4-shuf, whose campaign waits for the growth verdict, then a screen and a pilot. It goes
 #: at once if G9 drops A4. If the verdict keeps the screen closed, A and B decide together with the next step for growth.
 BACK_PROBLEMS = {"say.back": Problem("say.back", "back")}
+#: One problem that needs two kinds of old answers (amendment (r), its line of 2027-01-02): "exactly one" and
+#: "both" of a memory problem's answer and a word rule's. A CLOSED list beside the registry; each binds only as a
+#: group that hears those two parts (`posed_problem.compose_bind_check`). P3 DISPOSITION: no live caller; owner:
+#: the thread "Combine different kinds of old answers". Kept to 2027-04-30; by then in a signed plan with a start
+#: date in it, or deleted.
+TWO_PARTS = ("i.S1C0.f64", "gs.t0.p3.0")
+TWO_PROBLEMS = {
+    "two.xor": Problem("two.xor", "two", labelling=lambda a, b: a ^ b, parts=TWO_PARTS),
+    "two.and": Problem("two.and", "two", labelling=lambda a, b: a & b, parts=TWO_PARTS),
+}
+TWO_LESSONS = 32  # the first of the 128 dealt: eight for each case
+
+
+@functools.cache
+def two_deal(seed):
+    """{split: questions (sentence item, memory item, filler stream, its place there)}. The sentences are the new
+    `gs.` problem's own, in no part of an earlier slot. In each block of eight word groups the cue says yes for
+    half of the sentences of either answer, so every case comes up eight times."""
+    rule, deal = GS_PROBLEMS[TWO_PARTS[1]], gs_deal(seed)[0][GS_NEW]
+    rng, out = random.Random(f"g3.two-split:{seed}"), {}
+    for split, groups in deal.items():
+        sentences, questions = combo_items(groups), []
+        for start in range(0, len(sentences), 32):
+            block = sentences[start : start + 32]
+            cues = {y: rng.sample([0, 1] * 8, 16) for y in LABELS}
+            for sentence in block:
+                asked = (cues[rule.label(seed, sentence)].pop(), rng.randrange(2), rng.randrange(2))
+                questions.append((sentence, asked, f"two:{split}", len(questions)))
+        out[split] = tuple(questions)
+    return out
+
+
+@functools.cache
+def two_by_text(seed):
+    return {combo_text(GS, q[0]): q for questions in two_deal(seed).values() for q in questions}
+
+
 #: the ids posed for growth beside the registered ones, under exam.v1 only
 EXAM_PROBLEMS = {**GF_PROBLEMS, **GS_PROBLEMS}
+#: every closed list whose ids may be posed
+LISTED = (PROBLEMS, EXAM_PROBLEMS, MEMORY_PROBLEMS, BACK_PROBLEMS, TWO_PROBLEMS)
 
 
 def resolve(pid):
@@ -951,6 +1012,8 @@ def resolve(pid):
         return MEMORY_PROBLEMS[pid]
     if pid in BACK_PROBLEMS:
         return BACK_PROBLEMS[pid]
+    if pid in TWO_PROBLEMS:
+        return TWO_PROBLEMS[pid]
     return DEV_PROBLEMS[pid]
 
 
@@ -980,7 +1043,7 @@ def growth_refusal(pid):
     answer the membership tests)."""
     if type(pid) is not str:
         return f"a problem id is a plain str, got {type(pid).__name__}"
-    if any(pid in ids for ids in (PROBLEMS, EXAM_PROBLEMS, MEMORY_PROBLEMS, BACK_PROBLEMS)):
+    if any(pid in ids for ids in LISTED):
         return None
     if not pg.is_generated(pid):
         return f"{pid!r} is neither registered nor generated"
@@ -1011,7 +1074,7 @@ def growth_problem(pid):
     why = growth_refusal(pid)
     if why is not None:
         raise KeyError(why)
-    listed = any(pid in ids for ids in (PROBLEMS, EXAM_PROBLEMS, MEMORY_PROBLEMS, BACK_PROBLEMS))
+    listed = any(pid in ids for ids in LISTED)
     return resolve(pid) if listed else pg.problem(pid)
 
 
@@ -1024,9 +1087,7 @@ def is_growth_problem(problem):
         type(problem.id) is not str or type(problem.kind) is not str
     ):  # plain ids only (lens A round 4)
         return False
-    if PROBLEMS.get(problem.id) is problem or EXAM_PROBLEMS.get(problem.id) is problem:
-        return True
-    if any(ids.get(problem.id) is problem for ids in (MEMORY_PROBLEMS, BACK_PROBLEMS)):
+    if any(ids.get(problem.id) is problem for ids in LISTED):
         return True
     if problem.id in PROBLEMS:  # a registered id on any other object: a custom factory
         return False

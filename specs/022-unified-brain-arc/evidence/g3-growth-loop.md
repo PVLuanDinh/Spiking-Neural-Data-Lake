@@ -2455,6 +2455,9 @@ that brings (r), their tests move to an (r) ledger, and (q)'s terms stand here a
 
 Signed, (r): reviewer A and reviewer B, 2027-01-02 11:18Z, joint, on r1 with their list, which is in above.
 
+**Dated line, 2027-01-02,** to (r) 2, 3, 4 and 9, throwaway homes only, multi-problem port on: `two.xor` is a kind, under (r)'s terms for every other kind, the floor included. Its 36 units are born once, hear the answers of two solved problems and no word, and carry only their own problem's scope on each birth row (both checked before the first one is written). For a `pairs.v1` group that `pairs_check` has passed before the first birth row, and for nothing else, `HELD_FILLERS` is not asked. In its place every solved problem's answers and drives on every distinct lesson are compared, bit for bit, after the birth, after the group is solved and after the last restart. No later problem is posed in such a home: refused by name. "Held side by side, not combined" is not said of it. `pick_sets` stays refused. Homes marked before don't take it. Ends with (r), 2027-04-30.
+Signed: reviewer B 2027-01-02 14:13Z, reviewer A 14:14Z with the words in brackets. Plan and practice: `docs/handoff/two-kinds-0102/TEXT-r2.md`.
+
 ## Dated fault row 2026-12-23: carried return signals slow teaching (opened on reviewer A's ruling; nothing built)
 
 - **Fault.** `GrownReturnPort.prune_pending` drops a carried return signal only once its later effect is exactly

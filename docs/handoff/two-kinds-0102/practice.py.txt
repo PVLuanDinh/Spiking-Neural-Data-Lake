@@ -1,0 +1,367 @@
+"""One problem that needs two kinds of old answers (TEXT-r2.md): one step of one brain in a process of its own.
+Used seeds, throwaway homes.
+
+usage: python practice.py HOMES NAME SEED STEP
+STEP: gs.t0.p3.0 | i.S1C0.f64    the brain HOMES/NAME learns this part
+      two                        the group is born, taught, examined and, if bar 1 is met, marked solved
+      check                      the brain is opened once more and everything is compared
+      groups | words             the arms beside the brain, each on a copy of the finished home
+
+HOMES/NAME.before-STEP is the closed home before a step, HOMES/NAME.STEP.jsonl its rows."""
+
+import collections
+import hashlib
+import json
+import math
+import os
+import random
+import shutil
+import sys
+import time
+from pathlib import Path
+
+for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ[name] = "1"
+
+HOMES, NAME, SEED, STEP = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3]), sys.argv[4]
+assert SEED in (9900, 9901), "used seeds only"
+ARMS = STEP in ("groups", "words")
+HOME, ROWS = HOMES / (f"{NAME}.{STEP}" if ARMS else NAME), HOMES / f"{NAME}.{STEP}.jsonl"
+os.environ["NORD_HOME"], os.environ["SNDL_LIVE_HOME_GUARD"] = str(HOME), "1"
+
+from snn_data_lake.growth import feed_readout as fr
+from snn_data_lake.growth import growth_loop as gl
+from snn_data_lake.growth.feed_law import JOIN_LAW_ORDINAL_V3, ordinal_law_column
+from snn_data_lake.growth.grown_code import GrownReturnPort
+from snn_data_lake.growth.grower import taught_values
+from snn_data_lake.growth.pairs_group import grow_pairs, pairs_factory
+from snn_data_lake.instruments import growth_confirm as gc
+from snn_data_lake.instruments import shared_home as sh
+from snn_data_lake.readout import posed_problem as pp
+from snn_data_lake.readout import taught_problems as tp
+
+EPOCHS, ATTEMPTS = 60, 6  # f64's attempt is 480 lessons, as in its counted run; one draw holds six
+READER = ("reader_teach", "m_r", "teach_cap", "reader_band")  # c1d's reader's own fields
+TWO, PARTS, LABELS = "two.xor", tp.TWO_PARTS, tp.LABELS
+ROUNDS, BAR, WORDS = 25, 2, 45
+NO = LABELS[0]
+
+
+def write(row):
+    with open(ROWS, "a", encoding="utf-8") as f:
+        f.write(json.dumps({"brain": NAME, "seed": SEED, "step": STEP, **row}) + "\n")
+
+
+def digest(x):
+    return hashlib.sha256(json.dumps(x).encode()).hexdigest()
+
+
+def bare(episode):
+    return [[t.text, t.role, None] for t in episode]
+
+
+def masks(actor):
+    rows = [] if actor.port is None else actor.port.rows
+    return {"neuron_mask": [True] * len(actor.reader.learner.neurons), "return_mask": [True] * len(rows), "return_neutered": False}  # fmt: skip
+
+
+# ---- the two old problems, as in PR 372's practice -----------------------------------------------
+def pose_f64(brain):
+    """The counted memory run's alif arm at the shared port's t_post 15.0, holding what the brain has solved."""
+    (_, kw), (pid, _) = gc.pose(brain, "c1d", SEED, "learned", gc.EPOCHS), PARTS
+    problem = tp.growth_problem(pid)
+    factory = {k: v for k, v in kw["factory"].items() if k not in READER}
+    kw["factory"] = {**factory, "problem_id": pid, "arm": "RSTDP_D", "reader_code": pp.READER_CODE_VRLS}
+    epochs = problem.teach_epochs(SEED, ATTEMPTS * EPOCHS)
+    kw["teach_schedule"] = tuple(tuple(tuple(e) for e in epoch) for epoch in epochs)
+    kw["projections"], kw["feed_law"] = fr.apply_feed_law(brain.reservoir, SEED, pid, gc.BATCH, kw["projections"], name=JOIN_LAW_ORDINAL_V3)  # fmt: skip
+    kw["growth_fix"] = {"source": "memory.alif.v1", "restart": "start_weights.v1"}
+    kw["scope"] = {"train": [pid], "served": []}
+    kw["epochs"], kw["attempt_first"] = EPOCHS, True
+    solved = sh._solved(brain.grower.ledger, pid)
+    kw["held"], kw["report"] = sh._held(brain, solved, SEED), lambda: {"held": len(solved)}
+    return brain.grower.pose_taught(brain, problem, **kw)
+
+
+def answers(brain, pid):
+    """Every distinct lesson `pid` was taught and its never-taught questions: how many are right, and a digest of
+    each answer and drive."""
+    actor, problem = brain._g9_actors[pid], tp.growth_problem(pid)
+    bound = actor.factory["engine_binding"]["schedule"]
+    taught = bound[: math.ceil(actor.teaches / len(bound[0]))]
+    lessons = list(dict.fromkeys(tuple(map(tuple, e)) for epoch in taught for e in epoch))
+    if pid.startswith("i."):
+        new = [tuple((t.text, t.role, t.label) for t in e) for e in problem.episodes(SEED, "future")]
+    else:
+        new = [((tp.combo_text(problem.family, i), "probe", problem.label(SEED, i)),) for i in problem.items(SEED, "future")]
+    out = {"lessons": len(lessons), "never_taught": len(new)}
+    for name, asked in (("lessons", lessons), ("never_taught", new)):
+        said = actor.held_output([[[text, role, None] for text, role, _ in e] for e in asked])
+        out[f"{name}_right"] = sum(a == e[-1][2] for (a, _), e in zip(said, asked, strict=True))
+        out[f"{name}_digest"] = digest(said)
+    return out
+
+
+def compare(brain, when, kept):
+    """Each solved old problem against its own record at the solve; the group against its exam, solved or not."""
+    for pid in (p for p in PARTS if p in brain._g9_actors):
+        assert brain.grower.ledger.ledger(pid).state == "SOLVED", pid
+        row_of(pid, when, answers(brain, pid), kept)
+    if TWO in kept:
+        row_of(TWO, when, {"exam": in_brain(brain)}, kept)
+
+
+def row_of(pid, when, now, kept):
+    first = pid not in kept
+    same = {} if first else {"when": when, "same": now == kept[pid]}
+    kept.setdefault(pid, now)
+    write({"what": "record" if first else "compare", "problem": pid, **same, "answers": now})
+
+
+# ---- the new problem -----------------------------------------------------------------------------
+def questions(split):
+    """[(sentence, its true pair of answers)] in the deal's order."""
+    two = tp.TWO_PROBLEMS[TWO]
+    return [(tp.combo_text(tp.GS, i[0]), two.part_labels(SEED, i)) for i in two.items(SEED, split)]
+
+
+def right(problem, pair):
+    return LABELS[tp.TWO_PROBLEMS[problem].labelling(*map(LABELS.index, pair))]
+
+
+def start(brain, problem):
+    """What `grow_pairs` is given (`combined_skill._start`, for this problem's parts)."""
+    later = ("engine_binding", *pp.POST_BIND_MARKS)
+    factory = {k: v for k, v in brain._g9_actors[PARTS[1]].factory.items() if k not in later}
+    factory |= sh._start_factory(brain, problem, SEED)[0]
+    sources = [*factory["labels"], *pp.composite_sources(PARTS, factory["labels"])]
+    composite = {"parts": list(PARTS), "offsets": list(pp.COMPOSITE_OFFSETS)}
+    return factory | {"composite": composite, "source_signs": dict.fromkeys(sources, 1)}
+
+
+def open_two(brain):
+    ledger = brain.grower.ledger
+    before, ledger.values = ledger.values, taught_values()  # as pose_taught sets it: the first budget
+    try:
+        ledger.open_problem(TWO, tp.TWO_PROBLEMS[TWO].n_teach_codes(SEED))
+    finally:
+        ledger.values = before
+
+
+def teach(brain):
+    """25 rounds of the 32 lessons. Each part answers a question once; the rounds name those answers."""
+    two, actor, events = tp.TWO_PROBLEMS[TWO], brain._g9_actors[TWO], {}
+    for epoch in two.teach_epochs(SEED, ROUNDS):
+        for lesson in epoch:
+            text = lesson[-1].text
+            if text not in events:
+                events[text] = []
+                for part, asked in zip(PARTS, two.part_episodes(SEED, text), strict=True):
+                    own = brain._g9_actors[part]
+                    brain.read_part_d_episode(part, asked, **masks(own))
+                    events[text].append(own.last_event_id)
+            brain.learn_part_d_episode(TWO, lesson, part_events=events[text], **masks(actor))
+    assert actor.teaches == ROUNDS * 32 and len(events) == 32
+
+
+def in_brain(brain):
+    """The group's answer to each exam question; both parts answer afresh."""
+    two, out = tp.TWO_PROBLEMS[TWO], []
+    for text, _ in questions("validation"):
+        asked = [bare(e) for e in two.part_episodes(SEED, text)]
+        out.append(brain.compose_held_read(TWO, asked, [[text, "probe", None]]))
+    return out
+
+
+def wrong(problem, said):
+    """Wrong exam answers, and how many of them in each case (what f64's rule says, what the word rule says)."""
+    cases = {f"{a == LABELS[1]:d}{b == LABELS[1]:d}": 0 for a in LABELS for b in LABELS}
+    for answer, (_, pair) in zip(said, questions("validation"), strict=True):
+        cases["".join(str(LABELS.index(y)) for y in pair)] += answer != right(problem, pair)
+    return {"wrong": sum(cases.values()), "of": len(said), "wrong_by_case": cases}
+
+
+def two(brain, kept):
+    for pid in PARTS:
+        if brain.grower.ledger.ledger(pid).state != "SOLVED":
+            write({"what": "not tested", "problem": pid})
+            return
+    clock = time.process_time()
+    open_two(brain)
+    grow_pairs(brain, start(brain, TWO), 9000 + (SEED - 9000 - brain.grower.ledger.next_batch_id()) % 1000)
+    compare(brain, "after the birth", kept)
+    began = time.process_time()
+    teach(brain)
+    said = in_brain(brain)
+    result = wrong(TWO, said)
+    own = [u for u in brain._g9_actors[TWO].segment_units()]
+    write({"what": "exam", "problem": TWO, **result, "units": len(own), "teach_and_exam_s": round(time.process_time() - began, 1)})  # fmt: skip
+    kept[TWO] = {"exam": said}
+    write({"what": "record", "problem": TWO, "answers": kept[TWO]})
+    if result["wrong"] <= BAR:
+        brain._g9_apply_source({"op": "solved", "problem_id": TWO})
+        brain.grower.ledger.set_state(TWO, "SOLVED")
+    compare(brain, "after the group was taught", kept)
+    write({"what": "step", "state": brain.grower.ledger.ledger(TWO).state, "cpu_s": round(time.process_time() - clock, 1)})
+
+
+# ---- beside the brain: nothing below writes to it ------------------------------------------------
+def parts_say(brain, split):
+    """What the two parts really say to each question of `split`."""
+    two = tp.TWO_PROBLEMS[TWO]
+    return [tuple(brain._g9_actors[p].read_held(bare(e)) for p, e in zip(PARTS, two.part_episodes(SEED, text), strict=True))
+            for text, _ in questions(split)]  # fmt: skip
+
+
+def moved(said, arm, split):
+    """The answers named in `arm` come from another question of the same split: a shuffled ring, seed fixed by the
+    arm's name, so no question keeps its own. "both" moves the two together, from the same other question."""
+    ring = list(range(len(said)))
+    random.Random(f"two-arms:{arm}:{split}:{SEED}").shuffle(ring)
+    other = dict(zip(ring, ring[1:] + ring[:1], strict=True))
+    return [(said[other[k]][0] if arm in ("both", "f64") else a, said[other[k]][1] if arm in ("both", "rule") else b)
+            for k, (a, b) in enumerate(said)]  # fmt: skip
+
+
+def one_answer_each(factory):
+    """The same 36 units and feed, each hearing one answer: four kinds in turn, threshold half of its peak."""
+    keys = [f"{p}:{y}" for p in PARTS for y in LABELS]
+    first = factory["attachments"][0]
+    peak = max(math.exp(-(t - pp.COMPOSITE_OFFSETS[0]) / 8.0) for t in range(1, pp.COMPOSITE_WINDOW + 1) if t > pp.COMPOSITE_OFFSETS[0])
+    units = [{**u, "threshold": peak / 2} for u in factory["units"]]
+    wires = [{**first, "source": keys[j % 4], "target": u["unit_id"]} for j, u in enumerate(units)]
+    return factory | {"units": units, "attachments": wires}
+
+
+def group(brain, problem, lessons, exam, change=lambda f: f):
+    """A fresh hand-placed group, taught 25 rounds with the answers `lessons`, examined with `exam`."""
+    factory = change(pairs_factory(brain, start(brain, problem)))
+    actor = pp.PosedActor(factory, {}, brain._reservoir_of)
+    place = {text: k for k, (text, _) in enumerate(questions("teach"))}
+    for n, epoch in enumerate(tp.TWO_PROBLEMS[problem].teach_epochs(SEED, ROUNDS)):
+        for (turn,) in epoch:
+            arrive = zip(PARTS, lessons[place[turn.text]], pp.COMPOSITE_OFFSETS, strict=True)
+            value = {"op": "teach", "problem_id": problem, "turns": [[turn.text, turn.role, turn.label]], "shifted_label": None,
+                     **masks(actor), "delivered": [[f"{p}:{y}", at] for p, y, at in arrive], "part_events": ["a", "b"], "part_solved": [True, True]}  # fmt: skip
+            actor.effect(value, event_id=f"{n}-{place[turn.text]}")
+    return [actor.read_held([[text, "probe", None]], parts=list(pair)) for (text, _), pair in zip(questions("validation"), exam, strict=True)]
+
+
+def table(problem, lessons, exam):
+    """The counting program: one row for each pair of answers, filled by the lessons in the order of round 1."""
+    place, rows, filled = {text: k for k, (text, _) in enumerate(questions("teach"))}, {}, None
+    for n, (turn,) in enumerate(next(iter(tp.TWO_PROBLEMS[problem].teach_epochs(SEED, 1))), 1):
+        rows.setdefault(lessons[place[turn.text]], collections.Counter())[turn.label] += 1
+        filled = filled or (n if len(rows) == 4 else None)
+    return [rows[pair].most_common(1)[0][0] if pair in rows else NO for pair in exam], filled
+
+
+def groups(brain, _):
+    said = {split: parts_say(brain, split) for split in ("teach", "validation")}
+    for split, pairs in said.items():
+        true = [pair for _, pair in questions(split)]
+        for k, part in enumerate(PARTS):
+            bad = sum(a[k] != b[k] for a, b in zip(pairs, true, strict=True))
+            write({"what": "part", "problem": part, "split": split, "wrong": bad, "of": len(true)})
+    lessons, exam = said["teach"], said["validation"]
+    for problem in tp.TWO_PROBLEMS:
+        answer, filled = table(problem, lessons, exam)
+        write({"what": "arm", "arm": "counting program", "problem": problem, **wrong(problem, answer), "rows_filled_after": filled})
+    for arm in ("both", "f64", "rule"):
+        mixed = moved(lessons, arm, "teach"), moved(exam, arm, "validation")
+        write({"what": "arm", "arm": f"shuffled: {arm}", "problem": TWO, **wrong(TWO, group(brain, TWO, *mixed))})
+    for problem in tp.TWO_PROBLEMS:  # "two.xor" here is the program's own check: the group of the shuffles, unshuffled
+        write({"what": "arm", "arm": "group beside the brain", "problem": problem, **wrong(problem, group(brain, problem, lessons, exam))})
+    pp.pairs_check = lambda factory: None  # the form refuses a unit with one answer: that is the arm
+    for problem in tp.TWO_PROBLEMS:
+        write({"what": "arm", "arm": "one answer each", "problem": problem, **wrong(problem, group(brain, problem, lessons, exam, one_answer_each))})
+
+
+def whole(text):
+    """The whole conversation in f64's form: its 66 turns as context, then the sentence as the question."""
+    talk, sentence = tp.TWO_PROBLEMS[TWO].part_episodes(SEED, text)
+    return [*((t.text, "context") for t in talk), (sentence[-1].text, "probe")]
+
+
+def words(brain, _):
+    """45 neurons with memory from the words alone, one draw, with f64's reader: after 32 lessons and after 128."""
+    (_, kw), (f64, _) = gc.pose(brain, "c1d", SEED, "learned", gc.EPOCHS), PARTS
+    factory = {k: v for k, v in kw["factory"].items() if k not in READER}
+    factory |= {"problem_id": f64, "arm": "RSTDP_D", "reader_code": pp.READER_CODE_VRLS, "trace": "per_event"}
+    dealt = [(tp.combo_text(tp.GS, i[0]), tp.TWO_PROBLEMS[TWO].label(SEED, i)) for i in tp.two_deal(SEED)["teach"]]
+    rounds = int(os.environ.get("TRY_ROUNDS", ROUNDS))
+    for count in (32, 128):
+        clock, lessons = time.process_time(), [(whole(text), y) for text, y in dealt[:count]]
+        seen = lessons[: gl.MEMORY_TAUGHT if rounds == ROUNDS else 4]
+        n_out = len(factory["labels"])
+        units, _ = gl.memory_batch([e for e, _ in seen], [y for _, y in seen], SEED, TWO, 0, WORDS, "memory.alif.v1", n_out)
+        actor = pp.PosedActor(factory, {}, brain._reservoir_of)
+        actor.units = tuple(units)
+        actor.feed = [list(row) for row in zip(*(ordinal_law_column(brain.reservoir, SEED, TWO, j, gc.BATCH, JOIN_LAW_ORDINAL_V3) for j in range(WORDS)), strict=True)]  # fmt: skip
+        actor.population.equal_pulse = frozenset(u.unit_id for u in units)
+        born = {r["unit_id"]: {**r, "origin": "constructed"} for r in pp.unit_rows(units)}
+        wires = [{**row, "target": j, "receipt": "0" * 64} for j in range(WORDS) for row in kw["projections"][str(j)]["return"]]
+        actor.port = GrownReturnPort(actor.units, born, actor.reader.labels, factory["source_signs"], wires, actor._return_rule())
+        for n in range(rounds):
+            order = list(range(count))
+            random.Random(f"two-words:{count}:{SEED}:{n}").shuffle(order)
+            for k in order:
+                turns = [[t, r, None] for t, r in lessons[k][0]]
+                turns[-1][2] = lessons[k][1]
+                value = {"op": "teach", "problem_id": f64, "turns": turns, "shifted_label": None, **masks(actor), **pp.memory_key(units, turns)}
+                actor.effect(value, event_id=f"{n}-{k}")
+        said = [actor.read_held([[t, r, None] for t, r in whole(text)]) for text, _ in questions("validation")]
+        sets = len({u.w_in for u in units})
+        row = {"what": "arm", "arm": f"words alone, {count} lessons", "problem": TWO, "units": WORDS, "different": sets, "picked_from": len(seen)}
+        row["cpu_s"] = round(time.process_time() - clock, 1)
+        write(row | wrong(TWO, said) if rounds == ROUNDS else row)  # a try of the program shows no score
+
+
+def main():
+    HOMES.mkdir(parents=True, exist_ok=True)
+    new = not (HOMES / NAME).exists()
+    assert new == (STEP == PARTS[1]), "the word rule first, in a new home"
+    assert not ROWS.exists(), "a second try: list it, and go back to the copy before this step by hand"
+    if ARMS:
+        shutil.copytree(HOMES / NAME, HOME)
+    elif new:
+        HOME.mkdir()
+    elif STEP != "check":
+        shutil.copytree(HOME, HOMES / f"{NAME}.before-{STEP}")
+    rows = [json.loads(r) for p in sorted(HOMES.glob(f"{NAME}.*.jsonl")) for r in p.read_text().splitlines()]
+    kept = {r["problem"]: r["answers"] for r in rows if r["what"] == "record"}
+    clock = time.process_time()
+    brain = gc.make(SEED)
+    ledger = brain.grower.ledger
+    try:
+        assert not brain._g9_refused and set(kept) <= set(brain._g9_actors), "a problem didn't come back"
+        write({"what": "opened", "perception": brain.state()["perception_tier"], "code": gc.code_identity()})
+        if ARMS:
+            {"groups": groups, "words": words}[STEP](brain, None)
+        else:
+            if new:
+                sh.mark_mixed(ledger)
+            compare(brain, f"opened for {STEP}", kept)
+            if STEP in PARTS:
+                began, older = time.process_time(), {r["unit_id"] for r in ledger.units()}
+                if STEP == PARTS[1]:
+                    rec = sh.teach(brain, STEP, SEED, exam="exam.v2", source="column.v2", floor="floor99.v1", core="many_brains.v3")
+                else:
+                    pose_f64(brain)
+                    rec = brain.grower.run(STEP)
+                own = [u for u in brain._g9_actors[STEP].segment_units() if u.unit_id not in older]
+                write({"what": "taught", "problem": STEP, "passed": rec.state == "SOLVED", "reason": rec.reason, "attempts": rec.attempts,
+                       "units_spent": rec.spend_units, "memory": sum(bool(u.cell) for u in own), "units": len(own),
+                       "cpu_s": round(time.process_time() - began, 1)})  # fmt: skip
+                if rec.state == "SOLVED":
+                    compare(brain, f"after {STEP}", kept)
+            elif STEP == "two":
+                two(brain, kept)
+        assert brain._r2_fault is None, brain._r2_fault
+        write({"what": "done", "cpu_s": round(time.process_time() - clock, 1)})
+    finally:
+        brain.close()
+
+
+if __name__ == "__main__":
+    main()
