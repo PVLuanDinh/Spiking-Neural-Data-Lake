@@ -1,0 +1,46 @@
+attempt rows {'c1d': 1}
+== alone-9900-c1d
+attempt rows {'gs.t0.p3.0': 8}
+== alone-9900-gs.t0.p3.0
+   6 gs.t0.p3.0 attempt check.read_by many_brains.v3, cpu
+   6 gs.t0.p3.0 attempt check.taught_by many_brains.v3, cpu
+   2 gs.t0.p3.0 attempt check.read_by many_brains.v3, cpu, repeated by the engine
+   2 gs.t0.p3.0 attempt check.taught_by many_brains.v3, cpu, repeated by the engine
+attempt rows {'gs.t1.q3.1': 8}
+== alone-9900-gs.t1.q3.1
+   6 gs.t1.q3.1 attempt check.read_by many_brains.v3, cpu
+   6 gs.t1.q3.1 attempt check.taught_by many_brains.v3, cpu
+   2 gs.t1.q3.1 attempt check.read_by many_brains.v3, cpu, repeated by the engine
+   2 gs.t1.q3.1 attempt check.taught_by many_brains.v3, cpu, repeated by the engine
+attempt rows {'i.S1C0.f64': 2}
+== alone-9900-i.S1C0.f64
+attempt rows {'c1d': 1}
+== alone-9901-c1d
+attempt rows {'gs.t0.p3.0': 20}
+== alone-9901-gs.t0.p3.0
+   15 gs.t0.p3.0 attempt check.read_by many_brains.v3, cpu
+   15 gs.t0.p3.0 attempt check.taught_by many_brains.v3, cpu
+   5 gs.t0.p3.0 attempt check.read_by many_brains.v3, cpu, repeated by the engine
+   5 gs.t0.p3.0 attempt check.taught_by many_brains.v3, cpu, repeated by the engine
+attempt rows {'gs.t1.q3.1': 8}
+== alone-9901-gs.t1.q3.1
+   6 gs.t1.q3.1 attempt check.read_by many_brains.v3, cpu
+   6 gs.t1.q3.1 attempt check.taught_by many_brains.v3, cpu
+   2 gs.t1.q3.1 attempt check.read_by many_brains.v3, cpu, repeated by the engine
+   2 gs.t1.q3.1 attempt check.taught_by many_brains.v3, cpu, repeated by the engine
+attempt rows {'i.S1C0.f64': 2}
+== alone-9901-i.S1C0.f64
+attempt rows {'gs.t0.p3.0': 8, 'c1d': 1, 'i.S1C0.f64': 2, 'gs.t1.q3.1': 8}
+== mixed-9900
+   6 gs.t0.p3.0 attempt check.read_by many_brains.v3, cpu
+   6 gs.t0.p3.0 attempt check.taught_by many_brains.v3, cpu
+   2 gs.t0.p3.0 attempt check.read_by many_brains.v3, cpu, repeated by the engine
+   2 gs.t0.p3.0 attempt check.taught_by many_brains.v3, cpu, repeated by the engine
+   8 gs.t1.q3.1 attempt check.read_by engine: UNITS: linked or silenced
+   8 gs.t1.q3.1 attempt check.taught_by engine: MEMORY_ROW: a row names its turns' digest exactly when a memory unit is there
+attempt rows {'i.S1C0.f64': 2, 'gs.t0.p3.0': 20, 'c1d': 1, 'gs.t1.q3.1': 8}
+== mixed-9901
+   20 gs.t0.p3.0 attempt check.read_by engine: UNITS: linked or silenced
+   20 gs.t0.p3.0 attempt check.taught_by engine: MEMORY_ROW: a row names its turns' digest exactly when a memory unit is there
+   8 gs.t1.q3.1 attempt check.read_by engine: UNITS: linked or silenced
+   8 gs.t1.q3.1 attempt check.taught_by engine: MEMORY_ROW: a row names its turns' digest exactly when a memory unit is there
