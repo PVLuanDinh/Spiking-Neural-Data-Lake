@@ -663,15 +663,15 @@ def test_a_marked_ledger_opens_the_closed_list_at_the_first_budget_and_draws_onc
     ledger = _ledger(tmp_path)
     mark_mixed(ledger)
     _solved_with_units(ledger)
-    for pid, n in (*((p, 8) for p in gl.MEMORY_GROWTH_PROBLEMS[:3]), ("c1d", 32)):
+    for pid, n in (*((p, 8) for p in gl.MEMORY_GROWTH_PROBLEMS), ("c1d", 32)):
         rec = ledger.open_problem(pid, n)
         assert (rec.budget, rec.baseline_at_open) == (tp.FIRST_BUDGET, None)
     opened = [r for r in ledger.rows() if r.get("op") == "open"]
-    assert {r["budget_rule"] for r in opened} == {"flat budget (r), not beta"} and len(opened) == 5
+    assert {r["budget_rule"] for r in opened} == {"flat budget (r), not beta"} and len(opened) == 6
     before = list(ledger.rows())
     with pytest.raises(gl.LedgerError, match="FLAT_ONE_DRAW"):
         ledger.new_teaching(PID)
-    for pid in ("i.S1C0.mixed", "ii.twin", "gen.cap4d.v1.w0.i0", "gf.easy"):
+    for pid in ("ii.twin", "gen.cap4d.v1.w0.i0", "gf.easy"):
         with pytest.raises(gl.LedgerError, match="FLAT_FIRST_SCOPE"):
             ledger.open_problem(pid, 8, exam=True)
     with pytest.raises(gl.LedgerError, match="FLAT_FIRST_NOT_A_G3_READ"):

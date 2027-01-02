@@ -1,0 +1,82 @@
+"""Reads the run of FIRST-USE.md once, after DONE. usage: python read.py.txt HOMES"""
+
+import json
+import math
+import sys
+from pathlib import Path
+
+HOMES, MEMORY = Path(sys.argv[1]), "i.S1C0.mixed"
+MUST = (MEMORY, "gs.t0.p3.0", "gs.t1.q3.1")
+FIRST, SECOND = ("gs.t0.p3.0", "c1d", MEMORY, "gs.t1.q3.1"), (MEMORY, "gs.t0.p3.0", "c1d", "gs.t1.q3.1")
+assert (HOMES / "DONE").exists(), "not read before DONE"
+
+
+def expected(seed, taught):
+    """Every comparison the brain and its partner owe, as (brain, when, problem)."""
+    order, solved, owed = FIRST if int(seed) < 870000 else SECOND, [], []
+    for pid in order:
+        for when in (f"opened for {pid}", f"after {pid}"):
+            owed += [(seed, when, p) for p in solved] + [(f"{seed}.partner", when, p) for p in solved if pid == MEMORY]
+        if (True, pid) in taught and taught[True, pid]["passed"]:
+            solved.append(pid)
+    return owed + [(seed, "opened for check", p) for p in solved]
+
+
+def tail(k, n):
+    return sum(math.comb(n, i) for i in range(k, n + 1)) / 2**n
+
+
+brains, changed, lost, missing, void, failed, only, neither, cpu, without, c1d = {}, [], [], [], [], [], [0, 0], 0, 0, 0, 0
+SEEDS = (869504, 869568, 869632, 869696, 869760, 869824, 869888, 870080, 870144, 870208, 870272, 870336, 870400, 870464)
+seeds = [str(s) for s in SEEDS]
+assert all((HOMES / f"{s}.done").exists() or (HOMES / f"{s}.failed").exists() for s in seeds)
+for seed in seeds:
+    path = HOMES / f"{seed}.jsonl"
+    rows = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+    cpu += sum(r["s"] for r in rows if r["what"] == "cpu")
+    changed += [(r["brain"], r["when"], r["problem"]) for r in rows if r["what"] == "compare" and not r["same"]]
+    taught = {(r["brain"] == seed, r["problem"]): r for r in rows if r["what"] == "taught"}
+    for (own, pid), r in taught.items():
+        by = sorted({str(b) for b in r["by"]})
+        print(seed, "" if own else "PARTNER", pid, "passed" if r["passed"] else f"NOT PASSED ({r['reason']})", r["attempts"], "attempts",
+              r["plain"], "plain", r["memory"], "memory", r["cpu_s"], "s", by if pid.startswith("gs.") else "")  # fmt: skip
+    for r in rows:
+        if r["what"] == "record":
+            print(seed, r["brain"], r["problem"], "lessons", r["lessons_right"], "/", r["lessons"], "never taught", r["never_taught_right"], "/", r["never_taught"])
+    log = (HOMES / f"{seed}.log").read_text()
+    if any(str(r["reason"]).startswith("void") for r in taught.values()) or "SeedBlockSpent" in log:
+        void.append(seed)
+    elif (HOMES / f"{seed}.failed").exists():
+        failed.append(seed)
+    c1d += (True, "c1d") in taught and taught[True, "c1d"]["passed"]
+    if seed not in void:
+        made = {(r["brain"], r["when"], r["problem"]) for r in rows if r["what"] == "compare"}
+        at = (HOMES / f"{seed}.failed").read_text().strip() if seed in failed else None
+        due = expected(seed, taught)
+        print(seed, "comparisons made", sum(c in made for c in due), "of", len(due), "due")
+        for c in due:
+            if c not in made:  # the brain's error came while it opened: its older answers can't be asked any more
+                (lost if c[:2] == (seed, f"opened for {at}") else missing).append(c)
+    brains[seed] = seed not in failed and all((True, p) in taught and taught[True, p]["passed"] for p in MUST)
+    if (True, MEMORY) in taught and (False, MEMORY) in taught:
+        without += not taught[False, MEMORY]["passed"]
+        mine, partner = taught[True, MEMORY]["passed"], taught[False, MEMORY]["passed"]
+        if mine != partner:
+            only[partner] += 1
+        else:
+            neither += 1
+
+for path in sorted((HOMES / "stopped").glob("*/8?????.jsonl")):  # stopped from outside: the rows it had must come out the same
+    strip = [[{k: v for k, v in json.loads(x).items() if k not in ("cpu_s", "s")} for x in f.read_text().splitlines() if x.endswith("}")]
+             for f in (path, HOMES / path.name)]  # fmt: skip
+    print("stopped and started again", path.stem, "same rows" if strip[1][: len(strip[0])] == strip[0] else "ROWS DIFFER: to A and B before any verdict")
+
+good = sum(ok for s, ok in brains.items() if s not in void)
+print("void", void, "stopped by an error of the program", failed, "core-hours", round(cpu / 3600, 2))
+print("1. brains that passed the memory problem and both gs. problems:", good, "of 14, mark 11:", "MET" if good >= 11 else "NOT MET")
+print("2. changed answers or drives:", changed or "none", "| can't be asked any more:", lost or "none", "| comparisons missing:", missing or "none",
+      "NOT MET" if changed or lost else "NOT SHOWN, to A and B" if missing else "MET")  # fmt: skip
+p = tail(only[0], sum(only)) if sum(only) else 1.0
+print("3. only the memory units solved it:", only[0], "only the partner:", only[1], "the same:", neither, f"p {p:.2g};", "the partner failed in", without, "of 14, mark 11:",
+      "MET" if p < 0.05 and without >= 11 else "THE TEST ALONE" if p < 0.05 else "NOT MET")  # fmt: skip
+print("c1d, reported only: passed in", c1d, "of 14")
